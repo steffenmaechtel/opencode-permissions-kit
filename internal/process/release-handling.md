@@ -407,7 +407,8 @@ review runs as the **pre-release review cycle** before the bump
 pre-release review cycle") — review rounds file their findings as
 issues, the required ones land as their own fix PRs, and the cycle
 stops at a round that surfaces zero MED/HIGH beyond what the tracker
-already holds, with every MED/HIGH the cycle filed dispositioned (a
+already holds, with every MED/HIGH the cycle surfaced (filed or
+duplicate-matched) dispositioned (a
 merged fix or a recorded decline). With that stop
 holding, the bump PR is bookkeeping only — no review round, no fix
 waves, merge straight away.
@@ -461,7 +462,7 @@ and pushes (never force-pushes):
 # 1) Pre-release review cycle, BEFORE the bump — see review.md
 #    "Commissioning the pre-release review cycle": freeze, review
 #    rounds, issue fixes, stop at zero new MED/HIGH with every
-#    filed MED/HIGH fixed or declined.
+#    surfaced MED/HIGH fixed or declined.
 #    Nothing below runs before that stop holds.
 
 # 2) Version bump PR — commission the agent: it runs the chain,

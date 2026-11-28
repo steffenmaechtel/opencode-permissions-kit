@@ -1090,14 +1090,11 @@ PR-native cases. The maintainer's side of commissioning it lives in
   the tracker — a finding that duplicate-matches an open or declined
   issue is recorded, never re-filed (a declined MED otherwise
   re-blocks the stop forever). With the stop holding, the cycle ends;
-  master is releasable once every MED/HIGH the cycle surfaced is
-  dispositioned (the release gate's check — the round-sequencing
-  above already guarantees it for the cycle's own issues). (RM-0222)
-- The cycle cap is a hard brake, not a target (default 4 rounds):
-  from round 3 on, the round's loop status reports the distance to
-  the cap; reaching it hands the cycle to the maintainer instead of
-  commissioning another round — a failure state, meaning the
-  findings policy or the fix quality is not converging. (RM-0223)
+  master is releasable once every MED/HIGH the cycle surfaced — its
+  own filed findings and its recorded duplicate-matches — is
+  dispositioned (the release gate's check; the round-sequencing
+  above already guarantees it for the cycle's own filed findings).
+  (RM-0222)
 - The release PR after a stopped cycle is bookkeeping only — the
   VERSION bump, the regenerated SHA256SUMS and the release-sums docs
   blocks — and owes no review round (tier none, closure via the
@@ -1110,7 +1107,8 @@ PR-native cases. The maintainer's side of commissioning it lives in
 
 - Before cutting a release: the pre-release cycle stopped clean —
   its last round surfaced zero MED/HIGH beyond what the tracker
-  already held, and every MED/HIGH the cycle filed is dispositioned
+  already held, and every MED/HIGH the cycle surfaced (filed or
+  duplicate-matched) is dispositioned
   (a merged fix or a recorded decline) — **and**
   no unmerged PR carries an unresolved `opk-review` marker **and**
   both e2e suites are at baseline level with zero skips. Only then

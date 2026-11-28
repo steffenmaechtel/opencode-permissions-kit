@@ -217,19 +217,13 @@ cases, the release PR carries only the bump. Your steps:
    reviewed next round.
 4. **Stop**: a round with zero MED/HIGH not already in the tracker.
    The cycle ends — master is releasable once every MED/HIGH the
-   cycle filed is dispositioned (with step 3's sequencing that is
+   cycle surfaced (filed or duplicate-matched) is dispositioned
+   (with step 3's sequencing that is
    the normal case; the release gate checks it). Commission the
    version bump PR (the
    agent runs the bump chain, pushes and opens the PR; you approve
    and merge) and cut the release per
    [release-handling.md](release-handling.md) §9.
-
-If a round instead reaches the cycle cap (default 4) with new
-MED/HIGH, the cycle hands to you — master is NOT releasable then:
-decide scope, findings policy, or an explicitly commissioned extra
-round (the cap rule in the
-[review concept](../../agent/review-concept.md), "The pre-release
-review cycle").
 
 Scope and cadence follow the
 [review concept](../../agent/review-concept.md): snapshot-scope

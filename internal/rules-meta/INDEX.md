@@ -8,7 +8,7 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**224 metas · 220 active · 4 retired · 16 review-pending · next due 2026-11-28**
+**224 metas · 219 active · 5 retired · 16 review-pending · next due 2026-11-28**
 
 ## Actionable
 
@@ -375,7 +375,7 @@
 | [RM-0220](0/2/2/RM-0220.md) | One fresh session runs each | active | **pending** | 1m | 2026-12-28 |
 | [RM-0221](0/2/2/RM-0221.md) | Disposition at a pre-release round | active | **pending** | 1m | 2026-12-28 |
 | [RM-0222](0/2/2/RM-0222.md) | Round N+1 is commissioned when | active | **pending** | 1m | 2026-12-28 |
-| [RM-0223](0/2/2/RM-0223.md) | The cycle cap is a | active | **pending** | 1m | 2026-12-28 |
+| [RM-0223](0/2/2/RM-0223.md) | The cycle cap is a | retired | **pending** | 1m | 2026-12-28 |
 | [RM-0224](0/2/2/RM-0224.md) | The release PR after a | active | **pending** | 1m | 2026-12-28 |
 
 ### Release gate
