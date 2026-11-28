@@ -1583,6 +1583,16 @@ py_pin "prompt_yn: mixed-case No declines under a y default (issue #187 C class)
 py_pin "prompt_yn: padded ' y' accepted under an n default (#189 a W2 — pins the pre-existing trim)" " y" n y
 py_pin "prompt_yn: trailing-space 'no ' declines under a y default (#189 a W2)" "no " y n
 py_pin "prompt_yn: Enter accepts the y default (regression guard)" "" y y
+# #818 e U1: the CRLF strip — a behavioral pty leg cannot construct
+# the shape under this harness's DEFAULT termios (icrnl translates \r
+# before the read ever sees it; the realistic triggers are icrnl-off
+# terminals and the tty-EOF-then-fallback race). Not a law of ptys
+# (#818 f T1): a py-driver that disables icrnl (stty -icrnl on the
+# slave) would deliver literal n\r hermetically — a stronger pin left
+# unbuilt; the source-shape pin below plus the pty answer legs hold
+# the line meanwhile.
+check_live "prompt_yn: the answer processing strips carriage returns (#818 e U1)" \
+    "$LIB" -qF "tr '[:upper:]' '[:lower:]' | tr -d '\\r'"
 # Shape (issue #187 B): two-space indent, no [?] marker, capital default.
 _pyline=$(py_ask "" n)
 if printf '%s' "$_pyline" | grep -qF '  Delete audit log too? [y/N] ' &&
