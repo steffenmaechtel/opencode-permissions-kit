@@ -396,10 +396,19 @@ no-runtime philosophy regardless of scale.
 
 ## 9. Release procedure — the cheat sheet
 
-Releases are maintainer-only and fully scripted
+Releases are maintainer-commissioned and fully scripted
 ([`scripts/release.sh`](../../scripts/release.sh), issue #38): a release
 is the tag `x.y.z` on `master` plus a fast-forward of the `stable`
 mirror, which must stay **byte-identical** to `master` (§3, Option B).
+The release is the END of a runway, not a review event: the snapshot
+review runs as the **pre-release review cycle** before the bump
+([review.md](review.md) "Commissioning the pre-release review cycle";
+[agent/review-concept.md](../../agent/review-concept.md), "The
+pre-release review cycle") — review rounds file their findings as
+issues, the required ones land as their own fix PRs, and the cycle
+stops at a round with zero undispositioned MED/HIGH. With that stop
+holding, the bump PR is bookkeeping only — no review round, no fix
+waves, merge straight away.
 
 ### Choosing the stamp: patch or minor (soft convention)
 
@@ -431,10 +440,13 @@ the git heal + git protection families (issues #644, #651, #653, #704,
 #764, #779) — two families that restructure how the host's `.git`
 trees are owned and healed.
 
-Copy the block, search & replace `0.0.61` with the new version, run the
-lines one by one. The VERSION bump lands on `master` **via PR** (never
-commit on master directly); `make release` then verifies a clean tree,
-sync with origin, the VERSION stamp, a **fresh `SHA256SUMS`** at the
+Commission the bump with the block below (search & replace `0.1.1`
+with the new version): the AGENT runs the chain, pushes and opens
+the PR — a bump-only PR has no fix waves to hand the last-pusher
+role back to the agent, and your approval only counts from someone
+who is neither author nor last pusher. `make release` then verifies a
+clean tree, sync with origin, the VERSION stamp, a **fresh
+`SHA256SUMS`** at the
 repo root (issue
 #478: the integrity manifest streamed installs verify against —
 regenerate with `make sums` in the PR that changes `files/` OR bumps
@@ -444,26 +456,31 @@ tag and `stable` fast-forwardability, runs the suite, and tags, mirrors
 and pushes (never force-pushes):
 
 ```bash
-# Maintainer-run steps (the USER of the agent session):
+# 1) Pre-release review cycle, BEFORE the bump — see review.md
+#    "Commissioning the pre-release review cycle": freeze, review
+#    rounds, issue fixes, stop at zero undispositioned MED/HIGH.
+#    Nothing below runs before that stop holds.
 
-git checkout -b release/0.0.61
+# 2) Version bump PR — commission the agent: it runs the chain,
+#    pushes, opens the PR (you approve and merge):
 
-make version VERSION=0.0.61 && make sums && make release-sums && make test
+git checkout -b release/0.1.1
 
-git commit -am "chore: bump VERSION to 0.0.61"
+make version VERSION=0.1.1 && make sums && make release-sums && make test
 
-git push origin release/0.0.61
+git commit -am "chore: bump VERSION to 0.1.1"
 
-# Commission the snapshot review (the agent creates the PR, reviews,
-# fixes, etc.); when merged:
+git push origin release/0.1.1
+
+# 3) After merging the bump PR (maintainer-run):
 
 git checkout master
 
 git pull origin master
 
-make release VERSION=0.0.61
+make release VERSION=0.1.1
 
-gh release create 0.0.61 --generate-notes
+gh release create 0.1.1 --generate-notes
 ```
 
 The `make release-sums` step in the release branch chain rewrites the

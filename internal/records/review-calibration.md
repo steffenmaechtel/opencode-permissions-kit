@@ -279,3 +279,28 @@ findings that cost verification minutes, and round 3+ agent time
 mostly re-litigates accepted residuals. Caveat (maintainer,
 2026-10-19): the minutes are guidance, not enforced limits —
 subagents frequently run longer.
+
+## Release-gate loop cost (PR #818, 0.1.0) — and the pre-release cycle
+
+The 0.1.0 release gate ran the release-trigger snapshot pass and all
+its fix waves in ONE session on the release branch: rounds a–f, 120
+curated findings (21 MED, 1 HIGH), five fix waves, every round's
+curation, verification and class sweep compounding into one context
+(the maintainer reported it past 500k tokens before the closing
+summary). The staffing that made it converge was maintainer steering,
+not the rules' product: after the ten-MED fix wave the session
+announced a low-tier one-axis re-review (exactly what the
+then-current tier text prescribed), the maintainer allowed 3–5
+parallel axes instead, and the session chose 4 by topic breadth —
+the steering issue #829 turned into the wave-paths tier rule. The
+same loop's other steering: the 16-reviewer round-a fan-out (2×8
+axes).
+
+The pre-release review cycle (2026-11-28) inverts the shape: review
+rounds discover and file (one fresh session per round PR, zero fixes
+in the review PR), fixes run as their own cases with their own
+loops, and the cycle stops at a round with zero undispositioned
+MED/HIGH. Expected round count follows the convergence data above
+(2–7 snapshots) with the fix-induced share now dying inside the fix
+cases' own loops instead of the release loop — to be measured on
+the next release.

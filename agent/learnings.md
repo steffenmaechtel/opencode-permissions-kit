@@ -273,16 +273,18 @@ class's ceiling (keep the snapshot-scope-pass rule below).
 findings fix-induced; run 2: 9 findings, 2 MED/HIGH, fix-induced share
 halved to 9.3 %. The discipline measurably works; the class remains.*
 
-Every fix wave gets its low-tier re-review before the PR merges
+Every fix wave gets its re-review before the PR merges
 (binding since 0.0.42 — keep it; the birth-PR exists before round a,
 and re-reviews run as rounds on the PR timeline — "The PR-native
-loop"), and fixes bring **their own pins**: "the wave's own mechanisms
+loop"; since the 0.1.0 gate the re-review's tier keys on the wave's
+own paths — substantive shipped-code waves at MED, 2–3 axes, issue
+#829), and fixes bring **their own pins**: "the wave's own mechanisms
 unpinned" was repeatedly its own finding (`0.0.44d F4`). A fix to a
 root/symlink class also re-runs the L5 inventory check. The stop rule
 agrees since 2026-10-11 ([review-concept.md](review-concept.md),
 revised from the 0.0.46a→0.0.46b chain): a round whose fixes touch code —
 LOW fixes included, the 0.0.46b W1 MED arrived through exactly those —
-owes its low-tier re-review; only comment/docs/disposition-only rounds
+owes its re-review (tier keyed to the wave's own paths); only comment/docs/disposition-only rounds
 close the loop without one. And the pin discriminates the FIX's own
 mechanism, not only the finding's behavior — the negative arm of a
 new guard, the registration calls of new tracking, the failure path
