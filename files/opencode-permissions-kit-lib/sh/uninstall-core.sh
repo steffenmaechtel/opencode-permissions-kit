@@ -68,7 +68,12 @@ prompt_yn() {
     trace "prompt '$msg': waiting for input"
     read -r answer </dev/tty 2>/dev/null || read -r answer
     trace "prompt '$msg': got '$answer'"
-    answer=$(echo "$answer" | tr '[:upper:]' '[:lower:]')
+    # \r stripped since #818 e U1: read's IFS trim misses carriage
+    # returns — a CRLF decline `n\r` was unknown input and resolved to
+    # the default (consent at the y-default sites: the pointer revert
+    # and the audit-log deletion; conventions' trimming promise). The
+    # ui_confirm twin carries the same strip.
+    answer=$(echo "$answer" | tr '[:upper:]' '[:lower:]' | tr -d '\r')
     [ -z "$answer" ] && answer="$default"
     case "$answer" in
         y | yes) echo "y" ;;

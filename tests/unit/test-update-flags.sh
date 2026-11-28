@@ -728,11 +728,32 @@ fi
 # streamed entry point, consumed script bytes as the confirm answer and
 # unknown input silently resolved to the default y. Set AND exported:
 # the re-exec'd fetched copy below inherits it.
-if live_src "$UPDATE" | grep -qF 'UI_NO_STDIN_FALLBACK=1' &&
+if live_src "$UPDATE" | grep -qE '^[[:space:]]*UI_NO_STDIN_FALLBACK=1$' &&
+    live_src "$UPDATE" | grep -qE '^[[:space:]]*export UI_NO_STDIN_FALLBACK$' &&
     live_src "$UPDATE" | grep -qF 'export UI_NO_STDIN_FALLBACK'; then
     pass "streamed update never reads the confirm answer from the script stream (S8)"
 else
     fail "streamed update never reads the confirm answer from the script stream (S8)"
+fi
+# #818 e T1 (the install.sh twin's hardening): full-line anchors —
+# update.sh's pair is legitimately indented inside the arm, so the
+# anchor tolerates leading whitespace but demands the line be EXACTLY
+# the assignment/export; the one-line joined spellings are forbidden
+# by the check_absent twin. A re-gate (indented pair inside a
+# conditional) stays caught by the anchors' full-line shape unless
+# the gated body keeps the exact lines — a shape the shfmt gate
+# rejects (#818 e T2: the invariant is lint+pin, not pin alone).
+check_absent "update.sh guards on neither one-line joined spelling (#818 e T1)" \
+    "$UPDATE" -qF 'UI_NO_STDIN_FALLBACK=1; export UI_NO_STDIN_FALLBACK'
+check_absent "update.sh guards on neither &&-joined spelling (#818 e T1)" \
+    "$UPDATE" -qF 'UI_NO_STDIN_FALLBACK=1 && export'
+# #818 e U2: the binonly stdin leg carries its own guard — the count
+# pin: exactly TWO full-line guard sites in update.sh (the fetch arm
+# and the binonly leg; a third would be loud, a missing one red).
+if [ "$(live_src "$UPDATE" | grep -cE '^[[:space:]]*UI_NO_STDIN_FALLBACK=1$')" = 2 ]; then
+    pass "u2: the streamed --only-binary leg carries the consent guard (#818 e U2)"
+else
+    fail "u2: binonly guard count (got $(live_src "$UPDATE" | grep -cE '^[[:space:]]*UI_NO_STDIN_FALLBACK=1$')) (#818 e U2)"
 fi
 
 # --- #818 a U2: the checkout leg's headless guard ---------------------------------

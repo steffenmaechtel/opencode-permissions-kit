@@ -513,6 +513,14 @@ if [ "$_opk_stdin" = true ] && [ "$_opk_binonly" = true ]; then
         # checkout-first candidate misses, the LIBDIR fallbacks hit;
         # review a B1: the repo-layout path does not exist deployed).
         SCRIPT_DIR="/usr/local/lib/opencode-permissions-kit/management"
+        # #818 e U2: this leg's stdin IS the streamed script body —
+        # the fetch arm's guard rationale applies verbatim (the deploy
+        # gate's confirm would otherwise consume script bytes as the
+        # consent answer; the same class 0.0.45c S8 closed and waves
+        # b/d re-closed on the other legs). The tty-first leg keeps
+        # interactive streamed shells answering.
+        UI_NO_STDIN_FALLBACK=1
+        export UI_NO_STDIN_FALLBACK
     else
         echo "error: streamed --only-binary run found no installed kit library at" >&2
         echo "       /usr/local/lib/opencode-permissions-kit — install the kit first," >&2
@@ -1136,9 +1144,8 @@ confirm() {
     # input and resolved to the y default (an explicit decline
     # consenting a root re-deploy, against conventions' trimming
     # promise). ui_confirm/ui_menu carry the same strip since
-    # #818 d T3; prompt_yn (uninstall's standalone twin, n-default
-    # sites only) keeps the residual, recorded in the teardown
-    # context (#821/#822).
+    # #818 d T3, prompt_yn since #818 e U1 — the class is closed
+    # kit-wide.
     [ -z "$_uc_ans" ] && _uc_ans="y"
     case "$_uc_ans" in
         y | yes) return 0 ;;

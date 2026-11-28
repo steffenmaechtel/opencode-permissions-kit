@@ -236,6 +236,11 @@ ui_ask() {
         printf '  %s > ' "$_q" >&2
     fi
     _ui_read _ans
+    # trailing CR stripped (#818 e U3): a piped CRLF answer delivered
+    # a control byte into the captured value (config.sh paths, install
+    # directories) — free-text CONTENT stays raw, control bytes do
+    # not ride along.
+    _ans="$(printf '%s' "$_ans" | tr -d '\r')"
     [ -z "$_ans" ] && _ans="$_d"
     printf '%s\n' "$_ans"
 }
@@ -260,11 +265,13 @@ ui_confirm() {
     # unknown input and resolved to the default (an explicit decline
     # consenting on every y-default consumer; agent/conventions.md
     # "Interactive prompts" trimming promise). update.sh's confirm() carries the same strip;
-    # ui_menu's key match below the same. prompt_yn (uninstall's
-    # standalone twin) keeps the residual: recorded in the
-    # uninstall-teardown context (#821/#822), all its call sites
-    # default n. ui_ask returns free text raw — no consent default
-    # rides on it.
+    # ui_menu's key match below the same; prompt_yn (uninstall's
+    # standalone twin) since #818 e U1 — its y-default sites (the
+    # pointer revert, the audit-log deletion) made the residual a
+    # consent surface, so it closed instead of being recorded.
+    # ui_ask returns free text with a trailing CR stripped
+    # (#818 e U3): values must not carry control bytes; the CONTENT
+    # stays raw.
     _ans="$(printf '%s' "$_ans" | tr '[:upper:]' '[:lower:]' | tr -d '\r')"
     case "$_ans" in
         y | yes) return 0 ;;

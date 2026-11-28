@@ -204,6 +204,15 @@ check "ui_confirm: a CRLF decline declines, not consents (#818 d T3)" \
 crlf_out=$(printf 'x\r\n' | setsid sh -c ". \"\$1\"; ui_menu \"Mode?\" \"1\" \"1|Standard\" \"X|Abort\"; echo \"rc=\$? ans=\$_ans\"" _ "$UI" 2>/dev/null | tail -1)
 check "ui_menu: a CRLF key hits its key, not the default (#818 d T3)" \
     sh -c "printf '%s' \"\$1\" | grep -q 'ans=X'" _ "$crlf_out"
+# #818 e U3: ui_ask's captured value carries no trailing CR — a piped
+# CRLF answer must not deliver a control byte into the value (paths,
+# directories); the content stays raw.
+cr_out=$(printf 'val\r\n' | setsid sh -c ". \"\$1\"; ui_ask \"Name?\" \"dflt\"" _ "$UI" 2>/dev/null)
+if [ "$cr_out" = "val" ]; then
+    pass "ui_ask: a CRLF answer returns clean free text, no CR (#818 e U3)"
+else
+    fail "ui_ask: CRLF answer leg (got: '$cr_out') (#818 e U3)"
+fi
 
 menu_err=$(setsid sh -c ". \"\$1\"; ui_menu \"Mode?\" \"1\" \"1|Standard\"" _ "$UI" 2>&1 >/dev/null </dev/null)
 if printf %s "$menu_err" | grep -q 'Mode?'; then
