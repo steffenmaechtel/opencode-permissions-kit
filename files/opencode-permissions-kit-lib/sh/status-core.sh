@@ -2137,7 +2137,7 @@ status_section_wsl2() {
                 # pin in test-wsl-exposure.sh): this row must render even
                 # when deploy-lib.sh is missing, so it cannot read the
                 # variable (set -u).
-                ui_kv_bad "xdg-open fallback" "missing — device logins crash on opencode 1.18.33+ / 2.x < 2.0.32"
+                ui_kv_bad "xdg-open fallback" "missing — logins crash without one (onset 1.18.33/2.0.18; 2.x < 2.0.32)"
                 ui_detail "fix: sudo opk update (deploys the shim when no real xdg-open exists)"
             fi
         fi

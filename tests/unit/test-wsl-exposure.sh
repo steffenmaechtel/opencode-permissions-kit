@@ -258,6 +258,14 @@ fi
 # The block is extracted with stubbed paths (sandbox: every path scratch).
 _vx_dir="$(work_new)"
 mkdir -p "$_vx_dir/bin"
+# controlled PATH for the extracted block (tests/AGENTS.md "Test sandbox
+# (unit suites)" extraction rule): the block carries a command -v probe,
+# so it must not see host tools — the scratch bin carries exactly the
+# externals the run reaches (grep/sort in the gate, readlink in the block;
+# ui.sh is printf-only), and the runner bakes this PATH.
+for _vx_tool in grep sort tail readlink; do
+    ln -s "$(command -v "$_vx_tool")" "$_vx_dir/bin/$_vx_tool"
+done
 _vx_lib="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib"
 _vx_s=$(grep -n '_st_xdg_unneeded=0' "$STATUS_CORE" | cut -d: -f1)
 _vx_e=$(grep -n 'deploys the shim when no real xdg-open exists' "$STATUS_CORE" | cut -d: -f1)
@@ -265,6 +273,7 @@ sed -n "${_vx_s},$((_vx_e + 1))p" "$STATUS_CORE" |
     sed "s|/usr/local/bin/xdg-open|$_vx_dir/bin/xdg-open|g" >"$_vx_dir/block.sh"
 {
     printf '#!/bin/sh\nset -u\nUI_SILENT=1\n'
+    printf 'PATH="%s/bin"\n' "$_vx_dir"
     printf 'SD="%s" LIBDIR="%s" ADV_VER="$1"\n' "$_vx_dir" "$_vx_lib"
     printf '. "$LIBDIR/sh/ui.sh"\n. "$LIBDIR/sh/deploy-lib.sh"\n. "%s"\n' "$_vx_dir/block.sh"
     printf 'printf "OK=%%s BAD=%%s\\n" "$UI_ROWS_OK" "$UI_ROWS_BAD"\n'

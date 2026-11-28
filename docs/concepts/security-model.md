@@ -586,14 +586,17 @@ on current 2.x the kit withholds the shim (1.x never got the upstream fix
 and always keeps it).
 
 `opk status` reports the bridge and shim states — the shim row follows the
-deploy gate's version rule: green "not needed" when a proven opencode 2.x
-≥ 2.0.32 opens without one; red for the 1.x line and 2.x < 2.0.32 (which
-crash without a shim), and safe-side also whenever the state is unprovable —
-unknown version or missing gate library — even if the binary itself would
-open fine. The wrapper warns on every start while the
-carrier is missing. `OPK_BROWSER_BRIDGE_DEBUG=1` before a direct
-invocation traces the decision. Uninstall asks before removing the block and
-always removes the stand-in tree and the shim symlink.
+deploy gate's version rule: green while the shim is deployed or a real
+`xdg-open` exists; green "not needed" when a proven opencode 2.x ≥ 2.0.32
+opens without one; red when none of those hold — the shim's serving range
+(1.x and 2.x < 2.0.32) missing both, and safe-side for unprovable states
+(unknown version, missing gate library) even if the binary itself would
+open fine. Within that range the missing-shim crash itself starts at
+1.18.33/2.0.18 (the open@11 fallback); older openers have no fallback path.
+The wrapper warns on every start while the carrier is missing.
+`OPK_BROWSER_BRIDGE_DEBUG=1` before a direct invocation traces the
+decision. Uninstall asks before removing the block and always removes the
+stand-in tree and the shim symlink.
 
 ## Other root-equivalent surfaces (audit)
 
