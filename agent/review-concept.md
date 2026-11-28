@@ -1048,11 +1048,14 @@ because the release PR was the one case carrying every finding
 topic's fix detail: the session context passed 500k tokens
 (maintainer-reported) before the closing summary. The cycle splits
 the jobs: review rounds discover and file, fixes run as normal
-PR-native cases. The maintainer's side of commissioning it lives in
+PR-native cases. Every round is a fresh MAINTAINER commission — the
+agent never commissions or self-advances a round (the
+cadence-authority rule of the PR-native loop applies verbatim); the
+maintainer's recipe lives in
 [process/review.md](../internal/process/review.md).
 
 - A pre-release review round is a PR that carries only its review:
-  the commissioned session branches
+  the maintainer-commissioned session branches
   `review/pre-<target>-round-<N>` from CURRENT master with an EMPTY
   commit (`git commit --allow-empty` — GitHub refuses a PR between
   identical heads) and opens the PR itself; push and PR creation are
@@ -1080,7 +1083,8 @@ PR-native cases. The maintainer's side of commissioning it lives in
   those issues commission, never the review round. A finding the
   maintainer declines is recorded as deliberately not done in the
   tracker, not fixed. (RM-0221)
-- Round N+1 is commissioned when the cycle's MED/HIGH issues are
+- The maintainer commissions round N+1 when the cycle's MED/HIGH
+  issues are
   dispositioned — a merged fix or a recorded decline — and every
   round branches from CURRENT master, so fixes and deliberately
   landed features are simply inside the next snapshot: no

@@ -195,7 +195,10 @@ cannot automate.
 The version-bump trigger runs as its own cycle BEFORE the release
 ([review concept](../../agent/review-concept.md), "The pre-release
 review cycle"): review rounds discover and file, fixes run as normal
-cases, the release PR carries only the bump. Your steps:
+cases, the release PR carries only the bump. Every round is
+commissioned by YOU — a fresh session per round, possibly days
+apart, once the required fix PRs have landed; the agent never
+starts a round on its own. Your steps:
 
 1. **Freeze and commission round 1** when the version's features have
    all landed — declare the freeze and the target version in the

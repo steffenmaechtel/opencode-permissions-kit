@@ -374,7 +374,7 @@
 | [RM-0219](0/2/1/RM-0219.md) | A pre-release review round is | active | **pending** | 1m | 2026-12-28 |
 | [RM-0220](0/2/2/RM-0220.md) | One fresh session runs each | active | **pending** | 1m | 2026-12-28 |
 | [RM-0221](0/2/2/RM-0221.md) | Disposition at a pre-release round | active | **pending** | 1m | 2026-12-28 |
-| [RM-0222](0/2/2/RM-0222.md) | Round N+1 is commissioned when | active | **pending** | 1m | 2026-12-28 |
+| [RM-0222](0/2/2/RM-0222.md) | The maintainer commissions round N+1 | active | **pending** | 1m | 2026-12-28 |
 | [RM-0223](0/2/2/RM-0223.md) | The cycle cap is a | retired | **pending** | 1m | 2026-12-28 |
 | [RM-0224](0/2/2/RM-0224.md) | The release PR after a | active | **pending** | 1m | 2026-12-28 |
 
