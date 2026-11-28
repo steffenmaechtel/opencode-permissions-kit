@@ -261,8 +261,9 @@ mkdir -p "$_vx_dir/bin"
 # controlled PATH for the extracted block (tests/AGENTS.md "Test sandbox
 # (unit suites)" extraction rule): the block carries a command -v probe,
 # so it must not see host tools — the scratch bin carries exactly the
-# externals the run reaches (grep/sort in the gate, readlink in the block;
-# ui.sh is printf-only), and the runner bakes this PATH.
+# externals the run reaches (grep/sort/tail in the gate, readlink in the
+# block — unexercised by the arms: leg 1 short-circuits on the empty
+# scratch bin), and the runner bakes this PATH.
 for _vx_tool in grep sort tail readlink; do
     ln -s "$(command -v "$_vx_tool")" "$_vx_dir/bin/$_vx_tool"
 done
