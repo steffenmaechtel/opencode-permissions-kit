@@ -197,6 +197,19 @@ cat >>"$SCRATCH/agent/review-concept.md" <<'EOF'
 EOF
 expect_block "inv1 scope section enforced" "review-scope"
 
+# 1f. inv 1 -- the pre-release cycle section is audit-active (the
+#     2026-11-28 process wave: its ACTIVE_SECTIONS entry is
+#     load-bearing -- losing it would let the cycle's units pass
+#     ref-less). Mirrors n1b/n1c/n1d/n1e.
+new_scratch n1f
+cat >>"$SCRATCH/agent/review-concept.md" <<'EOF'
+
+## The pre-release review cycle
+
+- Unreferenced demo rule.
+EOF
+expect_block "inv1 pre-release-cycle section enforced" "the-pre-release-review-cycle"
+
 # 2. inv 2 -- dangling ref
 new_scratch n2
 sed -i 's/ (RM-9002)/(RM-9009)/' "$SCRATCH/agent/conventions.md"

@@ -172,7 +172,9 @@ Snapshot-scope reviews (security, bugs, quality, docs, CI) are
 the gate (moved here from CONTRIBUTING, issue #236):
 
 - **Trigger a snapshot-scope review** when a version bump is
-  planned (before the release), ~500+ changed lines or 10+ merged
+  planned (before the release — that arm runs the pre-release review
+  cycle below, never a review on the release PR), ~500+ changed
+  lines or 10+ merged
   PRs have accumulated on `master` since the last review, or a high
   blast-radius area changed (`sudoers.template`, the wrapper, backend
   provisioning, the security model, `set -e`/pipefail semantics,
@@ -188,11 +190,51 @@ could be turned into a lint rule, unit test, or consistency guard
 should be — the remaining manual surface is what the checklist
 cannot automate.
 
+### Commissioning the pre-release review cycle (the version-bump trigger)
+
+The version-bump trigger runs as its own cycle BEFORE the release
+([review concept](../../agent/review-concept.md), "The pre-release
+review cycle"): review rounds discover and file, fixes run as normal
+cases, the release PR carries only the bump. Every round is
+commissioned by YOU — a fresh session per round, possibly days
+apart, once the required fix PRs have landed; the agent never
+starts a round on its own. Your steps:
+
+1. **Freeze and commission round 1** when the version's features have
+   all landed — declare the freeze and the target version in the
+   commission (a fresh session per round). The agent branches
+   `review/pre-<target>-round-1` from current master with an empty
+   commit and opens the PR; the round runs one full snapshot-scope
+   pass and files EVERY finding — MED/HIGH included — as issues,
+   bundled by topic. Answer its work-order ask in the chat (the
+   normal gate), then merge the round PR once its closing summary is
+   up.
+2. **Work the required issues**: each MED/HIGH issue is its own
+   single-case commission (fresh session, own PR, own loop) landing
+   in master. LOW/INFO stay backlog. You may decline any finding —
+   the recorded decline counts as dispositioned, and the next round's
+   duplicate-match will not re-file it.
+3. **Commission the next round** once the cycle's MED/HIGH issues
+   are dispositioned (merged fix or recorded decline). Every round
+   snapshots current master — a feature that lands anyway is simply
+   reviewed next round.
+4. **Stop**: a round with zero MED/HIGH not already in the tracker.
+   The cycle ends — master is releasable once every MED/HIGH the
+   cycle surfaced (filed or duplicate-matched) is dispositioned
+   (with step 3's sequencing that is
+   the normal case; the release gate checks it). Commission the
+   version bump PR (the
+   agent runs the bump chain, pushes and opens the PR; you approve
+   and merge) and cut the release per
+   [release-handling.md](release-handling.md) §9.
+
 Scope and cadence follow the
 [review concept](../../agent/review-concept.md): snapshot-scope
 reviews are this trigger-based gate; the fixes themselves get a
-**diff-scope review** (low-tier staffing, one axis) as rounds of
-their case's loop — mandatory when a fix wave changes the semantics
+**diff-scope review** as rounds of their case's loop (the
+re-review's tier keys on the wave's own paths — substantive
+shipped-code waves at MED, 2–3 axes, the floor the 0.1.0 loop set,
+issue #829) — mandatory when a fix wave changes the semantics
 of root-running scripts — and the review → fix → review loop stops
 only when a round's
 dispositions touch no review-relevant code: severity prioritizes,

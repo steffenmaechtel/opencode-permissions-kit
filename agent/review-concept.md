@@ -171,7 +171,7 @@ back):
 ## The loop and the stop rule
 
 ```
-review → fix → review the fixes (diff-scope, low tier, 1 axis) → fix → …
+review → fix → review the fixes (diff-scope, tier keyed to the wave's paths) → fix → …
 ```
 
 - A round's disposition covers ALL findings of its review — fixed or
@@ -214,9 +214,20 @@ nothing to review.
   recording IS the whole disposition. (RM-0134)
 - Any round whose fixes touch production or test code — regardless of
   the findings' severity — owes one more review: a diff-scope review
-  of the fix diff at low-tier staffing (one axis), not a
-  snapshot-scope pass. Severity prioritizes; only code change extends
-  the loop. (RM-0067)
+  of the fix diff, not a snapshot-scope pass. The re-review's TIER
+  keys on what the wave's own diff changed, never on the findings'
+  severity: a wave making substantive changes to shipped code (source
+  bytes changed — the stop rule's change-kind axis, comment bytes
+  never count) re-reviews at MED staffing, 2–3 axes — 4 when the wave
+  spans multiple shipped subsystems (a class sweep, named in the loop
+  status) — because the pass hunts the pre-existing surface around
+  the fix, not only the fix bytes (PR #818's rounds b–f surfaced
+  pre-existing consent holes, wave-false records and sweep twins a
+  one-axis pass over the fix bytes misses); a wave whose diff stays
+  in comments, docs or tests re-reviews at low tier, one axis — and
+  a comments/docs-only disposition closes without a further round
+  (the docs-only close). Severity can still upgrade staffing, never
+  downgrade it; only code change extends the loop. (RM-0067)
 - A round never declares the loop closed: the closing summary PROPOSES
   closure (the marker's `"state":"closing-proposed"`) with the
   stop-rule check cited ("this round's dispositions touched no
@@ -334,16 +345,16 @@ decides material (scope), findings policy (track) or verification
 
 | Tier | Axes | Budget per axis | When |
 |---|---|---|---|
-| **high** | 5–10 staged — 2 independent per axis | ~15 min + coverage map | snapshot-scope only; never a loop round |
+| **high** | 5–10 staged — 2 independent/axis | ~15 min + coverage map | snapshot-scope only; never a fix-loop round |
 | **med** | 2–3 | ~8 min | shipped > ~50 lines / substantive logic; non-shipped per the triggers below |
-| **low** | 1 | ~5 min | shipped ≤ ~50 lines; non-shipped standard; EVERY fix-wave re-review |
+| **low** | 1 | ~5 min | shipped ≤ ~50 lines; non-shipped standard; fix-wave re-reviews of comments/docs/test waves |
 | **none** | 0 | — | no round owed (comments / docs only; closure via the diff-shape proof) |
 
 High tier runs its 5–10 axes never more than 5 concurrent (staged,
 backfilled — the account-wide burst cap); the second independent
 agent per axis is redundancy replacing depth ("Parallel reviewer
 agents"). The release-critical option adds it on top of a
-snapshot-scope pass; high tier never staffs a loop round. Med
+snapshot-scope pass; high tier never staffs a fix-loop round. Med
 tier's non-shipped triggers: the round diff exceeds ~150 lines,
 touches CI-gating semantics (`.github/`, `Makefile`) or ships
 root-running `scripts/` code.
@@ -364,24 +375,13 @@ root-running `scripts/` code.
   round carrying +84 prose lines IS a med-tier round. Solo means ONE
   subagent, never a main-solo review — the no-solo rule survives
   every tier and track. Severity can upgrade staffing, never
-  downgrade it, and the escalation is precise: fix waves re-review
-  at low tier (one axis); med-tier staffing returns only when a NEW
-  MED/HIGH finding escalates scope beyond the fix. Tier and track
+  downgrade it, and the opening tier is precise: a fix wave's
+  re-review keys on the wave's own paths — substantive shipped-code
+  waves open at MED (the floor, not a return condition; 4 axes when
+  the wave spans multiple shipped subsystems), comments/docs/test-only
+  waves at low. Tier and track
   travel in the marker (`"tier":"high"|"med"|"low"`) and in the loop
   status prose. (RM-0124)
-- A release PR is shipped-track from creation — the release gate is
-  the heaviest review the repo runs, not a VERSION-only non-shipped
-  diff. The mechanical rule classifies a bump-only diff as
-  non-shipped; the release-gate commission is the deliberate POLICY
-  EXCEPTION — shipped-track staffing regardless of the initial diff
-  shape, because fix waves on the gate routinely touch `files/**`
-  (pr-00568 wave a: 6 of 7 commits, config.sh through
-  py/tui-register.py). Marker: `Track: shipped (release gate —
-  snapshot pass + fix waves touch files/)`. The declared line
-  governs: the round marker records `"track":"shipped"` and the
-  shipped findings policy applies from creation — the re-derivation
-  treats the release-gate commission as the sanctioned exception, not
-  a misclassification. (RM-0169)
 - The PR body's closing keyword is the issue-closure selector,
   stated at PR creation like the Track line: a wave that fully
   dispositions its case issue writes `Closes #<issue>`, an
@@ -1000,7 +1000,7 @@ here.
   provenance, append-only). (RM-0202)
 - Med-tier diff-scope rounds: ~8 minutes per agent; low-tier rounds
   (one axis — shipped ≤ ~50 lines, standard non-shipped, fix-wave
-  re-reviews) run ~5 — batched greps, targeted
+  re-reviews of comments/docs/test-only waves) run ~5 — batched greps, targeted
   reads, no whole-file reads of the big scripts; unclear after one
   follow-up
   read → mark `unverified`, move on. The tier ladder above fixes the
@@ -1038,10 +1038,82 @@ here.
   restart is disclosed in the round comment's run provenance (PR #655
   round b, #667). (RM-0186)
 
+## The pre-release review cycle
+
+The release trigger ("version bump planned") runs its snapshot-scope
+pass as its own cycle BEFORE the release, never on the release PR.
+The 0.1.0 gate (PR #818) ran the snapshot pass and five fix waves in
+one session — 120 curated findings (21 MED, 1 HIGH), rounds a–f —
+because the release PR was the one case carrying every finding
+topic's fix detail: the session context passed 500k tokens
+(maintainer-reported) before the closing summary. The cycle splits
+the jobs: review rounds discover and file, fixes run as normal
+PR-native cases. Every round is a fresh MAINTAINER commission — the
+agent never commissions or self-advances a round (the
+cadence-authority rule of the PR-native loop applies verbatim); the
+maintainer's recipe lives in
+[process/review.md](../internal/process/review.md).
+
+- A pre-release review round is a PR that carries only its review:
+  the maintainer-commissioned session branches
+  `review/pre-<target>-round-<N>` from CURRENT master with an EMPTY
+  commit (`git commit --allow-empty` — GitHub refuses a PR between
+  identical heads) and opens the PR itself; push and PR creation are
+  the agent's in every mode, and a review-only PR has no fix waves
+  to hand the last-pusher role back (approvals only count from
+  someone who is neither author nor last pusher). The round is ONE
+  full snapshot-scope pass — round a, high tier, lettering per-PR:
+  round a plus the closing summary, the round identity carries the
+  branch name, never a letter — and its PR body says
+  `Track: non-shipped (review-only)`, the paths parenthetical's
+  sanctioned substitute for a zero-path diff. (RM-0219)
+- One fresh session runs each round — fan-out, curation,
+  verification, disposition, round-a comment, closing summary — and
+  it NEVER implements: every finding's fix is commissioned as its
+  own single-case PR with its own loop. The economics are the batch
+  shape's measurement turned onto the release: the implementing
+  session compounds across cases (303k after six), fresh review
+  sessions stay flat (83–110k) — the 0.1.0 gate paid the compounding
+  shape, the cycle pays the flat one. (RM-0220)
+- Disposition at a pre-release round files EVERYTHING: all findings,
+  MED/HIGH included, are filed or folded through the work-order gate
+  (topic bundles, `prio:` label from severity, self-contained
+  evidence, duplicate-checked); the in-round fix exceptions never
+  apply here, and the MED/HIGH-fixed policy governs the fix cases
+  those issues commission, never the review round. A finding the
+  maintainer declines is recorded as deliberately not done in the
+  tracker, not fixed. (RM-0221)
+- The maintainer commissions round N+1 when the cycle's MED/HIGH
+  issues are
+  dispositioned — a merged fix or a recorded decline — and every
+  round branches from CURRENT master, so fixes and deliberately
+  landed features are simply inside the next snapshot: no
+  stale-review window exists, and the feature freeze is the
+  commission's convention, not a mechanism. The cycle stops at a
+  round whose curated findings carry zero MED/HIGH not already in
+  the tracker — a finding that duplicate-matches an open or declined
+  issue is recorded, never re-filed (a declined MED otherwise
+  re-blocks the stop forever). With the stop holding, the cycle ends;
+  master is releasable once every MED/HIGH the cycle surfaced — its
+  own filed findings and its recorded duplicate-matches — is
+  dispositioned (the release gate's check; the round-sequencing
+  above already guarantees it for the cycle's own filed findings).
+  (RM-0222)
+- The release PR after a stopped cycle is bookkeeping only — the
+  VERSION bump, the regenerated SHA256SUMS and the release-sums docs
+  blocks — and owes no review round (tier none, closure via the
+  diff-shape proof); the agent runs the bump chain and is the PR's
+  author and last pusher. A release PR carrying anything beyond the
+  bump chain is not this shape: the normal ladder and track rules
+  apply to what it carries. (RM-0224)
+
 ## Release gate
 
-- Before cutting a release: the loop's stop condition must hold (the
-  last round's dispositions touched no review-relevant code) **and**
+- Before cutting a release: the pre-release cycle stopped clean —
+  its last round surfaced zero MED/HIGH beyond what the tracker
+  already held, and every MED/HIGH the cycle surfaced (filed or
+  duplicate-matched) is dispositioned
+  (a merged fix or a recorded decline) — **and**
   no unmerged PR carries an unresolved `opk-review` marker **and**
   both e2e suites are at baseline level with zero skips. Only then
   tag. (RM-0091)
