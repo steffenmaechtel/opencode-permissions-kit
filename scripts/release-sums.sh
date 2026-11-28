@@ -87,6 +87,20 @@ for f in $BLOCK_FILES; do
     else
         # Temp+mv on purpose (the make sums pattern): a failed rewrite
         # must never truncate the committed page in the working tree.
+        # Mode preservation (issue #819): mktemp makes the temp 0600
+        # regardless of the umask (probed 2026-11-28) and the mv would
+        # ride that mode into the tree -- the rewritten pages lost
+        # group access on kit-managed checkouts, where the agent user
+        # reads/reviews/tests them. Record the destination's mode and
+        # set it on the TEMP before the mv: the temp is the invoker's
+        # own file, so the chmod holds even where the destination is
+        # owned by someone else (a post-mv chmod would fail there).
+        # Stat failure fails loud, never an empty mode for chmod
+        # (#370 a C8, the doctor-core shape).
+        _rs_mode="$(stat -c %a "$path")" || {
+            echo "release-sums: cannot read the mode of $f -- not rewriting" >&2
+            exit 1
+        }
         _rs_tmp="$(mktemp "${path}.release-sums.XXXXXX")" || {
             echo "release-sums: mktemp failed for $f" >&2
             exit 1
@@ -104,6 +118,22 @@ for f in $BLOCK_FILES; do
             rm -f "$_rs_tmp"
             exit 1
         fi
+        # chmod resolves the NAME and follows a swapped symlink, and
+        # this checkout is group-writable -- the temp can be swapped
+        # for a link during the awk run. Re-check immediately before
+        # acting and refuse loud (#356 a B1, the doctor-core pairing;
+        # the residual gate->op window after this check is the house
+        # shape).
+        if [ -L "$_rs_tmp" ]; then
+            echo "release-sums: the $f temp turned into a symlink mid-write -- not writing" >&2
+            rm -f "$_rs_tmp"
+            exit 1
+        fi
+        chmod "$_rs_mode" "$_rs_tmp" || {
+            echo "release-sums: cannot set mode $_rs_mode on the $f temp -- not writing" >&2
+            rm -f "$_rs_tmp"
+            exit 1
+        }
         mv "$_rs_tmp" "$path"
         _rs_tmp=""
         # Post-rewrite verification (pr-00600 a A4): the guard above
