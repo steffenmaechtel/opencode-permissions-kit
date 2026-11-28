@@ -545,8 +545,10 @@ fi
 # destination's mode and chmods the TEMP (invoker-owned) before the mv.
 # Both arms drive the REAL script over a STALE block -- a fresh block
 # would take the no-op branch and green the mode assert vacuously --
-# and prove the fresh hash landed, so the mode asserts ride a real
-# rewrite.
+# and prove the per-page rewrite lines landed in the captured output:
+# the fresh hash in the page alone proves PRESENCE (mkrepo writes it
+# fresh already), the "entry checksum -> <sha>" line prints only on a
+# real rewrite, never on the no-op branch (#832 a A1).
 _rs819_stale="$(printf 'a%.0s' $(seq 1 64))"
 _rs819_stale_pages() {
     sed -i "s/^echo \"[0-9a-f]\\{64\\}  \\/tmp\\/opk-install.sh\"/echo \"${_rs819_stale}  \\/tmp\\/opk-install.sh\"/" \
@@ -570,10 +572,10 @@ _rs819_m2="$(stat -c %a "$WORK/r/docs/getting-started.md")"
 [ "$_rs819_m1" = "664" ] && [ "$_rs819_m2" = "664" ] &&
     pass "the rewrite keeps both 664 pages group-accessible under umask 077 (#819)" ||
     fail "the rewrite dropped the 664 mode (README=$_rs819_m1 gs=$_rs819_m2) (#819)"
-grep -q "$_rs819_fresh" "$WORK/r/README.md" &&
-    grep -q "$_rs819_fresh" "$WORK/r/docs/getting-started.md" &&
-    pass "the 664 mode assert rode a real rewrite (fresh hash landed)" ||
-    fail "no real rewrite happened -- the 664 mode assert would green vacuously"
+printf '%s' "$_rs819_out" | grep -qF "README.md entry checksum -> $_rs819_fresh" &&
+    printf '%s' "$_rs819_out" | grep -qF "getting-started.md entry checksum -> $_rs819_fresh" &&
+    pass "the 664 mode assert rode a real rewrite (per-page rewrite lines)" ||
+    fail "no real rewrite happened -- the 664 mode assert would green vacuously (out=$_rs819_out)"
 # 644 under the suite's own umask: the recorded mode is restored, not
 # a blind 664 (a blind chmod 664 reds here).
 mkrepo
@@ -588,9 +590,9 @@ _rs819_m2="$(stat -c %a "$WORK/r/docs/getting-started.md")"
     [ "$_rs819_m1" = "644" ] && [ "$_rs819_m2" = "644" ] &&
     pass "the rewrite restores a 644 page's own mode -- no blind 664 (#819)" ||
     fail "the rewrite did not preserve 644 (rc=$_rs819_rc modes=$_rs819_m1/$_rs819_m2) (#819)"
-grep -q "$_rs819_fresh" "$WORK/r/README.md" &&
-    pass "the 644 mode assert rode a real rewrite (fresh hash landed)" ||
-    fail "no real rewrite happened -- the 644 mode assert would green vacuously"
+printf '%s' "$_rs819_out" | grep -qF "README.md entry checksum -> $_rs819_fresh" &&
+    pass "the 644 mode assert rode a real rewrite (per-page rewrite line)" ||
+    fail "no real rewrite happened -- the 644 mode assert would green vacuously (out=$_rs819_out)"
 # The chmod is paired with its immediate [ -L ] re-check (#356 a B1,
 # the doctor-core pairing): deleting the guard reds this row.
 grep -qF '[ -L "$_rs_tmp" ]' "$RELSUMS" &&
