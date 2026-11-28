@@ -236,10 +236,11 @@ ui_ask() {
         printf '  %s > ' "$_q" >&2
     fi
     _ui_read _ans
-    # trailing CR stripped (#818 e U3): a piped CRLF answer delivered
-    # a control byte into the captured value (config.sh paths, install
-    # directories) — free-text CONTENT stays raw, control bytes do
-    # not ride along.
+    # CRs stripped (#818 e U3; wording exact since #818 f S1): a piped
+    # CRLF answer delivered a carriage return into the captured value
+    # (config.sh paths, install directories). Free-text CONTENT stays
+    # raw; the strip removes every CR and only the CR — not a
+    # control-byte filter.
     _ans="$(printf '%s' "$_ans" | tr -d '\r')"
     [ -z "$_ans" ] && _ans="$_d"
     printf '%s\n' "$_ans"
@@ -269,9 +270,10 @@ ui_confirm() {
     # standalone twin) since #818 e U1 — its y-default sites (the
     # pointer revert, the audit-log deletion) made the residual a
     # consent surface, so it closed instead of being recorded.
-    # ui_ask returns free text with a trailing CR stripped
-    # (#818 e U3): values must not carry control bytes; the CONTENT
-    # stays raw.
+    # ui_ask returns free text with CRs stripped (#818 e U3, wording
+    # exact since #818 f S1): values must not carry carriage returns;
+    # the CONTENT stays raw — the strip is CR-only, not a
+    # control-byte filter.
     _ans="$(printf '%s' "$_ans" | tr '[:upper:]' '[:lower:]' | tr -d '\r')"
     case "$_ans" in
         y | yes) return 0 ;;
