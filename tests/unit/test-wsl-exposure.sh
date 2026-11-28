@@ -206,7 +206,7 @@ else
     fail "status.sh skips the bridge warning for open@11 versions (1.18.33 / 2.0.18)"
 fi
 
-# --- xdg-open fallback shim (opencode 1.18.33+ / 2.0.18+ login fix) ---------------
+# --- xdg-open fallback shim (1.x / 2.x < 2.0.32 login fix, #257) ----------------
 check_live "lib manifest deploys bin/xdg-open 755" "$DEPLOYLIB" -q 'opencode-permissions-kit-lib/bin/xdg-open 755'
 # split legs (#346 wave 3): the path literal is the fetch-list entry
 # (stays in install.sh), the guarded ln sits in do_deploy_phase (the lib)
@@ -225,6 +225,66 @@ check_live "status.sh never-shadow verdict uses the shared PATH probe (0.0.42d S
 check_live "status.sh flags a dangling kit shim instead of green (0.0.42d C2)" \
     "$STATUS_CORE" \
     -qF 'shim symlink dangles'
+# version gate (#257 verdict parity): status's xdg-open row must answer
+# like update's deploy gate — the stale red alert never renders for a
+# binary that opens without one (opencode 2.x >= 2.0.32)
+check_live "status.sh gates the xdg-open verdict on the shim version gate (#257)" \
+    "$STATUS_CORE" \
+    -qF 'xdg_shim_needed_for'
+check_live "status.sh sources deploy-lib.sh for the version gate" \
+    "$STATUS" \
+    -qF 'sh/deploy-lib.sh'
+check_live "status.sh answers the version-gated not-needed row" \
+    "$STATUS_CORE" \
+    -qF 'opens without one'
+check_live "status.sh detail names the shim's served range via the deploy-lib pin" \
+    "$STATUS_CORE" \
+    -qF '2.x < $XDG_SHIM_FIX_VERSION only'
+# the red row's threshold literal must mirror XDG_SHIM_FIX_VERSION: the
+# row renders even when deploy-lib.sh is missing (set -u forbids reading
+# the variable there), so this sync check keeps a version bump a
+# coordinated move over both files
+_xsv="$(live_src "$DEPLOYLIB" | sed -n 's/^XDG_SHIM_FIX_VERSION="\([^"]*\)"$/\1/p' | head -n 1)"
+if [ -n "$_xsv" ] && live_src "$STATUS_CORE" | grep -qF "2.x < $_xsv"; then
+    pass "status xdg-open alert threshold mirrors XDG_SHIM_FIX_VERSION ($_xsv)"
+else
+    fail "status xdg-open alert threshold mirrors XDG_SHIM_FIX_VERSION ($_xsv)"
+fi
+
+# --- executed verdict matrix (direction pin, #830 a Q4) ---------------------------
+# The static pins above discriminate construct deletion only; review-concept.md
+# "Verification duty": a disposition claim owes a behavioral test, not prose —
+# a polarity flip must red.
+# The block is extracted with stubbed paths (sandbox: every path scratch).
+_vx_dir="$(work_new)"
+mkdir -p "$_vx_dir/bin"
+# controlled PATH for the extracted block (tests/AGENTS.md "Test sandbox
+# (unit suites)" extraction rule): the block carries a command -v probe,
+# so it must not see host tools — the scratch bin carries exactly the
+# externals the run reaches (grep/sort/tail in the gate, readlink in the
+# block — unexercised by the arms: leg 1 short-circuits on the empty
+# scratch bin), and the runner bakes this PATH.
+for _vx_tool in grep sort tail readlink; do
+    ln -s "$(command -v "$_vx_tool")" "$_vx_dir/bin/$_vx_tool"
+done
+_vx_lib="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib"
+_vx_s=$(grep -n '_st_xdg_unneeded=0' "$STATUS_CORE" | cut -d: -f1)
+_vx_e=$(grep -n 'deploys the shim when no real xdg-open exists' "$STATUS_CORE" | cut -d: -f1)
+sed -n "${_vx_s},$((_vx_e + 1))p" "$STATUS_CORE" |
+    sed "s|/usr/local/bin/xdg-open|$_vx_dir/bin/xdg-open|g" >"$_vx_dir/block.sh"
+{
+    printf '#!/bin/sh\nset -u\nUI_SILENT=1\n'
+    printf 'PATH="%s/bin"\n' "$_vx_dir"
+    printf 'SD="%s" LIBDIR="%s" ADV_VER="$1"\n' "$_vx_dir" "$_vx_lib"
+    printf '. "$LIBDIR/sh/ui.sh"\n. "$LIBDIR/sh/deploy-lib.sh"\n. "%s"\n' "$_vx_dir/block.sh"
+    printf 'printf "OK=%%s BAD=%%s\\n" "$UI_ROWS_OK" "$UI_ROWS_BAD"\n'
+} >"$_vx_dir/run.sh"
+check "executed verdict matrix: 2.4.1 opens without one -> green row only (#830 a Q4)" \
+    sh -c '[ "$(sh "$1" 2.4.1)" = "OK=1 BAD=0" ]' _ "$_vx_dir/run.sh"
+check "executed verdict matrix: 1.19.5 -> red alert (direction pin, #830 a Q4)" \
+    sh -c '[ "$(sh "$1" 1.19.5)" = "OK=0 BAD=1" ]' _ "$_vx_dir/run.sh"
+check "executed verdict matrix: unknown version -> red, never false green (#830 a Q4)" \
+    sh -c '[ "$(sh "$1" "")" = "OK=0 BAD=1" ]' _ "$_vx_dir/run.sh"
 
 # --- uninstall consent (internal/records/wsl-conf-consent.md) --------------------------
 UNINSTALL="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/uninstall.sh"

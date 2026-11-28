@@ -208,7 +208,8 @@ update_redeploy_cli_links() {
 }
 
 update_redeploy_xdg_shim() {
-    # --- xdg-open fallback shim (opencode 1.18.33+ / 2.0.18+ login fix) -------------
+    # --- xdg-open fallback shim (open@11 login fix for opencode 1.18.33+/2.0.18+, #257) ---
+    # gate serves the full 1.x line and 2.x < 2.0.32
 
     # Position (#257): runs AFTER update_binary_upgrade in update.sh's
     # section order — the gate below reads the DEPLOYED binary's

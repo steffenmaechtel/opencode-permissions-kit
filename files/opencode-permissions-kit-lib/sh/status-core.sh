@@ -2098,9 +2098,26 @@ status_section_wsl2() {
  then sudo opk wsl-add-opencode-1-fix (wsl.conf carrier)"
             fi
             # xdg-open fallback shim (bin/xdg-open): open@11's fallback path
-            # crashes opencode 2.x device logins when no xdg-open exists.
+            # (bundled from 1.18.33/2.0.18, upstream PR #51414) crashes
+            # device logins when no xdg-open exists — opencode handles a
+            # missing xdg-open itself only from 2.0.32 (XDG_SHIM_FIX_VERSION,
+            # upstream #52548 / PR #56082; 1.18.33/2.0.18 above are the
+            # bridge thresholds, NOT the shim's). Verdict rule = update's
+            # deploy gate (xdg_shim_needed_for in sh/deploy-lib.sh, issue
+            # #257): a binary with a PROVEN version that opens without one
+            # renders green, never the stale alert — an unprovable shape
+            # (unknown version, missing gate lib) keeps the red verdict
+            # safe-side, like the bridge block above (opk update withheld
+            # the shim by the same gate — the old version-blind verdict
+            # made status and update disagree forever on that host shape).
             # Dangling-target check (0.0.42d C2): readlink alone reports a
             # kit symlink whose library copy is gone as healthy.
+            _st_xdg_unneeded=0
+            if [ -n "${ADV_VER:-}" ] && command -v xdg_shim_needed_for >/dev/null 2>&1; then
+                case "$ADV_VER" in
+                    2.*) if ! xdg_shim_needed_for 2 "$ADV_VER"; then _st_xdg_unneeded=1; fi ;;
+                esac
+            fi
             if [ -L /usr/local/bin/xdg-open ] &&
                 [ "$(readlink /usr/local/bin/xdg-open 2>/dev/null || true)" = "$LIBDIR/bin/xdg-open" ]; then
                 if [ -x "$LIBDIR/bin/xdg-open" ]; then
@@ -2112,8 +2129,15 @@ status_section_wsl2() {
             elif { command -v xdg_open_real_exists >/dev/null 2>&1 && xdg_open_real_exists; } ||
                 [ -x /usr/local/bin/xdg-open ]; then
                 ui_kv_ok "xdg-open fallback" "not needed — real xdg-open present"
+            elif [ "$_st_xdg_unneeded" -eq 1 ]; then
+                ui_kv_ok "xdg-open fallback" "not needed — opencode $ADV_VER opens without one"
+                ui_detail "the shim serves 1.x and 2.x < $XDG_SHIM_FIX_VERSION only"
             else
-                ui_kv_bad "xdg-open fallback" "missing — opencode 1.18.33+ / 2.0.18+ device logins crash"
+                # The threshold literal mirrors XDG_SHIM_FIX_VERSION (sync
+                # pin in test-wsl-exposure.sh): this row must render even
+                # when deploy-lib.sh is missing, so it cannot read the
+                # variable (set -u).
+                ui_kv_bad "xdg-open fallback" "missing — logins crash without one (onset 1.18.33/2.0.18; 2.x < 2.0.32)"
                 ui_detail "fix: sudo opk update (deploys the shim when no real xdg-open exists)"
             fi
         fi
