@@ -545,10 +545,12 @@ fi
 # destination's mode and chmods the TEMP (invoker-owned) before the mv.
 # Both arms drive the REAL script over a STALE block -- a fresh block
 # would take the no-op branch and green the mode assert vacuously --
-# and prove the per-page rewrite lines landed in the captured output:
-# the fresh hash in the page alone proves PRESENCE (mkrepo writes it
-# fresh already), the "entry checksum -> <sha>" line prints only on a
-# real rewrite, never on the no-op branch (#832 a A1).
+# and prove the rewrite lines landed in the captured output: the fresh
+# hash in the page alone proves PRESENCE (mkrepo writes it fresh
+# already), the "entry checksum -> <sha>" line prints only on a real
+# rewrite, never on the no-op branch (#832 a A1). Arm 1 proves both
+# pages' lines; arm 2 proves README's (arm 2's gs mode assert rides
+# arm 1's both-page proof -- the asymmetry is recorded, #832 b B1).
 _rs819_stale="$(printf 'a%.0s' $(seq 1 64))"
 _rs819_stale_pages() {
     sed -i "s/^echo \"[0-9a-f]\\{64\\}  \\/tmp\\/opk-install.sh\"/echo \"${_rs819_stale}  \\/tmp\\/opk-install.sh\"/" \
