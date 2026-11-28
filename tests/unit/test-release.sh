@@ -537,6 +537,66 @@ else
     fail "sums: fresh manifest takes the no-op branch (rc=$_701_rc out=$_701_out) (#701)"
 fi
 
+# --- 6i. issue #819: the rewrite preserves the destination's file mode -------------
+# mktemp makes the temp 0600 regardless of the umask (probed 2026-11-28)
+# and the mv used to ride that mode into the tree: the rewritten pages
+# lost group access on kit-managed checkouts, where the agent user
+# reads/reviews/tests them (PR #818 a B6). The fix records the
+# destination's mode and chmods the TEMP (invoker-owned) before the mv.
+# Both arms drive the REAL script over a STALE block -- a fresh block
+# would take the no-op branch and green the mode assert vacuously --
+# and prove the fresh hash landed, so the mode asserts ride a real
+# rewrite.
+_rs819_stale="$(printf 'a%.0s' $(seq 1 64))"
+_rs819_stale_pages() {
+    sed -i "s/^echo \"[0-9a-f]\\{64\\}  \\/tmp\\/opk-install.sh\"/echo \"${_rs819_stale}  \\/tmp\\/opk-install.sh\"/" \
+        "$WORK/r/README.md" "$WORK/r/docs/getting-started.md"
+}
+# 664 + umask 077 (the issue's pin shape): the group access survives.
+mkrepo
+_rs819_fresh="$(sha256sum "$WORK/r/files/install.sh" | cut -d' ' -f1)"
+chmod 664 "$WORK/r/README.md" "$WORK/r/docs/getting-started.md"
+_rs819_stale_pages
+_rs819_rc=0
+_rs819_out="$(
+    umask 077
+    sh "$WORK/r/scripts/release-sums.sh" 2>&1
+)" || _rs819_rc=$?
+[ "$_rs819_rc" -eq 0 ] &&
+    pass "release-sums rewrites a stale block under umask 077 (issue #819)" ||
+    fail "release-sums failed under umask 077 (rc=$_rs819_rc out=$_rs819_out) (issue #819)"
+_rs819_m1="$(stat -c %a "$WORK/r/README.md")"
+_rs819_m2="$(stat -c %a "$WORK/r/docs/getting-started.md")"
+[ "$_rs819_m1" = "664" ] && [ "$_rs819_m2" = "664" ] &&
+    pass "the rewrite keeps both 664 pages group-accessible under umask 077 (#819)" ||
+    fail "the rewrite dropped the 664 mode (README=$_rs819_m1 gs=$_rs819_m2) (#819)"
+grep -q "$_rs819_fresh" "$WORK/r/README.md" &&
+    grep -q "$_rs819_fresh" "$WORK/r/docs/getting-started.md" &&
+    pass "the 664 mode assert rode a real rewrite (fresh hash landed)" ||
+    fail "no real rewrite happened -- the 664 mode assert would green vacuously"
+# 644 under the suite's own umask: the recorded mode is restored, not
+# a blind 664 (a blind chmod 664 reds here).
+mkrepo
+_rs819_fresh="$(sha256sum "$WORK/r/files/install.sh" | cut -d' ' -f1)"
+chmod 644 "$WORK/r/README.md" "$WORK/r/docs/getting-started.md"
+_rs819_stale_pages
+_rs819_rc=0
+_rs819_out="$(sh "$WORK/r/scripts/release-sums.sh" 2>&1)" || _rs819_rc=$?
+_rs819_m1="$(stat -c %a "$WORK/r/README.md")"
+_rs819_m2="$(stat -c %a "$WORK/r/docs/getting-started.md")"
+[ "$_rs819_rc" -eq 0 ] &&
+    [ "$_rs819_m1" = "644" ] && [ "$_rs819_m2" = "644" ] &&
+    pass "the rewrite restores a 644 page's own mode -- no blind 664 (#819)" ||
+    fail "the rewrite did not preserve 644 (rc=$_rs819_rc modes=$_rs819_m1/$_rs819_m2) (#819)"
+grep -q "$_rs819_fresh" "$WORK/r/README.md" &&
+    pass "the 644 mode assert rode a real rewrite (fresh hash landed)" ||
+    fail "no real rewrite happened -- the 644 mode assert would green vacuously"
+# The chmod is paired with its immediate [ -L ] re-check (#356 a B1,
+# the doctor-core pairing): deleting the guard reds this row.
+grep -qF '[ -L "$_rs_tmp" ]' "$RELSUMS" &&
+    pass "release-sums re-checks the temp before the chmod (#819)" ||
+    fail "release-sums lost the [ -L ] re-check before its chmod (#819)"
+
 # --- 7. static: test gate + suite wiring -------------------------------------------
 grep -q 'make -C "$REPO" test check-version' "$RELEASE" &&
     pass "release runs the suite (make test check-version) by default" ||
