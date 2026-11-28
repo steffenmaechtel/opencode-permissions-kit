@@ -1866,7 +1866,7 @@ do_deploy_phase() {
         fi
     fi
 
-    # xdg-open fallback (opencode 1.18.33+ / 2.0.18+ login fix): their
+    # xdg-open fallback (login fix for 1.x and 2.x < 2.0.32): their
     # bundled opener (open@11) falls back to xdg-open when powershell.exe
     # is not executable for the caller — without any xdg-open the device
     # login dies (2.x: uncaught crash). Deploy the kit shim ONLY while

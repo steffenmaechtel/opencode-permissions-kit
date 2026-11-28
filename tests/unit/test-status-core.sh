@@ -1239,7 +1239,8 @@ _xl_combined="$(
 # the Git protection section's cross-lib; #777 added git-heal-core.sh,
 # the git-heal section's pointer resolver); wsl-browser-bridge.sh's
 # never-shadow probe is the optional surface the xdg call site
-# command-v-guards. Not the whole sh/ glob — its wrapper-side scripts
+# command-v-guards; deploy-lib.sh rides the same shape (the xdg-open
+# version gate xdg_shim_needed_for, issue #257's verdict-parity wave). Not the whole sh/ glob — its wrapper-side scripts
 # define shell hooks (ddev(), note()) that are not status's callable
 # surface. Token extraction stays line-separated: a
 # tr -d '[:space:]()' concatenates every definition into one token and
@@ -1253,7 +1254,8 @@ for _xl_rel in opencode-permissions-kit-lib/sh/git-check.sh \
     opencode-permissions-kit-lib/sh/advisories.sh \
     opencode-permissions-kit-lib/sh/git-protection-core.sh \
     opencode-permissions-kit-lib/sh/git-heal-core.sh \
-    opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh; do
+    opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh \
+    opencode-permissions-kit-lib/sh/deploy-lib.sh; do
     _xl_lib="$SCRIPT_DIR/../../files/$_xl_rel"
     [ -f "$_xl_lib" ] || {
         _xl_missing="$_xl_missing (missing lib $_xl_rel)"

@@ -151,6 +151,20 @@ if [ -f "$GIT_HEAL_CORE" ]; then
     # shellcheck disable=SC1090
     . "$GIT_HEAL_CORE"
 fi
+# deploy-lib.sh, the same cross-lib shape (the xdg-open shim's version
+# gate, issue #257): the WSL section's xdg-open verdict must answer
+# exactly like install/update's deploy gate — xdg_shim_needed_for and
+# XDG_SHIM_FIX_VERSION are THE one definition (a re-implemented copy in
+# status-core would drift from the gate). Definitions-only lib (no
+# top-level side effects); fail-soft on a missing or outdated copy —
+# the call site degrades to the red "missing" verdict, never to a
+# false green (the xdg_open_real_exists probe's documented direction).
+DEPLOY_LIB="$ST_CALL_DIR/../sh/deploy-lib.sh"
+[ -f "$DEPLOY_LIB" ] || DEPLOY_LIB="$LIBDIR/sh/deploy-lib.sh"
+if [ -f "$DEPLOY_LIB" ]; then
+    # shellcheck disable=SC1090
+    . "$DEPLOY_LIB"
+fi
 
 VERSION="0.0.0"
 DEFAULT_USER=""

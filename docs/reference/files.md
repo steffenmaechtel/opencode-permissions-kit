@@ -256,9 +256,10 @@ executed by git and sudo — see [the how-to](../how-to/git-heal-hooks.md)).
 Deployment notes:
 
 - `/usr/local/bin/xdg-open` is deployed only while no real xdg-open exists
-  AND the installed opencode predates the upstream fix — opencode
-  1.18.33+/2.0.18+ device-logins crash without it; opencode ≥ 2.0.32 opens
-  without one and the kit withholds/removes the shim there.
+  AND the installed opencode still needs it: from 1.18.33/2.0.18 the bundled
+  opener falls back to `xdg-open`, so a missing one crashes device logins
+  there; opencode ≥ 2.0.32 opens without one and the kit withholds/removes
+  the shim (the 1.x line keeps it).
 - `bin/browser-bridge` is deployed into the `wsl/` tree; re-deployed by
   `opk wsl-add-opencode-1-fix`. The powershell.exe stand-in forwards to the
   real powershell.exe when the caller may execute it, `exit 0` otherwise
