@@ -406,7 +406,9 @@ review runs as the **pre-release review cycle** before the bump
 [agent/review-concept.md](../../agent/review-concept.md), "The
 pre-release review cycle") — review rounds file their findings as
 issues, the required ones land as their own fix PRs, and the cycle
-stops at a round with zero undispositioned MED/HIGH. With that stop
+stops at a round that surfaces zero MED/HIGH beyond what the tracker
+already holds, with every MED/HIGH the cycle filed dispositioned (a
+merged fix or a recorded decline). With that stop
 holding, the bump PR is bookkeeping only — no review round, no fix
 waves, merge straight away.
 
@@ -458,7 +460,8 @@ and pushes (never force-pushes):
 ```bash
 # 1) Pre-release review cycle, BEFORE the bump — see review.md
 #    "Commissioning the pre-release review cycle": freeze, review
-#    rounds, issue fixes, stop at zero undispositioned MED/HIGH.
+#    rounds, issue fixes, stop at zero new MED/HIGH with every
+#    filed MED/HIGH fixed or declined.
 #    Nothing below runs before that stop holds.
 
 # 2) Version bump PR — commission the agent: it runs the chain,
@@ -490,7 +493,7 @@ the future `stable` bytes, so the hash the release will serve is the
 hash the docs carry. `make release` pre-flights it (step 2.6) and
 refuses a stale block.
 
-`make release VERSION=0.0.61 ARGS=--dry-run` prints the steps without
+`make release VERSION=0.1.1 ARGS=--dry-run` prints the steps without
 changing anything.
 
 **Known residual — the CI-status gate fails open on unanswered hosts

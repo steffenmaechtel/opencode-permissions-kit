@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**224 metas · 220 active · 4 retired · 15 review-pending · next due 2026-11-28**
+**224 metas · 220 active · 4 retired · 16 review-pending · next due 2026-11-28**
 
 ## Actionable
 
 - **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224
-- **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28)
+- **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28)
 
 ## AGENTS.md
 
@@ -219,7 +219,7 @@
 | [RM-0121](0/1/2/RM-0121.md) | Write-through: the loop never | active | approved | 1m | 2026-11-28 |
 | [RM-0122](0/1/2/RM-0122.md) | Scope brake (binding in | active | approved | 1m | 2026-11-28 |
 | [RM-0123](0/1/2/RM-0123.md) | Scope budget (autonomous commissions): the | active | approved | 1m | 2026-11-28 |
-| [RM-0138](0/1/3/RM-0138.md) | A fix-wave re-review is itself | active | approved | 1m | 2026-12-07 |
+| [RM-0138](0/1/3/RM-0138.md) | A fix-wave re-review is itself | active | **amended — pending** | 1m | 2026-12-07 |
 | [RM-0175](0/1/7/RM-0175.md) | The posted.log entry is | active | approved | 1m | 2026-12-20 |
 
 ### The loop and the stop rule

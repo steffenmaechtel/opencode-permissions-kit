@@ -354,7 +354,7 @@ High tier runs its 5–10 axes never more than 5 concurrent (staged,
 backfilled — the account-wide burst cap); the second independent
 agent per axis is redundancy replacing depth ("Parallel reviewer
 agents"). The release-critical option adds it on top of a
-snapshot-scope pass; high tier never staffs a loop round. Med
+snapshot-scope pass; high tier never staffs a fix-loop round. Med
 tier's non-shipped triggers: the round diff exceeds ~150 lines,
 touches CI-gating semantics (`.github/`, `Makefile`) or ships
 root-running `scripts/` code.
@@ -1062,7 +1062,8 @@ PR-native cases. The maintainer's side of commissioning it lives in
   full snapshot-scope pass — round a, high tier, lettering per-PR:
   round a plus the closing summary, the round identity carries the
   branch name, never a letter — and its PR body says
-  `Track: non-shipped (review-only)`. (RM-0219)
+  `Track: non-shipped (review-only)`, the paths parenthetical's
+  sanctioned substitute for a zero-path diff. (RM-0219)
 - One fresh session runs each round — fan-out, curation,
   verification, disposition, round-a comment, closing summary — and
   it NEVER implements: every finding's fix is commissioned as its
@@ -1088,8 +1089,10 @@ PR-native cases. The maintainer's side of commissioning it lives in
   round whose curated findings carry zero MED/HIGH not already in
   the tracker — a finding that duplicate-matches an open or declined
   issue is recorded, never re-filed (a declined MED otherwise
-  re-blocks the stop forever). With the stop holding, master is
-  releasable as-is. (RM-0222)
+  re-blocks the stop forever). With the stop holding, the cycle ends;
+  master is releasable once every MED/HIGH the cycle surfaced is
+  dispositioned (the release gate's check — the round-sequencing
+  above already guarantees it for the cycle's own issues). (RM-0222)
 - The cycle cap is a hard brake, not a target (default 4 rounds):
   from round 3 on, the round's loop status reports the distance to
   the cap; reaching it hands the cycle to the maintainer instead of
@@ -1105,9 +1108,10 @@ PR-native cases. The maintainer's side of commissioning it lives in
 
 ## Release gate
 
-- Before cutting a release: the pre-release cycle's stop condition
-  must hold (its last round's curated findings carry zero
-  undispositioned MED/HIGH) **and**
+- Before cutting a release: the pre-release cycle stopped clean —
+  its last round surfaced zero MED/HIGH beyond what the tracker
+  already held, and every MED/HIGH the cycle filed is dispositioned
+  (a merged fix or a recorded decline) — **and**
   no unmerged PR carries an unresolved `opk-review` marker **and**
   both e2e suites are at baseline level with zero skips. Only then
   tag. (RM-0091)

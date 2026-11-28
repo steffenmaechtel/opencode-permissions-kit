@@ -299,8 +299,9 @@ axes).
 The pre-release review cycle (2026-11-28) inverts the shape: review
 rounds discover and file (one fresh session per round PR, zero fixes
 in the review PR), fixes run as their own cases with their own
-loops, and the cycle stops at a round with zero undispositioned
-MED/HIGH. Expected round count follows the convergence data above
+loops, and the cycle stops at a round that surfaces zero MED/HIGH
+beyond what the tracker already holds (every MED/HIGH the cycle
+filed dispositioned). Expected round count follows the convergence data above
 (2–7 snapshots) with the fix-induced share now dying inside the fix
 cases' own loops instead of the release loop — to be measured on
 the next release.
