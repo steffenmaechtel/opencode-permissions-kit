@@ -2098,15 +2098,18 @@ status_section_wsl2() {
  then sudo opk wsl-add-opencode-1-fix (wsl.conf carrier)"
             fi
             # xdg-open fallback shim (bin/xdg-open): open@11's fallback path
-            # crashes device logins when no xdg-open exists — on the 1.x
-            # line and on 2.x < XDG_SHIM_FIX_VERSION (2.0.32, upstream
-            # #52548 / PR #56082; 1.18.33/2.0.18 above are the bridge
-            # thresholds, NOT the shim's). Verdict rule = update's deploy
-            # gate (xdg_shim_needed_for in sh/deploy-lib.sh, issue #257):
-            # a binary that opens without one never renders the stale
-            # alert (opk update withheld the shim by the same gate — the
-            # old version-blind verdict made status and update disagree
-            # forever on exactly that host shape).
+            # (bundled from 1.18.33/2.0.18, upstream PR #51414) crashes
+            # device logins when no xdg-open exists — opencode handles a
+            # missing xdg-open itself only from 2.0.32 (XDG_SHIM_FIX_VERSION,
+            # upstream #52548 / PR #56082; 1.18.33/2.0.18 above are the
+            # bridge thresholds, NOT the shim's). Verdict rule = update's
+            # deploy gate (xdg_shim_needed_for in sh/deploy-lib.sh, issue
+            # #257): a binary with a PROVEN version that opens without one
+            # renders green, never the stale alert — an unprovable shape
+            # (unknown version, missing gate lib) keeps the red verdict
+            # safe-side, like the bridge block above (opk update withheld
+            # the shim by the same gate — the old version-blind verdict
+            # made status and update disagree forever on that host shape).
             # Dangling-target check (0.0.42d C2): readlink alone reports a
             # kit symlink whose library copy is gone as healthy.
             _st_xdg_unneeded=0
@@ -2134,7 +2137,7 @@ status_section_wsl2() {
                 # pin in test-wsl-exposure.sh): this row must render even
                 # when deploy-lib.sh is missing, so it cannot read the
                 # variable (set -u).
-                ui_kv_bad "xdg-open fallback" "missing — device logins crash on opencode 1.x / 2.x < 2.0.32"
+                ui_kv_bad "xdg-open fallback" "missing — device logins crash on opencode 1.18.33+ / 2.x < 2.0.32"
                 ui_detail "fix: sudo opk update (deploys the shim when no real xdg-open exists)"
             fi
         fi

@@ -585,10 +585,12 @@ opencode still needs it — opencode ≥ 2.0.32 opens without one itself, so
 on current 2.x the kit withholds the shim (1.x never got the upstream fix
 and always keeps it).
 
-`opk status` reports the bridge and shim states — the shim row applies the
-same version rule as the deploy gate (green "not needed" once the installed
-opencode opens without one; red only where the 1.x line or 2.x < 2.0.32
-still crashes without a shim). The wrapper warns on every start while the
+`opk status` reports the bridge and shim states — the shim row follows the
+deploy gate's version rule: green "not needed" when a proven opencode 2.x
+≥ 2.0.32 opens without one; red for the 1.x line and 2.x < 2.0.32 (which
+crash without a shim), and safe-side also whenever the state is unprovable —
+unknown version or missing gate library — even if the binary itself would
+open fine. The wrapper warns on every start while the
 carrier is missing. `OPK_BROWSER_BRIDGE_DEBUG=1` before a direct
 invocation traces the decision. Uninstall asks before removing the block and
 always removes the stand-in tree and the shim symlink.

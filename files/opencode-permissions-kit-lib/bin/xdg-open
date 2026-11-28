@@ -4,14 +4,17 @@
 # Deployed into the library and symlinked as /usr/local/bin/xdg-open —
 # only while no real xdg-open exists (install/update never shadow one).
 #
-# Why (the opencode 2.x device-login crash): the browser opener bundled
+# Why (the opencode device-login crash): the browser opener bundled
 # with opencode 1.18.33+/2.0.18+ (npm `open` 11.x, upstream PR #51414)
 # ignores the kit's wsl.conf carrier, access-checks powershell.exe BEFORE
 # spawning and falls back to `xdg-open` — on plain Linux it goes there
 # directly. WSL distros and minimal servers routinely ship no xdg-open,
-# and the failed spawn escapes opencode 2.x's error handling as an
-# uncaught defect: `opencode auth login` (OpenCode Console account) dies
-# right after printing URL and device code. This shim turns that crash
+# and through 2.0.31 the failed spawn escaped opencode 2.x's error
+# handling as an uncaught defect: `opencode auth login` (OpenCode Console
+# account) dies right after printing URL and device code. From 2.0.32
+# opencode handles a missing xdg-open itself (upstream #52548, PR
+# #56082) — the shim then serves the 1.x line and 2.x < 2.0.32 only
+# (XDG_SHIM_FIX_VERSION in sh/deploy-lib.sh). This shim turns that crash
 # into the designed degradation the 1.x bridge already provides.
 #
 # Mechanism: pure delegation to bin/browser-bridge with powershell-style

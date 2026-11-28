@@ -208,7 +208,7 @@ update_redeploy_cli_links() {
 }
 
 update_redeploy_xdg_shim() {
-    # --- xdg-open fallback shim (1.x / 2.x < 2.0.32 login fix, #257) ----------------
+    # --- xdg-open fallback shim (open@11 login fix 1.18.33+/2.0.18+; gate serves 1.x / 2.x < 2.0.32, #257) ---
 
     # Position (#257): runs AFTER update_binary_upgrade in update.sh's
     # section order — the gate below reads the DEPLOYED binary's

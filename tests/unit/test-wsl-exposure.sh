@@ -251,6 +251,31 @@ else
     fail "status xdg-open alert threshold mirrors XDG_SHIM_FIX_VERSION ($_xsv)"
 fi
 
+# --- executed verdict matrix (direction pin, #830 a Q4) ---------------------------
+# The static pins above discriminate construct deletion only; review-concept.md
+# "Verification duty": a disposition claim owes a behavioral test, not prose —
+# a polarity flip must red.
+# The block is extracted with stubbed paths (sandbox: every path scratch).
+_vx_dir="$(work_new)"
+mkdir -p "$_vx_dir/bin"
+_vx_lib="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib"
+_vx_s=$(grep -n '_st_xdg_unneeded=0' "$STATUS_CORE" | cut -d: -f1)
+_vx_e=$(grep -n 'deploys the shim when no real xdg-open exists' "$STATUS_CORE" | cut -d: -f1)
+sed -n "${_vx_s},$((_vx_e + 1))p" "$STATUS_CORE" |
+    sed "s|/usr/local/bin/xdg-open|$_vx_dir/bin/xdg-open|g" >"$_vx_dir/block.sh"
+{
+    printf '#!/bin/sh\nset -u\nUI_SILENT=1\n'
+    printf 'SD="%s" LIBDIR="%s" ADV_VER="$1"\n' "$_vx_dir" "$_vx_lib"
+    printf '. "$LIBDIR/sh/ui.sh"\n. "$LIBDIR/sh/deploy-lib.sh"\n. "%s"\n' "$_vx_dir/block.sh"
+    printf 'printf "OK=%%s BAD=%%s\\n" "$UI_ROWS_OK" "$UI_ROWS_BAD"\n'
+} >"$_vx_dir/run.sh"
+check "executed verdict matrix: 2.4.1 opens without one -> green row only (#830 a Q4)" \
+    sh -c '[ "$(sh "$1" 2.4.1)" = "OK=1 BAD=0" ]' _ "$_vx_dir/run.sh"
+check "executed verdict matrix: 1.19.5 -> red alert (direction pin, #830 a Q4)" \
+    sh -c '[ "$(sh "$1" 1.19.5)" = "OK=0 BAD=1" ]' _ "$_vx_dir/run.sh"
+check "executed verdict matrix: unknown version -> red, never false green (#830 a Q4)" \
+    sh -c '[ "$(sh "$1" "")" = "OK=0 BAD=1" ]' _ "$_vx_dir/run.sh"
+
 # --- uninstall consent (internal/records/wsl-conf-consent.md) --------------------------
 UNINSTALL="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/uninstall.sh"
 UNINSTALL_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/uninstall-core.sh"
