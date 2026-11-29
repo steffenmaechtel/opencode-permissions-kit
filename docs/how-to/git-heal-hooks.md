@@ -108,7 +108,10 @@ lockout risk; both also carry the #653 heal-drift, repo-config-key,
 planted-hook and worktree integrity rows ([the security
 model](../concepts/security-model.md)
 describes them). `opk uninstall` unsets the kit-owned `core.hooksPath`
-before removing the library (a dangling path would break your git).
+of the configured developer (install.conf `DEFAULT_USER`) before
+removing the library — a dangling path would not fail your git, but it
+silently bypasses your repos' own hooks (git uses `core.hooksPath`
+instead of each repo's `.git/hooks`).
 
 ## What the root heal may and may not do
 

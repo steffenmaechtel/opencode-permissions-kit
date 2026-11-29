@@ -700,6 +700,28 @@ else
     fail "rc cleanup hygiene incomplete (#371 A7/I3)"
 fi
 
+# #821 U4: the rc PATH export line ships INERT — guarded by the kit CLI
+# file, the documented neighbor pattern (the shell-warn.sh /
+# ddev-terminal.sh hook lines), so a third-party /usr/local/bin/opencode
+# stops shadowing the developer's own binary once the library is gone.
+# The line is written via the house dq-splice wrap: the pin greps the
+# two FRAGMENTS separately (a contiguous-phrase grep would red on the
+# wrap, conventions "Formatting (shfmt)"). The dedupe probe (matching
+# BOTH the guarded and the legacy unguarded spelling) stays pinned — a
+# re-install must never append a second line — and the old unguarded
+# writer literal is gone (absence pin, un-ridden by design).
+if live_src "$LIB" |
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/bin/opk ] && export PATH=\"' &&
+    live_src "$LIB" |
+    grep -qF '/usr/local/bin:\$PATH\"  # opencode permissions kit (PATH export)' &&
+    live_src "$LIB" | grep -qF "sudo grep -q 'export PATH="; then
+    pass "rc PATH export line ships guarded (inert after uninstall), dedupe probe kept (#821 U4)"
+else
+    fail "rc PATH export guard line missing or malformed (#821 U4)"
+fi
+check_absent "rc PATH export: the legacy unguarded writer literal is gone (#821 U4)" \
+    "$LIB" -qF "echo 'export PATH="
+
 # A4R: _oc_install_agent_config propagates staged_write's rc past the
 # trailing rm (the latent trap for a future tested-context caller).
 if live_src "$LIB" | grep -qF '_oic_rc=$?' &&

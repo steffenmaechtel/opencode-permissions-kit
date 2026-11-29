@@ -72,6 +72,7 @@ fi
 _defs="prompt_yn run_q un_rc_q un_opencode_user_gate un_context_load
 un_sudoers_remove un_wrapper_remove un_cli_remove un_xdg_open_remove
 un_tui_plugins_remove un_wsl_bridge_remove un_git_heal_remove
+_un_gh_cfgread _un_gh_cfgunset
 un_git_protection_remove un_library_remove
 un_umask_remove
 un_group_membership_remove un_projects_revert un_config_dirs_remove
@@ -614,8 +615,10 @@ if printf '%s' "$LOOP_OUT" | grep -qF "find $WORK/fakeproj" &&
     printf '%s' "$LOOP_OUT" | grep -qF 'xargs -0' &&
     printf '%s' "$LOOP_OUT" | grep -qF 'un-revert-chown' &&
     printf '%s' "$LOOP_OUT" | grep -qF 'devuser:devgroup' &&
+    printf '%s' "$LOOP_OUT" | grep -qF "sudo chmod g-s $WORK/fakeproj" &&
+    printf '%s' "$LOOP_OUT" | grep -qF "sudo chmod -t $WORK/fakeproj" &&
     printf '%s' "$LOOP_OUT" | grep -qF -- '! -type l'; then
-    pass "ownership revert: uid/gid-matched chown to the developer per root (issue #74)"
+    pass "ownership revert: uid/gid-matched chown to the developer per root (issue #74); both kit-set root mode bits stripped (#821 U9)"
 else
     fail "ownership revert loop (out=$(printf '%s' "$LOOP_OUT" | head -5))"
 fi
@@ -1057,17 +1060,19 @@ if printf '%s' "$FOUT" | grep -qF 'setfacl -x g:60002 failed' &&
     printf '%s' "$FOUT" | grep -qF 'setfacl -d -x g:60001 failed' &&
     ! printf '%s' "$FOUT" | grep -qF 'find-chown failed' &&
     ! printf '%s' "$FOUT" | grep -qF 'chmod g-s failed' &&
+    ! printf '%s' "$FOUT" | grep -qF 'chmod -t failed' &&
     ! printf '%s' "$FOUT" | grep -qF 'kit ACL entries removed:'; then
     pass "setfacl failure: both principals' ops named, other ops not (#218)"
 else
     fail "setfacl failure arms — names must discriminate (out=$(_unarm_show "$FOUT")) (#218)"
 fi
 FOUT=$(_un_loop_out "chmod" false 60000 60002 60001) || true
-if printf '%s' "$FOUT" | grep -qF 'PARTIALLY completed (chmod g-s failed)' &&
+if printf '%s' "$FOUT" | grep -qF 'PARTIALLY completed (chmod g-s failed, chmod -t failed)' &&
+    printf '%s' "$FOUT" | grep -qF 'chmod -t failed' &&
     printf '%s' "$FOUT" | grep -qF 'WARN: could not fully revert' &&
     ! printf '%s' "$FOUT" | grep -qF 'find-chown failed' &&
     ! printf '%s' "$FOUT" | grep -qF 'kit ACL entries removed:'; then
-    pass "chmod g-s failure: named in degraded closing + WARN (#218)"
+    pass "chmod g-s/-t failures: both named in degraded closing + WARN (#218, #821 U9)"
 else
     fail "chmod g-s failure arms (out=$(_unarm_show "$FOUT")) (#218)"
 fi
@@ -1110,6 +1115,7 @@ fi
 # stay green.
 FOUT=$(_un_loop_out "find setfacl chmod" true 60000 60002 60001) || true
 if printf '%s' "$FOUT" | grep -qF '[DRY] sudo find' &&
+    printf '%s' "$FOUT" | grep -qF "[DRY] sudo chmod -t $WORK/fakeproj" &&
     printf '%s' "$FOUT" | grep -qF "log: project ownership reverted + kit ACL entries removed: $WORK/fakeproj" &&
     ! printf '%s' "$FOUT" | grep -qF 'PARTIALLY' &&
     ! printf '%s' "$FOUT" | grep -qF 'WARN:' &&
@@ -1139,7 +1145,7 @@ fi
 # lexically), `/var/.` (dot segment) and `.` (relative) are skipped
 # loudly; the primary root is still processed normally. Op negatives
 # cover every op verb (#243 d Q3): find, both setfacl spellings and
-# chmod g-s.
+# both chmod ops (g-s, and -t since #821 U9).
 # #665: a glob-bearing EXISTING root (the [ ! -d ] gate sits before
 # the form gates — a nonexistent one would be eaten silently). The
 # for-list in _un_loop_out word-splits the extra string; the quoted
@@ -1155,10 +1161,13 @@ if printf '%s' "$FOUT" | grep -qF 'Skipping malformed project path (dot, empty s
     ! printf '%s' "$FOUT" | grep -qF 'sudo setfacl -R -x g:60002 //etc' &&
     ! printf '%s' "$FOUT" | grep -qF 'sudo setfacl -R -d -x g:60002 //etc' &&
     ! printf '%s' "$FOUT" | grep -qF 'sudo chmod g-s //etc' &&
+    ! printf '%s' "$FOUT" | grep -qF 'sudo chmod -t //etc' &&
     ! printf '%s' "$FOUT" | grep -qF 'sudo find /var/.' &&
     ! printf '%s' "$FOUT" | grep -qF 'sudo chmod g-s /var/.' &&
+    ! printf '%s' "$FOUT" | grep -qF 'sudo chmod -t /var/.' &&
     ! printf '%s' "$FOUT" | grep -qF 'sudo find . !' &&
     ! printf '%s' "$FOUT" | grep -qF 'sudo chmod g-s .' &&
+    ! printf '%s' "$FOUT" | grep -qF 'sudo chmod -t .' &&
     ! printf '%s' "$FOUT" | grep -qF "sudo find $WORK/opk665-gl*b" &&
     printf '%s' "$FOUT" | grep -qF "log: project ownership reverted + kit ACL entries removed: $WORK/fakeproj"; then
     pass "malformed roots (//etc, /var/., ., glob) skipped loudly, no root ops on them (#243 a X2; #665)"
@@ -1200,6 +1209,7 @@ if printf '%s' "$FOUT" | grep -qF "Skipping malformed project path (dot, empty s
     ! grep -qF "sudo find $WORK/has space" "$WORK/unloop-ws-sudo.log" &&
     ! grep -qF "sudo setfacl -R -x g:60002 $WORK/has space" "$WORK/unloop-ws-sudo.log" &&
     ! grep -qF "sudo chmod g-s $WORK/has space" "$WORK/unloop-ws-sudo.log" &&
+    ! grep -qF "sudo chmod -t $WORK/has space" "$WORK/unloop-ws-sudo.log" &&
     printf '%s' "$FOUT" | grep -qF 'Skipping system path: /etc' &&
     printf '%s' "$FOUT" | grep -qF "log: project ownership reverted + kit ACL entries removed: $WORK/fakeproj"; then
     pass "spaced existing root skipped loudly, no revert ops on it (#418 a A2)"
@@ -1243,6 +1253,7 @@ for _un_sys in $_un_sysroots; do
     printf '%s' "$FOUT" | grep -qF "sudo find $_un_sys " && _un_sys_ok=0
     printf '%s' "$FOUT" | grep -qF "sudo setfacl -R -x g:60002 $_un_sys" && _un_sys_ok=0
     printf '%s' "$FOUT" | grep -qF "sudo chmod g-s $_un_sys" && _un_sys_ok=0
+    printf '%s' "$FOUT" | grep -qF "sudo chmod -t $_un_sys" && _un_sys_ok=0
 done
 printf '%s' "$FOUT" | grep -qF "log: project ownership reverted + kit ACL entries removed: $WORK/fakeproj" ||
     _un_sys_ok=0
@@ -1280,6 +1291,8 @@ for _un_ts in $_un_tsroots; do
     printf '%s' "$FOUT" | grep -q "sudo setfacl -R -x g:60002 ${_un_ts%/}/\$" && _un_ts_ok=0
     printf '%s' "$FOUT" | grep -q "sudo chmod g-s ${_un_ts%/}\$" && _un_ts_ok=0
     printf '%s' "$FOUT" | grep -q "sudo chmod g-s ${_un_ts%/}/\$" && _un_ts_ok=0
+    printf '%s' "$FOUT" | grep -q "sudo chmod -t ${_un_ts%/}\$" && _un_ts_ok=0
+    printf '%s' "$FOUT" | grep -q "sudo chmod -t ${_un_ts%/}/\$" && _un_ts_ok=0
 done
 printf '%s' "$FOUT" | grep -q 'Skipping system path: /$' || _un_ts_ok=0
 printf '%s' "$FOUT" | grep -qE 'Reverting kit ownership in: *$' && _un_ts_ok=0
@@ -1288,6 +1301,7 @@ printf '%s' "$FOUT" | grep -qF 'Skipping malformed project path (dot, empty segm
 printf '%s' "$FOUT" | grep -qF 'sudo find /var// !' && _un_ts_ok=0
 printf '%s' "$FOUT" | grep -q 'sudo setfacl -R -x g:60002 /var//$' && _un_ts_ok=0
 printf '%s' "$FOUT" | grep -q 'sudo chmod g-s /var//$' && _un_ts_ok=0
+printf '%s' "$FOUT" | grep -q 'sudo chmod -t /var//$' && _un_ts_ok=0
 printf '%s' "$FOUT" | grep -qF "log: project ownership reverted + kit ACL entries removed: $WORK/fakeproj" ||
     _un_ts_ok=0
 if [ "$_un_ts_ok" -eq 1 ]; then
@@ -1314,6 +1328,7 @@ if printf '%s' "$FOUT" | grep -q 'Skipping agent home (never a project root): /h
     ! printf '%s' "$FOUT" | grep -qF 'sudo setfacl -R -x g:60002 /home/untest-agent' &&
     ! printf '%s' "$FOUT" | grep -qF 'sudo setfacl -R -d -x g:60002 /home/untest-agent' &&
     ! printf '%s' "$FOUT" | grep -qF 'sudo chmod g-s /home/untest-agent' &&
+    ! printf '%s' "$FOUT" | grep -qF 'sudo chmod -t /home/untest-agent' &&
     printf '%s' "$FOUT" | grep -qF "log: project ownership reverted + kit ACL entries removed: $WORK/fakeproj"; then
     pass "agent home refused lexically before [ -d ] (raw + trailing slash), no root ops, primary root processes (#243 c Q1, d X2)"
 else
@@ -2149,46 +2164,347 @@ else
     failures=$((failures + 1))
 fi
 
-# --- un_git_heal_remove (#671): kit-owned hooksPath only --------------------------
-# Three arms at function level, each in its own scratch HOME (git
-# config --global is HOME-relative): the kit's own value is unset and
-# reported, a foreign value is named and NEVER touched, an absent
-# value is a clean no-op. DRY_RUN=false so un_rc_q executes for real.
-_ghu_run() { # <home>
+# --- un_git_heal_remove (#671; dev targeting + carrier sweep, #821 U3/G3) ---------
+# The section addresses install.conf DEFAULT_USER's gitconfig, NOT the
+# invoking user's (U3: a second admin account may run the uninstall;
+# the former invoker-read greened "not active" while the developer's
+# hooksPath dangled). Reads run at sudo authority; unsets go per
+# carrier via sudo -u as the developer, sweeping BOTH carriers for
+# kit-owned values (#818 c G1 masked-copy parity) — explicit -f is
+# version-independent where native --global is not (G3). Arms drive the
+# UN_GH_* seams (sandbox: never a real home, never a real sudo):
+# UN_GH_DEV_HOME points at a scratch home, UN_GH_SUDO set-and-empty
+# runs git in place with that HOME (the GH_SUDO shape). DRY_RUN=false
+# so un_rc_q executes for real; the sudo-hop shapes are driven
+# separately through a git-reexecing sudo stub (real reads, recorded
+# unsets).
+_ghu_run() { # <home> <dev> — the UN_GH_* seams set inside
     (
         HOME="$1"
-        export HOME
+        DEFAULT_USER="$2"
+        UN_GH_DEV_HOME="$1"
+        UN_GH_SUDO=""
         DRY_RUN=false
         YES=false
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO
         log() { echo "log: $*"; }
         trace() { :; }
         un_git_heal_remove
     ) 2>&1
 }
-mkdir -p "$WORK/ghu1" "$WORK/ghu2" "$WORK/ghu3"
+mkdir -p "$WORK/ghu1" "$WORK/ghu2" "$WORK/ghu3" "$WORK/ghu4/.config/git" \
+    "$WORK/ghu5/.config/git"
+# Arm 1: the kit's own value in the developer's ~/.gitconfig — unset,
+# reported for the conf developer, no masked line over the plain success
+# (#818 d G1 parity).
 git config --file "$WORK/ghu1/.gitconfig" \
     core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
-_out=$(_ghu_run "$WORK/ghu1" || true)
-if printf '%s' "$_out" | grep -qF 'core.hooksPath unset (git heal hooks off)' &&
-    ! grep -qF 'hooksPath' "$WORK/ghu1/.gitconfig"; then
-    pass "git-heal removal: the kit's own core.hooksPath is unset (#671)"
+_ghu_rc=0
+_out=$(_ghu_run "$WORK/ghu1" ghu-dev) || _ghu_rc=$?
+if [ "${_ghu_rc:-0}" = 0 ] &&
+    printf '%s' "$_out" | grep -qF 'core.hooksPath unset (git heal hooks off) for ghu-dev' &&
+    printf '%s' "$_out" | grep -qF 'log: git heal hooks: core.hooksPath unset for ghu-dev' &&
+    ! grep -qF 'hooksPath' "$WORK/ghu1/.gitconfig" &&
+    ! printf '%s' "$_out" | grep -qF 'masked kit-owned copy'; then
+    pass "git-heal removal: the kit's own core.hooksPath is unset for the conf developer (#671, #821 U3)"
 else
-    fail "git-heal removal: own-value unset broken (out=$_out gc=$(cat "$WORK/ghu1/.gitconfig" 2>/dev/null))"
+    fail "git-heal removal: own-value unset broken (rc=$_ghu_rc out=$_out gc=$(cat "$WORK/ghu1/.gitconfig" 2>/dev/null))"
 fi
+# Arm 2: a foreign value is named and NEVER touched.
 git config --file "$WORK/ghu2/.gitconfig" core.hooksPath /dev/null
-_out=$(_ghu_run "$WORK/ghu2" || true)
+_out=$(_ghu_run "$WORK/ghu2" ghu-dev) || true
 if printf '%s' "$_out" | grep -qF 'foreign value (/dev/null) — left untouched' &&
-    grep -qF 'hooksPath = /dev/null' "$WORK/ghu2/.gitconfig"; then
+    grep -qF 'hooksPath = /dev/null' "$WORK/ghu2/.gitconfig" &&
+    ! printf '%s' "$_out" | grep -qF 'masked kit-owned copy'; then
     pass "git-heal removal: a foreign core.hooksPath stays untouched (#671)"
 else
     fail "git-heal removal: foreign leg failed (out=$_out gc=$(cat "$WORK/ghu2/.gitconfig" 2>/dev/null))"
 fi
-_out=$(_ghu_run "$WORK/ghu3" || true)
-if printf '%s' "$_out" | grep -qF 'git heal hooks not active (no core.hooksPath set)'; then
+# Arm 3: absent value is a clean no-op.
+_out=$(_ghu_run "$WORK/ghu3" ghu-dev) || true
+if printf '%s' "$_out" | grep -qF 'git heal hooks not active (no core.hooksPath set)' &&
+    ! printf '%s' "$_out" | grep -qF 'masked kit-owned copy'; then
     pass "git-heal removal: absent value is a clean no-op (#671)"
 else
     fail "git-heal removal: absent arm broken (out=$_out)"
 fi
+# Arm 4 (G3): the kit value carried ONLY in the XDG file (no
+# ~/.gitconfig) — unset via explicit -f. The former native --global
+# unset is version-dependent here: older gits operate on ~/.gitconfig
+# only, the unset failed rc 5 and the printed hint repeated the same
+# failing command.
+git config --file "$WORK/ghu4/.config/git/config" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+_out=$(_ghu_run "$WORK/ghu4" ghu-dev) || true
+if printf '%s' "$_out" | grep -qF 'core.hooksPath unset (git heal hooks off) for ghu-dev' &&
+    ! grep -qF 'hooksPath' "$WORK/ghu4/.config/git/config"; then
+    pass "git-heal removal: XDG-carried kit value unset via explicit -f (#821 G3)"
+else
+    fail "git-heal removal: XDG carrier leg failed (out=$_out xdg=$(cat "$WORK/ghu4/.config/git/config" 2>/dev/null))"
+fi
+# Arm 5 (#818 c G1 parity): a foreign ~/.gitconfig value MASKS a kit
+# copy in the XDG carrier — the foreign value stays (#100), the masked
+# kit copy is unset (it would resurrect when the mask clears), and the
+# masked line names the carrier.
+git config --file "$WORK/ghu5/.gitconfig" core.hooksPath /dev/null
+git config --file "$WORK/ghu5/.config/git/config" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+_out=$(_ghu_run "$WORK/ghu5" ghu-dev) || true
+if printf '%s' "$_out" | grep -qF 'foreign value (/dev/null) — left untouched' &&
+    printf '%s' "$_out" | grep -qF 'masked kit-owned copy unset from:' &&
+    ! grep -qF 'hooksPath' "$WORK/ghu5/.config/git/config" &&
+    grep -qF 'hooksPath = /dev/null' "$WORK/ghu5/.gitconfig"; then
+    pass "git-heal removal: masked kit copy unset from the XDG carrier, foreign value kept (#821 G3, #818 c G1)"
+else
+    fail "git-heal removal: masked-copy leg failed (out=$_out gc=$(cat "$WORK/ghu5/.gitconfig" 2>/dev/null)/$(cat "$WORK/ghu5/.config/git/config" 2>/dev/null))"
+fi
+# Arm 6 (U3 discriminator): WITHOUT the in-place seam the unset goes
+# through the sudo hop AS THE CONF DEVELOPER — a sudo stub re-execs the
+# real git for reads (so the merged read sees the real value) and
+# records --unset argv. The recorded line must name -u ghu-dev with the
+# resolved scratch HOME, never the invoking user.
+mkdir -p "$WORK/ghu6/bin" "$WORK/ghu6/home"
+git config --file "$WORK/ghu6/home/.gitconfig" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+GHU_SUDO_LOG="$WORK/ghu6/sudo.log"
+: >"$GHU_SUDO_LOG"
+# PATH stub reaching the real binary (conventions "Quoting-aware test
+# machinery"): UNQUOTED delimiter, every $ escaped, exec via PATH (the
+# driver's controlled PATH enumerates the real git).
+cat >"$WORK/ghu6/bin/sudo" <<EOF
+#!/bin/sh
+case " \$* " in
+    *--unset*)
+        printf '%s\n' "\$*" >>"\$GHU_SUDO_LOG"
+        exit 0
+        ;;
+esac
+shift
+exec git "\$@"
+EOF
+chmod 755 "$WORK/ghu6/bin/sudo"
+_out=$(
+    (
+        HOME="$WORK/ghu6/home"
+        DEFAULT_USER="ghu-dev"
+        UN_GH_DEV_HOME="$WORK/ghu6/home"
+        PATH="$WORK/ghu6/bin:/usr/bin:/bin"
+        DRY_RUN=false
+        unset UN_GH_SUDO
+        export HOME DEFAULT_USER UN_GH_DEV_HOME PATH DRY_RUN GHU_SUDO_LOG
+        log() { :; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || true
+if grep -qF -- "-u ghu-dev env HOME=$WORK/ghu6/home git config -f $WORK/ghu6/home/.gitconfig --unset core.hooksPath" "$GHU_SUDO_LOG" &&
+    ! grep -qF -- "-u $(id -un) " "$GHU_SUDO_LOG" &&
+    printf '%s' "$_out" | grep -qF 'core.hooksPath unset (git heal hooks off) for ghu-dev'; then
+    pass "git-heal removal: unset runs as the conf developer via sudo -u, never the invoker (#821 U3)"
+else
+    fail "git-heal removal: sudo-hop leg failed (out=$_out log=$(cat "$GHU_SUDO_LOG" 2>/dev/null))"
+fi
+# Arm 7 (G3 hint): a REFUSED unset warns and the manual hint names the
+# version-independent -f form per carrier — never the --global command
+# that failed the same way.
+mkdir -p "$WORK/ghu7/bin" "$WORK/ghu7/home"
+git config --file "$WORK/ghu7/home/.gitconfig" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+GHU_SUDO_LOG="$WORK/ghu7/sudo.log"
+: >"$GHU_SUDO_LOG"
+cat >"$WORK/ghu7/bin/sudo" <<EOF
+#!/bin/sh
+case " \$* " in
+    *--unset*)
+        printf '%s\n' "\$*" >>"\$GHU_SUDO_LOG"
+        exit 1
+        ;;
+esac
+shift
+exec git "\$@"
+EOF
+chmod 755 "$WORK/ghu7/bin/sudo"
+_out=$(
+    (
+        HOME="$WORK/ghu7/home"
+        DEFAULT_USER="ghu-dev"
+        UN_GH_DEV_HOME="$WORK/ghu7/home"
+        PATH="$WORK/ghu7/bin:/usr/bin:/bin"
+        DRY_RUN=false
+        unset UN_GH_SUDO
+        export HOME DEFAULT_USER UN_GH_DEV_HOME PATH DRY_RUN GHU_SUDO_LOG
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF 'WARN: could not unset core.hooksPath' &&
+    printf '%s' "$_out" | grep -qF "git config -f $WORK/ghu7/home/.gitconfig --unset core.hooksPath" &&
+    printf '%s' "$_out" | grep -qF "git config -f $WORK/ghu7/home/.config/git/config --unset core.hooksPath" &&
+    ! printf '%s' "$_out" | grep -qF -- '--global' &&
+    printf '%s' "$_out" | grep -qF 'log: git heal hooks: core.hooksPath unset FAILED' &&
+    grep -qF 'hooksPath' "$WORK/ghu7/home/.gitconfig"; then
+    pass "git-heal removal: refused unset warns, hint names the -f form per carrier (#821 G3)"
+else
+    fail "git-heal removal: failed-unset hint leg failed (out=$_out)"
+fi
+# Arm 8 (degrade, folded into the shape gate — #834 a S1): DEFAULT_USER
+# empty — loud WARN (sanitized diagnostic), non-fatal, no gitconfig
+# touched.
+_ghu_rc=0
+_out=$(
+    (
+        HOME="$WORK/ghu3"
+        DEFAULT_USER=""
+        UN_GH_DEV_HOME="$WORK/ghu3"
+        UN_GH_SUDO=""
+        DRY_RUN=false
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO DRY_RUN
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || _ghu_rc=$?
+if [ "${_ghu_rc:-0}" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "WARN: invalid developer name in install.conf ('')" &&
+    printf '%s' "$_out" | grep -qF 'log: git heal hooks: invalid DEFAULT_USER'; then
+    pass "git-heal removal: empty DEFAULT_USER degrades loud and non-fatal (#834 a S1)"
+else
+    fail "git-heal removal: empty-DEFAULT_USER leg failed (rc=$_ghu_rc out=$_out)"
+fi
+# Arm 8b (S1 discriminator): a dash-leading name is REFUSED by the shape
+# gate before any sudo/getent argv — loud WARN, non-fatal.
+_ghu_rc=0
+_out=$(
+    (
+        HOME="$WORK/ghu3"
+        DEFAULT_USER="-weird"
+        UN_GH_DEV_HOME="$WORK/ghu3"
+        UN_GH_SUDO=""
+        DRY_RUN=false
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO DRY_RUN
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || _ghu_rc=$?
+if [ "${_ghu_rc:-0}" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "WARN: invalid developer name in install.conf ('-weird')" &&
+    printf '%s' "$_out" | grep -qF 'log: git heal hooks: invalid DEFAULT_USER (-weird)'; then
+    pass "git-heal removal: dash-leading DEFAULT_USER refused by the shape gate (#834 a S1)"
+else
+    fail "git-heal removal: dash-leading DEFAULT_USER leg failed (rc=$_ghu_rc out=$_out)"
+fi
+# Arm 8c (S2 discriminator): a newline-bearing DEFAULT_USER must not
+# forge transcript lines — the sanitized diagnostic keeps the output at
+# exactly the section's own line count (one WARN, one hint block).
+_ghu_rc=0
+_out=$(
+    (
+        HOME="$WORK/ghu3"
+        DEFAULT_USER="$(printf 'bad\nname')"
+        UN_GH_DEV_HOME="$WORK/ghu3"
+        UN_GH_SUDO=""
+        DRY_RUN=false
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO DRY_RUN
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || _ghu_rc=$?
+if [ "${_ghu_rc:-0}" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "WARN: invalid developer name in install.conf ('bad?name')" &&
+    [ "$(printf '%s\n' "$_out" | grep -cF 'bad?name')" -eq 2 ] &&
+    ! printf '%s' "$_out" | grep -q '^name'; then
+    pass "git-heal removal: newline-bearing DEFAULT_USER echoed sanitized (#834 a S2)"
+else
+    fail "git-heal removal: sanitized-echo leg failed (rc=$_ghu_rc out=$_out)"
+fi
+# Arm 9 (degrade): the developer has no resolvable home (real getent on
+# a nonexistent name — the one arm WITHOUT the home seam) — loud WARN,
+# non-fatal.
+_ghu_rc=0
+_out=$(
+    (
+        HOME="$WORK/ghu3"
+        DEFAULT_USER="opk-ghu-nosuch-9f3"
+        UN_GH_SUDO=""
+        DRY_RUN=false
+        unset UN_GH_DEV_HOME
+        export HOME DEFAULT_USER UN_GH_SUDO DRY_RUN
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || _ghu_rc=$?
+if [ "${_ghu_rc:-0}" = 0 ] &&
+    printf '%s' "$_out" | grep -qF 'WARN: no home for opk-ghu-nosuch-9f3' &&
+    printf '%s' "$_out" | grep -qF 'log: git heal hooks: no home for opk-ghu-nosuch-9f3'; then
+    pass "git-heal removal: unresolvable dev home degrades loud and non-fatal (#821 U3)"
+else
+    fail "git-heal removal: no-home leg failed (rc=$_ghu_rc out=$_out)"
+fi
+# Arm 10 ([DRY]): the intended unset is echoed with the REAL command
+# shape (never the helper name, the un_projects_revert house rule), the
+# success line reports the intended outcome, and the file is untouched.
+mkdir -p "$WORK/ghu8"
+git config --file "$WORK/ghu8/.gitconfig" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+_out=$(
+    (
+        HOME="$WORK/ghu8"
+        DEFAULT_USER="ghu-dev"
+        UN_GH_DEV_HOME="$WORK/ghu8"
+        UN_GH_SUDO=""
+        DRY_RUN=true
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO
+        log() { :; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF "[DRY] sudo -u ghu-dev env HOME=$WORK/ghu8 git config -f $WORK/ghu8/.gitconfig --unset core.hooksPath" &&
+    printf '%s' "$_out" | grep -qF 'core.hooksPath unset (git heal hooks off) for ghu-dev' &&
+    grep -qF 'hooksPath' "$WORK/ghu8/.gitconfig"; then
+    pass "git-heal removal: dry run echoes the real unset shape, file untouched (#211 b W1)"
+else
+    fail "git-heal removal: dry-run leg failed (out=$_out gc=$(cat "$WORK/ghu8/.gitconfig" 2>/dev/null))"
+fi
+# Arm 11 (#818 b G2 row on the uninstall copy, #834 a Q3/T1): an
+# EXPLICITLY EMPTY primary carrier (the hooks-disable idiom) MASKS a kit
+# copy in the XDG carrier — "not active" + the masked line, the XDG copy
+# unset, the empty primary kept byte-exact.
+mkdir -p "$WORK/ghu9/.config/git"
+git config --file "$WORK/ghu9/.gitconfig" core.hooksPath ""
+git config --file "$WORK/ghu9/.config/git/config" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+_out=$(_ghu_run "$WORK/ghu9" ghu-dev) || true
+if printf '%s' "$_out" | grep -qF 'git heal hooks not active (no core.hooksPath set)' &&
+    printf '%s' "$_out" | grep -qF 'masked kit-owned copy unset from:' &&
+    ! grep -q 'hooksPath' "$WORK/ghu9/.config/git/config" &&
+    grep -q '^[[:space:]]*hooksPath = *$' "$WORK/ghu9/.gitconfig"; then
+    pass "git-heal removal: explicit-empty primary masks XDG kit copy, masked line fires (#818 b G2, #834 a Q3)"
+else
+    fail "git-heal removal: empty-primary masking leg failed (out=$_out gc=$(cat "$WORK/ghu9/.gitconfig" 2>/dev/null)/$(cat "$WORK/ghu9/.config/git/config" 2>/dev/null))"
+fi
+# Static pins over the load-bearing shapes (comment-stripped,
+# conventions "Source-counting pins").
+check_live "git-heal removal: unsets run as the conf developer via sudo -u (#821 U3)" \
+    "$LIB" -qF 'sudo -u "$DEFAULT_USER" env HOME="$_un_gh_home" git config -f "$1" --unset core.hooksPath'
+check_live "git-heal removal: reads run at sudo authority (developer-blind home, the #198 a W1 class)" \
+    "$LIB" -qF 'sudo git config -f "$1" core.hooksPath 2>/dev/null'
+check_live "git-heal removal: BOTH carriers swept for kit-owned values (#821 G3)" \
+    "$LIB" -qF 'for _un_gh_f in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do'
+check_live "git-heal removal: failed-unset hint names the -f form, never --global (#821 G3)" \
+    "$LIB" -qF 'git config -f $_un_gh_home/.gitconfig --unset core.hooksPath'
+check_live "git-heal removal: dev home resolved via getent (relocated homes), seam first" \
+    "$LIB" -qF '_un_gh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"'
+check_live "uninstall strips the kit-set project-root sticky (#821 U9)" \
+    "$LIB" -qF 'un_rc_q "chmod -t" sudo chmod -t "$root"'
+check_live "uninstall summary offers the legacy untagged PATH literal grep (#834 a A1)" \
+    "$UNINSTALL" -qF 'export PATH=\"/usr/local/bin:\$PATH\"'
+check_live "the DEFAULT_USER shape gate diagnostic exists — behavior pinned by arms 8/8b/8c (#834 a S1; the sibling gate's message differs, so this literal is single-producer)" \
+    "$LIB" -qF 'invalid developer name in install.conf'
 
 # --- un_git_protection_remove (#704): revert offer before the library goes --------
 # Four arms at function level, on the documented UN_GP_* seams (the

@@ -473,31 +473,147 @@ kit-owned lines only; your own entries stay)" "n")" = "y" ]; then
     fi
 }
 
-# Git heal hooks removal (#671): unset the developer's global
-# core.hooksPath BEFORE un_library_remove deletes the hook dir it
-# points at -- a dangling core.hooksPath fails every git operation of
-# the developer with "cannot change to '<dir>'". Kit-owned value only:
-# a foreign core.hooksPath is reported and left untouched (the
-# consent discipline of issue #100 -- never modify bytes the kit did
-# not write).
-# Runs as the invoking user (uninstall's own uid -- the developer),
-# so `git config --global` needs no sudo hop.
+# _un_gh_cfgread <carrier>: ONE carrier file's own core.hooksPath value
+# (rc non-zero when the file is missing/malformed or the key is absent —
+# the caller distinguishes rc 0 + empty output, the explicitly-empty
+# hooks-disable value, from not-defined). Reads run at sudo authority:
+# the invoking user may run the uninstall for ANOTHER developer on a
+# developer-blind home (0700), and a blinded read must not turn an
+# active hooksPath into a false "not active" (#198 a W1 class — probes
+# run at the op's authority). UN_GH_SUDO set-and-empty (unit seam, the
+# GH_SUDO shape, never set in production) runs git in place for the
+# sandbox.
+_un_gh_cfgread() {
+    if [ -n "${UN_GH_SUDO+x}" ] && [ -z "${UN_GH_SUDO:-}" ]; then
+        git config -f "$1" core.hooksPath 2>/dev/null
+    else
+        sudo git config -f "$1" core.hooksPath 2>/dev/null
+    fi
+}
+
+# _un_gh_cfgunset <carrier>: unset the carrier's core.hooksPath AS THE
+# DEVELOPER (sudo -u with the resolved HOME — git config -f rewrites the
+# file via lock+rename, so root authority would leave the carrier
+# root-owned; the git-heal-core _ghc_devgit shape, #821 U3). The
+# UN_GH_SUDO seam runs git in place with the dev HOME (unit sandbox).
+_un_gh_cfgunset() {
+    if [ -n "${UN_GH_SUDO+x}" ] && [ -z "${UN_GH_SUDO:-}" ]; then
+        HOME="$_un_gh_home" git config -f "$1" --unset core.hooksPath
+    else
+        sudo -u "$DEFAULT_USER" env HOME="$_un_gh_home" git config -f "$1" --unset core.hooksPath
+    fi
+}
+
+# Git heal hooks removal (#671, dev targeting reworked #821 U3+G3):
+# unset the DEVELOPER's global core.hooksPath BEFORE un_library_remove
+# deletes the hook dir it points at. The developer is install.conf
+# DEFAULT_USER (un_context_load re-stamps it from the sourced conf),
+# NOT the invoking user: a second admin account may run the uninstall
+# (bob for alice), and the on-setter wrote ALICE's gitconfig via
+# sudo -u (git-heal-core _ghc_devgit). The former invoker-read produced
+# the green "not active" arm on bob's own gitconfig while alice's
+# hooksPath dangled — and a dangling core.hooksPath does NOT fail git
+# operations (probed git 2.56.1, #821 V1): git uses it INSTEAD of each
+# repo's .git/hooks, silently bypassing the developer's own hooks
+# everywhere. Kit-owned value only: a foreign core.hooksPath is
+# reported and left untouched (the consent discipline of issue #100 —
+# never modify bytes the kit did not write).
+# Carrier sweep (git-heal-core _ghc_off_unset_kit parity, #818 a G2
+# followup 45f1fa07 + c G1): unset via explicit -f per carrier
+# (~/.gitconfig AND ~/.config/git/config) — native --global is
+# version-dependent (older gits operate on ~/.gitconfig only, so an
+# XDG-carried kit value survives the unset), and the merged read can
+# mask a kit copy in the other carrier (#818 c G1: it would resurface
+# as the next read's value), so every arm sweeps both carriers for
+# kit-owned values. The failed-unset hint names the same -f form — the
+# former --global hint repeated the version-dependent command (G3).
+# Degrade arms are loud but non-fatal (uninstall stays fail-soft): a
+# missing DEFAULT_USER or home cannot be probed, the hint says what to
+# check as the developer. Citations here use the issue-#821 fold's own
+# IDs (U3/U4/U9/G3 — unique within the issue); their canonical birth
+# citations are the PR #818 round IDs, e.g. (#818 a U3) / (#818 b G3).
 un_git_heal_remove() {
     echo ""
     echo "--- Removing git heal hooks ---"
     _un_gh_dir="/usr/local/lib/opencode-permissions-kit/git-heal/hooks"
-    _un_gh_cur=$(git config --global core.hooksPath 2>/dev/null || true)
-    if [ "$_un_gh_cur" = "$_un_gh_dir" ]; then
-        _un_partial=""
-        _un_revert_failed=0
-        un_rc_q "unset core.hooksPath" git config --global --unset core.hooksPath
-        if [ -z "$_un_partial" ]; then
-            echo "core.hooksPath unset (git heal hooks off)."
-            log "git heal hooks: core.hooksPath unset"
+    _un_partial=""
+    _un_revert_failed=0
+    # Shape-gate DEFAULT_USER before it reaches sudo/getent argv
+    # (#834 a S1) — the sibling un_opencode_user_gate's discipline for
+    # the same threat model (hand-edited root-owned install.conf; the
+    # writer's charset gate allows a leading '-', which is the
+    # option-argv shape the gate exists for). Charset: the gate's
+    # conservative set, leading/trailing dot and leading hyphen refused.
+    # Invalid or empty → the loud non-fatal degrade arm; the diagnostic
+    # prints the SANITIZED value (the pr-00263 a F9 shape, #834 a S2 —
+    # a newline-bearing value must not forge transcript lines), so
+    # every echo below sees a charset-valid name.
+    _un_gh_dev_disp="$(printf '%s' "${DEFAULT_USER:-}" | tr -c 'A-Za-z0-9_.-' '?')"
+    case "${DEFAULT_USER:-}" in
+        '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            echo "WARN: invalid developer name in install.conf ('$_un_gh_dev_disp') — cannot address a gitconfig." >&2
+            echo "      as the developer, if 'git config --global core.hooksPath' still" >&2
+            echo "      prints $_un_gh_dir, unset it (--unset, or -f per file," >&2
+            echo "      ~/.gitconfig and ~/.config/git/config)" >&2
+            log "git heal hooks: invalid DEFAULT_USER ($_un_gh_dev_disp) — gitconfig untouched"
+            return 0
+            ;;
+    esac
+    if [ -n "${UN_GH_DEV_HOME:-}" ]; then
+        # UN_GH_DEV_HOME: the unit-suite home override (sandbox: never
+        # touch /home) — never set in production, the GH_DEV_HOME shape
+        # (#834 a S3: the shipped-side disclosure its siblings carry).
+        _un_gh_home="$UN_GH_DEV_HOME"
+    else
+        _un_gh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+    fi
+    if [ -z "$_un_gh_home" ]; then
+        echo "WARN: no home for $DEFAULT_USER — cannot address their gitconfig." >&2
+        echo "      as $DEFAULT_USER, if 'git config --global core.hooksPath' still" >&2
+        echo "      prints $_un_gh_dir, unset it (--unset, or -f per file," >&2
+        echo "      ~/.gitconfig and ~/.config/git/config)" >&2
+        log "git heal hooks: no home for $DEFAULT_USER — gitconfig untouched"
+        return 0
+    fi
+    # Merged read (~/.gitconfig wins per key; XDG fallback only when the
+    # primary does not define the key — rc 0 + empty is the explicit
+    # hooks-disable value that MASKS the XDG carrier, the
+    # _ghc_dev_hooks_path probe table: #818 b G2 masking row,
+    # #818 c G3 rc attribution).
+    _un_gh_cur=""
+    _un_gh_cur_rc=0
+    _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.gitconfig") || _un_gh_cur_rc=$?
+    if [ "$_un_gh_cur_rc" -ne 0 ]; then
+        _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.config/git/config") || true
+    fi
+    # Sweep BOTH carriers for kit-owned values (every arm — the merged
+    # read can mask a copy, #818 c G1); each unset is rc-observed.
+    _un_gh_masked=""
+    for _un_gh_f in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do
+        _un_gh_v=$(_un_gh_cfgread "$_un_gh_f") || true
+        [ "$_un_gh_v" = "$_un_gh_dir" ] || continue
+        if [ "$DRY_RUN" = true ]; then
+            # DRY names the real command shape, not the helper (the
+            # un_rc_q [DRY] echo would print "_un_gh_cfgunset <file>",
+            # the un_projects_revert house rule). The run_q convention:
+            # DRY reports the intended outcome, so the carrier counts as
+            # done.
+            echo "  [DRY] sudo -u $DEFAULT_USER env HOME=$_un_gh_home git config -f $_un_gh_f --unset core.hooksPath"
+            _un_gh_done=1
         else
-            echo "WARN: could not unset core.hooksPath ($_un_partial) — remove manually:" >&2
-            echo "       git config --global --unset core.hooksPath" >&2
-            log "git heal hooks: core.hooksPath unset FAILED ($_un_partial)"
+            _un_gh_pre=$_un_partial
+            _un_gh_done=1
+            un_rc_q "unset $_un_gh_f" _un_gh_cfgunset "$_un_gh_f"
+            [ "$_un_partial" = "$_un_gh_pre" ] || _un_gh_done=0
+        fi
+        if [ "$_un_gh_done" = 1 ]; then
+            _un_gh_masked="$_un_gh_masked $_un_gh_f"
+        fi
+    done
+    if [ "$_un_gh_cur" = "$_un_gh_dir" ]; then
+        if [ -z "$_un_partial" ]; then
+            echo "core.hooksPath unset (git heal hooks off) for $DEFAULT_USER."
+            log "git heal hooks: core.hooksPath unset for $DEFAULT_USER"
         fi
     elif [ -n "$_un_gh_cur" ]; then
         echo "core.hooksPath holds a foreign value ($_un_gh_cur) — left untouched."
@@ -505,6 +621,20 @@ un_git_heal_remove() {
     else
         echo "git heal hooks not active (no core.hooksPath set)."
         log "git heal hooks: none active"
+    fi
+    # A masked copy exists only when the merged read did not show the kit
+    # value itself (#818 d G1: no carrier list over the plain success).
+    if [ "$_un_gh_cur" != "$_un_gh_dir" ] && [ -n "$_un_gh_masked" ]; then
+        echo "masked kit-owned copy unset from:${_un_gh_masked# }"
+        log "git heal hooks: masked kit-owned copies unset:${_un_gh_masked# }"
+    fi
+    if [ -n "$_un_partial" ]; then
+        # The hint is the SAME version-independent -f form the sweep used
+        # (G3: the former --global hint failed identically on old gits).
+        echo "WARN: could not unset core.hooksPath ($_un_partial) — as $DEFAULT_USER, remove manually:" >&2
+        echo "       git config -f $_un_gh_home/.gitconfig --unset core.hooksPath" >&2
+        echo "       git config -f $_un_gh_home/.config/git/config --unset core.hooksPath" >&2
+        log "git heal hooks: core.hooksPath unset FAILED ($_un_partial)"
     fi
 }
 
@@ -1150,6 +1280,16 @@ un_projects_revert() {
             un_rc_q "setfacl -d -x g:$_un_acl_gid" sudo setfacl -R -d -x "g:$_un_acl_gid" "$root"
         done
         un_rc_q "chmod g-s" sudo chmod g-s "$root"
+        # #821 U9: the #655-era baseline healed the project ROOT sticky +t
+        # (introduced 09eec1d5, #655 a); the strip runs on the UPDATE/heal
+        # side only (_fsb_heal_git's chmod -t root strip, #702/#703), so a
+        # #655-era-healed root without an intervening strip pass kept the
+        # kit-set bit through "Uninstall complete.". Belt-only: post-revert
+        # every entry is developer-owned and the sticky is inert — the
+        # honesty-of-contract fix. The current baseline's .git and
+        # .git/worktrees stickies stay (they are the model's own sharing
+        # mode, inert after the userdel above — not a #655 residual).
+        un_rc_q "chmod -t" sudo chmod -t "$root"
         # Closing log conditioned on what actually happened (#218, the
         # deferred #211 c W1 class sweep; degraded wording #243 a X1):
         # every op site above reports its rc, and every skip cause is
