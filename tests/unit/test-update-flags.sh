@@ -2085,7 +2085,8 @@ fi
 # remediation hint; never a shell arithmetic death, and never the old
 # fail-open continue.
 for _fc_shell in bash sh; do
-    for _fc_stamp in abc garbage.version 0.1.0rc1 0.0.9rc1 0.0.61.4; do
+    for _fc_stamp in abc garbage.version 0.1.0rc1 0.0.9rc1 0.0.61.4 \
+        0.0.08 08.0.1 0.9.09; do
         _fc_run "$_fc_shell" "$_fc_stamp"
         if [ "$_fc_rc" -eq 1 ] &&
             printf '%s' "$_fc_out" | grep -qF 'malformed version stamp' &&

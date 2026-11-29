@@ -2242,18 +2242,6 @@ status_sudo_verdict() {
 status_section_root_equiv() {
     ui_section "Root-equivalent access (audit)"
 
-    # The audit probes THE AGENT USER — without the user there is
-    # nothing to audit, and every probe below would fail. Pre-#822 U6
-    # that rendered a dead unknown row beside the FALSE green negative;
-    # post-U6 it would count a warning and flip the documented
-    # not-installed exit contract (e2e run.sh 1b: full mode exits 0 —
-    # status is a diagnostic, never "failed" for reporting absence).
-    # Skip uncounted, like the sudo row's root gate below.
-    if ! id "$OPENCODE_USER" >/dev/null 2>&1; then
-        ui_detail "audit skipped — user '$OPENCODE_USER' does not exist (not installed?)"
-        return 0
-    fi
-
     # Groups that are root-equivalent (or credential-equivalent) if the AGENT
     # user is a member. The kit never adds them — this catches later manual
     # grants (usermod -aG docker opencode "to make something work").
@@ -2262,12 +2250,21 @@ status_section_root_equiv() {
     # NSS hiccup cannot turn an empty group list into a counted green. The
     # rc is passed to the socket helper so group-writable sockets fail loud
     # as unknown instead of falling into "present, not agent-reachable".
+    # Reachability (#838 a C1): status.sh exits BEFORE the sections whenever
+    # installed=false (whose gate requires the user to exist), so a missing
+    # user cannot reach this section through a not-installed report — a
+    # probe failing here means the user vanished or NSS hiccuped on an
+    # INSTALLED host, and the arms below render it as the counted
+    # "incomplete" warn, never as a skipped audit.
     sra_groups_rc=0
     sra_finding=false
-    # (#822 U6) every unknown arm counts here; the closing result row
-    # keys on it — an affirmative green "no root-equivalent access
-    # found" over a degraded audit violated this file's own leak-scan
-    # discipline ("rc != 0 renders as 'unscannable', never as clean").
+    # (#822 U6) every TRANSIENT probe-failure arm counts here (a dead
+    # id -nG, an unstatable socket, a broken sudoers, a silent sudo
+    # probe); the closing result row keys on it — an affirmative green
+    # "no root-equivalent access found" over a degraded audit violated
+    # this file's own leak-scan discipline ("rc != 0 renders as
+    # 'unscannable', never as clean"). The win-interop unknown stays
+    # uncounted: host geometry, the 0.0.48b W3 policy (#838 a C2).
     # Initialized beside sra_finding, BEFORE the probes: the first
     # unknown arm (a dead id -nG below) fires ahead of the section's
     # red/yellow arms.
@@ -2347,10 +2344,12 @@ status_section_root_equiv() {
                 sra_finding=true
                 ;;
             unknown)
-                # #569 M2: uncounted unknown in the /mnt/c twin's shape
-                # (0.0.48b W3) — a failing stat used to land in the blocked
-                # arm's counted green.
-                sra_unknown=$((sra_unknown + 1))
+                # #569 M2: the /mnt/c twin's shape (0.0.48b W3) — a failing
+                # stat used to land in the blocked arm's counted green.
+                # NOT counted (#838 a C2): this unknown is host GEOMETRY
+                # (restricted drvfs — a documented live shape, the helper's
+                # header), the permanent kind status.sh's policy note keeps
+                # uncounted; the four transient probe failures count.
                 ui_kv "win interop" "unknown — cannot stat cmd.exe"
                 ;;
             blocked)

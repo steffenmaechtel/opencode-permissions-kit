@@ -952,26 +952,29 @@ DEFAULT_HOME="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)
 # Updates are only supported from 0.0.14 onwards (all older migrations were
 # removed). Compare numerically: major*1000000 + minor*1000 + patch.
 floor_check() {
-    # Shape-validate BOTH stamps before any arithmetic (#822 U1): the
-    # %%-* split below strips hyphenated pre-release suffixes on
+    # Shape-validate BOTH stamps before any arithmetic (#822 U1; #838 a A1):
+    # the %%-* split below strips hyphenated pre-release suffixes on
     # purpose ("1.0.0-rc1"), but every other non-triple shape fed raw
     # arithmetic and died per interpreter — dash whole-shell ("Illegal
-    # number"), bash whole-script via set -u ("unbound variable") —
-    # and a DIGIT-LEADING suffix stamp ("0.1.0rc1") aborted only this
-    # comparison's if-statement, so a below-floor version UPDATED
-    # ANYWAY: the one fail-open shape. Malformed input refuses loud
-    # instead (rc 1 fires the caller's refuse arm; the hint names the
-    # stamp, sanitized — hand-edited conf bytes never reach the
-    # transcript raw, the pr-00263 a F9 class).
+    # number"), bash whole-script via set -u ("unbound variable") — a
+    # DIGIT-LEADING suffix stamp ("0.1.0rc1") aborted only this
+    # comparison's if-statement so a below-floor version UPDATED anyway,
+    # and a ZERO-PADDED triple ("0.0.08") passes a plain digits-regex
+    # and still dies in the octal-invalid arithmetic with the same two
+    # outcomes. The gate therefore rejects leading zeros per component
+    # too ("0" alone stays legal). Malformed input refuses loud (rc 1
+    # fires the caller's refuse arm; the hint names the stamp,
+    # sanitized — the F9 class; the caller's own ui_error line
+    # sanitizes separately, see its extraction below).
     _fv="${1%%-*}" _av="${2%%-*}"
     _fc_bad=""
-    printf '%s\n' "$_fv" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || _fc_bad="$1"
-    printf '%s\n' "$_av" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || _fc_bad="$_fc_bad $2"
+    printf '%s\n' "$_fv" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || _fc_bad="$1"
+    printf '%s\n' "$_av" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || _fc_bad="$_fc_bad $2"
     if [ -n "$_fc_bad" ]; then
         _fc_show="$(printf '%s' "$_fc_bad" | tr -c 'A-Za-z0-9_ .-' '?')"
         echo "error: malformed version stamp ('$_fc_show') — floor comparison refused" >&2
-        echo "  a stamp must be major.minor.patch (digits, two dots); fix VERSION" >&2
-        echo "  in $INSTALL_CONF or re-run install.sh" >&2
+        echo "  a stamp must be major.minor.patch (digits, two dots, no leading" >&2
+        echo "  zeros); fix VERSION in $INSTALL_CONF or re-run install.sh" >&2
         return 1
     fi
     _f1=${_fv%%.*}
@@ -992,7 +995,12 @@ floor_check() {
 }
 if [ -f "$INSTALL_CONF" ]; then
     if [ -z "$INSTALLED_VERSION" ] || ! floor_check "0.0.14" "$INSTALLED_VERSION"; then
-        ui_error "Unsupported upgrade path: installed kit version is '${INSTALLED_VERSION:-unknown}'."
+        # The stamp prints SANITIZED (hand-edited conf bytes — the F9
+        # class, #838 a A2): control bytes become '?' before the line
+        # reaches the transcript; a shape-refused but charset-clean
+        # stamp ("0.0.08") shows as the user wrote it.
+        _uv_show="$(printf '%s' "${INSTALLED_VERSION:-unknown}" | tr -c 'A-Za-z0-9_.-' '?')"
+        ui_error "Unsupported upgrade path: installed kit version is '$_uv_show'."
         echo ""
         echo "  Updates are only supported from kit 0.0.14 onwards (older"
         echo "  migrations have been removed). Re-run install.sh instead:"

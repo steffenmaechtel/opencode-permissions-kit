@@ -1293,7 +1293,14 @@ _da_run() { # <stage-dir> <sudo-mode: ok|failbackup|failrestore> -> output
             failrestore)
                 sudo() {
                     case "$2" in
-                        *_BAK_*) return 1 ;;
+                        *_BAK_*)
+                            # record the ATTEMPT (#838 a B1): a deleted
+                            # elif arm never logs, so the pin below can
+                            # tell "attempted and failed" from "never
+                            # attempted"
+                            printf 'restore-attempted\n' >>"${WORK:?}/da/restore-attempts.log"
+                            return 1
+                            ;;
                         *) "$@" ;;
                     esac
                 }
@@ -1337,16 +1344,20 @@ if printf '%s' "$_da_out" | grep -qF 'cannot back up the stale deny-all config â
 else
     fail "deny-all heal: backup-failure arm broken (out=$_da_out)"
 fi
-# A4 restore-failure arm: the manual-material disclosure names the backup.
+# A4 restore-failure arm: the manual-material disclosure names the backup,
+# and the ATTEMPT is pinned (#838 a B1) â€” a deleted elif arm never logs a
+# restore attempt, so this leg tells "attempted and failed" from "never
+# attempted" instead of matching both.
 _da_reset
 _da_out=$(_da_run "$WORK/da/nostage" failrestore) || true
 if printf '%s' "$_da_out" | grep -qF 'AUTOMATIC RESTORE INCOMPLETE' &&
     printf '%s' "$_da_out" | grep -qF 'restore manually' &&
+    grep -qF 'restore-attempted' "${WORK:?}/da/restore-attempts.log" &&
     [ ! -f "$WORK/da/home/.config/opencode/opencode.jsonc" ] &&
     [ -n "$(find "$WORK/da/home/.config/opencode" -name '*_BAK_*' 2>/dev/null)" ]; then
-    pass "deny-all heal: failed restore names the recovery material (#822 U10)"
+    pass "deny-all heal: failed restore attempted + names the recovery material (#822 U10, #838 a B1)"
 else
-    fail "deny-all heal: restore-failure arm must name the backup (out=$_da_out)"
+    fail "deny-all heal: restore-failure arm must attempt the restore and name the backup (out=$_da_out)"
 fi
 
 suite_done

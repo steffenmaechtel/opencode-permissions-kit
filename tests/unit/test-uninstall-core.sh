@@ -1576,6 +1576,12 @@ cat >"$WORK/py-driver.sh" <<'PYEOF'
 # $1 = default; prints prompt_yn's answer on stdout
 RED='' NC='' YES=false
 trace() { :; }
+# canonical mode is load-bearing for the EOF legs (#838 a D1): script(1)
+# copies the INVOKING terminal's termios to the pty, so a raw-mode parent
+# would deliver \004 as a literal byte (unknown input -> default) and
+# false-red the y-default pin. Force the canonical discipline the pins
+# assume; a missing stty degrades to the previous ambient behavior.
+stty icanon 2>/dev/null || :
 . "${PY_SRC:?}"
 prompt_yn "Delete audit log too?" "${1:?}"
 PYEOF
