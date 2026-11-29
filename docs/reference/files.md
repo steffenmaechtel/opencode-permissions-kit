@@ -98,7 +98,8 @@ Key notes:
   run as root, since ddev ≥ 1.25.4 refuses root).
 - `DDEV_DEV_OWNED`: dev-owned mode makes the kit write
   `disable_settings_management: true`; toggled by
-  `opk config ddev-settings`.
+  `opk config ddev-settings`. Hand-edited stamps are read
+  case-insensitively — `1`/`yes`/`on` enable too.
 - `OPENCODE_MAJOR` is best effort — the wrapper detects the major at
   runtime when missing.
 - `OPENCHAMBER_POLICY`: opt-in from the install prompt,

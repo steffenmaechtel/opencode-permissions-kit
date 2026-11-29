@@ -380,6 +380,44 @@ DDEV_DEV_OWNED="" OPK_INSTALL_CONF="$DF/devowned-off.conf" \
     _QF_RC=$?
 check "devowned stamp: an unquoted false stamp still reads OFF" [ "$_QF_RC" = 1 ]
 
+# --- 2c-c. stamp/env casing normalization (#823 D2) -----------------------------
+# The enabled reader's literal set accepted true/TRUE but read a
+# hand-edited True/YES/On OFF silently, while the sibling flag parser
+# (ddev_devowned_flagged) accepts mixed case — two readers of one
+# boolean disagreeing. Both arms normalize with tr now and admit on;
+# unrecognized spellings stay OFF silently (the hook and scan callers
+# invoke the reader per ddev config and per start/restart hint probe —
+# a per-call warn would spam). The status row over the same stamp key
+# sits behind a hardcoded /etc path, so its agreement is source-pinned
+# in test-status.sh.
+_TRC=0
+DDEV_DEV_OWNED=True sh -c '. "$1"; ddev_devowned_enabled' _ "$HANDOVER" >/dev/null 2>&1 || _TRC=$?
+check "devowned env: True casing reads ON (#823 D2)" [ "$_TRC" = 0 ]
+_TRC=0
+DDEV_DEV_OWNED=On sh -c '. "$1"; ddev_devowned_enabled' _ "$HANDOVER" >/dev/null 2>&1 || _TRC=$?
+check "devowned env: On spelling reads ON (#823 D2)" [ "$_TRC" = 0 ]
+_TRC=0
+DDEV_DEV_OWNED=YES sh -c '. "$1"; ddev_devowned_enabled' _ "$HANDOVER" >/dev/null 2>&1 || _TRC=$?
+check "devowned env: YES casing reads ON (#823 D2)" [ "$_TRC" = 0 ]
+_TRC=0
+DDEV_DEV_OWNED=false sh -c '. "$1"; ddev_devowned_enabled' _ "$HANDOVER" >/dev/null 2>&1 || _TRC=$?
+check "devowned env: false stays OFF (control)" [ "$_TRC" = 1 ]
+printf 'DDEV_DEV_OWNED=True\n' >"$DF/devowned-True.conf"
+_TRC=0
+DDEV_DEV_OWNED="" OPK_INSTALL_CONF="$DF/devowned-True.conf" \
+    sh -c '. "$1"; ddev_devowned_enabled' _ "$HANDOVER" >/dev/null 2>&1 || _TRC=$?
+check "devowned stamp: True casing reads ON (#823 D2)" [ "$_TRC" = 0 ]
+printf 'DDEV_DEV_OWNED=On\n' >"$DF/devowned-On.conf"
+_TRC=0
+DDEV_DEV_OWNED="" OPK_INSTALL_CONF="$DF/devowned-On.conf" \
+    sh -c '. "$1"; ddev_devowned_enabled' _ "$HANDOVER" >/dev/null 2>&1 || _TRC=$?
+check "devowned stamp: On spelling reads ON (#823 D2)" [ "$_TRC" = 0 ]
+printf 'DDEV_DEV_OWNED=off\n' >"$DF/devowned-off.conf"
+_TRC=0
+DDEV_DEV_OWNED="" OPK_INSTALL_CONF="$DF/devowned-off.conf" \
+    sh -c '. "$1"; ddev_devowned_enabled' _ "$HANDOVER" >/dev/null 2>&1 || _TRC=$?
+check "devowned stamp: off stays OFF (#823 D2)" [ "$_TRC" = 1 ]
+
 # 0.0.46b W1: the delivery pins. The hook's sudo call runs this mode as
 # `... 2>/dev/null || true`, so everything on stderr is discarded on
 # exactly the path this mode exists for — which swallowed all four
@@ -878,6 +916,74 @@ check "flagged: yes is a string under YAML 1.2 — stays unflagged" \
     sh -c "printf 'type: typo3\ndisable_settings_management: yes\n' > \"\$2/.ddev/config.yaml\" && . \"\$1\" && ! ddev_devowned_flagged \"\$2\"" _ "$HANDOVER" "$HWORK/proj"
 check "flagged: False variant stays unflagged" \
     sh -c "printf 'type: typo3\ndisable_settings_management: False\n' > \"\$2/.ddev/config.yaml\" && . \"\$1\" && ! ddev_devowned_flagged \"\$2\"" _ "$HANDOVER" "$HWORK/proj"
+
+# --- 7c-4. flag reader/writer key spellings (#823 D1, D11) ------------------------
+# The flagged reader is a yaml.v3 superset by design; D1 closed the two
+# spellings it read WRONG (kit=unflagged while ddev resolves true): a
+# trailing comment after the value, and a quoted key — the latter also
+# defeated the writer's presence gate, whose awk insert then created a
+# DUPLICATE key that yaml.v3 (uniqueKeys default true) rejects outright,
+# leaving ddev unable to read that project's config at all. Positive set
+# (both readers agree: flagged) and negative set (both agree: plain
+# string / absent key) drive the real lib function over the scratch
+# project. Fixtures are written parent-side: the quoted-key spellings
+# carry double quotes that would need escaping inside the sh -c payload.
+FL_SPELL="$HWORK/spellings"
+mkdir -p "$FL_SPELL/.ddev"
+while IFS= read -r _spl; do
+    [ -n "$_spl" ] || continue
+    printf 'type: typo3\n%s\n' "$_spl" >"$FL_SPELL/.ddev/config.yaml"
+    if sh -c '. "$1" && ddev_devowned_flagged "$2"' _ "$HANDOVER" "$FL_SPELL" 2>/dev/null; then
+        pass "flagged reader: ddev-true spelling recognized ($_spl)"
+    else
+        fail "flagged reader: ddev-true spelling recognized ($_spl)"
+    fi
+done <<'EOF'
+disable_settings_management: true # kit note
+"disable_settings_management": true
+'disable_settings_management': True
+EOF
+while IFS= read -r _spl; do
+    [ -n "$_spl" ] || continue
+    printf 'type: typo3\n%s\n' "$_spl" >"$FL_SPELL/.ddev/config.yaml"
+    if sh -c '. "$1" && ! ddev_devowned_flagged "$2"' _ "$HANDOVER" "$FL_SPELL" 2>/dev/null; then
+        pass "flagged reader: ddev-string spelling stays unflagged ($_spl)"
+    else
+        fail "flagged reader: ddev-string spelling stays unflagged ($_spl)"
+    fi
+done <<'EOF'
+disable_settings_management: false # was true
+disable_settings_management: true#notacomment
+disable_settings_management: yes
+# disable_settings_management: true
+EOF
+# D11 documented residual (superset direction): a quoted "true" reads
+# flagged while yaml.v3 resolves a plain string — kit=flagged,
+# ddev=unflagged, ownership churn only (group-write keeps both sides
+# legal). Pinned so a future tolerance change must update the claim.
+printf 'type: typo3\ndisable_settings_management: "true"\n' >"$FL_SPELL/.ddev/config.yaml"
+if sh -c '. "$1" && ddev_devowned_flagged "$2"' _ "$HANDOVER" "$FL_SPELL" 2>/dev/null; then
+    pass "flagged reader: quoted value reads flagged (D11 documented superset residual)"
+else
+    fail "flagged reader: quoted value reads flagged (D11 documented superset residual)"
+fi
+# Writer presence gate (issue #823 D1): a config already carrying the
+# key in a quoted-key or comment-suffixed spelling must be treated as
+# present — no duplicate insert (yaml.v3 uniqueKeys rejects it) and no
+# commit-it note (the gate took the present-branch, silent early return).
+FL_WQ="$HWORK/flag-quoted"
+mkdir -p "$FL_WQ/.ddev"
+printf 'name: wq\ntype: typo3\n"disable_settings_management": false\n' >"$FL_WQ/.ddev/config.yaml"
+FL_WQ_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" "$FL_WQ" 2>&1)
+check "flag write: quoted key counts as present — no duplicate, silent (#823 D1)" \
+    [ "$(grep -c 'disable_settings_management' "$FL_WQ/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WQ_OUT" ]
+FL_WC="$HWORK/flag-comment"
+mkdir -p "$FL_WC/.ddev"
+printf 'name: wc\ntype: typo3\ndisable_settings_management: false # hand note\n' >"$FL_WC/.ddev/config.yaml"
+FL_WC_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" "$FL_WC" 2>&1)
+check "flag write: commented value counts as present — no second key (#823 D1)" \
+    [ "$(grep -c 'disable_settings_management' "$FL_WC/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WC_OUT" ]
+rm -rf "${FL_SPELL:?}" "${FL_WQ:?}" "${FL_WC:?}"
 
 # hint coverage (static): the bootstrap hint names the new type classes.
 # Boundary note (#416 a R6): the child-shell function-range awk legs

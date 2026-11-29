@@ -83,6 +83,19 @@ else
     fail "status.sh reports the ddev settings mode (stamp-driven)"
 fi
 
+# #823 D2: the stamp reader normalizes case and admits the on/off
+# spellings, with a set byte-identical to ddev_devowned_enabled's —
+# two readers of one stamp key must never disagree (the #790 a A1
+# class). The reader sits behind a hardcoded /etc install.conf path,
+# so the agreement is pinned on the source arms, not driven.
+if live_src "$STATUS_CORE" | grep -qF 'true | 1 | yes | on' &&
+    live_src "$STATUS_CORE" | grep -qF 'false | 0 | no | off | "")' &&
+    live_src "$STATUS_CORE" | grep -qF "| tr 'A-Z' 'a-z')"; then
+    pass "status ddev settings row mirrors ddev_devowned_enabled's normalized set (#823 D2)"
+else
+    fail "status ddev settings row mirrors ddev_devowned_enabled's normalized set (#823 D2)"
+fi
+
 # --- 0b. git row (issue #118): the Core section shows the host git against
 # the soft tested floor, from the shared helper. Missing-lib behavior since
 # #199 a W3: a missing or outdated helper renders the counted warn row at
