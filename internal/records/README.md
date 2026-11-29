@@ -33,6 +33,7 @@ archive).
 | [rules-meta.md](rules-meta.md) | rule-rationale system: metas, revisit ladder, audit invariants | CURRENT |
 | [review-calibration.md](review-calibration.md) | review-process history: calibration + incident evidence | CURRENT |
 | [cross-lib-pairing-guards.md](cross-lib-pairing-guards.md) | two-tier skew guards | CURRENT |
+| [default-acls-birth-net.md](default-acls-birth-net.md) | default ACLs: birth net (#836) | CURRENT |
 | [sudo-l-contract.md](sudo-l-contract.md) | sudo -l rc/answer contract behind the sudo-rules row | CURRENT |
 | [agents-md-surface-plan.md](agents-md-surface-plan.md) | #768 surface split plan: budget + deferrals | CURRENT |
 

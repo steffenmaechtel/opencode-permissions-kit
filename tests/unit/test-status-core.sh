@@ -494,6 +494,145 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable — the #653 W1 ACL arm did not run"
 fi
+# #836 masked-ACL arm (tool-gated): entries WITHOUT effective write
+# (mask r--) are the state the default-ACL birth net re-adds on every
+# config rewrite — NOT drift, the row stays quiet. The setfacl birth
+# then chmod 644 mirrors git's mode-preserving rewrite (the mask
+# re-pins to the old group bits while the entries survive); the
+# fixture self-check guards the embedding so the arm cannot pass
+# vacuously on a stripped file.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ghd_reset
+    setfacl -m "u:$(id -un):rw" "$WORK/ghs/drift/clone/.git/config"
+    chmod 644 "$WORK/ghs/drift/clone/.git/config"
+    if getfacl --omit-header -p "$WORK/ghs/drift/clone/.git/config" 2>/dev/null |
+        grep -qF "user:$(id -un):"; then
+        _out=$(_ghs_run || true)
+        if ! printf '%s' "$_out" | grep -qE '\.git/(config|hooks) — '; then
+            pass "git-heal section: masked ACL entries alone render no drift row (#836)"
+        else
+            fail "git-heal section: masked-ACL arm fired (out=$(printf '%s' "$_out" | grep -E 'config —|hooks —' | head -1)) (#836)"
+        fi
+    else
+        fail "git-heal section: masked-ACL fixture did not embed entries (#836)"
+    fi
+    setfacl -b "$WORK/ghs/drift/clone/.git/config"
+else
+    echo "skip: acl tools unavailable — the #836 masked-ACL arm did not run"
+fi
+# #836 birth-net arm (tool-gated): default ACLs on the gitdir root
+# render the INFO row — stable, the gitdir root's defaults never
+# change between passes — while the warn band stays quiet for the
+# same fixture (the healed control's absence grep rebased: the info
+# row's key is not 'heal drift').
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ghd_reset
+    setfacl -d -m "g:$(id -gn):rwx" "$WORK/ghs/drift/clone/.git"
+    _out=$(_ghs_run || true)
+    if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone/.git — default ACLs present (the birth net is active)" &&
+        ! printf '%s' "$_out" | grep -qE '\.git/(config|hooks) — '; then
+        pass "git-heal section: gitdir default ACLs render the birth-net info row, not drift (#836)"
+    else
+        fail "git-heal section: birth-net arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -1)) (#836)"
+    fi
+    setfacl -b "$WORK/ghs/drift/clone/.git"
+else
+    echo "skip: acl tools unavailable — the #836 birth-net arm did not run"
+fi
+# #839 a F5 strip arm (tool-gated): the birth-net row renders the
+# tr-stripped gitdir path — a control byte in an agent-influenced
+# path component cannot forge or clear the row (the _st_gh_wkey
+# discipline). A TAB is legal in a filename; the fixture copies the
+# healed drift repo to a tab-named twin and arms default ACLs there.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ghd_reset
+    _ghtab="$WORK/ghs/drift/cl$(printf '\t')one2"
+    cp -a "$WORK/ghs/drift/clone" "$_ghtab"
+    setfacl -d -m "g:$(id -gn):rwx" "$_ghtab/.git"
+    _out=$(_ghs_run || true)
+    if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone2/.git — default ACLs present" &&
+        ! printf '%s' "$_out" | grep -qF "$_ghtab/.git — default ACLs"; then
+        pass "git-heal section: the birth-net row renders the control-byte-stripped path (#839 a F5)"
+    else
+        fail "git-heal section: birth-net strip arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#839 a F5)"
+    fi
+    rm -rf "${_ghtab:?}"
+else
+    echo "skip: acl tools unavailable — the #839 a F5 birth-net strip arm did not run"
+fi
+# #836 mechanism pins (tool-gated; both surfaces rest on these — the
+# doctor twin pins its own rendering, the mechanism once): (1) POSIX —
+# a default ACL is a per-directory umask override, births under a
+# defaulted dir at umask 022 stay group-writable; (2) git — the
+# config rewrite under a defaulted gitdir inherits entries on the
+# lock-file birth and git's mode-preserving chmod re-pins the mask to
+# the old group bits (644 stays 644, entries present). The rendering
+# of state (2) as no-drift is the masked arm above.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    mkdir -p "$WORK/ghs/birth"
+    setfacl -d -m "g:$(id -gn):rwx" "$WORK/ghs/birth"
+    (
+        umask 022
+        mkdir "$WORK/ghs/birth/n1"
+    )
+    (
+        umask 022
+        mkdir "$WORK/ghs/birthctl"
+    )
+    if [ "$(stat -c %A "$WORK/ghs/birth/n1")" = 'drwxrwxr-x' ] &&
+        [ "$(stat -c %A "$WORK/ghs/birthctl")" = 'drwxr-xr-x' ]; then
+        pass "git-heal section: a default ACL overrides the umask at birth (POSIX) (#836)"
+    else
+        fail "git-heal section: umask-override mechanism (net=$(stat -c %A "$WORK/ghs/birth/n1") ctl=$(stat -c %A "$WORK/ghs/birthctl")) (#836)"
+    fi
+    git -C "$WORK/ghs/birth" init -q -b main netrepo
+    chmod 644 "$WORK/ghs/birth/netrepo/.git/config"
+    setfacl -b "$WORK/ghs/birth/netrepo/.git/config"
+    git -C "$WORK/ghs/birth/netrepo" config probe.key v1
+    if [ "$(stat -c %A "$WORK/ghs/birth/netrepo/.git/config")" = '-rw-r--r--' ] &&
+        getfacl --omit-header -p "$WORK/ghs/birth/netrepo/.git/config" 2>/dev/null |
+        grep -q '^group:[^:]'; then
+        pass "git-heal section: a git config rewrite preserves 644 and re-imports masked entries (#836)"
+    else
+        fail "git-heal section: git-rewrite mechanism (mode=$(stat -c %A "$WORK/ghs/birth/netrepo/.git/config"); acl=$(getfacl --omit-header -p "$WORK/ghs/birth/netrepo/.git/config" 2>/dev/null | grep -c '^group:[^:]'))) (#836)"
+    fi
+else
+    echo "skip: acl tools unavailable — the #836 mechanism arms did not run"
+fi
+# #836 other-write leg: the effectively-writable key covers
+# other-write too (position 9 of stat %A) — a 646 config is drift
+# even with the group leg quiet.
+_ghd_reset
+chmod 646 "$WORK/ghs/drift/clone/.git/config"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone/.git/config — other-writable" &&
+    ! printf '%s' "$_out" | grep -qF 'group-writable'; then
+    pass "git-heal section: other-writable config renders its drift row, group leg quiet (#836)"
+else
+    fail "git-heal section: other-write arm (out=$(printf '%s' "$_out" | grep -F 'config —' | head -1)) (#836)"
+fi
+# #839 a F2: a combined group+other write names BOTH grants — two
+# case blocks (POSIX case runs the first match only; one block would
+# swallow the other-write leg on 666-class modes).
+_ghd_reset
+chmod 666 "$WORK/ghs/drift/clone/.git/config"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -qF 'config — group-writable, other-writable'; then
+    pass "git-heal section: a 666 config names group and other write (combined shape) (#839 a F2)"
+else
+    fail "git-heal section: combined-write arm (out=$(printf '%s' "$_out" | grep -F 'config —' | head -1)) (#839 a F2)"
+fi
+# #839 a F1: the drift hint names the remedy that actually repairs —
+# '--refresh' (bare update is stamp-gated; storage re-heals on every
+# bare update, the classic re-pin does not).
+_ghd_reset
+chmod 664 "$WORK/ghs/drift/clone/.git/config"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -qF "'sudo opk update --refresh'; bare 'sudo opk update' re-heals"; then
+    pass "git-heal section: the drift hint names --refresh, bare update as storage-only (#839 a F1)"
+else
+    fail "git-heal section: drift-hint arm (out=$(printf '%s' "$_out" | grep -F 're-apply' | head -2)) (#839 a F1)"
+fi
 # getfacl-missing degrade arm (restricted PATH, the controlled-PATH
 # rule): the ACL leg degrades to ONE counted warn row while the other
 # checks keep rendering — never a silently skipped check.
@@ -679,6 +818,17 @@ if printf '%s' "$_out" | grep -qF "$WORK/ghs/wt2/repo/.git/worktrees/awt/gitdir 
     pass "git-heal section: a group-writable registration pointer renders its row (#653 W2)"
 else
     fail "git-heal section: worktree group-write arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#653 W2)"
+fi
+# Other-write on a registration pointer (classic contract): the
+# strict legs mirror the entries loop's effective-write legs
+# (#839 a F3) — a 646 pointer fires the other-write leg.
+_wt2_reset
+chmod 646 "$WORK/ghs/wt2/repo/.git/worktrees/awt/gitdir"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -qF "$WORK/ghs/wt2/repo/.git/worktrees/awt/gitdir — other-writable"; then
+    pass "git-heal section: an other-writable registration pointer renders its row (#839 a F3)"
+else
+    fail "git-heal section: worktree other-write arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#839 a F3)"
 fi
 # Collection sticky arm: the heal pins .git/worktrees sticky so
 # developer-owned registrations stay un-replaceable.

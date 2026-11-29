@@ -82,6 +82,12 @@ Additional script output style rules:
   backslash-continued. Packed multi-name lines make diffs unreadable;
   consumers and tests compare word-wise, so the layout is pure
   convention — keep it when adding entries. (RM-0039)
+- User-facing output strings — every string a render helper or raw
+  print puts in front of the user: the whole `ui_*` family in
+  sh/ui.sh and raw `printf`/`echo` rows alike — carry **no issue
+  IDs or review-round cites**. Provenance lives in code comments,
+  commit messages and test names; rendered rows stay self-contained
+  (a terminal row has no link to carry the reference). (RM-0225)
 
 ## Formatting (shfmt)
 

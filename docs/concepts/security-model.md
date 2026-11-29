@@ -327,8 +327,18 @@ Operational notes:
   report heal drift per gitdir — sticky bit missing, group
   access/setgid dropped (the healed gitdir is group-shared 3770),
   `config`/`hooks`
-  not developer-owned or group-writable, re-granting extended ACLs, or
-  a symlinked `config`/`hooks` entry — non-`.sample` entries in
+  not developer-owned or effectively writable (group or other write;
+  on ACL-carrying entries the mode's group bits are the ACL mask, so
+  every effective grant is visible — masked entries alone are the #836
+  birth-net state, not drift), or
+  a symlinked `config`/`hooks` entry — plus a `gitdir ACLs` info row
+  when the gitdir carries default ACLs (the umask-independent birth
+  net inherited from the baselined project root at adoption, issue
+  #836: entries born inside the gitdir stay group-accessible
+  regardless of the creating shell's umask; mechanisms and
+  measurement history:
+  [internal/records/default-acls-birth-net.md](../../internal/records/default-acls-birth-net.md))
+  — non-`.sample` entries in
   `.git/hooks` as a planted-hook warning, suspicious repo-scope
   config keys (`core.fsmonitor` class; the row names the keys, values
   never render), and the worktree arms: registration pointer files

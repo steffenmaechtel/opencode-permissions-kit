@@ -591,6 +591,101 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable -- the #653 W1 ACL arm did not run"
 fi
+# #836 masked-ACL arm (tool-gated; the status-core twin's comment in
+# full): entries WITHOUT effective write (mask r--) are the state the
+# default-ACL birth net re-adds on every config rewrite — NOT drift,
+# the row stays quiet. The setfacl birth then chmod 644 mirrors git's
+# mode-preserving rewrite; the fixture self-check guards the
+# embedding so the arm cannot pass vacuously on a stripped file.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ddr_reset
+    setfacl -m "u:$(id -un):rw" "$WORK/dgh/proj/.git/config"
+    chmod 644 "$WORK/dgh/proj/.git/config"
+    if getfacl --omit-header -p "$WORK/dgh/proj/.git/config" 2>/dev/null |
+        grep -qF "user:$(id -un):"; then
+        _out=$(_dgh_run || true)
+        if ! printf '%s' "$_out" | grep -qE '\.git/(config|hooks) — '; then
+            pass "doctor git-heal: masked ACL entries alone render no drift row (#836)"
+        else
+            fail "doctor git-heal: masked-ACL arm fired (out=$(printf '%s' "$_out" | grep -E 'config —|hooks —' | head -1)) (#836)"
+        fi
+    else
+        fail "doctor git-heal: masked-ACL fixture did not embed entries (#836)"
+    fi
+    setfacl -b "$WORK/dgh/proj/.git/config"
+else
+    echo "skip: acl tools unavailable -- the #836 masked-ACL arm did not run"
+fi
+# #836 birth-net arm (tool-gated): default ACLs on the gitdir root
+# render the INFO row while the warn band stays quiet for the same
+# fixture (the healed control's absence grep rebased: the info row's
+# key is not 'heal drift').
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ddr_reset
+    setfacl -d -m "g:$(id -gn):rwx" "$WORK/dgh/proj/.git"
+    _out=$(_dgh_run || true)
+    if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj/.git — default ACLs present (the birth net is active)" &&
+        ! printf '%s' "$_out" | grep -qE '\.git/(config|hooks) — '; then
+        pass "doctor git-heal: gitdir default ACLs render the birth-net info row, not drift (#836)"
+    else
+        fail "doctor git-heal: birth-net arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -1)) (#836)"
+    fi
+    setfacl -b "$WORK/dgh/proj/.git"
+else
+    echo "skip: acl tools unavailable -- the #836 birth-net arm did not run"
+fi
+# #839 a F5 strip arm (tool-gated; the status twin pins the idiom's
+# origin): the birth-net row renders the tr-stripped gitdir path.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ddr_reset
+    _dtab="$WORK/dgh/cl$(printf '\t')one2"
+    cp -a "$WORK/dgh/proj" "$_dtab"
+    setfacl -d -m "g:$(id -gn):rwx" "$_dtab/.git"
+    _out=$(_dgh_run "$_dtab" || true)
+    if printf '%s' "$_out" | grep -qF "$WORK/dgh/clone2/.git — default ACLs present" &&
+        ! printf '%s' "$_out" | grep -qF "$_dtab/.git — default ACLs"; then
+        pass "doctor git-heal: the birth-net row renders the control-byte-stripped path (#839 a F5)"
+    else
+        fail "doctor git-heal: birth-net strip arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#839 a F5)"
+    fi
+    rm -rf "${_dtab:?}"
+else
+    echo "skip: acl tools unavailable -- the #839 a F5 birth-net strip arm did not run"
+fi
+# #836 other-write leg: the effectively-writable key covers
+# other-write too (position 9 of stat %A) — a 646 config is drift
+# even with the group leg quiet.
+_ddr_reset
+chmod 646 "$WORK/dgh/proj/.git/config"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj/.git/config — other-writable" &&
+    ! printf '%s' "$_out" | grep -qF 'group-writable'; then
+    pass "doctor git-heal: other-writable config renders its drift row, group leg quiet (#836)"
+else
+    fail "doctor git-heal: other-write arm (out=$(printf '%s' "$_out" | grep -F 'config —' | head -1)) (#836)"
+fi
+# #839 a F2: a combined group+other write names BOTH grants — two
+# case blocks (POSIX case runs the first match only; one block would
+# swallow the other-write leg on 666-class modes).
+_ddr_reset
+chmod 666 "$WORK/dgh/proj/.git/config"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -qF 'config — group-writable, other-writable'; then
+    pass "doctor git-heal: a 666 config names group and other write (combined shape) (#839 a F2)"
+else
+    fail "doctor git-heal: combined-write arm (out=$(printf '%s' "$_out" | grep -F 'config —' | head -1)) (#839 a F2)"
+fi
+# #839 a F1: the drift hint names the remedy that actually repairs —
+# '--refresh' (bare update is stamp-gated; storage re-heals on every
+# bare update, the classic re-pin does not).
+_ddr_reset
+chmod 664 "$WORK/dgh/proj/.git/config"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -qF "'sudo opk update --refresh'; bare 'sudo opk update' re-heals"; then
+    pass "doctor git-heal: the drift hint names --refresh, bare update as storage-only (#839 a F1)"
+else
+    fail "doctor git-heal: drift-hint arm (out=$(printf '%s' "$_out" | grep -F 're-apply' | head -2)) (#839 a F1)"
+fi
 # getfacl-missing degrade arm (restricted PATH): the ACL leg degrades
 # to ONE counted warn row while the other checks keep rendering.
 mkdir -p "$WORK/dgh/nogfacl"
@@ -746,6 +841,16 @@ if printf '%s' "$_out" | grep -qF "$WORK/dgh/wt2/repo/.git/worktrees/awt/gitdir 
     pass "doctor git-heal: a group-writable registration pointer renders its row (#653 W2)"
 else
     fail "doctor git-heal: worktree group-write arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#653 W2)"
+fi
+# Other-write on a registration pointer: the strict legs mirror the
+# entries loop's effective-write legs (#839 a F3).
+_dwt_reset
+chmod 646 "$WORK/dgh/wt2/repo/.git/worktrees/awt/gitdir"
+_out=$(_dgh_run "$WORK/dgh/wt2/repo" || true)
+if printf '%s' "$_out" | grep -qF "$WORK/dgh/wt2/repo/.git/worktrees/awt/gitdir — other-writable"; then
+    pass "doctor git-heal: an other-writable registration pointer renders its row (#839 a F3)"
+else
+    fail "doctor git-heal: worktree other-write arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#839 a F3)"
 fi
 # Collection sticky arm.
 _dwt_reset

@@ -697,7 +697,7 @@ doctor_git_heal() {
         foreign)
             ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_dgh_cur)"
             ui_detail "the heal hooks are not in effect; 'sudo opk git-heal on' refuses foreign values —"
-            ui_detail "remove the value yourself, then re-run it (git heal on guard, #818 a G3)"
+            ui_detail "remove the value yourself, then re-run it (git heal on guard)"
             ;;
         unknown) ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig" ;;
     esac
@@ -785,9 +785,18 @@ doctor_git_heal() {
         # config/hooks with no group write, no extended ACLs. These rows
         # report drift between heal passes (fresh clones, partial
         # applies, tampering); report-only -- healing and removal stay
-        # human decisions. getfacl gate probed once: a missing tool
-        # degrades the ACL leg to ONE counted warn row, never a silent
-        # skip (the #165 class).
+        # human decisions. #836 revision: EXTENDED-ACL PRESENCE on
+        # config/hooks is no longer drift -- the default ACLs every
+        # baselined project root carries re-add masked entries on each
+        # config rewrite (the lock-file birth inherits them, git's
+        # mode-preserving chmod re-pins the mask to the old group
+        # bits), so presence flapped the warn band while nothing was
+        # effectively writable; the write legs below key on EFFECTIVE
+        # write (on Linux the mode's group bits ARE the ACL mask --
+        # stat %A sees every effective grant) and the gitdir-level
+        # birth-net row carries the observable. getfacl gate probed
+        # once: a missing tool degrades the ACL leg to ONE counted
+        # warn row, never a silent skip (the #165 class).
         _dgh_acl=1
         command -v getfacl >/dev/null 2>&1 || _dgh_acl=0
         [ "$_dgh_acl" = 1 ] ||
@@ -832,6 +841,31 @@ doctor_git_heal() {
         # so the tamper stays named. The status-core twin's idiom.
         [ -x "$_dgh_gd" ] ||
             ui_kv "git-heal" "entry rows under $_dgh_gd may be incomplete (not traversable)"
+        # Birth-net row (#836, info-level; the status-core twin's
+        # comment in full): the gitdir's DEFAULT ACLs — inherited from
+        # the baselined project root at adoption, carried into storage
+        # by the migration's mv, never re-set or stripped there. A
+        # default ACL is a per-directory umask override (POSIX): every
+        # entry born inside stays group-accessible regardless of the
+        # creating shell's umask — the net that carried the VS Code
+        # umask-022 contexts. NOT drift (the heal's contract never
+        # armed or disarmed them) — an info row keeps the state
+        # observable and is STABLE where the config-entry probe
+        # flapped (the gitdir root's defaults never change between
+        # heal passes).
+        if [ "$_dgh_acl" = 1 ] &&
+            getfacl --omit-header -p "$_dgh_gd" 2>/dev/null | grep -q '^default:'; then
+            # The row renders the tr-stripped path (the _dgh_wkey
+            # discipline at the worktree arm: registration names are
+            # agent-influenced, a raw one could forge or clear rows,
+            # #839 a F5).
+            _dgh_gkey=$(printf '%s\n' "$_dgh_gd" | tr -d '\000-\037\177')
+            ui_kv "gitdir ACLs" "$_dgh_gkey — default ACLs present (the birth net is active)"
+            ui_detail "(entries born inside the gitdir inherit group access regardless"
+            ui_detail "of the creating shell's umask; inherited from the baselined"
+            ui_detail "project root at adoption; masked entries on"
+            ui_detail "config/hooks are not drift)"
+        fi
         for _dgh_ent in config hooks; do
             _dgh_p="$_dgh_gd/$_dgh_ent"
             # A symlinked entry is its own drift: the heal pins regular
@@ -852,14 +886,32 @@ doctor_git_heal() {
                 _dgh_why="$_dgh_own-owned (not $_dgh_dev)"
             fi
             _dgh_mode=$(stat -c %A "$_dgh_p" 2>/dev/null) || continue
+            # Write legs key on EFFECTIVE write (#836; the status-core
+            # twin's comment in full): on an ACL-carrying entry the
+            # mode's group bits render the ACL MASK, so every effective
+            # grant -- a raised mask, a base group/other bit -- is
+            # visible to stat %A; the mask-only raise over-fires, the
+            # conservative direction for a warn row (#839 a F4).
+            # Group-write is position 6 of the mode string, other-write
+            # position 9. Two case blocks: POSIX case runs the FIRST
+            # match only, so one block would swallow the other-write
+            # leg on a combined group+other write (#839 a F2).
             case "$_dgh_mode" in
                 ?????w*) _dgh_why="${_dgh_why:+$_dgh_why, }group-writable" ;;
             esac
-            if [ "$_dgh_acl" = 1 ]; then
-                # Extended-ACL probe: anything beyond the base
-                # user::/group::/other:: triple is a re-grant the heal
-                # stripped (setfacl -b) -- a named entry (user:x:,
-                # group:x:) or a mask::/default:: line.
+            case "$_dgh_mode" in
+                ????????w*) _dgh_why="${_dgh_why:+$_dgh_why, }other-writable" ;;
+            esac
+            if [ "$_dgh_acl" = 1 ] && [ -n "$_dgh_why" ]; then
+                # Extended-ACL probe, the #836 revision -- CONTEXT,
+                # never a row of its own: presence alone flapped the
+                # warn band while nothing was effectively writable
+                # (the birth net's masked re-grants). Anything beyond
+                # the base user::/group::/other:: triple -- a named
+                # entry (user:x:, group:x:) or a mask::/default::
+                # line -- appends to a row that already warns; the
+                # latent form stays benign until a mask raises, and
+                # that fires the write legs above.
                 if getfacl --omit-header -p "$_dgh_p" 2>/dev/null |
                     grep -qE '^(user|group):[^:]|^mask::|^default:'; then
                     _dgh_why="${_dgh_why:+$_dgh_why, }extended ACLs present"
@@ -867,9 +919,10 @@ doctor_git_heal() {
             fi
             [ -n "$_dgh_why" ] || continue
             ui_kv_warn "heal drift" "$_dgh_p — $_dgh_why"
-            ui_detail "(the heal pins $_dgh_ent developer-owned with no group write or"
-            ui_detail "ACLs; re-apply: 'sudo opk update --refresh' — storage gitdirs"
-            ui_detail "re-heal on every 'sudo opk update')"
+            ui_detail "(the heal pins $_dgh_ent developer-owned with no group/other"
+            ui_detail "write; masked ACL entries alone are not drift — re-apply:"
+            ui_detail "'sudo opk update --refresh'; bare 'sudo opk update' re-heals"
+            ui_detail "storage gitdirs only — the classic re-pin is stamp-gated)"
         done
         # Suspicious repo-config keys (#653 check 3, the wave-2 arm;
         # the status-core twin's comment in full): core.fsmonitor,
@@ -994,12 +1047,25 @@ doctor_git_heal() {
                         _dgh_pwhy="$_dgh_pown-owned (not $_dgh_dev)"
                     fi
                     if [ "$_dgh_wstrict" = 1 ]; then
-                        # classic-only legs: group write and extended
-                        # ACLs violate the 644 pin; the storage layout
-                        # leaves both open by design (#779).
+                        # classic-only legs: group write, other write
+                        # and extended ACLs violate the 644 pin; the
+                        # storage layout leaves them open by design
+                        # (#779). The #836 effective-write revision
+                        # stops at the config/hooks loop for the
+                        # ACL-PRESENCE semantics: these files carry no
+                        # git rewrite cycle re-importing masked
+                        # entries (born once at worktree creation) --
+                        # presence stays drift here. The write legs
+                        # themselves mirror the entries loop's
+                        # effective-write legs, other-write included
+                        # (#839 a F3), split into two case blocks for
+                        # the same first-match reason.
                         _dgh_pperm=$(stat -c %A "$_dgh_pp" 2>/dev/null) || continue
                         case "$_dgh_pperm" in
                             ?????w*) _dgh_pwhy="${_dgh_pwhy:+$_dgh_pwhy, }group-writable" ;;
+                        esac
+                        case "$_dgh_pperm" in
+                            ????????w*) _dgh_pwhy="${_dgh_pwhy:+$_dgh_pwhy, }other-writable" ;;
                         esac
                         if [ "$_dgh_acl" = 1 ]; then
                             if getfacl --omit-header -p "$_dgh_pp" 2>/dev/null |
