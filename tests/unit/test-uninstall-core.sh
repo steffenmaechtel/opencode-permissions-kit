@@ -2348,8 +2348,9 @@ if printf '%s' "$_out" | grep -qF 'WARN: could not unset core.hooksPath' &&
 else
     fail "git-heal removal: failed-unset hint leg failed (out=$_out)"
 fi
-# Arm 8 (degrade): DEFAULT_USER empty — loud WARN, non-fatal (fail-soft
-# uninstall), no gitconfig touched.
+# Arm 8 (degrade, folded into the shape gate — #834 a S1): DEFAULT_USER
+# empty — loud WARN (sanitized diagnostic), non-fatal, no gitconfig
+# touched.
 _ghu_rc=0
 _out=$(
     (
@@ -2365,11 +2366,59 @@ _out=$(
     ) 2>&1
 ) || _ghu_rc=$?
 if [ "${_ghu_rc:-0}" = 0 ] &&
-    printf '%s' "$_out" | grep -qF 'WARN: no developer known (DEFAULT_USER empty)' &&
-    printf '%s' "$_out" | grep -qF 'log: git heal hooks: DEFAULT_USER empty'; then
-    pass "git-heal removal: empty DEFAULT_USER degrades loud and non-fatal (#821 U3)"
+    printf '%s' "$_out" | grep -qF "WARN: invalid developer name in install.conf ('')" &&
+    printf '%s' "$_out" | grep -qF 'log: git heal hooks: invalid DEFAULT_USER'; then
+    pass "git-heal removal: empty DEFAULT_USER degrades loud and non-fatal (#834 a S1)"
 else
     fail "git-heal removal: empty-DEFAULT_USER leg failed (rc=$_ghu_rc out=$_out)"
+fi
+# Arm 8b (S1 discriminator): a dash-leading name is REFUSED by the shape
+# gate before any sudo/getent argv — loud WARN, non-fatal.
+_ghu_rc=0
+_out=$(
+    (
+        HOME="$WORK/ghu3"
+        DEFAULT_USER="-weird"
+        UN_GH_DEV_HOME="$WORK/ghu3"
+        UN_GH_SUDO=""
+        DRY_RUN=false
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO DRY_RUN
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || _ghu_rc=$?
+if [ "${_ghu_rc:-0}" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "WARN: invalid developer name in install.conf ('-weird')" &&
+    printf '%s' "$_out" | grep -qF 'log: git heal hooks: invalid DEFAULT_USER (-weird)'; then
+    pass "git-heal removal: dash-leading DEFAULT_USER refused by the shape gate (#834 a S1)"
+else
+    fail "git-heal removal: dash-leading DEFAULT_USER leg failed (rc=$_ghu_rc out=$_out)"
+fi
+# Arm 8c (S2 discriminator): a newline-bearing DEFAULT_USER must not
+# forge transcript lines — the sanitized diagnostic keeps the output at
+# exactly the section's own line count (one WARN, one hint block).
+_ghu_rc=0
+_out=$(
+    (
+        HOME="$WORK/ghu3"
+        DEFAULT_USER="$(printf 'bad\nname')"
+        UN_GH_DEV_HOME="$WORK/ghu3"
+        UN_GH_SUDO=""
+        DRY_RUN=false
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO DRY_RUN
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || _ghu_rc=$?
+if [ "${_ghu_rc:-0}" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "WARN: invalid developer name in install.conf ('bad?name')" &&
+    [ "$(printf '%s\n' "$_out" | grep -cF 'bad?name')" -eq 2 ] &&
+    ! printf '%s' "$_out" | grep -q '^name'; then
+    pass "git-heal removal: newline-bearing DEFAULT_USER echoed sanitized (#834 a S2)"
+else
+    fail "git-heal removal: sanitized-echo leg failed (rc=$_ghu_rc out=$_out)"
 fi
 # Arm 9 (degrade): the developer has no resolvable home (real getent on
 # a nonexistent name — the one arm WITHOUT the home seam) — loud WARN,
@@ -2421,6 +2470,23 @@ if printf '%s' "$_out" | grep -qF "[DRY] sudo -u ghu-dev env HOME=$WORK/ghu8 git
 else
     fail "git-heal removal: dry-run leg failed (out=$_out gc=$(cat "$WORK/ghu8/.gitconfig" 2>/dev/null))"
 fi
+# Arm 11 (#818 b G2 row on the uninstall copy, #834 a Q3/T1): an
+# EXPLICITLY EMPTY primary carrier (the hooks-disable idiom) MASKS a kit
+# copy in the XDG carrier — "not active" + the masked line, the XDG copy
+# unset, the empty primary kept byte-exact.
+mkdir -p "$WORK/ghu9/.config/git"
+git config --file "$WORK/ghu9/.gitconfig" core.hooksPath ""
+git config --file "$WORK/ghu9/.config/git/config" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+_out=$(_ghu_run "$WORK/ghu9" ghu-dev) || true
+if printf '%s' "$_out" | grep -qF 'git heal hooks not active (no core.hooksPath set)' &&
+    printf '%s' "$_out" | grep -qF 'masked kit-owned copy unset from:' &&
+    ! grep -q 'hooksPath' "$WORK/ghu9/.config/git/config" &&
+    grep -q '^[[:space:]]*hooksPath = *$' "$WORK/ghu9/.gitconfig"; then
+    pass "git-heal removal: explicit-empty primary masks XDG kit copy, masked line fires (#818 b G2, #834 a Q3)"
+else
+    fail "git-heal removal: empty-primary masking leg failed (out=$_out gc=$(cat "$WORK/ghu9/.gitconfig" 2>/dev/null)/$(cat "$WORK/ghu9/.config/git/config" 2>/dev/null))"
+fi
 # Static pins over the load-bearing shapes (comment-stripped,
 # conventions "Source-counting pins").
 check_live "git-heal removal: unsets run as the conf developer via sudo -u (#821 U3)" \
@@ -2435,6 +2501,10 @@ check_live "git-heal removal: dev home resolved via getent (relocated homes), se
     "$LIB" -qF '_un_gh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"'
 check_live "uninstall strips the kit-set project-root sticky (#821 U9)" \
     "$LIB" -qF 'un_rc_q "chmod -t" sudo chmod -t "$root"'
+check_live "uninstall summary offers the legacy untagged PATH literal grep (#834 a A1)" \
+    "$UNINSTALL" -qF 'export PATH=\"/usr/local/bin:\$PATH\"'
+check_live "git-heal section: DEFAULT_USER shape gate precedes the sudo/getent argv (#834 a S1)" \
+    "$LIB" -qF "*[!A-Za-z0-9_.-]* | [.-]* | *[.])"
 
 # --- un_git_protection_remove (#704): revert offer before the library goes --------
 # Four arms at function level, on the documented UN_GP_* seams (the

@@ -1766,13 +1766,15 @@ do_deploy_phase() {
             if ! sudo grep -q 'export PATH="/usr/local/bin:$PATH"' "$cf" 2>/dev/null; then
                 echo "" | sudo tee -a "$cf" >/dev/null
                 # The [ -f ... ] guard keeps the line harmless after uninstall
-                # (#821 U4, the documented neighbor pattern above): once the
-                # kit library is gone, a third-party /usr/local/bin/opencode
-                # must not keep shadowing the developer's own binary. The
-                # dedupe probe above matches BOTH spellings (substring), so
-                # a re-install never appends a second line; installs made
-                # before the guard keep their legacy unguarded line
-                # (docs-only — the uninstall summary names it).
+                # (#821 U4 — the issue fold of PR #818 round a's finding; IDs
+                # cited as #821 <ID> are that issue's own, unique within it),
+                # the documented neighbor pattern above: once the kit library
+                # is gone, a third-party /usr/local/bin/opencode must not keep
+                # shadowing the developer's own binary. The dedupe probe above
+                # matches BOTH spellings (substring), so a re-install never
+                # appends a second line; installs made before the guard keep
+                # their legacy unguarded line (docs-only — the uninstall
+                # summary names it).
                 echo "[ -f /usr/local/lib/opencode-permissions-kit/bin/opk ] && export PATH=\"""\
 /usr/local/bin:\$PATH\"  # opencode permissions kit (PATH export)" | sudo tee -a "$cf" >/dev/null
             fi

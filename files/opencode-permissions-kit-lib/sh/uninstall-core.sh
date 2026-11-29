@@ -529,22 +529,40 @@ _un_gh_cfgunset() {
 # former --global hint repeated the version-dependent command (G3).
 # Degrade arms are loud but non-fatal (uninstall stays fail-soft): a
 # missing DEFAULT_USER or home cannot be probed, the hint says what to
-# check as the developer.
+# check as the developer. Citations here use the issue-#821 fold's own
+# IDs (U3/U4/U9/G3 — unique within the issue); their canonical birth
+# citations are the PR #818 round IDs, e.g. (#818 a U3) / (#818 b G3).
 un_git_heal_remove() {
     echo ""
     echo "--- Removing git heal hooks ---"
     _un_gh_dir="/usr/local/lib/opencode-permissions-kit/git-heal/hooks"
     _un_partial=""
     _un_revert_failed=0
-    if [ -z "${DEFAULT_USER:-}" ]; then
-        echo "WARN: no developer known (DEFAULT_USER empty) — cannot address a gitconfig." >&2
-        echo "      as the developer, if 'git config --global core.hooksPath' still" >&2
-        echo "      prints $_un_gh_dir, unset it (--unset, or -f per file," >&2
-        echo "      ~/.gitconfig and ~/.config/git/config)" >&2
-        log "git heal hooks: DEFAULT_USER empty — gitconfig untouched"
-        return 0
-    fi
+    # Shape-gate DEFAULT_USER before it reaches sudo/getent argv
+    # (#834 a S1) — the sibling un_opencode_user_gate's discipline for
+    # the same threat model (hand-edited root-owned install.conf; the
+    # writer's charset gate allows a leading '-', which is the
+    # option-argv shape the gate exists for). Charset: the gate's
+    # conservative set, leading/trailing dot and leading hyphen refused.
+    # Invalid or empty → the loud non-fatal degrade arm; the diagnostic
+    # prints the SANITIZED value (the pr-00263 a F9 shape, #834 a S2 —
+    # a newline-bearing value must not forge transcript lines), so
+    # every echo below sees a charset-valid name.
+    _un_gh_dev_disp="$(printf '%s' "${DEFAULT_USER:-}" | tr -c 'A-Za-z0-9_.-' '?')"
+    case "${DEFAULT_USER:-}" in
+        '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            echo "WARN: invalid developer name in install.conf ('$_un_gh_dev_disp') — cannot address a gitconfig." >&2
+            echo "      as the developer, if 'git config --global core.hooksPath' still" >&2
+            echo "      prints $_un_gh_dir, unset it (--unset, or -f per file," >&2
+            echo "      ~/.gitconfig and ~/.config/git/config)" >&2
+            log "git heal hooks: invalid DEFAULT_USER ($_un_gh_dev_disp) — gitconfig untouched"
+            return 0
+            ;;
+    esac
     if [ -n "${UN_GH_DEV_HOME:-}" ]; then
+        # UN_GH_DEV_HOME: the unit-suite home override (sandbox: never
+        # touch /home) — never set in production, the GH_DEV_HOME shape
+        # (#834 a S3: the shipped-side disclosure its siblings carry).
         _un_gh_home="$UN_GH_DEV_HOME"
     else
         _un_gh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
@@ -560,7 +578,8 @@ un_git_heal_remove() {
     # Merged read (~/.gitconfig wins per key; XDG fallback only when the
     # primary does not define the key — rc 0 + empty is the explicit
     # hooks-disable value that MASKS the XDG carrier, the
-    # _ghc_dev_hooks_path probe table #818 b/c G2).
+    # _ghc_dev_hooks_path probe table: #818 b G2 masking row,
+    # #818 c G3 rc attribution).
     _un_gh_cur=""
     _un_gh_cur_rc=0
     _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.gitconfig") || _un_gh_cur_rc=$?
