@@ -130,7 +130,8 @@ ddev_devowned_flagged() {
     # trailing comment included), everything else unflagged. Two shapes
     # the key pattern admits sit OUTSIDE that claim because ddev itself
     # fails them (#844 b S2): a zero-space colon (`key:true` — yaml.v3
-    # parse error; this reader reads flagged) and duplicate keys
+    # rejects the document, an unmarshal-type failure; this reader
+    # reads flagged) and duplicate keys
     # (yaml.v3 rejects the document; this reader takes the first
     # line).
     sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}:[[:space:]]*//p' "$1/.ddev/config.yaml" |

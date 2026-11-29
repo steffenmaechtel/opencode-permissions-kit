@@ -2001,7 +2001,11 @@ fi
 # gate. The observed rc 1 + message are arm-unique (before the gate
 # this run printed no "does not exist" at all). The asserted message
 # fragments are conf-value-independent: the gate names whatever the
-# host conf (or the opencode default) holds.
+# host conf (or the opencode default) holds. (#844 c S1: the shape
+# gate added in wave c refuses option-shaped conf values BEFORE `id`
+# is ever called, so the stub's first argument is always a
+# charset-valid name — the stub's own `-u` arm is belt for the
+# pre-shape-gate vintage only.)
 M2BIN="$(work_new)"
 printf '#!/bin/sh\ncase "$1" in -u) echo 0 ;; *) exit 1 ;; esac\n' >"$M2BIN/id"
 chmod 755 "$M2BIN/id"
@@ -2019,6 +2023,38 @@ check_live "export arm: the loud gate mirrors the import twin's message (#844 b 
     "$BIN_MIG" -qF 'ddev-migrate: user '"'"'$dm_oc'"'"' does not exist'
 check_live "import-arm helper guards the absent conf (#844 b M1)" \
     "$MIG" -qF '[ -f "$dm_conf" ] || return 0'
+
+# --- 844 c S1: the shape gate refuses option-shaped conf values -----
+# Round b's gate closed the wellformed-junk class but admitted values
+# that flip `id` into flag mode (`OPENCODE_USER=-u` → `id "-u"` prints
+# the CALLER's uid, exit 0 — gate passes, export degrades silently,
+# the exact outcome the gate exists to refuse; #670 a M2's sibling
+# idiom). Both arms now shape-gate ahead of `id`: scrubbed warn on
+# stderr + canonical fallback. Functional pin: the OPK_INSTALL_CONF
+# override (adopted this wave, the ddev-handover/ddev-as-opencode
+# convention) injects the option-shaped value; the id stub makes the
+# id-gate behind fire too — the asserted WARN fragment is the shape
+# gate's own fingerprint (the id-gate's message says "does not
+# exist", never "invalid OPENCODE_USER"), so the arm is unique to the
+# shape gate.
+M3CONF="$(work_new_file)"
+printf 'OPENCODE_USER=-u\n' >"$M3CONF"
+M3BIN="$(work_new)"
+printf '#!/bin/sh\ncase "$1" in -u) echo 0 ;; *) exit 1 ;; esac\n' >"$M3BIN/id"
+chmod 755 "$M3BIN/id"
+M3_RC=0
+M3_OUT=$(OPK_INSTALL_CONF="$M3CONF" PATH="$M3BIN:$PATH" "$BIN_MIG" export devuser /tmp/roota /tmp/rootb 2>&1) || M3_RC=$?
+if [ "$M3_RC" = 1 ] &&
+    printf '%s' "$M3_OUT" | grep -qF 'WARN: invalid OPENCODE_USER value in install.conf' &&
+    printf '%s' "$M3_OUT" | grep -qF ' does not exist'; then
+    pass "export arm: option-shaped conf user refused by the shape gate (#844 c S1)"
+else
+    fail "export arm: option-shaped conf user refused by the shape gate (#844 c S1, rc=$M3_RC out=$M3_OUT)"
+fi
+check_live "export arm: the shape gate precedes the id gate (#844 c S1)" \
+    "$BIN_MIG" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
+check_live "import arm: the shape gate precedes the id gate (#844 c S1)" \
+    "$MIG" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
 
 # --- Summary ------------------------------------------------------------------------
 

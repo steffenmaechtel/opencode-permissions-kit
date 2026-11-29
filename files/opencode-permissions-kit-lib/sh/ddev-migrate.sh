@@ -945,41 +945,45 @@ ddev_migrate_import() {
         return 0
     }
 
-    dm_conf="/etc/opencode-permissions-kit/install.conf"
-    dm_be=""
-    dm_dh=""
-    dm_ps=""
+    dm_conf="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
     # Conf values via the doctor's sed idiom, one key at a time (#844
-    # a M2): the former whole-conf source made these four reads
-    # tolerate quoted and commented values that the sibling readers
-    # render verbatim — two readers of one value disagreeing, the
-    # wave's own #790 a A1 / #823 D2 class. The OPENCODE_USER siblings
-    # are doctor-core, handover-core and git-heal-core (all sed); the
-    # backend/socket keys are read by install-core.sh (same idiom,
-    # without tail -1) and config.sh. Whole-conf sourcing remains a
-    # legitimate pattern elsewhere (config.sh, update.sh, status.sh,
-    # ...); these are KEY-READS and belong on the idiom their sibling
-    # key-readers use. The idiom's own quote/comment tolerance is
-    # #825 W1's filed class. The absent-file guard keeps the old
-    # source shape's robustness (#844 b M1): a missing conf under a
-    # set -eu -o pipefail caller must fall back to the defaults, not
-    # die on the sed pipeline's rc 2 (dash has no pipefail — this is
-    # the bash-caller shape install.sh itself runs).
+    # a M2): the former whole-conf source made these reads tolerate
+    # quoted and commented values that the sibling key-readers render
+    # verbatim — two readers of one value disagreeing, the wave's own
+    # #790 a A1 / #823 D2 class. The idiom is the house conf-reader
+    # invariant: the corpus gate (test-conf-reader-strip) enforces the
+    # quote-strip on every install.conf extraction tree-wide, so this
+    # comment names no member list (#844 c S3/S4). The absent-file
+    # guard keeps the old source shape's robustness (#844 b M1): any
+    # conf that is not a regular file — missing, directory, fifo,
+    # dangling link (#844 c M4) — falls back to the defaults under a
+    # set -eu -o pipefail caller instead of dying on the sed pipeline's
+    # rc 2. The idiom's own quote/comment tolerance is #825 W1's filed
+    # class. The conf path honors the kit's OPK_INSTALL_CONF override.
     _dm_conf_val() {
         [ -f "$dm_conf" ] || return 0
         sed -n "s/^$1=//p" "$dm_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//'
     }
-    dm_be=""
-    dm_dh=""
-    dm_ps=""
     dm_oc=$(_dm_conf_val OPENCODE_USER)
     [ -n "$dm_oc" ] || dm_oc="opencode"
+    # Shape-gate mirroring the export arm's and the ddev-as-opencode
+    # sibling (#670 a M2, #844 c S1): an option-shaped value flips `id`
+    # into flag mode (the caller's uid, exit 0) and the id-gate below
+    # would pass the junk. Scrubbed warn + canonical fallback, printf
+    # not echo (#844 c S7).
+    case "$dm_oc" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _dmo_bad="$(printf '%s' "$dm_oc" | tr -c 'A-Za-z0-9_.-' '?')"
+            printf '%s\n' "WARN: invalid OPENCODE_USER value in install.conf ('$_dmo_bad') — falling back to 'opencode'" >&2
+            dm_oc=opencode
+            ;;
+    esac
     dm_be=$(_dm_conf_val CONTAINER_BACKEND)
     dm_dh=$(_dm_conf_val OPENCODE_DOCKER_HOST)
     dm_ps=$(_dm_conf_val OPENCODE_PODMAN_SOCKET)
     id "$dm_oc" >/dev/null 2>&1 || {
         rm -f "$dm_manifest" "$dm_finderr" "$dm_resid" 2>/dev/null || true
-        echo "ddev-migrate: user '$dm_oc' does not exist"
+        printf '%s\n' "ddev-migrate: user '$dm_oc' does not exist"
         return 1
     }
     dm_bin=$(_ddev_migrate_bin "$dm_oc") || {
