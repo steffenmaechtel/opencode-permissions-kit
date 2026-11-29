@@ -65,6 +65,18 @@ case "${1:-}" in
         dm_conf=/etc/opencode-permissions-kit/install.conf
         dm_oc=$(sed -n 's/^OPENCODE_USER=//p' "$dm_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//')
         [ -n "$dm_oc" ] || dm_oc="opencode"
+        # Loud gate mirroring the import arm's (ddev-migrate.sh:973-977,
+        # #844 b S1): without it a junk conf value (single-quoted or
+        # trailing-comment hand-edit — verbatim under the strict idiom)
+        # flows into dm_ocg's echo fallback and every export chown fails
+        # || true SILENTLY — the dump dir stays root-owned 3770 sticky
+        # while the F15 comment above promises exactly that cannot
+        # happen. The import twin fails loud and names the value; the
+        # export must not be the silent half of the pair.
+        id "$dm_oc" >/dev/null 2>&1 || {
+            echo "ddev-migrate: user '$dm_oc' does not exist"
+            exit 1
+        }
         dm_ocg=$(id -gn "$dm_oc" 2>/dev/null || echo "$dm_oc")
         dm_dev="$2"
         shift 2

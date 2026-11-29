@@ -946,24 +946,32 @@ ddev_migrate_import() {
     }
 
     dm_conf="/etc/opencode-permissions-kit/install.conf"
-    dm_oc="opencode"
     dm_be=""
     dm_dh=""
     dm_ps=""
     # Conf values via the doctor's sed idiom, one key at a time (#844
     # a M2): the former whole-conf source made these four reads
-    # tolerate quoted and commented values that the sibling readers of
-    # the SAME keys (doctor-core, handover-core, git-heal-core — all
-    # sed) render verbatim — two readers of one value disagreeing, the
-    # wave's own #790 a A1 / #823 D2 class. Whole-conf sourcing remains
-    # a legitimate pattern elsewhere (config.sh, update.sh, status.sh,
-    # ...); these four keys are KEY-READS and belong on the idiom their
-    # sibling key-readers use. The idiom's own quote/comment tolerance
-    # is #825 W1's filed class. Fallbacks keep the pre-read defaults
-    # (an unset key means no override).
+    # tolerate quoted and commented values that the sibling readers
+    # render verbatim — two readers of one value disagreeing, the
+    # wave's own #790 a A1 / #823 D2 class. The OPENCODE_USER siblings
+    # are doctor-core, handover-core and git-heal-core (all sed); the
+    # backend/socket keys are read by install-core.sh (same idiom,
+    # without tail -1) and config.sh. Whole-conf sourcing remains a
+    # legitimate pattern elsewhere (config.sh, update.sh, status.sh,
+    # ...); these are KEY-READS and belong on the idiom their sibling
+    # key-readers use. The idiom's own quote/comment tolerance is
+    # #825 W1's filed class. The absent-file guard keeps the old
+    # source shape's robustness (#844 b M1): a missing conf under a
+    # set -eu -o pipefail caller must fall back to the defaults, not
+    # die on the sed pipeline's rc 2 (dash has no pipefail — this is
+    # the bash-caller shape install.sh itself runs).
     _dm_conf_val() {
+        [ -f "$dm_conf" ] || return 0
         sed -n "s/^$1=//p" "$dm_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//'
     }
+    dm_be=""
+    dm_dh=""
+    dm_ps=""
     dm_oc=$(_dm_conf_val OPENCODE_USER)
     [ -n "$dm_oc" ] || dm_oc="opencode"
     dm_be=$(_dm_conf_val CONTAINER_BACKEND)

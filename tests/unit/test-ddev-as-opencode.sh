@@ -905,9 +905,10 @@ check "root-file types: flagged project gets the root back (handback)" \
 # spellings or a hand-edited `True` project silently flips into
 # permanent forward handover. yes/no/on/off are PLAIN STRINGS under
 # YAML 1.2 (ddev does not resolve them either) — they must stay
-# unflagged. Superset note (#568 b Z2): the check's tr quote-strip
-# also accepts quoted spellings ("true" — a plain string to yaml.v3);
-# deliberate hand-edit tolerance, not part of the boolean set.
+# unflagged. (Quoted VALUES are unflagged too since (#844 a S1)
+# reversed the #568 b Z2 tolerance — see the 7c-4 block below; the
+# superset note that used to live here described the tolerance this
+# wave removed.)
 check "flagged: True casing recognized (yaml.v3 boolean)" \
     sh -c "printf 'type: typo3\ndisable_settings_management: True\n' > \"\$2/.ddev/config.yaml\" && . \"\$1\" && ddev_devowned_flagged \"\$2\"" _ "$HANDOVER" "$HWORK/proj"
 check "flagged: TRUE casing recognized (yaml.v3 boolean)" \
@@ -991,6 +992,14 @@ FL_WC_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HA
 check "flag write: commented value counts as present — no second key (#823 D1)" \
     [ "$(grep -c 'disable_settings_management' "$FL_WC/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WC_OUT" ]
 rm -rf "${FL_SPELL:?}" "${FL_WQ:?}" "${FL_WC:?}"
+# M3 (#844 b): the tolerance claim this wave reversed must not creep
+# back as stale prose — the 7c-3 superset note was removed with the
+# behavior change; the phrase stays absent from the suite. The needle
+# is assembled from two pieces so this pin line does not carry the
+# contiguous bytes it searches for (self-match trap).
+_m3_needle='deliberate hand-edit tolerance, not part'
+check_absent "no stale D11 tolerance claim survives in the suite (#844 b M3)" \
+    "$SCRIPT_DIR/test-ddev-as-opencode.sh" -qF "${_m3_needle} of the boolean set"
 
 # hint coverage (static): the bootstrap hint names the new type classes.
 # Boundary note (#416 a R6): the child-shell function-range awk legs

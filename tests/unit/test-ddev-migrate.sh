@@ -1984,6 +1984,42 @@ else
     fail "migrate import arm: helper defined + all four keys read through it (#844 a M2)"
 fi
 
+# --- 844 b: export-arm loud gate + absent-conf guard ----------------------------
+# S1: the export dispatcher's strict conf read had no loud gate — a
+# junk conf user (single-quoted/trailing-comment hand-edit, verbatim
+# under the idiom) flowed into dm_ocg's echo fallback and every export
+# chown failed || true silently (root-owned 3770 dumps) while the F15
+# comment promises the opposite. The gate now mirrors the import arm's
+# (ddev-migrate.sh:982). M1: _dm_conf_val guards the absent conf so a
+# set -eu -o pipefail caller falls back to the defaults instead of
+# dying on the sed pipeline's rc 2 (the old source shape's
+# robustness).
+#
+# Functional gate pin: a scratch `id` stub answers `-u` with 0 (the
+# arm's root check passes) and fails EVERYTHING else — so the arm
+# passes root-check and the 3-arg check and can only exit at the NEW
+# gate. The observed rc 1 + message are arm-unique (before the gate
+# this run printed no "does not exist" at all). The asserted message
+# fragments are conf-value-independent: the gate names whatever the
+# host conf (or the opencode default) holds.
+M2BIN="$(work_new)"
+printf '#!/bin/sh\ncase "$1" in -u) echo 0 ;; *) exit 1 ;; esac\n' >"$M2BIN/id"
+chmod 755 "$M2BIN/id"
+M2_RC=0
+M2_OUT=$(PATH="$M2BIN:$PATH" "$BIN_MIG" export devuser /tmp/roota /tmp/rootb 2>&1) || M2_RC=$?
+if [ "$M2_RC" = 1 ] &&
+    printf '%s' "$M2_OUT" | grep -qF 'ddev-migrate: user ' &&
+    printf '%s' "$M2_OUT" | grep -qF ' does not exist'; then
+    pass "export arm: junk/unresolvable conf user fails LOUD at the gate (#844 b S1)"
+else
+    fail "export arm: junk/unresolvable conf user fails LOUD at the gate (#844 b S1, rc=$M2_RC out=$M2_OUT)"
+fi
+rm -rf "${M2BIN:?}"
+check_live "export arm: the loud gate mirrors the import twin's message (#844 b S1)" \
+    "$BIN_MIG" -qF 'ddev-migrate: user '"'"'$dm_oc'"'"' does not exist'
+check_live "import-arm helper guards the absent conf (#844 b M1)" \
+    "$MIG" -qF '[ -f "$dm_conf" ] || return 0'
+
 # --- Summary ------------------------------------------------------------------------
 
 # Cleanup the fixture sandbox root. Unit-test policy (0.0.42e C1): suites

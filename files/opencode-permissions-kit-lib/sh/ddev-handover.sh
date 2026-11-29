@@ -125,9 +125,14 @@ ddev_devowned_flagged() {
     # of pr-00844: kit=flagged while ddev=unflagged drives the handback
     # arms on root-targeting project shapes, where ddev's owner-only
     # chmod EPERMs on the 2775 dev-owned root and `ddev start` aborts.
-    # The check is ddev's boolean resolution exactly: true/True/TRUE
-    # unquoted (a whitespace-preceded trailing comment included),
-    # everything else unflagged.
+    # On configs ddev can parse, the check resolves values exactly as
+    # yaml.v3 does: true/True/TRUE unquoted (a whitespace-preceded
+    # trailing comment included), everything else unflagged. Two shapes
+    # the key pattern admits sit OUTSIDE that claim because ddev itself
+    # fails them (#844 b S2): a zero-space colon (`key:true` — yaml.v3
+    # parse error; this reader reads flagged) and duplicate keys
+    # (yaml.v3 rejects the document; this reader takes the first
+    # line).
     sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}:[[:space:]]*//p' "$1/.ddev/config.yaml" |
         head -1 | sed 's/[[:space:]]#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
 }
