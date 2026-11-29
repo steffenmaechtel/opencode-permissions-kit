@@ -1,11 +1,12 @@
 #!/bin/sh
 # Unit tests for the git heal hooks subsystem (issue #671):
 #
-#   files/opencode-permissions-kit-lib/git-heal/heal-index-head -- the
+#   files/opencode-permissions-kit-lib/git-heal/heal-index-head --
 #     narrow root heal (executed by the hooks via the sudoers grant):
 #     argument/allowlist/shape refusals, symlink + hardlink operand
-#     skips, the chown-failure and log-failure arms, the successful
-#     heal's audit lines.
+#     skips, the chown-failure and log-failure arms (the chown-failed
+#     rows ride the audit log since #820 G6), the successful heal's
+#     audit lines.
 #   files/opencode-permissions-kit-lib/git-heal/hooks/post-* -- the
 #     four identical developer-side hook bodies: byte-identity, the
 #     MEASURED carrier matrix (post-checkout on checkout/switch,
@@ -34,6 +35,8 @@ REPO_FILES="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib"
 HEAL="$REPO_FILES/git-heal/heal-index-head"
 HOOKS="$REPO_FILES/git-heal/hooks"
 CORE="$REPO_FILES/sh/git-heal-core.sh"
+DOCS_HEAL_HOWTO="$SCRIPT_DIR/../../docs/how-to/git-heal-hooks.md"
+DOCS_FILES_REF="$SCRIPT_DIR/../../docs/reference/files.md"
 
 # Shared harness (issue #394): pass/fail/assert_eq + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
@@ -416,10 +419,11 @@ done
 _hr_rc=0
 _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER=nosuchuser-gh GH_PROJECTS_CONF="$CONF" \
     GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
-if [ "$_hr_rc" -eq 0 ] && [ "$(printf '%s' "$_hr_out" | grep -cF 'chown failed')" -ge 2 ]; then
-    pass "heal: chown failure warns per operand and never breaks the run"
+if [ "$_hr_rc" -eq 0 ] && [ "$(printf '%s' "$_hr_out" | grep -cF 'chown failed')" -ge 2 ] &&
+    grep -qF 'chown-failed index' "$LOG" && grep -qF 'chown-failed HEAD' "$LOG"; then
+    pass "heal: chown failure warns per operand AND rides the audit log (#820 G6)"
 else
-    fail "heal: chown-fail arm (rc=$_hr_rc out=$_hr_out)"
+    fail "heal: chown-fail arm (rc=$_hr_rc out=$_hr_out log=$(cat "$LOG"))"
 fi
 
 # --- 3c. heal-index-head: the group resolution (#818 a G1) -------------------------
@@ -482,6 +486,30 @@ if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_hr_out" | grep -qF 'could not append'; 
 else
     fail "heal: log-fail arm (rc=$_hr_rc out=$_hr_out)"
 fi
+
+# #820 G6 degradation: the FAILURE row's own log append is best-effort
+# too — an unwritable log must not turn the heal loud; the say is the
+# observation. 'chown failed on' is unique to the failure arm's
+# degradation (the success arm says 'healed $p but could not append').
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER=nosuchuser-gh GH_PROJECTS_CONF="$CONF" \
+    GH_LOG="$WORK/no-such-dir/x/heal.log" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_hr_out" | grep -qF 'chown failed on' &&
+    printf '%s' "$_hr_out" | grep -qF 'could not append'; then
+    pass "heal: the failure row's append degrades loud, the heal still completes (#820 G6)"
+else
+    fail "heal: failure-row log-degrade arm (rc=$_hr_rc out=$_hr_out)"
+fi
+
+# --- 4c. the documented row model (#833 a A1) ---------------------------------------
+# The two docs pages describing heal.log must carry the two-row contract
+# (healed + chown-failed): the canonical docs-pin shape — raw un-ridden
+# grep over a single-line fragment (conventions.md "Source-counting pins",
+# markdown exemption #472).
+check "docs: the how-to page names the chown-failed row model (#833 a A1)" \
+    grep -qF -- 'chown-failed <operand>` row' "$DOCS_HEAL_HOWTO"
+check "docs: the reference page names the chown-failed row model (#833 a A1)" \
+    grep -qF -- 'chown-failed` row when the operand' "$DOCS_FILES_REF"
 
 # --- 4. hook bodies: byte-identity -------------------------------------------------
 

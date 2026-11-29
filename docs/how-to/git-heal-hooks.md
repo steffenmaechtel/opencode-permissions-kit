@@ -126,9 +126,10 @@ changes nothing but the ownership of the measured operand set —
 `index`, `HEAD`, `ORIG_HEAD`, `REBASE_HEAD`, `packed-refs` and the
 conflict pseudo-refs (`MERGE_HEAD`, `MERGE_MSG`, `MERGE_MODE`,
 `AUTO_MERGE`, `CHERRY_PICK_HEAD`, `REVERT_HEAD`), each only when it
-exists. Every healed file appends one audit line to
-`/usr/local/lib/opencode-permissions-kit/git-heal/heal.log` — one
-line per operand that existed and healed, so a full heal of a
+exists. Every heal attempt appends one audit line to
+`/usr/local/lib/opencode-permissions-kit/git-heal/heal.log` — a
+`healed <operand>` row on success, a `chown-failed <operand>` row when
+that operand's chown failed (#820 G6) — so a full heal of a
 conflict-state repository writes up to eleven.
 
 Deliberately NOT healed (measured in #678, not assumed):

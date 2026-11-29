@@ -8,12 +8,17 @@
 #     persist + drop on a scratch install.conf, project
 #     classification (classic / nailed / unnailed / foreign-pointer /
 #     worktree-reg), the atomic migrate (happy path, skip arms,
-#     collision suffix, worktree repair, rollback, the #793/#794
+#     collision suffix, the #820 G7 line-fed worktree repair (a
+#     space-bearing path repairs as one word, migrate and revert), the
+#     #820 G8 stranded-partial cleanup after a failed move, rollback,
+#     the #793/#794
 #     bare-/ refusals (gate, migrate, revert, storage root) and the
 #     #802 /. dot-form storage refusals), the #779 storage
 #     reheal sweep (drift heal, the symlink/foreign/junk skip gates,
 #     the failure count, the on-pass wiring and its failure
-#     propagation), the storage entry
+#     propagation (the #820 G9 aggregate remediation naming the
+#     folder fix), #820 G9: a form-refused path fails the pass while
+#     every other project still migrates, the storage entry
 #     naming rule (#764: <parent>-<basename>, its fallbacks), nail gating
 #     (storage prefix, dev ownership, chattr failure, lsattr verify),
 #     revert (kit-owned only, happy path), status rc semantics, the
@@ -694,6 +699,25 @@ else
     fail "migrate: worktree repair (rc=$_rc ptr=$_wtptr out=$_out)"
 fi
 
+# #820 G7: a space-bearing worktree path must arrive as ONE argv word.
+# The old unquoted expansion split it into two tokens, the repair
+# failed, the generic warn swallowed it — the side worktree kept its
+# stale pointer naming the (now moved) classic gitdir.
+_mkrepo "$WORK/roots/r1/wtsp"
+# an explicit branch name: a space is no valid branch, the PATH is
+# what carries the finding's character class.
+git -C "$WORK/roots/r1/wtsp" worktree add -b wt-side "$WORK/roots/r1/wt side" -q 2>/dev/null ||
+    git -C "$WORK/roots/r1/wtsp" worktree add -q -b wt-side "$WORK/roots/r1/wt side"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r1/wtsp" yes') || _rc=$?
+_wtptr=$(cat "$WORK/roots/r1/wt side/.git" 2>/dev/null)
+if [ "$_rc" = 0 ] && printf '%s' "$_wtptr" | grep -qF "$WORK/storage/wtsp.git/worktrees/" &&
+    ! printf '%s' "$_out" | grep -qF 'worktree repair failed'; then
+    pass "migrate: space-bearing worktree path repairs as one word (#820 G7)"
+else
+    fail "migrate: space worktree repair (rc=$_rc ptr=$_wtptr out=$_out)"
+fi
+
 # rollback: pointer out, gitdir back (constructed post-mv state).
 _mkrepo "$WORK/roots/r1/rb"
 mv "$WORK/roots/r1/rb/.git" "$WORK/storage/rb.git"
@@ -718,6 +742,374 @@ if [ "$_rc" = 0 ] && [ -f "$WORK/roots/r1/noimm/.git" ] &&
 else
     fail "migrate: nail-degrade arm (rc=$_rc out=$_out)"
 fi
+
+# #820 G8: a cross-filesystem mv is a copy+delete — a mid-copy death
+# strands a partial at the target while the source survives, and
+# nothing else would ever clear it (the collision loop suffixes past
+# the occupied name forever; the reheal gate skips a non-dev-owned
+# entry). A PATH stub plays the ENOSPC: it stages the partial at the
+# target and exits 1 for the .git source, delegating everything else
+# to the real mv.
+REAL_MV=$(command -v mv)
+mkdir -p "$WORK/binmv"
+cat >"$WORK/binmv/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        mkdir -p "\$2/objects/pack"
+        echo "mv: simulated ENOSPC mid-copy (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv/mv"
+_mkrepo "$WORK/roots/r1/g8part"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8part" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ ! -e "$WORK/storage/g8part.git" ] &&
+    printf '%s' "$_out" | grep -qF 'removed the partial left by the failed move' &&
+    printf '%s' "$_out" | grep -qF 'mv failed:'; then
+    pass "migrate: a failed move leaves no stranded partial behind (#820 G8)"
+else
+    fail "migrate: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/storage/g8part.git" ] && echo y || echo n) out=$_out)"
+fi
+
+# #833 a B1, the removal-phase leg: a cross-filesystem mv can fail
+# AFTER the copy completed (source-removal error) — the target is then
+# the best copy even when COMPLETE (probed: mv rc 1, target carries
+# HEAD+objects, source half-deleted). The gate decides by the SOURCE:
+# this fixture damages it (drops the source HEAD, the observable end
+# state of a removal-phase death), so the target must be KEPT and the
+# message must name both sides.
+mkdir -p "$WORK/binmv3"
+cat >"$WORK/binmv3/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        mkdir -p "\$2/objects"
+        : >"\$2/HEAD"
+        rm -f "\$1/HEAD"
+        echo "mv: simulated removal-phase failure (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv3/mv"
+_mkrepo "$WORK/roots/r1/g8full"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv3:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8full" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ -e "$WORK/storage/g8full.git/HEAD" ] && [ -d "$WORK/storage/g8full.git/objects" ] &&
+    printf '%s' "$_out" | grep -qF 'kept for inspection' &&
+    printf '%s' "$_out" | grep -qF 'may be the only complete copy' &&
+    ! printf '%s' "$_out" | grep -qF 'removed the partial left by the failed move'; then
+    pass "migrate: a removal-phase failure keeps the best copy, names both sides (#833 a B1)"
+else
+    fail "migrate: complete-target leg (rc=$_rc kept=$([ -e "$WORK/storage/g8full.git/HEAD" ] && echo y || echo n) out=$_out)"
+fi
+
+# #833 b E1, the copy-phase twin: the TARGET's shape proves nothing —
+# a copy that died after HEAD+objects landed leaves a PARTIAL with a
+# complete-looking shape while the SOURCE stays intact (probed). The
+# source-intact branch must CLEAR it (the source is authoritative);
+# keeping it would strand the name forever. The stub stages the
+# complete-looking partial (HEAD+objects, no config) and exits 1.
+mkdir -p "$WORK/binmv5"
+cat >"$WORK/binmv5/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        mkdir -p "\$2/objects"
+        : >"\$2/HEAD"
+        echo "mv: simulated copy-phase failure after HEAD (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv5/mv"
+_mkrepo "$WORK/roots/r1/g8cp"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv5:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8cp" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ ! -e "$WORK/storage/g8cp.git" ] &&
+    printf '%s' "$_out" | grep -qF 'intact and authoritative' &&
+    ! printf '%s' "$_out" | grep -qF 'kept for inspection'; then
+    pass "migrate: a complete-looking partial with an intact source is cleared (#833 b E1)"
+else
+    fail "migrate: copy-phase-partial leg (rc=$_rc partial=$([ -e "$WORK/storage/g8cp.git" ] && echo y || echo n) out=$_out)"
+fi
+
+# #833 a C2: a window-planted FILE at the target name makes the mv fail
+# (dir onto file) and is sabotage EVIDENCE — kept like the A7 arm keeps
+# its collision shape, never silently deleted.
+mkdir -p "$WORK/binmv4"
+cat >"$WORK/binmv4/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        printf 'plant\n' >"\$2"
+        echo "mv: simulated dir-onto-file refusal (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv4/mv"
+_mkrepo "$WORK/roots/r1/g8plant"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv4:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8plant" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ -f "$WORK/storage/g8plant.git" ] &&
+    [ "$(cat "$WORK/storage/g8plant.git" 2>/dev/null)" = "plant" ] &&
+    printf '%s' "$_out" | grep -qF 'kept as evidence'; then
+    pass "migrate: a window-planted file at the target is kept as evidence (#833 a C2)"
+else
+    fail "migrate: file-plant leg (rc=$_rc kept=$([ -f "$WORK/storage/g8plant.git" ] && echo y || echo n) out=$_out)"
+fi
+
+# #833 b E4: a defeated cleanup rm must not print the success line —
+# the operator is told the truth (could not remove, name still
+# occupied). The rm stub refuses exactly the cleanup operand; the mv
+# stub plays the copy-phase partial as before.
+REAL_RM=$(command -v rm)
+mkdir -p "$WORK/binmv6"
+cat >"$WORK/binmv6/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        mkdir -p "\$2/objects"
+        echo "mv: simulated copy-phase failure (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+cat >"$WORK/binmv6/rm" <<EOF
+#!/bin/sh
+case "\$2" in
+    */g8rm.git)
+        echo "rm: simulated defeated removal (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_RM "\$@"
+EOF
+chmod 755 "$WORK/binmv6/mv" "$WORK/binmv6/rm"
+_mkrepo "$WORK/roots/r1/g8rm"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv6:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8rm" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ -d "$WORK/storage/g8rm.git" ] &&
+    printf '%s' "$_out" | grep -qF 'could not remove the partial' &&
+    ! printf '%s' "$_out" | grep -qF 'removed the partial left by the failed move'; then
+    pass "migrate: a defeated cleanup rm fails loud, no false success (#833 b E4)"
+else
+    fail "migrate: rm-defeated leg (rc=$_rc partial=$([ -e "$WORK/storage/g8rm.git" ] && echo y || echo n) out=$_out)"
+fi
+
+# #833 d J1r: source-intact × dest-free (the stub exits 1 landing
+# nothing) must route into the free-name guidance — the twins carry
+# the same arm; before J1r only the trailing "mv failed:" printed.
+mkdir -p "$WORK/binmv8"
+cat >"$WORK/binmv8/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        echo "mv: simulated no-landing failure (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv8/mv"
+_mkrepo "$WORK/roots/r1/g8free"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv8:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8free" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ ! -e "$WORK/storage/g8free.git" ] &&
+    printf '%s' "$_out" | grep -qF 'nothing usable landed at ' &&
+    printf '%s' "$_out" | grep -qF 'if a symlink occupies the name'; then
+    pass "migrate: the free-name failure names the intact source and the link clause (#833 d J1r)"
+else
+    fail "migrate: free-name leg (rc=$_rc landed=$([ -e "$WORK/storage/g8free.git" ] && echo y || echo n) out=$_out)"
+fi
+rm -rf "${WORK:?}/roots/r1/g8free"
+
+# #820 G8 siblings: the two mv-backs (rollback, revert) share the
+# class — a stranded partial at the destination name breaks their own
+# manual recovery hints (the name they tell the operator to mv INTO is
+# occupied). The stub keys on the DESTINATION this time; the real mv
+# takes everything else. $REAL_MV is still bound from the migrate arm.
+mkdir -p "$WORK/binmv2"
+cat >"$WORK/binmv2/mv" <<EOF
+#!/bin/sh
+case "\$2" in
+    */.git)
+        mkdir -p "\$2/objects"
+        echo "mv: simulated ENOSPC mid-copy (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv2/mv"
+_mkrepo "$WORK/roots/r1/g8rb"
+mv "$WORK/roots/r1/g8rb/.git" "$WORK/storage/g8rb.git"
+printf 'gitdir: %s\n' "$WORK/storage/g8rb.git" >"$WORK/roots/r1/g8rb/.git"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv2:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_rollback "$WORK/roots/r1/g8rb" "$WORK/storage/g8rb.git"') || _rc=$?
+if [ "$_rc" = 1 ] && [ ! -e "$WORK/roots/r1/g8rb/.git" ] &&
+    [ -d "$WORK/storage/g8rb.git" ] &&
+    printf '%s' "$_out" | grep -qF 'ROLLBACK INCOMPLETE'; then
+    pass "rollback: a failed move-back leaves no stranded partial, the hint stays true (#820 G8)"
+else
+    fail "rollback: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/roots/r1/g8rb/.git" ] && echo y || echo n) out=$_out)"
+fi
+
+_mkrepo "$WORK/roots/r1/g8rv"
+_core_run '_gp_migrate_one "$WORK/roots/r1/g8rv" yes' >/dev/null
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv2:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_revert_one "$WORK/roots/r1/g8rv"') || _rc=$?
+if [ "$_rc" = 1 ] && [ ! -e "$WORK/roots/r1/g8rv/.git" ] &&
+    [ -d "$WORK/storage/g8rv.git" ] &&
+    printf '%s' "$_out" | grep -qF "removed the failed move-back's partial" &&
+    printf '%s' "$_out" | grep -qF 'revert incomplete'; then
+    pass "revert: a failed move-back leaves no stranded partial, names the stranded gitdir (#820 G8, #833 c H1)"
+else
+    fail "revert: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/roots/r1/g8rv/.git" ] && echo y || echo n) out=$_out)"
+fi
+
+# #820 G8, the fourth family member: _gp_unnest's move-back. Same
+# destination-keyed stub (binmv2) — the nested gitdir survives in the
+# storage (mv failure keeps the source), the project's .git name stays
+# FREE, the caller's manual-recovery line stays executable.
+mkdir -p "$WORK/f8t/.git/objects" "$WORK/f8p"
+: >"$WORK/f8t/.git/HEAD"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv2:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_unnest "$WORK/f8t" "$WORK/f8p"') || _rc=$?
+if [ "$_rc" = 1 ] && [ ! -e "$WORK/f8p/.git" ] && [ -e "$WORK/f8t/.git/HEAD" ]; then
+    pass "unnest: a failed move-back leaves no stranded partial, the source survives (#820 G8)"
+else
+    fail "unnest: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/f8p/.git" ] && echo y || echo n) out=$_out)"
+fi
+
+# #833 b F2: the KEPT route at the three sibling arms — a damaged
+# source (the removal-phase end state) must keep whatever is at the
+# destination, even a complete-shaped copy (the old rm-any shape reds
+# every leg here). The stub stages a complete-shaped destination and
+# exits 1; the fixtures damage the SOURCE (drop its HEAD) to reach the
+# kept arm. binmv7 keys on the destination like binmv2.
+mkdir -p "$WORK/binmv7"
+cat >"$WORK/binmv7/mv" <<EOF
+#!/bin/sh
+case "\$2" in
+    */.git)
+        mkdir -p "\$2/objects"
+        : >"\$2/HEAD"
+        echo "mv: simulated removal-phase failure (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv7/mv"
+_mkrepo "$WORK/roots/r1/g8rbk"
+mv "$WORK/roots/r1/g8rbk/.git" "$WORK/storage/g8rbk.git"
+printf 'gitdir: %s\n' "$WORK/storage/g8rbk.git" >"$WORK/roots/r1/g8rbk/.git"
+rm -f "${WORK:?}/storage/g8rbk.git/HEAD"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv7:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_rollback "$WORK/roots/r1/g8rbk" "$WORK/storage/g8rbk.git"') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ -e "$WORK/roots/r1/g8rbk/.git/HEAD" ] &&
+    printf '%s' "$_out" | grep -qF 'kept for inspection' &&
+    printf '%s' "$_out" | grep -qF 'may be the only complete copy'; then
+    pass "rollback: a damaged source keeps the destination copy, names both sides (#833 b F2)"
+else
+    fail "rollback: kept-route leg (rc=$_rc kept=$([ -e "$WORK/roots/r1/g8rbk/.git/HEAD" ] && echo y || echo n) out=$_out)"
+fi
+
+_mkrepo "$WORK/roots/r1/g8rvk"
+_core_run '_gp_migrate_one "$WORK/roots/r1/g8rvk" yes' >/dev/null
+rm -f "${WORK:?}/storage/g8rvk.git/HEAD"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv7:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_revert_one "$WORK/roots/r1/g8rvk"') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ -e "$WORK/roots/r1/g8rvk/.git/HEAD" ] &&
+    printf '%s' "$_out" | grep -qF 'kept in place' &&
+    printf '%s' "$_out" | grep -qF 'may be half-removed'; then
+    pass "revert: a damaged source keeps the moved-back copy (#833 b F2)"
+else
+    fail "revert: kept-route leg (rc=$_rc kept=$([ -e "$WORK/roots/r1/g8rvk/.git/HEAD" ] && echo y || echo n) out=$_out)"
+fi
+
+mkdir -p "$WORK/f8t2/.git/objects" "$WORK/f8p2"
+rm -f "${WORK:?}/f8t2/.git/HEAD"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv7:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_unnest "$WORK/f8t2" "$WORK/f8p2"') || _rc=$?
+if [ "$_rc" = 1 ] && [ -e "$WORK/f8p2/.git/HEAD" ] &&
+    printf '%s' "$_out" | grep -qF 'kept for inspection'; then
+    pass "unnest: a damaged source keeps the destination copy, the message names the project side (#833 b F2, E3)"
+else
+    fail "unnest: kept-route leg (rc=$_rc kept=$([ -e "$WORK/f8p2/.git/HEAD" ] && echo y || echo n) out=$_out)"
+fi
+# the failed rollbacks leave true orphans under $WORK/storage — inert
+# to every later pin (they enumerate dedicated storages), but not left
+# to rot: drop the fixture state.
+rm -rf "${WORK:?}/storage/g8rb.git" "${WORK:?}/storage/g8rv.git"
+rm -rf "${WORK:?}/roots/r1/g8rb" "${WORK:?}/roots/r1/g8rv"
+rm -rf "${WORK:?}/storage/g8full.git" "${WORK:?}/storage/g8plant.git"
+rm -rf "${WORK:?}/roots/r1/g8full" "${WORK:?}/roots/r1/g8plant"
+rm -rf "${WORK:?}/storage/g8cp.git" "${WORK:?}/storage/g8rm.git"
+rm -rf "${WORK:?}/roots/r1/g8cp" "${WORK:?}/roots/r1/g8rm"
+rm -rf "${WORK:?}/storage/g8rbk.git" "${WORK:?}/storage/g8rvk.git"
+rm -rf "${WORK:?}/roots/r1/g8rbk" "${WORK:?}/roots/r1/g8rvk"
+rm -rf "${WORK:?}/f8t" "${WORK:?}/f8p"
+rm -rf "${WORK:?}/f8t2" "${WORK:?}/f8p2"
+
+# #833 a B2/C1: the three new shipped cleanup rm sites carry the :?
+# empty-variable guard (the house standard for NEW shipped rm
+# var+suffix sites; the pure-variable migrate operand is exempt).
+check_live "G8: the rollback cleanup rm carries the :? guard (#833 a B2)" \
+    "$CORE" -qF 'rm -rf "${_gpb_p:?}/.git"'
+check_live "G8: the unnest cleanup rm carries the :? guard (#833 a B2)" \
+    "$CORE" -qF 'rm -rf "${_gpun_p:?}/.git"'
+check_live "G8: the revert cleanup rm carries the :? guard (#833 a B2)" \
+    "$CORE" -qF 'rm -rf "${_gpr_p:?}/.git"'
+
+# #833 c H3/H4/H5: the recovery hints carry the chattr step, the
+# symlink clause and the both-sides-lost arm — presence pins over the
+# live shipped lines (count pins: every hint line of the class must
+# carry the step, not just one).
+if [ "$(live_src "$CORE" | grep -cF 'sudo chattr -i inside it if rm resists')" -ne 4 ]; then
+    fail "G8: the four could-not arms carry the chattr -i step (#833 c H4, #833 d J2)"
+else
+    pass "G8: the four could-not arms carry the chattr -i step (#833 c H4, #833 d J2)"
+fi
+if [ "$(live_src "$CORE" | grep -cF 'sudo chattr -i on it if rm resists')" -ne 2 ]; then
+    fail "G8: both plant hints carry the on-the-inode chattr form (#833 d J4)"
+else
+    pass "G8: both plant hints carry the on-the-inode chattr form (#833 d J4)"
+fi
+if [ "$(live_src "$CORE" | grep -cF 'if a symlink occupies the name, remove the link first')" -ne 3 ]; then
+    fail "G8: all three free-name arms carry the symlink clause (#833 c H3, #833 d J1r)"
+else
+    pass "G8: all three free-name arms carry the symlink clause (#833 c H3, #833 d J1r)"
+fi
+if [ "$(live_src "$CORE" | grep -cF 'first, if a pointer re-appeared')" -ne 2 ]; then
+    fail "G8: both success arms name the chattr-if-replanted clause (#833 d J3)"
+else
+    pass "G8: both success arms name the chattr-if-replanted clause (#833 d J3)"
+fi
+check_live "G8: migrate names the both-sides-lost state (#833 c H5)" \
+    "$CORE" -qF 'no copy landed at $_gpm_tgt and the source'
+check_live "G8: revert names the stranded gitdir recovery (#833 c H1)" \
+    "$CORE" -qF 'revert incomplete: the gitdir is stranded in the storage'
+check_live "G8: migrate's free-name arm names the intact source (#833 d J1r)" \
+    "$CORE" -qF 'nothing usable landed at $_gpm_tgt and the source'
 
 # --- 6b. the #779 reheal sweep (update-time re-application) ------------------------
 # Every gate of _gp_reheal_storage plus its wiring into
@@ -914,7 +1306,8 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF 'storage reheal failed on' &&
     printf '%s' "$_out" | grep -qF 'pass had failures (migration or storage reheal' &&
-    printf '%s' "$_out" | grep -qF 're-run: sudo opk git-protection on'; then
+    printf '%s' "$_out" | grep -qF 'needs its folder moved or renamed' &&
+    printf '%s' "$_out" | grep -qF 'sudo opk git-protection on'; then
     pass "reheal: a failed sweep fails the on-pass (propagation, #779)"
 else
     fail "reheal: propagation arm (rc=$_rc out=$_out)"
@@ -947,6 +1340,37 @@ if [ "$_rc" = 1 ] &&
     pass "reheal: a sticky-failure heal fails the pass too (A6, #783 a)"
 else
     fail "reheal: sticky-failure arm (rc=$_rc out=$_out) (#783 a A6)"
+fi
+
+# #820 G9: a classic repo whose path fails the migration form gate
+# (whitespace here) fails the pass — and the aggregate warn must name
+# the remediation that can actually succeed ("move or rename the
+# folder", the status row's wording), never a bare re-run that can
+# never succeed while the folder keeps its name. Every OTHER project
+# in the same pass still migrates. The IC-restore legs below guard the
+# TEST's own restore pattern (#833 b F1: the grep runs after the
+# restore, so it observes a deleted restore — it cannot observe a
+# shipped-side write, which lands in the shared conf by design).
+mkdir -p "$WORK/g9sto"
+mkdir -p "$WORK/g9roots"
+_mkrepo "$WORK/g9roots/okproj"
+_mkrepo "$WORK/g9roots/sp ace"
+printf '%s\n' "$WORK/g9roots" >"$CONF"
+_rc=0
+_out=$(_core_run 'GP_STORAGE="$WORK/g9sto"; export GP_STORAGE; _git_protection_on') || _rc=$?
+printf '%s\n' "$WORK/roots/r1" >"$CONF"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
+if [ "$_rc" = 1 ] &&
+    [ -f "$WORK/g9roots/okproj/.git" ] &&
+    [ -d "$WORK/g9sto/okproj.git" ] &&
+    [ -d "$WORK/g9roots/sp ace/.git" ] &&
+    ! grep -qF 'g9sto' "$IC" &&
+    printf '%s' "$_out" | grep -qF 'needs its folder moved or renamed' &&
+    printf '%s' "$_out" | grep -qF 'sudo opk git-protection on'; then
+    pass "on: form-refused path names the folder remediation; the IC restore guard holds (#820 G9, #833 b F1)"
+else
+    fail "on: form-refused remediation leg (rc=$_rc ok=$([ -f "$WORK/g9roots/okproj/.git" ] && echo y || echo n) restore=$(! grep -qF g9sto "$IC" && echo y || echo n) out=$_out)"
 fi
 
 # --- 7. nail gating -------------------------------------------------------------------
@@ -1899,6 +2323,24 @@ if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/proj1/.git" ] &&
     pass "revert: happy path — chattr -i, pointer out, gitdir back"
 else
     fail "revert: happy arm (rc=$_rc out=$_out)"
+fi
+
+# #820 G7 revert twin: the space-bearing worktree path follows the
+# gitdir back — the same word-split mechanism at the second repair
+# site (the migrate twin pins the first).
+_mkrepo "$WORK/roots/r1/rvtsp"
+git -C "$WORK/roots/r1/rvtsp" worktree add -b rv-side "$WORK/roots/r1/rv side" -q 2>/dev/null ||
+    git -C "$WORK/roots/r1/rvtsp" worktree add -q -b rv-side "$WORK/roots/r1/rv side"
+_core_run '_gp_migrate_one "$WORK/roots/r1/rvtsp" yes' >/dev/null
+_rc=0
+_out=$(_core_run '_gp_revert_one "$WORK/roots/r1/rvtsp"') || _rc=$?
+_rvptr=$(cat "$WORK/roots/r1/rv side/.git" 2>/dev/null)
+if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/rvtsp/.git" ] &&
+    printf '%s' "$_rvptr" | grep -qF "$WORK/roots/r1/rvtsp/.git/worktrees/" &&
+    ! printf '%s' "$_out" | grep -qF 'worktree repair failed'; then
+    pass "revert: space-bearing worktree path repairs back to the classic gitdir (#820 G7)"
+else
+    fail "revert: space worktree repair (rc=$_rc ptr=$_rvptr out=$_out)"
 fi
 
 # target missing: loud error.

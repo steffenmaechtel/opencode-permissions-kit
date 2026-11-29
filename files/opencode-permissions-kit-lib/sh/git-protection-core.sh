@@ -609,7 +609,44 @@ _gp_rollback() {
     fi
     rm -f "$_gpb_p/.git"
     mv "$_gpb_gd" "$_gpb_p/.git" 2>/dev/null || {
-        ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external; move it back to $_gpb_p/.git manually"
+        # #820 G8 sibling, re-keyed by #833 b E1+E2: the SOURCE
+        # ($_gpb_gd) decides — intact means the destination name holds
+        # only a disposable partial (cleared, rc-checked per #833 b
+        # E4) and the manual hint below stays executable; damaged or
+        # missing means the moved-back copy at $_gpb_p/.git may be the
+        # ONLY complete one (the storage entry may be half-removed) —
+        # kept, and the hint must not send the operator into the
+        # occupied name (#833 b E2). A non-link FILE at the name is a
+        # window plant kept as evidence; never a link (L5 pairing).
+        if [ -e "${_gpb_gd:?}/HEAD" ] && [ -d "${_gpb_gd:?}/objects" ]; then
+            _gpb_rmok=0
+            if [ -d "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
+                # #833 c H2: the rm verdict is captured apart from the
+                # message lines — a failing ui_error must not print the
+                # could-not line after a successful removal.
+                rm -rf "${_gpb_p:?}/.git" || _gpb_rmok=1
+                if [ "$_gpb_rmok" -eq 0 ]; then
+                    ui_error "removed the failed move-back's partial (the storage"
+                    ui_error "entry $_gpb_gd is intact and authoritative)"
+                    ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external — move it back manually"
+                    ui_error "mv $_gpb_gd -> $_gpb_p/.git (sudo chattr -i $_gpb_p/.git first, if a pointer re-appeared)"
+                else
+                    ui_error "could not remove the failed move-back's partial: $_gpb_p/.git"
+                    ui_error "(sudo chattr -i inside it if rm resists, remove it, then mv $_gpb_gd back)"
+                fi
+            elif [ -e "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
+                ui_error "the failed move-back left a window-planted entry at $_gpb_p/.git — kept as evidence;"
+                ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then move $_gpb_gd back manually"
+            else
+                ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external; move it back to $_gpb_p/.git manually;"
+                ui_error "if a symlink occupies the name, remove the link first"
+            fi
+        elif [ -e "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
+            ui_error "ROLLBACK INCOMPLETE: the failed move-back left $_gpb_p/.git in place — kept for inspection"
+            ui_error "it may be the only complete copy; the storage entry $_gpb_gd may be half-removed (inspect both sides)"
+        else
+            ui_error "ROLLBACK INCOMPLETE: $_gpb_gd could not be moved back and no usable copy is at $_gpb_p/.git"
+        fi
         return 1
     }
     # #818 b G4 (the _gp_revert_one twin): the gitdir's HEAD must sit
@@ -707,7 +744,31 @@ _gp_unnest() {
         rm -rf "$_gpun_p/.git" || return 1
     fi
     rm -f "$_gpun_p/.git"
-    mv "$_gpun_t/.git" "$_gpun_p/.git" || return 1
+    mv "$_gpun_t/.git" "$_gpun_p/.git" || {
+        # #820 G8 sibling (the fourth family member), re-keyed by
+        # #833 b E1+E3: the SOURCE ($_gpun_t/.git) decides — intact
+        # means the destination holds only a disposable partial
+        # (cleared, rc-checked per #833 b E4); damaged or missing
+        # means the moved-back copy at $_gpun_p/.git may be the only
+        # complete one — kept and NAMED (b E3: the caller's line
+        # locates only the storage side). A planted FILE is kept as
+        # evidence. Never a link (L5 pairing).
+        if [ -e "${_gpun_t:?}/.git/HEAD" ] && [ -d "${_gpun_t:?}/.git/objects" ]; then
+            if [ -d "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
+                rm -rf "${_gpun_p:?}/.git" ||
+                    {
+                        ui_error "could not remove the partial left by the failed move-back: $_gpun_p/.git"
+                        ui_error "(sudo chattr -i inside it if rm resists, then mv $_gpun_t/.git back)"
+                    }
+            elif [ -e "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
+                ui_error "the failed move-back left a window-planted entry at $_gpun_p/.git — kept as evidence"
+            fi
+        elif [ -e "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
+            ui_error "the failed move-back left $_gpun_p/.git in place — kept for inspection"
+            ui_error "it may be the only complete copy; the nested gitdir $_gpun_t/.git may be half-removed"
+        fi
+        return 1
+    }
     # #818 c G2 (the third template member — revert: round a,
     # rollback: round b): the gitdir's HEAD must sit DIRECTLY under
     # the moved-back .git — a directory re-planted in the rm→mv
@@ -892,6 +953,52 @@ _gp_migrate_one() {
     _gpm_wts=$(_gp_worktrees "$_gpm_p/.git")
 
     mv "$_gpm_p/.git" "$_gpm_tgt" || {
+        # #820 G8, re-keyed by #833 b E1: a cross-filesystem mv fails
+        # in two phases and the TARGET's shape cannot tell them apart
+        # (probed both directions — a copy-phase death can leave
+        # HEAD+objects behind while the SOURCE stays intact). The
+        # discriminator is the SOURCE: intact means the source is
+        # authoritative and the target name holds only a disposable
+        # partial directory (cleared — the collision loop would
+        # otherwise suffix past the occupied name forever and the
+        # reheal gate skips a non-dev-owned entry) or a window-planted
+        # FILE kept as evidence (#833 a C2, the A7 posture). A damaged
+        # or missing source means the mv died in its removal phase and
+        # the target is the best copy — KEPT, with the message naming
+        # both sides. Never acted through as a link (L5 pairing); the
+        # cleanup rm is rc-checked (#833 b E4) — a defeated removal
+        # must not print the success line.
+        if [ -e "$_gpm_p/.git/HEAD" ] && [ -d "$_gpm_p/.git/objects" ]; then
+            _gpm_rmok=0
+            if [ -d "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
+                # #833 c H2: the rm verdict is captured apart from the
+                # message lines — a failing ui_error must not print the
+                # could-not line after a successful removal.
+                rm -rf "$_gpm_tgt" || _gpm_rmok=1
+                if [ "$_gpm_rmok" -eq 0 ]; then
+                    ui_error "removed the partial left by the failed move"
+                    ui_error "(the source $_gpm_p/.git is intact and authoritative): $_gpm_tgt"
+                else
+                    ui_error "could not remove the partial left by the failed move: $_gpm_tgt"
+                    ui_error "(sudo chattr -i inside it if rm resists, then re-run)"
+                fi
+            elif [ -e "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
+                ui_error "the failed move left a window-planted entry at $_gpm_tgt — kept as evidence"
+            else
+                # #833 d J1r: the twins route source-intact × dest-free
+                # /symlink into this guidance — the trailing mv failed:
+                # line alone left the state unnamed.
+                ui_error "nothing usable landed at $_gpm_tgt and the source $_gpm_p/.git is intact —"
+                ui_error "if a symlink occupies the name, remove the link first, then re-run"
+            fi
+        elif [ -e "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
+            ui_error "the failed move left $_gpm_tgt in place — kept for inspection:"
+            ui_error "it may be the only complete copy; the source $_gpm_p/.git may be half-removed"
+        else
+            # #833 c H5: name the both-sides-lost state explicitly —
+            # the rollback/revert twins carry the same arm.
+            ui_error "no copy landed at $_gpm_tgt and the source $_gpm_p/.git may be half-removed — inspect manually"
+        fi
         ui_error "mv failed: $_gpm_p/.git -> $_gpm_tgt"
         return 1
     }
@@ -962,12 +1069,21 @@ _gp_migrate_one() {
 
     # existing worktrees: their .git pointer files must follow the
     # moved gitdir (git worktree repair rewrites them; dev-dropped
-    # per A2)
+    # per A2). Line-fed, never word-split (#820 G7): _gp_worktrees
+    # emits newline-separated paths and an unquoted expansion turned
+    # a space-bearing path into two argv tokens — the repair failed
+    # and the generic warn swallowed it, leaving the worktree on a
+    # stale .git pointer after the migration.
     if [ -n "$_gpm_wts" ]; then
-        # shellcheck disable=SC2086
-        _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
-            -c core.hooksPath=/dev/null --git-dir="$_gpm_tgt" worktree repair $_gpm_wts >/dev/null 2>&1 ||
-            ui_warn "worktree repair had issues -- check: git --git-dir=$_gpm_tgt worktree list"
+        while IFS= read -r _gpm_wt; do
+            [ -n "$_gpm_wt" ] || continue
+            _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
+                -c core.hooksPath=/dev/null --git-dir="$_gpm_tgt" \
+                worktree repair "$_gpm_wt" >/dev/null 2>&1 ||
+                ui_warn "worktree repair failed for $_gpm_wt -- check: git --git-dir=$_gpm_tgt worktree list"
+        done <<GPM_WTS
+$_gpm_wts
+GPM_WTS
         find "$_gpm_tgt/worktrees" -type d -exec chmod g+rwxs {} + 2>/dev/null
         find "$_gpm_tgt/worktrees" -type f -exec chmod g+rw {} + 2>/dev/null
     fi
@@ -1162,7 +1278,43 @@ _gp_revert_one() {
     fi
     rm -f "$_gpr_p/.git"
     mv "$_gpr_tgt" "$_gpr_p/.git" || {
-        ui_error "mv back failed: $_gpr_tgt -> $_gpr_p/.git (manual recovery: sudo chattr -i $_gpr_p/.git, then mv)"
+        # #820 G8 sibling, re-keyed by #833 b E1+E2: the SOURCE
+        # ($_gpr_tgt) decides — intact means the destination name
+        # holds only a disposable partial (cleared, rc-checked per
+        # #833 b E4) and the manual hint stays executable; damaged or
+        # missing means the moved-back copy may be the ONLY complete
+        # one — kept, and no hint sends the operator into the
+        # occupied name (#833 b E2). A non-link FILE is a window plant
+        # kept as evidence; never a link (L5 pairing).
+        if [ -e "${_gpr_tgt:?}/HEAD" ] && [ -d "${_gpr_tgt:?}/objects" ]; then
+            _gpr_rmok=0
+            if [ -d "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
+                # #833 c H2: the rm verdict is captured apart from the
+                # message lines — a failing ui_error must not print the
+                # could-not line after a successful removal.
+                rm -rf "${_gpr_p:?}/.git" || _gpr_rmok=1
+                if [ "$_gpr_rmok" -eq 0 ]; then
+                    ui_error "removed the failed move-back's partial (the storage"
+                    ui_error "entry $_gpr_tgt is intact and authoritative)"
+                    ui_error "revert incomplete: the gitdir is stranded in the storage — move it back manually:" # #833 c H1
+                    ui_error "mv $_gpr_tgt -> $_gpr_p/.git (sudo chattr -i $_gpr_p/.git first, if a pointer re-appeared)"
+                else
+                    ui_error "could not remove the failed move-back's partial: $_gpr_p/.git"
+                    ui_error "(sudo chattr -i inside it if rm resists, remove it, then mv $_gpr_tgt back)"
+                fi
+            elif [ -e "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
+                ui_error "the failed move-back left a window-planted entry at $_gpr_p/.git — kept as evidence;"
+                ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then mv $_gpr_tgt back manually"
+            else
+                ui_error "mv back failed: $_gpr_tgt -> $_gpr_p/.git (manual recovery: sudo chattr -i $_gpr_p/.git, then mv;"
+                ui_error "if a symlink occupies the name, remove the link first)"
+            fi
+        elif [ -e "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
+            ui_error "mv back failed: $_gpr_p/.git kept in place — it may be the only complete copy"
+            ui_error "the storage entry $_gpr_tgt may be half-removed (inspect both sides)"
+        else
+            ui_error "mv back failed: $_gpr_tgt could not be moved back and no usable copy is at $_gpr_p/.git"
+        fi
         return 1
     }
     # #818 a G4, the post-move shape check: the gitdir's HEAD must sit
@@ -1178,13 +1330,19 @@ _gp_revert_one() {
     find "$_gpr_p/.git" -type d -exec chmod g+rwxs {} + 2>/dev/null
     find "$_gpr_p/.git" -type f -exec chmod g+rw {} + 2>/dev/null
     # worktree pointers still point into the (now moved-away) storage
-    # (dev-dropped git per #754 a A2)
+    # (dev-dropped git per #754 a A2). Line-fed per #820 G7 — see the
+    # migrate twin for the word-split mechanism.
     _gpr_wts=$(_gp_worktrees "$_gpr_p/.git")
     if [ -n "$_gpr_wts" ]; then
-        # shellcheck disable=SC2086
-        _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
-            -c core.hooksPath=/dev/null --git-dir="$_gpr_p/.git" worktree repair $_gpr_wts >/dev/null 2>&1 ||
-            ui_warn "worktree repair had issues -- check: git --git-dir=$_gpr_p/.git worktree list"
+        while IFS= read -r _gpr_wt; do
+            [ -n "$_gpr_wt" ] || continue
+            _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
+                -c core.hooksPath=/dev/null --git-dir="$_gpr_p/.git" \
+                worktree repair "$_gpr_wt" >/dev/null 2>&1 ||
+                ui_warn "worktree repair failed for $_gpr_wt -- check: git --git-dir=$_gpr_p/.git worktree list"
+        done <<GPR_WTS
+$_gpr_wts
+GPR_WTS
     fi
     # revert verify: .git is a DIRECTORY again — plain status check
     _gp_devgit -c safe.directory="$_gpr_p" -c core.fsmonitor=false \
@@ -1727,7 +1885,16 @@ _git_protection_on() {
         ui_success "migration complete — wholesale .git attacks (mv .git, rename-over,"
         ui_success "rm, append, hardlink) are closed for every migrated project"
     else
-        ui_warn "pass had failures (migration or storage reheal — see above) -- re-run: sudo opk git-protection on"
+        # #820 G9: the remediation must match what the pass CAN fix. A
+        # form-refused path (whitespace, glob, dot segments — the
+        # migration gate) can never clear on a re-run: the row the
+        # status report renders for it names the real fix ("move or
+        # rename the folder", _gp_rows). Only the remaining causes may
+        # clear on a re-run.
+        ui_warn "pass had failures (migration or storage reheal — see the named causes above):"
+        ui_warn "a path the form gate refused needs its folder moved or renamed —"
+        ui_warn "a re-run cannot fix that one; the rest may clear on a re-run:"
+        ui_warn "sudo opk git-protection on"
         exit 1
     fi
     ui_detail "new clones: the git-heal post-* hooks print the adopt hint for classic trees"
