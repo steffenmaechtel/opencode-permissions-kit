@@ -1,11 +1,12 @@
 #!/bin/sh
 # Unit tests for the git heal hooks subsystem (issue #671):
 #
-#   files/opencode-permissions-kit-lib/git-heal/heal-index-head -- the
+#   files/opencode-permissions-kit-lib/git-heal/heal-index-head --
 #     narrow root heal (executed by the hooks via the sudoers grant):
 #     argument/allowlist/shape refusals, symlink + hardlink operand
-#     skips, the chown-failure and log-failure arms, the successful
-#     heal's audit lines.
+#     skips, the chown-failure and log-failure arms (the chown-failed
+#     rows ride the audit log since #820 G6), the successful heal's
+#     audit lines.
 #   files/opencode-permissions-kit-lib/git-heal/hooks/post-* -- the
 #     four identical developer-side hook bodies: byte-identity, the
 #     MEASURED carrier matrix (post-checkout on checkout/switch,
@@ -416,10 +417,11 @@ done
 _hr_rc=0
 _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER=nosuchuser-gh GH_PROJECTS_CONF="$CONF" \
     GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
-if [ "$_hr_rc" -eq 0 ] && [ "$(printf '%s' "$_hr_out" | grep -cF 'chown failed')" -ge 2 ]; then
-    pass "heal: chown failure warns per operand and never breaks the run"
+if [ "$_hr_rc" -eq 0 ] && [ "$(printf '%s' "$_hr_out" | grep -cF 'chown failed')" -ge 2 ] &&
+    grep -qF 'chown-failed index' "$LOG" && grep -qF 'chown-failed HEAD' "$LOG"; then
+    pass "heal: chown failure warns per operand AND rides the audit log (#820 G6)"
 else
-    fail "heal: chown-fail arm (rc=$_hr_rc out=$_hr_out)"
+    fail "heal: chown-fail arm (rc=$_hr_rc out=$_hr_out log=$(cat "$LOG"))"
 fi
 
 # --- 3c. heal-index-head: the group resolution (#818 a G1) -------------------------

@@ -532,10 +532,11 @@ _git_heal_on() {
     # arrived there; the kit's tested floor is 2.30 — git-check.sh).
     # Below 2.31 the index-write family (add/reset/read-tree/stale
     # status refresh) has NO carrier — git does not know the hook name
-    # — and the miss is invisible: the audit log only records
-    # successes. Warn at activation (soft floor, never an abort — the
-    # other three carriers still cover their operations; the probe
-    # runs through the developer's own git invocation shape).
+    # — and the miss is invisible to the audit log: the hook never
+    # fires, so the log gains no rows at all (success or #820 G6
+    # failure rows alike). Warn at activation (soft floor, never an
+    # abort — the other three carriers still cover their operations;
+    # the probe runs through the developer's own git invocation shape).
     _ghc_on_gitver=$(_ghc_devgit "$_ghc_on_dev" "$_ghc_on_home" --version 2>/dev/null || true)
     _ghc_on_gv=$(printf '%s\n' "$_ghc_on_gitver" |
         sed -n 's/^git version \([0-9]*\)\.\([0-9]*\).*/\1 \2/p')
@@ -628,7 +629,8 @@ _git_heal_on() {
                     # succeeded": the heal exits 0 even when an operand's
                     # chown failed (it must never break a git op), so the
                     # detail line names the run, not a per-file result
-                    # (#674 a A2 — the audit log carries those).
+                    # (#674 a A2 — the audit log carries those; the
+                    # failure rows ride it too since #820 G6).
                     ui_detail "operand set re-pinned for $_ghc_on_gd"
                 else
                     ui_detail "operand heal skipped for $_ghc_on_gd (see messages above)"

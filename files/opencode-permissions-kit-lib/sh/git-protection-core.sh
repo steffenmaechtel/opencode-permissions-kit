@@ -892,6 +892,18 @@ _gp_migrate_one() {
     _gpm_wts=$(_gp_worktrees "$_gpm_p/.git")
 
     mv "$_gpm_p/.git" "$_gpm_tgt" || {
+        # #820 G8: a cross-filesystem mv is a copy+delete — a mid-copy
+        # death (ENOSPC, crash) strands a root-owned PARTIAL at the
+        # target while the source survives. Nothing else would ever
+        # clear it: the collision loop suffixes past the occupied name
+        # forever and the reheal gate skips a non-dev-owned entry.
+        # Remove our own partial (the name did not exist at the loop
+        # check; the leaf is re-checked, never a link — L5 pairing)
+        # so the next run can retake the base name, then fail loud.
+        if [ ! -L "$_gpm_tgt" ] && [ -e "$_gpm_tgt" ]; then
+            rm -rf "$_gpm_tgt"
+            ui_error "removed the stranded partial from the failed move: $_gpm_tgt"
+        fi
         ui_error "mv failed: $_gpm_p/.git -> $_gpm_tgt"
         return 1
     }
@@ -962,12 +974,21 @@ _gp_migrate_one() {
 
     # existing worktrees: their .git pointer files must follow the
     # moved gitdir (git worktree repair rewrites them; dev-dropped
-    # per A2)
+    # per A2). Line-fed, never word-split (#820 G7): _gp_worktrees
+    # emits newline-separated paths and an unquoted expansion turned
+    # a space-bearing path into two argv tokens — the repair failed
+    # and the generic warn swallowed it, leaving the worktree on a
+    # stale .git pointer after the migration.
     if [ -n "$_gpm_wts" ]; then
-        # shellcheck disable=SC2086
-        _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
-            -c core.hooksPath=/dev/null --git-dir="$_gpm_tgt" worktree repair $_gpm_wts >/dev/null 2>&1 ||
-            ui_warn "worktree repair had issues -- check: git --git-dir=$_gpm_tgt worktree list"
+        while IFS= read -r _gpm_wt; do
+            [ -n "$_gpm_wt" ] || continue
+            _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
+                -c core.hooksPath=/dev/null --git-dir="$_gpm_tgt" \
+                worktree repair "$_gpm_wt" >/dev/null 2>&1 ||
+                ui_warn "worktree repair failed for $_gpm_wt -- check: git --git-dir=$_gpm_tgt worktree list"
+        done <<GPM_WTS
+$_gpm_wts
+GPM_WTS
         find "$_gpm_tgt/worktrees" -type d -exec chmod g+rwxs {} + 2>/dev/null
         find "$_gpm_tgt/worktrees" -type f -exec chmod g+rw {} + 2>/dev/null
     fi
@@ -1178,13 +1199,19 @@ _gp_revert_one() {
     find "$_gpr_p/.git" -type d -exec chmod g+rwxs {} + 2>/dev/null
     find "$_gpr_p/.git" -type f -exec chmod g+rw {} + 2>/dev/null
     # worktree pointers still point into the (now moved-away) storage
-    # (dev-dropped git per #754 a A2)
+    # (dev-dropped git per #754 a A2). Line-fed per #820 G7 — see the
+    # migrate twin for the word-split mechanism.
     _gpr_wts=$(_gp_worktrees "$_gpr_p/.git")
     if [ -n "$_gpr_wts" ]; then
-        # shellcheck disable=SC2086
-        _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
-            -c core.hooksPath=/dev/null --git-dir="$_gpr_p/.git" worktree repair $_gpr_wts >/dev/null 2>&1 ||
-            ui_warn "worktree repair had issues -- check: git --git-dir=$_gpr_p/.git worktree list"
+        while IFS= read -r _gpr_wt; do
+            [ -n "$_gpr_wt" ] || continue
+            _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
+                -c core.hooksPath=/dev/null --git-dir="$_gpr_p/.git" \
+                worktree repair "$_gpr_wt" >/dev/null 2>&1 ||
+                ui_warn "worktree repair failed for $_gpr_wt -- check: git --git-dir=$_gpr_p/.git worktree list"
+        done <<GPR_WTS
+$_gpr_wts
+GPR_WTS
     fi
     # revert verify: .git is a DIRECTORY again — plain status check
     _gp_devgit -c safe.directory="$_gpr_p" -c core.fsmonitor=false \
@@ -1727,7 +1754,16 @@ _git_protection_on() {
         ui_success "migration complete — wholesale .git attacks (mv .git, rename-over,"
         ui_success "rm, append, hardlink) are closed for every migrated project"
     else
-        ui_warn "pass had failures (migration or storage reheal — see above) -- re-run: sudo opk git-protection on"
+        # #820 G9: the remediation must match what the pass CAN fix. A
+        # form-refused path (whitespace, glob, dot segments — the
+        # migration gate) can never clear on a re-run: the row the
+        # status report renders for it names the real fix ("move or
+        # rename the folder", _gp_rows). Only the remaining causes may
+        # clear on a re-run.
+        ui_warn "pass had failures (migration or storage reheal — see the named causes above):"
+        ui_warn "a path the form gate refused needs its folder moved or renamed —"
+        ui_warn "a re-run cannot fix that one; the rest may clear on a re-run:"
+        ui_warn "sudo opk git-protection on"
         exit 1
     fi
     ui_detail "new clones: the git-heal post-* hooks print the adopt hint for classic trees"

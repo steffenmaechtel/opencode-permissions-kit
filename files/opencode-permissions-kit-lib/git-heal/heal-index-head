@@ -264,7 +264,8 @@ fi
 
 # The measured operand set (header comment): existence-gated, so the
 # sequencer files cost nothing when absent; every entry runs the same
-# gates ([ -L ] skip, nlink, chown -h) and audits one line per heal.
+# gates ([ -L ] skip, nlink, chown -h) and audits one line per heal
+# attempt (the chown-failed row rides along since #820 G6).
 for f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
     MERGE_HEAD MERGE_MSG MERGE_MODE AUTO_MERGE \
     CHERRY_PICK_HEAD REVERT_HEAD; do
@@ -292,6 +293,15 @@ for f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
             say "healed $p but could not append $_gh_log"
     else
         say "chown failed: $p"
+        # #820 G6: the failure rides the audit log too. The hooks
+        # discard stderr ("2>/dev/null" around sudo) and the heal exits
+        # 0 regardless, so a permanently broken heal (a dead group
+        # resolution, a locked-out agent uid) had zero trace. Best
+        # effort like the success row: an unwritable log must not turn
+        # the heal loud.
+        printf '%s caller_uid=%s gitdir=%s chown-failed %s\n' \
+            "$(date '+%F %T')" "${SUDO_UID:-?}" "$gd" "$f" >>"$_gh_log" 2>/dev/null ||
+            say "chown failed on $p and could not append $_gh_log"
     fi
 done
 exit 0

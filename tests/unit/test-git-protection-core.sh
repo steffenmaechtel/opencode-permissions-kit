@@ -8,12 +8,17 @@
 #     persist + drop on a scratch install.conf, project
 #     classification (classic / nailed / unnailed / foreign-pointer /
 #     worktree-reg), the atomic migrate (happy path, skip arms,
-#     collision suffix, worktree repair, rollback, the #793/#794
+#     collision suffix, the #820 G7 line-fed worktree repair (a
+#     space-bearing path repairs as one word, migrate and revert), the
+#     #820 G8 stranded-partial cleanup after a failed move, rollback,
+#     the #793/#794
 #     bare-/ refusals (gate, migrate, revert, storage root) and the
 #     #802 /. dot-form storage refusals), the #779 storage
 #     reheal sweep (drift heal, the symlink/foreign/junk skip gates,
 #     the failure count, the on-pass wiring and its failure
-#     propagation), the storage entry
+#     propagation (the #820 G9 aggregate remediation naming the
+#     folder fix), #820 G9: a form-refused path fails the pass while
+#     every other project still migrates, the storage entry
 #     naming rule (#764: <parent>-<basename>, its fallbacks), nail gating
 #     (storage prefix, dev ownership, chattr failure, lsattr verify),
 #     revert (kit-owned only, happy path), status rc semantics, the
@@ -694,6 +699,25 @@ else
     fail "migrate: worktree repair (rc=$_rc ptr=$_wtptr out=$_out)"
 fi
 
+# #820 G7: a space-bearing worktree path must arrive as ONE argv word.
+# The old unquoted expansion split it into two tokens, the repair
+# failed, the generic warn swallowed it — the side worktree kept its
+# stale pointer naming the (now moved) classic gitdir.
+_mkrepo "$WORK/roots/r1/wtsp"
+# an explicit branch name: a space is no valid branch, the PATH is
+# what carries the finding's character class.
+git -C "$WORK/roots/r1/wtsp" worktree add -b wt-side "$WORK/roots/r1/wt side" -q 2>/dev/null ||
+    git -C "$WORK/roots/r1/wtsp" worktree add -q -b wt-side "$WORK/roots/r1/wt side"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r1/wtsp" yes') || _rc=$?
+_wtptr=$(cat "$WORK/roots/r1/wt side/.git" 2>/dev/null)
+if [ "$_rc" = 0 ] && printf '%s' "$_wtptr" | grep -qF "$WORK/storage/wtsp.git/worktrees/" &&
+    ! printf '%s' "$_out" | grep -qF 'worktree repair failed'; then
+    pass "migrate: space-bearing worktree path repairs as one word (#820 G7)"
+else
+    fail "migrate: space worktree repair (rc=$_rc ptr=$_wtptr out=$_out)"
+fi
+
 # rollback: pointer out, gitdir back (constructed post-mv state).
 _mkrepo "$WORK/roots/r1/rb"
 mv "$WORK/roots/r1/rb/.git" "$WORK/storage/rb.git"
@@ -717,6 +741,40 @@ if [ "$_rc" = 0 ] && [ -f "$WORK/roots/r1/noimm/.git" ] &&
     pass "migrate: chattr failure degrades loud, layout stays"
 else
     fail "migrate: nail-degrade arm (rc=$_rc out=$_out)"
+fi
+
+# #820 G8: a cross-filesystem mv is a copy+delete — a mid-copy death
+# strands a partial at the target while the source survives, and
+# nothing else would ever clear it (the collision loop suffixes past
+# the occupied name forever; the reheal gate skips a non-dev-owned
+# entry). A PATH stub plays the ENOSPC: it stages the partial at the
+# target and exits 1 for the .git source, delegating everything else
+# to the real mv.
+REAL_MV=$(command -v mv)
+mkdir -p "$WORK/binmv"
+cat >"$WORK/binmv/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        mkdir -p "\$2/objects/pack"
+        : >"\$2/HEAD"
+        echo "mv: simulated ENOSPC mid-copy (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv/mv"
+_mkrepo "$WORK/roots/r1/g8part"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8part" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ ! -e "$WORK/storage/g8part.git" ] &&
+    printf '%s' "$_out" | grep -qF 'removed the stranded partial' &&
+    printf '%s' "$_out" | grep -qF 'mv failed:'; then
+    pass "migrate: a failed move leaves no stranded partial behind (#820 G8)"
+else
+    fail "migrate: partial-cleanup arm (rc=$_rc partial=$([ -e "$WORK/storage/g8part.git" ] && echo y || echo n) out=$_out)"
 fi
 
 # --- 6b. the #779 reheal sweep (update-time re-application) ------------------------
@@ -914,7 +972,8 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF 'storage reheal failed on' &&
     printf '%s' "$_out" | grep -qF 'pass had failures (migration or storage reheal' &&
-    printf '%s' "$_out" | grep -qF 're-run: sudo opk git-protection on'; then
+    printf '%s' "$_out" | grep -qF 'needs its folder moved or renamed' &&
+    printf '%s' "$_out" | grep -qF 'sudo opk git-protection on'; then
     pass "reheal: a failed sweep fails the on-pass (propagation, #779)"
 else
     fail "reheal: propagation arm (rc=$_rc out=$_out)"
@@ -947,6 +1006,31 @@ if [ "$_rc" = 1 ] &&
     pass "reheal: a sticky-failure heal fails the pass too (A6, #783 a)"
 else
     fail "reheal: sticky-failure arm (rc=$_rc out=$_out) (#783 a A6)"
+fi
+
+# #820 G9: a classic repo whose path fails the migration form gate
+# (whitespace here) fails the pass — and the aggregate warn must name
+# the remediation that can actually succeed ("move or rename the
+# folder", the status row's wording), never a bare re-run that can
+# never succeed while the folder keeps its name. Every OTHER project
+# in the same pass still migrates.
+mkdir -p "$WORK/g9sto"
+mkdir -p "$WORK/g9roots"
+_mkrepo "$WORK/g9roots/okproj"
+_mkrepo "$WORK/g9roots/sp ace"
+printf '%s\n' "$WORK/g9roots" >"$CONF"
+_rc=0
+_out=$(_core_run 'GP_STORAGE="$WORK/g9sto"; export GP_STORAGE; _git_protection_on') || _rc=$?
+printf '%s\n' "$WORK/roots/r1" >"$CONF"
+if [ "$_rc" = 1 ] &&
+    [ -f "$WORK/g9roots/okproj/.git" ] &&
+    [ -d "$WORK/g9sto/okproj.git" ] &&
+    [ -d "$WORK/g9roots/sp ace/.git" ] &&
+    printf '%s' "$_out" | grep -qF 'needs its folder moved or renamed' &&
+    printf '%s' "$_out" | grep -qF 'sudo opk git-protection on'; then
+    pass "on: a form-refused path names the folder remediation, the rest still migrates (#820 G9)"
+else
+    fail "on: form-refused remediation arm (rc=$_rc ok=$([ -f "$WORK/g9roots/okproj/.git" ] && echo y || echo n) out=$_out)"
 fi
 
 # --- 7. nail gating -------------------------------------------------------------------
@@ -1899,6 +1983,24 @@ if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/proj1/.git" ] &&
     pass "revert: happy path — chattr -i, pointer out, gitdir back"
 else
     fail "revert: happy arm (rc=$_rc out=$_out)"
+fi
+
+# #820 G7 revert twin: the space-bearing worktree path follows the
+# gitdir back — the same word-split mechanism at the second repair
+# site (the migrate twin pins the first).
+_mkrepo "$WORK/roots/r1/rvtsp"
+git -C "$WORK/roots/r1/rvtsp" worktree add -b rv-side "$WORK/roots/r1/rv side" -q 2>/dev/null ||
+    git -C "$WORK/roots/r1/rvtsp" worktree add -q -b rv-side "$WORK/roots/r1/rv side"
+_core_run '_gp_migrate_one "$WORK/roots/r1/rvtsp" yes' >/dev/null
+_rc=0
+_out=$(_core_run '_gp_revert_one "$WORK/roots/r1/rvtsp"') || _rc=$?
+_rvptr=$(cat "$WORK/roots/r1/rv side/.git" 2>/dev/null)
+if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/rvtsp/.git" ] &&
+    printf '%s' "$_rvptr" | grep -qF "$WORK/roots/r1/rvtsp/.git/worktrees/" &&
+    ! printf '%s' "$_out" | grep -qF 'worktree repair failed'; then
+    pass "revert: space-bearing worktree path repairs back to the classic gitdir (#820 G7)"
+else
+    fail "revert: space worktree repair (rc=$_rc ptr=$_rvptr out=$_out)"
 fi
 
 # target missing: loud error.

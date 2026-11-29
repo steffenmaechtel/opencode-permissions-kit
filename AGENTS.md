@@ -69,11 +69,13 @@ its audience and is loaded on demand:
   `stable` mirror branch, fast-forwarded to `master` on release.
   Releases are cut with `make release VERSION=x.y.z`. (RM-0102)
 - The security model is deliberately **soft-only** — never re-introduce
-  OS-level deny ACLs. Sanctioned exceptions, both ownership/sticky-bit
-  only, no deny ACLs: the `.git` heal (issues #651/#671, PR #655) and
-  its opt-in maintainer-side hooks; the #655-era project-root stickies
-  were REMOVED again by #702/#703. Background:
-  `internal/records/ddev-working.md`, current model:
+  OS-level deny ACLs. Sanctioned exceptions, ownership/sticky-bit only,
+  no deny ACLs: the `.git` heal (issues #651/#671, PR #655) and its
+  opt-in maintainer-side hooks; the #655-era project-root stickies were
+  REMOVED again by #702/#703; and the git-protection pointer seal's
+  hard-immutable `chattr +i` inode flag (the shipped #704 design — a
+  third mechanism beside ownership and sticky, still not a deny ACL).
+  Background: `internal/records/ddev-working.md`, current model:
   `docs/concepts/security-model.md`. (RM-0103)
 - **The kit never edits user-owned system config on its own — above all
   `/etc/wsl.conf`.** Install/update only *show* snippets or name opt-in
