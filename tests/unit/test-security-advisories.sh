@@ -588,6 +588,59 @@ check_absent "advisory-watch.sh: no fail-open '|| echo 0' probe residue (F26)" "
     -F -- ' || echo 0)'
 rm -rf "$AWWORK"
 
+# --- 11. feed fetch authenticates when GH_TOKEN is set (shared runner IPs) --
+# The feed curl used to run anonymous: api.github.com's anonymous budget is
+# 60 req/h per IP and CI runner IPs are shared across every tenant's
+# workflows, so the daily watch raced strangers' traffic and died red at the
+# fetch before the parser ran (2026-11-29: scheduled run and its manual
+# re-run, ~13h apart, both failed there while the same URL answered 200
+# authenticated). Behavioral pins on the argv the fetch actually sends:
+# Bearer header with GH_TOKEN, no header without — and BOTH arms must still
+# reach the dry-run create arm ("would open"), so the new conditional cannot
+# rot into a path that silently skips the feed.
+AWWORK2="$(work_new)" || {
+    echo "security advisory tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+mkdir -p "$AWWORK2/bin"
+cat >"$AWWORK2/bin/curl" <<'AWCURL2'
+#!/bin/sh
+# record the invocation, then serve a well-formed fake feed
+printf '%s\n' "$@" >>"${OPK_AW_CURL_ARGS:?}"
+cat <<'JSON'
+[{"ghsa_id":"GHSA-7777-xxxx-7777","severity":"low","html_url":"https://example/z","summary":"auth pin","vulnerabilities":[{"vulnerable_version_range":">=3.0.0","patched_versions":"3.0.1"}]}]
+JSON
+AWCURL2
+cat >"$AWWORK2/bin/gh" <<'AWGH2'
+#!/bin/sh
+# dedup probe: nothing tracked (dry run keeps the create arm inert)
+echo 0
+AWGH2
+chmod +x "$AWWORK2/bin/curl" "$AWWORK2/bin/gh"
+AW_RC=0
+GH_TOKEN=ghs_test-token-not-real GITHUB_REPOSITORY=owner/repo OPK_SCAN_DRY_RUN=1 \
+    OPK_AW_CURL_ARGS="$AWWORK2/capture-auth" PATH="$AWWORK2/bin:$PATH" \
+    sh "$SCAN" >"$AWWORK2/out-auth" 2>"$AWWORK2/err-auth" || AW_RC=$?
+if [ "$AW_RC" -eq 0 ] &&
+    grep -qF "Bearer ghs_test-token-not-real" "$AWWORK2/capture-auth" &&
+    grep -qF "would open" "$AWWORK2/out-auth"; then
+    pass "advisory-watch.sh: feed fetch sends the GH_TOKEN bearer header (shared-runner-IP fix)"
+else
+    fail "advisory-watch.sh: feed fetch missed the GH_TOKEN bearer header (rc=$AW_RC, stderr: $(head -2 "$AWWORK2/err-auth" 2>/dev/null))"
+fi
+AW_RC=0
+GH_TOKEN= GITHUB_REPOSITORY=owner/repo OPK_SCAN_DRY_RUN=1 \
+    OPK_AW_CURL_ARGS="$AWWORK2/capture-anon" PATH="$AWWORK2/bin:$PATH" \
+    sh "$SCAN" >"$AWWORK2/out-anon" 2>"$AWWORK2/err-anon" || AW_RC=$?
+if [ "$AW_RC" -eq 0 ] &&
+    ! grep -qi '^authorization' "$AWWORK2/capture-anon" &&
+    grep -qF "would open" "$AWWORK2/out-anon"; then
+    pass "advisory-watch.sh: feed fetch stays anonymous without GH_TOKEN"
+else
+    fail "advisory-watch.sh: anonymous fetch regressed (rc=$AW_RC, argv: $(head -3 "$AWWORK2/capture-anon" 2>/dev/null))"
+fi
+rm -rf "$AWWORK2"
+
 echo ""
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
