@@ -9,7 +9,10 @@
 # checklist — curation and the release stay human decisions, the script
 # never modifies the repo.
 #
-# Usage (CI sets GITHUB_REPOSITORY + GH_TOKEN; locally: export both):
+# Usage (CI sets GITHUB_REPOSITORY + GH_TOKEN; locally: export both —
+# GH_TOKEN also authenticates the upstream feed fetch, which CI needs:
+# anonymous api.github.com traffic shares a 60 req/h per-IP budget with
+# every other workflow on the runner's exit IP):
 #   scripts/advisory-watch.sh
 #   OPK_SCAN_DRY_RUN=1 scripts/advisory-watch.sh   # print instead of create
 # NB: the dry run still needs a working `gh` — the dedup probe (#485 F26)
@@ -44,8 +47,24 @@ command -v curl >/dev/null 2>&1 || die "curl is required"
 # IFS='|' for exactly this reason. JSON null fields coerce to "" (one
 # null must not kill the whole feed parse with a TypeError, 0.0.43a F7);
 # a null severity then fails the per-line vocabulary check loudly.
-FEED=$(curl -fsSL --max-time 30 "$UPSTREAM_API" 2>/dev/null) ||
-    die "upstream feed unreachable (offline, blocked, or rate-limited): $UPSTREAM_API"
+# The fetch AUTHENTICATES when GH_TOKEN is set (CI always sets it, line 12):
+# GitHub's anonymous api.github.com budget is 60 req/h per IP, and Actions
+# runner IPs are shared across every tenant's workflows — an unauthenticated
+# feed curl there races strangers' traffic and the daily watch goes red with
+# the die below as its only symptom (2026-11-29: the scheduled run and its
+# manual re-run, ~13h apart and on different runner IPs, both failed here
+# while the same URL answered 200 authenticated). Without GH_TOKEN (local
+# dry runs on a private IP) the fetch stays anonymous. -sS keeps stderr
+# error-only, so curl's real HTTP status lands in the log next to the die
+# instead of vanishing behind 2>/dev/null — the message below may name
+# rate-limiting as a GUESS, the curl line now carries the evidence.
+if [ -n "${GH_TOKEN:-}" ]; then
+    FEED=$(curl -fsSL --max-time 30 -H "Authorization: Bearer $GH_TOKEN" "$UPSTREAM_API") ||
+        die "upstream feed unreachable (offline, blocked, or rate-limited): $UPSTREAM_API"
+else
+    FEED=$(curl -fsSL --max-time 30 "$UPSTREAM_API") ||
+        die "upstream feed unreachable (offline, blocked, or rate-limited): $UPSTREAM_API"
+fi
 if ! UPSTREAM=$(printf '%s' "$FEED" | python3 -c 'import json,sys
 # Locale-independent IO (#510 M3): the feed is UTF-8 JSON with free-text
 # summaries; a 7-bit host locale (LC_ALL=C with the PEP 538/540 escapes
