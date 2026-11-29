@@ -220,7 +220,8 @@ un_pairing_guard() {
         un_umask_remove un_user_remove un_projects_revert \
         un_config_dirs_remove un_audit_log_remove \
         _un_revert_chown run_q un_group_membership_remove \
-        un_opencode_user_gate un_rc_q un_link_owned; do
+        un_opencode_user_gate un_rc_q un_link_owned \
+        _un_gh_cfgread _un_gh_cfgunset; do
         command -v "$_npg" >/dev/null 2>&1 || {
             echo "error: function '$_npg' missing from uninstall-core.sh — version-skewed entry/lib pairing, refusing to run" >&2
             return 1
@@ -273,11 +274,14 @@ echo ""
 echo "  ${YELLOW}Manual cleanup remaining:${NC}"
 echo "    - Backups in /var/backups/opencode-permissions-kit/install-* (safe to delete)"
 echo "    - Shell RC files (~/.bashrc, ~/.zshrc, ~/.profile) still contain"
-echo "      lines tagged '# opencode permissions kit' (PATH export +"
-echo "      shell-warn.sh hook). They are harmless after uninstall"
-echo "      (the shell-warn hook is guarded by [ -f ... ] and silently"
-echo "      skips when the library is gone), but you can remove every"
-echo "      matching line manually if you want a clean file:"
+echo "      lines tagged '# opencode permissions kit' (PATH export,"
+echo "      shell-warn.sh hook, ddev terminal hook). The two hooks carry"
+echo "      a [ -f ... ] guard and silently skip when the library is gone;"
+echo "      on installs made with the current kit the PATH export carries"
+echo "      the same guard, on OLDER installs it is unguarded — if you"
+echo "      keep a third-party /usr/local/bin/opencode it keeps shadowing"
+echo "      your own binary until you remove that line. You can remove"
+echo "      every matching line manually if you want a clean file:"
 echo "        grep -n 'opencode permissions kit' ~/.bashrc ~/.zshrc ~/.profile"
 echo "        # then delete the reported lines with your editor"
 echo "    - Default-user opencode config at"

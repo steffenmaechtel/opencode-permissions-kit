@@ -92,12 +92,15 @@ else
     # sudo test -d — read-only, the gate must fail safe in dry-run too),
     # the issue #164 openchamber presence/content probes (sudo test -f +
     # sudo grep -q — read-only, and deliberately unwrapped so they
-    # see the file at the rm's authority), and the #198 a W1 legacy
+    # see the file at the rm's authority), the #198 a W1 legacy
     # sudoers probes (sudo test -L + sudo readlink — same read-only
-    # gate-at-the-write's-authority class), and the #681 sysctl content
+    # gate-at-the-write's-authority class), the #681 sysctl content
     # probes (sudo test -f / sudo cat / sudo test -e — read-only, same
-    # class); any OTHER sudo command in dry-run mode is a bug.
-    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo test -f /etc/openchamber/policy\.json$|^sudo grep -q .* /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$' "$WORK/log" 2>/dev/null || true)"
+    # class), and the #821 U3 git-heal hooksPath READ probes (sudo git
+    # config -f <carrier> core.hooksPath — read-only at the same
+    # authority; the anchored shape cannot match an --unset line); any
+    # OTHER sudo command in dry-run mode is a bug.
+    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo test -f /etc/openchamber/policy\.json$|^sudo grep -q .* /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+ core\.hooksPath$' "$WORK/log" 2>/dev/null || true)"
     if [ -z "$_destructive" ]; then
         pass "--dry-run executes no destructive sudo command (only read-only probes)"
     else
