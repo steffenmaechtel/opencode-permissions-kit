@@ -683,7 +683,15 @@ as a warning, offline stays an uncounted "unknown"), backend + socket
 reachability, project roots, ddev runtime readiness, migration state,
 the security-advisory check, the WSL2 `/mnt/c` exposure (including the
 browser-bridge state), the
-root-equivalent-access audit, and the leak scan — followed by management
+root-equivalent-access audit — whose closing `result` row reports
+`no root-equivalent access found` only when every probe that ran
+answered; a failed probe (`id -nG`, a socket stat, a broken sudoers)
+renders an `incomplete` warning row instead, never a clean negative,
+while the win-interop "unknown" on restricted drvfs mounts stays an
+uncounted row (host geometry, not a failed scan). The sudo-rules leg
+runs as root only (`sudo opk status`) and renders no row without it —
+and the leak
+scan — followed by management
 hints and the one-line verdict (the **Summary** row: *All green* or the
 alert/warning tally). The git-heal section also carries the #703
 wholesale-swap detection: a `.git owner` warn row per repository whose

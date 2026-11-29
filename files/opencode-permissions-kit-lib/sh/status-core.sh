@@ -2250,12 +2250,30 @@ status_section_root_equiv() {
     # NSS hiccup cannot turn an empty group list into a counted green. The
     # rc is passed to the socket helper so group-writable sockets fail loud
     # as unknown instead of falling into "present, not agent-reachable".
+    # Reachability (#838 a C1): status.sh exits BEFORE the sections whenever
+    # installed=false (whose gate requires the user to exist), so a missing
+    # user cannot reach this section through a not-installed report — a
+    # probe failing here means the user vanished or NSS hiccuped on an
+    # INSTALLED host, and the arms below render it as the counted
+    # "incomplete" warn, never as a skipped audit.
     sra_groups_rc=0
+    sra_finding=false
+    # (#822 U6) every TRANSIENT probe-failure arm counts here (a dead
+    # id -nG, an unstatable socket, a broken sudoers, a silent sudo
+    # probe); the closing result row keys on it — an affirmative green
+    # "no root-equivalent access found" over a degraded audit violated
+    # this file's own leak-scan discipline ("rc != 0 renders as
+    # 'unscannable', never as clean"). The win-interop unknown stays
+    # uncounted: host geometry, the 0.0.48b W3 policy (#838 a C2).
+    # Initialized beside sra_finding, BEFORE the probes: the first
+    # unknown arm (a dead id -nG below) fires ahead of the section's
+    # red/yellow arms.
+    sra_unknown=0
     sra_groups=$(id -nG "$OPENCODE_USER" 2>/dev/null) || sra_groups_rc=$?
     if [ "$sra_groups_rc" -ne 0 ]; then
+        sra_unknown=$((sra_unknown + 1))
         ui_kv "groups" "unknown — cannot resolve $OPENCODE_USER groups (id -nG failed)"
     fi
-    sra_finding=false
     # shellcheck disable=SC2086  # word splitting intended: group lists
     sra_red=$(status_groups_hits "$sra_groups" \
         "docker containerd lxd libvirt libvirt-qemu snap disk sudo admin wheel" | tr '\n' ' ')
@@ -2304,6 +2322,7 @@ status_section_root_equiv() {
             # over a probe that never ran. #594: rc 2 has two causes now —
             # name the one the caller knows (a dead id -nG probe is not a
             # socket-stat failure; the groups row above already names it).
+            sra_unknown=$((sra_unknown + 1))
             if [ "$sra_groups_rc" -ne 0 ]; then
                 ui_kv "socket" "$sra_s — unknown (cannot resolve agent groups)"
             else
@@ -2325,9 +2344,12 @@ status_section_root_equiv() {
                 sra_finding=true
                 ;;
             unknown)
-                # #569 M2: uncounted unknown in the /mnt/c twin's shape
-                # (0.0.48b W3) — a failing stat used to land in the blocked
-                # arm's counted green.
+                # #569 M2: the /mnt/c twin's shape (0.0.48b W3) — a failing
+                # stat used to land in the blocked arm's counted green.
+                # NOT counted (#838 a C2): this unknown is host GEOMETRY
+                # (restricted drvfs — a documented live shape, the helper's
+                # header), the permanent kind status.sh's policy note keeps
+                # uncounted; the four transient probe failures count.
                 ui_kv "win interop" "unknown — cannot stat cmd.exe"
                 ;;
             blocked)
@@ -2356,9 +2378,11 @@ status_section_root_equiv() {
                 sra_finding=true
                 ;;
             sudoers-trouble)
+                sra_unknown=$((sra_unknown + 1))
                 ui_kv "sudo rules" "unknown — sudo reported a sudoers problem"
                 ;;
             probe-failed)
+                sra_unknown=$((sra_unknown + 1))
                 ui_kv "sudo rules" "unknown — sudo -l answered nothing (rc $sra_sudo_rc)"
                 ;;
             none)
@@ -2368,7 +2392,14 @@ status_section_root_equiv() {
     fi
 
     if [ "$sra_finding" = false ]; then
-        ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"
+        if [ "$sra_unknown" -gt 0 ]; then
+            # (#822 U6) the leak-scan discipline mirrored: a degraded
+            # audit renders its incompleteness as a counted warn row —
+            # never as the affirmative green negative.
+            ui_kv_warn "result" "incomplete — $sra_unknown probe(s) unknown, not a clean negative"
+        else
+            ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"
+        fi
     fi
 }
 

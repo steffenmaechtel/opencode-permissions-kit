@@ -2021,5 +2021,124 @@ else
     fail "migration note overclaims a run action (#710 a C1)"
 fi
 
+# --- #822 U1: floor_check refuses malformed stamps instead of dying per shell -----
+# The upgrade-floor comparison used to feed raw stamp text into shell
+# arithmetic: dash died whole-shell ("Illegal number"), bash died
+# whole-script via set -u ("unbound variable"), and a DIGIT-LEADING
+# suffix stamp ("0.0.9rc1" — the %%-* split strips hyphenated suffixes
+# only) aborted just the comparison's if-statement, so a below-floor
+# version UPDATED anyway, rc 0. The fix shape-gates both stamps
+# (anchored numeric triple after the suffix split) and refuses loud
+# with a remediation hint. Driven through BOTH interpreters — the
+# failure modes were per-interpreter; this is a behavioral probe
+# (sourcing + executing the extracted function), raw by design.
+_fc_fn="$(extract_func "$UPDATE" floor_check)"
+if [ -n "$_fc_fn" ] && printf '%s\n' "$_fc_fn" | sh -n; then
+    pass "floor_check extractable from update.sh (sh -n clean)"
+else
+    fail "floor_check extractable from update.sh (sh -n clean)"
+    echo "  ${RED}$failures test(s) failed.${NC}"
+    exit 1
+fi
+mkdir -p "$WORK/fc"
+printf '%s\n' "$_fc_fn" >"$WORK/fc/floorcheck.sh"
+cat >"$WORK/fc/driver.sh" <<'FCEOF'
+#!/bin/sh
+set -eu
+INSTALL_CONF="${FC_CONF:?}"
+. "${FC_FN:?}"
+if floor_check "0.0.14" "${1:?}"; then
+    echo FLOOR-PASS
+else
+    echo FLOOR-REFUSE
+    exit 1
+fi
+FCEOF
+_fc_run() { # <interpreter> <stamp>; sets _fc_rc and _fc_out
+    _fc_rc=0
+    _fc_out=$(FC_CONF="$WORK/fc/install.conf" FC_FN="$WORK/fc/floorcheck.sh" \
+        "$1" "$WORK/fc/driver.sh" "$2" 2>&1) || _fc_rc=$?
+}
+# Valid stamps compare as before (rc 0 pass; below-floor refuses
+# WITHOUT the malformed-stamp error; the hyphenated suffix splits).
+_fc_run bash 0.0.14
+if [ "$_fc_rc" -eq 0 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-PASS; then
+    pass "floor_check: the floor stamp passes (bash)"
+else
+    fail "floor_check: 0.0.14 must pass (bash, rc=$_fc_rc out=$_fc_out)"
+fi
+_fc_run bash 0.0.13
+if [ "$_fc_rc" -eq 1 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-REFUSE &&
+    ! printf '%s' "$_fc_out" | grep -qF 'malformed version stamp'; then
+    pass "floor_check: below-floor refuses without the malformed error (bash)"
+else
+    fail "floor_check: 0.0.13 refusal shape broken (rc=$_fc_rc out=$_fc_out)"
+fi
+_fc_run bash 1.0.0-beta
+if [ "$_fc_rc" -eq 0 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-PASS; then
+    pass "floor_check: hyphenated suffix stripped before the compare (bash)"
+else
+    fail "floor_check: 1.0.0-beta must pass (bash, rc=$_fc_rc out=$_fc_out)"
+fi
+# the single-digit-nonzero class the docs' legal form names (#838 b F1):
+# minor/patch exercise [1-9][0-9]* with zero repetitions, the major slot
+# its single-digit-nonzero shape comes via the 0 alternative ("0") and
+# the 1.0.0-beta leg's "1"
+_fc_run bash 0.9.9
+if [ "$_fc_rc" -eq 0 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-PASS; then
+    pass "floor_check: single-digit-nonzero components pass (0.9.9, #838 b F1)"
+else
+    fail "floor_check: 0.9.9 must pass (bash, rc=$_fc_rc out=$_fc_out)"
+fi
+# and the below-floor single-digit stamp refuses WITHOUT the malformed
+# error — shape-valid, just under the floor
+_fc_run bash 0.0.8
+if [ "$_fc_rc" -eq 1 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-REFUSE &&
+    ! printf '%s' "$_fc_out" | grep -qF 'malformed version stamp'; then
+    pass "floor_check: legal single-digit form refuses below floor without the malformed error (0.0.8, #838 b F1)"
+else
+    fail "floor_check: 0.0.8 refusal shape broken (rc=$_fc_rc out=$_fc_out)"
+fi
+# Malformed stamps: refuse loud under BOTH shipped runtimes — bash and
+# sh (dash on the target hosts) — with the named error and the
+# remediation hint; never a shell arithmetic death, and never the old
+# fail-open continue.
+for _fc_shell in bash sh; do
+    for _fc_stamp in abc garbage.version 0.1.0rc1 0.0.9rc1 0.0.61.4 \
+        0.0.08 08.0.1 0.9.09; do
+        _fc_run "$_fc_shell" "$_fc_stamp"
+        if [ "$_fc_rc" -eq 1 ] &&
+            printf '%s' "$_fc_out" | grep -qF 'malformed version stamp' &&
+            printf '%s' "$_fc_out" | grep -qF 're-run install.sh' &&
+            ! printf '%s' "$_fc_out" | grep -qF FLOOR-PASS; then
+            pass "floor_check: '$_fc_stamp' refuses loud ($_fc_shell)"
+        else
+            fail "floor_check: '$_fc_stamp' must refuse loud ($_fc_shell, rc=$_fc_rc out=$_fc_out)"
+        fi
+    done
+done
+
+# --- #822 U5: the conf re-stamp follows the library deploy immediately ------------
+# The old order re-stamped install.conf LAST: an abort between the
+# library redeploy and the finalize block left lib=new + stamp=old —
+# the status banner reported the old version and the stale KIT_CHANNEL
+# fed the NEXT update's channel resolution. The phases block must order
+# library -> ddev probe -> conf re-stamp adjacent, with the re-stamp
+# GONE from the old finalize position (same extraction shape as the
+# run-order pin in test-update-core.sh).
+check "update.sh re-stamps install.conf right after the library deploy (#822 U5)" \
+    sh -c '_tail=$(sed -n "/^# --- phases, in run order/,/^# --- done/p" "$1")
+        _c=$(printf "%s\n" "$_tail" | grep -cF "    update_finalize_install_conf")
+        _p1=$(printf "%s\n" "$_tail" | grep -nF "    update_redeploy_library" | head -1 | cut -d: -f1)
+        _p2=$(printf "%s\n" "$_tail" | grep -nF "    update_finalize_ddev_stamp" | head -1 | cut -d: -f1)
+        _p3=$(printf "%s\n" "$_tail" | grep -nF "    update_finalize_install_conf" | head -1 | cut -d: -f1)
+        _p4=$(printf "%s\n" "$_tail" | grep -nF "    update_redeploy_wsl_bridge" | head -1 | cut -d: -f1)
+        _p5=$(printf "%s\n" "$_tail" | grep -nF "update_binary_resecure" | head -1 | cut -d: -f1)
+        _p6=$(printf "%s\n" "$_tail" | grep -nF "    update_finalize_tui_files" | head -1 | cut -d: -f1)
+        [ "$_c" -eq 1 ] && [ -n "$_p1" ] && [ -n "$_p2" ] && [ -n "$_p3" ] &&
+        [ -n "$_p4" ] && [ -n "$_p5" ] && [ -n "$_p6" ] &&
+        [ "$_p1" -lt "$_p2" ] && [ "$_p2" -lt "$_p3" ] && [ "$_p3" -lt "$_p4" ] &&
+        [ "$_p3" -lt "$_p5" ] && [ "$_p5" -lt "$_p6" ]' _ "$UPDATE"
+
 # --- Summary ----------------------------------------------------------------------
 suite_done "tests"

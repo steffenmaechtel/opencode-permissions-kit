@@ -83,6 +83,10 @@ sudo rm <project>/.git && sudo mv <storage>/<name>.git
 During an interactive run you are asked whether the
 [audit log](../reference/audit-log.md) should be deleted too (recommended).
 
+The prompts take `y`/`n` (Enter accepts the default shown as the capital
+letter). Closing the input end instead — **Ctrl-D/EOF** — always declines,
+even where the default is yes: an answer that never arrived is not consent.
+
 After the uninstall, **restart your terminal (or log in again)**: the
 running session still carries the kit's `ddev` shell function (its sudoers
 helper is gone), the PATH/umask additions and your old membership in the

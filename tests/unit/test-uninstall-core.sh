@@ -1576,6 +1576,12 @@ cat >"$WORK/py-driver.sh" <<'PYEOF'
 # $1 = default; prints prompt_yn's answer on stdout
 RED='' NC='' YES=false
 trace() { :; }
+# canonical mode is load-bearing for the EOF legs (#838 a D1): script(1)
+# copies the INVOKING terminal's termios to the pty, so a raw-mode parent
+# would deliver \004 as a literal byte (unknown input -> default) and
+# false-red the y-default pin. Force the canonical discipline the pins
+# assume; a missing stty degrades to the previous ambient behavior.
+stty icanon 2>/dev/null || :
 . "${PY_SRC:?}"
 prompt_yn "Delete audit log too?" "${1:?}"
 PYEOF
@@ -1598,6 +1604,30 @@ py_pin "prompt_yn: mixed-case No declines under a y default (issue #187 C class)
 py_pin "prompt_yn: padded ' y' accepted under an n default (#189 a W2 — pins the pre-existing trim)" " y" n y
 py_pin "prompt_yn: trailing-space 'no ' declines under a y default (#189 a W2)" "no " y n
 py_pin "prompt_yn: Enter accepts the y default (regression guard)" "" y y
+# #822 U8: EOF (Ctrl-D) is never a consent. The old read pipeline
+# resolved a FAILED read's empty answer to the DEFAULT — at the
+# y-default destructive sites (the pointer revert, the audit-log
+# deletion) one ^D answered yes (V1 probed on a real pty). The fix
+# resolves a failed read to "n"; Enter still takes the default (the
+# regression-guard leg above stays green). One ^D byte per pty
+# session: post-fix the EOF arm answers after the FIRST failed read
+# (the old shape consumed a second stdin read before resolving).
+py_eof_ask() { # <default> -> last NON-EMPTY pty line
+    # EOF leaves nothing echoed on the prompt line, so the answer is
+    # its own line — take the last non-empty line, match it exactly.
+    printf '\004' | PY_SRC="$LIB" \
+        script -qec "sh '$WORK/py-driver.sh' '$1'" /dev/null 2>/dev/null |
+        tr -d '\r' | grep -a . | tail -1
+}
+py_eof_pin() { # <desc> <default> <expected answer y|n>
+    _pyline=$(py_eof_ask "$2")
+    case "$_pyline" in
+        "$3") pass "$1" ;;
+        *) fail "$1 (got: $_pyline)" ;;
+    esac
+}
+py_eof_pin "prompt_yn: EOF declines under a y default — never consent (#822 U8)" y n
+py_eof_pin "prompt_yn: EOF declines under an n default (control, #822 U8)" n n
 # #818 e U1: the CRLF strip — a behavioral pty leg cannot construct
 # the shape under this harness's DEFAULT termios (icrnl translates \r
 # before the read ever sees it; the realistic triggers are icrnl-off

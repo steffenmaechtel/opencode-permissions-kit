@@ -615,6 +615,102 @@ else
     fail "sudo row: rules probe (out=$(printf '%s' "$_m3out_rules" | head -3))"
 fi
 
+# --- 1c3b. #822 U6: unknown-only degradation suppresses the green result row ------
+# Every unknown arm above renders its row, but the CLOSING result row keyed
+# only on sra_finding — an audit where id -nG (and any other probe) died
+# still printed the affirmative green "no root-equivalent access found",
+# violating the leak scan's own "rc != 0 renders as 'unscannable', never
+# as clean" discipline. The counter keys the closing row: unknown-only
+# renders the counted "incomplete" warn, and a healthy audit keeps the
+# green negative. Counted are the FOUR TRANSIENT probe failures (dead
+# id -nG, unstatable socket, sudoers-trouble, silent sudo probe); the
+# win-interop stat unknown stays UNCOUNTED — host geometry, the 0.0.48b
+# W3 policy (#838 a C2) — which also makes the healthy leg ambient-robust
+# on WSL hosts (#838 a C5). The id stub kills -nG while keeping -u (=root)
+# so the sudo row runs; the stat stub fails cmd.exe paths so the
+# win-interop arm renders deterministically on WSL hosts too (on this
+# host /mnt/c is absent and the arm skips); ROOT_EQUIV_SOCKS points at an
+# absent socket (the T1 controlled-override rule).
+_u6bin="$WORK/u6stub"
+mkdir -p "$_u6bin"
+cat >"$_u6bin/id" <<'STUBEOF'
+#!/bin/sh
+[ "$1" = "-u" ] && { echo 0; exit 0; }
+[ "$1" = "-nG" ] && { echo "id: cannot resolve opencode" >&2; exit 1; }
+exec /usr/bin/id "$@"
+STUBEOF
+cat >"$_u6bin/sudo" <<'STUBEOF'
+#!/bin/sh
+[ "$2" = "-l" ] && {
+    printf 'User opencode is not allowed to run sudo on x.\n'
+    exit 0
+}
+exec /usr/bin/sudo "$@"
+STUBEOF
+cat >"$_u6bin/stat" <<'STUBEOF'
+#!/bin/sh
+case "$*" in *cmd.exe*) echo "stat: cannot stat" >&2; exit 1 ;; esac
+exec /usr/bin/stat "$@"
+STUBEOF
+chmod +x "$_u6bin/id" "$_u6bin/sudo" "$_u6bin/stat"
+u6_run() { # <id-stub-mode: dead|live> -> merged section output
+    if [ "$1" = dead ]; then
+        _u6_idbin="$_u6bin"
+    else
+        # live leg: the m3 healthy stub (empty group list, rc 0). The
+        # m3 sudo stub answers healthy only with OPK_SUDO_STUB=clean —
+        # unset it renders a SILENT probe (probe-failed = unknown),
+        # which would leak into this leg's healthy assertion.
+        _u6_idbin="$_m3bin"
+    fi
+    (
+        PATH="$_u6_idbin:$_u6bin:$PATH" ROOT_EQUIV_SOCKS="$WORK/absent-u6.sock"
+        if [ "$1" = live ]; then
+            OPK_SUDO_STUB=clean
+            export OPK_SUDO_STUB
+        fi
+        export PATH ROOT_EQUIV_SOCKS
+        set +e
+        . "$2"
+        . "$3"
+        OPENCODE_USER=opencode
+        status_section_root_equiv
+    ) 2>&1 || true
+}
+_u6out_dead=$(u6_run dead "$UI_LIB" "$STATUS_CORE")
+if printf '%s' "$_u6out_dead" | grep -qF 'unknown — cannot resolve opencode groups (id -nG failed)' &&
+    ! printf '%s' "$_u6out_dead" | grep -qF 'no root-equivalent access found' &&
+    printf '%s' "$_u6out_dead" | grep -qF 'incomplete — ' &&
+    printf '%s' "$_u6out_dead" | grep -qF 'probe(s) unknown, not a clean negative'; then
+    pass "result row: unknown-only audit renders incomplete, never the green negative (#822 U6)"
+else
+    fail "result row: unknown-only audit must not print the green negative (#822 U6, out=$(printf '%s' "$_u6out_dead" | tail -4))"
+fi
+_u6out_live=$(u6_run live "$UI_LIB" "$STATUS_CORE")
+# ambient-robust since #838 a C2: a WSL host's win-interop unknown renders
+# as a plain uncounted row, so this negative assert holds on every host
+if ! printf '%s' "$_u6out_live" | grep -qF 'incomplete — ' &&
+    ! printf '%s' "$_u6out_live" | grep -qF 'unknown — cannot resolve'; then
+    pass "result row: healthy audit never prints the incomplete warn (#822 U6)"
+else
+    fail "result row: healthy audit must not render incomplete (out=$(printf '%s' "$_u6out_live" | tail -4))"
+fi
+# source wiring: the four transient unknown arms count (the win-interop
+# geometry-unknown is deliberately uncounted, #838 a C2), and the closing
+# row gates on the counter (comment-stripped presence legs + the count)
+if live_src "$STATUS_CORE" | grep -qF 'sra_unknown=$((sra_unknown + 1))' &&
+    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 4 ] &&
+    live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "result" "incomplete — $sra_unknown probe(s) unknown, not a clean negative"' &&
+    live_src "$STATUS_CORE" | grep -qF 'ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"'; then
+    pass "result row wiring: 4 transient arms count, closing row gates on the counter (#822 U6, #838 a C2)"
+else
+    fail "result row wiring: unknown arms/counter gate drifted (#822 U6)"
+fi
+# the round-a missing-user gate leg was REMOVED with its gate (#838 a C1):
+# status.sh exits before the sections whenever installed=false, so the
+# gate was unreachable in every not-installed shape and silently skipped
+# the audit on its only reachable trigger (an installed host)
+
 # wiring: the section routes the win-interop and socket probes through the
 # verdict helpers, and the stat-failure rows exist as uncounted unknowns
 if live_src "$STATUS_CORE" | grep -qF 'status_win_interop_verdict /mnt/c/Windows/System32/cmd.exe' &&
