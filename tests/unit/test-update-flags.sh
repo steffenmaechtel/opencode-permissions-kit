@@ -2080,6 +2080,25 @@ if [ "$_fc_rc" -eq 0 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-PASS; then
 else
     fail "floor_check: 1.0.0-beta must pass (bash, rc=$_fc_rc out=$_fc_out)"
 fi
+# the single-digit-nonzero class the docs' legal form names (#838 b F1):
+# minor/patch exercise [1-9][0-9]* with zero repetitions, the major slot
+# its single-digit-nonzero shape comes via the 0 alternative ("0") and
+# the 1.0.0-beta leg's "1"
+_fc_run bash 0.9.9
+if [ "$_fc_rc" -eq 0 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-PASS; then
+    pass "floor_check: single-digit-nonzero components pass (0.9.9, #838 b F1)"
+else
+    fail "floor_check: 0.9.9 must pass (bash, rc=$_fc_rc out=$_fc_out)"
+fi
+# and the below-floor single-digit stamp refuses WITHOUT the malformed
+# error — shape-valid, just under the floor
+_fc_run bash 0.0.8
+if [ "$_fc_rc" -eq 1 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-REFUSE &&
+    ! printf '%s' "$_fc_out" | grep -qF 'malformed version stamp'; then
+    pass "floor_check: legal single-digit form refuses below floor without the malformed error (0.0.8, #838 b F1)"
+else
+    fail "floor_check: 0.0.8 refusal shape broken (rc=$_fc_rc out=$_fc_out)"
+fi
 # Malformed stamps: refuse loud under BOTH shipped runtimes — bash and
 # sh (dash on the target hosts) — with the named error and the
 # remediation hint; never a shell arithmetic death, and never the old

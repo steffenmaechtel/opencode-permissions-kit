@@ -960,8 +960,10 @@ floor_check() {
     # DIGIT-LEADING suffix stamp ("0.1.0rc1") aborted only this
     # comparison's if-statement so a below-floor version UPDATED anyway,
     # and a ZERO-PADDED triple ("0.0.08") passes a plain digits-regex
-    # and still dies in the octal-invalid arithmetic with the same two
-    # outcomes. The gate therefore rejects leading zeros per component
+    # and hits the octal-invalid arithmetic — where bash FAILED OPEN
+    # (the error aborts only the guard's if-statement: a below-floor
+    # update proceeded, rc 0, re-probed #838 b E1) and dash died
+    # whole-shell. The gate therefore rejects leading zeros per component
     # too ("0" alone stays legal). Malformed input refuses loud (rc 1
     # fires the caller's refuse arm; the hint names the stamp,
     # sanitized — the F9 class; the caller's own ui_error line
@@ -971,7 +973,7 @@ floor_check() {
     printf '%s\n' "$_fv" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || _fc_bad="$1"
     printf '%s\n' "$_av" | grep -qE '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$' || _fc_bad="$_fc_bad $2"
     if [ -n "$_fc_bad" ]; then
-        _fc_show="$(printf '%s' "$_fc_bad" | tr -c 'A-Za-z0-9_ .-' '?')"
+        _fc_show="$(printf '%s' "$_fc_bad" | tr -c 'A-Za-z0-9_.-' '?')"
         echo "error: malformed version stamp ('$_fc_show') — floor comparison refused" >&2
         echo "  a stamp must be major.minor.patch (digits, two dots, no leading" >&2
         echo "  zeros); fix VERSION in $INSTALL_CONF or re-run install.sh" >&2

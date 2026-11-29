@@ -543,7 +543,6 @@ cat >"$_m3bin/id" <<'STUBEOF'
 #!/bin/sh
 [ "$1" = "-u" ] && { echo 0; exit 0; }
 [ "$1" = "-nG" ] && { echo ""; exit 0; }
-[ $# -eq 1 ] && { echo "uid=1000(opencode) gid=1000(opencode)"; exit 0; }
 exec /usr/bin/id "$@"
 STUBEOF
 cat >"$_m3bin/sudo" <<'STUBEOF'
@@ -638,7 +637,6 @@ cat >"$_u6bin/id" <<'STUBEOF'
 #!/bin/sh
 [ "$1" = "-u" ] && { echo 0; exit 0; }
 [ "$1" = "-nG" ] && { echo "id: cannot resolve opencode" >&2; exit 1; }
-[ $# -eq 1 ] && { echo "uid=1000(opencode) gid=1000(opencode)"; exit 0; }
 exec /usr/bin/id "$@"
 STUBEOF
 cat >"$_u6bin/sudo" <<'STUBEOF'
