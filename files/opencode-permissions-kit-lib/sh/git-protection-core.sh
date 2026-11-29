@@ -629,7 +629,7 @@ _gp_rollback() {
                     ui_error "removed the failed move-back's partial (the storage"
                     ui_error "entry $_gpb_gd is intact and authoritative)"
                     ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external — move it back manually"
-                    ui_error "mv $_gpb_gd -> $_gpb_p/.git (sudo chattr -i first, if a pointer re-appeared)"
+                    ui_error "mv $_gpb_gd -> $_gpb_p/.git (sudo chattr -i $_gpb_p/.git first, if a pointer re-appeared)"
                 else
                     ui_error "could not remove the failed move-back's partial: $_gpb_p/.git"
                     ui_error "(sudo chattr -i inside it if rm resists, remove it, then mv $_gpb_gd back)"
