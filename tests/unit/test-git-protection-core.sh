@@ -774,8 +774,56 @@ if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF 'mv failed:'; then
     pass "migrate: a failed move leaves no stranded partial behind (#820 G8)"
 else
-    fail "migrate: partial-cleanup arm (rc=$_rc partial=$([ -e "$WORK/storage/g8part.git" ] && echo y || echo n) out=$_out)"
+    fail "migrate: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/storage/g8part.git" ] && echo y || echo n) out=$_out)"
 fi
+
+# #820 G8 siblings: the two mv-backs (rollback, revert) share the
+# class — a stranded partial at the destination name breaks their own
+# manual recovery hints (the name they tell the operator to mv INTO is
+# occupied). The stub keys on the DESTINATION this time; the real mv
+# takes everything else. $REAL_MV is still bound from the migrate arm.
+mkdir -p "$WORK/binmv2"
+cat >"$WORK/binmv2/mv" <<EOF
+#!/bin/sh
+case "\$2" in
+    */.git)
+        mkdir -p "\$2/objects"
+        echo "mv: simulated ENOSPC mid-copy (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv2/mv"
+_mkrepo "$WORK/roots/r1/g8rb"
+mv "$WORK/roots/r1/g8rb/.git" "$WORK/storage/g8rb.git"
+printf 'gitdir: %s\n' "$WORK/storage/g8rb.git" >"$WORK/roots/r1/g8rb/.git"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv2:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_rollback "$WORK/roots/r1/g8rb" "$WORK/storage/g8rb.git"') || _rc=$?
+if [ "$_rc" = 1 ] && [ ! -e "$WORK/roots/r1/g8rb/.git" ] &&
+    [ -d "$WORK/storage/g8rb.git" ] &&
+    printf '%s' "$_out" | grep -qF 'ROLLBACK INCOMPLETE'; then
+    pass "rollback: a failed move-back leaves no stranded partial, the hint stays true (#820 G8)"
+else
+    fail "rollback: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/roots/r1/g8rb/.git" ] && echo y || echo n) out=$_out)"
+fi
+
+_mkrepo "$WORK/roots/r1/g8rv"
+_core_run '_gp_migrate_one "$WORK/roots/r1/g8rv" yes' >/dev/null
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv2:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_revert_one "$WORK/roots/r1/g8rv"') || _rc=$?
+if [ "$_rc" = 1 ] && [ ! -e "$WORK/roots/r1/g8rv/.git" ] &&
+    [ -d "$WORK/storage/g8rv.git" ] &&
+    printf '%s' "$_out" | grep -qF 'mv back failed'; then
+    pass "revert: a failed move-back leaves no stranded partial, the hint stays true (#820 G8)"
+else
+    fail "revert: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/roots/r1/g8rv/.git" ] && echo y || echo n) out=$_out)"
+fi
+# the failed rollbacks leave true orphans under $WORK/storage — inert
+# to every later pin (they enumerate dedicated storages), but not left
+# to rot: drop the fixture state.
+rm -rf "${WORK:?}/storage/g8rb.git" "${WORK:?}/storage/g8rv.git"
+rm -rf "${WORK:?}/roots/r1/g8rb" "${WORK:?}/roots/r1/g8rv"
 
 # --- 6b. the #779 reheal sweep (update-time re-application) ------------------------
 # Every gate of _gp_reheal_storage plus its wiring into
@@ -1030,7 +1078,7 @@ if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF 'sudo opk git-protection on'; then
     pass "on: a form-refused path names the folder remediation, the rest still migrates (#820 G9)"
 else
-    fail "on: form-refused remediation arm (rc=$_rc ok=$([ -f "$WORK/g9roots/okproj/.git" ] && echo y || echo n) out=$_out)"
+    fail "on: form-refused remediation leg (rc=$_rc ok=$([ -f "$WORK/g9roots/okproj/.git" ] && echo y || echo n) out=$_out)"
 fi
 
 # --- 7. nail gating -------------------------------------------------------------------

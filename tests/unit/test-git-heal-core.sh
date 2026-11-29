@@ -485,6 +485,20 @@ else
     fail "heal: log-fail arm (rc=$_hr_rc out=$_hr_out)"
 fi
 
+# #820 G6 degradation: the FAILURE row's own log append is best-effort
+# too — an unwritable log must not turn the heal loud; the say is the
+# observation. 'chown failed on' is unique to the failure arm's
+# degradation (the success arm says 'healed $p but could not append').
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER=nosuchuser-gh GH_PROJECTS_CONF="$CONF" \
+    GH_LOG="$WORK/no-such-dir/x/heal.log" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_hr_out" | grep -qF 'chown failed on' &&
+    printf '%s' "$_hr_out" | grep -qF 'could not append'; then
+    pass "heal: the failure row's append degrades loud, the heal still completes (#820 G6)"
+else
+    fail "heal: failure-row log-degrade arm (rc=$_hr_rc out=$_hr_out)"
+fi
+
 # --- 4. hook bodies: byte-identity -------------------------------------------------
 
 _ident=1

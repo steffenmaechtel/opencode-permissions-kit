@@ -609,6 +609,15 @@ _gp_rollback() {
     fi
     rm -f "$_gpb_p/.git"
     mv "$_gpb_gd" "$_gpb_p/.git" 2>/dev/null || {
+        # #820 G8 sibling: the same cross-filesystem partial as the
+        # migrate arm — a mid-copy death strands it at the .git name
+        # and would break the manual hint below (the name it tells the
+        # operator to mv INTO is occupied). The name was free at the
+        # mv; anything at it now is our partial; the leaf is re-checked,
+        # never a link (L5 pairing).
+        if [ ! -L "$_gpb_p/.git" ] && [ -e "$_gpb_p/.git" ]; then
+            rm -rf "$_gpb_p/.git"
+        fi
         ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external; move it back to $_gpb_p/.git manually"
         return 1
     }
@@ -1183,6 +1192,13 @@ _gp_revert_one() {
     fi
     rm -f "$_gpr_p/.git"
     mv "$_gpr_tgt" "$_gpr_p/.git" || {
+        # #820 G8 sibling: clear the stranded partial (the
+        # cross-filesystem copy+delete death) so the manual recovery
+        # hint below stays executable — the name was free at the mv,
+        # the leaf is re-checked, never a link (L5 pairing).
+        if [ ! -L "$_gpr_p/.git" ] && [ -e "$_gpr_p/.git" ]; then
+            rm -rf "$_gpr_p/.git"
+        fi
         ui_error "mv back failed: $_gpr_tgt -> $_gpr_p/.git (manual recovery: sudo chattr -i $_gpr_p/.git, then mv)"
         return 1
     }
