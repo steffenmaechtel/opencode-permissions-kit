@@ -629,13 +629,14 @@ _gp_rollback() {
                     ui_error "removed the failed move-back's partial (the storage"
                     ui_error "entry $_gpb_gd is intact and authoritative)"
                     ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external — move it back manually"
+                    ui_error "mv $_gpb_gd -> $_gpb_p/.git (sudo chattr -i first, if a pointer re-appeared)"
                 else
                     ui_error "could not remove the failed move-back's partial: $_gpb_p/.git"
                     ui_error "(sudo chattr -i inside it if rm resists, remove it, then mv $_gpb_gd back)"
                 fi
             elif [ -e "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
                 ui_error "the failed move-back left a window-planted entry at $_gpb_p/.git — kept as evidence;"
-                ui_error "remove it after inspecting (sudo chattr -i inside it if rm resists), then move $_gpb_gd back manually"
+                ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then move $_gpb_gd back manually"
             else
                 ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external; move it back to $_gpb_p/.git manually;"
                 ui_error "if a symlink occupies the name, remove the link first"
@@ -755,7 +756,10 @@ _gp_unnest() {
         if [ -e "${_gpun_t:?}/.git/HEAD" ] && [ -d "${_gpun_t:?}/.git/objects" ]; then
             if [ -d "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
                 rm -rf "${_gpun_p:?}/.git" ||
-                    ui_error "could not remove the partial left by the failed move-back: $_gpun_p/.git"
+                    {
+                        ui_error "could not remove the partial left by the failed move-back: $_gpun_p/.git"
+                        ui_error "(sudo chattr -i inside it if rm resists, then mv $_gpun_t/.git back)"
+                    }
             elif [ -e "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
                 ui_error "the failed move-back left a window-planted entry at $_gpun_p/.git — kept as evidence"
             fi
@@ -976,9 +980,16 @@ _gp_migrate_one() {
                     ui_error "(the source $_gpm_p/.git is intact and authoritative): $_gpm_tgt"
                 else
                     ui_error "could not remove the partial left by the failed move: $_gpm_tgt"
+                    ui_error "(sudo chattr -i inside it if rm resists, then re-run)"
                 fi
             elif [ -e "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
                 ui_error "the failed move left a window-planted entry at $_gpm_tgt — kept as evidence"
+            else
+                # #833 d J1r: the twins route source-intact × dest-free
+                # /symlink into this guidance — the trailing mv failed:
+                # line alone left the state unnamed.
+                ui_error "nothing usable landed at $_gpm_tgt and the source $_gpm_p/.git is intact —"
+                ui_error "if a symlink occupies the name, remove the link first, then re-run"
             fi
         elif [ -e "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
             ui_error "the failed move left $_gpm_tgt in place — kept for inspection:"
@@ -1293,7 +1304,7 @@ _gp_revert_one() {
                 fi
             elif [ -e "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
                 ui_error "the failed move-back left a window-planted entry at $_gpr_p/.git — kept as evidence;"
-                ui_error "remove it after inspecting (sudo chattr -i inside it if rm resists), then mv $_gpr_tgt back manually"
+                ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then mv $_gpr_tgt back manually"
             else
                 ui_error "mv back failed: $_gpr_tgt -> $_gpr_p/.git (manual recovery: sudo chattr -i $_gpr_p/.git, then mv;"
                 ui_error "if a symlink occupies the name, remove the link first)"

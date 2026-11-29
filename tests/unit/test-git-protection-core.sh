@@ -911,6 +911,34 @@ else
     fail "migrate: rm-defeated leg (rc=$_rc partial=$([ -e "$WORK/storage/g8rm.git" ] && echo y || echo n) out=$_out)"
 fi
 
+# #833 d J1r: source-intact × dest-free (the stub exits 1 landing
+# nothing) must route into the free-name guidance — the twins carry
+# the same arm; before J1r only the trailing "mv failed:" printed.
+mkdir -p "$WORK/binmv8"
+cat >"$WORK/binmv8/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        echo "mv: simulated no-landing failure (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv8/mv"
+_mkrepo "$WORK/roots/r1/g8free"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv8:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8free" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ ! -e "$WORK/storage/g8free.git" ] &&
+    printf '%s' "$_out" | grep -qF 'nothing usable landed at ' &&
+    printf '%s' "$_out" | grep -qF 'if a symlink occupies the name'; then
+    pass "migrate: the free-name failure names the intact source and the link clause (#833 d J1r)"
+else
+    fail "migrate: free-name leg (rc=$_rc landed=$([ -e "$WORK/storage/g8free.git" ] && echo y || echo n) out=$_out)"
+fi
+rm -rf "${WORK:?}/roots/r1/g8free"
+
 # #820 G8 siblings: the two mv-backs (rollback, revert) share the
 # class — a stranded partial at the destination name breaks their own
 # manual recovery hints (the name they tell the operator to mv INTO is
@@ -1039,6 +1067,7 @@ rm -rf "${WORK:?}/storage/g8cp.git" "${WORK:?}/storage/g8rm.git"
 rm -rf "${WORK:?}/roots/r1/g8cp" "${WORK:?}/roots/r1/g8rm"
 rm -rf "${WORK:?}/storage/g8rbk.git" "${WORK:?}/storage/g8rvk.git"
 rm -rf "${WORK:?}/roots/r1/g8rbk" "${WORK:?}/roots/r1/g8rvk"
+rm -rf "${WORK:?}/f8t" "${WORK:?}/f8p"
 rm -rf "${WORK:?}/f8t2" "${WORK:?}/f8p2"
 
 # #833 a B2/C1: the three new shipped cleanup rm sites carry the :?
@@ -1056,19 +1085,31 @@ check_live "G8: the revert cleanup rm carries the :? guard (#833 a B2)" \
 # live shipped lines (count pins: every hint line of the class must
 # carry the step, not just one).
 if [ "$(live_src "$CORE" | grep -cF 'sudo chattr -i inside it if rm resists')" -ne 4 ]; then
-    fail "G8: the four rm-defeat/plant hints carry the chattr -i step (#833 c H4)"
+    fail "G8: the four could-not arms carry the chattr -i step (#833 c H4, #833 d J2)"
 else
-    pass "G8: the four rm-defeat/plant hints carry the chattr -i step (#833 c H4)"
+    pass "G8: the four could-not arms carry the chattr -i step (#833 c H4, #833 d J2)"
 fi
-if [ "$(live_src "$CORE" | grep -cF 'if a symlink occupies the name, remove the link first')" -ne 2 ]; then
-    fail "G8: both move-back else-arms carry the symlink clause (#833 c H3)"
+if [ "$(live_src "$CORE" | grep -cF 'sudo chattr -i on it if rm resists')" -ne 2 ]; then
+    fail "G8: both plant hints carry the on-the-inode chattr form (#833 d J4)"
 else
-    pass "G8: both move-back else-arms carry the symlink clause (#833 c H3)"
+    pass "G8: both plant hints carry the on-the-inode chattr form (#833 d J4)"
+fi
+if [ "$(live_src "$CORE" | grep -cF 'if a symlink occupies the name, remove the link first')" -ne 3 ]; then
+    fail "G8: all three free-name arms carry the symlink clause (#833 c H3, #833 d J1r)"
+else
+    pass "G8: all three free-name arms carry the symlink clause (#833 c H3, #833 d J1r)"
+fi
+if [ "$(live_src "$CORE" | grep -cF 'first, if a pointer re-appeared')" -ne 2 ]; then
+    fail "G8: both success arms name the chattr-if-replanted clause (#833 d J3)"
+else
+    pass "G8: both success arms name the chattr-if-replanted clause (#833 d J3)"
 fi
 check_live "G8: migrate names the both-sides-lost state (#833 c H5)" \
     "$CORE" -qF 'no copy landed at $_gpm_tgt and the source'
 check_live "G8: revert names the stranded gitdir recovery (#833 c H1)" \
     "$CORE" -qF 'revert incomplete: the gitdir is stranded in the storage'
+check_live "G8: migrate's free-name arm names the intact source (#833 d J1r)" \
+    "$CORE" -qF 'nothing usable landed at $_gpm_tgt and the source'
 
 # --- 6b. the #779 reheal sweep (update-time re-application) ------------------------
 # Every gate of _gp_reheal_storage plus its wiring into
