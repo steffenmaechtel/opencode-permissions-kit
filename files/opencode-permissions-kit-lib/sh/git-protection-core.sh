@@ -609,20 +609,36 @@ _gp_rollback() {
     fi
     rm -f "$_gpb_p/.git"
     mv "$_gpb_gd" "$_gpb_p/.git" 2>/dev/null || {
-        # #820 G8 sibling, reshaped by #833 a B1/C2: clear a PARTIAL
-        # (copy-phase death: a non-link directory without the gitdir
-        # shape) so the manual hint below stays executable; keep a
-        # gitdir-SHAPED entry (removal-phase death — it may be the
-        # only complete copy while the storage source is half-removed,
-        # #833 a B1) and a window-planted FILE (evidence, the A7
-        # posture). The leaf is never acted through as a link (L5).
-        if [ -d "${_gpb_p:?}/.git" ] &&
-            { [ ! -e "${_gpb_p:?}/.git/HEAD" ] || [ ! -d "${_gpb_p:?}/.git/objects" ]; }; then
-            rm -rf "${_gpb_p:?}/.git"
+        # #820 G8 sibling, re-keyed by #833 b E1+E2: the SOURCE
+        # ($_gpb_gd) decides — intact means the destination name holds
+        # only a disposable partial (cleared, rc-checked per #833 b
+        # E4) and the manual hint below stays executable; damaged or
+        # missing means the moved-back copy at $_gpb_p/.git may be the
+        # ONLY complete one (the storage entry may be half-removed) —
+        # kept, and the hint must not send the operator into the
+        # occupied name (#833 b E2). A non-link FILE at the name is a
+        # window plant kept as evidence; never a link (L5 pairing).
+        if [ -e "${_gpb_gd:?}/HEAD" ] && [ -d "${_gpb_gd:?}/objects" ]; then
+            if [ -d "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
+                rm -rf "${_gpb_p:?}/.git" &&
+                    {
+                        ui_error "removed the failed move-back's partial (the storage"
+                        ui_error "entry $_gpb_gd is intact and authoritative)"
+                        ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external — move it back manually"
+                    } ||
+                    ui_error "could not remove the failed move-back's partial: $_gpb_p/.git (remove it, then mv $_gpb_gd back)"
+            elif [ -e "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
+                ui_error "the failed move-back left a window-planted entry at $_gpb_p/.git — kept as evidence;"
+                ui_error "remove it after inspecting, then move $_gpb_gd back manually"
+            else
+                ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external; move it back to $_gpb_p/.git manually"
+            fi
         elif [ -e "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
-            ui_error "the failed move-back left a gitdir-shaped or planted entry at $_gpb_p/.git — kept for inspection"
+            ui_error "ROLLBACK INCOMPLETE: the failed move-back left $_gpb_p/.git in place — kept for inspection"
+            ui_error "it may be the only complete copy; the storage entry $_gpb_gd may be half-removed (inspect both sides)"
+        else
+            ui_error "ROLLBACK INCOMPLETE: $_gpb_gd could not be moved back and no usable copy is at $_gpb_p/.git"
         fi
-        ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external; move it back to $_gpb_p/.git manually"
         return 1
     }
     # #818 b G4 (the _gp_revert_one twin): the gitdir's HEAD must sit
@@ -721,15 +737,24 @@ _gp_unnest() {
     fi
     rm -f "$_gpun_p/.git"
     mv "$_gpun_t/.git" "$_gpun_p/.git" || {
-        # #820 G8 sibling (the fourth family member), reshaped by
-        # #833 a B1/C2: clear a PARTIAL only (copy-phase death, a
-        # non-link directory without the gitdir shape); a gitdir-shaped
-        # entry (removal-phase death, #833 a B1) and a planted FILE
-        # (evidence) are kept — the caller's manual-recovery line
-        # covers them. Never a link (L5 pairing).
-        if [ -d "${_gpun_p:?}/.git" ] &&
-            { [ ! -e "${_gpun_p:?}/.git/HEAD" ] || [ ! -d "${_gpun_p:?}/.git/objects" ]; }; then
-            rm -rf "${_gpun_p:?}/.git"
+        # #820 G8 sibling (the fourth family member), re-keyed by
+        # #833 b E1+E3: the SOURCE ($_gpun_t/.git) decides — intact
+        # means the destination holds only a disposable partial
+        # (cleared, rc-checked per #833 b E4); damaged or missing
+        # means the moved-back copy at $_gpun_p/.git may be the only
+        # complete one — kept and NAMED (b E3: the caller's line
+        # locates only the storage side). A planted FILE is kept as
+        # evidence. Never a link (L5 pairing).
+        if [ -e "${_gpun_t:?}/.git/HEAD" ] && [ -d "${_gpun_t:?}/.git/objects" ]; then
+            if [ -d "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
+                rm -rf "${_gpun_p:?}/.git" ||
+                    ui_error "could not remove the partial left by the failed move-back: $_gpun_p/.git"
+            elif [ -e "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
+                ui_error "the failed move-back left a window-planted entry at $_gpun_p/.git — kept as evidence"
+            fi
+        elif [ -e "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
+            ui_error "the failed move-back left $_gpun_p/.git in place — kept for inspection"
+            ui_error "it may be the only complete copy; the nested gitdir $_gpun_t/.git may be half-removed"
         fi
         return 1
     }
@@ -917,27 +942,35 @@ _gp_migrate_one() {
     _gpm_wts=$(_gp_worktrees "$_gpm_p/.git")
 
     mv "$_gpm_p/.git" "$_gpm_tgt" || {
-        # #820 G8, reshaped by #833 a B1/C2: a cross-filesystem mv
-        # fails in two phases with OPPOSITE end states. Copy-phase
-        # death leaves a PARTIAL at the target (no HEAD/objects yet)
-        # while the source survives — nothing else would ever clear it
-        # (the collision loop suffixes past the occupied name, the
-        # reheal gate skips a non-dev-owned entry): remove it so the
-        # next run retakes the base name. Removal-phase death leaves
-        # the target COMPLETE (probed: mv rc 1 after the copy, target
-        # carries HEAD+objects, source half-deleted — #833 a B1) while
-        # the source is half-removed; the target is then the only good
-        # copy and is KEPT for inspection. A non-link FILE at the name
-        # is a window plant, kept as evidence like the A7 arm keeps
-        # its collision shape. The leaf is never acted through as a
-        # link (L5 pairing).
-        if [ -d "$_gpm_tgt" ] &&
-            { [ ! -e "$_gpm_tgt/HEAD" ] || [ ! -d "$_gpm_tgt/objects" ]; }; then
-            rm -rf "$_gpm_tgt"
-            ui_error "removed the stranded partial from the failed move: $_gpm_tgt"
+        # #820 G8, re-keyed by #833 b E1: a cross-filesystem mv fails
+        # in two phases and the TARGET's shape cannot tell them apart
+        # (probed both directions — a copy-phase death can leave
+        # HEAD+objects behind while the SOURCE stays intact). The
+        # discriminator is the SOURCE: intact means the source is
+        # authoritative and the target name holds only a disposable
+        # partial directory (cleared — the collision loop would
+        # otherwise suffix past the occupied name forever and the
+        # reheal gate skips a non-dev-owned entry) or a window-planted
+        # FILE kept as evidence (#833 a C2, the A7 posture). A damaged
+        # or missing source means the mv died in its removal phase and
+        # the target is the best copy — KEPT, with the message naming
+        # both sides. Never acted through as a link (L5 pairing); the
+        # cleanup rm is rc-checked (#833 b E4) — a defeated removal
+        # must not print the success line.
+        if [ -e "$_gpm_p/.git/HEAD" ] && [ -d "$_gpm_p/.git/objects" ]; then
+            if [ -d "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
+                rm -rf "$_gpm_tgt" &&
+                    {
+                        ui_error "removed the partial left by the failed move"
+                        ui_error "(the source $_gpm_p/.git is intact and authoritative): $_gpm_tgt"
+                    } ||
+                    ui_error "could not remove the partial left by the failed move: $_gpm_tgt"
+            elif [ -e "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
+                ui_error "the failed move left a window-planted entry at $_gpm_tgt — kept as evidence"
+            fi
         elif [ -e "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
-            ui_error "the failed move left a gitdir-shaped or planted entry at $_gpm_tgt — kept for inspection:"
-            ui_error "it may be the only complete copy (the source $_gpm_p/.git may be half-removed)"
+            ui_error "the failed move left $_gpm_tgt in place — kept for inspection:"
+            ui_error "it may be the only complete copy; the source $_gpm_p/.git may be half-removed"
         fi
         ui_error "mv failed: $_gpm_p/.git -> $_gpm_tgt"
         return 1
@@ -1218,19 +1251,34 @@ _gp_revert_one() {
     fi
     rm -f "$_gpr_p/.git"
     mv "$_gpr_tgt" "$_gpr_p/.git" || {
-        # #820 G8 sibling, reshaped by #833 a B1/C2: clear a PARTIAL
-        # (copy-phase death, no gitdir shape) so the manual recovery
-        # hint below stays executable; keep a gitdir-SHAPED entry
-        # (removal-phase death — the only complete copy may live
-        # there, #833 a B1) and a window-planted FILE (evidence, the
-        # A7 posture). The leaf is never acted through as a link (L5).
-        if [ -d "${_gpr_p:?}/.git" ] &&
-            { [ ! -e "${_gpr_p:?}/.git/HEAD" ] || [ ! -d "${_gpr_p:?}/.git/objects" ]; }; then
-            rm -rf "${_gpr_p:?}/.git"
+        # #820 G8 sibling, re-keyed by #833 b E1+E2: the SOURCE
+        # ($_gpr_tgt) decides — intact means the destination name
+        # holds only a disposable partial (cleared, rc-checked per
+        # #833 b E4) and the manual hint stays executable; damaged or
+        # missing means the moved-back copy may be the ONLY complete
+        # one — kept, and no hint sends the operator into the
+        # occupied name (#833 b E2). A non-link FILE is a window plant
+        # kept as evidence; never a link (L5 pairing).
+        if [ -e "${_gpr_tgt:?}/HEAD" ] && [ -d "${_gpr_tgt:?}/objects" ]; then
+            if [ -d "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
+                rm -rf "${_gpr_p:?}/.git" &&
+                    {
+                        ui_error "removed the failed move-back's partial (the storage"
+                        ui_error "entry $_gpr_tgt is intact and authoritative)"
+                    } ||
+                    ui_error "could not remove the failed move-back's partial: $_gpr_p/.git (remove it, then mv $_gpr_tgt back)"
+            elif [ -e "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
+                ui_error "the failed move-back left a window-planted entry at $_gpr_p/.git — kept as evidence;"
+                ui_error "remove it after inspecting, then mv $_gpr_tgt back manually"
+            else
+                ui_error "mv back failed: $_gpr_tgt -> $_gpr_p/.git (manual recovery: sudo chattr -i $_gpr_p/.git, then mv)"
+            fi
         elif [ -e "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
-            ui_error "the failed move-back left a gitdir-shaped or planted entry at $_gpr_p/.git — kept for inspection"
+            ui_error "mv back failed: $_gpr_p/.git kept in place — it may be the only complete copy"
+            ui_error "the storage entry $_gpr_tgt may be half-removed (inspect both sides)"
+        else
+            ui_error "mv back failed: $_gpr_tgt could not be moved back and no usable copy is at $_gpr_p/.git"
         fi
-        ui_error "mv back failed: $_gpr_tgt -> $_gpr_p/.git (manual recovery: sudo chattr -i $_gpr_p/.git, then mv)"
         return 1
     }
     # #818 a G4, the post-move shape check: the gitdir's HEAD must sit

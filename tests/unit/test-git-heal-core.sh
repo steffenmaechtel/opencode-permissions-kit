@@ -507,9 +507,9 @@ fi
 # grep over a single-line fragment (conventions.md "Source-counting pins",
 # markdown exemption #472).
 check "docs: the how-to page names the chown-failed row model (#833 a A1)" \
-    grep -qF -- 'a `chown-failed <operand>` row when' "$DOCS_HEAL_HOWTO"
+    grep -qF -- 'chown-failed <operand>` row' "$DOCS_HEAL_HOWTO"
 check "docs: the reference page names the chown-failed row model (#833 a A1)" \
-    grep -qF -- "a \`chown-failed\` row when the operand's chown failed" "$DOCS_FILES_REF"
+    grep -qF -- 'chown-failed` row when the operand' "$DOCS_FILES_REF"
 
 # --- 4. hook bodies: byte-identity -------------------------------------------------
 
