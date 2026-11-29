@@ -819,6 +819,20 @@ if [ "$_rc" = 1 ] && [ ! -e "$WORK/roots/r1/g8rv/.git" ] &&
 else
     fail "revert: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/roots/r1/g8rv/.git" ] && echo y || echo n) out=$_out)"
 fi
+
+# #820 G8, the fourth family member: _gp_unnest's move-back. Same
+# destination-keyed stub (binmv2) — the nested gitdir survives in the
+# storage (mv failure keeps the source), the project's .git name stays
+# FREE, the caller's manual-recovery line stays executable.
+mkdir -p "$WORK/f8t/.git/objects" "$WORK/f8p"
+: >"$WORK/f8t/.git/HEAD"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv2:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_unnest "$WORK/f8t" "$WORK/f8p"') || _rc=$?
+if [ "$_rc" = 1 ] && [ ! -e "$WORK/f8p/.git" ] && [ -e "$WORK/f8t/.git/HEAD" ]; then
+    pass "unnest: a failed move-back leaves no stranded partial, the source survives (#820 G8)"
+else
+    fail "unnest: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/f8p/.git" ] && echo y || echo n) out=$_out)"
+fi
 # the failed rollbacks leave true orphans under $WORK/storage — inert
 # to every later pin (they enumerate dedicated storages), but not left
 # to rot: drop the fixture state.

@@ -716,7 +716,17 @@ _gp_unnest() {
         rm -rf "$_gpun_p/.git" || return 1
     fi
     rm -f "$_gpun_p/.git"
-    mv "$_gpun_t/.git" "$_gpun_p/.git" || return 1
+    mv "$_gpun_t/.git" "$_gpun_p/.git" || {
+        # #820 G8 sibling (the fourth template member): the same
+        # cross-filesystem partial as migrate/revert/rollback — clear
+        # it so the caller's manual-recovery line stays executable;
+        # the name was free at the mv, the leaf is re-checked, never
+        # a link (L5 pairing).
+        if [ ! -L "$_gpun_p/.git" ] && [ -e "$_gpun_p/.git" ]; then
+            rm -rf "$_gpun_p/.git"
+        fi
+        return 1
+    }
     # #818 c G2 (the third template member — revert: round a,
     # rollback: round b): the gitdir's HEAD must sit DIRECTLY under
     # the moved-back .git — a directory re-planted in the rm→mv
