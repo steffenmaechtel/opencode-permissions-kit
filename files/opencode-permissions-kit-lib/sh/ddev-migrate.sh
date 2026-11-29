@@ -950,11 +950,25 @@ ddev_migrate_import() {
     dm_be=""
     dm_dh=""
     dm_ps=""
-    [ -f "$dm_conf" ] && . "$dm_conf"
-    dm_oc="${OPENCODE_USER:-$dm_oc}"
-    dm_be="${CONTAINER_BACKEND:-$dm_be}"
-    dm_dh="${OPENCODE_DOCKER_HOST:-$dm_dh}"
-    dm_ps="${OPENCODE_PODMAN_SOCKET:-$dm_ps}"
+    # Conf values via the doctor's sed idiom, one key at a time (#844
+    # a M2): the former whole-conf source made these four reads
+    # tolerate quoted and commented values that the sibling readers of
+    # the SAME keys (doctor-core, handover-core, git-heal-core — all
+    # sed) render verbatim — two readers of one value disagreeing, the
+    # wave's own #790 a A1 / #823 D2 class. Whole-conf sourcing remains
+    # a legitimate pattern elsewhere (config.sh, update.sh, status.sh,
+    # ...); these four keys are KEY-READS and belong on the idiom their
+    # sibling key-readers use. The idiom's own quote/comment tolerance
+    # is #825 W1's filed class. Fallbacks keep the pre-read defaults
+    # (an unset key means no override).
+    _dm_conf_val() {
+        sed -n "s/^$1=//p" "$dm_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//'
+    }
+    dm_oc=$(_dm_conf_val OPENCODE_USER)
+    [ -n "$dm_oc" ] || dm_oc="opencode"
+    dm_be=$(_dm_conf_val CONTAINER_BACKEND)
+    dm_dh=$(_dm_conf_val OPENCODE_DOCKER_HOST)
+    dm_ps=$(_dm_conf_val OPENCODE_PODMAN_SOCKET)
     id "$dm_oc" >/dev/null 2>&1 || {
         rm -f "$dm_manifest" "$dm_finderr" "$dm_resid" 2>/dev/null || true
         echo "ddev-migrate: user '$dm_oc' does not exist"

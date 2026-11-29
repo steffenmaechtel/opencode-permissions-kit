@@ -56,11 +56,15 @@ case "${1:-}" in
         # (0.0.43a F15): a hand-edited conf with a custom OPENCODE_USER
         # must not leave the export's finalize chowns silently root-owned
         # (they are || true-guarded) — install.sh passes the configured
-        # values too.
-        dm_oc="opencode"
-        [ -f /etc/opencode-permissions-kit/install.conf ] &&
-            . /etc/opencode-permissions-kit/install.conf
-        dm_oc="${OPENCODE_USER:-$dm_oc}"
+        # values too. Read with the doctor's sed idiom (#844 a M2): the
+        # former source of the conf made this arm tolerate quoted and
+        # commented values that the sibling readers of the SAME key
+        # (doctor-core, handover-core, git-heal-core — all sed) render
+        # verbatim — two readers of one value disagreeing. The idiom's
+        # own quote/comment tolerance is #825 W1's filed class.
+        dm_conf=/etc/opencode-permissions-kit/install.conf
+        dm_oc=$(sed -n 's/^OPENCODE_USER=//p' "$dm_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//')
+        [ -n "$dm_oc" ] || dm_oc="opencode"
         dm_ocg=$(id -gn "$dm_oc" 2>/dev/null || echo "$dm_oc")
         dm_dev="$2"
         shift 2

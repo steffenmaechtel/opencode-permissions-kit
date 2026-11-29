@@ -83,13 +83,15 @@ else
     fail "status.sh reports the ddev settings mode (stamp-driven)"
 fi
 
-# #823 D2: the stamp reader normalizes case and admits the on/off
-# spellings, with a set byte-identical to ddev_devowned_enabled's —
-# two readers of one stamp key must never disagree (the #790 a A1
-# class). The reader sits behind a hardcoded /etc install.conf path,
-# so the agreement is pinned on the source arms, not driven.
+# #823 D2 + #844 a M3: the stamp reader normalizes case, admits the
+# on spellings, and carries a CATCH-ALL arm rendering the mode's
+# effective OFF truth for every unrecognized value — report and mode
+# agree for every stamp, not only inside the arm sets (the reader sits
+# behind a hardcoded /etc path, so the agreement is pinned on the
+# source arms, not driven).
 if live_src "$STATUS_CORE" | grep -qF 'true | 1 | yes | on' &&
-    live_src "$STATUS_CORE" | grep -qF 'false | 0 | no | off | "")' &&
+    live_src "$STATUS_CORE" | grep -A2 -E '^[[:space:]]*\*\)$' |
+    grep -qF 'ddev-managed — handover model' &&
     live_src "$STATUS_CORE" | grep -qF "| tr 'A-Z' 'a-z')"; then
     pass "status ddev settings row mirrors ddev_devowned_enabled's normalized set (#823 D2)"
 else

@@ -113,15 +113,23 @@ ddev_devowned_flagged() {
     # handed settings dirs + project root to the agent against the
     # flag's dev-owned intent. The key pattern admits both quote forms
     # around the key; the comment strip removes a trailing #[...] only
-    # after whitespace, mirroring YAML's own comment rule — true#note
-    # is a plain string scalar to yaml.v3 and stays unmatched here, so
-    # the two readers agree on it.
-    # Honest scope (#568 b Z2, issue #823 D11): the tr quote-strip below
-    # ALSO accepts quoted spellings ("true"), which yaml.v3 resolves as
-    # plain strings — a deliberate hand-edit tolerance; the check is a
-    # superset of ddev's boolean set, never exactly it.
+    # after whitespace, mirroring YAML's comment rule for unquoted
+    # scalars.
+    # Quoted VALUES read UNFLAGGED (#844 a S1, reversing the #568 b Z2 /
+    # #823 D11 tolerance): yaml.v3 resolves a quoted scalar as a plain
+    # string, so ddev keeps managing settings — and the value's quote
+    # characters deliberately STAY in the pipeline's result (tr strips
+    # only whitespace and \r, never quotes), failing the exact-match
+    # grep the same way ddev's resolution fails. The tolerance's
+    # recorded premise ("ownership churn only") was refuted by round a
+    # of pr-00844: kit=flagged while ddev=unflagged drives the handback
+    # arms on root-targeting project shapes, where ddev's owner-only
+    # chmod EPERMs on the 2775 dev-owned root and `ddev start` aborts.
+    # The check is ddev's boolean resolution exactly: true/True/TRUE
+    # unquoted (a whitespace-preceded trailing comment included),
+    # everything else unflagged.
     sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}:[[:space:]]*//p' "$1/.ddev/config.yaml" |
-        head -1 | sed 's/[[:space:]]#.*//' | tr -d ' \t\r"'"'" | grep -qxE 'true|True|TRUE'
+        head -1 | sed 's/[[:space:]]#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
 }
 
 # ddev_devowned_flag <project-dir>: insert the top-level key into

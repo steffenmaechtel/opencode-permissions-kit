@@ -1952,6 +1952,38 @@ else
 fi
 rm -rf "$S2ROOT" "$S2HOME"
 
+# --- 844 a M2: the migrate conf reads use the doctor's sed idiom -------------
+# The export arm (BIN_MIG) and the import arm (MIG) used to SOURCE
+# install.conf — shell semantics stripped both quote forms and trailing
+# comments for OPENCODE_USER / CONTAINER_BACKEND / OPENCODE_DOCKER_HOST /
+# OPENCODE_PODMAN_SOCKET, while the sibling readers of the same keys
+# (doctor-core, handover-core, git-heal-core) sed-read them with the
+# double-quote-only idiom: two readers of one value disagreeing. The
+# arms now sed-read one key at a time with that same idiom. Pins: the
+# sourcing is gone (absence, both files), the idiom bytes are present
+# in both readers, and the helper carries the four keys. Functional
+# drive disclosed as not feasible: the reads sit in the BIN_MIG
+# dispatcher (no conf-path override) and a nested def the harness's
+# col-0 extract_func cannot reach — the idiom bytes ARE the pinned
+# mechanism.
+check_absent "migrate export arm no longer sources install.conf (literal path, #844 a M2)" \
+    "$BIN_MIG" -qF '. /etc/opencode-permissions-kit/install.conf'
+check_absent "migrate export arm no longer sources the conf variable (#844 a M2)" \
+    "$BIN_MIG" -qF '. "$dm_conf"'
+check_absent "migrate import arm no longer sources the conf file (#844 a M2)" \
+    "$MIG" -qF '. "$dm_conf"'
+check_live "migrate export arm reads OPENCODE_USER with the doctor idiom (#844 a M2)" \
+    "$BIN_MIG" -qF "sed -n 's/^OPENCODE_USER=//p'"
+check_live "migrate export arm carries the doctor quote-strip (#844 a M2)" \
+    "$BIN_MIG" -qF 'tail -1 | sed '"'"'s/^"//;s/"$//'"'"''
+check_live "migrate import arm reads conf keys through the shared helper (#844 a M2)" \
+    "$MIG" -qF '_dm_conf_val() {'
+if [ "$(live_src "$MIG" | grep -c '_dm_conf_val')" -ge 5 ]; then
+    pass "migrate import arm: helper defined + all four keys read through it (#844 a M2)"
+else
+    fail "migrate import arm: helper defined + all four keys read through it (#844 a M2)"
+fi
+
 # --- Summary ------------------------------------------------------------------------
 
 # Cleanup the fixture sandbox root. Unit-test policy (0.0.42e C1): suites

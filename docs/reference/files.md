@@ -99,7 +99,8 @@ Key notes:
 - `DDEV_DEV_OWNED`: dev-owned mode makes the kit write
   `disable_settings_management: true`; toggled by
   `opk config ddev-settings`. Hand-edited stamps are read
-  case-insensitively — `1`/`yes`/`on` enable too.
+  case-insensitively — `1`/`yes`/`on` enable too, and the next scan
+  after such an enable writes the flag into every registered project.
 - `OPENCODE_MAJOR` is best effort — the wrapper detects the major at
   runtime when missing.
 - `OPENCHAMBER_POLICY`: opt-in from the install prompt,

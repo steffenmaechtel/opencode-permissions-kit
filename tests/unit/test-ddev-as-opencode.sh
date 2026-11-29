@@ -917,17 +917,22 @@ check "flagged: yes is a string under YAML 1.2 — stays unflagged" \
 check "flagged: False variant stays unflagged" \
     sh -c "printf 'type: typo3\ndisable_settings_management: False\n' > \"\$2/.ddev/config.yaml\" && . \"\$1\" && ! ddev_devowned_flagged \"\$2\"" _ "$HANDOVER" "$HWORK/proj"
 
-# --- 7c-4. flag reader/writer key spellings (#823 D1, D11) ------------------------
-# The flagged reader is a yaml.v3 superset by design; D1 closed the two
-# spellings it read WRONG (kit=unflagged while ddev resolves true): a
-# trailing comment after the value, and a quoted key — the latter also
-# defeated the writer's presence gate, whose awk insert then created a
-# DUPLICATE key that yaml.v3 (uniqueKeys default true) rejects outright,
-# leaving ddev unable to read that project's config at all. Positive set
-# (both readers agree: flagged) and negative set (both agree: plain
-# string / absent key) drive the real lib function over the scratch
-# project. Fixtures are written parent-side: the quoted-key spellings
-# carry double quotes that would need escaping inside the sh -c payload.
+# --- 7c-4. flag reader/writer key spellings (#823 D1; #844 a S1) ------------------
+# D1 closed the two spellings the reader read WRONG in the unflagged
+# direction (kit=unflagged while ddev resolves true): a trailing comment
+# after the value, and a quoted key — the latter also defeated the
+# writer's presence gate, whose awk insert then created a DUPLICATE key
+# that yaml.v3 (uniqueKeys default true) rejects outright, leaving ddev
+# unable to read that project's config at all. Round a of pr-00844 (S1)
+# then refuted the D11 tolerance's premise in the OPPOSITE direction:
+# quoted VALUES read kit=flagged while yaml.v3 resolves plain strings,
+# and on root-targeting project shapes that drives the handback arms
+# whose 2775 dev-owned root EPERMs ddev's owner-only chmod — `ddev
+# start` aborts. The reader now resolves values exactly like yaml.v3
+# (true/True/TRUE unquoted, quoted values unflagged), so the positive
+# set is the ddev-boolean set and the negative set is everything else.
+# Fixtures are written parent-side: the quoted-key spellings carry
+# double quotes that would need escaping inside the sh -c payload.
 FL_SPELL="$HWORK/spellings"
 mkdir -p "$FL_SPELL/.ddev"
 while IFS= read -r _spl; do
@@ -956,16 +961,18 @@ disable_settings_management: false # was true
 disable_settings_management: true#notacomment
 disable_settings_management: yes
 # disable_settings_management: true
+disable_settings_management: "true"
+disable_settings_management: "true # note"
+disable_settings_management: "true" # note
 EOF
-# D11 documented residual (superset direction): a quoted "true" reads
-# flagged while yaml.v3 resolves a plain string — kit=flagged,
-# ddev=unflagged, ownership churn only (group-write keeps both sides
-# legal). Pinned so a future tolerance change must update the claim.
+# The D11 reversal's own discriminator (#844 a S1): the exact spelling
+# the old tolerance read flagged, now unflagged — named apart from the
+# loop so the reversal's red path is attributable to this claim alone.
 printf 'type: typo3\ndisable_settings_management: "true"\n' >"$FL_SPELL/.ddev/config.yaml"
-if sh -c '. "$1" && ddev_devowned_flagged "$2"' _ "$HANDOVER" "$FL_SPELL" 2>/dev/null; then
-    pass "flagged reader: quoted value reads flagged (D11 documented superset residual)"
+if sh -c '. "$1" && ! ddev_devowned_flagged "$2"' _ "$HANDOVER" "$FL_SPELL" 2>/dev/null; then
+    pass "flagged reader: quoted value reads unflagged — yaml.v3-consistent (#844 a S1 reverses D11)"
 else
-    fail "flagged reader: quoted value reads flagged (D11 documented superset residual)"
+    fail "flagged reader: quoted value reads unflagged — yaml.v3-consistent (#844 a S1 reverses D11)"
 fi
 # Writer presence gate (issue #823 D1): a config already carrying the
 # key in a quoted-key or comment-suffixed spelling must be treated as

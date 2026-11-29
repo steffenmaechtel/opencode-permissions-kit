@@ -1712,13 +1712,16 @@ _st_ddev_basic() {
         2>/dev/null | tail -1 | sed 's/^"//;s/"$//' | tr 'A-Z' 'a-z')
     # Case-normalized set mirrors ddev_devowned_enabled (issue #823 D2):
     # two readers of one stamp key must never disagree (the #790 a A1
-    # class), so report and mode render the same value for every
-    # spelling a hand-edit can carry.
+    # class). The on arm carries the enabled spellings; the catch-all
+    # arm renders the mode's effective truth for EVERYTHING else
+    # (unrecognized spellings read OFF in the lib — #844 a M3), so
+    # report and mode agree for every value, not only inside the arm
+    # sets.
     case "${_dv_stamp:-}" in
         true | 1 | yes | on)
             ui_kv_ok "ddev settings" "dev-owned — kit writes disable_settings_management (permanent 2775/664)"
             ;;
-        false | 0 | no | off | "")
+        *)
             ui_kv "ddev settings" "ddev-managed — handover model (config.sh ddev-settings on to switch)"
             ;;
     esac
