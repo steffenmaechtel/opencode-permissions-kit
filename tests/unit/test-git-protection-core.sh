@@ -948,8 +948,9 @@ _rc=0
 _out=$(_core_run 'PATH="$WORK/binmv2:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_revert_one "$WORK/roots/r1/g8rv"') || _rc=$?
 if [ "$_rc" = 1 ] && [ ! -e "$WORK/roots/r1/g8rv/.git" ] &&
     [ -d "$WORK/storage/g8rv.git" ] &&
-    printf '%s' "$_out" | grep -qF "removed the failed move-back's partial"; then
-    pass "revert: a failed move-back leaves no stranded partial, the hint stays true (#820 G8)"
+    printf '%s' "$_out" | grep -qF "removed the failed move-back's partial" &&
+    printf '%s' "$_out" | grep -qF 'revert incomplete'; then
+    pass "revert: a failed move-back leaves no stranded partial, names the stranded gitdir (#820 G8, #833 c H1)"
 else
     fail "revert: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/roots/r1/g8rv/.git" ] && echo y || echo n) out=$_out)"
 fi
@@ -1018,7 +1019,6 @@ else
 fi
 
 mkdir -p "$WORK/f8t2/.git/objects" "$WORK/f8p2"
-: >"$WORK/f8t2/.git/HEAD"
 rm -f "${WORK:?}/f8t2/.git/HEAD"
 _rc=0
 _out=$(_core_run 'PATH="$WORK/binmv7:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_unnest "$WORK/f8t2" "$WORK/f8p2"') || _rc=$?
@@ -1039,6 +1039,7 @@ rm -rf "${WORK:?}/storage/g8cp.git" "${WORK:?}/storage/g8rm.git"
 rm -rf "${WORK:?}/roots/r1/g8cp" "${WORK:?}/roots/r1/g8rm"
 rm -rf "${WORK:?}/storage/g8rbk.git" "${WORK:?}/storage/g8rvk.git"
 rm -rf "${WORK:?}/roots/r1/g8rbk" "${WORK:?}/roots/r1/g8rvk"
+rm -rf "${WORK:?}/f8t2" "${WORK:?}/f8p2"
 
 # #833 a B2/C1: the three new shipped cleanup rm sites carry the :?
 # empty-variable guard (the house standard for NEW shipped rm
@@ -1049,6 +1050,25 @@ check_live "G8: the unnest cleanup rm carries the :? guard (#833 a B2)" \
     "$CORE" -qF 'rm -rf "${_gpun_p:?}/.git"'
 check_live "G8: the revert cleanup rm carries the :? guard (#833 a B2)" \
     "$CORE" -qF 'rm -rf "${_gpr_p:?}/.git"'
+
+# #833 c H3/H4/H5: the recovery hints carry the chattr step, the
+# symlink clause and the both-sides-lost arm — presence pins over the
+# live shipped lines (count pins: every hint line of the class must
+# carry the step, not just one).
+if [ "$(live_src "$CORE" | grep -cF 'sudo chattr -i inside it if rm resists')" -ne 4 ]; then
+    fail "G8: the four rm-defeat/plant hints carry the chattr -i step (#833 c H4)"
+else
+    pass "G8: the four rm-defeat/plant hints carry the chattr -i step (#833 c H4)"
+fi
+if [ "$(live_src "$CORE" | grep -cF 'if a symlink occupies the name, remove the link first')" -ne 2 ]; then
+    fail "G8: both move-back else-arms carry the symlink clause (#833 c H3)"
+else
+    pass "G8: both move-back else-arms carry the symlink clause (#833 c H3)"
+fi
+check_live "G8: migrate names the both-sides-lost state (#833 c H5)" \
+    "$CORE" -qF 'no copy landed at $_gpm_tgt and the source'
+check_live "G8: revert names the stranded gitdir recovery (#833 c H1)" \
+    "$CORE" -qF 'revert incomplete: the gitdir is stranded in the storage'
 
 # --- 6b. the #779 reheal sweep (update-time re-application) ------------------------
 # Every gate of _gp_reheal_storage plus its wiring into
