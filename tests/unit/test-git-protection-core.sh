@@ -757,7 +757,6 @@ cat >"$WORK/binmv/mv" <<EOF
 case "\$1" in
     */.git)
         mkdir -p "\$2/objects/pack"
-        : >"\$2/HEAD"
         echo "mv: simulated ENOSPC mid-copy (stub)" >&2
         exit 1
         ;;
@@ -775,6 +774,66 @@ if [ "$_rc" = 1 ] &&
     pass "migrate: a failed move leaves no stranded partial behind (#820 G8)"
 else
     fail "migrate: partial-cleanup leg (rc=$_rc partial=$([ -e "$WORK/storage/g8part.git" ] && echo y || echo n) out=$_out)"
+fi
+
+# #833 a B1, the removal-phase leg: a cross-filesystem mv can fail
+# AFTER the copy completed (source-removal error) — the target is then
+# COMPLETE (probed on this host: mv rc 1, target carries HEAD+objects,
+# source half-deleted) and is the only good copy. The cleanup must KEEP
+# a gitdir-shaped target and name the ambiguity. The stub plays the
+# end state: complete shape staged at the target, exit 1.
+mkdir -p "$WORK/binmv3"
+cat >"$WORK/binmv3/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        mkdir -p "\$2/objects"
+        : >"\$2/HEAD"
+        echo "mv: simulated removal-phase failure (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv3/mv"
+_mkrepo "$WORK/roots/r1/g8full"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv3:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8full" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ -e "$WORK/storage/g8full.git/HEAD" ] && [ -d "$WORK/storage/g8full.git/objects" ] &&
+    printf '%s' "$_out" | grep -qF 'kept for inspection' &&
+    ! printf '%s' "$_out" | grep -qF 'removed the stranded partial'; then
+    pass "migrate: a removal-phase failure keeps the complete copy, names the ambiguity (#833 a B1)"
+else
+    fail "migrate: complete-target leg (rc=$_rc kept=$([ -e "$WORK/storage/g8full.git/HEAD" ] && echo y || echo n) out=$_out)"
+fi
+
+# #833 a C2: a window-planted FILE at the target name makes the mv fail
+# (dir onto file) and is sabotage EVIDENCE — kept like the A7 arm keeps
+# its collision shape, never silently deleted.
+mkdir -p "$WORK/binmv4"
+cat >"$WORK/binmv4/mv" <<EOF
+#!/bin/sh
+case "\$1" in
+    */.git)
+        printf 'plant\n' >"\$2"
+        echo "mv: simulated dir-onto-file refusal (stub)" >&2
+        exit 1
+        ;;
+esac
+exec $REAL_MV "\$@"
+EOF
+chmod 755 "$WORK/binmv4/mv"
+_mkrepo "$WORK/roots/r1/g8plant"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/binmv4:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_migrate_one "$WORK/roots/r1/g8plant" yes') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    [ -f "$WORK/storage/g8plant.git" ] &&
+    [ "$(cat "$WORK/storage/g8plant.git" 2>/dev/null)" = "plant" ] &&
+    printf '%s' "$_out" | grep -qF 'kept for inspection'; then
+    pass "migrate: a window-planted file at the target is kept as evidence (#833 a C2)"
+else
+    fail "migrate: file-plant leg (rc=$_rc kept=$([ -f "$WORK/storage/g8plant.git" ] && echo y || echo n) out=$_out)"
 fi
 
 # #820 G8 siblings: the two mv-backs (rollback, revert) share the
@@ -838,6 +897,18 @@ fi
 # to rot: drop the fixture state.
 rm -rf "${WORK:?}/storage/g8rb.git" "${WORK:?}/storage/g8rv.git"
 rm -rf "${WORK:?}/roots/r1/g8rb" "${WORK:?}/roots/r1/g8rv"
+rm -rf "${WORK:?}/storage/g8full.git" "${WORK:?}/storage/g8plant.git"
+rm -rf "${WORK:?}/roots/r1/g8full" "${WORK:?}/roots/r1/g8plant"
+
+# #833 a B2/C1: the three new shipped cleanup rm sites carry the :?
+# empty-variable guard (the house standard for NEW shipped rm
+# var+suffix sites; the pure-variable migrate operand is exempt).
+check_live "G8: the rollback cleanup rm carries the :? guard (#833 a B2)" \
+    "$CORE" -qF 'rm -rf "${_gpb_p:?}/.git"'
+check_live "G8: the unnest cleanup rm carries the :? guard (#833 a B2)" \
+    "$CORE" -qF 'rm -rf "${_gpun_p:?}/.git"'
+check_live "G8: the revert cleanup rm carries the :? guard (#833 a B2)" \
+    "$CORE" -qF 'rm -rf "${_gpr_p:?}/.git"'
 
 # --- 6b. the #779 reheal sweep (update-time re-application) ------------------------
 # Every gate of _gp_reheal_storage plus its wiring into
@@ -1084,15 +1155,18 @@ printf '%s\n' "$WORK/g9roots" >"$CONF"
 _rc=0
 _out=$(_core_run 'GP_STORAGE="$WORK/g9sto"; export GP_STORAGE; _git_protection_on') || _rc=$?
 printf '%s\n' "$WORK/roots/r1" >"$CONF"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 if [ "$_rc" = 1 ] &&
     [ -f "$WORK/g9roots/okproj/.git" ] &&
     [ -d "$WORK/g9sto/okproj.git" ] &&
     [ -d "$WORK/g9roots/sp ace/.git" ] &&
+    ! grep -qF 'g9sto' "$IC" &&
     printf '%s' "$_out" | grep -qF 'needs its folder moved or renamed' &&
     printf '%s' "$_out" | grep -qF 'sudo opk git-protection on'; then
     pass "on: a form-refused path names the folder remediation, the rest still migrates (#820 G9)"
 else
-    fail "on: form-refused remediation leg (rc=$_rc ok=$([ -f "$WORK/g9roots/okproj/.git" ] && echo y || echo n) out=$_out)"
+    fail "on: form-refused remediation leg (rc=$_rc ok=$([ -f "$WORK/g9roots/okproj/.git" ] && echo y || echo n) ic=$(! grep -qF g9sto "$IC" && echo y || echo n) out=$_out)"
 fi
 
 # --- 7. nail gating -------------------------------------------------------------------

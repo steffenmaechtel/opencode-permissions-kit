@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**224 metas · 219 active · 5 retired · 16 review-pending · next due 2026-11-28**
+**224 metas · 219 active · 5 retired · 17 review-pending · next due 2026-11-28**
 
 ## Actionable
 
 - **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224
-- **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28)
+- **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29)
 
 ## AGENTS.md
 
@@ -27,7 +27,7 @@
 | [RM-0100](0/1/0/RM-0100.md) | Docs change with the code | active | approved | 6m | 2027-05-26 |
 | [RM-0101](0/1/0/RM-0101.md) | Don't rename scripts in files/ | active | approved | 6m | 2027-05-26 |
 | [RM-0102](0/1/0/RM-0102.md) | Don't bump VERSION unless the maintainer asks | active | approved | 6m | 2027-05-26 |
-| [RM-0103](0/1/0/RM-0103.md) | The security model is deliberately | active | approved | 6m | 2027-05-26 |
+| [RM-0103](0/1/0/RM-0103.md) | The security model is deliberately | active | **amended — pending** | 6m | 2027-05-26 |
 | [RM-0104](0/1/0/RM-0104.md) | The kit never edits user-owned | active | approved | 6m | 2027-05-26 |
 | [RM-0105](0/1/0/RM-0105.md) | Run the L1–L7 checklist before | active | approved | 6m | 2027-05-26 |
 | [RM-0218](0/2/1/RM-0218.md) | AGENTS.md does not grow past | active | approved | 1m | 2026-12-23 |

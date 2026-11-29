@@ -802,7 +802,7 @@ update_git_protection_consent() {
     if [ -n "$_gpc_env" ]; then
         ui_info "git-protection: configuring storage at $_gpc_env (KIT_GITDIR_STORAGE)"
         (GP_STORAGE="$_gpc_env" _git_protection_on) ||
-            ui_warn "git-protection pass had failures — see the causes above (form-refused paths need a rename)"
+            ui_warn "git-protection pass had failures — see the causes above (form-refused paths need a move or rename)"
         return 0
     fi
     if [ "$_gpc_conf" = "none" ]; then
@@ -816,7 +816,7 @@ update_git_protection_consent() {
         # when the storage was configured.
         ui_info "git-protection: enabled — running the reheal + adopt + nail pass"
         (_git_protection_on) ||
-            ui_warn "git-protection pass had failures — see the causes above (form-refused paths need a rename)"
+            ui_warn "git-protection pass had failures — see the causes above (form-refused paths need a move or rename)"
         return 0
     fi
     # First contact: nothing configured. Interactive hosts get the
@@ -839,7 +839,7 @@ update_git_protection_consent() {
     ui_detail "git-protection: .git becomes a chattr+i-nailed pointer file into the storage"
     if ui_confirm "Configure git-protection at $_gpc_stor and migrate all projects to it?" "n"; then
         (_git_protection_on) ||
-            ui_warn "git-protection pass had failures — see the causes above (form-refused paths need a rename)"
+            ui_warn "git-protection pass had failures — see the causes above (form-refused paths need a move or rename)"
     else
         _gp_persist_storage "none" ||
             ui_warn "could not persist the decline marker — the question will re-appear"

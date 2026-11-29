@@ -35,6 +35,8 @@ REPO_FILES="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib"
 HEAL="$REPO_FILES/git-heal/heal-index-head"
 HOOKS="$REPO_FILES/git-heal/hooks"
 CORE="$REPO_FILES/sh/git-heal-core.sh"
+DOCS_HEAL_HOWTO="$SCRIPT_DIR/../../docs/how-to/git-heal-hooks.md"
+DOCS_FILES_REF="$SCRIPT_DIR/../../docs/reference/files.md"
 
 # Shared harness (issue #394): pass/fail/assert_eq + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
@@ -498,6 +500,16 @@ if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_hr_out" | grep -qF 'chown failed on' &&
 else
     fail "heal: failure-row log-degrade arm (rc=$_hr_rc out=$_hr_out)"
 fi
+
+# --- 4c. the documented row model (#833 a A1) ---------------------------------------
+# The two docs pages describing heal.log must carry the two-row contract
+# (healed + chown-failed): the canonical docs-pin shape — raw un-ridden
+# grep over a single-line fragment (conventions.md "Source-counting pins",
+# markdown exemption #472).
+check "docs: the how-to page names the chown-failed row model (#833 a A1)" \
+    grep -qF -- 'a `chown-failed <operand>` row when' "$DOCS_HEAL_HOWTO"
+check "docs: the reference page names the chown-failed row model (#833 a A1)" \
+    grep -qF -- "a \`chown-failed\` row when the operand's chown failed" "$DOCS_FILES_REF"
 
 # --- 4. hook bodies: byte-identity -------------------------------------------------
 
