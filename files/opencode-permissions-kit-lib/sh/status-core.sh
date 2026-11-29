@@ -614,7 +614,16 @@ status_section_git_heal() {
     # pointers share the same shape (sticky gitdir, config/hooks
     # developer-owned with no group write, no extended ACLs) — and these
     # rows report DRIFT between heal passes: fresh clones, partial
-    # applies, tampering. Report-only by issue design: healing and
+    # applies, tampering. #836 revision: EXTENDED-ACL PRESENCE on
+    # config/hooks is no longer drift — the default ACLs every
+    # baselined project root carries re-add masked entries on each
+    # config rewrite (the lock-file birth inherits them, git's
+    # mode-preserving chmod re-pins the mask to the old group bits), so
+    # presence flapped the warn band while nothing was effectively
+    # writable; the write legs below key on EFFECTIVE write (on Linux
+    # the mode's group bits ARE the ACL mask — stat %A sees every
+    # effective grant) and the gitdir-level birth-net row carries the
+    # observable. Report-only by issue design: healing and
     # removal stay human decisions; the rows name the state and the
     # re-apply path. The getfacl gate is probed ONCE in the main shell
     # (the loop below is redirect-fed, but the discipline holds anyway):
@@ -679,6 +688,28 @@ status_section_git_heal() {
         # gitdir path itself succeeds), so the tamper stays named.
         [ -x "$_st_gh_gd" ] ||
             ui_kv "git-heal" "entry rows under $_st_gh_gd may be incomplete (not traversable)"
+        # Birth-net row (#836, info-level): the gitdir's DEFAULT ACLs.
+        # The fs-baseline "default ACLs" pass arms every dir under a
+        # registered root (.git included) and the migration's mv
+        # carries them into storage — nothing there ever re-sets or
+        # strips them. A default ACL is a per-directory umask override
+        # (POSIX): every entry born inside stays group-accessible
+        # regardless of the creating shell's umask — the net that
+        # carried the VS Code umask-022 contexts (#836 trigger
+        # classes). NOT drift (the heal's contract never armed or
+        # disarmed them) — an info row keeps the state observable: a
+        # stripped gitdir births by the raw terminal umask (the ref-dir
+        # lockout class, its own issue), and this row is STABLE where
+        # the config-entry probe flapped (the gitdir root's defaults
+        # never change between heal passes).
+        if [ "$_st_gh_acl" = 1 ] &&
+            getfacl --omit-header -p "$_st_gh_gd" 2>/dev/null | grep -q '^default:'; then
+            ui_kv "gitdir ACLs" "$_st_gh_gd — default ACLs present (the birth net is active)"
+            ui_detail "(entries born inside the gitdir inherit group access regardless"
+            ui_detail "of the creating shell's umask; inherited from the baselined"
+            ui_detail "project root at adoption — issue #836; masked entries on"
+            ui_detail "config/hooks are not drift)"
+        fi
         for _st_gh_ent in config hooks; do
             _st_gh_p="$_st_gh_gd/$_st_gh_ent"
             # A symlinked entry is its own drift: the heal pins regular
@@ -699,14 +730,25 @@ status_section_git_heal() {
                 _st_gh_why="$_st_gh_own-owned (not $DEFAULT_USER)"
             fi
             _st_gh_mode=$(stat -c %A "$_st_gh_p" 2>/dev/null) || continue
+            # Write legs key on EFFECTIVE write (#836): on an
+            # ACL-carrying entry the mode's group bits ARE the ACL
+            # mask, so every effective grant — a raised mask, a base
+            # group/other bit — is visible to stat %A. Group-write is
+            # position 6 of the mode string, other-write position 9.
             case "$_st_gh_mode" in
                 ?????w*) _st_gh_why="${_st_gh_why:+$_st_gh_why, }group-writable" ;;
+                ????????w*) _st_gh_why="${_st_gh_why:+$_st_gh_why, }other-writable" ;;
             esac
-            if [ "$_st_gh_acl" = 1 ]; then
-                # Extended-ACL probe: anything beyond the base
-                # user::/group::/other:: triple is a re-grant the heal
-                # stripped (setfacl -b) — a named entry (user:x:,
-                # group:x:) or a mask::/default:: line.
+            if [ "$_st_gh_acl" = 1 ] && [ -n "$_st_gh_why" ]; then
+                # Extended-ACL probe, the #836 revision — CONTEXT,
+                # never a row of its own: presence alone flapped the
+                # warn band while nothing was effectively writable
+                # (the birth net's masked re-grants). Anything beyond
+                # the base user::/group::/other:: triple — a named
+                # entry (user:x:, group:x:) or a mask::/default::
+                # line — appends to a row that already warns; the
+                # latent form stays benign until a mask raises, and
+                # that fires the write legs above.
                 if getfacl --omit-header -p "$_st_gh_p" 2>/dev/null |
                     grep -qE '^(user|group):[^:]|^mask::|^default:'; then
                     _st_gh_why="${_st_gh_why:+$_st_gh_why, }extended ACLs present"
@@ -714,9 +756,9 @@ status_section_git_heal() {
             fi
             [ -n "$_st_gh_why" ] || continue
             ui_kv_warn "heal drift" "$_st_gh_p — $_st_gh_why"
-            ui_detail "(the heal pins $_st_gh_ent developer-owned with no group write or"
-            ui_detail "ACLs; re-apply: 'sudo opk update --refresh' — storage gitdirs"
-            ui_detail "re-heal on every 'sudo opk update')"
+            ui_detail "(the heal pins $_st_gh_ent developer-owned with no group/other"
+            ui_detail "write; masked ACL entries alone are not drift (#836) — re-apply:"
+            ui_detail "'sudo opk update'; storage gitdirs re-heal on every update)"
         done
         # Suspicious repo-config keys (#653 check 3, the wave-2 arm):
         # core.fsmonitor, core.hooksPath, core.pager, core.editor at
@@ -853,7 +895,12 @@ status_section_git_heal() {
                         # classic-only legs: group write and extended
                         # ACLs are contract violations on a 644 pin;
                         # the storage layout leaves both open by design
-                        # (#779 — no setfacl -b on the subtree).
+                        # (#779 — no setfacl -b on the subtree). The
+                        # #836 effective-write revision stops at the
+                        # config/hooks loop: these files carry no
+                        # git rewrite cycle re-importing masked
+                        # entries (born once at worktree creation) —
+                        # presence stays drift here.
                         _st_gh_pperm=$(stat -c %A "$_st_gh_pp" 2>/dev/null) || continue
                         case "$_st_gh_pperm" in
                             ?????w*) _st_gh_pwhy="${_st_gh_pwhy:+$_st_gh_pwhy, }group-writable" ;;

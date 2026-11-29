@@ -182,8 +182,9 @@ wholesale-swap detection row: a `.git owner` warn when this project's
 (`opk status` carries the install-wide twin across every registered
 root), and the #653 twin of the status integrity rows — `heal
 drift` warns for this project's gitdir (sticky bit, group
-access/setgid, developer-owned `config`/`hooks`, no group write or
-extended ACLs), a `repo keys` warn for suspicious repo-scope config
+access/setgid, developer-owned `config`/`hooks`, no group or other
+write — masked ACL entries alone are the #836 birth-net state, not
+drift), a `repo keys` warn for suspicious repo-scope config
 keys, a `planted` warn for non-`.sample` hook content, and `worktree`
 warns for the registration pointer arms (display-only either way). A marker is an
 existing regular file (a
@@ -698,11 +699,15 @@ wholesale-swap detection: a `.git owner` warn row per repository whose
 `.git` directory owner differs from its project directory's owner, plus
 the #653 integrity rows — a `heal drift` warn per gitdir whose
 healed state diverged (sticky bit missing, group access/setgid dropped
-from the group-shared 3770 shape, `config`/`hooks` not developer-owned,
-group-writable or carrying extended ACLs, or a symlinked `config`/`hooks`
-entry; re-apply
-via `sudo opk update --refresh`, storage gitdirs re-heal on every
-`sudo opk update`), a `repo keys` warn for suspicious repo-scope config
+from the group-shared 3770 shape, `config`/`hooks` not developer-owned
+or effectively writable — group or other write; on ACL-carrying
+entries the mask decides, and masked entries alone are the #836
+birth-net state, not drift — or a symlinked `config`/`hooks` entry;
+re-apply
+via `sudo opk update`, storage gitdirs re-heal on every update), a
+`gitdir ACLs` info row when the gitdir carries default ACLs (the
+umask-independent birth net inherited from the baselined project
+root at adoption — issue #836), a `repo keys` warn for suspicious repo-scope config
 keys (`core.fsmonitor`, `core.hooksPath`, `core.pager`, `core.editor`
 — the row names the keys; the agent-writable surface the issue
 names), a `planted` warn for non-`.sample` entries in

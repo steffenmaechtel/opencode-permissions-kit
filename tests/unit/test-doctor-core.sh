@@ -591,6 +591,61 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable -- the #653 W1 ACL arm did not run"
 fi
+# #836 masked-ACL arm (tool-gated; the status-core twin's comment in
+# full): entries WITHOUT effective write (mask r--) are the state the
+# default-ACL birth net re-adds on every config rewrite — NOT drift,
+# the row stays quiet. The setfacl birth then chmod 644 mirrors git's
+# mode-preserving rewrite; the fixture self-check guards the
+# embedding so the arm cannot pass vacuously on a stripped file.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ddr_reset
+    setfacl -m "u:$(id -un):rw" "$WORK/dgh/proj/.git/config"
+    chmod 644 "$WORK/dgh/proj/.git/config"
+    if getfacl --omit-header -p "$WORK/dgh/proj/.git/config" 2>/dev/null |
+        grep -qF "user:$(id -un):"; then
+        _out=$(_dgh_run || true)
+        if ! printf '%s' "$_out" | grep -qE '\.git/(config|hooks) — '; then
+            pass "doctor git-heal: masked ACL entries alone render no drift row (#836)"
+        else
+            fail "doctor git-heal: masked-ACL arm fired (out=$(printf '%s' "$_out" | grep -E 'config —|hooks —' | head -1)) (#836)"
+        fi
+    else
+        fail "doctor git-heal: masked-ACL fixture did not embed entries (#836)"
+    fi
+    setfacl -b "$WORK/dgh/proj/.git/config"
+else
+    echo "skip: acl tools unavailable -- the #836 masked-ACL arm did not run"
+fi
+# #836 birth-net arm (tool-gated): default ACLs on the gitdir root
+# render the INFO row while the warn band stays quiet for the same
+# fixture (the healed control's absence grep rebased: the info row's
+# key is not 'heal drift').
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ddr_reset
+    setfacl -d -m "g:$(id -gn):rwx" "$WORK/dgh/proj/.git"
+    _out=$(_dgh_run || true)
+    if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj/.git — default ACLs present (the birth net is active)" &&
+        ! printf '%s' "$_out" | grep -qE '\.git/(config|hooks) — '; then
+        pass "doctor git-heal: gitdir default ACLs render the birth-net info row, not drift (#836)"
+    else
+        fail "doctor git-heal: birth-net arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -1)) (#836)"
+    fi
+    setfacl -b "$WORK/dgh/proj/.git"
+else
+    echo "skip: acl tools unavailable -- the #836 birth-net arm did not run"
+fi
+# #836 other-write leg: the effectively-writable key covers
+# other-write too (position 9 of stat %A) — a 646 config is drift
+# even with the group leg quiet.
+_ddr_reset
+chmod 646 "$WORK/dgh/proj/.git/config"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj/.git/config — other-writable" &&
+    ! printf '%s' "$_out" | grep -qF 'group-writable'; then
+    pass "doctor git-heal: other-writable config renders its drift row, group leg quiet (#836)"
+else
+    fail "doctor git-heal: other-write arm (out=$(printf '%s' "$_out" | grep -F 'config —' | head -1)) (#836)"
+fi
 # getfacl-missing degrade arm (restricted PATH): the ACL leg degrades
 # to ONE counted warn row while the other checks keep rendering.
 mkdir -p "$WORK/dgh/nogfacl"
