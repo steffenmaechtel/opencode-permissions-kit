@@ -184,7 +184,9 @@ root), and the #653 twin of the status integrity rows — `heal
 drift` warns for this project's gitdir (sticky bit, group
 access/setgid, developer-owned `config`/`hooks`, no group or other
 write — masked ACL entries alone are the #836 birth-net state, not
-drift), a `repo keys` warn for suspicious repo-scope config
+drift) and a `gitdir ACLs` info row when the gitdir carries default
+ACLs (the umask-independent birth net — issue #836), a `repo keys`
+warn for suspicious repo-scope config
 keys, a `planted` warn for non-`.sample` hook content, and `worktree`
 warns for the registration pointer arms (display-only either way). A marker is an
 existing regular file (a
@@ -703,8 +705,9 @@ from the group-shared 3770 shape, `config`/`hooks` not developer-owned
 or effectively writable — group or other write; on ACL-carrying
 entries the mask decides, and masked entries alone are the #836
 birth-net state, not drift — or a symlinked `config`/`hooks` entry;
-re-apply
-via `sudo opk update`, storage gitdirs re-heal on every update), a
+re-apply via `sudo opk update --refresh` (bare `sudo opk update`
+re-heals storage gitdirs on every update; the classic re-pin is
+stamp-gated), a
 `gitdir ACLs` info row when the gitdir carries default ACLs (the
 umask-independent birth net inherited from the baselined project
 root at adoption — issue #836), a `repo keys` warn for suspicious repo-scope config

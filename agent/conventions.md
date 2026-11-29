@@ -82,6 +82,12 @@ Additional script output style rules:
   backslash-continued. Packed multi-name lines make diffs unreadable;
   consumers and tests compare word-wise, so the layout is pure
   convention — keep it when adding entries. (RM-0039)
+- User-facing output strings — the values and detail blocks of
+  `ui_kv` / `ui_kv_ok` / `ui_kv_warn` / `ui_kv_bad` / `ui_detail` /
+  `ui_warn` / `ui_success` — carry **no issue IDs or review-round
+  cites**. Provenance lives in code comments, commit messages and
+  test names; rendered rows stay self-contained (a terminal row has
+  no link to carry the reference). (RM-0225)
 
 ## Formatting (shfmt)
 

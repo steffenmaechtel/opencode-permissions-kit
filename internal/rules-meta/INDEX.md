@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**224 metas · 219 active · 5 retired · 17 review-pending · next due 2026-11-28**
+**225 metas · 220 active · 5 retired · 18 review-pending · next due 2026-11-28**
 
 ## Actionable
 
-- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224
+- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225
 - **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29)
 
 ## AGENTS.md
@@ -54,6 +54,7 @@
 | [RM-0037](0/0/3/RM-0037.md) | Severity rows are semantic, not | active | approved | 6m | 2027-05-20 |
 | [RM-0038](0/0/3/RM-0038.md) | Report commands carry their verdict in | active | approved | 1m | 2026-12-17 |
 | [RM-0039](0/0/3/RM-0039.md) | File lists in code (fetch/deploy | active | approved | 6m | 2027-05-20 |
+| [RM-0225](0/2/2/RM-0225.md) | User-facing output strings | active | **pending** | 1m | 2026-12-29 |
 
 ### Shell security (untrusted input)
 

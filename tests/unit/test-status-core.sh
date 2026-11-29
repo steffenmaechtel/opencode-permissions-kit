@@ -539,6 +539,27 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable — the #836 birth-net arm did not run"
 fi
+# #839 a F5 strip arm (tool-gated): the birth-net row renders the
+# tr-stripped gitdir path — a control byte in an agent-influenced
+# path component cannot forge or clear the row (the _st_gh_wkey
+# discipline). A TAB is legal in a filename; the fixture copies the
+# healed drift repo to a tab-named twin and arms default ACLs there.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ghd_reset
+    _ghtab="$WORK/ghs/drift/cl$(printf '\t')one2"
+    cp -a "$WORK/ghs/drift/clone" "$_ghtab"
+    setfacl -d -m "g:$(id -gn):rwx" "$_ghtab/.git"
+    _out=$(_ghs_run || true)
+    if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone2/.git — default ACLs present" &&
+        ! printf '%s' "$_out" | grep -qF "$_ghtab/.git — default ACLs"; then
+        pass "git-heal section: the birth-net row renders the control-byte-stripped path (#839 a F5)"
+    else
+        fail "git-heal section: birth-net strip arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#839 a F5)"
+    fi
+    rm -rf "${_ghtab:?}"
+else
+    echo "skip: acl tools unavailable — the #839 a F5 birth-net strip arm did not run"
+fi
 # #836 mechanism pins (tool-gated; both surfaces rest on these — the
 # doctor twin pins its own rendering, the mechanism once): (1) POSIX —
 # a default ACL is a per-directory umask override, births under a
@@ -589,6 +610,28 @@ if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone/.git/config — other-w
     pass "git-heal section: other-writable config renders its drift row, group leg quiet (#836)"
 else
     fail "git-heal section: other-write arm (out=$(printf '%s' "$_out" | grep -F 'config —' | head -1)) (#836)"
+fi
+# #839 a F2: a combined group+other write names BOTH grants — two
+# case blocks (POSIX case runs the first match only; one block would
+# swallow the other-write leg on 666-class modes).
+_ghd_reset
+chmod 666 "$WORK/ghs/drift/clone/.git/config"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -qF 'config — group-writable, other-writable'; then
+    pass "git-heal section: a 666 config names group and other write (combined shape) (#839 a F2)"
+else
+    fail "git-heal section: combined-write arm (out=$(printf '%s' "$_out" | grep -F 'config —' | head -1)) (#839 a F2)"
+fi
+# #839 a F1: the drift hint names the remedy that actually repairs —
+# '--refresh' (bare update is stamp-gated; storage re-heals on every
+# bare update, the classic re-pin does not).
+_ghd_reset
+chmod 664 "$WORK/ghs/drift/clone/.git/config"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -qF "'sudo opk update --refresh'; bare 'sudo opk update' re-heals"; then
+    pass "git-heal section: the drift hint names --refresh, bare update as storage-only (#839 a F1)"
+else
+    fail "git-heal section: drift-hint arm (out=$(printf '%s' "$_out" | grep -F 're-apply' | head -2)) (#839 a F1)"
 fi
 # getfacl-missing degrade arm (restricted PATH, the controlled-PATH
 # rule): the ACL leg degrades to ONE counted warn row while the other
@@ -775,6 +818,17 @@ if printf '%s' "$_out" | grep -qF "$WORK/ghs/wt2/repo/.git/worktrees/awt/gitdir 
     pass "git-heal section: a group-writable registration pointer renders its row (#653 W2)"
 else
     fail "git-heal section: worktree group-write arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#653 W2)"
+fi
+# Other-write on a registration pointer (classic contract): the
+# strict legs mirror the entries loop's effective-write legs
+# (#839 a F3) — a 646 pointer fires the other-write leg.
+_wt2_reset
+chmod 646 "$WORK/ghs/wt2/repo/.git/worktrees/awt/gitdir"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -qF "$WORK/ghs/wt2/repo/.git/worktrees/awt/gitdir — other-writable"; then
+    pass "git-heal section: an other-writable registration pointer renders its row (#839 a F3)"
+else
+    fail "git-heal section: worktree other-write arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#839 a F3)"
 fi
 # Collection sticky arm: the heal pins .git/worktrees sticky so
 # developer-owned registrations stay un-replaceable.
