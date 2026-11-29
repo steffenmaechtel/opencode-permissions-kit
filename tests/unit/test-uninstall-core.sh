@@ -2503,8 +2503,8 @@ check_live "uninstall strips the kit-set project-root sticky (#821 U9)" \
     "$LIB" -qF 'un_rc_q "chmod -t" sudo chmod -t "$root"'
 check_live "uninstall summary offers the legacy untagged PATH literal grep (#834 a A1)" \
     "$UNINSTALL" -qF 'export PATH=\"/usr/local/bin:\$PATH\"'
-check_live "git-heal section: DEFAULT_USER shape gate precedes the sudo/getent argv (#834 a S1)" \
-    "$LIB" -qF "*[!A-Za-z0-9_.-]* | [.-]* | *[.])"
+check_live "the DEFAULT_USER shape gate diagnostic exists — behavior pinned by arms 8/8b/8c (#834 a S1; the sibling gate's message differs, so this literal is single-producer)" \
+    "$LIB" -qF 'invalid developer name in install.conf'
 
 # --- un_git_protection_remove (#704): revert offer before the library goes --------
 # Four arms at function level, on the documented UN_GP_* seams (the
