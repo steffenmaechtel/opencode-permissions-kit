@@ -576,8 +576,9 @@ un_git_heal_remove() {
         if [ "$DRY_RUN" = true ]; then
             # DRY names the real command shape, not the helper (the
             # un_rc_q [DRY] echo would print "_un_gh_cfgunset <file>",
-            # the #1113 house rule). The run_q convention: DRY reports
-            # the intended outcome, so the carrier counts as done.
+            # the un_projects_revert house rule). The run_q convention:
+            # DRY reports the intended outcome, so the carrier counts as
+            # done.
             echo "  [DRY] sudo -u $DEFAULT_USER env HOME=$_un_gh_home git config -f $_un_gh_f --unset core.hooksPath"
             _un_gh_done=1
         else

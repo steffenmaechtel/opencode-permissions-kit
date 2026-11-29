@@ -2396,8 +2396,8 @@ else
     fail "git-heal removal: no-home leg failed (rc=$_ghu_rc out=$_out)"
 fi
 # Arm 10 ([DRY]): the intended unset is echoed with the REAL command
-# shape (never the helper name, the #1113 house rule), the success line
-# reports the intended outcome, and the file is untouched.
+# shape (never the helper name, the un_projects_revert house rule), the
+# success line reports the intended outcome, and the file is untouched.
 mkdir -p "$WORK/ghu8"
 git config --file "$WORK/ghu8/.gitconfig" \
     core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
