@@ -166,15 +166,16 @@ libs).
 ## 6. Open items
 
 - **The ref-dir/umask gap** (dev-laid `2755` ref dirs → agent lockout
-  until the next update) is its own issue: the dir-mode normalization
-  leg in heal-index-head would make births deterministic WITHOUT the
-  net — and thereby make the strip-vs-codify decision a free choice.
-- **Codify or retire:** once the normalization leg has soaked, either
-  codify the defaults (set them deliberately at migration, document
-  them as the birth mechanism) or strip them and return to the strict
-  "healed = no ACLs" detection. Until then the defaults stay an
-  undocumented-by-design baseline side effect, made visible by the
-  info row.
+  until the next update): [issue
+  #840](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/840)
+  — codify the birth net (arm at adopt, keep armed at reheal, repair in
+  heal-index-head). Its mode-normalization alternative (chmod legs, no
+  ACLs) is recorded there as the considered sibling.
+- **Codify or retire:** decided in principle by
+  [#840](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/840)
+  (codify, pending implementation). Until it lands, the defaults stay
+  a baseline side effect, made visible by the info row; afterwards the
+  row's "active" is the designed norm and its absence a real anomaly.
 - **Umask wiring:** a future opt-in `umask 002` via the shell-warn.sh
   append pattern (`.bashrc` second wiring) is the in-repo precedent
   for closing the VS Code terminal gap user-side.
