@@ -1231,4 +1231,122 @@ else
     fail "consent: absent-core arm (rc=$_rc out=$_out)"
 fi
 
+# --- #822 U10: deny-all heal — backup and staged_write are a pair ------------------
+# After a successful backup mv the user's config exists only as
+# _BAK_<stamp>: the old BARE staged_write aborted the update under
+# set -e with the config ABSENT and unnamed (the missing-config arm
+# re-deploys on the NEXT update — one update of unprotected window).
+# The fix mirrors the backup-failure arm's own contract: a failed
+# staged_write restores the original; a failed RESTORE names the
+# recovery material (the lib_deploy failed-restore shape). Driven
+# through the REAL function: extraction + the stale-hash list
+# substituted with the scratch file's digest, real staged_write
+# (SW_SUDO="", SW_STAGE_DIR points the staging root into scratch),
+# chown PATH-stubbed (non-root cannot chown). Fixture exceeds the
+# LOW-severity pin-cost budget on purpose — the issue prescribes the
+# restore arm and every arm of the pair is executed here; the breach
+# is disclosed in the wave's records (#822).
+_da_fn="$(extract_func "$LIB" update_finalize_default_config)"
+if [ -n "$_da_fn" ] && printf '%s\n' "$_da_fn" | sh -n; then
+    pass "deny-all heal function extractable (sh -n clean)"
+else
+    fail "deny-all heal function extractable (sh -n clean)"
+    echo "  ${RED}$failures test(s) failed.${NC}"
+    exit 1
+fi
+mkdir -p "$WORK/da/froot/opencode-permissions-kit-lib/templates" \
+    "$WORK/da/swstage" "$WORK/da/bin"
+printf 'template deny-all current shape\n' \
+    >"$WORK/da/froot/opencode-permissions-kit-lib/templates/opencode-deny-all.jsonc"
+printf '#!/bin/sh\nexit 0\n' >"$WORK/da/bin/chown"
+chmod +x "$WORK/da/bin/chown"
+printf '%s\n' "$_da_fn" >"$WORK/da/da-fn.sh"
+_da_reset() { # fresh home with the stale-shaped config
+    rm -rf "${WORK:?}/da/home"
+    mkdir -p "$WORK/da/home/.config/opencode"
+    printf 'stale deny-all template shape\n' \
+        >"$WORK/da/home/.config/opencode/opencode.jsonc"
+}
+_da_reset
+_da_hash="$(sha256sum "$WORK/da/home/.config/opencode/opencode.jsonc" | cut -d" " -f1)"
+# the list lines sit INDENTED inside the function — keep the prefix
+sed -i "s/^\([[:space:]]*\)_da_stale=.*$/\1_da_stale=\"$_da_hash\"/" "$WORK/da/da-fn.sh"
+_da_run() { # <stage-dir> <sudo-mode: ok|failbackup|failrestore> -> output
+    (
+        PATH="$WORK/da/bin:$PATH"
+        export PATH
+        DEFAULT_USER="dev"
+        DEFAULT_HOME="$WORK/da/home"
+        NEW_OPENCODE_GROUP="devgrp"
+        FILES_ROOT="$WORK/da/froot"
+        SW_SUDO=""
+        SW_STAGE_DIR="$1"
+        export SW_SUDO SW_STAGE_DIR
+        _tmp_track() { :; }
+        log() { echo "log: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        case "$2" in
+            ok) sudo() { "$@"; } ;;
+            failbackup) sudo() { return 1; } ;;
+            failrestore)
+                sudo() {
+                    case "$2" in
+                        *_BAK_*) return 1 ;;
+                        *) "$@" ;;
+                    esac
+                }
+                ;;
+        esac
+        . "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh"
+        . "$WORK/da/da-fn.sh"
+        update_finalize_default_config
+    ) 2>&1
+}
+# A1 restore arm: staged_write fails after the backup — the original is
+# back at the config path, no _BAK_ left, and the warn names the cause.
+_da_reset
+_da_out=$(_da_run "$WORK/da/nostage" ok) || true
+if printf '%s' "$_da_out" | grep -qF 'staged_write) — the original' &&
+    printf '%s' "$_da_out" | grep -qF 'config is restored, left untouched' &&
+    printf '%s' "$_da_out" | grep -qF 'log: deny-all heal aborted: staged_write failed' &&
+    [ "$(cat "$WORK/da/home/.config/opencode/opencode.jsonc")" = 'stale deny-all template shape' ] &&
+    [ -z "$(find "$WORK/da/home/.config/opencode" -name '*_BAK_*' 2>/dev/null)" ]; then
+    pass "deny-all heal: failed staged_write restores the original (#822 U10)"
+else
+    fail "deny-all heal: failed staged_write must restore the original (out=$_da_out)"
+fi
+# A2 happy arm: unchanged contract — heal lands, backup kept.
+_da_reset
+_da_out=$(_da_run "$WORK/da/swstage" ok) || true
+if printf '%s' "$_da_out" | grep -qF 'stale kit deny-all healed for default user' &&
+    [ "$(cat "$WORK/da/home/.config/opencode/opencode.jsonc")" = 'template deny-all current shape' ] &&
+    [ -n "$(find "$WORK/da/home/.config/opencode" -name '*_BAK_*' 2>/dev/null)" ]; then
+    pass "deny-all heal: the success arm still heals and keeps the backup (#822 U10)"
+else
+    fail "deny-all heal: success arm broken (out=$_da_out)"
+fi
+# A3 backup-failure arm: the pre-existing contract stays — warn, untouched.
+_da_reset
+_da_out=$(_da_run "$WORK/da/swstage" failbackup) || true
+if printf '%s' "$_da_out" | grep -qF 'cannot back up the stale deny-all config — left untouched' &&
+    [ "$(cat "$WORK/da/home/.config/opencode/opencode.jsonc")" = 'stale deny-all template shape' ] &&
+    [ -z "$(find "$WORK/da/home/.config/opencode" -name '*_BAK_*' 2>/dev/null)" ]; then
+    pass "deny-all heal: backup failure still refuses without losing the file (#822 U10)"
+else
+    fail "deny-all heal: backup-failure arm broken (out=$_da_out)"
+fi
+# A4 restore-failure arm: the manual-material disclosure names the backup.
+_da_reset
+_da_out=$(_da_run "$WORK/da/nostage" failrestore) || true
+if printf '%s' "$_da_out" | grep -qF 'AUTOMATIC RESTORE INCOMPLETE' &&
+    printf '%s' "$_da_out" | grep -qF 'restore manually' &&
+    [ ! -f "$WORK/da/home/.config/opencode/opencode.jsonc" ] &&
+    [ -n "$(find "$WORK/da/home/.config/opencode" -name '*_BAK_*' 2>/dev/null)" ]; then
+    pass "deny-all heal: failed restore names the recovery material (#822 U10)"
+else
+    fail "deny-all heal: restore-failure arm must name the backup (out=$_da_out)"
+fi
+
 suite_done

@@ -87,7 +87,8 @@ trap 'cleanup; exit 1' INT TERM
 #
 # --channel <ref> pre-scan: 'opk update --channel <ref>' switches the
 # tracking ref for THIS update and every future one — update.sh re-stamps
-# KIT_CHANNEL at the end, so the switch persists. The scan must happen
+# KIT_CHANNEL immediately after the library re-deploy (#822 U5), so the
+# switch persists even when a later phase aborts. The scan must happen
 # before the resolution below and before the fetch; the regular arg loop
 # below consumes and validates the flag again.
 _prev_arg=""
@@ -951,7 +952,28 @@ DEFAULT_HOME="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)
 # Updates are only supported from 0.0.14 onwards (all older migrations were
 # removed). Compare numerically: major*1000000 + minor*1000 + patch.
 floor_check() {
+    # Shape-validate BOTH stamps before any arithmetic (#822 U1): the
+    # %%-* split below strips hyphenated pre-release suffixes on
+    # purpose ("1.0.0-rc1"), but every other non-triple shape fed raw
+    # arithmetic and died per interpreter — dash whole-shell ("Illegal
+    # number"), bash whole-script via set -u ("unbound variable") —
+    # and a DIGIT-LEADING suffix stamp ("0.1.0rc1") aborted only this
+    # comparison's if-statement, so a below-floor version UPDATED
+    # ANYWAY: the one fail-open shape. Malformed input refuses loud
+    # instead (rc 1 fires the caller's refuse arm; the hint names the
+    # stamp, sanitized — hand-edited conf bytes never reach the
+    # transcript raw, the pr-00263 a F9 class).
     _fv="${1%%-*}" _av="${2%%-*}"
+    _fc_bad=""
+    printf '%s\n' "$_fv" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || _fc_bad="$1"
+    printf '%s\n' "$_av" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+$' || _fc_bad="$_fc_bad $2"
+    if [ -n "$_fc_bad" ]; then
+        _fc_show="$(printf '%s' "$_fc_bad" | tr -c 'A-Za-z0-9_ .-' '?')"
+        echo "error: malformed version stamp ('$_fc_show') — floor comparison refused" >&2
+        echo "  a stamp must be major.minor.patch (digits, two dots); fix VERSION" >&2
+        echo "  in $INSTALL_CONF or re-run install.sh" >&2
+        return 1
+    fi
     _f1=${_fv%%.*}
     _rest=${_fv#*.}
     _f2=${_rest%%.*}
@@ -1258,6 +1280,18 @@ fi
 # re-stamp state only a full update touches.
 if [ "$ONLY_BINARY" != true ]; then
     update_redeploy_library
+    # (#822 U5) the conf re-stamp follows the library deploy
+    # IMMEDIATELY: lib and stamp must never disagree for longer than
+    # one phase. The old order re-stamped LAST — an abort anywhere in
+    # the ~15 phases between them left lib=new + stamp=old, the status
+    # banner reported the old version, and the stale KIT_CHANNEL fed
+    # the NEXT update's channel resolution. The ddev probe runs first
+    # (it feeds the re-stamp's DDEV_VERSION — cross-phase state, the
+    # contract update-core.sh documents). Later phases are idempotent
+    # re-deploys; the next update heals them, and the banner/channel
+    # stay honest through any abort.
+    update_finalize_ddev_stamp
+    update_finalize_install_conf
     update_redeploy_wsl_bridge
     update_redeploy_cli_links
     update_redeploy_sudoers
@@ -1289,8 +1323,6 @@ if [ "$ONLY_BINARY" != true ]; then
     update_redeploy_xdg_shim
     update_finalize_opencode_home
     update_finalize_default_config
-    update_finalize_ddev_stamp
-    update_finalize_install_conf
     update_finalize_tui_files
 fi
 

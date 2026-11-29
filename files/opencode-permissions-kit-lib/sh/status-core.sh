@@ -2242,6 +2242,18 @@ status_sudo_verdict() {
 status_section_root_equiv() {
     ui_section "Root-equivalent access (audit)"
 
+    # The audit probes THE AGENT USER — without the user there is
+    # nothing to audit, and every probe below would fail. Pre-#822 U6
+    # that rendered a dead unknown row beside the FALSE green negative;
+    # post-U6 it would count a warning and flip the documented
+    # not-installed exit contract (e2e run.sh 1b: full mode exits 0 —
+    # status is a diagnostic, never "failed" for reporting absence).
+    # Skip uncounted, like the sudo row's root gate below.
+    if ! id "$OPENCODE_USER" >/dev/null 2>&1; then
+        ui_detail "audit skipped — user '$OPENCODE_USER' does not exist (not installed?)"
+        return 0
+    fi
+
     # Groups that are root-equivalent (or credential-equivalent) if the AGENT
     # user is a member. The kit never adds them — this catches later manual
     # grants (usermod -aG docker opencode "to make something work").
@@ -2251,11 +2263,20 @@ status_section_root_equiv() {
     # rc is passed to the socket helper so group-writable sockets fail loud
     # as unknown instead of falling into "present, not agent-reachable".
     sra_groups_rc=0
+    sra_finding=false
+    # (#822 U6) every unknown arm counts here; the closing result row
+    # keys on it — an affirmative green "no root-equivalent access
+    # found" over a degraded audit violated this file's own leak-scan
+    # discipline ("rc != 0 renders as 'unscannable', never as clean").
+    # Initialized beside sra_finding, BEFORE the probes: the first
+    # unknown arm (a dead id -nG below) fires ahead of the section's
+    # red/yellow arms.
+    sra_unknown=0
     sra_groups=$(id -nG "$OPENCODE_USER" 2>/dev/null) || sra_groups_rc=$?
     if [ "$sra_groups_rc" -ne 0 ]; then
+        sra_unknown=$((sra_unknown + 1))
         ui_kv "groups" "unknown — cannot resolve $OPENCODE_USER groups (id -nG failed)"
     fi
-    sra_finding=false
     # shellcheck disable=SC2086  # word splitting intended: group lists
     sra_red=$(status_groups_hits "$sra_groups" \
         "docker containerd lxd libvirt libvirt-qemu snap disk sudo admin wheel" | tr '\n' ' ')
@@ -2304,6 +2325,7 @@ status_section_root_equiv() {
             # over a probe that never ran. #594: rc 2 has two causes now —
             # name the one the caller knows (a dead id -nG probe is not a
             # socket-stat failure; the groups row above already names it).
+            sra_unknown=$((sra_unknown + 1))
             if [ "$sra_groups_rc" -ne 0 ]; then
                 ui_kv "socket" "$sra_s — unknown (cannot resolve agent groups)"
             else
@@ -2328,6 +2350,7 @@ status_section_root_equiv() {
                 # #569 M2: uncounted unknown in the /mnt/c twin's shape
                 # (0.0.48b W3) — a failing stat used to land in the blocked
                 # arm's counted green.
+                sra_unknown=$((sra_unknown + 1))
                 ui_kv "win interop" "unknown — cannot stat cmd.exe"
                 ;;
             blocked)
@@ -2356,9 +2379,11 @@ status_section_root_equiv() {
                 sra_finding=true
                 ;;
             sudoers-trouble)
+                sra_unknown=$((sra_unknown + 1))
                 ui_kv "sudo rules" "unknown — sudo reported a sudoers problem"
                 ;;
             probe-failed)
+                sra_unknown=$((sra_unknown + 1))
                 ui_kv "sudo rules" "unknown — sudo -l answered nothing (rc $sra_sudo_rc)"
                 ;;
             none)
@@ -2368,7 +2393,14 @@ status_section_root_equiv() {
     fi
 
     if [ "$sra_finding" = false ]; then
-        ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"
+        if [ "$sra_unknown" -gt 0 ]; then
+            # (#822 U6) the leak-scan discipline mirrored: a degraded
+            # audit renders its incompleteness as a counted warn row —
+            # never as the affirmative green negative.
+            ui_kv_warn "result" "incomplete — $sra_unknown probe(s) unknown, not a clean negative"
+        else
+            ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"
+        fi
     fi
 }
 

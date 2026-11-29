@@ -1410,12 +1410,32 @@ update_finalize_default_config() {
                 # file itself. A failed backup must NOT lose the user's
                 # file — heal aborts loud instead.
                 if sudo mv "$DEFAULT_OC_CONF" "${DEFAULT_OC_CONF}_BAK_$_da_stamp"; then
-                    staged_write 664 "$DEFAULT_USER:$NEW_OPENCODE_GROUP" \
+                    # (#822 U10) backup and write are a PAIR: after a
+                    # successful backup mv the file exists only as _BAK_
+                    # until staged_write lands — a bare staged_write
+                    # failure aborted the update with the default user's
+                    # config ABSENT and unnamed. The backup-failure arm's
+                    # own contract ("a failed backup must NOT lose the
+                    # user's file") mirrored onto the write arm: restore
+                    # the original, warn loud (lib_deploy's failed-
+                    # restore shape when even that does not complete).
+                    if staged_write 664 "$DEFAULT_USER:$NEW_OPENCODE_GROUP" \
                         "$FILES_ROOT/opencode-permissions-kit-lib/templates/opencode-deny-all.jsonc" \
-                        "$DEFAULT_OC_CONF"
-                    ui_success "stale kit deny-all healed for default user"
-                    ui_detail "backup: ${DEFAULT_OC_CONF}_BAK_$_da_stamp"
-                    log "deny-all config healed for default user: $DEFAULT_OC_CONF"
+                        "$DEFAULT_OC_CONF"; then
+                        ui_success "stale kit deny-all healed for default user"
+                        ui_detail "backup: ${DEFAULT_OC_CONF}_BAK_$_da_stamp"
+                        log "deny-all config healed for default user: $DEFAULT_OC_CONF"
+                    elif sudo mv "${DEFAULT_OC_CONF}_BAK_$_da_stamp" "$DEFAULT_OC_CONF"; then
+                        ui_warn "stale deny-all heal failed (staged_write) — the original""\
+ config is restored, left untouched"
+                        log "deny-all heal aborted: staged_write failed for $DEFAULT_OC_CONF (original restored)"
+                    else
+                        ui_warn "stale deny-all heal failed (staged_write) AND the automatic restore did not complete —"
+                        ui_warn "  the original config is recoverable at ${DEFAULT_OC_CONF}_BAK_$_da_stamp""\
+ (restore manually)"
+                        log "deny-all heal: staged_write failed and AUTOMATIC RESTORE INCOMPLETE,""\
+ manual material: ${DEFAULT_OC_CONF}_BAK_$_da_stamp"
+                    fi
                 else
                     ui_warn "cannot back up the stale deny-all config — left untouched"
                     log "deny-all heal aborted: backup failed for $DEFAULT_OC_CONF"

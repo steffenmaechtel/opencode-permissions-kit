@@ -49,9 +49,14 @@ prompt_yn() {
     # default as capital letter, Enter accepts it; unknown input
     # falls back to the default (issue #187 A — same semantics as
     # ui.sh's ui_confirm since the 0.0.44a V17 fix; this standalone
-    # sibling was missed by that sweep). The un-prefixed reads trim
-    # edge whitespace — the shared answer pipeline since #189 a W2
-    # (a padded " y" is an explicit y in every implementation).
+    # sibling was missed by that sweep). EOF is the exception since
+    # #822 U8: a read that FAILS (Ctrl-D, exhausted stdin) resolves
+    # to "n" — never to a y default; at the y-default destructive
+    # sites the old default-resolution consented a storage-wide
+    # revert from a key that was never pressed. The un-prefixed
+    # reads trim edge whitespace — the shared answer pipeline since
+    # #189 a W2 (a padded " y" is an explicit y in every
+    # implementation).
     local msg="$1" default="$2"
     local hint="[y/N]"
     [ "$default" = "y" ] && hint="[Y/n]"
@@ -66,7 +71,24 @@ prompt_yn() {
     fi
     printf '  %s %s ' "$msg" "$hint" >&2
     trace "prompt '$msg': waiting for input"
-    read -r answer </dev/tty 2>/dev/null || read -r answer
+    answer=""
+    if ! read -r answer </dev/tty 2>/dev/null; then
+        if ! read -r answer; then
+            # EOF (Ctrl-D, exhausted stdin) is never a consent (#822 U8):
+            # the old empty-answer resolution took the DEFAULT — at the
+            # y-default destructive sites (the pointer revert, the
+            # audit-log deletion) a key that was never pressed answered
+            # yes (V1 probed: one ^D at the revert prompt answered y).
+            # Enter (an empty line that read SUCCEEDS on) still takes
+            # the default (agent/conventions.md); only the read FAILURE
+            # resolves to n — the update deploy gate's #818 a U2 shape
+            # ("an answer that never arrived is not consent").
+            echo "" >&2
+            trace "prompt '$msg': EOF — declined"
+            echo "n"
+            return
+        fi
+    fi
     trace "prompt '$msg': got '$answer'"
     # \r stripped since #818 e U1: read's IFS trim misses carriage
     # returns — a CRLF decline `n\r` was unknown input and resolved to

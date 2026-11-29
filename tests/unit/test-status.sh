@@ -543,6 +543,7 @@ cat >"$_m3bin/id" <<'STUBEOF'
 #!/bin/sh
 [ "$1" = "-u" ] && { echo 0; exit 0; }
 [ "$1" = "-nG" ] && { echo ""; exit 0; }
+[ $# -eq 1 ] && { echo "uid=1000(opencode) gid=1000(opencode)"; exit 0; }
 exec /usr/bin/id "$@"
 STUBEOF
 cat >"$_m3bin/sudo" <<'STUBEOF'
@@ -613,6 +614,130 @@ if printf '%s' "$_m3out_rules" | grep -qF 'may run sudo' &&
     pass "sudo row: visible rules stay red and flip the result row (#569 M3)"
 else
     fail "sudo row: rules probe (out=$(printf '%s' "$_m3out_rules" | head -3))"
+fi
+
+# --- 1c3b. #822 U6: unknown-only degradation suppresses the green result row ------
+# Every unknown arm above renders its row, but the CLOSING result row keyed
+# only on sra_finding — an audit where id -nG (and any other probe) died
+# still printed the affirmative green "no root-equivalent access found",
+# violating the leak scan's own "rc != 0 renders as 'unscannable', never
+# as clean" discipline. The counter now keys the closing row: unknown-only
+# renders the counted "incomplete" warn, and a healthy audit keeps the
+# green negative. The id stub kills -nG while keeping -u (=root) so the
+# sudo row runs; the stat stub fails cmd.exe paths so the win-interop arm
+# is deterministic-unknown on WSL hosts too (on this host /mnt/c is
+# absent and the arm skips — the pin holds either way); ROOT_EQUIV_SOCKS
+# points at an absent socket (the T1 controlled-override rule).
+_u6bin="$WORK/u6stub"
+mkdir -p "$_u6bin"
+cat >"$_u6bin/id" <<'STUBEOF'
+#!/bin/sh
+[ "$1" = "-u" ] && { echo 0; exit 0; }
+[ "$1" = "-nG" ] && { echo "id: cannot resolve opencode" >&2; exit 1; }
+[ $# -eq 1 ] && { echo "uid=1000(opencode) gid=1000(opencode)"; exit 0; }
+exec /usr/bin/id "$@"
+STUBEOF
+cat >"$_u6bin/sudo" <<'STUBEOF'
+#!/bin/sh
+[ "$2" = "-l" ] && {
+    printf 'User opencode is not allowed to run sudo on x.\n'
+    exit 0
+}
+exec /usr/bin/sudo "$@"
+STUBEOF
+cat >"$_u6bin/stat" <<'STUBEOF'
+#!/bin/sh
+case "$*" in *cmd.exe*) echo "stat: cannot stat" >&2; exit 1 ;; esac
+exec /usr/bin/stat "$@"
+STUBEOF
+chmod +x "$_u6bin/id" "$_u6bin/sudo" "$_u6bin/stat"
+u6_run() { # <id-stub-mode: dead|live> -> merged section output
+    if [ "$1" = dead ]; then
+        _u6_idbin="$_u6bin"
+    else
+        # live leg: the m3 healthy stub (empty group list, rc 0). The
+        # m3 sudo stub answers healthy only with OPK_SUDO_STUB=clean —
+        # unset it renders a SILENT probe (probe-failed = unknown),
+        # which would leak into this leg's healthy assertion.
+        _u6_idbin="$_m3bin"
+    fi
+    (
+        PATH="$_u6_idbin:$_u6bin:$PATH" ROOT_EQUIV_SOCKS="$WORK/absent-u6.sock"
+        if [ "$1" = live ]; then
+            OPK_SUDO_STUB=clean
+            export OPK_SUDO_STUB
+        fi
+        export PATH ROOT_EQUIV_SOCKS
+        set +e
+        . "$2"
+        . "$3"
+        OPENCODE_USER=opencode
+        status_section_root_equiv
+    ) 2>&1 || true
+}
+_u6out_dead=$(u6_run dead "$UI_LIB" "$STATUS_CORE")
+if printf '%s' "$_u6out_dead" | grep -qF 'unknown — cannot resolve opencode groups (id -nG failed)' &&
+    ! printf '%s' "$_u6out_dead" | grep -qF 'no root-equivalent access found' &&
+    printf '%s' "$_u6out_dead" | grep -qF 'incomplete — ' &&
+    printf '%s' "$_u6out_dead" | grep -qF 'probe(s) unknown, not a clean negative'; then
+    pass "result row: unknown-only audit renders incomplete, never the green negative (#822 U6)"
+else
+    fail "result row: unknown-only audit must not print the green negative (#822 U6, out=$(printf '%s' "$_u6out_dead" | tail -4))"
+fi
+_u6out_live=$(u6_run live "$UI_LIB" "$STATUS_CORE")
+if ! printf '%s' "$_u6out_live" | grep -qF 'incomplete — ' &&
+    ! printf '%s' "$_u6out_live" | grep -qF 'unknown — cannot resolve'; then
+    pass "result row: healthy audit never prints the incomplete warn (#822 U6)"
+else
+    fail "result row: healthy audit must not render incomplete (out=$(printf '%s' "$_u6out_live" | tail -4))"
+fi
+# source wiring: all five unknown arms count, and the closing row gates
+# on the counter (comment-stripped presence legs + the occurrence count)
+if live_src "$STATUS_CORE" | grep -qF 'sra_unknown=$((sra_unknown + 1))' &&
+    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 5 ] &&
+    live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "result" "incomplete — $sra_unknown probe(s) unknown, not a clean negative"' &&
+    live_src "$STATUS_CORE" | grep -qF 'ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"'; then
+    pass "result row wiring: 5 unknown arms count, closing row gates on the counter (#822 U6)"
+else
+    fail "result row wiring: unknown arms/counter gate drifted (#822 U6)"
+fi
+# not-installed state: without the agent user there is nothing to audit —
+# the section skips uncounted (the sudo row's root-gate shape). Without
+# the gate the missing user made every probe fail, which pre-U6 rendered
+# a dead unknown row beside the FALSE green negative and post-U6 would
+# count a warning and flip the documented not-installed exit contract
+# (e2e run.sh 1b: full mode exits 0). The stub answers the bare user
+# probe with a miss while keeping -u/-nG healthy-shaped.
+_u6bin2="$WORK/u6stub-missing"
+mkdir -p "$_u6bin2"
+cat >"$_u6bin2/id" <<'STUBEOF'
+#!/bin/sh
+[ "$1" = "-u" ] && { echo 0; exit 0; }
+case "$1" in
+    -*) exec /usr/bin/id "$@" ;;
+esac
+echo "id: 'opencode': no such user" >&2
+exit 1
+STUBEOF
+chmod +x "$_u6bin2/id"
+_u6out_missing=$(
+    (
+        PATH="$_u6bin2:$_u6bin:$PATH" ROOT_EQUIV_SOCKS="$WORK/absent-u6.sock"
+        export PATH ROOT_EQUIV_SOCKS
+        set +e
+        . "$UI_LIB"
+        . "$STATUS_CORE"
+        OPENCODE_USER=opencode
+        status_section_root_equiv
+    ) 2>&1 || true
+)
+if printf '%s' "$_u6out_missing" | grep -qF 'audit skipped — user' &&
+    ! printf '%s' "$_u6out_missing" | grep -qF 'no root-equivalent access found' &&
+    ! printf '%s' "$_u6out_missing" | grep -qF 'incomplete — ' &&
+    ! printf '%s' "$_u6out_missing" | grep -qF 'unknown — cannot resolve'; then
+    pass "result row: a missing agent user skips the audit uncounted (#822 U6)"
+else
+    fail "result row: missing-user state must skip uncounted (#822 U6, out=$_u6out_missing)"
 fi
 
 # wiring: the section routes the win-interop and socket probes through the
