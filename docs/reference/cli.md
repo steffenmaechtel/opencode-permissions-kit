@@ -98,10 +98,14 @@ root keeps its plain basename — and nailed with `chattr +i`
 — closing the mv-`.git` wholesale arm of #702 for every actor. The
 migration is per-project atomic (verify + rollback), existing
 worktrees follow via `git worktree repair` (and are repaired the same
-way on revert — a worktree registration is never moved itself), and
+way on revert — a worktree registration is never moved itself),
+submodule gitfiles follow the moved `.git/modules` (rewritten to the
+stored gitdir, their `core.worktree` anchor absolutized — issue
+#853; the same walk-back happens on revert), and
 the relocated #651 heal normalizes each stored gitdir. `status` needs
 no root, shows classic / nailed / unnailed / foreign-pointer /
-worktree-reg rows plus INFO rows for storage entries no pointer targets
+worktree-reg / submodule-reg rows plus INFO rows for storage entries
+no pointer targets
 any more (with the manual-removal hint), and exits non-zero when a row
 is actionable (classic or unnailed) — each actionable row naming its
 command (`adopt <path>`, `nail <path>`, or `on` while no storage is

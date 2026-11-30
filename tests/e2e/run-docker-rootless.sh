@@ -324,6 +324,15 @@ check "RL2c: migrated gitdir carries the birth net (default ACLs, #840)" \
     E 'sudo getfacl -d -p /var/www/gitdirs/rl-gh.git 2>/dev/null | grep -q "^group:opencode:rwx"'
 check "RL2c: migrated hooks dir stays un-armed (pin ordering, #840)" \
     E '! sudo getfacl -d -p /var/www/gitdirs/rl-gh.git/hooks 2>/dev/null | grep -q "^group:opencode:"'
+# #853 twin (run.sh 12q): a checked-out submodule's .git FILE follows
+# the moved gitdir — the module gitfile is re-pointed, git stays green
+# (pre-fix the verify died on the dangling gitfile and rolled back).
+E 'mkdir -p /tmp/rl-sub-src && git -C /tmp/rl-sub-src init -q && printf s >/tmp/rl-sub-src/f.txt && git -C /tmp/rl-sub-src add f.txt && git -C /tmp/rl-sub-src -c user.email=t@e.st -c user.name=t commit -qm c1'
+E 'mkdir -p /var/www/vhosts/rl-submod && git -C /var/www/vhosts/rl-submod init -q && git -C /var/www/vhosts/rl-submod -c protocol.file.allow=always -c user.email=t@e.st -c user.name=t submodule add -q /tmp/rl-sub-src vendor/pkg && git -C /var/www/vhosts/rl-submod -c user.email=t@e.st -c user.name=t commit -qm submod'
+E 'sudo opk git-protection adopt /var/www/vhosts/rl-submod >/tmp/rl-submod.log 2>&1' &&
+    echo "  ${GREEN}OK${NC}  adopt (submodule project) completed"
+check "RL2c: #853 — a submodule project migrates, the module gitfile follows" \
+    E 'grep -qF "gitdir: /var/www/gitdirs/rl-submod.git/modules/vendor/pkg" /var/www/vhosts/rl-submod/vendor/pkg/.git && git -C /var/www/vhosts/rl-submod status --porcelain >/dev/null && git -C /var/www/vhosts/rl-submod submodule status >/dev/null'
 check "RL2c: status rows are nail-state honest (branched)" \
     E 'if lsattr /var/www/vhosts/rl-gh/.git 2>/dev/null | awk "{print \$1}" | grep -q i; then opk git-protection status >/tmp/gp-status.log 2>&1; test $? -eq 0 && grep -qF "pointer + nailed" /tmp/gp-status.log; else opk git-protection status >/tmp/gp-status.log 2>&1; test $? -eq 1 && grep -qF "pointer, NOT nailed" /tmp/gp-status.log; fi'
 check "RL2c: opk status carries the Git protection section — ON, no classic row left (#764)" \
