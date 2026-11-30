@@ -439,6 +439,43 @@ for _want in GROUPS-CLEAN-OK GROUPS-HIT-OK SOCK-WORLDW-OK SOCK-GROUPW-OK SOCK-GR
 done
 [ "$_audit_ok" -eq 7 ] && pass "root-equivalent audit helpers (groups + socket math)"
 
+# --- F2 pins: the status git-heal row reads multi-value-aware ---------------
+# The #835 W1 sweep completion: the display rows must rank a carrier like
+# the mutation legs do — _st_hookspath_read's rc table (rc 2 multi) is the
+# mechanism; deleting the helper or reverting the call to a plain get
+# reds these pins and the wiring pin (#857 a F2).
+(
+    . "$STATUS_CORE"
+    # set -e suite: every failing-probe rc is captured with the house
+    # `|| _v=$?` shape — a bare `fn; echo $?` substitution aborts the
+    # block on the function's nonzero rc.
+    _f2gc="$WORK/f2-gc"
+    printf '[core]\n\thooksPath = /kit/hooks\n\thooksPath = /other\n' >"$_f2gc"
+    _v=0
+    _st_hookspath_read "$_f2gc" >/dev/null 2>&1 || _v=$?
+    [ "$_v" = "2" ] && echo F2-MULTI-RC2-OK
+    printf '[core]\n\thooksPath = /only\n' >"$_f2gc"
+    [ "$(_st_hookspath_read "$_f2gc")" = "/only" ] && echo F2-SINGLE-OK
+    printf '[core]\n\thooksPath =\n' >"$_f2gc"
+    [ -z "$(_st_hookspath_read "$_f2gc")" ] && echo F2-EMPTY-OK
+    _v=0
+    _st_hookspath_read "$WORK/f2-absent" >/dev/null 2>&1 || _v=$?
+    [ "$_v" = "1" ] && echo F2-ABSENT-RC1-OK
+) >"$WORK/f2.out" 2>&1 || true
+_f2_ok=0
+for _want in F2-MULTI-RC2-OK F2-SINGLE-OK F2-EMPTY-OK F2-ABSENT-RC1-OK; do
+    grep -q "$_want" "$WORK/f2.out" && _f2_ok=$((_f2_ok + 1))
+done
+[ "$_f2_ok" -eq 4 ] && pass "git-heal row read helper: 4/4 rc table (#857 a F2)"
+[ "$_f2_ok" -eq 4 ] ||
+    fail "git-heal row read helper rc table (ok=$_f2_ok/4, $(cat "$WORK/f2.out")) (#857 a F2)"
+if live_src "$STATUS_CORE" | grep -qF '_st_gh_cur=$(_st_hookspath_read "$_st_gh_gc")' &&
+    live_src "$STATUS_CORE" | grep -qF 'or core.hooksPath is defined more than once'; then
+    pass "git-heal row wiring: multi-value read + dual-cause unknown row (#857 a F2, #857 a F7)"
+else
+    fail "git-heal row wiring drifted (#857 a F2)"
+fi
+
 # --- 1c. audit section body executes without crashing (review 0.0.22) -----------
 # The helper units above cover the math; this runs the WHOLE section body
 # (extraction like the backend case) against a fake agent user + a real
@@ -637,8 +674,10 @@ fi
 # violating the leak scan's own "rc != 0 renders as 'unscannable', never
 # as clean" discipline. The counter keys the closing row: unknown-only
 # renders the counted "incomplete" warn, and a healthy audit keeps the
-# green negative. Counted are the FOUR TRANSIENT probe failures (dead
-# id -nG, unstatable socket, sudoers-trouble, silent sudo probe); the
+# green negative. Counted are the FIVE TRANSIENT probe failures (dead
+# id -nG, unstatable socket, sudoers-trouble, silent sudo probe, and
+# the #841 socket hidden under a non-traversable parent — its skip arm
+# counts since it is the same degraded-audit shape); the
 # win-interop stat unknown stays UNCOUNTED — host geometry, the 0.0.48b
 # W3 policy (#838 a C2) — which also makes the healthy leg ambient-robust
 # on WSL hosts (#838 a C5). The id stub kills -nG while keeping -u (=root)
@@ -710,14 +749,14 @@ if ! printf '%s' "$_u6out_live" | grep -qF 'incomplete — ' &&
 else
     fail "result row: healthy audit must not render incomplete (out=$(printf '%s' "$_u6out_live" | tail -4))"
 fi
-# source wiring: the four transient unknown arms count (the win-interop
+# source wiring: the five transient unknown arms count (the win-interop
 # geometry-unknown is deliberately uncounted, #838 a C2), and the closing
 # row gates on the counter (comment-stripped presence legs + the count)
 if live_src "$STATUS_CORE" | grep -qF 'sra_unknown=$((sra_unknown + 1))' &&
-    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 4 ] &&
+    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 5 ] &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "result" "incomplete — $sra_unknown probe(s) unknown, not a clean negative"' &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"'; then
-    pass "result row wiring: 4 transient arms count, closing row gates on the counter (#822 U6, #838 a C2)"
+    pass "result row wiring: 5 transient arms count, closing row gates on the counter (#822 U6, #838 a C2, #841)"
 else
     fail "result row wiring: unknown arms/counter gate drifted (#822 U6)"
 fi
@@ -734,6 +773,70 @@ if live_src "$STATUS_CORE" | grep -qF 'status_win_interop_verdict /mnt/c/Windows
     pass "section wiring: stat-failed win-interop and socket rows render unknown (#569)"
 else
     fail "section wiring: unknown rows for stat-failed probes (#569)"
+fi
+
+# --- 1c3c. #841: a socket under a non-traversable parent renders unknown ----
+# The old `[ -S ] || continue` skip conflated "not a socket" (ENOENT, the
+# normal host shape — silent skip) with a probe FAILURE (EACCES under a
+# restricted parent): the socket rendered NO row at all and the section
+# could close the affirmative green over a degraded audit. The failed test
+# now re-probes with the diagnostic captured: Permission denied renders the
+# counted unknown row (the rc-2 arm's wording), ENOENT stays a silent skip.
+# Real socket, real ls, real permissions — no stubs can fake the kernel's
+# EACCES. The jail dir returns to 0755 before the arm ends: the harness
+# EXIT trap's rm cannot cross a 000 dir.
+_audit_jail="$WORK/e841-jail"
+mkdir -p "$_audit_jail"
+python3 - "$_audit_jail/hidden.sock" <<'PYEOF'
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.listen(1)
+PYEOF
+chmod 666 "$_audit_jail/hidden.sock"
+chmod 000 "$_audit_jail"
+_e841_out=$(
+    (
+        PATH="$_m3bin:$PATH" # the healthy id stub (-nG rc 0), healthy sudo
+        OPK_SUDO_STUB=clean
+        export PATH OPK_SUDO_STUB
+        set +e
+        . "$UI_LIB"
+        . "$STATUS_CORE"
+        OPENCODE_USER=opencode
+        ROOT_EQUIV_SOCKS="$_audit_jail/hidden.sock"
+        status_section_root_equiv
+    ) 2>&1 || true
+)
+chmod 755 "$_audit_jail" # restore BEFORE the harness trap (rm vs 000 dir)
+if printf '%s' "$_e841_out" | grep -qF 'unknown (cannot stat the socket)' &&
+    printf '%s' "$_e841_out" | grep -qF 'incomplete — ' &&
+    ! printf '%s' "$_e841_out" | grep -qF 'no root-equivalent access found'; then
+    pass "socket row: EACCES parent renders the counted unknown, never the green negative (#841)"
+else
+    fail "socket row: EACCES-parent socket skipped or audit stayed green (#841, out=$(printf '%s' "$_e841_out" | tail -4))"
+fi
+# the ENOENT negative: an absent path under a TRAVERSABLE parent stays a
+# silent skip — no unknown row, and the healthy audit keeps the green
+_e841_absent=$(
+    (
+        PATH="$_m3bin:$PATH"
+        OPK_SUDO_STUB=clean
+        export PATH OPK_SUDO_STUB
+        set +e
+        . "$UI_LIB"
+        . "$STATUS_CORE"
+        OPENCODE_USER=opencode
+        ROOT_EQUIV_SOCKS="$WORK/e841-truly-absent.sock"
+        status_section_root_equiv
+    ) 2>&1 || true
+)
+if ! printf '%s' "$_e841_absent" | grep -qF 'unknown (cannot stat the socket)' &&
+    ! printf '%s' "$_e841_absent" | grep -qF 'incomplete — ' &&
+    printf '%s' "$_e841_absent" | grep -qF 'no root-equivalent access found'; then
+    pass "socket row: ENOENT stays a silent skip, audit stays green (#841)"
+else
+    fail "socket row: ENOENT over-reports unknown or lost the green negative (#841, out=$(printf '%s' "$_e841_absent" | tail -4))"
 fi
 
 # --- 1c4. #594: group-probe failures are unknown, never counted verdicts --------

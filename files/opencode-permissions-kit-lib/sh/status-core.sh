@@ -432,14 +432,23 @@ status_section_git_heal() {
     if [ -n "$_st_gh_home" ] && { [ -r "$_st_gh_gc" ] || [ -r "$_st_gh_xgc" ]; }; then
         _st_gh_cur=""
         _st_gh_cur_rc=0
-        _st_gh_cur=$(git config -f "$_st_gh_gc" core.hooksPath 2>/dev/null) ||
-            _st_gh_cur_rc=$?
+        # #857 a F2 (the #835 W1 sweep completion): the read goes through
+        # --get-all with multi-value attribution — the plain get answers
+        # with only the LAST line (probed git 2.56.1), so a carrier with
+        # duplicate hooksPath lines was ranked on a value it does not
+        # unambiguously define (a false green ON over [foreign, kit-dup]).
+        _st_gh_cur=$(_st_hookspath_read "$_st_gh_gc") || _st_gh_cur_rc=$?
         # rc 0 + empty = explicitly empty key (the hooks-disable
-        # idiom): per-key masking, no XDG fall-through (#818 b G2)
-        if [ "$_st_gh_cur_rc" -ne 0 ] && [ -r "$_st_gh_xgc" ]; then
-            _st_gh_cur=$(git config -f "$_st_gh_xgc" core.hooksPath 2>/dev/null || true)
+        # idiom): per-key masking, no XDG fall-through (#818 b G2).
+        # rc 2 (multi-valued) short-circuits both directions like the
+        # git-heal-core reader: an ambiguous primary must not fall
+        # through to a clean XDG value.
+        if [ "$_st_gh_cur_rc" -ne 0 ] && [ "$_st_gh_cur_rc" -ne 2 ] && [ -r "$_st_gh_xgc" ]; then
+            _st_gh_cur=$(_st_hookspath_read "$_st_gh_xgc") || _st_gh_cur_rc=$?
         fi
-        if [ -z "$_st_gh_cur" ]; then
+        if [ "$_st_gh_cur_rc" -eq 2 ]; then
+            _st_gh_state=unknown
+        elif [ -z "$_st_gh_cur" ]; then
             _st_gh_state=off
         elif [ "$_st_gh_cur" = "$LIBDIR/git-heal/hooks" ]; then
             _st_gh_state=on
@@ -461,7 +470,12 @@ status_section_git_heal() {
             ui_detail "remove the value yourself, then re-run it (git heal on guard)"
             ;;
         unknown)
-            ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig"
+            # #857 a F7: the state word cannot carry the cause (unreadable
+            # gitconfig AND multi-valued carrier both degrade to unknown) —
+            # the row names both causes and renders the inspection form.
+            ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
+            ui_detail "or core.hooksPath is defined more than once:"
+            ui_detail "inspect with: git config -f <file> --get-all core.hooksPath"
             ;;
     esac
     # Per-gitdir lockout rows: dev-owned operands under a sticky .git
@@ -2236,6 +2250,25 @@ status_section_wsl2() {
 # group membership. All checks are report-only stat math — no privileged
 # probe, no prompt, no fix (removing access is the admin's decision).
 
+# _st_hookspath_read <carrier>: ONE carrier file's own core.hooksPath
+# value with multi-value attribution (the #835 W1 read shape, the
+# git-heal-core _ghc_hookspath_read mirror): echoes the value; rc 0 = a
+# single value or the explicit hooks-disable empty, rc 1 = key absent or
+# file missing, rc 2 = the key is defined MORE THAN ONCE — the plain get
+# answers with only the LAST line (probed git 2.56.1), so ranking the
+# carrier on a plain-get read ranks it on a value the file does not
+# unambiguously define (the false-ON shape, #857 a F2). The status/
+# doctor display rows and the mutation legs (on/off) must agree on the
+# ambiguous carrier: unknown here, refuse there.
+_st_hookspath_read() {
+    _sthr_v=$(git config -f "$1" --get-all core.hooksPath 2>/dev/null) || return 1
+    if [ "$(printf '%s\n' "$_sthr_v" | wc -l)" -gt 1 ]; then
+        return 2
+    fi
+    printf '%s' "$_sthr_v"
+    return 0
+}
+
 # status_groups_hits <groups-list> <danger-list>: prints every group from
 # <danger-list> that appears in <groups-list> (word match).
 # shellcheck disable=SC2086  # word splitting intended: both are group lists
@@ -2342,8 +2375,11 @@ status_section_root_equiv() {
     sra_groups_rc=0
     sra_finding=false
     # (#822 U6) every TRANSIENT probe-failure arm counts here (a dead
-    # id -nG, an unstatable socket, a broken sudoers, a silent sudo
-    # probe); the closing result row keys on it — an affirmative green
+    # id -nG, an unstatable socket — the [ -S ] skip's EACCES shape
+    # (stat failure under a non-traversable parent) included, the
+    # #841 arm below —, a broken
+    # sudoers, a silent sudo probe); the closing result row keys on it
+    # — an affirmative green
     # "no root-equivalent access found" over a degraded audit violated
     # this file's own leak-scan discipline ("rc != 0 renders as
     # 'unscannable', never as clean"). The win-interop unknown stays
@@ -2390,7 +2426,31 @@ status_section_root_equiv() {
     fi
     sra_seen=""
     for sra_s in $sra_sock_list; do
-        [ -S "$sra_s" ] || continue
+        if [ ! -S "$sra_s" ]; then
+            # (#841) a plain [ -S ] skip conflates "not a socket" (ENOENT —
+            # the normal host shape, every listed default absent) with a
+            # probe FAILURE: under a non-traversable parent (restricted
+            # /var/lib/lxd, a 0710 runtime dir) the stat itself fails with
+            # EACCES and the socket rendered NO row at all — the section
+            # could close green over a degraded audit, the #569 M2 class
+            # the rc-2 arm below already covers for statable sockets.
+            # POSIX [ -S ] cannot split ENOENT from EACCES, so the failed
+            # test re-probes with the diagnostic captured (LC_ALL=C, the
+            # status_sudo_verdict discipline): Permission denied renders
+            # the counted unknown row (the same wording the rc-2 arm
+            # uses), every other rc (ENOENT, ENOTDIR) stays a silent skip.
+            sra_probe_out=$(LC_ALL=C ls -Ld "$sra_s" 2>&1)
+            sra_probe_rc=$?
+            if [ "$sra_probe_rc" -ne 0 ]; then
+                case "$sra_probe_out" in
+                    *"Permission denied"*)
+                        sra_unknown=$((sra_unknown + 1))
+                        ui_kv "socket" "$sra_s — unknown (cannot stat the socket)"
+                        ;;
+                esac
+            fi
+            continue
+        fi
         # dedup (symlinked paths resolve to the same socket)
         sra_r=$(readlink -f "$sra_s" 2>/dev/null || echo "$sra_s")
         case " $sra_seen " in *" $sra_r "*) continue ;; esac
@@ -2432,7 +2492,9 @@ status_section_root_equiv() {
                 # NOT counted (#838 a C2): this unknown is host GEOMETRY
                 # (restricted drvfs — a documented live shape, the helper's
                 # header), the permanent kind status.sh's policy note keeps
-                # uncounted; the four transient probe failures count.
+                # uncounted; the five transient probe failures count
+                # (#857 a F9: this enumeration was missed when the #841
+                # arm became the fifth).
                 ui_kv "win interop" "unknown — cannot stat cmd.exe"
                 ;;
             blocked)

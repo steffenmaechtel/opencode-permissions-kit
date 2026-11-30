@@ -22,6 +22,24 @@
 # comments (the 0/1/2/64 rc contract documented in the entry's
 # header), the fix section falls through to the summary.
 
+# _dgh_hookspath_read <carrier>: ONE carrier file's own core.hooksPath
+# value with multi-value attribution (the #835 W1 read shape, the
+# git-heal-core _ghc_hookspath_read / status-core _st_hookspath_read
+# twin): echoes the value; rc 0 = a single value or the explicit
+# hooks-disable empty, rc 1 = key absent or file missing, rc 2 = the key
+# is defined MORE THAN ONCE — the plain get answers with only the LAST
+# line (probed git 2.56.1), so ranking the carrier on a plain-get read
+# ranks it on a value the file does not unambiguously define (the
+# false-ON shape, #857 a F2).
+_dgh_hookspath_read() {
+    _dghr_v=$(git config -f "$1" --get-all core.hooksPath 2>/dev/null) || return 1
+    if [ "$(printf '%s\n' "$_dghr_v" | wc -l)" -gt 1 ]; then
+        return 2
+    fi
+    printf '%s' "$_dghr_v"
+    return 0
+}
+
 # doctor_cntrl_bad <string> -> rc 0 when the string carries control
 # CHARACTERS: C0, DEL, or the C1 range 0x80-0x9F -- the same set the
 # python validator gates (#370 a C1; round a A1 closed the shell-side
@@ -669,14 +687,22 @@ doctor_git_heal() {
         if [ -n "$_dgh_home" ] && { [ -r "$_dgh_gc" ] || [ -r "$_dgh_xgc" ]; }; then
             _dgh_cur=""
             _dgh_cur_rc=0
-            _dgh_cur=$(git config -f "$_dgh_gc" core.hooksPath 2>/dev/null) ||
-                _dgh_cur_rc=$?
+            # #857 a F2 (the #835 W1 sweep completion, the status-core
+            # twin): --get-all with multi-value attribution — the plain
+            # get answers with only the LAST line (probed git 2.56.1),
+            # so a carrier with duplicate hooksPath lines was ranked on
+            # a value it does not unambiguously define.
+            _dgh_cur=$(_dgh_hookspath_read "$_dgh_gc") || _dgh_cur_rc=$?
             # rc 0 + empty = explicitly empty key (the hooks-disable
-            # idiom): per-key masking, no XDG fall-through (#818 b G2)
-            if [ "$_dgh_cur_rc" -ne 0 ] && [ -r "$_dgh_xgc" ]; then
-                _dgh_cur=$(git config -f "$_dgh_xgc" core.hooksPath 2>/dev/null || true)
+            # idiom): per-key masking, no XDG fall-through (#818 b G2).
+            # rc 2 (multi-valued) short-circuits both directions like
+            # the git-heal-core reader.
+            if [ "$_dgh_cur_rc" -ne 0 ] && [ "$_dgh_cur_rc" -ne 2 ] && [ -r "$_dgh_xgc" ]; then
+                _dgh_cur=$(_dgh_hookspath_read "$_dgh_xgc") || _dgh_cur_rc=$?
             fi
-            if [ -z "$_dgh_cur" ]; then
+            if [ "$_dgh_cur_rc" -eq 2 ]; then
+                _dgh_state=unknown
+            elif [ -z "$_dgh_cur" ]; then
                 _dgh_state=off
             elif [ "$_dgh_cur" = "$_dgh_lib/git-heal/hooks" ]; then
                 _dgh_state=on
@@ -699,7 +725,13 @@ doctor_git_heal() {
             ui_detail "the heal hooks are not in effect; 'sudo opk git-heal on' refuses foreign values —"
             ui_detail "remove the value yourself, then re-run it (git heal on guard)"
             ;;
-        unknown) ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig" ;;
+        unknown)
+            # #857 a F7: both degrade causes named (unreadable gitconfig
+            # and the multi-valued carrier), with the inspection form.
+            ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
+            ui_detail "or core.hooksPath is defined more than once:"
+            ui_detail "inspect with: git config -f <file> --get-all core.hooksPath"
+            ;;
     esac
     # Lockout classification for THIS project's main checkout. The row
     # set mirrors heal-index-head's operand list (#678 widening;

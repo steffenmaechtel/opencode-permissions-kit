@@ -33,6 +33,7 @@ set -e
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LIB="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/update-core.sh"
 UPDATE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/update.sh"
+INSTALL_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/install-core.sh"
 
 # Shared harness (issue #394): pass/fail, counters + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
@@ -296,6 +297,71 @@ if [ "$(LC_ALL=C sort "$_ic_file")" = "$(printf '%s\n' \
     pass "install.conf re-stamp: keep + four owned keys (set-equal)"
 else
     fail "install.conf re-stamp content broken ($(cat "$_ic_file"))"
+fi
+
+# --- 8b. #842: the major stamp is sanitized at the extraction point -------------
+# install.conf is hand-editable root-owned bytes; when the binary probe is
+# unparseable exactly then, the stamp feeds the transcript rows (the
+# resolve-detail / warn / log arms) — and interior tabs, CR and ESC bytes
+# used to ride in raw (transcript forging). The extraction runs through
+# the house tr idiom at all THREE sites. Behaviorally pinned here: the
+# REAL current_opencode_major (post-source opencode_version_line stub
+# answering unparseable junk, the #439 b B2 rule — sourcing re-defines
+# pre-source stubs; CONFDIR points at the scratch conf, the entry owns
+# the real one). The sync_tui_registration twin (its behavioral drive
+# needs the tui file staging) and the install-core site (the install
+# flow) carry live-source presence pins instead — test-update-core.sh
+# and test-install-core.sh pin the exact sanitize lines, comment-strip
+# ridden (#857 a F5: the first cut claimed twin coverage the fixtures
+# did not deliver).
+_major_conf="$WORK/major-conf"
+mkdir -p "$_major_conf"
+_major_run() { # <conf-line> -> the helper's echoed major
+    printf '%s\n' "$1" >"$_major_conf/install.conf"
+    sh -c '
+        CONFDIR="$1"
+        . "$2"
+        opencode_version_line() { echo "WARNING: unparseable junk"; }
+        current_opencode_major
+    ' _ "$_major_conf" "$LIB" 2>&1 || true
+}
+_maj_legit=$(_major_run 'OPENCODE_MAJOR="2"')
+_maj_tab=$(_major_run "$(printf 'OPENCODE_MAJOR="a\tb"')")
+_maj_esc=$(_major_run "$(printf 'OPENCODE_MAJOR="\033[31m2"')")
+_maj_absent=$(_major_run 'VERSION=0.0.1')
+if [ "$_maj_legit" = "2" ]; then
+    pass "major stamp: a charset-clean stamp passes through unchanged (#842)"
+else
+    fail "major stamp: legit stamp corrupted (got=[$_maj_legit]) (#842)"
+fi
+if [ "$_maj_tab" = "a?b" ]; then
+    pass "major stamp: interior control byte renders as '?' (#842)"
+else
+    fail "major stamp: tab rode raw into the value (got=[$_maj_tab]) (#842)"
+fi
+if [ "$_maj_esc" = "??31m2" ]; then
+    pass "major stamp: ESC-sequence bytes render as '?', charset bytes survive (#842)"
+else
+    fail "major stamp: ESC bytes rode raw (got=[$_maj_esc]) (#842)"
+fi
+if [ "$_maj_absent" = "1" ]; then
+    pass "major stamp: no key keeps the major-1 last resort (#842)"
+else
+    fail "major stamp: absent-key default drifted (got=[$_maj_absent]) (#842)"
+fi
+# The twin + install-core sanitize lines: live-source COUNT pins (the
+# #857 a F5 completion — the behavioral drive for these two sites needs
+# the tui staging / the install flow; the construct line is the pinned
+# surface, comment-strip ridden). update-core carries exactly TWO tr
+# idiom sites (current_opencode_major + the sync_tui_registration twin),
+# install-core exactly one — a deleted or commented-out sanitize line
+# drops its count and reds.
+_tr_uc=$(live_src "$LIB" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
+_tr_ic=$(live_src "$INSTALL_CORE" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
+if [ "$_tr_uc" = "2" ] && [ "$_tr_ic" = "1" ]; then
+    pass "major stamp: all three sanitize sites live (update-core x2, install-core x1) (#842, #857 a F5)"
+else
+    fail "major stamp: sanitize site drift (update-core=$_tr_uc/2 install-core=$_tr_ic/1) (#842, #857 a F5)"
 fi
 
 # --- 9. ddev stamp probe: the old stamp survives when nothing answers --------------

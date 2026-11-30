@@ -69,7 +69,8 @@ doctor_daemon_user doctor_git_heal doctor_ranges doctor_header doctor_policy
 doctor_detect doctor_scan_trees doctor_fix doctor_summary
 _doctor_usage _doctor_all_cleanup _doctor_cleanup doctor_cntrl_bad
 doctor_show_sanitize doctor_userns_ranges doctor_load_policy
-doctor_classify doctor_examples _doctor_detect_path_ok doctor_roots_append"
+doctor_classify doctor_examples _doctor_detect_path_ok doctor_roots_append
+_dgh_hookspath_read"
 _ndefs="$(printf '%s\n' $_defs | wc -w | tr -d ' ')"
 _missing=""
 for _fn in $_defs; do
@@ -396,9 +397,72 @@ fi
 # mechanism): source pins for the rc-aware primary read and the
 # rc-gated XDG fallback.
 check_live "doctor git-heal: the twin reads the primary rc-aware, empty masks (#818 b G2)" \
-    "$LIB" -qF '_dgh_cur=$(git config -f "$_dgh_gc" core.hooksPath 2>/dev/null) ||'
-check_live "doctor git-heal: the twin's XDG fallback is rc-gated (#818 b G2)" \
-    "$LIB" -qF '[ "$_dgh_cur_rc" -ne 0 ] && [ -r "$_dgh_xgc" ]'
+    "$LIB" -qF '_dgh_cur=$(_dgh_hookspath_read "$_dgh_gc") ||'
+check_live "doctor git-heal row: dual-cause unknown render (#857 a F2, #857 a F7)" \
+    "$LIB" -qF 'or core.hooksPath is defined more than once'
+check_live "doctor git-heal: the twin's XDG fallback is rc-gated (#818 b G2, #857 a F2)" \
+    "$LIB" -qF '[ "$_dgh_cur_rc" -ne 0 ] && [ "$_dgh_cur_rc" -ne 2 ] && [ -r "$_dgh_xgc" ]'
+# #857 b B6: the rc-2 → unknown MAPPING arm, driven behaviorally — a
+# multi-valued carrier renders the dual-cause unknown row, never the OFF
+# row (the first cut's mapping line deleted, an rc-2 carrier fell into
+# the empty-value OFF arm and re-opened the false-ranking shape while
+# every source pin stayed green). Also the B3 behavioral drive for the
+# doctor twin itself.
+mkdir -p "$WORK/dgh-multi/devhome"
+printf '[core]\n\thooksPath = /kit/hooks\n\thooksPath = /other\n' \
+    >"$WORK/dgh-multi/devhome/.gitconfig"
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/dgh-multi/devhome/.gitconfig" \
+            GH_GITCONFIG_XDG="$WORK/dgh-multi/.config/git/config" \
+            GH_LIBDIR="$WORK/dgh/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$_dgh_repo_lib/sh/git-heal-core.sh"
+        INSTALL_CONF="$WORK/dgh/install.conf"
+        DOCTOR_ROOT="$WORK/dgh/proj"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q 'git-heal.*unknown — cannot read the developer' &&
+    printf '%s' "$_out" | grep -q 'defined more than once' &&
+    ! printf '%s' "$_out" | grep -q 'ON — developer git ops re-pin'; then
+    pass "doctor git-heal: a multi-valued carrier renders the dual-cause unknown, never OFF (#857 b B6)"
+else
+    fail "doctor git-heal: multi-carrier mapping leg (out=$(printf '%s' "$_out" | head -3)) (#857 b B6)"
+fi
+rm -rf "${WORK:?}/dgh-multi"
+# B3: the doctor twin's behavioral rc table (the status twin has the
+# 4/4 drive; the doctor twin shipped source-pinned only, so a future
+# semantic drift reds nothing — #857 b B3). set -e suite: the house
+# `|| _v=$?` captures.
+(
+    . "$LIB"
+    _dghf="$WORK/dgh-rt"
+    mkdir -p "$_dghf"
+    printf '[core]\n\thooksPath = /kit/hooks\n\thooksPath = /other\n' >"$_dghf/gc"
+    _v=0
+    _dgh_hookspath_read "$_dghf/gc" >/dev/null 2>&1 || _v=$?
+    [ "$_v" = "2" ] && echo B3-MULTI-RC2-OK
+    printf '[core]\n\thooksPath = /only\n' >"$_dghf/gc"
+    [ "$(_dgh_hookspath_read "$_dghf/gc")" = "/only" ] && echo B3-SINGLE-OK
+    printf '[core]\n\thooksPath =\n' >"$_dghf/gc"
+    [ -z "$(_dgh_hookspath_read "$_dghf/gc")" ] && echo B3-EMPTY-OK
+    _v=0
+    _dgh_hookspath_read "$_dghf/absent" >/dev/null 2>&1 || _v=$?
+    [ "$_v" = "1" ] && echo B3-ABSENT-RC1-OK
+    exit 0
+) >"$WORK/b3.out" 2>&1 || true
+_b3_ok=0
+for _want in B3-MULTI-RC2-OK B3-SINGLE-OK B3-EMPTY-OK B3-ABSENT-RC1-OK; do
+    grep -q "$_want" "$WORK/b3.out" && _b3_ok=$((_b3_ok + 1))
+done
+[ "$_b3_ok" -eq 4 ] && pass "doctor twin read helper: 4/4 rc table (#857 b B3)"
+[ "$_b3_ok" -eq 4 ] ||
+    fail "doctor twin read helper rc table (ok=$_b3_ok/4, $(cat "$WORK/b3.out")) (#857 b B3)"
 rm -rf "${WORK:?}/dgh-xdg"
 
 # --- #777: a POINTER-FILE checkout classifies through the resolved

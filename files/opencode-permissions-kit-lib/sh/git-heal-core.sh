@@ -120,6 +120,26 @@ _ghc_hooksdir() {
     printf '%s/git-heal/hooks' "$(_ghc_libdir)"
 }
 
+# _ghc_hookspath_read <carrier>: ONE carrier file's own core.hooksPath
+# value with multi-value attribution (#835 W1): echoes the value; rc 0 =
+# a single value or the explicit hooks-disable empty, rc 1 = key absent
+# or file missing, rc 2 = the key is defined MORE THAN ONCE. The read
+# goes through --get-all and counts the lines: a multi-valued carrier
+# has no single current value — the plain get answers with only the
+# LAST line (probed git 2.56.1; older gits answered rc 2 empty), so a
+# kit-owned duplicate hid behind a foreign last value and every
+# plain-get reader ranked the carrier by a value the file does not
+# unambiguously define. rc 2 propagates: callers refuse loud (git's own
+# --unset refuses a multi-valued key too, rc 5).
+_ghc_hookspath_read() {
+    _ghr_v=$(git config -f "$1" --get-all core.hooksPath 2>/dev/null) || return 1
+    if [ "$(printf '%s\n' "$_ghr_v" | wc -l)" -gt 1 ]; then
+        return 2
+    fi
+    printf '%s' "$_ghr_v"
+    return 0
+}
+
 # _ghc_dev_hooks_path <devuser>: the developer's current global
 # core.hooksPath value ('' when unset or the gitconfig unreadable).
 # XDG-aware (#818 a G2): git's global layer is ~/.gitconfig MERGED
@@ -128,31 +148,41 @@ _ghc_hooksdir() {
 # ~/.gitconfig is absent (probed on git 2.56.1: no ~/.gitconfig gets
 # created), so a reader addressing ~/.gitconfig only sees "unset" in
 # an XDG-only home while the hooks keep firing.
+# rc (new contract, #835 W1): rc 0 = a single merged value (possibly
+# empty), rc 2 = a defining carrier is MULTI-VALUED — ambiguous, the
+# callers refuse loud instead of ranking the carriers.
 _ghc_dev_hooks_path() {
     _ghc_dh=$(_ghc_devhome "$1")
     [ -n "$_ghc_dh" ] || return 0
     _ghc_dv=""
     _ghc_dv_rc=0
-    _ghc_dv=$(git config -f "$_ghc_dh/.gitconfig" core.hooksPath 2>/dev/null) ||
-        _ghc_dv_rc=$?
+    _ghc_dv=$(_ghc_hookspath_read "$_ghc_dh/.gitconfig") || _ghc_dv_rc=$?
     # rc 0 with empty output = the key is EXPLICITLY empty
     # (`git config --global core.hooksPath ""` — a real hooks-disable
     # idiom): git's per-key masking applies, the XDG value stays
-    # masked, no fall-through (#818 b G2). Any non-zero rc (rc 1:
-    # key absent or file missing — the probed 2.56.1 table; rc 128:
-    # malformed file — both non-zero either way) = the primary does
-    # not define the key → XDG fallback (#818 c G3: the rc
-    # attribution corrected; the code treats every non-zero rc
-    # identically, so version drift is behavior-safe).
+    # masked, no fall-through (#818 b G2). Any other non-zero rc
+    # (rc 1: key absent or file missing — the probed 2.56.1 table;
+    # rc 128: malformed file — both non-zero either way) = the primary
+    # does not define the key → XDG fallback (#818 c G3: the rc
+    # attribution corrected; rc 1 and rc 128 behave identically here).
+    # rc 2 (the multi-value carrier) short-circuits BOTH directions:
+    # an ambiguous primary must not fall through to a clean XDG value,
+    # and an ambiguous XDG must not surface as the merged value.
+    if [ "$_ghc_dv_rc" -eq 2 ]; then
+        return 2
+    fi
     if [ "$_ghc_dv_rc" -ne 0 ] && [ -r "$_ghc_dh/.config/git/config" ]; then
-        _ghc_dv=$(git config -f "$_ghc_dh/.config/git/config" core.hooksPath 2>/dev/null || true)
+        _ghc_dv=$(_ghc_hookspath_read "$_ghc_dh/.config/git/config") || _ghc_dv_rc=$?
+        [ "$_ghc_dv_rc" -eq 2 ] && return 2
     fi
     printf '%s' "$_ghc_dv"
 }
 
 # _ghc_state: echoes on | off | foreign | unknown. `foreign` means a
 # hooksPath WE did not set (left untouched by `off`, warned about in
-# `status`); `unknown` means the developer's gitconfig cannot be read.
+# `status`); `unknown` means the developer's gitconfig cannot be read —
+# or core.hooksPath is defined more than once, so no single value
+# exists to rank (#835 W1; the status row names both causes).
 _ghc_state() {
     _ghc_st_dev=$(_ghc_devuser)
     _ghc_st_home=$(_ghc_devhome "$_ghc_st_dev")
@@ -168,7 +198,16 @@ _ghc_state() {
         echo unknown
         return 0
     fi
-    _ghc_st_cur=$(_ghc_dev_hooks_path "$_ghc_st_dev")
+    _ghc_st_cur=""
+    _ghc_st_cur_rc=0
+    _ghc_st_cur=$(_ghc_dev_hooks_path "$_ghc_st_dev") || _ghc_st_cur_rc=$?
+    if [ "$_ghc_st_cur_rc" -eq 2 ]; then
+        # #835 W1: a multi-valued carrier has no single value — the
+        # state cannot be on/off/foreign, so it degrades to the same
+        # loud unknown the unreadable-gitconfig arm renders.
+        echo unknown
+        return 0
+    fi
     if [ -z "$_ghc_st_cur" ]; then
         echo off
     elif [ "$_ghc_st_cur" = "$(_ghc_hooksdir)" ]; then
@@ -492,7 +531,20 @@ _git_heal_on() {
     # values. Refuse loud BEFORE anything is touched (the sudoers
     # render below would already be a mutation), name the value, leave
     # it untouched.
-    _ghc_on_cur=$(_ghc_dev_hooks_path "$_ghc_on_dev")
+    _ghc_on_cur=""
+    _ghc_on_cur_rc=0
+    _ghc_on_cur=$(_ghc_dev_hooks_path "$_ghc_on_dev") || _ghc_on_cur_rc=$?
+    if [ "$_ghc_on_cur_rc" -eq 2 ]; then
+        # #835 W1: refuse BEFORE anything is touched (the foreign-value
+        # guard's consent discipline): a multi-valued carrier has no
+        # single current value, and the write below would collapse it
+        # to one value unrecoverably.
+        ui_error "git-heal: core.hooksPath for $_ghc_on_dev is defined more than once — refusing to touch it"
+        ui_detail "(inspect with: git config -f $_ghc_on_home/.gitconfig --get-all core.hooksPath"
+        ui_detail "and the same for $_ghc_on_home/.config/git/config — clear the duplicate"
+        ui_detail "lines yourself, then re-run 'sudo opk git-heal on')"
+        exit 1
+    fi
     if [ -n "$_ghc_on_cur" ] && [ "$_ghc_on_cur" != "$(_ghc_hooksdir)" ]; then
         ui_error "git-heal: core.hooksPath for $_ghc_on_dev holds a foreign value — leaving it untouched"
         ui_detail "($_ghc_on_cur)"
@@ -672,8 +724,11 @@ _git_heal_on() {
 # ~/.gitconfig only; the CI unit lane caught that split, #818 a G2
 # followup). A kit copy in both files is masked-but-real: every
 # kit-owned carrier is unset, or a stale one resurfaces as the next
-# read's value. Echoes the carrier paths actually unset; rc 1 when
-# any unset failed.
+# read's value. A MULTI-VALUED carrier (#835 W1) is neither unset nor
+# ranked: it is counted failed — the caller's pre-scan (in _git_heal_off)
+# refuses before this sweep runs, so the rc-2 arm here is the
+# between-reads defense only. Echoes the carrier paths actually unset;
+# rc 1 when any unset failed (a multi carrier counts).
 _ghc_off_unset_kit() {
     _ghouk_dev=$1
     _ghouk_home=$2
@@ -682,7 +737,17 @@ _ghc_off_unset_kit() {
     for _ghouk_f in "$_ghouk_home/.gitconfig" \
         "$_ghouk_home/.config/git/config"; do
         [ -r "$_ghouk_f" ] || continue
-        _ghouk_v=$(git config -f "$_ghouk_f" core.hooksPath 2>/dev/null || true)
+        _ghouk_v=""
+        _ghouk_v_rc=0
+        _ghouk_v=$(_ghc_hookspath_read "$_ghouk_f") || _ghouk_v_rc=$?
+        if [ "$_ghouk_v_rc" -eq 2 ]; then
+            # #835 W1: ambiguous carrier — counted failed (defense in
+            # depth: the caller's pre-scan already refused every multi
+            # carrier before anything was unset).
+            _ghouk_ok=0
+            continue
+        fi
+        [ "$_ghouk_v_rc" -eq 0 ] || continue
         [ "$_ghouk_v" = "$(_ghc_hooksdir)" ] || continue
         if _ghc_devgit "$_ghouk_dev" "$_ghouk_home" \
             config -f "$_ghouk_f" --unset core.hooksPath; then
@@ -702,7 +767,45 @@ _git_heal_off() {
         ui_error "git-heal: no home for user $_ghc_off_dev — cannot unset core.hooksPath"
         exit 1
     fi
-    _ghc_off_cur=$(_ghc_dev_hooks_path "$_ghc_off_dev")
+    _ghc_off_cur=""
+    _ghc_off_cur_rc=0
+    _ghc_off_cur=$(_ghc_dev_hooks_path "$_ghc_off_dev") || _ghc_off_cur_rc=$?
+    if [ "$_ghc_off_cur_rc" -eq 2 ]; then
+        # #835 W1: a multi-valued carrier hides a kit-owned line behind
+        # the last value (or behind git's own multi-refusal) — off
+        # cannot tell which bytes are kit-owned, so it refuses loud
+        # instead of leaving a resurrector behind.
+        ui_error "git-heal: core.hooksPath for $_ghc_off_dev is defined more than once — refusing to unset"
+        ui_detail "(inspect with: git config -f $_ghc_off_home/.gitconfig --get-all core.hooksPath"
+        ui_detail "and the same for $_ghc_off_home/.config/git/config — if every value is the kit"
+        ui_detail "hook dir, --unset-all clears them; a mixed kit+foreign carrier is yours to edit)"
+        exit 1
+    fi
+    # #857 a F1/F3: the sweep below runs in command-substituted
+    # subshells in the off arms — a helper-owned global cannot carry
+    # state back to the parent (the first cut read it under set -u and
+    # died "parameter not set" right after its success line). The
+    # multi detection therefore runs HERE, in the parent, BEFORE
+    # anything is unset — the consent-first shape: any ambiguous
+    # carrier refuses the whole off with NOTHING changed (the first
+    # cut unset the clean kit carrier and then reported "left
+    # untouched", a dishonest partial refusal).
+    _ghc_off_multi=""
+    for _ghc_off_f in "$_ghc_off_home/.gitconfig" \
+        "$_ghc_off_home/.config/git/config"; do
+        [ -r "$_ghc_off_f" ] || continue
+        _ghc_off_pre_rc=0
+        _ghc_off_pre_v=$(_ghc_hookspath_read "$_ghc_off_f") || _ghc_off_pre_rc=$?
+        if [ "$_ghc_off_pre_rc" -eq 2 ]; then
+            _ghc_off_multi="$_ghc_off_multi $_ghc_off_f"
+        fi
+    done
+    if [ -n "$_ghc_off_multi" ]; then
+        ui_error "git-heal: core.hooksPath defined more than once in:$_ghc_off_multi — refusing to unset (nothing changed)"
+        ui_detail "(inspect with git config -f <file> --get-all core.hooksPath;"
+        ui_detail "clear the duplicate lines yourself, then re-run 'sudo opk git-heal off')"
+        exit 1
+    fi
     # #818 c G1: the merged read can say foreign or empty while a
     # KIT-OWNED copy sits masked in a carrier (the on-leg itself
     # writes XDG whenever ~/.gitconfig is absent; a later foreign
@@ -769,7 +872,13 @@ _git_heal_status() {
             ui_info "        remove the value yourself, then re-run it (git heal on guard)"
             ;;
         unknown)
-            ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig"
+            # #857 a F7: the state word cannot carry the cause (both the
+            # unreadable-gitconfig and the multi-valued-carrier shapes
+            # degrade to unknown) — the row names both and renders the
+            # actionable inspection form.
+            ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig,"
+            ui_info "        or core.hooksPath is defined more than once:"
+            ui_info "        inspect with: git config -f <file> --get-all core.hooksPath"
             ;;
     esac
     if _ghc_pieces_ok; then

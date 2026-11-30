@@ -69,7 +69,7 @@ else
     fail "sourcing uninstall-core.sh must be side-effect free (rc=${_purity_rc:-0} out=$_purity_out)"
 fi
 
-_defs="prompt_yn run_q un_rc_q un_opencode_user_gate un_context_load
+_defs="prompt_yn run_q un_rc_q un_opencode_user_gate un_developer_user_gate un_context_load
 un_sudoers_remove un_wrapper_remove un_cli_remove un_xdg_open_remove
 un_tui_plugins_remove un_wsl_bridge_remove un_git_heal_remove
 _un_gh_cfgread _un_gh_cfgunset
@@ -517,6 +517,89 @@ if [ "$_ou_path_ok" -eq 1 ] &&
     pass "OPENCODE_USER gate: pathological spellings fall back, internal dot/hyphen stay legal (#243 f X1)"
 else
     fail "OPENCODE_USER pathological corpus (#243 f X1)"
+fi
+# DEFAULT_USER gate (#835 W2): the same threat model, no canonical literal —
+# an invalid value EMPTIES (the downstream missing-name arms skip loudly)
+# instead of falling back to a wrong name. The option-argv shape (`-u`,
+# `-x`) is the load-bearing arm: `id -gn "$DEFAULT_USER"` parses a
+# dash-leading value as a FLAG. Empty stays untouched (no conf line and
+# the entry's whoami default are the normal shapes, silent); a valid
+# custom name passes through; a newline value renders exactly one
+# sanitized WARN line (the pr-00263 a F9 shape).
+_ud_ok=$(
+    DEFAULT_USER=untest-dev
+    un_developer_user_gate 2>"$WORK/un-dug-err.log"
+    printf '%s' "$DEFAULT_USER"
+)
+_ud_dash=$(
+    DEFAULT_USER="-u"
+    un_developer_user_gate 2>"$WORK/un-dug-dash.log"
+    printf '%s' "$DEFAULT_USER"
+)
+_ud_empty=$(
+    DEFAULT_USER=""
+    un_developer_user_gate 2>"$WORK/un-dug-empty.log"
+    printf '%s' "$DEFAULT_USER"
+)
+_ud_nl=$(
+    DEFAULT_USER="$(printf 'dev\nd')"
+    un_developer_user_gate 2>"$WORK/un-dug-nl.log"
+    printf '%s' "$DEFAULT_USER"
+)
+_ud_dot=$(
+    DEFAULT_USER="dev."
+    un_developer_user_gate 2>"$WORK/un-dug-dot.log"
+    printf '%s' "$DEFAULT_USER"
+)
+if [ "$_ud_ok" = "untest-dev" ] && [ ! -s "$WORK/un-dug-err.log" ] &&
+    [ -z "$_ud_dash" ] &&
+    grep -qF "WARN: invalid DEFAULT_USER value in install.conf ('-u')" "$WORK/un-dug-dash.log" &&
+    [ -z "$_ud_empty" ] && [ ! -s "$WORK/un-dug-empty.log" ] &&
+    [ -z "$_ud_nl" ] &&
+    [ "$(grep -c . "$WORK/un-dug-nl.log")" = 1 ] &&
+    grep -q 'dev?d' "$WORK/un-dug-nl.log" &&
+    [ -z "$_ud_dot" ] &&
+    grep -qF "WARN: invalid DEFAULT_USER value in install.conf ('dev.')" "$WORK/un-dug-dot.log"; then
+    pass "DEFAULT_USER gate: valid passes, option-shaped/newline/dot values empty loudly, empty stays silent (#835 W2)"
+else
+    fail "DEFAULT_USER gate arms (#835 W2, ok=$_ud_ok dash=$_ud_dash empty=$_ud_empty nl=$_ud_nl dot=$_ud_dot)"
+fi
+# F16: the gate-emptied name skips group removal RECORDED — the
+# un_developer_user_gate contract promises loud skips, and this consumer
+# had no missing-name arm at all (the first cut skipped with zero output
+# and zero log rows, #857 a F16). `id ""` fails naturally — no stubs.
+_f16_out=$(
+    DEFAULT_USER=""
+    OPENCODE_GROUP=ocgrp
+    DRY_RUN=false
+    YES=false
+    log() { echo "log: $*"; }
+    un_group_membership_remove 2>&1
+) || true
+if printf '%s' "$_f16_out" | grep -qF 'WARN: group removal skipped — developer name unresolvable' &&
+    printf '%s' "$_f16_out" | grep -qF 'log: group removal skipped: DEFAULT_USER unresolvable'; then
+    pass "group removal: gate-emptied developer skips recorded, never silent (#857 a F16)"
+else
+    fail "group removal skip arm (#857 a F16, out=$_f16_out)"
+fi
+# B2: the RESOLVABLE-not-a-member shape is a silent no-op — the first
+# cut's coarse else arm warned "developer name unresolvable" there, a
+# false cause on the common re-run path (#857 b B2). The id gate runs
+# against the real invoking user (exists on every host); the crafted
+# group name cannot match the membership grep, so only the else arm is
+# under test.
+_f16b_out=$(
+    DEFAULT_USER="$(id -un)"
+    OPENCODE_GROUP=ocgrp-not-a-member
+    DRY_RUN=false
+    YES=false
+    log() { echo "log: $*"; }
+    un_group_membership_remove 2>&1
+) || true
+if [ -z "$_f16b_out" ]; then
+    pass "group removal: a resolvable non-member is a silent no-op, no false WARN (#857 b B2)"
+else
+    fail "group removal silence arm (#857 b B2, out=$_f16b_out)"
 fi
 # Loop driver (#218; channels + extra roots #243 a Q3/S3/X2): real
 # loop + real runner, per-command sudo stub (logs the call to the sudo
@@ -2288,6 +2371,26 @@ if printf '%s' "$_out" | grep -qF 'foreign value (/dev/null) — left untouched'
 else
     fail "git-heal removal: masked-copy leg failed (out=$_out gc=$(cat "$WORK/ghu5/.gitconfig" 2>/dev/null)/$(cat "$WORK/ghu5/.config/git/config" 2>/dev/null))"
 fi
+# Arm 7 (#835 W1): a MULTI-VALUED carrier (duplicate hooksPath lines) —
+# the reads go through --get-all with rc 2 attribution: no green
+# "not active", the loud WARN names the carrier, nothing unset there
+# (git's own --unset refuses a multi-valued key, rc 5), both values
+# survive.
+mkdir -p "$WORK/ghu7"
+printf '[core]\n\thooksPath = /dev/null\n\thooksPath = /usr/local/lib/opencode-permissions-kit/git-heal/hooks\n' \
+    >"$WORK/ghu7/.gitconfig"
+_out=$(_ghu_run "$WORK/ghu7" ghu-dev) || true
+_ghu7_warn_line=$(printf '%s' "$_out" | grep -F 'WARN: core.hooksPath defined more than once in:' || true)
+if printf '%s' "$_out" | grep -qF 'WARN: core.hooksPath defined more than once in:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/ghu7/.gitconfig" &&
+    [ "$(printf '%s\n' "$_ghu7_warn_line" | grep -oF "$WORK/ghu7/.gitconfig" | wc -l)" = 1 ] &&
+    ! printf '%s' "$_out" | grep -qF 'not active (no core.hooksPath set)' &&
+    [ "$(git config --file "$WORK/ghu7/.gitconfig" --get-all core.hooksPath | wc -l)" = 2 ]; then
+    pass "git-heal removal: a multi-valued carrier degrades loud once, no false not-active (#835 W1, #857 a F6)"
+else
+    fail "git-heal removal: multi-carrier leg failed (out=$_out gc=$(cat "$WORK/ghu7/.gitconfig" 2>/dev/null))"
+fi
+rm -rf "${WORK:?}/ghu7"
 # Arm 6 (U3 discriminator): WITHOUT the in-place seam the unset goes
 # through the sudo hop AS THE CONF DEVELOPER — a sudo stub re-execs the
 # real git for reads (so the merged read sees the real value) and
@@ -2522,7 +2625,7 @@ fi
 check_live "git-heal removal: unsets run as the conf developer via sudo -u (#821 U3)" \
     "$LIB" -qF 'sudo -u "$DEFAULT_USER" env HOME="$_un_gh_home" git config -f "$1" --unset core.hooksPath'
 check_live "git-heal removal: reads run at sudo authority (developer-blind home, the #198 a W1 class)" \
-    "$LIB" -qF 'sudo git config -f "$1" core.hooksPath 2>/dev/null'
+    "$LIB" -qF 'sudo git config -f "$1" --get-all core.hooksPath 2>/dev/null'
 check_live "git-heal removal: BOTH carriers swept for kit-owned values (#821 G3)" \
     "$LIB" -qF 'for _un_gh_f in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do'
 check_live "git-heal removal: failed-unset hint names the -f form, never --global (#821 G3)" \
@@ -2535,6 +2638,11 @@ check_live "uninstall summary offers the legacy untagged PATH literal grep (#834
     "$UNINSTALL" -qF 'export PATH=\"/usr/local/bin:\$PATH\"'
 check_live "the DEFAULT_USER shape gate diagnostic exists — behavior pinned by arms 8/8b/8c (#834 a S1; the sibling gate's message differs, so this literal is single-producer)" \
     "$LIB" -qF 'invalid developer name in install.conf'
+# F17: the gate-emptied name must NOT walk the degenerate /home/ fallback —
+# the skip is source-pinned (the function's real-tree [ -x ] gate keeps a
+# behavioral drive out of the sandbox; #857 a F17).
+check_live "tui plugins: the gate-emptied developer skips recorded, never the junk-home walk (#857 a F17)" \
+    "$LIB" -qF 'developer config cleanup skipped'
 
 # --- un_git_protection_remove (#704): revert offer before the library goes --------
 # Four arms at function level, on the documented UN_GP_* seams (the

@@ -1360,13 +1360,52 @@ case "$errout" in
         ;;
 esac
 printf 'DEFAULT_USER=%s\nVERSION=9.9.9\n' "$(id -un)" >"$WORK/install-nouser.conf"
-errout="$(OPK_INSTALL_CONF="$WORK/install-nouser.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 >/dev/null || true)"
+# (#835 W3) an EMPTY conf value falls back to the canonical literal
+# silently (the ddev-migrate parity — the old refuse-on-empty arm is
+# deliberately replaced): every downstream arm keys on 'opencode', never
+# on the raw empty. The downstream shape is host-shaped (opencode exists
+# here → the direct heal runs and the helper stub records the call; a
+# host without the user names it in the error), so the pin accepts the
+# two fallback-keyed outcomes and rejects everything else — above all
+# the old refuse-on-empty wording.
+: >"$WORK/es-marker"
+errout="$(OPK_INSTALL_CONF="$WORK/install-nouser.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 || true)"
+_es_nouser_ok=0
 case "$errout" in
-    *"no OPENCODE_USER"*)
-        pass "ensure-shared names a missing OPENCODE_USER"
+    *"user 'opencode' does not exist"*) _es_nouser_ok=1 ;;
+    *)
+        [ "$(tail -1 "$WORK/es-marker" 2>/dev/null)" = "args=--opk-ensure-shared $WORK/es-proj/.ddev" ] &&
+            _es_nouser_ok=1
+        ;;
+esac
+if [ "$_es_nouser_ok" -eq 1 ]; then
+    pass "ensure-shared: an empty conf value falls back to the canonical agent (#835 W3)"
+else
+    fail "ensure-shared empty-conf fallback (got: $errout marker=$(tail -1 "$WORK/es-marker" 2>/dev/null))"
+fi
+# F4: when the fallback FIRED, the failure row names the conf context —
+# the first cut's row said only "user 'opencode' does not exist" and sent
+# the operator's diagnosis to the wrong place (#857 a F4). Source-pinned
+# (the behavioral arm above accepts both host shapes; this literal is the
+# row's single producer). The literal greps the SECOND line of the house
+# dq-splice wrap — pins match the wrap, not the contiguous phrase.
+check_live "ensure-shared: the empty-conf fallback names itself in the nonexistent-user row (#857 a F4, #857 b B7)" \
+    "$BIN/opk" -qF "OPENCODE_USER is empty or missing (fell back to 'opencode')"
+# (#835 W3, #857 a F13) an OPTION-SHAPED OPENCODE_USER (`-u`) used to pass
+# the id gate as a FLAG — `id -u "-u"` prints the CALLER's uid, exit 0 —
+# and the heal then ran as the caller (the uid-equality takes the DIRECT
+# branch; other flag-shaped values reached the sudo -u argv). The charset
+# shape-gate falls back loudly; the WARN on stderr is the deterministic
+# discriminator (deleting the gate runs the whole heal on the junk value
+# without any WARN).
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=-u\nVERSION=9.9.9\n' "$(id -un)" >"$WORK/install-flaguser.conf"
+errout="$(OPK_INSTALL_CONF="$WORK/install-flaguser.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 >/dev/null || true)"
+case "$errout" in
+    *"invalid OPENCODE_USER value in install.conf ('-u')"*)
+        pass "ensure-shared shape-gates an option-shaped OPENCODE_USER (#835 W3)"
         ;;
     *)
-        fail "ensure-shared names a missing OPENCODE_USER (got: $errout)"
+        fail "ensure-shared option-shaped conf (got: $errout)"
         ;;
 esac
 

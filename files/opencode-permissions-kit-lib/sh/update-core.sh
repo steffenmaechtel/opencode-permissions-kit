@@ -1071,7 +1071,15 @@ current_opencode_major() {
             return 0
         fi
     fi
+    # The stamp is sanitized at the extraction point (the house tr idiom,
+    # #842): install.conf is hand-editable root-owned bytes, the probe
+    # above can be unparseable exactly then, and the raw value reached
+    # the transcript rows below (ui_detail/ui_warn/log) — interior
+    # quotes, tabs, CR and ESC bytes become '?' before any render. The
+    # consumers all string-compare, so a charset-clean junk value cannot
+    # steer anything; only the transcript was forgeable.
     _com_maj=$(sed -n 's/^OPENCODE_MAJOR=//p' "$CONFDIR/install.conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//' || true)
+    _com_maj="$(printf '%s' "$_com_maj" | tr -c 'A-Za-z0-9_.-' '?' 2>/dev/null || true)"
     echo "${_com_maj:-1}"
 }
 
@@ -1573,7 +1581,12 @@ update_finalize_tui_files() {
     # remove it on 1.x (the 1.x tui.json/danger theme are major-agnostic and
     # stay). The major comes from the install.conf stamp, freshly re-stamped
     # by any binary upgrade above.
+    # Sanitized at the extraction point (the current_opencode_major twin,
+    # #842 — the class sweep found this second extraction of the same
+    # hand-editable stamp): control bytes become '?' before the value
+    # reaches sync_tui_registration's transcript arms.
     _oc_major=$(sed -n 's/^OPENCODE_MAJOR=//p' "$CONFDIR/install.conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//' || true)
+    _oc_major="$(printf '%s' "$_oc_major" | tr -c 'A-Za-z0-9_.-' '?' 2>/dev/null || true)"
     [ -n "$_oc_major" ] || _oc_major=1
     sync_tui_registration "$_oc_major"
 }
