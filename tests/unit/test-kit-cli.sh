@@ -1389,8 +1389,8 @@ fi
 # (the behavioral arm above accepts both host shapes; this literal is the
 # row's single producer). The literal greps the SECOND line of the house
 # dq-splice wrap — pins match the wrap, not the contiguous phrase.
-check_live "ensure-shared: the empty-conf fallback names itself in the nonexistent-user row (#857 a F4)" \
-    "$BIN/opk" -qF 'no OPENCODE_USER (the empty value fell back'
+check_live "ensure-shared: the empty-conf fallback names itself in the nonexistent-user row (#857 a F4, #857 b B7)" \
+    "$BIN/opk" -qF "OPENCODE_USER is empty or missing (fell back to 'opencode')"
 # (#835 W3, #857 a F13) an OPTION-SHAPED OPENCODE_USER (`-u`) used to pass
 # the id gate as a FLAG — `id -u "-u"` prints the CALLER's uid, exit 0 —
 # and the heal then ran as the caller (the uid-equality takes the DIRECT

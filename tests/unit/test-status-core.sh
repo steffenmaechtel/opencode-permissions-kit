@@ -1157,6 +1157,38 @@ check_live "git-heal section: the twin's XDG fallback is rc-gated (#818 b G2, #8
     "$LIB" -qF '[ "$_st_gh_cur_rc" -ne 0 ] && [ "$_st_gh_cur_rc" -ne 2 ] && [ -r "$_st_gh_xgc" ]'
 rm -rf "${WORK:?}/ghs-xdg"
 git config -f "$WORK/ghs/devhome/.gitconfig" --unset core.hooksPath
+# #857 b B6: the rc-2 → unknown MAPPING arm, driven behaviorally — a
+# multi-valued carrier renders the dual-cause unknown row, never the OFF
+# row (with only the mapping line deleted, an rc-2 carrier fell into the
+# empty-value OFF arm — cur is empty on rc 2 — and re-opened the
+# false-ranking shape while every source pin stayed green).
+mkdir -p "${WORK:?}/ghs-multi/devhome"
+printf '[core]\n\thooksPath = /kit/hooks\n\thooksPath = /other\n' \
+    >"$WORK/ghs-multi/devhome/.gitconfig"
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/ghs-multi/devhome/.gitconfig"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$GH_CORE"
+        DEFAULT_USER="$(id -un)"
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs/lib"
+        INSTALL_CONF="$WORK/ghs/install.conf"
+        PROJECTS_CONF="$WORK/ghs/projects.conf"
+        status_section_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q 'git-heal.*unknown — cannot read the developer' &&
+    printf '%s' "$_out" | grep -q 'defined more than once' &&
+    ! printf '%s' "$_out" | grep -q 'ON — developer git ops re-pin'; then
+    pass "git-heal section: a multi-valued carrier renders the dual-cause unknown, never OFF (#857 b B6)"
+else
+    fail "git-heal section: multi-carrier mapping leg (out=$(printf '%s' "$_out" | head -3)) (#857 b B6)"
+fi
+rm -rf "${WORK:?}/ghs-multi"
 
 # --- 5. Leak scan section: the no-config leg at function level -------------------
 # The section derives SCAN_CFG from OPENCODE_USER's home itself (pure

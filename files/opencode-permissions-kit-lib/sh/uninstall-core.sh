@@ -924,11 +924,17 @@ un_group_membership_remove() {
             log "group removal FAILED for $DEFAULT_USER (gpasswd)"
         fi
     else
-        # #857 a F16: the gate-emptied DEFAULT_USER (invalid in
-        # install.conf) must skip RECORDED, never silent — the
-        # un_developer_user_gate contract promises loud skips.
-        echo "WARN: group removal skipped — developer name unresolvable ('${DEFAULT_USER:-}')" >&2
-        log "group removal skipped: DEFAULT_USER unresolvable"
+        # #857 b B2: the compound guard fails THREE ways, and only the
+        # UNRESOLVABLE-name shapes are recorded skips (the
+        # un_developer_user_gate contract promises loud skips). A
+        # resolvable developer who is simply not a group member is a
+        # normal no-op (re-run after a first pass, manual gpasswd) and
+        # stays silent — the first cut warned "unresolvable" there, a
+        # false cause on a common path.
+        if [ -z "${DEFAULT_USER:-}" ] || ! id "$DEFAULT_USER" >/dev/null 2>&1; then
+            echo "WARN: group removal skipped — developer name unresolvable ('${DEFAULT_USER:-}')" >&2
+            log "group removal skipped: DEFAULT_USER unresolvable"
+        fi
     fi
 }
 

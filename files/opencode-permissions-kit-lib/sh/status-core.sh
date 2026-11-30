@@ -474,7 +474,7 @@ status_section_git_heal() {
             # gitconfig AND multi-valued carrier both degrade to unknown) —
             # the row names both causes and renders the inspection form.
             ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
-            ui_detail "or core.hooksPath is defined more than once (#835 W1):"
+            ui_detail "or core.hooksPath is defined more than once:"
             ui_detail "inspect with: git config -f <file> --get-all core.hooksPath"
             ;;
     esac

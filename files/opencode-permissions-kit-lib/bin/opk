@@ -564,8 +564,8 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         esac
         if [ "$_es_user_empty" = 1 ]; then
             id -u "$_es_user" >/dev/null 2>&1 ||
-                _es_err "ensure-shared: user '$_es_user' does not exist — install.conf has \
-no OPENCODE_USER (the empty value fell back to 'opencode')"
+                _es_err "ensure-shared: user '$_es_user' does not exist — the conf's \
+OPENCODE_USER is empty or missing (fell back to 'opencode')"
         else
             id -u "$_es_user" >/dev/null 2>&1 || _es_err "ensure-shared: user '$_es_user' does not exist"
         fi

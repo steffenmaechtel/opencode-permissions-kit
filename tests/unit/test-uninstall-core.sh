@@ -582,6 +582,25 @@ if printf '%s' "$_f16_out" | grep -qF 'WARN: group removal skipped — developer
 else
     fail "group removal skip arm (#857 a F16, out=$_f16_out)"
 fi
+# B2: the RESOLVABLE-not-a-member shape is a silent no-op — the first
+# cut's coarse else arm warned "developer name unresolvable" there, a
+# false cause on the common re-run path (#857 b B2). The id gate runs
+# against the real invoking user (exists on every host); the crafted
+# group name cannot match the membership grep, so only the else arm is
+# under test.
+_f16b_out=$(
+    DEFAULT_USER="$(id -un)"
+    OPENCODE_GROUP=ocgrp-not-a-member
+    DRY_RUN=false
+    YES=false
+    log() { echo "log: $*"; }
+    un_group_membership_remove 2>&1
+) || true
+if [ -z "$_f16b_out" ]; then
+    pass "group removal: a resolvable non-member is a silent no-op, no false WARN (#857 b B2)"
+else
+    fail "group removal silence arm (#857 b B2, out=$_f16b_out)"
+fi
 # Loop driver (#218; channels + extra roots #243 a Q3/S3/X2): real
 # loop + real runner, per-command sudo stub (logs the call to the sudo
 # log, fails the ops named in <fail-ops> — but ONLY on the primary
@@ -2361,7 +2380,7 @@ mkdir -p "$WORK/ghu7"
 printf '[core]\n\thooksPath = /dev/null\n\thooksPath = /usr/local/lib/opencode-permissions-kit/git-heal/hooks\n' \
     >"$WORK/ghu7/.gitconfig"
 _out=$(_ghu_run "$WORK/ghu7" ghu-dev) || true
-_ghu7_warn_line=$(printf '%s' "$_out" | grep -F 'WARN: core.hooksPath defined more than once in:')
+_ghu7_warn_line=$(printf '%s' "$_out" | grep -F 'WARN: core.hooksPath defined more than once in:' || true)
 if printf '%s' "$_out" | grep -qF 'WARN: core.hooksPath defined more than once in:' &&
     printf '%s' "$_out" | grep -qF "$WORK/ghu7/.gitconfig" &&
     [ "$(printf '%s\n' "$_ghu7_warn_line" | grep -oF "$WORK/ghu7/.gitconfig" | wc -l)" = 1 ] &&

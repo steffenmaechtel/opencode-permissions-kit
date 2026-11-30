@@ -729,7 +729,7 @@ doctor_git_heal() {
             # #857 a F7: both degrade causes named (unreadable gitconfig
             # and the multi-valued carrier), with the inspection form.
             ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
-            ui_detail "or core.hooksPath is defined more than once (#835 W1):"
+            ui_detail "or core.hooksPath is defined more than once:"
             ui_detail "inspect with: git config -f <file> --get-all core.hooksPath"
             ;;
     esac
