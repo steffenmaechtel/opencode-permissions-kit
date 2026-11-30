@@ -353,5 +353,5 @@ fi
 echo ""
 echo "===================================="
 echo "  Passed: $passed  Failed: $failures"
-[ "$failures" -eq 0 ] && echo "  All tests passed." || exit 1
+[ "$failures" -eq 0 ] && echo "  All sudoers-deploy tests passed." || exit 1
 exit 0

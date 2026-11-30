@@ -522,6 +522,6 @@ if [ "$failures" -gt 0 ]; then
     echo "  ${RED}Failed: $failures${NC}"
     exit 1
 else
-    echo "  All tests passed."
+    echo "  All git-config tests passed."
 fi
 echo ""

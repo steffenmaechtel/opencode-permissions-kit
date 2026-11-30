@@ -2974,5 +2974,5 @@ if [ "$failures" -gt 0 ]; then
     echo "  ${RED}Failed: $failures${NC}"
     exit 1
 fi
-echo "  All tests passed."
+echo "  All ddev-as-opencode tests passed."
 echo ""
