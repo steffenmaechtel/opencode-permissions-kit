@@ -141,8 +141,9 @@ if [ -n "$_ahome" ]; then
     fi
 else
     # Loud skip row (#818 a T4/T3 duty): without it the pin vanishes
-    # silently on hosts where getent resolves no passwd home.
-    echo "skip: agent-home conf arm did not run — getent has no passwd home for $(id -un) here"
+    # silently on hosts where getent cannot resolve a home (absent
+    # binary included — the empty capture names no cause).
+    echo "skip: agent-home conf arm did not run — getent could not resolve a home for $(id -un) here"
 fi
 
 # Trailing-slash conf roots match after normalization (writer parity:
@@ -1739,8 +1740,9 @@ if [ -n "$_ahome" ]; then
     fi
 else
     # Loud skip row (#818 a T4/T3 duty): without it the pin vanishes
-    # silently on hosts where getent resolves no passwd home.
-    echo "skip: on agent-home arm did not run — getent has no passwd home for $(id -un) here"
+    # silently on hosts where getent cannot resolve a home (absent
+    # binary included — the empty capture names no cause).
+    echo "skip: on agent-home arm did not run — getent could not resolve a home for $(id -un) here"
 fi
 
 # The core's `/` -> rc-3 mapping (#674 c E2): the skip line names the

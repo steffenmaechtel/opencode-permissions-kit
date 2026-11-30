@@ -371,8 +371,9 @@ if [ -n "$_ahome" ]; then
     fi
 else
     # Loud skip row (#827 sweep): without it the pin vanishes silently
-    # on hosts where getent resolves no passwd home.
-    echo "skip: root_ok agent-home arm did not run — getent has no passwd home for $(id -un) here"
+    # on hosts where getent cannot resolve a home (absent binary
+    # included — the empty capture names no cause).
+    echo "skip: root_ok agent-home arm did not run — getent could not resolve a home for $(id -un) here"
 fi
 
 # trailing slash normalizes (the strip-then-compare parity).
