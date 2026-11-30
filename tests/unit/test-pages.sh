@@ -38,6 +38,30 @@ CONFIG="$REPO/.github/pages/_config.yml"
 ENTRY_INSTALL="https://steffenmaechtel.github.io/opencode-permissions-kit/install.sh"
 ENTRY_UPDATE="https://steffenmaechtel.github.io/opencode-permissions-kit/update.sh"
 
+# Readability guard (#818 a T2): on kit-managed hosts the runner can be
+# denied its own scope files (an owner-umask README.md once reddened 13
+# rows here), and every unreadable file then surfaces as product-drift
+# FAIL rows (empty grep counts) that invite wrong fixes. One loud row
+# instead, and the suite stops before any drift row can render.
+for _f in \
+    "$WF" \
+    "$INDEX" \
+    "$CONFIG" \
+    "$REPO/README.md" \
+    "$REPO/docs/getting-started.md" \
+    "$REPO/docs/README.md" \
+    "$REPO/docs/reference/cli.md" \
+    "$REPO/docs/how-to/update.md" \
+    "$REPO/docs/how-to/secure-git-config.md" \
+    "$REPO/docs/advanced/streamed-install-update.md" \
+    "$REPO/docs/how-to/agent-host-notes.md" \
+    "$REPO/files/install.sh"; do
+    [ -r "$_f" ] || {
+        fail "unreadable scope file $_f — fix host perms"
+        exit 1
+    }
+done
+
 # --- 1. deploy workflow ---------------------------------------------------
 
 [ -f "$WF" ] && pass "pages.yml exists" || fail "pages.yml missing"

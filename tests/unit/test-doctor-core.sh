@@ -1052,15 +1052,22 @@ else
     fail "doctor git-heal: UTF-8 preservation arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#787 b A1)"
 fi
 printf 'gitdir: %s\n' "$WORK/dgh/wt2/repo/.git/worktrees/awt" >"$WORK/dgh/wt2/awt/.git"
-# a B4: the traversability notice.
-_dwt_reset
-chmod 000 "$WORK/dgh/wt2/repo/.git"
-_out=$(_dgh_run "$WORK/dgh/wt2/repo" || true)
-if printf '%s' "$_out" | grep -qF "entry rows under $WORK/dgh/wt2/repo/.git may be incomplete (not traversable)" &&
-    printf '%s' "$_out" | grep -qF 'sticky bit missing on the gitdir'; then
-    pass "doctor git-heal: a non-traversable gitdir renders the incompleteness notice (#787 a B4)"
+# a B4: the traversability notice. Root-hermetic (#818 a T4): root
+# reads through 000, the notice never renders there — gate + disclose,
+# like the peers (this suite's first non-root disclosure).
+if [ "$(id -u)" != 0 ]; then
+    _dwt_reset
+    chmod 000 "$WORK/dgh/wt2/repo/.git"
+    _out=$(_dgh_run "$WORK/dgh/wt2/repo" || true)
+    if printf '%s' "$_out" | grep -qF "entry rows under $WORK/dgh/wt2/repo/.git may be incomplete (not traversable)" &&
+        printf '%s' "$_out" | grep -qF 'sticky bit missing on the gitdir'; then
+        pass "doctor git-heal: a non-traversable gitdir renders the incompleteness notice (#787 a B4)"
+    else
+        _tcap=$(printf '%s' "$_out" | grep -F 'traversable' | head -1)
+        fail "doctor git-heal: traversability notice arm (out=$_tcap) (#787 a B4)"
+    fi
 else
-    fail "doctor git-heal: traversability notice arm (out=$(printf '%s' "$_out" | grep -F 'traversable' | head -1)) (#787 a B4)"
+    echo "  pin skipped: traversability notice needs a non-root uid (root reads through 000) (#818 a T4)"
 fi
 
 # --- sweep floor: doctor-core's python3 sites run -I (#249) ------------------------
