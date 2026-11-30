@@ -62,8 +62,21 @@
 # the install.conf stamp (config.sh/update.sh/hook read it implicitly).
 # OPK_INSTALL_CONF overrides the stamp path for tests.
 ddev_devowned_enabled() {
-    case "${DDEV_DEV_OWNED:-}" in
-        true | TRUE | 1 | yes) return 0 ;;
+    # Case-normalized (issue #823 D2): the old literal set accepted
+    # true/TRUE but read a hand-edited True/YES/On OFF silently, while
+    # the sibling parser of the per-project flag (ddev_devowned_flagged)
+    # accepts mixed case — two readers of one boolean disagreeing. tr
+    # normalization admits any casing of the enabled spellings. No warn
+    # on unrecognized values: the ddev() hook probes this per `ddev
+    # config` and per start/restart hint, and the scan/stamp callers
+    # invoke it per root — a per-call warn would spam; an unknown
+    # spelling stays OFF (ddev-managed, the documented default). The
+    # status row over the same stamp key carries the identical
+    # normalized set (status-core.sh _st_ddev_basic), so report and
+    # mode can never disagree.
+    _dve_env=$(printf '%s' "${DDEV_DEV_OWNED:-}" | tr 'A-Z' 'a-z')
+    case "$_dve_env" in
+        true | 1 | yes | on) return 0 ;;
     esac
     _dve_conf="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
     [ -f "$_dve_conf" ] || return 1
@@ -71,9 +84,10 @@ ddev_devowned_enabled() {
     # anchored grep failed a hand-quoted stamp at the $ anchor, so the
     # mode read OFF while the status reader (sed, stripped since #786)
     # displayed ON — two readers of one conf line disagreeing.
-    _dve_stamp=$(sed -n 's/^DDEV_DEV_OWNED=//p' "$_dve_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//')
+    # Case-normalized like the env arm above (issue #823 D2).
+    _dve_stamp=$(sed -n 's/^DDEV_DEV_OWNED=//p' "$_dve_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//' | tr 'A-Z' 'a-z')
     case "${_dve_stamp:-}" in
-        true | TRUE | 1 | yes) return 0 ;;
+        true | 1 | yes | on) return 0 ;;
     esac
     return 1
 }
@@ -91,12 +105,37 @@ ddev_devowned_flagged() {
     # flipped a hand-edited `True` project into permanent forward
     # handover. yes/no/on/off stay OUT on purpose: yaml.v3 is YAML 1.2
     # and treats those as plain strings, so ddev does not resolve them
-    # to booleans either. Honest scope (#568 b Z2): the tr quote-strip
-    # below ALSO accepts quoted spellings ("true"), which yaml.v3
-    # resolves as plain strings — a deliberate hand-edit tolerance; the
-    # check is a superset of ddev's boolean set, never exactly it.
-    sed -n 's/^disable_settings_management:[[:space:]]*//p' "$1/.ddev/config.yaml" |
-        head -1 | tr -d ' \t\r"'"'" | grep -qxE 'true|True|TRUE'
+    # to booleans either.
+    # Key spellings (issue #823 D1): a quoted key
+    # ("disable_settings_management": true) and a trailing comment
+    # (true # note) are YAML shapes the old line-shaped subset read
+    # UNFLAGGED while ddev resolved true — the unflagged branch then
+    # handed settings dirs + project root to the agent against the
+    # flag's dev-owned intent. The key pattern admits both quote forms
+    # around the key; the comment strip removes a trailing #[...] only
+    # after whitespace, mirroring YAML's comment rule for unquoted
+    # scalars.
+    # Quoted VALUES read UNFLAGGED (#844 a S1, reversing the #568 b Z2 /
+    # #823 D11 tolerance): yaml.v3 resolves a quoted scalar as a plain
+    # string, so ddev keeps managing settings — and the value's quote
+    # characters deliberately STAY in the pipeline's result (tr strips
+    # only whitespace and \r, never quotes), failing the exact-match
+    # grep the same way ddev's resolution fails. The tolerance's
+    # recorded premise ("ownership churn only") was refuted by round a
+    # of pr-00844: kit=flagged while ddev=unflagged drives the handback
+    # arms on root-targeting project shapes, where ddev's owner-only
+    # chmod EPERMs on the 2775 dev-owned root and `ddev start` aborts.
+    # On configs ddev can parse, the check resolves values exactly as
+    # yaml.v3 does: true/True/TRUE unquoted (a whitespace-preceded
+    # trailing comment included), everything else unflagged. Two shapes
+    # the key pattern admits sit OUTSIDE that claim because ddev itself
+    # fails them (#844 b S2): a zero-space colon (`key:true` — yaml.v3
+    # rejects the document, an unmarshal-type failure; this reader
+    # reads flagged) and duplicate keys
+    # (yaml.v3 rejects the document; this reader takes the first
+    # line).
+    sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}:[[:space:]]*//p' "$1/.ddev/config.yaml" |
+        head -1 | sed 's/[[:space:]]#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
 }
 
 # ddev_devowned_flag <project-dir>: insert the top-level key into
@@ -121,7 +160,13 @@ ddev_devowned_flag() {
         return 0
     fi
     ddf_cfg="${1:-}/.ddev/config.yaml"
-    if grep -q '^disable_settings_management:' "$ddf_cfg"; then
+    # Presence gate mirrors the reader's key pattern (issue #823 D1): a
+    # quoted key ("disable_settings_management":) counts as present, or
+    # the awk insert below would add a SECOND top-level key — yaml.v3
+    # (uniqueKeys default true) rejects duplicates outright and ddev
+    # fails to read that project's config entirely. Keep this pattern in
+    # sync with ddev_devowned_flagged's.
+    if grep -q '^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}:' "$ddf_cfg"; then
         return 0
     fi
     ddf_anchor=''

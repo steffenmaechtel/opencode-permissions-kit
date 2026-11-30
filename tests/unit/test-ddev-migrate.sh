@@ -1952,6 +1952,110 @@ else
 fi
 rm -rf "$S2ROOT" "$S2HOME"
 
+# --- 844 a M2: the migrate conf reads use the doctor's sed idiom -------------
+# The export arm (BIN_MIG) and the import arm (MIG) used to SOURCE
+# install.conf — shell semantics stripped both quote forms and trailing
+# comments for OPENCODE_USER / CONTAINER_BACKEND / OPENCODE_DOCKER_HOST /
+# OPENCODE_PODMAN_SOCKET, while the sibling readers of the same keys
+# (doctor-core, handover-core, git-heal-core) sed-read them with the
+# double-quote-only idiom: two readers of one value disagreeing. The
+# arms now sed-read one key at a time with that same idiom. Pins: the
+# sourcing is gone (absence, both files), the idiom bytes are present
+# in both readers, and the helper carries the four keys. Functional
+# drive disclosed as not feasible: the reads sit in the BIN_MIG
+# dispatcher (no conf-path override) and a nested def the harness's
+# col-0 extract_func cannot reach — the idiom bytes ARE the pinned
+# mechanism.
+check_absent "migrate export arm no longer sources install.conf (literal path, #844 a M2)" \
+    "$BIN_MIG" -qF '. /etc/opencode-permissions-kit/install.conf'
+check_absent "migrate export arm no longer sources the conf variable (#844 a M2)" \
+    "$BIN_MIG" -qF '. "$dm_conf"'
+check_absent "migrate import arm no longer sources the conf file (#844 a M2)" \
+    "$MIG" -qF '. "$dm_conf"'
+check_live "migrate export arm reads OPENCODE_USER with the doctor idiom (#844 a M2)" \
+    "$BIN_MIG" -qF "sed -n 's/^OPENCODE_USER=//p'"
+check_live "migrate export arm carries the doctor quote-strip (#844 a M2)" \
+    "$BIN_MIG" -qF 'tail -1 | sed '"'"'s/^"//;s/"$//'"'"''
+check_live "migrate import arm reads conf keys through the shared helper (#844 a M2)" \
+    "$MIG" -qF '_dm_conf_val() {'
+if [ "$(live_src "$MIG" | grep -c '_dm_conf_val')" -ge 5 ]; then
+    pass "migrate import arm: helper defined + all four keys read through it (#844 a M2)"
+else
+    fail "migrate import arm: helper defined + all four keys read through it (#844 a M2)"
+fi
+
+# --- 844 b: export-arm loud gate + absent-conf guard ----------------------------
+# S1: the export dispatcher's strict conf read had no loud gate — a
+# junk conf user (single-quoted/trailing-comment hand-edit, verbatim
+# under the idiom) flowed into dm_ocg's echo fallback and every export
+# chown failed || true silently (root-owned 3770 dumps) while the F15
+# comment promises the opposite. The gate now mirrors the import arm's
+# (ddev-migrate.sh:982). M1: _dm_conf_val guards the absent conf so a
+# set -eu -o pipefail caller falls back to the defaults instead of
+# dying on the sed pipeline's rc 2 (the old source shape's
+# robustness).
+#
+# Functional gate pin: a scratch `id` stub answers `-u` with 0 (the
+# arm's root check passes) and fails EVERYTHING else — so the arm
+# passes root-check and the 3-arg check and can only exit at the NEW
+# gate. The observed rc 1 + message are arm-unique (before the gate
+# this run printed no "does not exist" at all). The asserted message
+# fragments are conf-value-independent: the gate names whatever the
+# host conf (or the opencode default) holds. (#844 c S1 + d M1: the
+# shape gate refuses option-shaped conf values before the USER gate's
+# `id` call — the export arm's ROOT check legitimately calls `id -u`
+# first, which is exactly what this stub's `-u` arm answers; deleting
+# that arm reds both pins through the root-check refusal.)
+M2BIN="$(work_new)"
+printf '#!/bin/sh\ncase "$1" in -u) echo 0 ;; *) exit 1 ;; esac\n' >"$M2BIN/id"
+chmod 755 "$M2BIN/id"
+M2_RC=0
+M2_OUT=$(PATH="$M2BIN:$PATH" "$BIN_MIG" export devuser /tmp/roota /tmp/rootb 2>&1) || M2_RC=$?
+if [ "$M2_RC" = 1 ] &&
+    printf '%s' "$M2_OUT" | grep -qF 'ddev-migrate: user ' &&
+    printf '%s' "$M2_OUT" | grep -qF ' does not exist'; then
+    pass "export arm: junk/unresolvable conf user fails LOUD at the gate (#844 b S1)"
+else
+    fail "export arm: junk/unresolvable conf user fails LOUD at the gate (#844 b S1, rc=$M2_RC out=$M2_OUT)"
+fi
+rm -rf "${M2BIN:?}"
+check_live "export arm: the loud gate mirrors the import twin's message (#844 b S1)" \
+    "$BIN_MIG" -qF 'ddev-migrate: user '"'"'$dm_oc'"'"' does not exist'
+check_live "import-arm helper guards the absent conf (#844 b M1)" \
+    "$MIG" -qF '[ -f "$dm_conf" ] || return 0'
+
+# --- 844 c S1: the shape gate refuses option-shaped conf values -----
+# Round b's gate closed the wellformed-junk class but admitted values
+# that flip `id` into flag mode (`OPENCODE_USER=-u` → `id "-u"` prints
+# the CALLER's uid, exit 0 — gate passes, export degrades silently,
+# the exact outcome the gate exists to refuse; #670 a M2's sibling
+# idiom). Both arms now shape-gate ahead of `id`: scrubbed warn on
+# stderr + canonical fallback. Functional pin: the OPK_INSTALL_CONF
+# override (adopted this wave, the ddev-handover/ddev-as-opencode
+# convention) injects the option-shaped value; the id stub makes the
+# id-gate behind fire too — the asserted WARN fragment is the shape
+# gate's own fingerprint (the id-gate's message says "does not
+# exist", never "invalid OPENCODE_USER"), so the arm is unique to the
+# shape gate.
+M3CONF="$(work_new_file)"
+printf 'OPENCODE_USER=-u\n' >"$M3CONF"
+M3BIN="$(work_new)"
+printf '#!/bin/sh\ncase "$1" in -u) echo 0 ;; *) exit 1 ;; esac\n' >"$M3BIN/id"
+chmod 755 "$M3BIN/id"
+M3_RC=0
+M3_OUT=$(OPK_INSTALL_CONF="$M3CONF" PATH="$M3BIN:$PATH" "$BIN_MIG" export devuser /tmp/roota /tmp/rootb 2>&1) || M3_RC=$?
+if [ "$M3_RC" = 1 ] &&
+    printf '%s' "$M3_OUT" | grep -qF 'WARN: invalid OPENCODE_USER value in install.conf' &&
+    printf '%s' "$M3_OUT" | grep -qF ' does not exist'; then
+    pass "export arm: option-shaped conf user refused by the shape gate (#844 c S1)"
+else
+    fail "export arm: option-shaped conf user refused by the shape gate (#844 c S1, rc=$M3_RC out=$M3_OUT)"
+fi
+check_live "export arm: the shape gate precedes the id gate (#844 c S1)" \
+    "$BIN_MIG" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
+check_live "import arm: the shape gate precedes the id gate (#844 c S1)" \
+    "$MIG" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
+
 # --- Summary ------------------------------------------------------------------------
 
 # Cleanup the fixture sandbox root. Unit-test policy (0.0.42e C1): suites

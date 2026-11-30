@@ -1709,12 +1709,19 @@ _st_ddev_basic() {
     # and keeps settings dirs + project root developer-owned; off = ddev
     # manages settings (handover model). install.conf is world-readable.
     _dv_stamp=$(sed -n 's/^DDEV_DEV_OWNED=//p' /etc/opencode-permissions-kit/install.conf \
-        2>/dev/null | tail -1 | sed 's/^"//;s/"$//')
+        2>/dev/null | tail -1 | sed 's/^"//;s/"$//' | tr 'A-Z' 'a-z')
+    # Case-normalized set mirrors ddev_devowned_enabled (issue #823 D2):
+    # two readers of one stamp key must never disagree (the #790 a A1
+    # class). The on arm carries the enabled spellings; the catch-all
+    # arm renders the mode's effective truth for EVERYTHING else
+    # (unrecognized spellings read OFF in the lib — #844 a M3), so
+    # report and mode agree for every value, not only inside the arm
+    # sets.
     case "${_dv_stamp:-}" in
-        true | TRUE | 1 | yes)
+        true | 1 | yes | on)
             ui_kv_ok "ddev settings" "dev-owned — kit writes disable_settings_management (permanent 2775/664)"
             ;;
-        false | FALSE | 0 | no | "")
+        *)
             ui_kv "ddev settings" "ddev-managed — handover model (config.sh ddev-settings on to switch)"
             ;;
     esac
