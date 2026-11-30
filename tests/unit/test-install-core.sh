@@ -1229,4 +1229,4 @@ else
 fi
 
 echo ""
-suite_done
+suite_done "install core tests"
