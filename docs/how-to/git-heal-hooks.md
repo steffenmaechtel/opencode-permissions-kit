@@ -64,8 +64,9 @@ This is opt-in and idempotent; install and update never activate it.
 From then on four identical hooks — `post-merge`, `post-checkout`,
 `post-rewrite`, `post-index-change` — run after your git operations in
 every repository your user touches, and for kit-managed roots they
-re-pin the measured operand set to the agent user via the root heal.
-Outside kit-managed roots they are silent no-ops (no sudo call, no
+re-pin the measured operand set to the agent user via the root heal,
+and repair the `refs/heads` birth net (below). Outside kit-managed
+roots they are silent no-ops (no sudo call, no
 output). They never fail your git operation: if the heal cannot run
 (sudo unavailable), you get one stderr line and the operation completes.
 
@@ -132,10 +133,30 @@ exists. Every heal attempt appends one audit line to
 that operand's chown failed (#820 G6) — so a full heal of a
 conflict-state repository writes up to eleven.
 
+The same heal carries the **ref-dir birth net** (#840): the
+`refs/heads/**` *directories* — not the ref files — get group-write
+repaired (`chmod g+rwxs`) and the default-ACL template re-armed
+(`setfacl -d -m g:<group>:rwx`, a per-directory umask override), each
+only where the state is missing, so a steady-state repository writes
+no rows. The class it closes: a slash branch you lay in a umask-022
+terminal (a VS Code integrated terminal) is born `2755` — setgid, no
+group write — and the agent cannot commit to it until the next
+`sudo opk update`; the birth net makes every entry born inside the
+gitdir group-accessible regardless of the creating shell's umask, and
+the hook firing right after the creating operation closes the gap
+immediately. Its repair rows ride the same log —
+`healed refdir <path>`, `armed refdir <path>`, `refdir-failed <path>`
+(paths relative to the gitdir) — and `refdir-failed` names an act the
+heal could not complete (an unreachable group, ACL-less filesystem).
+
 Deliberately NOT healed (measured in #678, not assumed):
 `FETCH_HEAD` and `COMMIT_EDITMSG` are written in place and never flip
 ownership; reflogs under `logs/` append into a non-sticky directory;
-loose refs live in the non-sticky `refs/` tree; `.git/config` stays
+loose ref *files* keep floating with their writer — only the
+`refs/heads` *directories* carry the birth-net leg above, while
+`refs/remotes` and `refs/tags` directories stay the documented
+residual (same birth mechanics, not the measured lockout scope);
+`.git/config` stays
 developer-owned as the deliberate #651 pin; and the `rebase-merge/` /
 `rebase-apply/` directories are left alone — the agent can always
 empty them, only their final `rmdir` needs the sticky `.git`, so an

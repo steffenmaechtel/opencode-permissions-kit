@@ -338,6 +338,12 @@ _dgh_run() {
         DOCTOR_ROOT="${1:-$WORK/dgh/proj}"
         DOCTOR_USER=opencode-dgh-agent
         doctor_git_heal
+        # #851 a C3: the warn-tally pin reads the section's counter —
+        # the doctor verdict (rc 2 = warnings only) tallies THIS
+        # counter, so a row that counts here is a warn the verdict
+        # sees. Off by default: the flag is opt-in.
+        [ "${DGH_EMIT_TALLY:-0}" = 1 ] &&
+            printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
     ) 2>&1
 }
 _dgh_stage
@@ -616,23 +622,59 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable -- the #836 masked-ACL arm did not run"
 fi
-# #836 birth-net arm (tool-gated): default ACLs on the gitdir root
-# render the INFO row while the warn band stays quiet for the same
+# #836 birth-net arm (tool-gated; flipped by #840): default ACLs on
+# the gitdir root render the PRESENCE row — the designed norm since
+# the heal arms them — while the warn band stays quiet for the same
 # fixture (the healed control's absence grep rebased: the info row's
 # key is not 'heal drift').
 if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
     _ddr_reset
     setfacl -d -m "g:$(id -gn):rwx" "$WORK/dgh/proj/.git"
     _out=$(_dgh_run || true)
-    if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj/.git — default ACLs present (the birth net is active)" &&
+    if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj/.git — default ACLs present (the birth net is active, the designed norm)" &&
         ! printf '%s' "$_out" | grep -qE '\.git/(config|hooks) — '; then
-        pass "doctor git-heal: gitdir default ACLs render the birth-net info row, not drift (#836)"
+        pass "doctor git-heal: gitdir default ACLs render the birth-net norm row, not drift (#836/#840)"
     else
-        fail "doctor git-heal: birth-net arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -1)) (#836)"
+        fail "doctor git-heal: birth-net arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -1)) (#836/#840)"
     fi
     setfacl -b "$WORK/dgh/proj/.git"
 else
     echo "skip: acl tools unavailable -- the #836 birth-net arm did not run"
+fi
+# #840 absence arm (tool-gated; the status twin pins the idiom's
+# origin): a gitdir without defaults renders the MISSING row — the
+# anomaly signal now that the heal contract arms the net (warn class,
+# names the re-arm path).
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ddr_reset
+    setfacl -b "$WORK/dgh/proj/.git"
+    _out=$(_dgh_run || true)
+    if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj/.git — default ACLs MISSING (the birth net is off)" &&
+        printf '%s' "$_out" | grep -qF 'raw terminal umask' &&
+        printf '%s' "$_out" | grep -qF 'a bare update re-heals' &&
+        ! printf '%s' "$_out" | grep -qF 'default ACLs present'; then
+        pass "doctor git-heal: a stripped net renders the MISSING row, the anomaly signal (#840)"
+    else
+        fail "doctor git-heal: birth-net absence arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#840)"
+    fi
+    # the absence row is a COUNTED warn (#851 a C3): the differential —
+    # the same fixture with the net armed vs stripped — the stripped
+    # run's tally must exceed the armed run's by the MISSING row; a
+    # flip to ui_kv leaves both tallies equal (delta 0 = red).
+    setfacl -d -m "g:$(id -gn):rwx" "$WORK/dgh/proj/.git"
+    _dgh_t_armed=$(DGH_EMIT_TALLY=1 _dgh_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$') || _dgh_t_armed=""
+    setfacl -b "$WORK/dgh/proj/.git"
+    _dgh_t_stripped=$(DGH_EMIT_TALLY=1 _dgh_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$') || _dgh_t_stripped=""
+    # both captures must exist (#851 b F2): empty on a total emit
+    # failure would make the bare defaults green the pass vacuously
+    if [ -n "${_dgh_t_armed:-}" ] && [ -n "${_dgh_t_stripped:-}" ] &&
+        [ "${_dgh_t_stripped}" -gt "${_dgh_t_armed}" ]; then
+        pass "doctor git-heal: the MISSING row counts as a warn in the tally (#840)"
+    else
+        fail "doctor git-heal: absence warn tally (armed=${_dgh_t_armed:-unset} stripped=${_dgh_t_stripped:-unset}) (#840)"
+    fi
+else
+    echo "skip: acl tools unavailable -- the #840 birth-net absence arm did not run"
 fi
 # #839 a F5 strip arm (tool-gated; the status twin pins the idiom's
 # origin): the birth-net row renders the tr-stripped gitdir path.

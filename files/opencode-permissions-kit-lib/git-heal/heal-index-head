@@ -39,9 +39,30 @@
 #                        probes 2026-11-20).
 #   NOT healed, on measurement: FETCH_HEAD and COMMIT_EDITMSG
 #   (in-place writes never flip), logs/** (append into a non-sticky
-#   dir), loose refs (non-sticky refs/), config (the deliberate #651
-#   developer-owned pin), rebase-merge/ + rebase-apply/ directories
-#   (rmdir residual documented in docs/how-to/git-heal-hooks.md).
+#   dir), loose ref FILES (ownership floats with the writer; the
+#   refs/heads DIRS carry the #840 birth-net leg below), refs/remotes
+#   and refs/tags dirs (same birth mechanics, not the measured
+#   lockout scope — the documented residual), config (the deliberate
+#   #651 developer-owned pin), rebase-merge/ + rebase-apply/
+#   directories (rmdir residual documented in
+#   docs/how-to/git-heal-hooks.md).
+#
+# Birth-net leg for ref dirs (#840): refs/heads/** DIRECTORIES get
+# group-write repaired (chmod g+rwxs — the update chmod walk's own
+# shape) and the default-ACL template (re-)armed (setfacl -d -m
+# g:<group>:rwx, a per-directory umask override; the shape the
+# gitdir heal arms and the fs-baseline pass materializes), per dir,
+# both legs conditional — steady state stays ACT-free and row-quiet
+# (unlike the operand rows, which ride every attempt). The class it
+# closes: a dev-laid slash-branch dir born under umask 022 is 2755
+# (setgid inherited, NO group write) — the agent cannot lock refs
+# under it until the next update's chmod walk; a gitdir stripped of
+# its defaults births the same way in every umask context. The hooks
+# fire immediately after the creating op, closing the birth->heal
+# window. Audit rows ride the shared log: healed refdir <path>,
+# armed refdir <path>, refdir-failed <path> (path relative to the
+# gitdir, control bytes stripped — dir names under refs/ are
+# agent-influenceable).
 #
 # Runs as ROOT: invoked by the developer-side post-* hooks
 # (git-heal/hooks/) through a narrow sudoers grant (templates/
@@ -59,7 +80,21 @@
 # would chown the shared inode -- protected_hardlinks is the kernel's
 # line, the nlink check here is the kit's); chown(1) runs with -h so a
 # last-instant symlink swap can only ever chown the link inode, never
-# the target it points at.
+# the target it points at. The ref-dir leg adds its own pairing: [ -L ]
+# per component on the operand (refs, refs/heads — the entry gate gates
+# the parents once, and the gitdir itself is dev-owned sticky where the
+# agent cannot swap it), find -type d never selects or traverses links,
+# and the worker re-verifies every dir once at its loop top, before
+# the dir's acts: readlink -f re-resolves the full path and a dir
+# whose resolution leaves the gitdir is skipped — an intermediate
+# component swapped after enumeration (the stale-string shape: {} +
+# delivers strings that pre-date the swap) cannot redirect root's
+# acts outside the tree (#851 a A1, probe-backed). The documented
+# residual spans one dir's acts — from that containment check through
+# the chmod leg and the defaults probe to the setfacl act (chmod has
+# no -h form; the heal's own perm walks carry the same class with no
+# act-time re-check at all, the pre-#851 baseline), and both acts are
+# additive-only (g+rwxs, one default group grant).
 #
 # Test overrides (unit suite only, never set in production):
 #   GH_LIBDIR         base for the default log path
@@ -304,4 +339,92 @@ for f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
             say "chown failed on $p and could not append $_gh_log"
     fi
 done
+
+# --- birth-net leg for ref dirs (#840) — see the header -----------------------
+# The operand loop above is the fixed-name set; this leg walks the
+# refs/heads tree (the measured lockout scope; refs/remotes and
+# refs/tags stay the documented residual — same birth mechanics, not
+# the issue scope). Per dir, conditional, steady-state-quiet; each
+# dir is [ -L ]-re-checked and containment-resolved once at its loop
+# top, before its acts (L5, the header pairing note).
+_gh_rd="$gd/refs/heads"
+if [ -L "$gd/refs" ] || [ -L "$_gh_rd" ]; then
+    say "skip (symlink): $_gh_rd"
+elif [ -d "$_gh_rd" ]; then
+    # Tool gate: without getfacl/setfacl the defaults leg degrades to
+    # a say line (the mode leg needs no tools); the acl=0 flag rides
+    # into the worker as a plain argv word.
+    _gh_rdacl=1
+    command -v getfacl >/dev/null 2>&1 &&
+        command -v setfacl >/dev/null 2>&1 || _gh_rdacl=0
+    [ "$_gh_rdacl" = 1 ] ||
+        say "ref-dir default-ACL leg skipped (getfacl/setfacl unavailable)"
+    # The walk: find -type d never selects or traverses symlinks (no
+    # -L), and the sh -c worker re-checks [ -L ] and re-resolves the
+    # full path (readlink -f containment against the gitdir, the
+    # #851 a A1 stale-string closure) once per dir at its loop top,
+    # before the dir's acts — refs/ is non-sticky group-writable, its
+    # entries are agent-swappable. argv-fed through {} +, never
+    # line-split: a
+    # newline-bearing planted name cannot forge a second operand (the
+    # _gp_projects doctrine). The worker is a fresh sh: say is
+    # re-defined inline, comments inside stay apostrophe-free (the
+    # worker-string rule), and the audit paths are control-byte
+    # stripped (dir names under refs/ are agent-influenceable, a raw
+    # newline would forge log rows — the _gp_disp discipline).
+    find "$_gh_rd" -type d -exec sh -c '
+        _wr_say() { printf "[opk git-heal] %s\n" "$*" >&2; }
+        g=$1
+        lg=$2
+        base=$3
+        acl=$4
+        shift 4
+        for d do
+            [ -L "$d" ] && continue
+            case $(readlink -f -- "$d") in
+                "$base" | "$base"/*) ;;
+                *) continue ;;
+            esac
+            rel=${d#"$base"/}
+            rel=$(printf "%s\n" "$rel" | tr -d "\000-\037\177")
+            mode=$(stat -c %A -- "$d" 2>/dev/null) || continue
+            # mode leg: dirs lacking group write (the 2755 birth
+            # class) get g+rwxs — the update chmod walk shape
+            case "$mode" in
+                ?????w*) ;;
+                *)
+                    if chmod g+rwxs -- "$d" 2>/dev/null; then
+                        printf "%s caller_uid=%s gitdir=%s healed refdir %s\n" \
+                            "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
+                            >>"$lg" 2>/dev/null ||
+                            _wr_say "healed refdir $rel but could not append $lg"
+                    else
+                        _wr_say "chmod failed: $rel"
+                        printf "%s caller_uid=%s gitdir=%s refdir-failed %s\n" \
+                            "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
+                            >>"$lg" 2>/dev/null ||
+                            _wr_say "refdir failure on $rel and could not append $lg"
+                    fi
+                    ;;
+            esac
+            [ "$acl" = 1 ] || continue
+            # defaults leg: re-arm the template where no default
+            # entries exist (getfacl prints none)
+            getfacl --omit-header -p "$d" 2>/dev/null | grep -q "^default:" && continue
+            if setfacl -d -m "g:$g:rwx" -- "$d" 2>/dev/null; then
+                printf "%s caller_uid=%s gitdir=%s armed refdir %s\n" \
+                    "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
+                    >>"$lg" 2>/dev/null ||
+                    _wr_say "armed refdir $rel but could not append $lg"
+            else
+                _wr_say "setfacl failed: $rel"
+                printf "%s caller_uid=%s gitdir=%s refdir-failed %s\n" \
+                    "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
+                    >>"$lg" 2>/dev/null ||
+                    _wr_say "refdir failure on $rel and could not append $lg"
+            fi
+        done
+    ' _gh_refdirs "$_gh_group" "$_gh_log" "$gd" "$_gh_rdacl" {} + ||
+        say "ref-dir birth-net walk incomplete on $_gh_rd"
+fi
 exit 0

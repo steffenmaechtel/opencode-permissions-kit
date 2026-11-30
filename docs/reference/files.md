@@ -295,8 +295,12 @@ Deployment notes:
 The git-heal audit log lives outside this tree by design (next to the
 heal script it serves): `/usr/local/lib/opencode-permissions-kit/git-heal/heal.log`,
 runtime-created, one line per heal attempt — a `healed` row on success,
-a `chown-failed` row when the operand's chown failed (#820 G6); a full
-heal of a conflict-state repository writes up to eleven lines.
+a `chown-failed` row when the operand's chown failed (#820 G6), plus
+the ref-dir birth-net rows (`healed refdir`, `armed refdir` — each
+only where the state is missing — and `refdir-failed` when the leg
+could not complete an act, #840); a full heal of a conflict-state
+repository writes up to eleven operand rows, plus the ref-dir rows
+where state is missing.
 
 ## Project-side: opk.json
 
