@@ -2141,4 +2141,4 @@ check "update.sh re-stamps install.conf right after the library deploy (#822 U5)
         [ "$_p3" -lt "$_p5" ] && [ "$_p5" -lt "$_p6" ]' _ "$UPDATE"
 
 # --- Summary ----------------------------------------------------------------------
-suite_done "tests"
+suite_done "update-flags tests"

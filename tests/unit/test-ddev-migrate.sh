@@ -2061,4 +2061,4 @@ check_live "import arm: the shape gate precedes the id gate (#844 c S1)" \
 # Cleanup the fixture sandbox root. Unit-test policy (0.0.42e C1): suites
 # touch only their scratch and /tmp,/var/tmp -- never real project trees.
 rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
-suite_done "tests"
+suite_done "ddev-migrate tests"

@@ -271,4 +271,4 @@ check "hostname mode: clean hostname reaches ddev hostname" \
 rm -rf "$HOSTS_WORK"
 
 # --- Summary -----------------------------------------------------------------------
-suite_done "tests"
+suite_done "ddev-hosts tests"
