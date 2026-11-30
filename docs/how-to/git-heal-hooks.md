@@ -103,6 +103,13 @@ sudo opk git-heal off      # unsets core.hooksPath — only if it holds
 sudo opk git-heal status   # state, kit pieces, per-root lockout risks
 ```
 
+A carrier file defining `core.hooksPath` MORE THAN ONCE (hand-edited
+duplicate lines) has no single current value, so `on` and `off` refuse
+loud instead of ranking the carriers — inspect each file with
+`git config -f <file> --get-all core.hooksPath` and clear the duplicate
+lines yourself; `opk uninstall` reports the same shape as a loud WARN
+and leaves those carriers untouched.
+
 `opk status` reports the same state as a `Git heal hooks` section, and
 `opk doctor` shows a per-project `git-heal` row classifying the current
 lockout risk; both also carry the #653 heal-drift, repo-config-key,

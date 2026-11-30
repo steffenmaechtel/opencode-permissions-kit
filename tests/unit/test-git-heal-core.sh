@@ -1456,6 +1456,82 @@ else
 fi
 rm -rf "${WORK:?}/devhome-f"
 
+# #835 W1: MULTI-VALUED carriers. A carrier defining core.hooksPath more
+# than once has no single current value (the plain get answers with only
+# the LAST line, probed git 2.56.1; the read helpers go through --get-all
+# and count). Pre-W1 every reader ranked the carrier on that last value:
+# state said on/foreign, off's sweep skipped the carrier silently and the
+# kit-owned duplicate survived the off. The rc-2 attribution degrades loud
+# instead: state unknown, on/off refuse, the sweep counts the carrier
+# failed and the caller names it.
+mkdir -p "${WORK:?}/devhome-g"
+printf '[core]\n\thooksPath = %s\n\thooksPath = /foreign-last-g\n' \
+    "$WORK/lib/git-heal/hooks" >"$WORK/devhome-g/.gitconfig"
+_out=$(GH_DEV_HOME="$WORK/devhome-g" INSTALL_CONF="$WORK/install.conf" sh -c \
+    '. "$1"; ui_error() { echo "ERR: $*" >&2; }; _ghc_state' _ "$CORE" 2>&1)
+if [ "$_out" = unknown ]; then
+    pass "core: state unknown over a multi-valued carrier (#835 W1)"
+else
+    fail "core: multi-carrier state (got $_out) (#835 W1)"
+fi
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-g" GH_SUDO="" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; ui_info() { :; }; ui_success() { echo "ok: $*"; }; \
+        ui_detail() { :; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_off' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'defined more than once' &&
+    [ "$(git config --file "$WORK/devhome-g/.gitconfig" --get-all core.hooksPath | wc -l)" = 2 ]; then
+    pass "core: off refuses a multi-valued carrier loud, values intact (#835 W1)"
+else
+    fail "core: off multi leg (rc=$_hr_rc out=$_out) (#835 W1)"
+fi
+rm -rf "${WORK:?}/devhome-g"
+# the sweep-level twin: the merged read stays single-valued (the clean
+# primary defines the key) while the XDG carrier is multi — off must name
+# the skipped carrier, and the clean kit carrier is still unset (kit bytes)
+mkdir -p "${WORK:?}/devhome-g2/.config/git"
+printf '[core]\n\thooksPath = %s\n' "$WORK/lib/git-heal/hooks" >"$WORK/devhome-g2/.gitconfig"
+printf '[core]\n\thooksPath = /a-g2\n\thooksPath = %s\n' \
+    "$WORK/lib/git-heal/hooks" >"$WORK/devhome-g2/.config/git/config"
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-g2" GH_SUDO="" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; ui_info() { :; }; ui_success() { echo "ok: $*"; }; \
+        ui_detail() { :; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_off' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'defined more than once' &&
+    printf '%s' "$_out" | grep -qF "$WORK/devhome-g2/.config/git/config" &&
+    [ -z "$(git config --file "$WORK/devhome-g2/.gitconfig" core.hooksPath 2>/dev/null)" ] &&
+    [ "$(git config --file "$WORK/devhome-g2/.config/git/config" --get-all core.hooksPath | wc -l)" = 2 ]; then
+    pass "core: off names the sweep-level multi carrier, clean kit carrier unset (#835 W1)"
+else
+    fail "core: off sweep-multi leg (rc=$_hr_rc out=$_out) (#835 W1)"
+fi
+rm -rf "${WORK:?}/devhome-g2"
+# on refuses BEFORE anything is touched: no sudoers render, no write
+mkdir -p "${WORK:?}/devhome-g3"
+printf '[core]\n\thooksPath = /a-g3\n\thooksPath = /b-g3\n' >"$WORK/devhome-g3/.gitconfig"
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-g3" GH_SUDO="" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; ui_info() { :; }; ui_success() { echo "ok: $*"; }; \
+        ui_detail() { :; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_on' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'defined more than once' &&
+    [ "$(git config --file "$WORK/devhome-g3/.gitconfig" --get-all core.hooksPath | wc -l)" = 2 ]; then
+    pass "core: on refuses a multi-valued carrier before any write (#835 W1)"
+else
+    fail "core: on multi leg (rc=$_hr_rc out=$_out) (#835 W1)"
+fi
+rm -rf "${WORK:?}/devhome-g3"
+
 # The #100 consent discipline survives the XDG fix: a foreign value in
 # an XDG-only home is foreign (reported, never touched by off).
 git config --file "$WORK/devhome-xdg/.config/git/config" core.hooksPath /dev/null

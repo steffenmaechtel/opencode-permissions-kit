@@ -2342,8 +2342,10 @@ status_section_root_equiv() {
     sra_groups_rc=0
     sra_finding=false
     # (#822 U6) every TRANSIENT probe-failure arm counts here (a dead
-    # id -nG, an unstatable socket, a broken sudoers, a silent sudo
-    # probe); the closing result row keys on it — an affirmative green
+    # id -nG, an unstatable socket — statable-and-skipped under a
+    # non-traversable parent included, the #841 arm below —, a broken
+    # sudoers, a silent sudo probe); the closing result row keys on it
+    # — an affirmative green
     # "no root-equivalent access found" over a degraded audit violated
     # this file's own leak-scan discipline ("rc != 0 renders as
     # 'unscannable', never as clean"). The win-interop unknown stays
@@ -2390,7 +2392,31 @@ status_section_root_equiv() {
     fi
     sra_seen=""
     for sra_s in $sra_sock_list; do
-        [ -S "$sra_s" ] || continue
+        if [ ! -S "$sra_s" ]; then
+            # (#841) a plain [ -S ] skip conflates "not a socket" (ENOENT —
+            # the normal host shape, every listed default absent) with a
+            # probe FAILURE: under a non-traversable parent (restricted
+            # /var/lib/lxd, a 0710 runtime dir) the stat itself fails with
+            # EACCES and the socket rendered NO row at all — the section
+            # could close green over a degraded audit, the #569 M2 class
+            # the rc-2 arm below already covers for statable sockets.
+            # POSIX [ -S ] cannot split ENOENT from EACCES, so the failed
+            # test re-probes with the diagnostic captured (LC_ALL=C, the
+            # status_sudo_verdict discipline): Permission denied renders
+            # the counted unknown row (the same wording the rc-2 arm
+            # uses), every other rc (ENOENT, ENOTDIR) stays a silent skip.
+            sra_probe_out=$(LC_ALL=C ls -Ld "$sra_s" 2>&1)
+            sra_probe_rc=$?
+            if [ "$sra_probe_rc" -ne 0 ]; then
+                case "$sra_probe_out" in
+                    *"Permission denied"*)
+                        sra_unknown=$((sra_unknown + 1))
+                        ui_kv "socket" "$sra_s — unknown (cannot stat the socket)"
+                        ;;
+                esac
+            fi
+            continue
+        fi
         # dedup (symlinked paths resolve to the same socket)
         sra_r=$(readlink -f "$sra_s" 2>/dev/null || echo "$sra_s")
         case " $sra_seen " in *" $sra_r "*) continue ;; esac

@@ -540,7 +540,21 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         _es_dir="${1:-$PWD/.ddev}"
         [ -f "$INSTALL_CONF" ] || _es_err "ensure-shared: $INSTALL_CONF not found — is the kit installed?"
         _es_user=$(sed -n 's/^OPENCODE_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//')
-        [ -n "$_es_user" ] || _es_err "ensure-shared: install.conf has no OPENCODE_USER"
+        [ -n "$_es_user" ] || _es_user=opencode
+        # Shape-gate the conf value before ANY argv (#835 W3, the
+        # ddev-migrate / ddev-as-opencode sibling idiom, #670 a M2
+        # class): an option-shaped value (`-u`) makes the `id -u` gate
+        # below parse the value as a FLAG and print the CALLER's uid —
+        # the junk passed the gate and reached the sudo -u argv.
+        # Charset gate, scrubbed warn, canonical fallback (an empty
+        # value falls back silently, the ddev-migrate parity).
+        case "$_es_user" in
+            *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+                _es_bad="$(printf '%s' "$_es_user" | tr -c 'A-Za-z0-9_.-' '?')"
+                ui_warn "invalid OPENCODE_USER value in install.conf ('$_es_bad') — falling back to 'opencode'"
+                _es_user=opencode
+                ;;
+        esac
         id -u "$_es_user" >/dev/null 2>&1 || _es_err "ensure-shared: user '$_es_user' does not exist"
         _es_helper="$LIBDIR/bin/ddev-as-opencode"
         [ -f "$_es_helper" ] || _es_err "ensure-shared: $_es_helper not found — is the kit installed?"

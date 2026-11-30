@@ -1725,8 +1725,12 @@ do_deploy_phase() {
         # The FILE keeps its previous value (or stays unset — the wrapper
         # detects at runtime); the in-process gate below follows the same
         # value so the 2.x TUI branch matches what the wrapper resolves.
+        # Sanitized at the extraction point (the #842 class sweep's third
+        # site): the stamp reaches the log line below — hand-edited
+        # control bytes must not forge it.
         OPENCODE_MAJOR=$(sed -n 's/^OPENCODE_MAJOR=//p' /etc/opencode-permissions-kit/install.conf \
             2>/dev/null | tail -1 | sed 's/^"//;s/"$//' || true)
+        OPENCODE_MAJOR="$(printf '%s' "$OPENCODE_MAJOR" | tr -c 'A-Za-z0-9_.-' '?' 2>/dev/null || true)"
         OPENCODE_MAJOR="${OPENCODE_MAJOR:-1}"
         ui_warn "opencode version probe unparseable — OPENCODE_MAJOR stamp left unchanged"
         ui_detail "if the binary hangs, fix it and re-run install.sh — an unset stamp is detected at runtime"

@@ -100,7 +100,7 @@ else
     # config -f <carrier> core.hooksPath — read-only at the same
     # authority; the anchored shape cannot match an --unset line); any
     # OTHER sudo command in dry-run mode is a bug.
-    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo test -f /etc/openchamber/policy\.json$|^sudo grep -q .* /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+ core\.hooksPath$' "$WORK/log" 2>/dev/null || true)"
+    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo test -f /etc/openchamber/policy\.json$|^sudo grep -q .* /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+( --get-all)? core\.hooksPath$' "$WORK/log" 2>/dev/null || true)"
     if [ -z "$_destructive" ]; then
         pass "--dry-run executes no destructive sudo command (only read-only probes)"
     else

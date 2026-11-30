@@ -630,4 +630,8 @@ access is an admin decision:
 Deliberately **not** flagged: `snapd`'s socket (gated by peer credentials)
 and `newuidmap`/`newgidmap` (setuid, but bounded to `/etc/subuid` ranges —
 required by the rootless backends). The audit is stat math only — no
-privileged probes. Override the socket list with `ROOT_EQUIV_SOCKS="…"`.
+privileged probes. A listed socket the audit cannot even stat (a parent
+directory restricted to another group, e.g. LXD hosts keeping
+`/var/lib/lxd` to the `lxd` group) renders an `unknown` row and counts
+into the `incomplete` result — a hidden socket is never a silent skip.
+Override the socket list with `ROOT_EQUIV_SOCKS="…"`.

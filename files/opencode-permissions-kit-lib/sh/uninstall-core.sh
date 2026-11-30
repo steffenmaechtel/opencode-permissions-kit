@@ -171,6 +171,32 @@ un_opencode_user_gate() {
     esac
 }
 
+# un_developer_user_gate: shape-gate DEFAULT_USER (the #835 W2 sibling
+# of un_opencode_user_gate, one gate at load covering EVERY downstream
+# consumer: the id -gn/-g probes in un_context_load, the getent home
+# lookup, the sudo -u gitconfig arms, the gpasswd/chown reverts).
+# Threat model: install.conf is root-owned but hand-editable; the
+# writer's charset gate allows a leading '-', which is the
+# option-argv shape (`id -gn --help` answers with usage, a dash-leading
+# value can steer flags). Charset: the gate's conservative set,
+# leading/trailing dot and leading hyphen refused. Invalid (non-empty)
+# → the loud non-fatal degrade: the value EMPTIES (there is no
+# canonical developer literal to fall back to), the diagnostic prints
+# the SANITIZED value (the pr-00263 a F9 shape), and the downstream
+# missing-name arms skip loudly (recorded skips, no silent
+# wrong-operand). An empty value stays untouched: no conf line and the
+# entry's whoami default are the normal shapes.
+un_developer_user_gate() {
+    [ -n "${DEFAULT_USER:-}" ] || return 0
+    case "$DEFAULT_USER" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _ud_bad="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"
+            echo "WARN: invalid DEFAULT_USER value in install.conf ('$_ud_bad') — developer-addressed steps will skip" >&2
+            DEFAULT_USER=""
+            ;;
+    esac
+}
+
 # install.conf sourcing + sharing-group/kit-id context: the entry
 # calls this before the first prompt (see the body comments).
 un_context_load() {
@@ -182,6 +208,7 @@ un_context_load() {
     fi
     OPENCODE_USER="${OPENCODE_USER:-opencode}"
     un_opencode_user_gate
+    un_developer_user_gate
     # Sharing group: the opencode user's own usergroup; prefer the live value.
     OPENCODE_GROUP="${OPENCODE_GROUP:-opencode}"
     LIVE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"
@@ -504,13 +531,22 @@ kit-owned lines only; your own entries stay)" "n")" = "y" ]; then
 # active hooksPath into a false "not active" (#198 a W1 class — probes
 # run at the op's authority). UN_GH_SUDO set-and-empty (unit seam, the
 # GH_SUDO shape, never set in production) runs git in place for the
-# sandbox.
+# sandbox. The read goes through --get-all with line-count attribution
+# (the git-heal-core _ghc_hookspath_read mirror, #835 W1): rc 2 = the
+# key is defined MORE THAN ONCE — no single value exists (the plain get
+# answers with only the LAST line, probed git 2.56.1), and the callers
+# refuse loud instead of ranking the carrier on an ambiguous read.
 _un_gh_cfgread() {
     if [ -n "${UN_GH_SUDO+x}" ] && [ -z "${UN_GH_SUDO:-}" ]; then
-        git config -f "$1" core.hooksPath 2>/dev/null
+        _un_gh_rv=$(git config -f "$1" --get-all core.hooksPath 2>/dev/null) || return 1
     else
-        sudo git config -f "$1" core.hooksPath 2>/dev/null
+        _un_gh_rv=$(sudo git config -f "$1" --get-all core.hooksPath 2>/dev/null) || return 1
     fi
+    if [ "$(printf '%s\n' "$_un_gh_rv" | wc -l)" -gt 1 ]; then
+        return 2
+    fi
+    printf '%s' "$_un_gh_rv"
+    return 0
 }
 
 # _un_gh_cfgunset <carrier>: unset the carrier's core.hooksPath AS THE
@@ -566,6 +602,10 @@ un_git_heal_remove() {
     # writer's charset gate allows a leading '-', which is the
     # option-argv shape the gate exists for). Charset: the gate's
     # conservative set, leading/trailing dot and leading hyphen refused.
+    # Since #835 W2 the SAME shape is gated once at load
+    # (un_developer_user_gate in un_context_load — every downstream
+    # consumer covered); this local gate stays as the second line of
+    # defense for direct callers of this section.
     # Invalid or empty → the loud non-fatal degrade arm; the diagnostic
     # prints the SANITIZED value (the pr-00263 a F9 shape, #834 a S2 —
     # a newline-bearing value must not forge transcript lines), so
@@ -601,18 +641,38 @@ un_git_heal_remove() {
     # primary does not define the key — rc 0 + empty is the explicit
     # hooks-disable value that MASKS the XDG carrier, the
     # _ghc_dev_hooks_path probe table: #818 b G2 masking row,
-    # #818 c G3 rc attribution).
+    # #818 c G3 rc attribution). rc 2 = the defining carrier is
+    # MULTI-VALUED (#835 W1): collected in $_un_gh_multi, never ranked —
+    # a single-value report over an ambiguous carrier is exactly the
+    # false state this section must not print.
     _un_gh_cur=""
     _un_gh_cur_rc=0
+    _un_gh_multi=""
     _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.gitconfig") || _un_gh_cur_rc=$?
-    if [ "$_un_gh_cur_rc" -ne 0 ]; then
-        _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.config/git/config") || true
+    if [ "$_un_gh_cur_rc" -eq 2 ]; then
+        _un_gh_multi="$_un_gh_multi $_un_gh_home/.gitconfig"
+    elif [ "$_un_gh_cur_rc" -ne 0 ]; then
+        _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.config/git/config") || _un_gh_cur_rc=$?
+        if [ "$_un_gh_cur_rc" -eq 2 ]; then
+            _un_gh_multi="$_un_gh_multi $_un_gh_home/.config/git/config"
+            _un_gh_cur=""
+        fi
     fi
     # Sweep BOTH carriers for kit-owned values (every arm — the merged
-    # read can mask a copy, #818 c G1); each unset is rc-observed.
+    # read can mask a copy, #818 c G1); each unset is rc-observed. A
+    # multi-valued carrier (#835 W1) is skipped loud: collected in
+    # $_un_gh_multi, nothing unset there (git's --unset would refuse it
+    # with rc 5 anyway).
     _un_gh_masked=""
     for _un_gh_f in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do
-        _un_gh_v=$(_un_gh_cfgread "$_un_gh_f") || true
+        _un_gh_v=""
+        _un_gh_v_rc=0
+        _un_gh_v=$(_un_gh_cfgread "$_un_gh_f") || _un_gh_v_rc=$?
+        if [ "$_un_gh_v_rc" -eq 2 ]; then
+            _un_gh_multi="$_un_gh_multi $_un_gh_f"
+            continue
+        fi
+        [ "$_un_gh_v_rc" -eq 0 ] || continue
         [ "$_un_gh_v" = "$_un_gh_dir" ] || continue
         if [ "$DRY_RUN" = true ]; then
             # DRY names the real command shape, not the helper (the
@@ -640,7 +700,9 @@ un_git_heal_remove() {
     elif [ -n "$_un_gh_cur" ]; then
         echo "core.hooksPath holds a foreign value ($_un_gh_cur) — left untouched."
         log "git heal hooks: foreign core.hooksPath left in place"
-    else
+    elif [ -z "$_un_gh_multi" ]; then
+        # #835 W1: no green "not active" over a carrier the reads could
+        # not rank — the multi WARN below carries the state instead.
         echo "git heal hooks not active (no core.hooksPath set)."
         log "git heal hooks: none active"
     fi
@@ -649,6 +711,13 @@ un_git_heal_remove() {
     if [ "$_un_gh_cur" != "$_un_gh_dir" ] && [ -n "$_un_gh_masked" ]; then
         echo "masked kit-owned copy unset from:${_un_gh_masked# }"
         log "git heal hooks: masked kit-owned copies unset:${_un_gh_masked# }"
+    fi
+    if [ -n "$_un_gh_multi" ]; then
+        echo "WARN: core.hooksPath defined more than once in:${_un_gh_multi# } —" >&2
+        echo "      a single-value read is ambiguous, nothing unset there; inspect" >&2
+        echo "      each file with 'git config -f <file> --get-all core.hooksPath' and" >&2
+        echo "      clear the duplicate lines as $DEFAULT_USER." >&2
+        log "git heal hooks: multi-valued core.hooksPath left in place ($_un_gh_multi)"
     fi
     if [ -n "$_un_partial" ]; then
         # The hint is the SAME version-independent -f form the sweep used

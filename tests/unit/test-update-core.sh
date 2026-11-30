@@ -298,6 +298,52 @@ else
     fail "install.conf re-stamp content broken ($(cat "$_ic_file"))"
 fi
 
+# --- 8b. #842: the major stamp is sanitized at the extraction point -------------
+# install.conf is hand-editable root-owned bytes; when the binary probe is
+# unparseable exactly then, the stamp feeds the transcript rows (the
+# resolve-detail / warn / log arms) — and interior tabs, CR and ESC bytes
+# used to ride in raw (transcript forging). current_opencode_major and the
+# sync_tui_registration twin now run the extraction through the house tr
+# idiom. The REAL helper runs with a post-source opencode_version_line stub
+# answering unparseable junk (sourcing re-defines pre-source stubs, the
+# #439 b B2 rule), so the fallback path executes; CONFDIR points at the
+# scratch conf (the entry owns the real CONFDIR, the suite its own).
+_major_conf="$WORK/major-conf"
+mkdir -p "$_major_conf"
+_major_run() { # <conf-line> -> the helper's echoed major
+    printf '%s\n' "$1" >"$_major_conf/install.conf"
+    sh -c '
+        CONFDIR="$1"
+        . "$2"
+        opencode_version_line() { echo "WARNING: unparseable junk"; }
+        current_opencode_major
+    ' _ "$_major_conf" "$LIB" 2>&1 || true
+}
+_maj_legit=$(_major_run 'OPENCODE_MAJOR="2"')
+_maj_tab=$(_major_run "$(printf 'OPENCODE_MAJOR="a\tb"')")
+_maj_esc=$(_major_run "$(printf 'OPENCODE_MAJOR="\033[31m2"')")
+_maj_absent=$(_major_run 'VERSION=0.0.1')
+if [ "$_maj_legit" = "2" ]; then
+    pass "major stamp: a charset-clean stamp passes through unchanged (#842)"
+else
+    fail "major stamp: legit stamp corrupted (got=[$_maj_legit]) (#842)"
+fi
+if [ "$_maj_tab" = "a?b" ]; then
+    pass "major stamp: interior control byte renders as '?' (#842)"
+else
+    fail "major stamp: tab rode raw into the value (got=[$_maj_tab]) (#842)"
+fi
+if [ "$_maj_esc" = "??31m2" ]; then
+    pass "major stamp: ESC-sequence bytes render as '?', charset bytes survive (#842)"
+else
+    fail "major stamp: ESC bytes rode raw (got=[$_maj_esc]) (#842)"
+fi
+if [ "$_maj_absent" = "1" ]; then
+    pass "major stamp: no key keeps the major-1 last resort (#842)"
+else
+    fail "major stamp: absent-key default drifted (got=[$_maj_absent]) (#842)"
+fi
+
 # --- 9. ddev stamp probe: the old stamp survives when nothing answers --------------
 # Environment-marked (the 0.0.46a F2 class): the fallback probes the
 # literal /usr/local/bin/ddev and /usr/bin/ddev paths — a ddev on the

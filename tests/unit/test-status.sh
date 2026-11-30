@@ -637,8 +637,10 @@ fi
 # violating the leak scan's own "rc != 0 renders as 'unscannable', never
 # as clean" discipline. The counter keys the closing row: unknown-only
 # renders the counted "incomplete" warn, and a healthy audit keeps the
-# green negative. Counted are the FOUR TRANSIENT probe failures (dead
-# id -nG, unstatable socket, sudoers-trouble, silent sudo probe); the
+# green negative. Counted are the FIVE TRANSIENT probe failures (dead
+# id -nG, unstatable socket, sudoers-trouble, silent sudo probe, and
+# the #841 socket hidden under a non-traversable parent — its skip arm
+# counts since it is the same degraded-audit shape); the
 # win-interop stat unknown stays UNCOUNTED — host geometry, the 0.0.48b
 # W3 policy (#838 a C2) — which also makes the healthy leg ambient-robust
 # on WSL hosts (#838 a C5). The id stub kills -nG while keeping -u (=root)
@@ -714,10 +716,10 @@ fi
 # geometry-unknown is deliberately uncounted, #838 a C2), and the closing
 # row gates on the counter (comment-stripped presence legs + the count)
 if live_src "$STATUS_CORE" | grep -qF 'sra_unknown=$((sra_unknown + 1))' &&
-    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 4 ] &&
+    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 5 ] &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "result" "incomplete — $sra_unknown probe(s) unknown, not a clean negative"' &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"'; then
-    pass "result row wiring: 4 transient arms count, closing row gates on the counter (#822 U6, #838 a C2)"
+    pass "result row wiring: 5 transient arms count, closing row gates on the counter (#822 U6, #838 a C2, #841)"
 else
     fail "result row wiring: unknown arms/counter gate drifted (#822 U6)"
 fi
@@ -734,6 +736,70 @@ if live_src "$STATUS_CORE" | grep -qF 'status_win_interop_verdict /mnt/c/Windows
     pass "section wiring: stat-failed win-interop and socket rows render unknown (#569)"
 else
     fail "section wiring: unknown rows for stat-failed probes (#569)"
+fi
+
+# --- 1c3c. #841: a socket under a non-traversable parent renders unknown ----
+# The old `[ -S ] || continue` skip conflated "not a socket" (ENOENT, the
+# normal host shape — silent skip) with a probe FAILURE (EACCES under a
+# restricted parent): the socket rendered NO row at all and the section
+# could close the affirmative green over a degraded audit. The failed test
+# now re-probes with the diagnostic captured: Permission denied renders the
+# counted unknown row (the rc-2 arm's wording), ENOENT stays a silent skip.
+# Real socket, real ls, real permissions — no stubs can fake the kernel's
+# EACCES. The jail dir returns to 0755 before the arm ends: the harness
+# EXIT trap's rm cannot cross a 000 dir.
+_audit_jail="$WORK/e841-jail"
+mkdir -p "$_audit_jail"
+python3 - "$_audit_jail/hidden.sock" <<'PYEOF'
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.listen(1)
+PYEOF
+chmod 666 "$_audit_jail/hidden.sock"
+chmod 000 "$_audit_jail"
+_e841_out=$(
+    (
+        PATH="$_m3bin:$PATH" # the healthy id stub (-nG rc 0), healthy sudo
+        OPK_SUDO_STUB=clean
+        export PATH OPK_SUDO_STUB
+        set +e
+        . "$UI_LIB"
+        . "$STATUS_CORE"
+        OPENCODE_USER=opencode
+        ROOT_EQUIV_SOCKS="$_audit_jail/hidden.sock"
+        status_section_root_equiv
+    ) 2>&1 || true
+)
+chmod 755 "$_audit_jail" # restore BEFORE the harness trap (rm vs 000 dir)
+if printf '%s' "$_e841_out" | grep -qF 'unknown (cannot stat the socket)' &&
+    printf '%s' "$_e841_out" | grep -qF 'incomplete — ' &&
+    ! printf '%s' "$_e841_out" | grep -qF 'no root-equivalent access found'; then
+    pass "socket row: EACCES parent renders the counted unknown, never the green negative (#841)"
+else
+    fail "socket row: EACCES-parent socket skipped or audit stayed green (#841, out=$(printf '%s' "$_e841_out" | tail -4))"
+fi
+# the ENOENT negative: an absent path under a TRAVERSABLE parent stays a
+# silent skip — no unknown row, and the healthy audit keeps the green
+_e841_absent=$(
+    (
+        PATH="$_m3bin:$PATH"
+        OPK_SUDO_STUB=clean
+        export PATH OPK_SUDO_STUB
+        set +e
+        . "$UI_LIB"
+        . "$STATUS_CORE"
+        OPENCODE_USER=opencode
+        ROOT_EQUIV_SOCKS="$WORK/e841-truly-absent.sock"
+        status_section_root_equiv
+    ) 2>&1 || true
+)
+if ! printf '%s' "$_e841_absent" | grep -qF 'unknown (cannot stat the socket)' &&
+    ! printf '%s' "$_e841_absent" | grep -qF 'incomplete — ' &&
+    printf '%s' "$_e841_absent" | grep -qF 'no root-equivalent access found'; then
+    pass "socket row: ENOENT stays a silent skip, audit stays green (#841)"
+else
+    fail "socket row: ENOENT over-reports unknown or lost the green negative (#841, out=$(printf '%s' "$_e841_absent" | tail -4))"
 fi
 
 # --- 1c4. #594: group-probe failures are unknown, never counted verdicts --------

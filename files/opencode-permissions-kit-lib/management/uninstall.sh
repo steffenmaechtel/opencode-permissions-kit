@@ -220,7 +220,7 @@ un_pairing_guard() {
         un_umask_remove un_user_remove un_projects_revert \
         un_config_dirs_remove un_audit_log_remove \
         _un_revert_chown run_q un_group_membership_remove \
-        un_opencode_user_gate un_rc_q un_link_owned \
+        un_opencode_user_gate un_developer_user_gate un_rc_q un_link_owned \
         _un_gh_cfgread _un_gh_cfgunset; do
         command -v "$_npg" >/dev/null 2>&1 || {
             echo "error: function '$_npg' missing from uninstall-core.sh — version-skewed entry/lib pairing, refusing to run" >&2
