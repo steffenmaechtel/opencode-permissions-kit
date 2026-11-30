@@ -44,9 +44,10 @@ def stem_key(stem):
     return (0,) + tuple(int(x) for x in m.groups()[:3]) + (ord(m.group(4)) if m.group(4) else 0,)
 
 def vgroup(stem):
-    # Same coercion as stem_key (#850 a C1): vgroup receives the RAW batch
-    # value, and a non-string stem would TypeError here after the sort
-    # survived on the coerced copy.
+    # Same coercion as stem_key (#850 a C1) — defensive depth like the
+    # guard below (#850 b B1r): no stem reaches vgroup without passing
+    # stem_key's gate at the sort, so this str() and the named exit pin
+    # the shape, they are not a live crash path.
     stem = str(stem)
     m = re.match(r'pr-(\d+)', stem)
     if m: return 'pr-' + m.group(1)

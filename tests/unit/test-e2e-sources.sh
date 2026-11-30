@@ -300,12 +300,14 @@ check "1.x arm extracts into a temp dir (#826 B2)" \
 check "1.x arm lands the binary with an atomic mv (#826 B2)" \
     grep -qF 'mv "$xdir/opencode" "$dest"' "$ONE_X_ARM"
 # Claim audit for the fetch-function header's "every failure edge removes
-# it" (#850 a B1): the 1.x arm's three temp cleanups (tar-fail edge,
-# mv-fail edge, success path) — comment-stripped count over the extracted
-# block; a commented-out cleanup stops counting.
+# it" (#850 a B1, completion #850 b B3r): all FOUR edges count —
+# download-fail (`rm -f "$tmp"`), tar-fail / mv-fail / success
+# (`rm -rf "$xdir" "$tmp"` x3) — comment-stripped count over the
+# extracted block; a commented-out cleanup stops counting.
 _1x_rms="$(grep -cF 'rm -rf "$xdir" "$tmp"' "$ONE_X_ARM")"
-check "1.x arm failure edges + success path all clean temp + xdir (#850 a B1)" \
-    [ "$_1x_rms" -eq 3 ]
+_1x_rms=$((_1x_rms + $(grep -cF 'rm -f "$tmp"' "$ONE_X_ARM")))
+check "1.x arm all four edges clean their temps (download/tar/mv-fail + success, #850 a B1, #850 b B3r)" \
+    [ "$_1x_rms" -eq 4 ]
 if grep -qF 'tar -xzf "$tmp" -C "$(dirname "$dest")"' "$ONE_X_ARM"; then
     fail "1.x arm still extracts in place into the cache dir (#826 B2)"
 else

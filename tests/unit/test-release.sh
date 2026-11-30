@@ -273,7 +273,10 @@ git -C "$WORK/r" diff --quiet stable master &&
 printf '%s' "$LAST_OUT" | grep -q "first go-live" &&
     pass "genuine first go-live still announced (control arm, #850 a A1)" ||
     fail "genuine first go-live no longer announced (out=$LAST_OUT)"
-# Arm 3 — stale tracking ref after a remote deletion (#850 a A2): the
+# Arm 3 of the stable-fetch family — it lives HERE in section 5 (not in
+# 6d) because the scenario is the first-go-live corner (#850 b A2r
+# placement note): a stale tracking ref after a remote deletion
+# (#850 a A2) — the
 # probe's truth must drive STABLE_KNOWN, not the stale local origin/stable.
 # Fixture: origin WITHOUT stable (fresh mkrepo), a stale local
 # origin/stable == master planted by direct update-ref, and the release
@@ -291,6 +294,12 @@ expect_rc 0 "stale tracking ref + remote-deleted stable still releases (#850 a A
 printf '%s' "$LAST_OUT" | grep -q "first go-live" &&
     pass "the probe's truth announces first go-live over the stale ref (#850 a A2)" ||
     fail "the probe's truth ignored over the stale ref (out=$LAST_OUT)"
+# MASTER_REV re-captured (#850 b A1): arm 3's mkrepo re-parented the
+# fixture — sections 6/6a resume arm 3's repo and the C7 pin below
+# compares origin's tag against this variable. Holding section 5's value
+# made the pin a same-second commit-collision flake (measured on the
+# review host: 2 of 4 suite runs red with the C7 FAIL).
+MASTER_REV="$(git -C "$WORK/r" rev-parse master)"
 
 # --- 6. resumability: a second run is a no-op --------------------------------------
 expect_rc 0 "second run exits 0 (resume)" \

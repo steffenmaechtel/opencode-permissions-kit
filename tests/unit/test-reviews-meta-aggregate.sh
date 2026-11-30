@@ -1,6 +1,6 @@
 #!/bin/sh
 # Unit tests for scripts/reviews-meta-aggregate.py: the aggregator behind
-# the reviews-meta runs. Six pins: (1) COMPAT — regenerating the frozen
+# the reviews-meta runs. Seven pins: (1) COMPAT — regenerating the frozen
 # 2026-10-10 extraction data must reproduce its committed stats.json
 # byte-for-byte (a schema/ordering drift in the aggregator would corrupt
 # every future run's comparability); (2) PR-STEM ERA — the 2026-10-22
@@ -14,7 +14,10 @@
 # 2026-11-25 M3 normalize step drops closing summaries in every era
 # spelling and keeps ground-truth PR identity (#780 a B4/B1,
 # execution pins over the real script); (7) STEM-GATE — a malformed
-# batch stem dies with a named cause, never a bare traceback (#826 B3).
+# batch stem dies with a named cause, never a bare traceback: string
+# malformation is the live crash site (#826 B3), non-string batch stems
+# coerce into the same named exit (#850 a C1), and the vgroup twin is
+# defensive depth (#850 a C2).
 # Run: sh tests/unit/test-reviews-meta-aggregate.sh
 set -u
 
