@@ -657,15 +657,18 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     else
         fail "doctor git-heal: birth-net absence arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#840)"
     fi
-    # the absence row is a COUNTED warn (#851 a C3): ui_kv_warn bumps
-    # the tally the doctor verdict reads (rc 2 = warnings only) -- a
-    # flip to ui_kv would leave the counter silent.
-    _dgh_tout=$(DGH_EMIT_TALLY=1 _dgh_run || true)
-    _dgh_tally=$(printf '%s\n' "$_dgh_tout" | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
-    if [ "${_dgh_tally:-0}" -ge 1 ]; then
+    # the absence row is a COUNTED warn (#851 a C3): the differential —
+    # the same fixture with the net armed vs stripped — the stripped
+    # run's tally must exceed the armed run's by the MISSING row; a
+    # flip to ui_kv leaves both tallies equal (delta 0 = red).
+    setfacl -d -m "g:$(id -gn):rwx" "$WORK/dgh/proj/.git"
+    _dgh_t_armed=$(DGH_EMIT_TALLY=1 _dgh_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
+    setfacl -b "$WORK/dgh/proj/.git"
+    _dgh_t_stripped=$(DGH_EMIT_TALLY=1 _dgh_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
+    if [ "${_dgh_t_stripped:-0}" -gt "${_dgh_t_armed:--1}" ]; then
         pass "doctor git-heal: the MISSING row counts as a warn in the tally (#840)"
     else
-        fail "doctor git-heal: absence warn tally (tally=${_dgh_tally:-unset}) (#840)"
+        fail "doctor git-heal: absence warn tally (armed=${_dgh_t_armed:-unset} stripped=${_dgh_t_stripped:-unset}) (#840)"
     fi
 else
     echo "skip: acl tools unavailable -- the #840 birth-net absence arm did not run"

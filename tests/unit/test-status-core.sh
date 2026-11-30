@@ -564,15 +564,18 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     else
         fail "git-heal section: birth-net absence arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#840)"
     fi
-    # the absence row is a COUNTED warn (#851 a C3): ui_kv_warn bumps
-    # the tally the entry verdict reads (rc 2 = warnings only) — a
-    # flip to ui_kv would leave the counter silent.
-    _ghs_tout=$(GHS_EMIT_TALLY=1 _ghs_run || true)
-    _ghs_tally=$(printf '%s\n' "$_ghs_tout" | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
-    if [ "${_ghs_tally:-0}" -ge 1 ]; then
+    # the absence row is a COUNTED warn (#851 a C3): the differential —
+    # the same fixture with the net armed vs stripped — the stripped
+    # run's tally must exceed the armed run's by the MISSING row; a
+    # flip to ui_kv leaves both tallies equal (delta 0 = red).
+    setfacl -d -m "g:$(id -gn):rwx" "$WORK/ghs/drift/clone/.git"
+    _ghs_t_armed=$(GHS_EMIT_TALLY=1 _ghs_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
+    setfacl -b "$WORK/ghs/drift/clone/.git"
+    _ghs_t_stripped=$(GHS_EMIT_TALLY=1 _ghs_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
+    if [ "${_ghs_t_stripped:-0}" -gt "${_ghs_t_armed:--1}" ]; then
         pass "git-heal section: the MISSING row counts as a warn in the tally (#840)"
     else
-        fail "git-heal section: absence warn tally (tally=${_ghs_tally:-unset}) (#840)"
+        fail "git-heal section: absence warn tally (armed=${_ghs_t_armed:-unset} stripped=${_ghs_t_stripped:-unset}) (#840)"
     fi
 else
     echo "skip: acl tools unavailable — the #840 birth-net absence arm did not run"
