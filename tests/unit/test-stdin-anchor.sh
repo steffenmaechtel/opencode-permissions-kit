@@ -383,4 +383,4 @@ check "doctor.sh resolves DR_CALL_DIR through readlink (#434)" \
 check "doctor.sh keeps no cd+dirname caller-dir derivation (#434)" \
     lacks "$_DR" 'DR_CALL_DIR="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"'
 
-suite_done "tests"
+suite_done "stdin-anchor tests"

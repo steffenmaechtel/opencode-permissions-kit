@@ -1426,4 +1426,4 @@ else
     fail "deny-all heal: restore-failure arm must attempt the restore and name the backup (out=$_da_out)"
 fi
 
-suite_done
+suite_done "update core tests"

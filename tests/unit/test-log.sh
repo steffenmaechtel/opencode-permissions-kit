@@ -161,4 +161,4 @@ else
 fi
 
 # --- Summary ---------------------------------------------------------------------
-suite_done "tests"
+suite_done "log tests"

@@ -1992,4 +1992,4 @@ else
     fail "ddev hint rows lost the sudo spelling (issue #810)"
 fi
 
-suite_done
+suite_done "status core tests"

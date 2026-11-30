@@ -1145,4 +1145,4 @@ else
     fail "doctor-core.sh must run exactly 4 python3 sites with -I (found ${_pc:-0}) (#249)"
 fi
 
-suite_done
+suite_done "doctor core tests"

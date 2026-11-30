@@ -233,4 +233,4 @@ else
     fail "corpus: scan set collapsed (sites=${_nsites:-0} files=${_nfiles:-0})"
 fi
 
-suite_done "tests"
+suite_done "conf-reader-strip tests"

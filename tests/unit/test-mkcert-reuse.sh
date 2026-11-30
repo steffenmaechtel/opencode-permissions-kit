@@ -111,4 +111,4 @@ check "scan extracts the Windows user label" \
     test "$src_label" = "Windows user 'mail'"
 
 # --- Summary -------------------------------------------------------------------
-suite_done "tests"
+suite_done "mkcert-reuse tests"

@@ -328,4 +328,4 @@ check "mask logic: 770 counts as restricted" \
     mode_is_restricted "$TMPDIR/locked"
 
 # --- Summary ---------------------------------------------------------------------
-suite_done "tests"
+suite_done "wsl-exposure tests"

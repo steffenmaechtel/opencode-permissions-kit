@@ -381,4 +381,4 @@ for _uc in $_ui_consumers; do
 done
 
 # --- Summary --------------------------------------------------------------------------------------------
-suite_done "tests"
+suite_done "ui tests"
