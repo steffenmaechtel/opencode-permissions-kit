@@ -26,7 +26,8 @@
 # hop — usage errors need no elevation; the re-exec is loop-guarded,
 # the #479 a F24 shape):
 #   status              per project: classic | nailed | unnailed |
-#                       foreign-pointer | worktree-reg, plus INFO
+#                       foreign-pointer | worktree-reg |
+#                       submodule-reg, plus INFO
 #                       rows for unreferenced storage entries (#764
 #                       topic 4); rc 1 when any actionable row exists
 #                       (the verdict-in-rc rule, conventions.md
@@ -46,7 +47,11 @@
 # Migrations are per-project ATOMIC: verify (pointer content + git
 # status) gates every step, rollback (pointer out, gitdir back) on
 # failure; existing worktrees follow the moved gitdir through `git
-# worktree repair` in the same breath. Storage entries are named
+# worktree repair` in the same breath, and submodule gitfiles
+# (regular .git FILES targeting the moved .git/modules/) follow it
+# through _gp_submodules (#853 — git status dies on a dangling module
+# gitfile, which stranded whole projects on the classic layout).
+# Storage entries are named
 # `<parent>-<basename>.git` for NEW migrations (#764 topic 1, the
 # rule and its fallbacks: _gp_entry_name); same-name duplicates take
 # -2, -3... suffixes. Entries migrated before #764 keep their
@@ -436,6 +441,211 @@ _gp_worktrees() {
     printf '%s' "$_gpw_out" | sed -n 's/^worktree //p' | tail -n +2
 }
 
+# _gp_submodules <proj> <src> <dst>: the .git/modules pointer arm
+# (issue #853). A project with SUBMODULES carries regular-file .git
+# entries in its tree — the worktree side of each module: a gitfile
+# whose `gitdir:` target is RELATIVE by git's own spelling
+# (gitdir: ../../.git/modules/<name>), plus a `core.worktree` anchor
+# INSIDE the module gitdir, also relative and anchored at the gitdir.
+# The mv arm relocates the whole gitdir — .git/modules included —
+# while `git worktree repair` follows worktrees/ only; a module
+# gitfile left on the old spelling dangles, git status dies
+# mid-verify ("fatal: gitfile does not point to a valid repository"),
+# the migration rolls back and the parent stays classic while repos
+# nested inside it already migrated — the #853 mixed state. A plain
+# nested checkout is NOT affected (its .git directory moves as
+# project data, nothing dangles).
+#
+# The arm rewrites every gitfile whose target resolves INTO
+# <src>/modules to the equivalent path under <dst>/modules (the
+# absolute kit-pointer spelling), then absolutizes the module's
+# RELATIVE core.worktree (the gitdir anchor moved; the WORKTREE —
+# the gitfile's own directory — did not). The config legs run
+# dev-dropped (A2); the gitfile re-land is the staged-rename
+# discipline (mktemp in the gitfile's directory, chown dev, mv -f:
+# rename replaces whatever sits at the name, it never writes through
+# a link) with the D8 regular-file check after the rename. The walk
+# is NUL-delivered with the _gp_projects reader contract (a
+# newline-bearing path is refused loud, never split into a line); a
+# gitdir without modules/ skips the walk entirely; the walk root
+# follows the OPERATOR's spelling (-H: a hand-spelled `adopt` through
+# a symlink alias descends the aliased tree — inner components never
+# follow links), and the match canonicalizes BOTH sides (realpath -m
+# resolves EXISTING symlink components and only tolerates missing
+# tails lexically — #854 a Q4: a one-sided canonicalization let
+# alias-spelled targets escape the spelled prefix). Only files whose
+# canonical target starts with <src>/modules/ and name a module that
+# is a non-link DIRECTORY under <dst> act — every other
+# gitfile is left exactly as is (not our mess: the caller's failure
+# path decides, and the three differ — migrate fails and rolls back
+# on an arm failure directly, with verify as its backstop for
+# everything the walk never saw or deliberately skipped; revert
+# fails loud WITHOUT a rollback behind it, the gitdir is already
+# back; rollback warns best-effort, nothing verifies it). rc 0 = no
+# rewrite pending or every rewrite landed; rc 1 = one failed (named
+# above).
+_gp_submodules() {
+    _gpsu_p=$1 _gpsu_src=$2 _gpsu_dst=$3
+    [ -d "$_gpsu_dst/modules" ] || return 0
+    # both sides canonical for the prefix match (Q4): realpath -m
+    # resolves existing symlink components; a spelled src and a
+    # canonicalized target must agree after the same resolution.
+    _gpsu_srcm=$(realpath -m -- "$_gpsu_src" 2>/dev/null) ||
+        _gpsu_srcm=$_gpsu_src
+    if ! command -v python3 >/dev/null 2>&1; then
+        ui_error "python3 unavailable — cannot check $_gpsu_p for module pointers"
+        return 1
+    fi
+    _gpsu_nul=$(mktemp) || {
+        ui_error "mktemp failed — cannot check $_gpsu_p for module pointers"
+        return 1
+    }
+    _gpsu_txt=$(mktemp) || {
+        ui_error "mktemp failed — cannot check $_gpsu_p for module pointers"
+        rm -f "${_gpsu_nul:?}"
+        return 1
+    }
+    # prune classic .git dirs (nested repos are not ours to follow);
+    # the project's own pointer file is skipped in the loop. -H: the
+    # walk ROOT follows the operator's spelling (an `adopt` argv
+    # naming a symlink alias) — components found INSIDE the tree
+    # never follow links (L5).
+    if ! find -H "$_gpsu_p" \( -type d -name .git -prune \) \
+        -o \( -type f -name .git -print0 \) >"$_gpsu_nul" 2>/dev/null; then
+        ui_error "find failed under $_gpsu_p — module pointers cannot be checked"
+        rm -f "${_gpsu_nul:?}" "${_gpsu_txt:?}"
+        return 1
+    fi
+    if ! python3 -I -c '
+import sys
+with open(sys.argv[1], "rb") as f:
+    data = f.read()
+paths = data.split(b"\0")
+# find -print0 NUL-terminates EVERY entry: a tail without its NUL is a
+# truncated write — drop it (#775 a S2, the _gp_projects twin).
+if data and not data.endswith(b"\0"):
+    paths = paths[:-1]
+for path in paths:
+    if not path:
+        continue
+    if b"\n" in path:
+        esc = "".join("\\x%02x" % b for b in path)
+        sys.stderr.write(
+            "git-protection: refusing a .git under a newline-bearing path"
+            " (skipped — rename the folder): " + esc + "\n")
+        continue
+    sys.stdout.buffer.write(path + b"\n")
+' "$_gpsu_nul" >"$_gpsu_txt"; then
+        ui_error "the NUL reader failed — module pointers cannot be checked"
+        rm -f "${_gpsu_nul:?}" "${_gpsu_txt:?}"
+        return 1
+    fi
+    rm -f "${_gpsu_nul:?}"
+    _gpsu_failed=0
+    while IFS= read -r _gpsu_g; do
+        [ -n "$_gpsu_g" ] || continue
+        [ "$_gpsu_g" = "$_gpsu_p/.git" ] && continue
+        # S3 (L5 re-check): the walk's -type f is stale at open time —
+        # a swapped FIFO would hang the wave's blocking open; a
+        # regular-file re-check defeats the swap shape (the residue
+        # race is the class's named residual, same as every gate).
+        [ -f "$_gpsu_g" ] || continue
+        _gpsu_arg=$(sed -n '1s/^gitdir: //p' "$_gpsu_g" 2>/dev/null) ||
+            _gpsu_arg=""
+        [ -n "$_gpsu_arg" ] || continue
+        case "$_gpsu_arg" in
+            /*) _gpsu_t=$_gpsu_arg ;;
+            *) _gpsu_t="$(dirname "$_gpsu_g")/$_gpsu_arg" ;;
+        esac
+        _gpsu_t=$(realpath -m -- "$_gpsu_t" 2>/dev/null) || continue
+        # Q4: match the CANONICAL src (both sides resolved the same
+        # way — a spelled src through a symlink alias agrees with the
+        # canonicalized target).
+        case "$_gpsu_t" in
+            "$_gpsu_srcm/modules/"*) ;;
+            *) continue ;;
+        esac
+        _gpsu_rest=${_gpsu_t#"$_gpsu_srcm/modules/"}
+        # the module chain under <dst> must be link-free at EVERY
+        # component (round-b S1: a planted INTERMEDIATE link under
+        # modules/ routes the dev-run config legs through it — the
+        # final-component [ -L ] pair caught only the leaf). The
+        # module path is built on the CANONICAL dst (an operator's
+        # alias spelling must not refuse its own repair); the chain
+        # must resolve to exactly its own spelling — realpath -m
+        # resolves every EXISTING component, so a chain that differs
+        # from its resolution carries a (non-cyclic) link below
+        # <dst>: skip. A CYCLIC component resolves to its own text
+        # and passes the compare — the [ -d ] below is what refuses
+        # it (ELOOP): the PAIR together is the detector, never drop
+        # either half (round-c S1). (not our mess; the caller's
+        # failure path decides)
+        _gpsu_mod="$(realpath -m -- "$_gpsu_dst" 2>/dev/null)/modules/$_gpsu_rest"
+        [ "$(realpath -m -- "$_gpsu_mod" 2>/dev/null)" = "$_gpsu_mod" ] || continue
+        [ -d "$_gpsu_mod" ] || continue
+        _gpsu_d=$(dirname "$_gpsu_g")
+        _gpsu_tmp=$(mktemp "$_gpsu_d/.git.opkXXXXXX") || {
+            ui_error "cannot stage the module pointer rewrite in $_gpsu_d"
+            _gpsu_failed=1
+            continue
+        }
+        printf 'gitdir: %s\n' "$_gpsu_mod" >"$_gpsu_tmp" || {
+            ui_error "module pointer write failed: $_gpsu_tmp"
+            rm -f "${_gpsu_tmp:?}"
+            _gpsu_failed=1
+            continue
+        }
+        chown "$(_gp_devuser):$(_gp_group)" "$_gpsu_tmp" || {
+            ui_error "cannot chown the staged module pointer: $_gpsu_g"
+            rm -f "${_gpsu_tmp:?}"
+            _gpsu_failed=1
+            continue
+        }
+        chmod 664 "$_gpsu_tmp"
+        setfacl -b "$_gpsu_tmp" 2>/dev/null
+        mv -f "$_gpsu_tmp" "$_gpsu_g" || {
+            ui_error "module pointer rename failed: $_gpsu_g"
+            rm -f "${_gpsu_tmp:?}"
+            _gpsu_failed=1
+            continue
+        }
+        if [ ! -f "$_gpsu_g" ]; then
+            ui_error "the .git name is not a regular file after the module pointer rename: $_gpsu_g"
+            _gpsu_failed=1
+            continue
+        fi
+        # core.worktree: a RELATIVE spelling anchors at the gitdir
+        # (which moved) — absolutize to the gitfile's directory, the
+        # worktree. git owns the config syntax AND the lockfile dance
+        # (a rename, never a write through a link); dev-dropped per
+        # A2 the ownership stays dev. round-a S1 + round-b S1 + round-c
+        # S1: the module chain is link-free by the compare + [ -d ]
+        # pair above (cycles pass the compare; -d refuses them); the
+        # config name is the one remaining leaf — refuse it, then
+        # read.
+        _gpsu_cfg="$_gpsu_mod/config"
+        [ -L "$_gpsu_cfg" ] && continue
+        [ -f "$_gpsu_cfg" ] || continue
+        _gpsu_wt=""
+        _gpsu_wt=$(_gp_devgit -c core.fsmonitor=false \
+            -c core.hooksPath=/dev/null config --file "$_gpsu_cfg" \
+            --get core.worktree 2>/dev/null) || _gpsu_wt=""
+        case "$_gpsu_wt" in
+            /* | '') ;;
+            *)
+                _gp_devgit -c core.fsmonitor=false \
+                    -c core.hooksPath=/dev/null config --file "$_gpsu_cfg" \
+                    core.worktree "$_gpsu_d" >/dev/null 2>&1 || {
+                    ui_error "cannot absolutize core.worktree for $_gpsu_g (config: $_gpsu_cfg)"
+                    _gpsu_failed=1
+                }
+                ;;
+        esac
+    done <"$_gpsu_txt"
+    rm -f "${_gpsu_txt:?}"
+    [ "$_gpsu_failed" -eq 0 ]
+}
+
 # _gp_heal_gitdir <gitdir>: the relocated #651 heal + the Phase A
 # ownership contract (see header). chmod walks BEFORE the chown walk
 # (L5: the walk order decides who can plant what — after the chmod
@@ -629,14 +839,31 @@ _gp_devgit() {
 
 # _gp_verify <proj> <gitdir>: the migration gate — pointer content,
 # git functional — before anything touches the next project. git runs
-# through _gp_devgit (A2: never as root).
+# through _gp_devgit (A2: never as root). The git-status failure
+# names its cause (#853: the generic rollback line left 29 projects
+# unnamed — git's first stderr line carries it, e.g. the dangling
+# submodule gitfile's "fatal: gitfile does not point to a valid
+# repository"; tree paths are agent-influenced, so the line renders
+# through _gp_disp).
 _gp_verify() {
     _gpv_p=$1 _gpv_gd=$2
+    # S3 twin (L5 re-check): a blocking open over a walk-visible name —
+    # the cat below would hang on a swapped FIFO; the regular-file
+    # gate fails the verify loudly instead.
+    [ -f "$_gpv_p/.git" ] || return 1
     [ "$(cat "$_gpv_p/.git" 2>/dev/null)" = "gitdir: $_gpv_gd" ] || return 1
-    _gp_devgit -c safe.directory="$_gpv_p" -c safe.directory="$_gpv_gd" \
+    _gpv_rc=0
+    _gpv_err=$(_gp_devgit -c safe.directory="$_gpv_p" -c safe.directory="$_gpv_gd" \
         -c core.fsmonitor=false -c core.hooksPath=/dev/null \
-        -C "$_gpv_p" status --porcelain >/dev/null 2>&1 || return 1
-    return 0
+        -C "$_gpv_p" status --porcelain 2>&1 >/dev/null) || _gpv_rc=$?
+    [ "$_gpv_rc" -eq 0 ] && return 0
+    _gpv_first=$(printf '%s\n' "$_gpv_err" | sed -n '1p')
+    if [ -n "$_gpv_first" ]; then
+        ui_error "verify failed on $_gpv_p (git status rc=$_gpv_rc): $(_gp_disp "$_gpv_first")"
+    else
+        ui_error "verify failed on $_gpv_p (git status rc=$_gpv_rc, no stderr)"
+    fi
+    return 1
 }
 
 # _gp_rollback <proj> <gitdir>: pointer out, gitdir back, best-effort
@@ -710,6 +937,12 @@ _gp_rollback() {
         ui_error "ROLLBACK INCOMPLETE: $_gpb_p/.git is not the moved-back gitdir (planted directory?) — inspect manually"
         return 1
     fi
+    # #853: gitfiles this migration re-pointed at the external gitdir
+    # follow it back (best-effort — we are already on the error path;
+    # a left-dangling module pointer keeps naming the external path
+    # for manual recovery, said above).
+    _gp_submodules "$_gpb_p" "$_gpb_gd" "$_gpb_p/.git" ||
+        ui_warn "module pointers may still name the external gitdir for $_gpb_p — check manually"
     find "$_gpb_p/.git" -type d -exec chmod g+rwxs {} + 2>/dev/null
     find "$_gpb_p/.git" -type f -exec chmod g+rw {} + 2>/dev/null
     return 0
@@ -1141,6 +1374,20 @@ GPM_WTS
         find "$_gpm_tgt/worktrees" -type f -exec chmod g+rw {} + 2>/dev/null
     fi
 
+    # .git/modules pointers (#853): submodule gitfiles dangle after
+    # the move (git worktree repair follows worktrees/ only) —
+    # re-point them BEFORE verify or git status dies on the gitfile
+    # and the migration rolls back: the parent stuck classic while
+    # repos nested inside it already migrated. An arm failure fails
+    # the migration DIRECTLY (#854 a S4: the verify backstop cannot
+    # gate a partial walk — git status skips dev-unreadable subtrees,
+    # a dangling gitfile there would survive a green migration).
+    if ! _gp_submodules "$_gpm_p" "$_gpm_p/.git" "$_gpm_tgt"; then
+        ui_error "submodule pointer repair failed for $_gpm_p -- rolling back"
+        _gp_rollback "$_gpm_p" "$_gpm_tgt"
+        return 1
+    fi
+
     _gp_verify "$_gpm_p" "$_gpm_tgt" || {
         ui_error "verify failed -- rolling back $_gpm_p"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
@@ -1397,6 +1644,14 @@ _gp_revert_one() {
 $_gpr_wts
 GPR_WTS
     fi
+    # #853 twin: the migration re-pointed submodule gitfiles at the
+    # storage entry — they follow the gitdir back or the reverted
+    # classic tree carries dangling module pointers (git status dies
+    # on them just like the migration's verify did).
+    if ! _gp_submodules "$_gpr_p" "$_gpr_tgt" "$_gpr_p/.git"; then
+        ui_error "submodule pointer revert incomplete for $_gpr_p — see above"
+        return 1
+    fi
     # revert verify: .git is a DIRECTORY again — plain status check
     _gp_devgit -c safe.directory="$_gpr_p" -c core.fsmonitor=false \
         -c core.hooksPath=/dev/null -C "$_gpr_p" status --porcelain >/dev/null 2>&1 || {
@@ -1419,6 +1674,11 @@ GPR_WTS
 #                    classification) a pointer FILE targeting
 #                    <something>.git/worktrees/<id>; never actionable
 #                    (the main project owns repair and nail decisions)
+#   submodule-reg    a checked-out submodule's worktree side (#853):
+#                    a pointer FILE targeting
+#                    <something>.git/modules/<name>; never actionable
+#                    for the same D1 reason — the main project's
+#                    migration repairs it (_gp_submodules)
 # Every conf line runs the reader gate first (the files.md root-op
 # contract); refused lines say why and authorize nothing.
 # Optional argument <ref-file> (#764 topic 4): when given, every
@@ -1572,6 +1832,26 @@ for path in paths:
                     printf 'worktree-reg %s\n' "$_gpp_proj"
                     continue
                     ;;
+                # a checked-out SUBMODULE's worktree side (#853): the
+                # gitfile targets <something>.git/modules/<name> —
+                # classic (under the project) or migrated (under the
+                # storage) alike. The D1 doctrine twin: never sealed
+                # (git rewrites the gitfile on submodule updates),
+                # never reverted, never adoptable — the MAIN
+                # project's migration owns the repair
+                # (_gp_submodules). A pointer under the storage
+                # still counts as a reference (the recording above)
+                # — the module keeps the entry alive. The E5 twin
+                # (#854 a M3): a storage whose OWN path carries a
+                # .git/modules/ segment makes every MAIN pointer
+                # targeting it classify here — never actionable,
+                # while off counts it — the documented self-inflicted
+                # config exposure of the worktree arm above, same
+                # shape, refused nowhere.
+                *.git/modules/*)
+                    printf 'submodule-reg %s\n' "$_gpp_proj"
+                    continue
+                    ;;
             esac
             _gpp_ours=1
             if [ "$_gpp_stor_rc" -eq 0 ]; then
@@ -1716,6 +1996,10 @@ _gp_rows() {
             worktree-reg)
                 [ "$_gprl_mode" = all ] &&
                     ui_detail "worktree registration: $(_gp_rowkey "$_gprl_proj")"
+                ;;
+            submodule-reg)
+                [ "$_gprl_mode" = all ] &&
+                    ui_detail "submodule registration: $(_gp_rowkey "$_gprl_proj")"
                 ;;
         esac
     done <"$_gprl_list"
@@ -2127,7 +2411,9 @@ _git_protection_off() {
         rm -f "$_gpof_list"
         exit 1
     fi
-    _gpof_ptr=$(grep -cE '^(nailed|unnailed|foreign-pointer) ' "$_gpof_list" || true)
+    # #853: submodule registrations count as pointer projects — a
+    # dropped config orphans their storage targets just the same.
+    _gpof_ptr=$(grep -cE '^(nailed|unnailed|foreign-pointer|submodule-reg) ' "$_gpof_list" || true)
     if [ "$_gpof_stor_rc" -ne 0 ] && [ "${_gpof_ptr:-0}" -gt 0 ]; then
         ui_error "pointer projects exist ($_gpof_ptr) but the storage is not resolvable —"
         ui_error "the config is their only locator and is NOT dropped; fix GITDIR_STORAGE, then re-run"

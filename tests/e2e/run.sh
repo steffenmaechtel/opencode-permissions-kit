@@ -1957,6 +1957,22 @@ check "12q: a nested project is stored as <parent>-<basename>.git (#764)" \
 # above removed every default ACL pre-adopt).
 check "12q: adopt arms the birth net on a stripped source gitdir (#840)" \
     E 'sudo getfacl -d -p /var/www/gitdirs/gp-nest-gp-nested.git 2>/dev/null | grep -q "^group:opencode:rwx" && sudo getfacl -d -p /var/www/gitdirs/gp-nest-gp-nested.git/refs 2>/dev/null | grep -q "^group:opencode:rwx"'
+# #853: a checked-out submodule's .git FILE (gitdir:
+# ../../.git/modules/<name>, plus the module's relative core.worktree)
+# must follow the moved gitdir — pre-fix, verify died on the dangling
+# gitfile and the parent rolled back to classic.
+E 'mkdir -p /tmp/gp-sub-src && git -C /tmp/gp-sub-src init -q && printf s >/tmp/gp-sub-src/f.txt && git -C /tmp/gp-sub-src add f.txt && git -C /tmp/gp-sub-src -c user.email=t@e.st -c user.name=t commit -qm c1'
+E 'mkdir -p /var/www/vhosts/gp-submod && git -C /var/www/vhosts/gp-submod init -q && git -C /var/www/vhosts/gp-submod -c protocol.file.allow=always -c user.email=t@e.st -c user.name=t submodule add -q /tmp/gp-sub-src vendor/pkg && git -C /var/www/vhosts/gp-submod -c user.email=t@e.st -c user.name=t commit -qm submod'
+E 'sudo opk git-protection adopt /var/www/vhosts/gp-submod >/tmp/gp-adopt-submod.log 2>&1' &&
+    echo "  ${GREEN}OK${NC}  opk git-protection adopt (submodule project) completed"
+check "12q: a submodule project migrates — the module gitfile re-pointed, git green (#853)" \
+    E 'grep -qF "gitdir: /var/www/gitdirs/gp-submod.git/modules/vendor/pkg" /var/www/vhosts/gp-submod/vendor/pkg/.git && git -C /var/www/vhosts/gp-submod status --porcelain >/dev/null && git -C /var/www/vhosts/gp-submod submodule status >/dev/null'
+check "12q: the submodule gitfile renders as a submodule registration row, never nailed (#853)" \
+    E 'opk git-protection status >/tmp/gp-status-submod.log 2>&1; grep -qF "submodule registration: /var/www/vhosts/gp-submod/vendor/pkg" /tmp/gp-status-submod.log && ! sudo lsattr /var/www/vhosts/gp-submod/vendor/pkg/.git 2>/dev/null | awk "{print \$1}" | grep -q i'
+E 'sudo opk git-protection revert /var/www/vhosts/gp-submod >/tmp/gp-revert-submod.log 2>&1' &&
+    echo "  ${GREEN}OK${NC}  opk git-protection revert (submodule project) completed"
+check "12q: revert walks the module gitfile back to the classic path (#853)" \
+    E 'test -d /var/www/vhosts/gp-submod/.git && grep -qF "gitdir: /var/www/vhosts/gp-submod/.git/modules/vendor/pkg" /var/www/vhosts/gp-submod/vendor/pkg/.git && git -C /var/www/vhosts/gp-submod status --porcelain >/dev/null'
 # #756 D4: the dev-drop's env HOME hop (#754 b D4). A HOME-preserving
 # sudo makes the dev-side git resolve ROOT's gitconfig; a 000-mode
 # /root/.gitconfig kills every such leg. Root itself bypasses mode

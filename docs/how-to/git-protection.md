@@ -34,7 +34,8 @@ on the maintainer host lives this way).
 sudo opk git-protection on      # storage init + persist + re-heal entries
                                  #   + migrate ALL + nail (#779)
 opk git-protection status       # per project: classic | nailed | unnailed |
-                                #   foreign-pointer | worktree-reg, plus INFO
+                                #   foreign-pointer | worktree-reg |
+                                #   submodule-reg, plus INFO
                                 #   rows for unreferenced storage entries
 sudo opk git-protection adopt /var/www/vhosts/myproj   # migrate + nail ONE
 sudo opk git-protection nail    # nail pending pointers (the root pass)
@@ -57,8 +58,12 @@ character, gets no command but the move-or-rename hint (`adopt`
 would refuse it). The
 remaining row kinds are informational: `foreign-pointer` (a
 pointer to somewhere else — every linked worktree of a not-yet-migrated
-project shows this shape) and `worktree-reg` (a `.git` directory
-without the gitdir payload — a worktree registration or similar).
+project shows this shape), `worktree-reg` (a `.git` directory
+without the gitdir payload — a worktree registration or similar) and
+`submodule-reg` (a checked-out submodule's worktree side: a `.git`
+file targeting a `.git/modules/<name>` gitdir — never actionable,
+the main project's migration repairs it, issue
+[#853](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/853)).
 A project path carrying a control character renders its row key with
 that byte masked (`a?b`) on every row kind — the raw byte never
 reaches the terminal (#756).
@@ -145,7 +150,16 @@ rewrites it in place, and an agent-pinned one blocks the developer
 commit under `fs.protected_regular=2`), the pointer file is written
 and nailed, registered worktrees follow via `git worktree repair`,
 and the result is verified (`git status`) before the next project
-starts. That heal is not one-shot: every `on` / `opk update` pass
+starts. Submodules follow too (issue
+[#853](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/853)):
+a checked-out submodule's `.git` is a *file* pointing into the
+project's `.git/modules/<name>` — the move takes the modules with
+it, so the kit rewrites every module gitfile to the stored gitdir
+and absolutizes the module's relative `core.worktree` anchor in the
+same breath (git status would otherwise die on the dangling gitfile,
+and the migration would roll back; `git submodule status`, commits
+inside a submodule and `git submodule update` keep working). Revert
+walks both back. That heal is not one-shot: every `on` / `opk update` pass
 re-applies it over every existing storage entry (contract-idempotent,
 issue
 [#779](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/779)).

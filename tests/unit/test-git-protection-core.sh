@@ -18,6 +18,15 @@
 #     the #840 birth-net arms: adopt arms the default-ACL template,
 #     hooks stays un-armed by pin ordering, strip -> update ->
 #     re-armed),
+#     the #853 submodule arms (a checked-out submodule's .git FILE
+#     and its relative core.worktree follow the moved gitdir —
+#     migrate, the mixed nested-first state, the parent-first nested
+#     control, revert, git submodule update --init, a commit inside
+#     the module, the submodule-reg classification + D1 nail-sweep
+#     twin, the D3 status-rc twin, the rollback wiring pin, the
+#     symlink-alias migrate pin, the foreign-gitfile not-our-mess
+#     arm, the dangling-module verify diagnostics, the A8 newline
+#     refusal, the B2 off-honesty twin),
 #     the failure count, the on-pass wiring and its failure
 #     propagation (the #820 G9 aggregate remediation naming the
 #     folder fix), #820 G9: a form-refused path fails the pass while
@@ -162,6 +171,7 @@ _gp_drop_storage _gp_has_i _gp_devgit _gp_verify _gp_rollback _gp_worktrees
 _gp_heal_gitdir _gp_reheal_storage _gp_pform_ok _gp_storage_sane _gp_unnest _gp_conf_root_p
 _gp_entry_name _gp_migrate_one _gp_nail_one _gp_revert_one _gp_projects _gp_rows
 _gp_disp _gp_q _gp_orphan_rows _gp_declined_rows _gp_revert_all
+_gp_submodules
 _git_protection_status _git_protection_on _git_protection_adopt
 _git_protection_nail _gp_nail_path _git_protection_revert
 _git_protection_off git_protection_cli"
@@ -506,7 +516,7 @@ done
 printf '%s\n' "/etc" >"$CONF"
 _rc=0
 _out=$(_core_run 'unset GP_CONF_RELAX; _gp_projects') || _rc=$?
-if ! printf '%s' "$_out" | grep -qE '^(classic|nailed|unnailed|foreign-pointer|worktree-reg) ' &&
+if ! printf '%s' "$_out" | grep -qE '^(classic|nailed|unnailed|foreign-pointer|worktree-reg|submodule-reg) ' &&
     printf '%s' "$_out" | grep -qF 'system path is never a project root'; then
     pass "classify: refused conf line yields no projects, says why"
 else
@@ -2921,6 +2931,254 @@ if [ "$_rc" = 1 ] && printf '%s' "$_out" | grep -qF 'worktree registration'; the
 else
     fail "security D1: nail belt (rc=$_rc out=$_out)"
 fi
+
+# --- 10c. the #853 submodule arms ------------------------------------------
+# A checked-out submodule's .git is a regular FILE targeting the
+# parent's .git/modules/<name> (git's own spelling is RELATIVE), plus
+# a relative core.worktree inside the module gitdir. The mv arm moves
+# .git/modules with the gitdir; without a rewrite the gitfile dangles
+# and git status dies at verify — the parent rolls back and stays
+# classic while nested repos inside it already migrated (the #853
+# mixed state; plain nested checkouts are unaffected, proven by the
+# arms above and the maintainer's minimal repro).
+mkdir -p "$WORK/roots/r8" "$WORK/srcs"
+printf '%s\n' "$WORK/roots/r8" >"$CONF"
+_mksub() { # <parent> <submodule-relpath> <src-repo>
+    mkdir -p "$1/$(dirname "$2")"
+    git -C "$1" init -q
+    _mkrepo "$3"
+    git -C "$1" -c protocol.file.allow=always -c user.email=t@e.st \
+        -c user.name=t submodule add -q "$3" "$2"
+    git -C "$1" -c user.email=t@e.st -c user.name=t commit -qm submod
+}
+_mksub "$WORK/roots/r8/sp" vendor/pkg "$WORK/srcs/pkg1"
+
+# the #853 core: migrate a submodule project green, the gitfile
+# re-pointed, core.worktree absolutized, git fully functional.
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r8/sp" yes') || _rc=$?
+_sp_ptr=$(cat "$WORK/roots/r8/sp/vendor/pkg/.git" 2>/dev/null)
+_sp_wt=$(_core_run 'git config --file "$WORK/storage/sp.git/modules/vendor/pkg/config" --get core.worktree')
+if [ "$_rc" = 0 ] &&
+    [ "$(cat "$WORK/roots/r8/sp/.git" 2>/dev/null)" = "gitdir: $WORK/storage/sp.git" ] &&
+    [ "$_sp_ptr" = "gitdir: $WORK/storage/sp.git/modules/vendor/pkg" ] &&
+    [ "$_sp_wt" = "$WORK/roots/r8/sp/vendor/pkg" ] &&
+    git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
+    git -C "$WORK/roots/r8/sp" submodule status >/dev/null 2>&1 &&
+    [ "$(stat -c '%a' "$WORK/roots/r8/sp/vendor/pkg/.git")" = 664 ] &&
+    [ -z "$(ls "$WORK/roots/r8/sp/vendor/pkg/".git.opk* 2>/dev/null || true)" ]; then
+    pass "#853: migrate a submodule project — gitfile re-pointed, core.worktree absolutized, git green"
+else
+    fail "#853: migrate arm (rc=$_rc ptr=$_sp_ptr wt=$_sp_wt out=$_out)"
+fi
+
+# the #853 mixed state: a fresh parent whose nested real repo
+# migrated FIRST (its pointer file sits in the tree) AND a submodule
+# — the parent still migrates green.
+_mksub "$WORK/roots/r8/mx" vendor/pkg "$WORK/srcs/pkg-mx"
+_mkrepo "$WORK/roots/r8/mx/sub"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r8/mx/sub" yes') || _rc=$?
+_rc2=0
+_out2=$(_core_run '_gp_migrate_one "$WORK/roots/r8/mx" yes') || _rc2=$?
+if [ "$_rc" = 0 ] && [ "$_rc2" = 0 ] &&
+    [ "$(cat "$WORK/roots/r8/mx/.git" 2>/dev/null)" = "gitdir: $WORK/storage/mx.git" ] &&
+    [ "$(cat "$WORK/roots/r8/mx/vendor/pkg/.git" 2>/dev/null)" = "gitdir: $WORK/storage/mx.git/modules/vendor/pkg" ] &&
+    git -C "$WORK/roots/r8/mx" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
+    pass "#853: the mixed state clears — nested-pointer-in-tree + submodule parent migrates"
+else
+    fail "#853: mixed-state arm (rc=$_rc rc2=$_rc2 out2=$_out2)"
+fi
+
+# the nested-checkout control (the maintainer's minimal repro shape):
+# a parent with a plain nested CLASSIC .git dir, PARENT migrated
+# first — the nested .git moves as project data, the parent's verify
+# runs over it green, and the nested project migrates afterwards.
+# Pins that plain nesting is not the #853 trigger.
+_mkrepo "$WORK/roots/r8/pfn"
+_mkrepo "$WORK/roots/r8/pfn/sub"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r8/pfn" yes') || _rc=$?
+_rc2=0
+_out2=$(_core_run '_gp_migrate_one "$WORK/roots/r8/pfn/sub" yes') || _rc2=$?
+if [ "$_rc" = 0 ] && [ "$_rc2" = 0 ] &&
+    [ "$(cat "$WORK/roots/r8/pfn/.git" 2>/dev/null)" = "gitdir: $WORK/storage/pfn.git" ] &&
+    [ "$(cat "$WORK/roots/r8/pfn/sub/.git" 2>/dev/null)" = "gitdir: $WORK/storage/pfn-sub.git" ] &&
+    git -C "$WORK/roots/r8/pfn" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
+    pass "#853 control: parent-first over a plain nested classic .git stays green (nesting is not the trigger)"
+else
+    fail "#853 control: parent-first nested leg (rc=$_rc rc2=$_rc2 out=$_out)"
+fi
+
+# revert: the gitfile follows the gitdir back, the classic tree works.
+_rc=0
+_out=$(_core_run '_gp_revert_one "$WORK/roots/r8/sp"') || _rc=$?
+if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r8/sp/.git" ] &&
+    [ "$(cat "$WORK/roots/r8/sp/vendor/pkg/.git" 2>/dev/null)" = "gitdir: $WORK/roots/r8/sp/.git/modules/vendor/pkg" ] &&
+    git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
+    git -C "$WORK/roots/r8/sp" submodule status >/dev/null 2>&1; then
+    pass "#853: revert re-points the submodule gitfile back — classic layout fully green"
+else
+    fail "#853: revert leg (rc=$_rc out=$_out ptr=$(cat "$WORK/roots/r8/sp/vendor/pkg/.git" 2>/dev/null))"
+fi
+
+# D1 twin: a submodule gitfile classifies submodule-reg — never
+# sealed by the nail sweep, never an actionable row.
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r8/sp" yes') || _rc=$?
+_rc2=0
+_out2=$(_core_run '_git_protection_nail') || _rc2=$?
+_out3=$(_core_run '_gp_projects')
+if [ "$_rc" = 0 ] && [ "$_rc2" = 0 ] &&
+    [ ! -e "$WORK/roots/r8/sp/vendor/pkg/.git.nailed" ] &&
+    [ -e "$WORK/roots/r8/sp/.git.nailed" ] &&
+    printf '%s' "$_out3" | grep -qxF "submodule-reg $WORK/roots/r8/sp/vendor/pkg" &&
+    ! printf '%s' "$_out3" | grep -qxE "(nailed|unnailed) $WORK/roots/r8/sp/vendor/pkg"; then
+    pass "#853 D1 twin: the nail sweep never seals a submodule gitfile, submodule-reg row"
+else
+    fail "#853 D1 twin (rc=$_rc rc2=$_rc2 out2=$_out2 out3=$(printf '%s' "$_out3" | tr '\n' ';'))"
+fi
+_rc=0
+_out=$(_core_run 'git_protection_cli status') || _rc=$?
+if [ "$_rc" = 0 ]; then
+    pass "#853 D3 twin: status rc 0 with a nailed main + submodule-reg rows"
+else
+    fail "#853 D3 twin (rc=$_rc out=$_out)"
+fi
+
+# the docs claim "git submodule update keeps working" carries its pin:
+# update --init runs against the STORAGE gitdir (resolved through the
+# project's pointer) and leaves the gitfile on the kit spelling — and
+# git re-relativizes core.worktree to the storage anchor, which the
+# revert arm absolutizes back.
+_rc=0
+_out=$(_core_run 'git -C "$WORK/roots/r8/sp" -c protocol.file.allow=always submodule update --init') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    [ "$(cat "$WORK/roots/r8/sp/vendor/pkg/.git" 2>/dev/null)" = "gitdir: $WORK/storage/sp.git/modules/vendor/pkg" ] &&
+    git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
+    pass "#853: git submodule update --init works on the migrated layout"
+else
+    fail "#853: submodule update leg (rc=$_rc out=$_out)"
+fi
+
+# round-a Q1: the docs claim "commits inside a submodule keep working"
+# needs a pin that COMMITS inside the module — the module gitdir's
+# refs/index legs (dev-dropped git, group-writable refs) that
+# parent-level status never exercises.
+printf 'module-change\n' >>"$WORK/roots/r8/sp/vendor/pkg/file.txt"
+_rc=0
+_out=$(_core_run 'git -C "$WORK/roots/r8/sp/vendor/pkg" -c user.email=t@e.st -c user.name=t commit -qam c2') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain 2>/dev/null |
+    grep -q '^ M vendor/pkg$'; then
+    pass "#853 a Q1: a commit inside the submodule works (module gitdir legs)"
+else
+    fail "#853 a Q1 leg (rc=$_rc out=$_out)"
+fi
+
+# round-a Q4: migrate through a symlink ALIAS (the operator's
+# hand-spelled adopt path) — the walk root follows -H, both sides of
+# the prefix match canonicalize, so the module gitfile follows.
+_mksub "$WORK/roots/r8/real-sub" vendor/pkg "$WORK/srcs/pkg-real"
+ln -s real-sub "$WORK/roots/r8/link-sub"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r8/link-sub" yes') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    [ "$(cat "$WORK/roots/r8/link-sub/.git" 2>/dev/null)" = "gitdir: $WORK/storage/link-sub.git" ] &&
+    [ "$(cat "$WORK/roots/r8/real-sub/vendor/pkg/.git" 2>/dev/null)" = "gitdir: $WORK/storage/link-sub.git/modules/vendor/pkg" ] &&
+    git -C "$WORK/roots/r8/link-sub" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
+    pass "#853 a Q4: migrate through a symlink alias — the canonical match re-points the module gitfile"
+else
+    fail "#853 a Q4 leg (rc=$_rc out=$_out ptr=$(cat "$WORK/roots/r8/real-sub/vendor/pkg/.git" 2>/dev/null))"
+fi
+
+# round-a Q3: the rollback wiring pin — a DIRECT rollback over a
+# migrated submodule project must walk the module gitfile back to the
+# classic path (deleting the rollback call, or swapping its src/dst
+# arguments, reddens here: the gitfile stays on the storage spelling
+# and dangles against the restored .git).
+_rc=0
+_out=$(_core_run '_gp_rollback "$WORK/roots/r8/sp" "$WORK/storage/sp.git"') || _rc=$?
+if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r8/sp/.git" ] &&
+    [ "$(cat "$WORK/roots/r8/sp/vendor/pkg/.git" 2>/dev/null)" = "gitdir: $WORK/roots/r8/sp/.git/modules/vendor/pkg" ] &&
+    git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
+    pass "#853 a Q3: rollback walks the module gitfile back (the wiring pin)"
+else
+    fail "#853 a Q3 leg (rc=$_rc out=$_out ptr=$(cat "$WORK/roots/r8/sp/vendor/pkg/.git" 2>/dev/null))"
+fi
+
+# not-our-mess: a planted gitfile with a FOREIGN target is untouched.
+mkdir -p "$WORK/roots/r8/sp/planted"
+printf 'gitdir: /nonexistent-storage-elsewhere/modules/x\n' \
+    >"$WORK/roots/r8/sp/planted/.git"
+_rc=0
+_out=$(_core_run '_gp_revert_one "$WORK/roots/r8/sp"') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    [ "$(cat "$WORK/roots/r8/sp/planted/.git" 2>/dev/null)" = "gitdir: /nonexistent-storage-elsewhere/modules/x" ]; then
+    pass "#853: a foreign-target gitfile is left exactly as is"
+else
+    fail "#853: foreign-gitfile leg (rc=$_rc content=$(cat "$WORK/roots/r8/sp/planted/.git" 2>/dev/null))"
+fi
+
+# fail loud (#853 diagnostics): a submodule whose module dir is GONE
+# dangles by the developer's own hand — the migration rolls back AND
+# the verify error now carries git's own stderr line (the issue's
+# "does not name which path" complaint).
+_mksub "$WORK/roots/r8/dang" vendor/pkg "$WORK/srcs/pkg2"
+mv "${WORK:?}/roots/r8/dang/.git/modules/vendor/pkg" "${WORK:?}/srcs/pkg2-gone"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r8/dang" yes') || _rc=$?
+if [ "$_rc" = 1 ] && [ -d "$WORK/roots/r8/dang/.git" ] &&
+    printf '%s' "$_out" | grep -qF 'verify failed on' &&
+    printf '%s' "$_out" | grep -qF 'gitfile does not point to a valid repository'; then
+    pass "#853 diagnostics: a dangling module fails verify with git's own cause, rolled back"
+else
+    fail "#853 diagnostics arm (rc=$_rc out=$_out)"
+fi
+
+# A8 twin: the module walk refuses a newline-bearing path loud.
+_mksub "$WORK/roots/r8/nl2" vendor/pkg "$WORK/srcs/pkg3"
+_nl=$(printf '\nX')
+_nl=${_nl%X}
+mkdir -p "$WORK/roots/r8/nl2/dir$_nl"
+printf 'gitdir: ../../.git/modules/vendor/pkg\n' >"$WORK/roots/r8/nl2/dir$_nl/.git"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r8/nl2" yes') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF 'refusing a .git under a newline-bearing path' &&
+    [ "$(cat "$WORK/roots/r8/nl2/vendor/pkg/.git" 2>/dev/null)" = "gitdir: $WORK/storage/nl2.git/modules/vendor/pkg" ] &&
+    [ "$(cat "$WORK/roots/r8/nl2/dir$_nl/.git" 2>/dev/null)" = "gitdir: ../../.git/modules/vendor/pkg" ]; then
+    pass "#853 A8 twin: the module walk refuses newline paths loud, the real module still follows"
+else
+    fail "#853 A8 arm (rc=$_rc out=$_out)"
+fi
+
+# B2 twin: off counts a submodule registration as an orphan-able
+# pointer (storage unresolvable — the config is its only locator).
+# round-a Q2 + round-b Q1: the twin sits on an ISOLATED root — a
+# shared root's co-resident foreign-pointer rows keep the OLD grep
+# counted and the arm green with the extension deleted
+# (sabotage-proven round b). Here the registration is the ONLY
+# counted row: with the extension deleted the count is zero, the
+# refusal never fires, and the arm reds.
+mkdir -p "$WORK/roots/r11/so1/vendor/x"
+_mkrepo "$WORK/roots/r11/so1"
+printf 'gitdir: %s/modules/vendor/x\n' "$WORK/storage/so1.git" \
+    >"$WORK/roots/r11/so1/vendor/x/.git"
+printf '%s\n' "$WORK/roots/r11" >"$CONF"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\nGITDIR_STORAGE=none\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
+_rc=0
+_out=$(_core_run 'unset GP_STORAGE; _git_protection_off') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'storage is not resolvable'; then
+    pass "#853 B2 twin: off refuses over an orphan-able submodule registration"
+else
+    fail "#853 B2 twin (rc=$_rc out=$_out)"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
+printf '%s\n' "$WORK/roots/r1" >"$CONF"
 
 # D6/A1 observables: the pointer is a REGULAR file, no staging residue
 # (noimm: migrated in section 6, still on the pointer layout).
