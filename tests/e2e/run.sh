@@ -271,16 +271,24 @@ check "2c: #671 — the post-checkout hook re-heals the NEXT dev git op" \
 # are stripped first (the documents.git incident shape — a baselined
 # root would otherwise carry the net by birth inheritance; root runs
 # the strip because the hook already healed operand FILES to the agent
-# user, and setfacl needs ownership) — then a dev
-# slash branch laid under umask 022 (the VS Code shape) is born 2755;
-# the post-checkout hook fires the heal, whose ref-dir leg repairs
-# mode + defaults, and the AGENT can commit on the branch (the
-# measured lockout: cannot lock ref).
+# user, and setfacl needs ownership) — then a dev slash branch laid
+# under umask 022 (the VS Code shape) is born 2755; the post-checkout
+# hook fires the heal, whose ref-dir leg repairs mode + defaults (the
+# measured "cannot lock ref" wall: the ref lock file lives IN the
+# dir).
 E 'sudo setfacl -R -b /var/www/vhosts/perm-check/.git'
-check "2c: #840 — the ref-dir leg repairs a umask-022 slash-branch birth (agent commits green)" \
-    E 'cd /var/www/vhosts/perm-check && (umask 022 && git checkout -q -b e2e-840/net) && test "$(stat -c %A .git/refs/heads/e2e-840)" = "drwxrwsr-x" && sudo -u opencode -H sh -c "echo z >/var/www/vhosts/perm-check/e2e-840.txt && git -C /var/www/vhosts/perm-check add e2e-840.txt && git -c user.email=agent@example.com -c user.name=agent -C /var/www/vhosts/perm-check commit -qm e840"'
-check "2c: #840 — the armed ref dir carries the birth net for FUTURE births" \
+check "2c: #840 — the ref-dir leg repairs a umask-022 slash-branch birth" \
+    E 'cd /var/www/vhosts/perm-check && (umask 022 && git checkout -q -b e2e-840/net) && test "$(stat -c %A .git/refs/heads/e2e-840)" = "drwxrwsr-x"'
+check "2c: #840 — the repaired dir carries the birth net for FUTURE births" \
     E 'getfacl -d -p /var/www/vhosts/perm-check/.git/refs/heads/e2e-840 2>/dev/null | grep -q "^group:opencode:rwx"'
+# The agent side of the closure: with the dir repaired and the net
+# re-armed, the agent lays its OWN slash branch (the birth inherits
+# the re-armed net) and commits green. The dev-laid branch's REFLOG
+# file (644 under the 022 strip, dev-owned — in-place append) stays
+# the documented residual: the logs/** class in heal-index-head's
+# header, a different lockout than the DIR lock this leg closes.
+check "2c: #840 — the agent lays a slash branch and commits green over the repaired net" \
+    E 'sudo -u opencode -H sh -c "cd /var/www/vhosts/perm-check && git checkout -q -b agent-840/net && echo z >agent-840.txt && git add agent-840.txt && git -c user.email=agent@example.com -c user.name=agent commit -qm a840"'
 check "2c: #671 — the heal audit log recorded the hook-driven heals" \
     E 'test -s /usr/local/lib/opencode-permissions-kit/git-heal/heal.log && grep -q "gitdir=/var/www/vhosts/perm-check/.git" /usr/local/lib/opencode-permissions-kit/git-heal/heal.log'
 check "2c: #671 — agent staging survives the dev flip + hook heal roundtrip" \
@@ -1932,8 +1940,11 @@ check "12q: opk status carries the Git protection section — ON, no classic row
 # basename — perm-check and gp-adopt above).
 # #840 leg 1: the adopt-arms-by-construction pin — the source .git is
 # STRIPPED of every default ACL first (the adopted-from-outside shape:
-# the net can only come from the migration heal, not the carry).
-E 'mkdir -p /var/www/vhosts/gp-nest/gp-nested && git -C /var/www/vhosts/gp-nest/gp-nested init -q && git -C /var/www/vhosts/gp-nest/gp-nested -c user.email=t@e.st -c user.name=t commit -q --allow-empty -m c1 && setfacl -R -b /var/www/vhosts/gp-nest/gp-nested/.git'
+# the net can only come from the migration heal, not the carry). The
+# strip runs as ROOT: the creation commit fired the post-index-change
+# heal, which already chowned .git/index + .git/HEAD to the agent
+# user, and setfacl needs ownership.
+E 'mkdir -p /var/www/vhosts/gp-nest/gp-nested && git -C /var/www/vhosts/gp-nest/gp-nested init -q && git -C /var/www/vhosts/gp-nest/gp-nested -c user.email=t@e.st -c user.name=t commit -q --allow-empty -m c1 && sudo setfacl -R -b /var/www/vhosts/gp-nest/gp-nested/.git'
 E 'sudo opk git-protection adopt /var/www/vhosts/gp-nest/gp-nested >/tmp/gp-adopt-nest.log 2>&1' &&
     echo "  ${GREEN}OK${NC}  opk git-protection adopt (nested project) completed"
 check "12q: a nested project is stored as <parent>-<basename>.git (#764)" \
