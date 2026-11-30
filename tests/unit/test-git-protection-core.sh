@@ -3155,16 +3155,17 @@ fi
 
 # B2 twin: off counts a submodule registration as an orphan-able
 # pointer (storage unresolvable — the config is its only locator).
-# round-a Q2: so1 is a CLASSIC repo — its row counts nowhere, the
-# submodule registration is the ONLY counted row, so the arm
-# discriminates the off-grep's submodule-reg extension (with the
-# extension deleted the old pattern counts zero and the refusal
-# never fires).
-_mkrepo "$WORK/roots/r8/so1"
-mkdir -p "$WORK/roots/r8/so1/vendor/x"
+# round-a Q2 + round-b Q1: the twin sits on an ISOLATED root — a
+# shared root's co-resident foreign-pointer rows keep the OLD grep
+# counted and the arm green with the extension deleted
+# (sabotage-proven round b). Here the registration is the ONLY
+# counted row: with the extension deleted the count is zero, the
+# refusal never fires, and the arm reds.
+mkdir -p "$WORK/roots/r11/so1/vendor/x"
+_mkrepo "$WORK/roots/r11/so1"
 printf 'gitdir: %s/modules/vendor/x\n' "$WORK/storage/so1.git" \
-    >"$WORK/roots/r8/so1/vendor/x/.git"
-printf '%s\n' "$WORK/roots/r8" >"$CONF"
+    >"$WORK/roots/r11/so1/vendor/x/.git"
+printf '%s\n' "$WORK/roots/r11" >"$CONF"
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\nGITDIR_STORAGE=none\n' \
     "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 _rc=0

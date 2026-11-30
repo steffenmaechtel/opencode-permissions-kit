@@ -476,11 +476,14 @@ _gp_worktrees() {
 # alias-spelled targets escape the spelled prefix). Only files whose
 # canonical target starts with <src>/modules/ and name a module that
 # is a non-link DIRECTORY under <dst> act — every other
-# gitfile is left exactly as is (not our mess: the migration's
-# caller fails, a rollback restores <src> wholesale). rc 0 = no
+# gitfile is left exactly as is (not our mess: the caller's failure
+# path decides, and the three differ — migrate fails and rolls back
+# on an arm failure directly, with verify as its backstop for
+# everything the walk never saw or deliberately skipped; revert
+# fails loud WITHOUT a rollback behind it, the gitdir is already
+# back; rollback warns best-effort, nothing verifies it). rc 0 = no
 # rewrite pending or every rewrite landed; rc 1 = one failed (named
-# above — the migrate caller rolls back on it directly, the verify
-# gate stays the backstop for everything the walk never saw).
+# above).
 _gp_submodules() {
     _gpsu_p=$1 _gpsu_src=$2 _gpsu_dst=$3
     [ -d "$_gpsu_dst/modules" ] || return 0
@@ -563,13 +566,18 @@ for path in paths:
             *) continue ;;
         esac
         _gpsu_rest=${_gpsu_t#"$_gpsu_srcm/modules/"}
-        # the module must exist under the DESTINATION (it moved with
-        # the gitdir) as a NON-LINK directory (S1: the existence
-        # probes must not follow a planted link into the config legs
-        # below): a gitfile naming a module that did not move is left
-        # as is — the caller's failure path decides.
-        _gpsu_mod="$_gpsu_dst/modules/$_gpsu_rest"
-        [ -L "$_gpsu_mod" ] && continue
+        # the module chain under <dst> must be link-free at EVERY
+        # component (round-b S1: a planted INTERMEDIATE link under
+        # modules/ routes the dev-run config legs through it — the
+        # final-component [ -L ] pair caught only the leaf). The
+        # module path is built on the CANONICAL dst (an operator's
+        # alias spelling must not refuse its own repair); the chain
+        # must resolve to exactly its own spelling — realpath -m
+        # resolves every EXISTING component, so a chain that differs
+        # from its resolution carries a link below <dst>: skip (not
+        # our mess; the caller's failure path decides).
+        _gpsu_mod="$(realpath -m -- "$_gpsu_dst")/modules/$_gpsu_rest"
+        [ "$(realpath -m -- "$_gpsu_mod")" = "$_gpsu_mod" ] || continue
         [ -d "$_gpsu_mod" ] || continue
         _gpsu_d=$(dirname "$_gpsu_g")
         _gpsu_tmp=$(mktemp "$_gpsu_d/.git.opkXXXXXX") || {
@@ -606,9 +614,10 @@ for path in paths:
         # (which moved) — absolutize to the gitfile's directory, the
         # worktree. git owns the config syntax AND the lockfile dance
         # (a rename, never a write through a link); dev-dropped per
-        # A2 the ownership stays dev. S1: both existence probes are
-        # link-refusing — the dev-run config legs must not be routed
-        # through a planted link at the config name.
+        # A2 the ownership stays dev. round-a S1 + round-b S1: the
+        # module chain is link-free by the self-resolution compare
+        # above; the config name is the one remaining leaf — refuse
+        # it, then read.
         _gpsu_cfg="$_gpsu_mod/config"
         [ -L "$_gpsu_cfg" ] && continue
         [ -f "$_gpsu_cfg" ] || continue
