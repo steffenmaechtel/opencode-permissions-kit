@@ -574,10 +574,14 @@ for path in paths:
         # alias spelling must not refuse its own repair); the chain
         # must resolve to exactly its own spelling — realpath -m
         # resolves every EXISTING component, so a chain that differs
-        # from its resolution carries a link below <dst>: skip (not
-        # our mess; the caller's failure path decides).
-        _gpsu_mod="$(realpath -m -- "$_gpsu_dst")/modules/$_gpsu_rest"
-        [ "$(realpath -m -- "$_gpsu_mod")" = "$_gpsu_mod" ] || continue
+        # from its resolution carries a (non-cyclic) link below
+        # <dst>: skip. A CYCLIC component resolves to its own text
+        # and passes the compare — the [ -d ] below is what refuses
+        # it (ELOOP): the PAIR together is the detector, never drop
+        # either half (round-c S1). (not our mess; the caller's
+        # failure path decides)
+        _gpsu_mod="$(realpath -m -- "$_gpsu_dst" 2>/dev/null)/modules/$_gpsu_rest"
+        [ "$(realpath -m -- "$_gpsu_mod" 2>/dev/null)" = "$_gpsu_mod" ] || continue
         [ -d "$_gpsu_mod" ] || continue
         _gpsu_d=$(dirname "$_gpsu_g")
         _gpsu_tmp=$(mktemp "$_gpsu_d/.git.opkXXXXXX") || {
@@ -614,10 +618,11 @@ for path in paths:
         # (which moved) — absolutize to the gitfile's directory, the
         # worktree. git owns the config syntax AND the lockfile dance
         # (a rename, never a write through a link); dev-dropped per
-        # A2 the ownership stays dev. round-a S1 + round-b S1: the
-        # module chain is link-free by the self-resolution compare
-        # above; the config name is the one remaining leaf — refuse
-        # it, then read.
+        # A2 the ownership stays dev. round-a S1 + round-b S1 + round-c
+        # S1: the module chain is link-free by the compare + [ -d ]
+        # pair above (cycles pass the compare; -d refuses them); the
+        # config name is the one remaining leaf — refuse it, then
+        # read.
         _gpsu_cfg="$_gpsu_mod/config"
         [ -L "$_gpsu_cfg" ] && continue
         [ -f "$_gpsu_cfg" ] || continue
