@@ -26,6 +26,12 @@ be findable twice. Before filing, search open AND closed issues with
 gh issue list -R steffenmaechtel/opk-agent-feedback --state all --search "<keywords>" --limit 10
 ```
 
+- The verdict reads the result set UNTRUNCATED: no `head`, no `tail`,
+  no filter between the search and the verdict — `--limit` may cap the
+  QUERY, the rows it returns are read in full (or echoed to the
+  scratch log the round records anyway). Through a `head -3`, "exactly
+  3 hits" is indistinguishable from "10 hits, saw 3"; a no-match over
+  trimmed output is unaudited (#849).
 - An OPEN match gets a confirming comment; nothing new is filed.
 - A match closed as not planned WITHOUT the `rejected` label was
   stale, not declined — it gets the comment and is reopened
