@@ -1224,13 +1224,14 @@ fi
 # the heal's other walks pass through to the real find.
 if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
     mkdir -p "$WORK/a2bin" "$WORK/a2-out/leaf" \
-        "$WORK/rhs/rhproj.git/refs/heads/deep"
+        "$WORK/rhs/rhproj.git/refs/heads/deep/leaf"
     chmod 750 "$WORK/a2-out/leaf"
     {
         printf '%s\n' "$WORK/rhs/rhproj.git"
         printf '%s\n' "$WORK/rhs/rhproj.git/refs"
         printf '%s\n' "$WORK/rhs/rhproj.git/refs/heads"
         printf '%s\n' "$WORK/rhs/rhproj.git/refs/heads/deep"
+        printf '%s\n' "$WORK/rhs/rhproj.git/refs/heads/deep/leaf"
     } >"$WORK/a2-list"
     cat >"$WORK/a2bin/find" <<'STUB_EOF'
 #!/bin/sh
