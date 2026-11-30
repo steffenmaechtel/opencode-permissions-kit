@@ -2001,11 +2001,11 @@ fi
 # gate. The observed rc 1 + message are arm-unique (before the gate
 # this run printed no "does not exist" at all). The asserted message
 # fragments are conf-value-independent: the gate names whatever the
-# host conf (or the opencode default) holds. (#844 c S1: the shape
-# gate added in wave c refuses option-shaped conf values BEFORE `id`
-# is ever called, so the stub's first argument is always a
-# charset-valid name — the stub's own `-u` arm is belt for the
-# pre-shape-gate vintage only.)
+# host conf (or the opencode default) holds. (#844 c S1 + d M1: the
+# shape gate refuses option-shaped conf values before the USER gate's
+# `id` call — the export arm's ROOT check legitimately calls `id -u`
+# first, which is exactly what this stub's `-u` arm answers; deleting
+# that arm reds both pins through the root-check refusal.)
 M2BIN="$(work_new)"
 printf '#!/bin/sh\ncase "$1" in -u) echo 0 ;; *) exit 1 ;; esac\n' >"$M2BIN/id"
 chmod 755 "$M2BIN/id"
