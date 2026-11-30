@@ -69,7 +69,14 @@ Consequences, all measured:
 - git creates ref FILES as 644 under umask 022 (no safety net) and ref
   DIRS via mkdir 0777&umask plus kernel setgid inheritance — a dev-laid
   `refs/heads/<slash>/` dir at umask 022 is `2755` (no group write; the
-  agent cannot commit until the next update's chmod walk).
+  agent cannot commit until the next update's chmod walk). The refLOG
+  file of the same birth is 644 dev-owned (in-place append — the
+  `logs/**` class): in a STRIPPED gitdir the agent's ref update dies
+  there even AFTER the dir is repaired (measured in #840's e2e run:
+  `cannot update the ref … unable to append to
+  '.git/logs/refs/heads/<slash>/<branch>'`); with the net armed the
+  reflog births 664 like every other birth — the residual only exists
+  in the stripped/transient window.
 
 **The umask map (this host, measured 2026-11-29):** plain login
 terminals run umask `0002` (pam_umask + `USERGROUPS_ENAB yes`: a private
