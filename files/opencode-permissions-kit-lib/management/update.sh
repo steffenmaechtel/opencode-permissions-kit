@@ -1163,11 +1163,11 @@ confirm() {
         # refuse. A controlling tty still answers (the 0.0.39b C6
         # design: prompts survive curl|bash shells).
         printf '  error     no terminal available for the deploy confirmation —\n' >&2
-        printf '            update gate, #818 b U1: re-run with --yes, or answer from a tty\n' >&2
+        printf '            update gate: re-run with --yes, or answer from a tty\n' >&2
         exit 1
     elif ! read -r _uc_ans; then
         printf '  error     no terminal for the deploy confirmation and stdin is at EOF —\n' >&2
-        printf '            consent gate, #818 a U2: re-run with --yes, or answer from a tty\n' >&2
+        printf '            consent gate: re-run with --yes, or answer from a tty\n' >&2
         exit 1
     fi
     _uc_ans=$(printf '%s' "$_uc_ans" | tr '[:upper:]' '[:lower:]' | tr -d '\r')
