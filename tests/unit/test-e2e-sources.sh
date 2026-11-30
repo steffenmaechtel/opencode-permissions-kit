@@ -299,6 +299,13 @@ check "1.x arm extracts into a temp dir (#826 B2)" \
     grep -qF 'tar -xzf "$tmp" -C "$xdir"' "$ONE_X_ARM"
 check "1.x arm lands the binary with an atomic mv (#826 B2)" \
     grep -qF 'mv "$xdir/opencode" "$dest"' "$ONE_X_ARM"
+# Claim audit for the fetch-function header's "every failure edge removes
+# it" (#850 a B1): the 1.x arm's three temp cleanups (tar-fail edge,
+# mv-fail edge, success path) — comment-stripped count over the extracted
+# block; a commented-out cleanup stops counting.
+_1x_rms="$(grep -cF 'rm -rf "$xdir" "$tmp"' "$ONE_X_ARM")"
+check "1.x arm failure edges + success path all clean temp + xdir (#850 a B1)" \
+    [ "$_1x_rms" -eq 3 ]
 if grep -qF 'tar -xzf "$tmp" -C "$(dirname "$dest")"' "$ONE_X_ARM"; then
     fail "1.x arm still extracts in place into the cache dir (#826 B2)"
 else
@@ -331,7 +338,12 @@ chmod +x "$FETCHWORK/bin/curl"
 _1x_drive() { # $1 = tarball to serve; rc is the verdict
     (
         cd "$FETCHWORK" || exit 99
-        FAKE_TARBALL="$1" PATH="$FETCHWORK/bin:$PATH" \
+        # target set by the runner (tests/AGENTS.md, "Test sandbox (unit
+        # suites)" — the extracted-block runner-variables duty, #850 a B2):
+        # the fetch arm expands it in message + URL; lib.sh has no set -u
+        # today, but the runner must not depend on that for the variable
+        # to exist.
+        FAKE_TARBALL="$1" PATH="$FETCHWORK/bin:$PATH" target=linux-x64 \
             sh -c '. "$1"; e2e_fetch_opencode 1.9.9 "$2" "$3"' _ "$LIB" \
             "$FETCHWORK/cache/opencode-1.9.9/opencode" \
             "$FETCHWORK/cache/fetch.tar.gz" 2>/dev/null
@@ -344,7 +356,7 @@ if [ "$_1x_rc" -eq 0 ] &&
     [ -x "$FETCHWORK/cache/opencode-1.9.9/opencode" ] &&
     grep -q 'fake-opencode-1.9.9' "$FETCHWORK/cache/opencode-1.9.9/opencode" &&
     [ -z "$_1x_debris" ]; then
-    pass "1.x fetch: the GitHub arm lands the binary via temp+mv, no debris (#826 B2)"
+    pass "1.x fetch: the GitHub arm lands the binary, no debris (outcome drive; the temp+mv mechanism is the source pins' claim, #826 B2/#850 a B3)"
 else
     fail "1.x fetch: drive failed or debris left (rc=$_1x_rc debris=$_1x_debris) (#826 B2)"
 fi

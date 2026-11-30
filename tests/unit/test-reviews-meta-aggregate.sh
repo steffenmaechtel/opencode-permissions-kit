@@ -294,9 +294,13 @@ check "normalize output counts the three surviving rounds (#780 a B4)" \
 # A stem matching neither pr-N nor x.y.z (a typo like prx-00211 — the V3
 # probe shape) used to die as a bare AttributeError traceback out of
 # stem_key's m.groups(): rc 1, nothing written, and the malformed stem
-# unnamed in a wall of frames. Both class sites (stem_key's second match,
-# vgroup's .group(0)) now exit naming the stem. The control arm is the
-# compat pin at the top: the frozen two-era corpus still aggregates green.
+# unnamed in a wall of frames. stem_key's second match is the live crash
+# site and exits naming the stem; vgroup's .group(0) guard is defensive
+# depth (#850 a C2 — unreachable while stem_key gates ahead of it). Both
+# functions str()-coerce their input first (#850 a C1): a non-string
+# batch stem (JSON int/null) used to die as a bare TypeError out of
+# re.match. The control arm is the compat pin at the top: the frozen
+# two-era corpus still aggregates green.
 mkdir -p "$WORK/bad"
 cat >"$WORK/bad/b1.json" <<'EOF'
 {
@@ -331,6 +335,38 @@ else
 fi
 check "no stats.json is written on the malformed-stem death (#826 B3)" \
     [ ! -e "$WORK/bad/stats.json" ]
+
+# Non-string stems (#850 a C1): a JSON int stem used to die as a bare
+# TypeError out of re.match (main's round-a probe); the str() coercion
+# routes it into the same named exit.
+mkdir -p "$WORK/bad2"
+python3 - "$WORK/bad2/b1.json" <<'PY'
+import json, sys
+batch = {"batch": "b1", "snapshots": [{
+    "stem": 211, "file": "synthetic", "date": "2026-11-28",
+    "scope": "wave", "reviewer": "GLM-5.3", "subject": "non-string stem",
+    "stop_rule": "met",
+    "stated_counts": {"HIGH": 0, "MED": 0, "LOW": 0, "INFO": 0},
+    "findings": [], "process_notes": []}], "resolutions": []}
+with open(sys.argv[1], "w", encoding="utf-8") as f:
+    json.dump(batch, f)
+PY
+_BAD2_RC=0
+_BAD2_ERR="$(python3 "$SCRIPT" "$WORK/bad2" 2>&1 >/dev/null)" || _BAD2_RC=$?
+check "non-string stem aborts rc 1 (#850 a C1)" \
+    [ "$_BAD2_RC" -eq 1 ]
+if printf '%s' "$_BAD2_ERR" | grep -qF 'unrecognized stem: 211'; then
+    pass "the non-string stem abort names the coerced stem (#850 a C1)"
+else
+    fail "the non-string stem abort names the coerced stem (#850 a C1, err=$_BAD2_ERR)"
+fi
+if printf '%s' "$_BAD2_ERR" | grep -q Traceback; then
+    fail "the non-string stem abort carries no bare traceback (#850 a C1, err=$_BAD2_ERR)"
+else
+    pass "the non-string stem abort carries no bare traceback (#850 a C1)"
+fi
+check "no stats.json after the non-string-stem death (#850 a C1)" \
+    [ ! -e "$WORK/bad2/stats.json" ]
 
 # --- summary gate --------------------------------------------------------------
 echo

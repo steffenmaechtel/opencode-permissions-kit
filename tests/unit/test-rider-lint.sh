@@ -487,12 +487,12 @@ fi
 # exempts a strict shape from rule 2, so appending it must stay a
 # conscious, reviewable act -- the detector cannot verify the inversion
 # claim (that the pinned literal is a full-line comment), so the COUNT
-# is the control. Marker-mention sites are sanctioned outside this
-# suite only one at a time, named as history: the container-backend
-# comment-literal pin (the first), the ddev-as-opencode browser-arm pin
-# (since #470), and the container-backend #826 B7 trust-model-disclosure
-# pin (since #826 — the disclosure IS the fix, so its removal must red);
-# this suite's own
+# is the control. Marker-mention sites are sanctioned outside this suite
+# ONE NEW SITE PER REGISTERING DIFF, named as history: the
+# container-backend comment-literal pin (the first), the ddev-as-opencode
+# browser-arm pin (since #470), and the container-backend #826 B7
+# trust-model-disclosure pin (since #826 — the disclosure IS the fix, so
+# its removal must red); this suite's own
 # planted arm is machinery and rides the same self-allowlist as the
 # sweeps above. Precision note (review b B1, #468): the count pattern
 # matches a marker mention ANYWHERE on a live (non-comment-initial)

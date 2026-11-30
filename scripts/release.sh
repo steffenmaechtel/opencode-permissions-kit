@@ -203,8 +203,17 @@ else
 fi
 
 STABLE_KNOWN=true
-if ! git -C "$REPO" rev-parse -q --verify origin/stable >/dev/null; then
+if [ "$DRY_RUN" != true ]; then
+    # The probe ran in step 1 and holds origin's truth about the ref's
+    # EXISTENCE (#850 a A2): a stale local origin/stable (the remote
+    # deleted the branch; tracking refs do not prune) must not announce a
+    # fast-forward or "nothing to push" while origin has no stable.
+    # Dry-run runs no probe and keeps the local-ref derivation below.
+    [ -n "$_stable_probe" ] || STABLE_KNOWN=false
+elif ! git -C "$REPO" rev-parse -q --verify origin/stable >/dev/null; then
     STABLE_KNOWN=false
+fi
+if [ "$STABLE_KNOWN" = false ]; then
     say "origin has no 'stable' yet — this release creates the mirror (first go-live)"
 else
     if ! git -C "$REPO" merge-base --is-ancestor origin/stable master; then

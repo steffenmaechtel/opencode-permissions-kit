@@ -524,10 +524,16 @@ flag has consciously given up exactly the verification this paragraph
 describes.
 
 Class re-verified in the 0.1.0 snapshot review (PR #818 round a,
-finding B4): every sibling arm of the CI gate and the step-5 probe
-paths fails closed — answered-but-empty, still-running, non-green
-conclusions, and the ls-remote probes — so this cannot-answer arm
-remains the only fail-open one, byte-identical to 0.0.61.
+finding B4): every sibling arm of the CI gate fails closed —
+answered-but-empty, still-running, non-green conclusions — so the
+cannot-answer arm remains the gate's only fail-open one,
+byte-identical to 0.0.61. The step-5 tag probe is deliberately NOT
+fail-closed: a failed probe pushes conservatively (idempotent, the
+push itself is the backstop). The stable-ref probe added by issue
+#826 B1 fails closed — probe and fetch abort the release — and did
+not exist at the 0.0.61 snapshot. (Scope correction: PR #850 round a,
+finding C3 — the first draft of this paragraph folded both probes into
+the fail-closed enumeration.)
 
 Everything else (branch protection on `stable`, announcements) is set up
 once, not per release.

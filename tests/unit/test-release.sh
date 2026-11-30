@@ -271,8 +271,26 @@ git -C "$WORK/r" diff --quiet stable master &&
     pass "stable mirror is byte-identical to master" ||
     fail "stable mirror is byte-identical to master"
 printf '%s' "$LAST_OUT" | grep -q "first go-live" &&
-    pass "a genuine first go-live is announced (ls-remote probe, #826 B1)" ||
-    fail "a genuine first go-live is announced (out=$LAST_OUT)"
+    pass "genuine first go-live still announced (control arm, #850 a A1)" ||
+    fail "genuine first go-live no longer announced (out=$LAST_OUT)"
+# Arm 3 — stale tracking ref after a remote deletion (#850 a A2): the
+# probe's truth must drive STABLE_KNOWN, not the stale local origin/stable.
+# Fixture: origin WITHOUT stable (fresh mkrepo), a stale local
+# origin/stable == master planted by direct update-ref, and the release
+# tag already on origin — the exact "nothing to push" corner of the old
+# code, which released while origin had no stable (404 mirror).
+mkrepo
+git -C "$WORK/r" update-ref refs/remotes/origin/stable "$(git -C "$WORK/r" rev-parse master)"
+git -C "$WORK/r" tag -a 1.2.3 -m x master
+git -C "$WORK/r" push -q origin refs/tags/1.2.3
+expect_rc 0 "stale tracking ref + remote-deleted stable still releases (#850 a A2)" \
+    sh "$WORK/r/scripts/release.sh" 1.2.3 --skip-tests
+[ "$(git -C "$WORK/origin.git" rev-parse refs/heads/stable 2>/dev/null)" = "$(git -C "$WORK/r" rev-parse master)" ] &&
+    pass "the stale-tracking-ref corner really pushes stable to origin (#850 a A2)" ||
+    fail "stable not pushed — released a 404 mirror over a stale ref (#850 a A2)"
+printf '%s' "$LAST_OUT" | grep -q "first go-live" &&
+    pass "the probe's truth announces first go-live over the stale ref (#850 a A2)" ||
+    fail "the probe's truth ignored over the stale ref (out=$LAST_OUT)"
 
 # --- 6. resumability: a second run is a no-op --------------------------------------
 expect_rc 0 "second run exits 0 (resume)" \
