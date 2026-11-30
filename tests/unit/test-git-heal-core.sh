@@ -711,8 +711,9 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 #!/bin/sh
 # test stub: delivers STUB_BN_LIST to the #840 ref-dir worker instead
 # of walking; every other invocation passes through to the real find
-# (the path is baked at write time, the house stub idiom — an
-# unresolvable find fails loud instead of degrading the pin green).
+# (the path is baked at write time, the house stub idiom; on a
+# find-less host the bake runs empty and the suite reds later via the
+# walk-fail arm, not in this pin).
 if [ "\${STUB_BN_LIST:-}" = "" ]; then
     exec $(command -v find) "\$@"
 fi
