@@ -186,6 +186,25 @@ never shell *structure*:
 6. **Prove it in tests.** Payload attempts (command substitution,
    qualifier smuggling, column shifts) are unit-tested, with a
    marker-file proof that nothing ever executed. (RM-0041)
+7. **Gate emptiness before prefix compares.** A prefix-comparison
+   gate over a value that can resolve EMPTY loses its whole
+   discriminating power: `case "$target" in "$root"/*)` with root
+   empty is the pattern `/*` and accepts EVERY absolute target, dash
+   and bash alike (re-probed 2026-12-01) — while the gate's code
+   reads intact. A new gate over a possibly-empty value gates the
+   emptiness FIRST (or routes the value through a validator that
+   returns a refusal shape — `_ghc_root_ok` disables the storage arm
+   on empty, relative, `none` and refused values), and the
+   empty-input class carries a pin that does NOT export the seam a
+   shared harness would mask: every unit harness exported
+   `GH_STORAGE`, so the default no-storage host left the gate
+   unpinned while `${GH_STORAGE:-$(_ghc_key GITDIR_STORAGE)}`
+   degenerated to `/*` and accepted a planted bare repo (PR #778
+   round b B1, HIGH; the same degeneration at a second consumer,
+   whose own neighbor comment documents the first: PR #787 round a
+   A1; the masked-seam root cause is the harness-seam discipline,
+   tests/AGENTS.md "Test sandbox" — opk-agent-feedback#29).
+   (RM-0228)
 
 Patterns already in this repo:
 
