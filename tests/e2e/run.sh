@@ -283,12 +283,15 @@ check "2c: #840 — the repaired dir carries the birth net for FUTURE births" \
     E 'getfacl -d -p /var/www/vhosts/perm-check/.git/refs/heads/e2e-840 2>/dev/null | grep -q "^group:opencode:rwx"'
 # The agent side of the closure: with the dir repaired and the net
 # re-armed, the agent lays its OWN slash branch (the birth inherits
-# the re-armed net) and commits green. The dev-laid branch's REFLOG
-# file (644 under the 022 strip, dev-owned — in-place append) stays
-# the documented residual: the logs/** class in heal-index-head's
-# header, a different lockout than the DIR lock this leg closes.
+# the re-armed net) and commits green. The commit is PATHSPEC-limited:
+# agent-file.txt is still staged from the #671 arms upstream and must
+# stay that way (their roundtrip arm re-consumes it). The dev-laid
+# branch's REFLOG file (644 under the 022 strip, dev-owned — in-place
+# append) stays the documented residual: the logs/** class in
+# heal-index-head's header, a different lockout than the DIR lock this
+# leg closes.
 check "2c: #840 — the agent lays a slash branch and commits green over the repaired net" \
-    E 'sudo -u opencode -H sh -c "cd /var/www/vhosts/perm-check && git checkout -q -b agent-840/net && echo z >agent-840.txt && git add agent-840.txt && git -c user.email=agent@example.com -c user.name=agent commit -qm a840"'
+    E 'sudo -u opencode -H sh -c "cd /var/www/vhosts/perm-check && git checkout -q -b agent-840/net && echo z >agent-840.txt && git add agent-840.txt && git -c user.email=agent@example.com -c user.name=agent commit -qm a840 -- agent-840.txt"'
 check "2c: #671 — the heal audit log recorded the hook-driven heals" \
     E 'test -s /usr/local/lib/opencode-permissions-kit/git-heal/heal.log && grep -q "gitdir=/var/www/vhosts/perm-check/.git" /usr/local/lib/opencode-permissions-kit/git-heal/heal.log'
 check "2c: #671 — agent staging survives the dev flip + hook heal roundtrip" \
