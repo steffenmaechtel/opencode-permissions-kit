@@ -761,10 +761,12 @@ _git_heal_status() {
             # Same state word the opk status / doctor rows render for a
             # foreign hooksPath ("OFF — ...", #674 a C6): one vocabulary
             # across the two surfaces the how-to documents as parallel.
+            # Guard hint mirrors the status-core/doctor-core twins; its
+            # #818 a G3 cite moved here from the rendered rows.
             ui_info "git-heal: OFF — core.hooksPath holds a foreign value"
             ui_info "        ($(_ghc_dev_hooks_path "$_ghc_stt_dev")) — heal hooks not in effect;"
-            ui_info "        'sudo opk git-heal on' refuses foreign values (git heal on"
-            ui_info "        guard, #818 a G3): remove the value yourself, then re-run it"
+            ui_info "        'sudo opk git-heal on' refuses foreign values —"
+            ui_info "        remove the value yourself, then re-run it (git heal on guard)"
             ;;
         unknown)
             ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig"
