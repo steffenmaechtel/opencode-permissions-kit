@@ -169,9 +169,10 @@ entry loop):
 - the re-apply hint dropped the misleading `--refresh` (storage
   gitdirs re-heal on EVERY `sudo opk update`). Since #840 the MISSING
   row's hint names `--refresh` first — it re-arms classic roots too
-  (the routine scan is not stamp-skipped there) — and scopes the
-  bare-update option to storage gitdirs, matching the drift-row hints
-  (#851 a B1).
+  (a `--refresh` scan always rescans; the routine scan is
+  stamp-skipped there, which is why the hint leads with it) — and
+  scopes the bare-update option to storage gitdirs, matching the
+  drift-row hints (#851 a B1, wording per #851 b E2).
 
 **Why observability matters:** pre-#840 the net hung on an fs-baseline
 side path, not on the storage layer's contract — a future baseline

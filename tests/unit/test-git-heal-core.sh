@@ -707,29 +707,32 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
         printf '%s\n' "$WORK/repo3/.git/refs/heads/sub"
         printf '%s\n' "$WORK/repo3/.git/refs/heads/sub/leaf"
     } >"$WORK/a1-list"
-    cat >"$WORK/a1bin/find" <<'STUB_EOF'
+    cat >"$WORK/a1bin/find" <<STUB_EOF
 #!/bin/sh
 # test stub: delivers STUB_BN_LIST to the #840 ref-dir worker instead
-# of walking; every other invocation passes through to the real find.
-if [ "${STUB_BN_LIST:-}" = "" ]; then
-    exec /usr/bin/find "$@"
+# of walking; every other invocation passes through to the real find
+# (the path is baked at write time, the house stub idiom — an
+# unresolvable find fails loud instead of degrading the pin green).
+if [ "\${STUB_BN_LIST:-}" = "" ]; then
+    exec $(command -v find) "\$@"
 fi
-[ "$5" = "sh" ] && [ "$6" = "-c" ] || exec /usr/bin/find "$@"
-script=$7
-name=$8
-g=$9
-lg=${10}
-base=${11}
-acl=${12}
+[ "\$5" = "sh" ] && [ "\$6" = "-c" ] || exec $(command -v find) "\$@"
+script=\$7
+name=\$8
+g=\$9
+lg=\${10}
+base=\${11}
+acl=\${12}
 shift 12
-while [ "${1:-}" = "{}" ] || [ "${1:-}" = "+" ]; do
+while [ "\${1:-}" = "{}" ] || [ "\${1:-}" = "+" ]; do
     shift
 done
 while IFS= read -r p; do
-    [ -n "$p" ] || continue
-    set -- "$@" "$p"
-done < "$STUB_BN_LIST"
-exec sh -c "$script" "$name" "$g" "$lg" "$base" "$acl" "$@"
+    [ -n "\$p" ] || continue
+    set -- "\$@" "\$p"
+done < "\$STUB_BN_LIST"
+printf 'delivered\n' >> "\${STUB_BN_LIST}.seen"
+exec sh -c "\$script" "\$name" "\$g" "\$lg" "\$base" "\$acl" "\$@"
 STUB_EOF
     chmod +x "$WORK/a1bin/find"
     mv "$WORK/repo3/.git/refs/heads/sub" "$WORK/repo3/.git/refs/heads/sub-real"
@@ -740,15 +743,23 @@ STUB_EOF
         GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
         GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
     if [ "$_hr_rc" -eq 0 ] &&
+        [ -s "$WORK/a1-list.seen" ] &&
         [ "$(stat -c %A "$WORK/a1-out/leaf")" = "drwxr-x---" ] &&
         [ -z "$(getfacl -d --omit-header -p "$WORK/a1-out/leaf" 2>/dev/null)" ] &&
         ! grep -qF 'sub' "$LOG"; then
         pass "heal: a stale enumerated string skips at act time — no act lands outside the gitdir (#840)"
     else
-        fail "heal: stale-string leg (rc=$_hr_rc mode=$(stat -c %A "$WORK/a1-out/leaf") log=$(grep -a 'sub' "$LOG" | tr '\n' ' ')) (#840)"
+        fail "heal: stale-string leg (rc=$_hr_rc seen=$([ -s "$WORK/a1-list.seen" ] && echo yes || echo no) mode=$(stat -c %A "$WORK/a1-out/leaf") log=$(grep -a 'sub' "$LOG" | tr '\n' ' ')) (#840)"
     fi
     rm "${WORK:?}/repo3/.git/refs/heads/sub"
     mv "$WORK/repo3/.git/refs/heads/sub-real" "$WORK/repo3/.git/refs/heads/sub"
+    # Delivery + producer shape (the #851 b F1 closing): the marker
+    # proves the stub delivered (passthrough would green the negative
+    # asserts vacuously), and the shape pin pins the producer's find
+    # argv tail the stub parses — a reorder reds here instead of
+    # silently garbling the worker's base.
+    check_live "heal: the hook's find argv tail matches the stub's parse shape (#840)" \
+        "$HEAL" -qF '_gh_refdirs "$_gh_group" "$_gh_log" "$gd" "$_gh_rdacl" {} +'
 
     # Walk failure (the L1 duty): an unreadable refs/heads makes find
     # die mid-walk — the leg degrades to the walk-incomplete say and

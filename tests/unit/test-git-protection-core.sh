@@ -1233,35 +1233,36 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
         printf '%s\n' "$WORK/rhs/rhproj.git/refs/heads/deep"
         printf '%s\n' "$WORK/rhs/rhproj.git/refs/heads/deep/leaf"
     } >"$WORK/a2-list"
-    cat >"$WORK/a2bin/find" <<'STUB_EOF'
+    cat >"$WORK/a2bin/find" <<STUB_EOF
 #!/bin/sh
 # test stub: delivers STUB_BN_LIST to the birth-net arming worker
 # (the -exec sh worker is the walk's only shape) instead of walking;
-# every other invocation passes through to the absolute-pathed real
-# find. STUB_BN_LIST holds one dir per line, enumerated pre-swap.
-if [ "${STUB_BN_LIST:-}" = "" ]; then
-    exec /usr/bin/find "$@"
+# every other invocation passes through to the real find (the path is
+# baked at write time, the house stub idiom). STUB_BN_LIST holds one
+# dir per line, enumerated pre-swap.
+if [ "\${STUB_BN_LIST:-}" = "" ]; then
+    exec $(command -v find) "\$@"
 fi
 _skip=1
 _hit=0
 for a do
-    [ "$_skip" = 0 ] && [ "$a" = "sh" ] && _hit=1
-    [ "$a" = "-exec" ] && _skip=0
+    [ "\$_skip" = 0 ] && [ "\$a" = "sh" ] && _hit=1
+    [ "\$a" = "-exec" ] && _skip=0
 done
-[ "$_hit" = 1 ] || exec /usr/bin/find "$@"
-script=$7
-name=$8
-base=$9
-group=${10}
+[ "\$_hit" = 1 ] || exec $(command -v find) "\$@"
+script=\$7
+name=\$8
+base=\$9
+group=\${10}
 shift 10
-while [ "${1:-}" = "{}" ] || [ "${1:-}" = "+" ]; do
+while [ "\${1:-}" = "{}" ] || [ "\${1:-}" = "+" ]; do
     shift
 done
 while IFS= read -r p; do
-    [ -n "$p" ] || continue
-    set -- "$@" "$p"
-done < "$STUB_BN_LIST"
-exec sh -c "$script" "$name" "$base" "$group" "$@"
+    [ -n "\$p" ] || continue
+    set -- "\$@" "\$p"
+done < "\$STUB_BN_LIST"
+exec sh -c "\$script" "\$name" "\$base" "\$group" "\$@"
 STUB_EOF
     chmod +x "$WORK/a2bin/find"
     mv "$WORK/rhs/rhproj.git/refs/heads/deep" "$WORK/rhs/rhproj.git/refs/heads/deep-real"

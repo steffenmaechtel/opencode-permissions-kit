@@ -569,10 +569,13 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     # run's tally must exceed the armed run's by the MISSING row; a
     # flip to ui_kv leaves both tallies equal (delta 0 = red).
     setfacl -d -m "g:$(id -gn):rwx" "$WORK/ghs/drift/clone/.git"
-    _ghs_t_armed=$(GHS_EMIT_TALLY=1 _ghs_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
+    _ghs_t_armed=$(GHS_EMIT_TALLY=1 _ghs_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$') || _ghs_t_armed=""
     setfacl -b "$WORK/ghs/drift/clone/.git"
-    _ghs_t_stripped=$(GHS_EMIT_TALLY=1 _ghs_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
-    if [ "${_ghs_t_stripped:-0}" -gt "${_ghs_t_armed:--1}" ]; then
+    _ghs_t_stripped=$(GHS_EMIT_TALLY=1 _ghs_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$') || _ghs_t_stripped=""
+    # both captures must exist (#851 b F2): empty on a total emit
+    # failure would make the bare defaults green the pass vacuously
+    if [ -n "${_ghs_t_armed:-}" ] && [ -n "${_ghs_t_stripped:-}" ] &&
+        [ "${_ghs_t_stripped}" -gt "${_ghs_t_armed}" ]; then
         pass "git-heal section: the MISSING row counts as a warn in the tally (#840)"
     else
         fail "git-heal section: absence warn tally (armed=${_ghs_t_armed:-unset} stripped=${_ghs_t_stripped:-unset}) (#840)"

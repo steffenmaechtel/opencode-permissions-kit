@@ -84,16 +84,17 @@
 # per component on the operand (refs, refs/heads — the entry gate gates
 # the parents once, and the gitdir itself is dev-owned sticky where the
 # agent cannot swap it), find -type d never selects or traverses links,
-# and the worker re-verifies EVERY dir immediately before every act:
-# readlink -f re-resolves the full path and a dir whose resolution
-# leaves the gitdir is skipped — an intermediate component swapped
-# after enumeration (the stale-string shape: {} + delivers strings
-# that pre-date the swap) cannot redirect root's acts outside the tree
-# (#851 a A1, probe-backed). The documented residual is the instant
-# between that containment check and the act itself (chmod has no
-# -h form; the heal's own perm walks carry the same class one check
-# shallower), and both acts are additive-only (g+rwxs, one default
-# group grant).
+# and the worker re-verifies every dir once at its loop top, before
+# the dir's acts: readlink -f re-resolves the full path and a dir
+# whose resolution leaves the gitdir is skipped — an intermediate
+# component swapped after enumeration (the stale-string shape: {} +
+# delivers strings that pre-date the swap) cannot redirect root's
+# acts outside the tree (#851 a A1, probe-backed). The documented
+# residual spans one dir's acts — from that containment check through
+# the chmod leg and the defaults probe to the setfacl act (chmod has
+# no -h form; the heal's own perm walks carry the same class with no
+# act-time re-check at all, the pre-#851 baseline), and both acts are
+# additive-only (g+rwxs, one default group grant).
 #
 # Test overrides (unit suite only, never set in production):
 #   GH_LIBDIR         base for the default log path
@@ -343,9 +344,9 @@ done
 # The operand loop above is the fixed-name set; this leg walks the
 # refs/heads tree (the measured lockout scope; refs/remotes and
 # refs/tags stay the documented residual — same birth mechanics, not
-# the issue scope). Per dir, conditional, steady-state-quiet; every
-# act is [ -L ]-re-checked immediately before it (L5, the header
-# pairing note).
+# the issue scope). Per dir, conditional, steady-state-quiet; each
+# dir is [ -L ]-re-checked and containment-resolved once at its loop
+# top, before its acts (L5, the header pairing note).
 _gh_rd="$gd/refs/heads"
 if [ -L "$gd/refs" ] || [ -L "$_gh_rd" ]; then
     say "skip (symlink): $_gh_rd"
@@ -361,9 +362,10 @@ elif [ -d "$_gh_rd" ]; then
     # The walk: find -type d never selects or traverses symlinks (no
     # -L), and the sh -c worker re-checks [ -L ] and re-resolves the
     # full path (readlink -f containment against the gitdir, the
-    # #851 a A1 stale-string closure) immediately before every act —
-    # refs/ is non-sticky group-writable, its entries are
-    # agent-swappable. argv-fed through {} +, never line-split: a
+    # #851 a A1 stale-string closure) once per dir at its loop top,
+    # before the dir's acts — refs/ is non-sticky group-writable, its
+    # entries are agent-swappable. argv-fed through {} +, never
+    # line-split: a
     # newline-bearing planted name cannot forge a second operand (the
     # _gp_projects doctrine). The worker is a fresh sh: say is
     # re-defined inline, comments inside stay apostrophe-free (the

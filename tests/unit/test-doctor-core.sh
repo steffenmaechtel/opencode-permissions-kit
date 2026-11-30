@@ -662,10 +662,13 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     # run's tally must exceed the armed run's by the MISSING row; a
     # flip to ui_kv leaves both tallies equal (delta 0 = red).
     setfacl -d -m "g:$(id -gn):rwx" "$WORK/dgh/proj/.git"
-    _dgh_t_armed=$(DGH_EMIT_TALLY=1 _dgh_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
+    _dgh_t_armed=$(DGH_EMIT_TALLY=1 _dgh_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$') || _dgh_t_armed=""
     setfacl -b "$WORK/dgh/proj/.git"
-    _dgh_t_stripped=$(DGH_EMIT_TALLY=1 _dgh_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
-    if [ "${_dgh_t_stripped:-0}" -gt "${_dgh_t_armed:--1}" ]; then
+    _dgh_t_stripped=$(DGH_EMIT_TALLY=1 _dgh_run | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$') || _dgh_t_stripped=""
+    # both captures must exist (#851 b F2): empty on a total emit
+    # failure would make the bare defaults green the pass vacuously
+    if [ -n "${_dgh_t_armed:-}" ] && [ -n "${_dgh_t_stripped:-}" ] &&
+        [ "${_dgh_t_stripped}" -gt "${_dgh_t_armed}" ]; then
         pass "doctor git-heal: the MISSING row counts as a warn in the tally (#840)"
     else
         fail "doctor git-heal: absence warn tally (armed=${_dgh_t_armed:-unset} stripped=${_dgh_t_stripped:-unset}) (#840)"
