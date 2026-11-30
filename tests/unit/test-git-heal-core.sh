@@ -584,7 +584,7 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
         GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
     if [ "$_hr_rc" -eq 0 ] &&
         grep -aqF 'armed refdir refs/heads/evilforged' "$LOG" &&
-        [ "$(grep -ac 'evilforged' "$LOG")" = 1 ]; then
+        [ "$(grep -acF 'armed refdir refs/heads/evilforged' "$LOG")" = 1 ]; then
         pass "heal: a newline-bearing planted ref-dir name renders one sanitized row (#840)"
     else
         fail "heal: newline-name arm (rc=$_hr_rc rows=$(grep -ac 'evil' "$LOG" || true) log=$(grep -a refdir "$LOG" | tr '\n' ' ')) (#840)"
@@ -629,11 +629,28 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     mv "$WORK/repo3/.git/heads-bak" "$WORK/repo3/.git/refs/heads"
     chmod 2775 "$WORK/repo3/.git/refs/heads/feature"
 
+    # The entry gate's other arm (#851 a C4): refs itself as a link
+    # skips the leg loud — the same skip say, never a walk.
+    mv "$WORK/repo3/.git/refs" "$WORK/repo3/.git/refs-bak"
+    ln -s /dev/null "$WORK/repo3/.git/refs"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_hr_out" | grep -qF 'skip (symlink)' &&
+        ! grep -q 'refdir' "$LOG"; then
+        pass "heal: a symlinked refs skips the birth-net leg at the entry gate (#840)"
+    else
+        fail "heal: refs-symlink arm (rc=$_hr_rc out=$_hr_out) (#840)"
+    fi
+    rm "${WORK:?}/repo3/.git/refs"
+    mv "$WORK/repo3/.git/refs-bak" "$WORK/repo3/.git/refs"
+
     # Tool absence (the controlled-PATH rule): getfacl/setfacl off the
     # PATH degrades the defaults leg to a say line while the mode leg
     # still repairs — the two legs are independent.
     mkdir -p "$WORK/noacl-bin"
-    for _t in sh id sed tail getent cut realpath stat chown chmod find date grep tr; do
+    for _t in sh id sed tail getent cut realpath readlink stat chown chmod find date grep tr; do
         ln -s "$(command -v "$_t")" "$WORK/noacl-bin/$_t"
     done
     chmod 2755 "$WORK/repo3/.git/refs/heads/feature"
@@ -652,6 +669,87 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
         fail "heal: noacl leg (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'ref-dir' | head -1) mode=$(stat -c %A "$WORK/repo3/.git/refs/heads/feature")) (#840)"
     fi
 
+    # The chmod-failure arm (#851 a C5): a failing chmod rides the
+    # audit log AND stderr — the refdir-failed route. The stub is
+    # PATH-scoped to this one hook run; the feature dir is forced
+    # into the repair-needing shape first so the mode leg fires.
+    mkdir -p "$WORK/chmodfail-bin"
+    printf '#!/bin/sh\nexit 1\n' >"$WORK/chmodfail-bin/chmod"
+    chmod +x "$WORK/chmodfail-bin/chmod"
+    chmod 0700 "$WORK/repo3/.git/refs/heads/feature"
+    setfacl -b "$WORK/repo3/.git/refs/heads/feature"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env PATH="$WORK/chmodfail-bin:$PATH" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+        GH_AGENT_USER="$(id -un)" GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
+        "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        grep -qF 'refdir-failed refs/heads/feature' "$LOG" &&
+        printf '%s' "$_hr_out" | grep -qF 'chmod failed: refs/heads/feature'; then
+        pass "heal: a failing chmod rides the audit log and the stderr row (#840)"
+    else
+        fail "heal: chmod-failure arm (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'chmod failed' | head -1)) (#840)"
+    fi
+    chmod 2775 "$WORK/repo3/.git/refs/heads/feature"
+    setfacl -d -m "g:$(id -gn):rwx" "$WORK/repo3/.git/refs/heads/feature"
+
+    # The stale-string closure (#851 a A1): a dir enumerated before an
+    # intermediate-component swap must SKIP at act time — root's
+    # chmod/setfacl cannot land outside the gitdir. A PATH stub
+    # delivers the pre-swap enumeration to the worker (the
+    # deterministic repro of the {} + batch window); the outside leaf
+    # must come out untouched (mode + no defaults) and row-silent.
+    mkdir -p "$WORK/a1bin" "$WORK/a1-out/leaf" \
+        "$WORK/repo3/.git/refs/heads/sub/leaf"
+    chmod 750 "$WORK/a1-out/leaf"
+    {
+        printf '%s\n' "$WORK/repo3/.git/refs/heads"
+        printf '%s\n' "$WORK/repo3/.git/refs/heads/sub"
+        printf '%s\n' "$WORK/repo3/.git/refs/heads/sub/leaf"
+    } >"$WORK/a1-list"
+    cat >"$WORK/a1bin/find" <<'STUB_EOF'
+#!/bin/sh
+# test stub: delivers STUB_BN_LIST to the #840 ref-dir worker instead
+# of walking; every other invocation passes through to the real find.
+if [ "${STUB_BN_LIST:-}" = "" ]; then
+    exec /usr/bin/find "$@"
+fi
+[ "$5" = "sh" ] && [ "$6" = "-c" ] || exec /usr/bin/find "$@"
+script=$7
+name=$8
+g=$9
+lg=${10}
+base=${11}
+acl=${12}
+shift 12
+while [ "${1:-}" = "{}" ] || [ "${1:-}" = "+" ]; do
+    shift
+done
+while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    set -- "$@" "$p"
+done < "$STUB_BN_LIST"
+exec sh -c "$script" "$name" "$g" "$lg" "$base" "$acl" "$@"
+STUB_EOF
+    chmod +x "$WORK/a1bin/find"
+    mv "$WORK/repo3/.git/refs/heads/sub" "$WORK/repo3/.git/refs/heads/sub-real"
+    ln -s "$WORK/a1-out" "$WORK/repo3/.git/refs/heads/sub"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env PATH="$WORK/a1bin:$PATH" STUB_BN_LIST="$WORK/a1-list" \
+        GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        [ "$(stat -c %A "$WORK/a1-out/leaf")" = "drwxr-x---" ] &&
+        [ -z "$(getfacl -d --omit-header -p "$WORK/a1-out/leaf" 2>/dev/null)" ] &&
+        ! grep -qF 'sub' "$LOG"; then
+        pass "heal: a stale enumerated string skips at act time — no act lands outside the gitdir (#840)"
+    else
+        fail "heal: stale-string leg (rc=$_hr_rc mode=$(stat -c %A "$WORK/a1-out/leaf") log=$(grep -a 'sub' "$LOG" | tr '\n' ' ')) (#840)"
+    fi
+    rm "${WORK:?}/repo3/.git/refs/heads/sub"
+    mv "$WORK/repo3/.git/refs/heads/sub-real" "$WORK/repo3/.git/refs/heads/sub"
+
     # Walk failure (the L1 duty): an unreadable refs/heads makes find
     # die mid-walk — the leg degrades to the walk-incomplete say and
     # the heal still exits 0 (never a broken git op).
@@ -665,7 +763,7 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     else
         fail "heal: walk-fail leg (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'ref-dir' | head -1)) (#840)"
     fi
-    chmod 700 "$WORK/repo3/.git/refs/heads"
+    chmod 2775 "$WORK/repo3/.git/refs/heads"
 else
     echo "skip: acl tools unavailable — the #840 ref-dir birth-net arms did not run"
 fi

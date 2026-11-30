@@ -207,6 +207,12 @@ _ghs_run() {
         INSTALL_CONF="$WORK/ghs/install.conf"
         PROJECTS_CONF="$WORK/ghs/projects.conf"
         status_section_git_heal
+        # #851 a C3: the warn-tally pin reads the section's counter —
+        # the entry verdict (rc 2 = warnings only) tallies THIS counter,
+        # so a row that counts here is a warn the verdict sees. Off by
+        # default: the flag is opt-in, no other caller sees the row.
+        [ "${GHS_EMIT_TALLY:-0}" = 1 ] &&
+            printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
     ) 2>&1
 }
 _ghs_stage
@@ -552,10 +558,21 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     _out=$(_ghs_run || true)
     if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone/.git — default ACLs MISSING (the birth net is off)" &&
         printf '%s' "$_out" | grep -qF 'raw terminal umask' &&
+        printf '%s' "$_out" | grep -qF 'a bare update re-heals' &&
         ! printf '%s' "$_out" | grep -qF 'default ACLs present'; then
         pass "git-heal section: a stripped net renders the MISSING row, the anomaly signal (#840)"
     else
         fail "git-heal section: birth-net absence arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#840)"
+    fi
+    # the absence row is a COUNTED warn (#851 a C3): ui_kv_warn bumps
+    # the tally the entry verdict reads (rc 2 = warnings only) — a
+    # flip to ui_kv would leave the counter silent.
+    _ghs_tout=$(GHS_EMIT_TALLY=1 _ghs_run || true)
+    _ghs_tally=$(printf '%s\n' "$_ghs_tout" | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
+    if [ "${_ghs_tally:-0}" -ge 1 ]; then
+        pass "git-heal section: the MISSING row counts as a warn in the tally (#840)"
+    else
+        fail "git-heal section: absence warn tally (tally=${_ghs_tally:-unset}) (#840)"
     fi
 else
     echo "skip: acl tools unavailable — the #840 birth-net absence arm did not run"

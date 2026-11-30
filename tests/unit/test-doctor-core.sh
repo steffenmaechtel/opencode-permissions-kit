@@ -338,6 +338,12 @@ _dgh_run() {
         DOCTOR_ROOT="${1:-$WORK/dgh/proj}"
         DOCTOR_USER=opencode-dgh-agent
         doctor_git_heal
+        # #851 a C3: the warn-tally pin reads the section's counter —
+        # the doctor verdict (rc 2 = warnings only) tallies THIS
+        # counter, so a row that counts here is a warn the verdict
+        # sees. Off by default: the flag is opt-in.
+        [ "${DGH_EMIT_TALLY:-0}" = 1 ] &&
+            printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
     ) 2>&1
 }
 _dgh_stage
@@ -645,10 +651,21 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     _out=$(_dgh_run || true)
     if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj/.git — default ACLs MISSING (the birth net is off)" &&
         printf '%s' "$_out" | grep -qF 'raw terminal umask' &&
+        printf '%s' "$_out" | grep -qF 'a bare update re-heals' &&
         ! printf '%s' "$_out" | grep -qF 'default ACLs present'; then
         pass "doctor git-heal: a stripped net renders the MISSING row, the anomaly signal (#840)"
     else
         fail "doctor git-heal: birth-net absence arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#840)"
+    fi
+    # the absence row is a COUNTED warn (#851 a C3): ui_kv_warn bumps
+    # the tally the doctor verdict reads (rc 2 = warnings only) -- a
+    # flip to ui_kv would leave the counter silent.
+    _dgh_tout=$(DGH_EMIT_TALLY=1 _dgh_run || true)
+    _dgh_tally=$(printf '%s\n' "$_dgh_tout" | grep -oE '^tally=[0-9]+$' | grep -oE '[0-9]+$')
+    if [ "${_dgh_tally:-0}" -ge 1 ]; then
+        pass "doctor git-heal: the MISSING row counts as a warn in the tally (#840)"
+    else
+        fail "doctor git-heal: absence warn tally (tally=${_dgh_tally:-unset}) (#840)"
     fi
 else
     echo "skip: acl tools unavailable -- the #840 birth-net absence arm did not run"

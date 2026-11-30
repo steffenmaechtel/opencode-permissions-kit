@@ -1203,6 +1203,8 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
         grep -q "group:$(id -gn):rwx" &&
         getfacl -d --omit-header -p "$WORK/rhs/rhproj.git/refs" 2>/dev/null |
         grep -q "group:$(id -gn):rwx" &&
+        getfacl -d --omit-header -p "$WORK/rhs/rhproj.git/objects" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
         [ -z "$(getfacl -d --omit-header -p "$WORK/rhs/rhproj.git/hooks" 2>/dev/null)" ]; then
         _bn2=1
     fi
@@ -1214,6 +1216,90 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable — the #840 re-arm arm did not run"
 fi
+
+# The arming walk re-resolves each dir at act time (#851 a A1 class
+# closure, a A2): a stale enumerated string whose intermediate
+# component is swapped cannot arm a dir outside the storage gitdir.
+# A PATH stub delivers the pre-swap enumeration to the worker while
+# the heal's other walks pass through to the real find.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    mkdir -p "$WORK/a2bin" "$WORK/a2-out/leaf" \
+        "$WORK/rhs/rhproj.git/refs/heads/deep"
+    chmod 750 "$WORK/a2-out/leaf"
+    {
+        printf '%s\n' "$WORK/rhs/rhproj.git"
+        printf '%s\n' "$WORK/rhs/rhproj.git/refs"
+        printf '%s\n' "$WORK/rhs/rhproj.git/refs/heads"
+        printf '%s\n' "$WORK/rhs/rhproj.git/refs/heads/deep"
+    } >"$WORK/a2-list"
+    cat >"$WORK/a2bin/find" <<'STUB_EOF'
+#!/bin/sh
+# test stub: delivers STUB_BN_LIST to the birth-net arming worker
+# (the -exec sh worker is the walk's only shape) instead of walking;
+# every other invocation passes through to the absolute-pathed real
+# find. STUB_BN_LIST holds one dir per line, enumerated pre-swap.
+if [ "${STUB_BN_LIST:-}" = "" ]; then
+    exec /usr/bin/find "$@"
+fi
+_skip=1
+_hit=0
+for a do
+    [ "$_skip" = 0 ] && [ "$a" = "sh" ] && _hit=1
+    [ "$a" = "-exec" ] && _skip=0
+done
+[ "$_hit" = 1 ] || exec /usr/bin/find "$@"
+script=$7
+name=$8
+base=$9
+group=${10}
+shift 10
+while [ "${1:-}" = "{}" ] || [ "${1:-}" = "+" ]; do
+    shift
+done
+while IFS= read -r p; do
+    [ -n "$p" ] || continue
+    set -- "$@" "$p"
+done < "$STUB_BN_LIST"
+exec sh -c "$script" "$name" "$base" "$group" "$@"
+STUB_EOF
+    chmod +x "$WORK/a2bin/find"
+    mv "$WORK/rhs/rhproj.git/refs/heads/deep" "$WORK/rhs/rhproj.git/refs/heads/deep-real"
+    ln -s "$WORK/a2-out" "$WORK/rhs/rhproj.git/refs/heads/deep"
+    setfacl -R -b "$WORK/rhs/rhproj.git"
+    _rc=0
+    _out=$(_core_run 'STUB_BN_LIST="$WORK/a2-list" PATH="$WORK/a2bin:$PATH" _gp_reheal_storage "$WORK/rhs"') || _rc=$?
+    if [ "$_rc" = 0 ] &&
+        getfacl -d --omit-header -p "$WORK/rhs/rhproj.git" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        getfacl -d --omit-header -p "$WORK/rhs/rhproj.git/refs/heads" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        [ -z "$(getfacl -d --omit-header -p "$WORK/a2-out/leaf" 2>/dev/null)" ] &&
+        [ "$(stat -c %A "$WORK/a2-out/leaf")" = "drwxr-x---" ]; then
+        pass "reheal: a stale arming string skips at act time — no default ACL lands outside the gitdir (#840)"
+    else
+        fail "reheal: stale-arming leg (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'birth-net' | head -1) leaf=$(getfacl -d --omit-header -p "$WORK/a2-out/leaf" 2>/dev/null | tr '\n' ' ')) (#840)"
+    fi
+    rm "${WORK:?}/rhs/rhproj.git/refs/heads/deep"
+    mv "$WORK/rhs/rhproj.git/refs/heads/deep-real" "$WORK/rhs/rhproj.git/refs/heads/deep"
+else
+    echo "skip: acl tools unavailable — the #840 stale-arming arm did not run"
+fi
+
+# The resolve-failure arm (#851 a A1 class, the L1 duty): a storage
+# entry the heal cannot cd into warns its own cause — and the
+# load-bearing ownership steps still fail the heal loud (the
+# #754 a C1 contract: perms warn, ownership fails).
+chmod 000 "$WORK/rhs/rhproj.git"
+_rc=0
+_out=$(_core_run '_gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
+if printf '%s' "$_out" | grep -qF 'birth-net walk incomplete on' &&
+    printf '%s' "$_out" | grep -qF '(resolve)' &&
+    [ "$_rc" -ne 0 ]; then
+    pass "heal: an unresolvable gitdir warns its own cause, the heal fails loud (#840)"
+else
+    fail "heal: resolve-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'birth-net' | head -1)) (#840)"
+fi
+chmod 755 "$WORK/rhs/rhproj.git"
 
 # L5: a symlinked storage child is never healed THROUGH — the target
 # keeps its drift and gains no sticky bit.

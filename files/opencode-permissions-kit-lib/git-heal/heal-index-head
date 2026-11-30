@@ -81,14 +81,19 @@
 # line, the nlink check here is the kit's); chown(1) runs with -h so a
 # last-instant symlink swap can only ever chown the link inode, never
 # the target it points at. The ref-dir leg adds its own pairing: [ -L ]
-# per component on the operand (refs, refs/heads — pathname resolution
-# follows INTERMEDIATE symlinks, so the parents are gated, and the
-# gitdir itself is dev-owned sticky where the agent cannot swap it),
-# find -type d never selects or traverses links, and the worker
-# re-checks [ -L ] immediately before every act — the check-to-act
-# window inside the worker is the documented residual (chmod has no
-# -h form; the heal's own perm walks carry the same class), and both
-# acts are additive-only (g+rwxs, one default group grant).
+# per component on the operand (refs, refs/heads — the entry gate gates
+# the parents once, and the gitdir itself is dev-owned sticky where the
+# agent cannot swap it), find -type d never selects or traverses links,
+# and the worker re-verifies EVERY dir immediately before every act:
+# readlink -f re-resolves the full path and a dir whose resolution
+# leaves the gitdir is skipped — an intermediate component swapped
+# after enumeration (the stale-string shape: {} + delivers strings
+# that pre-date the swap) cannot redirect root's acts outside the tree
+# (#851 a A1, probe-backed). The documented residual is the instant
+# between that containment check and the act itself (chmod has no
+# -h form; the heal's own perm walks carry the same class one check
+# shallower), and both acts are additive-only (g+rwxs, one default
+# group grant).
 #
 # Test overrides (unit suite only, never set in production):
 #   GH_LIBDIR         base for the default log path
@@ -354,8 +359,10 @@ elif [ -d "$_gh_rd" ]; then
     [ "$_gh_rdacl" = 1 ] ||
         say "ref-dir default-ACL leg skipped (getfacl/setfacl unavailable)"
     # The walk: find -type d never selects or traverses symlinks (no
-    # -L), and the sh -c worker re-checks [ -L ] immediately before
-    # every act — refs/ is non-sticky group-writable, its entries are
+    # -L), and the sh -c worker re-checks [ -L ] and re-resolves the
+    # full path (readlink -f containment against the gitdir, the
+    # #851 a A1 stale-string closure) immediately before every act —
+    # refs/ is non-sticky group-writable, its entries are
     # agent-swappable. argv-fed through {} +, never line-split: a
     # newline-bearing planted name cannot forge a second operand (the
     # _gp_projects doctrine). The worker is a fresh sh: say is
@@ -372,6 +379,10 @@ elif [ -d "$_gh_rd" ]; then
         shift 4
         for d do
             [ -L "$d" ] && continue
+            case $(readlink -f -- "$d") in
+                "$base" | "$base"/*) ;;
+                *) continue ;;
+            esac
             rel=${d#"$base"/}
             rel=$(printf "%s\n" "$rel" | tr -d "\000-\037\177")
             mode=$(stat -c %A -- "$d" 2>/dev/null) || continue
@@ -386,7 +397,7 @@ elif [ -d "$_gh_rd" ]; then
                             >>"$lg" 2>/dev/null ||
                             _wr_say "healed refdir $rel but could not append $lg"
                     else
-                        _wr_say "chmod failed: $d"
+                        _wr_say "chmod failed: $rel"
                         printf "%s caller_uid=%s gitdir=%s refdir-failed %s\n" \
                             "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
                             >>"$lg" 2>/dev/null ||
@@ -404,7 +415,7 @@ elif [ -d "$_gh_rd" ]; then
                     >>"$lg" 2>/dev/null ||
                     _wr_say "armed refdir $rel but could not append $lg"
             else
-                _wr_say "setfacl failed: $d"
+                _wr_say "setfacl failed: $rel"
                 printf "%s caller_uid=%s gitdir=%s refdir-failed %s\n" \
                     "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
                     >>"$lg" 2>/dev/null ||

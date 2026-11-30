@@ -466,8 +466,31 @@ _gp_heal_gitdir() {
     # the next heal. Warn-only on failure, the perm-walk class
     # (partial perms are recoverable; setfacl -d on a dir that
     # already carries defaults merges, it never narrows).
-    find "$_gph_gd" -type d -exec setfacl -d -m "g:$(_gp_group):rwx" {} + 2>/dev/null ||
-        ui_warn "birth-net walk incomplete on $_gph_gd (setfacl)"
+    # Each dir is re-resolved at act time (readlink -f containment
+    # against the gitdir, the #851 a A1 class): an intermediate
+    # component swapped between enumeration and the batched exec
+    # cannot redirect the arming outside the tree — the dir skips,
+    # the walk stays warn-only.
+    _gph_bn=$(CDPATH='' cd -- "$_gph_gd" 2>/dev/null && pwd -P) || _gph_bn=""
+    if [ -n "$_gph_bn" ]; then
+        find "$_gph_gd" -type d -exec sh -c '
+            b=$1
+            g=$2
+            shift 2
+            _rc=0
+            for d do
+                case $(readlink -f -- "$d") in
+                    "$b" | "$b"/*) ;;
+                    *) continue ;;
+                esac
+                setfacl -d -m "g:$g:rwx" -- "$d" 2>/dev/null || _rc=1
+            done
+            exit $_rc
+        ' _gp_bnarm "$_gph_bn" "$(_gp_group)" {} + 2>/dev/null ||
+            ui_warn "birth-net walk incomplete on $_gph_gd (setfacl)"
+    else
+        ui_warn "birth-net walk incomplete on $_gph_gd (resolve)"
+    fi
     chown -R "$(_gp_devuser):$(_gp_group)" "$_gph_gd" || {
         ui_error "chown -R failed on $_gph_gd (group '$(_gp_group)' missing?)"
         return 1

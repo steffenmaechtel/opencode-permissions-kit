@@ -863,8 +863,8 @@ doctor_git_heal() {
                 ui_kv_warn "gitdir ACLs" "$_dgh_gkey — default ACLs MISSING (the birth net is off)"
                 ui_detail "(a stripped net, or none armed since the arming landed — entries"
                 ui_detail "born inside birth by the raw terminal umask, the ref-dir lockout"
-                ui_detail "class; re-arm: 'sudo opk update --refresh' / 'sudo opk update'"
-                ui_detail "— heal-index-head's ref-dir leg repairs refs/heads meanwhile)"
+                ui_detail "class; re-arm: 'sudo opk update --refresh' (a bare update re-heals"
+                ui_detail "storage gitdirs only — the ref-dir leg repairs refs/heads meanwhile)"
             fi
         fi
         for _dgh_ent in config hooks; do
