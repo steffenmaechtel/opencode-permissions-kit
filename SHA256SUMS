@@ -7,7 +7,7 @@ c4e9519c341139b43037ff08cfb24537d7d8d0cedb7c708c57d1ea7b298bebb5  files/opencode
 24ceadb23164960c2288801d420d3a4b0557c210e757d51063a1425ddd11c5c4  files/opencode-permissions-kit-lib/bin/ddev-migrate
 5bbb2268b90db2bb134bf23d92a9bee56b76c717e95940c8d3f15f982ca41bf5  files/opencode-permissions-kit-lib/bin/opencode-as-opencode
 f4202d47add98184b4de717457e90668f170c766a0a77bca7f70e90d6166c012  files/opencode-permissions-kit-lib/bin/opk
-69c02f385e399d4644cfe02b4df9e9e532a6735ac6b862185f6222d135e3cb49  files/opencode-permissions-kit-lib/bin/setup-container-backend
+c41e530f26ebd64f5cbc05b2395de667c259b6b82b99995d98cb718c60ff95d2  files/opencode-permissions-kit-lib/bin/setup-container-backend
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
 aaaa35842c2572658a13c9f80bda62b237306aed4e68b59468f447d210961d36  files/opencode-permissions-kit-lib/git-heal/heal-index-head

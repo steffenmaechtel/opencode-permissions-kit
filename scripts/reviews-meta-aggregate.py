@@ -26,18 +26,39 @@ for f in RAW:
     resolutions.extend(d.get('resolutions', []))
 
 def stem_key(stem):
+    # Non-string stems coerce first (#850 a C1): a JSON-authored int/null
+    # stem used to die as a bare TypeError out of re.match before any
+    # guard — str() routes every malformation into the named exit below.
+    stem = str(stem)
     # PR-keyed era: pr-00211g -> (1, 211, 0, 0, ord('g'))
     m = re.match(r'pr-(\d+)([a-z]?)', stem)
     if m:
         return (1, int(m.group(1)), 0, 0, ord(m.group(2)) if m.group(2) else 0)
     # Legacy version era: 0.0.47b -> (0, 0, 0, 47, ord('b'))
     m = re.match(r'(\d+)\.(\d+)\.(\d+)([a-z]?)', stem)
+    # Named cause (#826 B3): an unmatched stem used to die as a bare
+    # AttributeError traceback out of m.groups() below — rc 1, nothing
+    # written, and the malformed stem unnamed in the wall of frames.
+    if not m:
+        sys.exit(f'unrecognized stem: {stem}')
     return (0,) + tuple(int(x) for x in m.groups()[:3]) + (ord(m.group(4)) if m.group(4) else 0,)
 
 def vgroup(stem):
+    # Same coercion as stem_key (#850 a C1) — defensive depth like the
+    # guard below (#850 b B1r): no stem reaches vgroup without passing
+    # stem_key's gate at the sort, so this str() and the named exit pin
+    # the shape, they are not a live crash path.
+    stem = str(stem)
     m = re.match(r'pr-(\d+)', stem)
     if m: return 'pr-' + m.group(1)
-    return re.match(r'\d+\.\d+\.\d+', stem).group(0)
+    # Same named-cause guard (#826 B3) — defensive depth (#850 a C2): no
+    # stem reaches vgroup without passing stem_key's gate first, so this
+    # .group(0) on None was never a reachable crash; the guard pins the
+    # shape, not a live site.
+    m = re.match(r'\d+\.\d+\.\d+', stem)
+    if not m:
+        sys.exit(f'unrecognized stem: {stem}')
+    return m.group(0)
 
 def sev_norm(s):
     s = (s or 'INFO').upper()

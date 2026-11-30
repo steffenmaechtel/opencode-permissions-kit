@@ -487,9 +487,12 @@ fi
 # exempts a strict shape from rule 2, so appending it must stay a
 # conscious, reviewable act -- the detector cannot verify the inversion
 # claim (that the pinned literal is a full-line comment), so the COUNT
-# is the control. Two marker-mention sites are sanctioned outside this
-# suite today (the container-backend comment-literal pin; the
-# ddev-as-opencode browser-arm pin since #470); this suite's own
+# is the control. Marker-mention sites are sanctioned outside this suite
+# ONE NEW SITE PER REGISTERING DIFF, named as history: the
+# container-backend comment-literal pin (the first), the ddev-as-opencode
+# browser-arm pin (since #470), and the container-backend #826 B7
+# trust-model-disclosure pin (since #826 — the disclosure IS the fix, so
+# its removal must red); this suite's own
 # planted arm is machinery and rides the same self-allowlist as the
 # sweeps above. Precision note (review b B1, #468): the count pattern
 # matches a marker mention ANYWHERE on a live (non-comment-initial)
@@ -497,7 +500,7 @@ fi
 # loud), never false-pass. A new marker (or one stamped onto a live
 # pin) fails loud here until the site carries a conventions.md
 # "Source-counting pins" justification in the same diff.
-_inv_expected=2
+_inv_expected=3
 _inv_found=0
 for _f in "$SCRIPT_DIR"/test-*.sh; do
     [ "$(basename "$_f")" = "test-rider-lint.sh" ] && continue

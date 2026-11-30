@@ -270,6 +270,36 @@ git -C "$WORK/r" fetch -q origin stable
 git -C "$WORK/r" diff --quiet stable master &&
     pass "stable mirror is byte-identical to master" ||
     fail "stable mirror is byte-identical to master"
+printf '%s' "$LAST_OUT" | grep -q "first go-live" &&
+    pass "genuine first go-live still announced (control arm, #850 a A1)" ||
+    fail "genuine first go-live no longer announced (out=$LAST_OUT)"
+# Arm 3 of the stable-fetch family — it lives HERE in section 5 (not in
+# 6d) because the scenario is the first-go-live corner (#850 b A2r
+# placement note): a stale tracking ref after a remote deletion
+# (#850 a A2) — the
+# probe's truth must drive STABLE_KNOWN, not the stale local origin/stable.
+# Fixture: origin WITHOUT stable (fresh mkrepo), a stale local
+# origin/stable == master planted by direct update-ref, and the release
+# tag already on origin — the exact "nothing to push" corner of the old
+# code, which released while origin had no stable (404 mirror).
+mkrepo
+git -C "$WORK/r" update-ref refs/remotes/origin/stable "$(git -C "$WORK/r" rev-parse master)"
+git -C "$WORK/r" tag -a 1.2.3 -m x master
+git -C "$WORK/r" push -q origin refs/tags/1.2.3
+expect_rc 0 "stale tracking ref + remote-deleted stable still releases (#850 a A2)" \
+    sh "$WORK/r/scripts/release.sh" 1.2.3 --skip-tests
+[ "$(git -C "$WORK/origin.git" rev-parse refs/heads/stable 2>/dev/null)" = "$(git -C "$WORK/r" rev-parse master)" ] &&
+    pass "the stale-tracking-ref corner really pushes stable to origin (#850 a A2)" ||
+    fail "stable not pushed — released a 404 mirror over a stale ref (#850 a A2)"
+printf '%s' "$LAST_OUT" | grep -q "first go-live" &&
+    pass "the probe's truth announces first go-live over the stale ref (#850 a A2)" ||
+    fail "the probe's truth ignored over the stale ref (out=$LAST_OUT)"
+# MASTER_REV re-captured (#850 b A1): arm 3's mkrepo re-parented the
+# fixture — sections 6/6a resume arm 3's repo and the C7 pin below
+# compares origin's tag against this variable. Holding section 5's value
+# made the pin a same-second commit-collision flake (measured on the
+# review host: 2 of 4 suite runs red with the C7 FAIL).
+MASTER_REV="$(git -C "$WORK/r" rev-parse master)"
 
 # --- 6. resumability: a second run is a no-op --------------------------------------
 expect_rc 0 "second run exits 0 (resume)" \
@@ -410,6 +440,63 @@ git -C "$WORK/r" commit -qm "regenerate SHA256SUMS + entry checksums"
 git -C "$WORK/r" push -q origin master
 expect_rc 0 "regenerated SHA256SUMS releases again" \
     sh "$WORK/r/scripts/release.sh" 1.2.3 --skip-tests --dry-run
+
+# --- 6d. issue #826 B1: the stable fetch is fail-loud ------------------------------
+# The old `git fetch origin stable ... || true` swallow turned a transient
+# stable-only failure into a false "first go-live" and silently skipped the
+# mirror-divergence pre-flight (the safety net collapsed to the push-time
+# server rejection). The fix probes origin with ls-remote first: a probe
+# failure aborts, a present ref fetches fail-loud, an absent ref is the
+# genuine first go-live. The stub matches the EXACT argv shape of the one
+# leg it kills; every other git call (master fetch included) passes through
+# to the real binary baked in at write time.
+_git_stub() { # $1 = stub dir, $2 = the failing argv substring
+    mkdir -p "$1"
+    cat >"$1/git" <<GEOSTUB
+#!/bin/sh
+case " \$* " in
+    *" $2 "*)
+        echo "stub: git down at: \$*" >&2
+        exit 1
+        ;;
+esac
+exec "$(command -v git)" "\$@"
+GEOSTUB
+    chmod 755 "$1/git"
+}
+# Arm 1 — probe failure aborts (the false "first go-live" channel closes):
+# fresh repo, no stable anywhere, the probe is the ONLY way to know.
+# PATH discipline: the snapshot is what every restore resets TO — a
+# `$WORK/ghbin:$PATH` restore would PREPEND and leave the previous arm's
+# stub dir live on PATH (measured: arm 2's stub then baked arm 1's stub
+# as its exec target, and the probe died through the chained stub).
+_6d_path="$PATH"
+mkrepo
+_git_stub "$WORK/gitstub-probe" "ls-remote --heads origin refs/heads/stable"
+PATH="$WORK/gitstub-probe:$_6d_path"
+expect_rc 1 "a failing stable probe aborts the release (#826 B1)" \
+    sh "$WORK/r/scripts/release.sh" 1.2.3 --skip-tests
+PATH="$_6d_path"
+printf '%s' "$LAST_OUT" | grep -q "cannot probe origin for the 'stable' ref" &&
+    pass "the probe refusal names the mirror pre-flight (#826 B1)" ||
+    fail "the probe refusal names the mirror pre-flight (out=$LAST_OUT)"
+# Arm 2 — fetch failure aborts (the swallow is gone): stable exists on
+# origin but the fetch fails; a fresh clone has no local origin/stable ref,
+# so the old code read this as first go-live and pushed anyway.
+mkrepo
+git -C "$WORK/r" push -q origin master:stable
+_git_stub "$WORK/gitstub-fetch" "fetch origin stable"
+PATH="$WORK/gitstub-fetch:$_6d_path"
+expect_rc 1 "a failing stable fetch aborts the release (#826 B1)" \
+    sh "$WORK/r/scripts/release.sh" 1.2.3 --skip-tests
+PATH="$_6d_path"
+printf '%s' "$LAST_OUT" | grep -q "stub: git down at: -C.*fetch origin stable" &&
+    pass "the abort came from the stable fetch arm (#826 B1)" ||
+    fail "the abort came from the stable fetch arm (out=$LAST_OUT)"
+# Control: the same fixture releases with real git — the stubs were the
+# cause, the repo shape was not.
+expect_rc 0 "control: the same repo releases with real git (#826 B1 fixture)" \
+    sh "$WORK/r/scripts/release.sh" 1.2.3 --skip-tests
 
 # --- 6e. entry-checksum freshness pre-flight (issue #492) --------------------------
 # A release must not ship a README whose verified-install hash fails

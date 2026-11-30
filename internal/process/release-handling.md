@@ -497,6 +497,13 @@ refuses a stale block.
 `make release VERSION=0.1.1 ARGS=--dry-run` prints the steps without
 changing anything.
 
+The `make release` pre-flight is fail-closed around the mirror: since
+issue #826 B1 the stable fetch runs only after an `ls-remote` probe
+confirmed the `stable` ref exists on origin, and both the probe and the
+fetch abort the release on failure (the old `|| true` swallow could
+print a false "first go-live" and silently skip the divergence check).
+The CI-status gate keeps one deliberate exception, re-verified below.
+
 **Known residual — the CI-status gate fails open on unanswered hosts
 (#572 B2, maintainer decision 2026-11-17: documented, not hardened).**
 Every release precondition in `scripts/release.sh` fails closed except
@@ -515,6 +522,18 @@ Two operator flags dissolve these backstops by name and are deliberate:
 3.5 `make test check-version` gate — a release run carrying either
 flag has consciously given up exactly the verification this paragraph
 describes.
+
+Class re-verified in the 0.1.0 snapshot review (PR #818 round a,
+finding B4): every sibling arm of the CI gate fails closed —
+answered-but-empty, still-running, non-green conclusions — so the
+cannot-answer arm remains the gate's only fail-open one,
+byte-identical to 0.0.61. The step-5 tag probe is deliberately NOT
+fail-closed: a failed probe pushes conservatively (idempotent, the
+push itself is the backstop). The stable-ref probe added by issue
+#826 B1 fails closed — probe and fetch abort the release — and did
+not exist at the 0.0.61 snapshot. (Scope correction: PR #850 round a,
+finding C3 — the first draft of this paragraph folded both probes into
+the fail-closed enumeration.)
 
 Everything else (branch protection on `stable`, announcements) is set up
 once, not per release.

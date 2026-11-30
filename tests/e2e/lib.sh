@@ -267,13 +267,28 @@ e2e_fetch_opencode() {
                     echo "  ${RED}FAIL${NC}  opencode $ver download failed (GitHub)"
                     exit 1
                 }
-            tar -xzf "$tmp" -C "$(dirname "$dest")" ||
+            # Temp+mv (#826 B2, mirrors the 2.x arm above): this arm used to
+            # extract IN PLACE into the shared cache — concurrent
+            # `make -j e2e-all` fetches of the same version raced on the
+            # same $dest path, and an interrupted writer left a torn binary
+            # riding the -x-only cache probe. The tarball root holds
+            # `opencode` (see the channel comment above).
+            xdir="$tmp.x"
+            rm -rf "$xdir"
+            mkdir -p "$xdir"
+            tar -xzf "$tmp" -C "$xdir" ||
                 {
-                    rm -f "$tmp"
+                    rm -rf "$xdir" "$tmp"
                     echo "  ${RED}FAIL${NC}  cannot extract opencode $ver tarball"
                     exit 1
                 }
-            rm -f "$tmp"
+            mv "$xdir/opencode" "$dest" ||
+                {
+                    rm -rf "$xdir" "$tmp"
+                    echo "  ${RED}FAIL${NC}  opencode $ver tarball has no opencode binary"
+                    exit 1
+                }
+            rm -rf "$xdir" "$tmp"
             ;;
     esac
     # Mode heal (#628 a M3, the #601 rootless read class): tar preserves

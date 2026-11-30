@@ -135,13 +135,26 @@ if [ ! -x "$DD_BIN" ]; then
             echo "  ${RED}FAIL${NC}  ddev $DD_WANT download failed"
             exit 1
         }
-    tar -xzf "$DD_TMP" -C "$DD_CACHE" ||
+    # Temp+mv (#826 B2 sibling sweep, mirrors lib.sh's fetch arms): this
+    # arm used to extract IN PLACE into the shared cache — the same torn-
+    # binary race on the same $DD_BIN path as the opencode 1.x arm. The
+    # ddev tarball root holds `ddev`.
+    DD_XDIR="$DD_TMP.x"
+    rm -rf "$DD_XDIR"
+    mkdir -p "$DD_XDIR"
+    tar -xzf "$DD_TMP" -C "$DD_XDIR" ||
         {
-            rm -f "$DD_TMP"
+            rm -rf "$DD_XDIR" "$DD_TMP"
             echo "  ${RED}FAIL${NC}  cannot extract ddev tarball"
             exit 1
         }
-    rm -f "$DD_TMP"
+    mv "$DD_XDIR/ddev" "$DD_BIN" ||
+        {
+            rm -rf "$DD_XDIR" "$DD_TMP"
+            echo "  ${RED}FAIL${NC}  ddev tarball has no ddev binary"
+            exit 1
+        }
+    rm -rf "$DD_XDIR" "$DD_TMP"
     # Mode heal, same shape as e2e_fetch_opencode (#628 a M3, #601 class).
     chmod 755 "$DD_BIN" 2>/dev/null || true
 fi

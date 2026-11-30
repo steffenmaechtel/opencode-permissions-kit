@@ -95,7 +95,23 @@ if [ "$BRANCH" != "master" ]; then
 fi
 if [ "$DRY_RUN" != true ]; then
     git -C "$REPO" fetch origin master --tags --quiet
-    git -C "$REPO" fetch origin stable --quiet 2>/dev/null || true
+    # The stable fetch is fail-loud (#826 B1): the old `|| true` swallow
+    # turned a transient stable-only failure into a false "first go-live"
+    # and silently skipped the divergence pre-flight below — the safety
+    # net collapsed to the push-time server rejection. The ls-remote probe
+    # (the same origin-truth pattern as the tag probe in step 5) separates
+    # a genuinely first go-live from a fetch failure, and a probe failure
+    # itself aborts: proceeding on no knowledge would print "first
+    # go-live" without having looked.
+    _stable_probe="$(git -C "$REPO" ls-remote --heads origin refs/heads/stable 2>/dev/null)" &&
+        _stable_probe_rc=0 || _stable_probe_rc=$?
+    if [ "$_stable_probe_rc" -ne 0 ]; then
+        err "cannot probe origin for the 'stable' ref (network?) — the mirror pre-flight needs it."
+        exit 1
+    fi
+    if [ -n "$_stable_probe" ]; then
+        git -C "$REPO" fetch origin stable --quiet
+    fi
 fi
 if ! git -C "$REPO" rev-parse -q --verify origin/master >/dev/null; then
     err "origin/master not known — fetch failed or no remote 'origin'."
@@ -187,8 +203,17 @@ else
 fi
 
 STABLE_KNOWN=true
-if ! git -C "$REPO" rev-parse -q --verify origin/stable >/dev/null; then
+if [ "$DRY_RUN" != true ]; then
+    # The probe ran in step 1 and holds origin's truth about the ref's
+    # EXISTENCE (#850 a A2): a stale local origin/stable (the remote
+    # deleted the branch; tracking refs do not prune) must not announce a
+    # fast-forward or "nothing to push" while origin has no stable.
+    # Dry-run runs no probe and keeps the local-ref derivation below.
+    [ -n "$_stable_probe" ] || STABLE_KNOWN=false
+elif ! git -C "$REPO" rev-parse -q --verify origin/stable >/dev/null; then
     STABLE_KNOWN=false
+fi
+if [ "$STABLE_KNOWN" = false ]; then
     say "origin has no 'stable' yet — this release creates the mirror (first go-live)"
 else
     if ! git -C "$REPO" merge-base --is-ancestor origin/stable master; then

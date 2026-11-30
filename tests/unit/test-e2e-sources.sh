@@ -162,6 +162,10 @@ check_live "e2e_fetch_opencode heals the extracted binary to 755 (#628 a M3)" "$
 _DDEV_SH="$(cd "$(dirname "$0")/../e2e" && pwd)/run-ddev.sh"
 check_live "run-ddev.sh twin heals the ddev binary to 755 (#628 a M3)" "$_DDEV_SH" \
     -qF 'chmod 755 "$DD_BIN"'
+check_live "run-ddev.sh extracts the ddev tarball into a temp dir (#826 B2 sibling)" "$_DDEV_SH" \
+    -qF 'tar -xzf "$DD_TMP" -C "$DD_XDIR"'
+check_live "run-ddev.sh lands the ddev binary with an atomic mv (#826 B2 sibling)" "$_DDEV_SH" \
+    -qF 'mv "$DD_XDIR/ddev" "$DD_BIN"'
 
 # Behavioral drive of the real e2e_resolve_cache against a fake curl:
 # the lib copy's OC_CACHE_DIR is rewritten into scratch (the ONE
@@ -275,6 +279,107 @@ INSTCURL
 fi
 rm -rf "$INSTWORK"
 
+# --- 1.x arm extracts through temp+mv (#826 B2) ---------------------------------
+# The GitHub arm used to tar-extract IN PLACE into the shared cache dir —
+# concurrent `make -j e2e-all` fetches of the same version raced on the
+# same $dest path and an interrupted writer left a torn binary riding the
+# -x-only cache probe (the 2.x npm arm was already temp+mv). Pins: source
+# pins over the EXTRACTED 1.x case block (the 2.x arm shares most shapes,
+# so the range extraction is what makes these 1.x-specific), plus a
+# behavioral drive of the real arm against a fake curl.
+ONE_X_ARM="$(work_new_file)"
+sed -n '/Downloading opencode \$ver (GitHub/,/;;/p' "$LIB" |
+    sed 's/^[[:space:]]*#.*$//' >"$ONE_X_ARM"
+if [ -s "$ONE_X_ARM" ] && grep -qF 'cannot extract opencode $ver tarball' "$ONE_X_ARM"; then
+    pass "1.x arm block extractable (the pins below are non-vacuous)"
+else
+    fail "1.x arm block extractable (lib.sh shape drifted?)"
+fi
+check "1.x arm extracts into a temp dir (#826 B2)" \
+    grep -qF 'tar -xzf "$tmp" -C "$xdir"' "$ONE_X_ARM"
+check "1.x arm lands the binary with an atomic mv (#826 B2)" \
+    grep -qF 'mv "$xdir/opencode" "$dest"' "$ONE_X_ARM"
+# Claim audit for the fetch-function header's "every failure edge removes
+# it" (#850 a B1, completion #850 b B3r): all FOUR edges count —
+# download-fail (`rm -f "$tmp"`), tar-fail / mv-fail / success
+# (`rm -rf "$xdir" "$tmp"` x3) — comment-stripped count over the
+# extracted block; a commented-out cleanup stops counting.
+_1x_rms="$(grep -cF 'rm -rf "$xdir" "$tmp"' "$ONE_X_ARM")"
+_1x_rms=$((_1x_rms + $(grep -cF 'rm -f "$tmp"' "$ONE_X_ARM")))
+check "1.x arm all four edges clean their temps (download/tar/mv-fail + success, #850 a B1, #850 b B3r)" \
+    [ "$_1x_rms" -eq 4 ]
+if grep -qF 'tar -xzf "$tmp" -C "$(dirname "$dest")"' "$ONE_X_ARM"; then
+    fail "1.x arm still extracts in place into the cache dir (#826 B2)"
+else
+    pass "1.x arm never extracts in place into the cache dir (#826 B2)"
+fi
+# Behavioral drive (real arm, fake curl): happy path lands the binary via
+# temp+mv with no extraction debris; a corrupt tarball fails loud with the
+# named cause, touches NOTHING at $dest, and cleans temp + extraction dir.
+FETCHWORK="$(work_new)" || {
+    echo "e2e-sources tests: fetch-drive scratch creation failed" >&2
+    exit 1
+}
+mkdir -p "$FETCHWORK/bin" "$FETCHWORK/payload" "$FETCHWORK/cache/opencode-1.9.9"
+printf '#!/bin/sh\necho fake-opencode-1.9.9\n' >"$FETCHWORK/payload/opencode"
+chmod 755 "$FETCHWORK/payload/opencode"
+tar -czf "$FETCHWORK/one-x.tar.gz" -C "$FETCHWORK/payload" opencode
+cat >"$FETCHWORK/bin/curl" <<'FETCHCURL'
+#!/bin/sh
+# fake curl: writes FAKE_TARBALL's bytes to the -o target (lib.sh puts
+# -o LAST on the fetch)
+_t=""
+_prev=""
+for _a in "$@"; do
+    [ "$_prev" = "-o" ] && _t="$_a"
+    _prev="$_a"
+done
+cat "${FAKE_TARBALL:?}" >"$_t" || exit 1
+FETCHCURL
+chmod +x "$FETCHWORK/bin/curl"
+_1x_drive() { # $1 = tarball to serve; rc is the verdict
+    (
+        cd "$FETCHWORK" || exit 99
+        # target set by the runner (tests/AGENTS.md, "Test sandbox (unit
+        # suites)" — the extracted-block runner-variables duty, #850 a B2):
+        # the fetch arm expands it in message + URL; lib.sh has no set -u
+        # today, but the runner must not depend on that for the variable
+        # to exist.
+        FAKE_TARBALL="$1" PATH="$FETCHWORK/bin:$PATH" target=linux-x64 \
+            sh -c '. "$1"; e2e_fetch_opencode 1.9.9 "$2" "$3"' _ "$LIB" \
+            "$FETCHWORK/cache/opencode-1.9.9/opencode" \
+            "$FETCHWORK/cache/fetch.tar.gz" 2>/dev/null
+    )
+}
+_1x_rc=0
+_1x_drive "$FETCHWORK/one-x.tar.gz" >/dev/null || _1x_rc=$?
+_1x_debris="$(find "$FETCHWORK/cache" -name '*.tmp.*' 2>/dev/null || true)"
+if [ "$_1x_rc" -eq 0 ] &&
+    [ -x "$FETCHWORK/cache/opencode-1.9.9/opencode" ] &&
+    grep -q 'fake-opencode-1.9.9' "$FETCHWORK/cache/opencode-1.9.9/opencode" &&
+    [ -z "$_1x_debris" ]; then
+    pass "1.x fetch: the GitHub arm lands the binary, no debris (outcome drive; the temp+mv mechanism is the source pins' claim, #826 B2/#850 a B3)"
+else
+    fail "1.x fetch: drive failed or debris left (rc=$_1x_rc debris=$_1x_debris) (#826 B2)"
+fi
+printf 'not a tarball at all' >"$FETCHWORK/bad.tar.gz"
+# The happy drive legitimately landed $dest — the corrupt arm's "nothing
+# at $dest" assert needs it gone first (a leftover would red the arm for
+# the wrong cause).
+rm -f "${FETCHWORK:?}/cache/opencode-1.9.9/opencode"
+_1x_rc=0
+_1x_drive "$FETCHWORK/bad.tar.gz" >"$FETCHWORK/bad.out" || _1x_rc=$?
+_1x_bad_debris="$(find "$FETCHWORK/cache" -name '*.tmp.*' 2>/dev/null || true)"
+if [ "$_1x_rc" -ne 0 ] &&
+    [ ! -e "$FETCHWORK/cache/opencode-1.9.9/opencode" ] &&
+    [ -z "$_1x_bad_debris" ] &&
+    grep -qF 'cannot extract opencode 1.9.9 tarball' "$FETCHWORK/bad.out"; then
+    pass "1.x fetch: a corrupt tarball fails loud, dest untouched, no debris (#826 B2)"
+else
+    fail "1.x fetch: corrupt-tarball arm left debris or misreported (rc=$_1x_rc debris=$_1x_bad_debris) (#826 B2)"
+fi
+rm -rf "$FETCHWORK"
+
 # --- rate-limit resilience (CI crash 2026-09-25: api.github.com 60 req/h
 # per IP on shared runners killed the ddev-2x job at version resolution) ---
 RUN_DDEV="$(cd "$(dirname "$0")/../e2e" && pwd)/run-ddev.sh"
@@ -344,13 +449,16 @@ check_live "run-ddev.sh mktemps the ddev tarball temp (#511 sweep)" "$RUN_DDEV" 
 check_absent "run-ddev.sh never curls to the fixed ddev.tar.gz name (#511 sweep)" "$RUN_DDEV" \
     -qF -- '-o "$DD_CACHE/ddev.tar.gz"'
 # Claim audit for the comment above ("every failure edge removes it"):
-# 3 cleanups — curl-fail edge, tar-fail edge, success path (comment-
-# stripped count; a commented-out cleanup must stop counting).
-_ddt_rms=$(live_src "$RUN_DDEV" | grep -cF 'rm -f "$DD_TMP"' || true)
-if [ "$_ddt_rms" -eq 3 ]; then
+# 4 cleanups — curl-fail edge (`rm -f "$DD_TMP"`), tar-fail edge, mv-fail
+# edge and success path (temp+mv since #826 B2:
+# `rm -rf "$DD_XDIR" "$DD_TMP"` ×3) (comment-stripped count; a
+# commented-out cleanup must stop counting).
+_ddt_rms=$({ live_src "$RUN_DDEV" | grep -cF 'rm -f "$DD_TMP"' || true; })
+_ddt_rms=$((_ddt_rms + $(live_src "$RUN_DDEV" | grep -cF 'rm -rf "$DD_XDIR" "$DD_TMP"' || true)))
+if [ "$_ddt_rms" -eq 4 ]; then
     pass "run-ddev.sh failure edges + success path all clean the ddev temp (#511 sweep)"
 else
-    fail "run-ddev.sh ddev temp cleanups: $_ddt_rms (expected 3)"
+    fail "run-ddev.sh ddev temp cleanups: $_ddt_rms (expected 4)"
 fi
 
 # Behavioral drive of the real e2e_fetch_opencode against a fake curl
