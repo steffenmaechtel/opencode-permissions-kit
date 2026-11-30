@@ -459,7 +459,9 @@ the same shape (the file operand is the grep target, one operand). A presence pi
 literal is itself a full-line comment is the recorded INVERSION of
 this rule: the strip would delete the pinned bytes and make the pin
 unmatchable — such a site (the documented-disposition marker pin
-`'#428 disposition'` in `test-install-core.sh`) carries an in-place
+`'#428 disposition'` in `test-install-core.sh`; the #826 B7
+trust-model-disclosure pin in `test-container-backend.sh` — the
+disclosure IS the fix, so its removal must red) carries an in-place
 annotation naming the inversion instead of the rider (#459 a B3);
 the rider lint's rule 2 honors the `# rider-inversion` marker as
 that exemption. New inversion sites are a registered exception, not a

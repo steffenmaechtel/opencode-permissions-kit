@@ -95,7 +95,23 @@ if [ "$BRANCH" != "master" ]; then
 fi
 if [ "$DRY_RUN" != true ]; then
     git -C "$REPO" fetch origin master --tags --quiet
-    git -C "$REPO" fetch origin stable --quiet 2>/dev/null || true
+    # The stable fetch is fail-loud (#826 B1): the old `|| true` swallow
+    # turned a transient stable-only failure into a false "first go-live"
+    # and silently skipped the divergence pre-flight below — the safety
+    # net collapsed to the push-time server rejection. The ls-remote probe
+    # (the same origin-truth pattern as the tag probe in step 5) separates
+    # a genuinely first go-live from a fetch failure, and a probe failure
+    # itself aborts: proceeding on no knowledge would print "first
+    # go-live" without having looked.
+    _stable_probe="$(git -C "$REPO" ls-remote --heads origin refs/heads/stable 2>/dev/null)" &&
+        _stable_probe_rc=0 || _stable_probe_rc=$?
+    if [ "$_stable_probe_rc" -ne 0 ]; then
+        err "cannot probe origin for the 'stable' ref (network?) — the mirror pre-flight needs it."
+        exit 1
+    fi
+    if [ -n "$_stable_probe" ]; then
+        git -C "$REPO" fetch origin stable --quiet
+    fi
 fi
 if ! git -C "$REPO" rev-parse -q --verify origin/master >/dev/null; then
     err "origin/master not known — fetch failed or no remote 'origin'."

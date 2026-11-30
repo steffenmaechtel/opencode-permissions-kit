@@ -343,6 +343,17 @@ setup_docker_rootless() {
             # (the dockerd binary that dockerd-rootless.sh wraps). This is the
             # canonical way and does NOT conflict with an existing Docker install.
             echo "  Running get.docker.com (installs docker-ce + docker-ce-rootless-extras) ..."
+            # Trust model (#826 B7, same disposition as install-core's
+            # opencode.ai installer): this step downloads the ROLLING
+            # get.docker.com script and executes it AS ROOT, digest-free —
+            # TLS + the docker.com origin are the trust anchors, identical
+            # to the model of every manual run of the same installer.
+            # Digest pinning (the #485 F28 standard) is not possible here:
+            # the script re-derives Docker's current apt repo + keyring per
+            # distro release, so a pinned digest would go stale on Docker's
+            # side. No per-step confirm, BY DESIGN: this provisioner is
+            # non-interactive (the --yes contract in the header) — the gate
+            # is the flow-level container-backend opt-in that invoked it.
             # mktemp, never a fixed /tmp path: this script runs as root, and a
             # pre-planted file at a predictable path would be executed as root.
             # Named-cause mktemp guard (#479 a F18 class, pr-00507 a M1):

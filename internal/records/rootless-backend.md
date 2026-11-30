@@ -100,7 +100,17 @@ step is a no-op when already in place.
    the extras, the official get.docker.com installer adds Docker's apt
    repo and installs both (corrected 2026-10-23, issue #176 — "only
    `docker-ce-rootless-extras`, not a second Docker" described the
-   distro-repo path, not the get.docker.com one).
+   distro-repo path, not the get.docker.com one). Trust posture (issue
+   #826 B7): the get.docker.com fetch-and-exec runs as root, digest-free
+   — TLS + the docker.com origin are the trust anchors (the script is
+   rolling, so the #485 F28 digest-pin standard does not apply), and the
+   gate is the flow-level container-backend opt-in; there is no
+   per-step confirm because the provisioner is non-interactive. This
+   names the second site of the unpinned download-and-exec class — the
+   first is the confirm-gated opencode.ai installer (install-core.sh) —
+   the gap the 0.1.0 snapshot review surfaced (PR #818 round a, findings
+   B5/B7: the 0.0.61-era sweep record had claimed the class closed with
+   one site).
 2. **subuid/subgid auto-allocation:** a free contiguous range for
    `opencode` in `/etc/subuid` + `/etc/subgid` — starting at 100000,
    65536 entries per user, skipping any overlap with existing entries,

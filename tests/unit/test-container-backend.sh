@@ -524,6 +524,17 @@ fi
 check_live "get.docker.com mktemp failure names the interrupted install (pr-00507 a M1)" "$SETUP" \
     -qF 'mktemp failed (is \$TMPDIR writable?) — get.docker.com install NOT run'
 
+# #826 B7: the get.docker.com step discloses its trust model in-code (the
+# #662 S2 class, same disposition as install-core's opencode.ai
+# installer): rolling script, digest-free, root-exec, gated by the
+# flow-level container-backend opt-in. The pinned literal is itself a
+# full-line comment — the canonical comment-strip rider would delete the
+# pinned bytes and make the pin unmatchable, so this site rides the raw
+# file as a REGISTERED INVERSION (conventions.md "Source-counting pins";
+# tripwire count in test-rider-lint.sh bumped 2 -> 3 in the same diff).
+check "get.docker.com step carries the trust-model disclosure (#826 B7)" \
+    grep -qF '#826 B7, same disposition as install-core' "$SETUP" # rider-inversion (comment-literal pin)
+
 # --- subuid/subgid fields validated before arithmetic (#211 a F16) ----------------
 # allocate_range fed raw /etc/subuid fields into $(( )) — digit-leading
 # junk aborted provisioning under set -e with a cryptic foreign error,
