@@ -57,11 +57,6 @@ chmod +x "$WORK/sbin/sudo"
 
 # --- 1. heal-index-head: argument + allowlist refusals ----------------------------
 
-_heal_rc() { # <env...> -- <args...>: rc in _hr_rc, output in _hr_out
-    _hr_rc=0
-    _hr_out=$(env "$@" "$HEAL" ${2+"$@"} 2>&1) || _hr_rc=$?
-}
-
 mkdir -p "$WORK/r1"
 printf '%s\n' "$WORK" >"$CONF"
 : >"$LOG"
@@ -74,12 +69,19 @@ else
     fail "heal: usage arm (rc=$_hr_rc out=$_hr_out)"
 fi
 
-_hr_rc=0
-_hr_out=$("$HEAL" "$WORK/r1" 2>&1) || _hr_rc=$?
-if [ "$_hr_rc" -eq 1 ] && printf '%s' "$_hr_out" | grep -qF 'must run as root'; then
-    pass "heal: non-root without the test override is refused"
+# Root-hermetic (#818 a T4): a root runner proceeds past the product's
+# root gate, so the refusal row never renders there — gate + disclose,
+# like the peers.
+if [ "$(id -u)" != 0 ]; then
+    _hr_rc=0
+    _hr_out=$("$HEAL" "$WORK/r1" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 1 ] && printf '%s' "$_hr_out" | grep -qF 'must run as root'; then
+        pass "heal: non-root without the test override is refused"
+    else
+        fail "heal: root gate (rc=$_hr_rc out=$_hr_out)"
+    fi
 else
-    fail "heal: root gate (rc=$_hr_rc out=$_hr_out)"
+    echo "  pin skipped: root-gate refusal arm needs a non-root uid (the runner is root) (#818 a T4)"
 fi
 
 _hr_rc=0
@@ -137,6 +139,11 @@ if [ -n "$_ahome" ]; then
     else
         fail "heal: conf agent-home arm (rc=$_hr_rc out=$_hr_out)"
     fi
+else
+    # Loud skip row (#818 a T4/T3 duty): without it the pin vanishes
+    # silently on hosts where getent cannot resolve a home (absent
+    # binary included — the empty capture names no cause).
+    echo "skip: agent-home conf arm did not run — getent could not resolve a home for $(id -un) here"
 fi
 
 # Trailing-slash conf roots match after normalization (writer parity:
@@ -764,18 +771,23 @@ STUB_EOF
 
     # Walk failure (the L1 duty): an unreadable refs/heads makes find
     # die mid-walk — the leg degrades to the walk-incomplete say and
-    # the heal still exits 0 (never a broken git op).
-    chmod 000 "$WORK/repo3/.git/refs/heads"
-    _hr_rc=0
-    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
-        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
-    if [ "$_hr_rc" -eq 0 ] &&
-        printf '%s' "$_hr_out" | grep -qF 'ref-dir birth-net walk incomplete'; then
-        pass "heal: a dying ref-dir walk degrades to the walk-incomplete say (#840)"
+    # the heal still exits 0 (never a broken git op). Root-hermetic
+    # (#818 a T4): root reads through 000, the say never renders there.
+    if [ "$(id -u)" != 0 ]; then
+        chmod 000 "$WORK/repo3/.git/refs/heads"
+        _hr_rc=0
+        _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+            GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+        if [ "$_hr_rc" -eq 0 ] &&
+            printf '%s' "$_hr_out" | grep -qF 'ref-dir birth-net walk incomplete'; then
+            pass "heal: a dying ref-dir walk degrades to the walk-incomplete say (#840)"
+        else
+            fail "heal: walk-fail leg (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'ref-dir' | head -1)) (#840)"
+        fi
+        chmod 2775 "$WORK/repo3/.git/refs/heads"
     else
-        fail "heal: walk-fail leg (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'ref-dir' | head -1)) (#840)"
+        echo "  pin skipped: walk-fail arm needs a non-root uid (root reads through 000) (#818 a T4)"
     fi
-    chmod 2775 "$WORK/repo3/.git/refs/heads"
 else
     echo "skip: acl tools unavailable — the #840 ref-dir birth-net arms did not run"
 fi
@@ -1831,6 +1843,11 @@ if [ -n "$_ahome" ]; then
     else
         fail "core: on agent-home gate (rc=$_hr_rc out=$(printf '%s' "$_out" | grep 'skip (conf)' | head -2))"
     fi
+else
+    # Loud skip row (#818 a T4/T3 duty): without it the pin vanishes
+    # silently on hosts where getent cannot resolve a home (absent
+    # binary included — the empty capture names no cause).
+    echo "skip: on agent-home arm did not run — getent could not resolve a home for $(id -un) here"
 fi
 
 # The core's `/` -> rc-3 mapping (#674 c E2): the skip line names the
@@ -2208,10 +2225,16 @@ else
 fi
 # The find partial-failure notice rides the same output (#674 c E4):
 # one honesty line for the unreadable subtree, rows still rendered.
-if printf '%s' "$_out" | grep -qF 'lockout rows may be incomplete under'; then
-    pass "status renderer: unreadable subtree renders the incompleteness notice"
+# Root-hermetic (#818 a T4): root reads through the 000 subtree, the
+# notice never renders there.
+if [ "$(id -u)" != 0 ]; then
+    if printf '%s' "$_out" | grep -qF 'lockout rows may be incomplete under'; then
+        pass "status renderer: unreadable subtree renders the incompleteness notice"
+    else
+        fail "status renderer: find-notice arm (out=$(printf '%s' "$_out" | grep -i incomplete | head -2))"
+    fi
 else
-    fail "status renderer: find-notice arm (out=$(printf '%s' "$_out" | grep -i incomplete | head -2))"
+    echo "  pin skipped: find-notice arm needs a non-root uid (root reads through 000) (#818 a T4)"
 fi
 
 # ON: the same dev-owned operands render transient (the next developer

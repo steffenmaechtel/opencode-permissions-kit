@@ -1041,15 +1041,21 @@ fi
 printf 'gitdir: %s\n' "$WORK/ghs/wt2/repo/.git/worktrees/awt" >"$WORK/ghs/wt2/awt/.git"
 # a B4: a non-traversable gitdir (no execute for anyone -- the 1700
 # agent-run shape's generalized form) renders the incompleteness
-# notice; the gitdir-level rows keep firing.
-_wt2_reset
-chmod 000 "$WORK/ghs/wt2/repo/.git"
-_out=$(_ghs_run || true)
-if printf '%s' "$_out" | grep -qF "entry rows under $WORK/ghs/wt2/repo/.git may be incomplete (not traversable)" &&
-    printf '%s' "$_out" | grep -qF 'sticky bit missing on the gitdir'; then
-    pass "git-heal section: a non-traversable gitdir renders the incompleteness notice (#787 a B4)"
+# notice; the gitdir-level rows keep firing. Root-hermetic (#827
+# sweep): root reads through 000, the notice never renders there.
+if [ "$(id -u)" != 0 ]; then
+    _wt2_reset
+    chmod 000 "$WORK/ghs/wt2/repo/.git"
+    _out=$(_ghs_run || true)
+    if printf '%s' "$_out" | grep -qF "entry rows under $WORK/ghs/wt2/repo/.git may be incomplete (not traversable)" &&
+        printf '%s' "$_out" | grep -qF 'sticky bit missing on the gitdir'; then
+        pass "git-heal section: a non-traversable gitdir renders the incompleteness notice (#787 a B4)"
+    else
+        _tcap=$(printf '%s' "$_out" | grep -F 'traversable' | head -1)
+        fail "git-heal section: traversability notice arm (out=$_tcap) (#787 a B4)"
+    fi
 else
-    fail "git-heal section: traversability notice arm (out=$(printf '%s' "$_out" | grep -F 'traversable' | head -1)) (#787 a B4)"
+    echo "  pin skipped: traversability notice needs a non-root uid (root reads through 000) (#827)"
 fi
 # Layout-split arm (the storage contract): group-writable registration
 # pointer files under the storage root stay QUIET — the #779 re-heal
@@ -1081,19 +1087,24 @@ fi
 
 # The find partial-failure notice for the status-core twin (#674 c
 # E4): an unreadable subtree under the conf root renders one honesty
-# line while the readable repo's row still renders.
-mkdir -p "$WORK/ghs/scan/locked"
-chmod 000 "$WORK/ghs/scan/locked"
-printf '%s\n' "$WORK/ghs/scan" >"$WORK/ghs/projects.conf"
-_out=$(_ghs_run || true)
-if printf '%s' "$_out" | grep -qF 'lockout rows may be incomplete under' &&
-    printf '%s' "$_out" | grep -q "lockout.*$WORK/ghs/scan/deep/repo/.git/index"; then
-    pass "git-heal section: unreadable subtree renders the notice, rows still render"
+# line while the readable repo's row still renders. Root-hermetic
+# (#827 sweep): root reads through 000, the notice never renders there.
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/ghs/scan/locked"
+    chmod 000 "$WORK/ghs/scan/locked"
+    printf '%s\n' "$WORK/ghs/scan" >"$WORK/ghs/projects.conf"
+    _out=$(_ghs_run || true)
+    if printf '%s' "$_out" | grep -qF 'lockout rows may be incomplete under' &&
+        printf '%s' "$_out" | grep -q "lockout.*$WORK/ghs/scan/deep/repo/.git/index"; then
+        pass "git-heal section: unreadable subtree renders the notice, rows still render"
+    else
+        fail "git-heal section: find-notice arm (out=$(printf '%s' "$_out" | grep -iE 'incomplete|lockout' | head -2))"
+    fi
+    chmod 700 "$WORK/ghs/scan/locked"
+    rmdir "$WORK/ghs/scan/locked"
 else
-    fail "git-heal section: find-notice arm (out=$(printf '%s' "$_out" | grep -iE 'incomplete|lockout' | head -2))"
+    echo "  pin skipped: find-notice arm needs a non-root uid (root reads through 000) (#827)"
 fi
-chmod 700 "$WORK/ghs/scan/locked"
-rmdir "$WORK/ghs/scan/locked"
 printf '%s\n' "$WORK/ghs/root" >"$WORK/ghs/projects.conf"
 git config -f "$WORK/ghs/devhome/.gitconfig" core.hooksPath "$WORK/ghs/lib/git-heal/hooks"
 _out=$(_ghs_run || true)

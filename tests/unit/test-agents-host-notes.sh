@@ -58,6 +58,29 @@ NOTES_ENTRY='opencode-permissions-kit-lib/templates/AGENTS-HOST.md'
 SNIP_START='<!-- opk-agents-snippet:start -->'
 SNIP_END='<!-- opk-agents-snippet:end -->'
 
+# Readability guard (#818 a T2): an unreadable scope file (owner-umask
+# state on kit-managed checkouts) once surfaced here as the pointer
+# pin's "does not name exactly one shipped file" — a row that reads as
+# product drift and invites wrong fixes. One loud row instead, then the
+# suite stops.
+for _f in \
+    "$INSTALL" \
+    "$UPDATE" \
+    "$DEPLOYLIB" \
+    "$TEMPLATE" \
+    "$PARSER" \
+    "$NOTES_MD" \
+    "$README_MD" \
+    "$FILES_MD" \
+    "$DOCS_INDEX_MD" \
+    "$HOWTO_MD" \
+    "$SUMS"; do
+    [ -r "$_f" ] || {
+        fail "unreadable scope file $_f — fix host perms"
+        exit 1
+    }
+done
+
 # --- 1. the file ships ------------------------------------------------------
 
 echo "-- 1. the file ships --"
