@@ -697,10 +697,11 @@ browser-bridge state), the
 root-equivalent-access audit — whose closing `result` row reports
 `no root-equivalent access found` only when every probe that ran
 answered; a failed probe (`id -nG`, a socket stat, a socket hidden
-under a non-traversable parent directory, a broken sudoers)
-renders an `incomplete` warning row instead, never a clean negative,
-while the win-interop "unknown" on restricted drvfs mounts stays an
-uncounted row (host geometry, not a failed scan). The sudo-rules leg
+under a non-traversable parent directory, a broken sudoers, a silent
+sudo probe) renders an `incomplete` warning row instead, never a
+clean negative, while the win-interop "unknown" on restricted drvfs
+mounts stays an uncounted row (host geometry, not a failed scan). The
+sudo-rules leg
 runs as root only (`sudo opk status`) and renders no row without it —
 and the leak
 scan — followed by management

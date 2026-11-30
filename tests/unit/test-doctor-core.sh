@@ -69,7 +69,8 @@ doctor_daemon_user doctor_git_heal doctor_ranges doctor_header doctor_policy
 doctor_detect doctor_scan_trees doctor_fix doctor_summary
 _doctor_usage _doctor_all_cleanup _doctor_cleanup doctor_cntrl_bad
 doctor_show_sanitize doctor_userns_ranges doctor_load_policy
-doctor_classify doctor_examples _doctor_detect_path_ok doctor_roots_append"
+doctor_classify doctor_examples _doctor_detect_path_ok doctor_roots_append
+_dgh_hookspath_read"
 _ndefs="$(printf '%s\n' $_defs | wc -w | tr -d ' ')"
 _missing=""
 for _fn in $_defs; do
@@ -396,9 +397,11 @@ fi
 # mechanism): source pins for the rc-aware primary read and the
 # rc-gated XDG fallback.
 check_live "doctor git-heal: the twin reads the primary rc-aware, empty masks (#818 b G2)" \
-    "$LIB" -qF '_dgh_cur=$(git config -f "$_dgh_gc" core.hooksPath 2>/dev/null) ||'
-check_live "doctor git-heal: the twin's XDG fallback is rc-gated (#818 b G2)" \
-    "$LIB" -qF '[ "$_dgh_cur_rc" -ne 0 ] && [ -r "$_dgh_xgc" ]'
+    "$LIB" -qF '_dgh_cur=$(_dgh_hookspath_read "$_dgh_gc") ||'
+check_live "doctor git-heal row: dual-cause unknown render (#857 a F2, #857 a F7)" \
+    "$LIB" -qF 'or core.hooksPath is defined more than once'
+check_live "doctor git-heal: the twin's XDG fallback is rc-gated (#818 b G2, #857 a F2)" \
+    "$LIB" -qF '[ "$_dgh_cur_rc" -ne 0 ] && [ "$_dgh_cur_rc" -ne 2 ] && [ -r "$_dgh_xgc" ]'
 rm -rf "${WORK:?}/dgh-xdg"
 
 # --- #777: a POINTER-FILE checkout classifies through the resolved

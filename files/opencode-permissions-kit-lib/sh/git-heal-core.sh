@@ -180,7 +180,9 @@ _ghc_dev_hooks_path() {
 
 # _ghc_state: echoes on | off | foreign | unknown. `foreign` means a
 # hooksPath WE did not set (left untouched by `off`, warned about in
-# `status`); `unknown` means the developer's gitconfig cannot be read.
+# `status`); `unknown` means the developer's gitconfig cannot be read —
+# or core.hooksPath is defined more than once, so no single value
+# exists to rank (#835 W1; the status row names both causes).
 _ghc_state() {
     _ghc_st_dev=$(_ghc_devuser)
     _ghc_st_home=$(_ghc_devhome "$_ghc_st_dev")
@@ -538,9 +540,9 @@ _git_heal_on() {
         # single current value, and the write below would collapse it
         # to one value unrecoverably.
         ui_error "git-heal: core.hooksPath for $_ghc_on_dev is defined more than once — refusing to touch it"
-        ui_detail "(inspect with: git config -f ~/.gitconfig --get-all core.hooksPath"
-        ui_detail "and the same for ~/.config/git/config — clear the duplicate lines"
-        ui_detail "yourself, then re-run 'sudo opk git-heal on')"
+        ui_detail "(inspect with: git config -f $_ghc_on_home/.gitconfig --get-all core.hooksPath"
+        ui_detail "and the same for $_ghc_on_home/.config/git/config — clear the duplicate"
+        ui_detail "lines yourself, then re-run 'sudo opk git-heal on')"
         exit 1
     fi
     if [ -n "$_ghc_on_cur" ] && [ "$_ghc_on_cur" != "$(_ghc_hooksdir)" ]; then
@@ -723,15 +725,15 @@ _git_heal_on() {
 # followup). A kit copy in both files is masked-but-real: every
 # kit-owned carrier is unset, or a stale one resurfaces as the next
 # read's value. A MULTI-VALUED carrier (#835 W1) is neither unset nor
-# ranked: it is counted failed and collected in $_ghc_off_multi for the
-# caller's loud arm. Echoes the carrier paths actually unset; rc 1 when
-# any unset failed (a multi carrier counts).
+# ranked: it is counted failed — the caller's pre-scan (in _git_heal_off)
+# refuses before this sweep runs, so the rc-2 arm here is the
+# between-reads defense only. Echoes the carrier paths actually unset;
+# rc 1 when any unset failed (a multi carrier counts).
 _ghc_off_unset_kit() {
     _ghouk_dev=$1
     _ghouk_home=$2
     _ghouk_ok=1
     _ghouk_unsets=""
-    _ghc_off_multi=""
     for _ghouk_f in "$_ghouk_home/.gitconfig" \
         "$_ghouk_home/.config/git/config"; do
         [ -r "$_ghouk_f" ] || continue
@@ -739,13 +741,10 @@ _ghc_off_unset_kit() {
         _ghouk_v_rc=0
         _ghouk_v=$(_ghc_hookspath_read "$_ghouk_f") || _ghouk_v_rc=$?
         if [ "$_ghouk_v_rc" -eq 2 ]; then
-            # #835 W1: the merged read can be single-valued while THIS
-            # carrier is multi-valued (the other carrier defines the
-            # key) — the sweep cannot rank it, and git's --unset would
-            # refuse (rc 5) anyway. Count the carrier as failed; the
-            # caller names it in the multi arm below.
+            # #835 W1: ambiguous carrier — counted failed (defense in
+            # depth: the caller's pre-scan already refused every multi
+            # carrier before anything was unset).
             _ghouk_ok=0
-            _ghc_off_multi="$_ghc_off_multi $_ghouk_f"
             continue
         fi
         [ "$_ghouk_v_rc" -eq 0 ] || continue
@@ -777,9 +776,34 @@ _git_heal_off() {
         # cannot tell which bytes are kit-owned, so it refuses loud
         # instead of leaving a resurrector behind.
         ui_error "git-heal: core.hooksPath for $_ghc_off_dev is defined more than once — refusing to unset"
-        ui_detail "(inspect with: git config -f ~/.gitconfig --get-all core.hooksPath"
-        ui_detail "and the same for ~/.config/git/config — if every value is the kit"
+        ui_detail "(inspect with: git config -f $_ghc_off_home/.gitconfig --get-all core.hooksPath"
+        ui_detail "and the same for $_ghc_off_home/.config/git/config — if every value is the kit"
         ui_detail "hook dir, --unset-all clears them; a mixed kit+foreign carrier is yours to edit)"
+        exit 1
+    fi
+    # #857 a F1/F3: the sweep below runs in command-substituted
+    # subshells in the off arms — a helper-owned global cannot carry
+    # state back to the parent (the first cut read it under set -u and
+    # died "parameter not set" right after its success line). The
+    # multi detection therefore runs HERE, in the parent, BEFORE
+    # anything is unset — the consent-first shape: any ambiguous
+    # carrier refuses the whole off with NOTHING changed (the first
+    # cut unset the clean kit carrier and then reported "left
+    # untouched", a dishonest partial refusal).
+    _ghc_off_multi=""
+    for _ghc_off_f in "$_ghc_off_home/.gitconfig" \
+        "$_ghc_off_home/.config/git/config"; do
+        [ -r "$_ghc_off_f" ] || continue
+        _ghc_off_pre_rc=0
+        _ghc_off_pre_v=$(_ghc_hookspath_read "$_ghc_off_f") || _ghc_off_pre_rc=$?
+        if [ "$_ghc_off_pre_rc" -eq 2 ]; then
+            _ghc_off_multi="$_ghc_off_multi $_ghc_off_f"
+        fi
+    done
+    if [ -n "$_ghc_off_multi" ]; then
+        ui_error "git-heal: core.hooksPath defined more than once in:$_ghc_off_multi — refusing to unset (nothing changed)"
+        ui_detail "(inspect with git config -f <file> --get-all core.hooksPath;"
+        ui_detail "clear the duplicate lines yourself, then re-run 'sudo opk git-heal off')"
         exit 1
     fi
     # #818 c G1: the merged read can say foreign or empty while a
@@ -801,11 +825,6 @@ _git_heal_off() {
         # masked-copy detail).
         if _ghc_off_unset_kit "$_ghc_off_dev" "$_ghc_off_home" >/dev/null; then
             ui_success "git heal hooks off — core.hooksPath unset for $_ghc_off_dev"
-        elif [ -n "$_ghc_off_multi" ]; then
-            ui_error "git-heal: core.hooksPath defined more than once in:$_ghc_off_multi — left untouched"
-            ui_detail "(inspect with git config -f <file> --get-all core.hooksPath;"
-            ui_detail "clear the duplicate lines yourself, then re-run 'sudo opk git-heal off')"
-            exit 1
         else
             ui_error "git-heal: could not unset core.hooksPath for $_ghc_off_dev"
             exit 1
@@ -822,15 +841,6 @@ _git_heal_off() {
     fi
     if [ -n "$_ghc_off_masked" ]; then
         ui_detail "masked kit-owned copy unset from: $_ghc_off_masked"
-    fi
-    if [ -n "$_ghc_off_multi" ]; then
-        # #835 W1: a carrier went multi-valued while the merged read
-        # stayed single-valued (the OTHER carrier defines the key) —
-        # the sweep skipped it, the failure is named here.
-        ui_error "git-heal: core.hooksPath defined more than once in:$_ghc_off_multi — left untouched"
-        ui_detail "(inspect with git config -f <file> --get-all core.hooksPath;"
-        ui_detail "clear the duplicate lines yourself, then re-run 'sudo opk git-heal off')"
-        exit 1
     fi
     if [ "$_ghc_off_mask_rc" -ne 0 ]; then
         ui_error "git-heal: could not unset a masked kit-owned core.hooksPath for $_ghc_off_dev"
@@ -862,7 +872,13 @@ _git_heal_status() {
             ui_info "        remove the value yourself, then re-run it (git heal on guard)"
             ;;
         unknown)
-            ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig"
+            # #857 a F7: the state word cannot carry the cause (both the
+            # unreadable-gitconfig and the multi-valued-carrier shapes
+            # degrade to unknown) — the row names both and renders the
+            # actionable inspection form.
+            ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig,"
+            ui_info "        or core.hooksPath is defined more than once:"
+            ui_info "        inspect with: git config -f <file> --get-all core.hooksPath"
             ;;
     esac
     if _ghc_pieces_ok; then

@@ -1383,11 +1383,21 @@ if [ "$_es_nouser_ok" -eq 1 ]; then
 else
     fail "ensure-shared empty-conf fallback (got: $errout marker=$(tail -1 "$WORK/es-marker" 2>/dev/null))"
 fi
-# (#835 W3) an OPTION-SHAPED OPENCODE_USER (`-u`) used to pass the id gate
-# as a FLAG — `id -u "-u"` prints the CALLER's uid, exit 0 — and the junk
-# reached the sudo -u argv. The charset shape-gate falls back loudly; the
-# WARN on stderr is the deterministic discriminator (deleting the gate
-# runs the whole heal on the junk value without any WARN).
+# F4: when the fallback FIRED, the failure row names the conf context —
+# the first cut's row said only "user 'opencode' does not exist" and sent
+# the operator's diagnosis to the wrong place (#857 a F4). Source-pinned
+# (the behavioral arm above accepts both host shapes; this literal is the
+# row's single producer). The literal greps the SECOND line of the house
+# dq-splice wrap — pins match the wrap, not the contiguous phrase.
+check_live "ensure-shared: the empty-conf fallback names itself in the nonexistent-user row (#857 a F4)" \
+    "$BIN/opk" -qF 'no OPENCODE_USER (the empty value fell back'
+# (#835 W3, #857 a F13) an OPTION-SHAPED OPENCODE_USER (`-u`) used to pass
+# the id gate as a FLAG — `id -u "-u"` prints the CALLER's uid, exit 0 —
+# and the heal then ran as the caller (the uid-equality takes the DIRECT
+# branch; other flag-shaped values reached the sudo -u argv). The charset
+# shape-gate falls back loudly; the WARN on stderr is the deterministic
+# discriminator (deleting the gate runs the whole heal on the junk value
+# without any WARN).
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=-u\nVERSION=9.9.9\n' "$(id -un)" >"$WORK/install-flaguser.conf"
 errout="$(OPK_INSTALL_CONF="$WORK/install-flaguser.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 >/dev/null || true)"
 case "$errout" in

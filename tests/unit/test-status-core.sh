@@ -71,7 +71,7 @@ status_section_management
 _st_progress_tee _st_ddev_scan _st_ancestor_grants_x _st_root_blocker
 _st_dbdump_gap _st_ddev_basic _st_ddev_share_scan _st_ddev_router_ports
 _st_ddev_mkcert_ca _st_ddev_db_dumps _st_ddev_version _st_ddev_win_hosts
-status_groups_hits status_sock_agent_reachable
+status_groups_hits status_sock_agent_reachable _st_hookspath_read
 status_sudo_verdict status_win_interop_verdict"
 # (#590 b F1 residue) _opk_timeout_ok stays unlisted BY DESIGN: the #248
 # sibling block below pins it BEHAVIORALLY (sourcing + broken-vs-healthy
@@ -1151,10 +1151,10 @@ fi
 # git's per-key precedence; the pre-b reader fell through). The
 # core reader's behavioral leg lives in test-git-heal-core; this
 # source pin guards the twin's shape.
-check_live "git-heal section: the twin reads the primary rc-aware, empty masks (#818 b G2)" \
-    "$LIB" -qF '_st_gh_cur=$(git config -f "$_st_gh_gc" core.hooksPath 2>/dev/null) ||'
-check_live "git-heal section: the twin's XDG fallback is rc-gated (#818 b G2)" \
-    "$LIB" -qF '[ "$_st_gh_cur_rc" -ne 0 ] && [ -r "$_st_gh_xgc" ]'
+check_live "git-heal section: the twin reads the primary rc-aware, empty masks (#818 b G2, #857 a F2)" \
+    "$LIB" -qF '_st_gh_cur=$(_st_hookspath_read "$_st_gh_gc") ||'
+check_live "git-heal section: the twin's XDG fallback is rc-gated (#818 b G2, #857 a F2)" \
+    "$LIB" -qF '[ "$_st_gh_cur_rc" -ne 0 ] && [ "$_st_gh_cur_rc" -ne 2 ] && [ -r "$_st_gh_xgc" ]'
 rm -rf "${WORK:?}/ghs-xdg"
 git config -f "$WORK/ghs/devhome/.gitconfig" --unset core.hooksPath
 

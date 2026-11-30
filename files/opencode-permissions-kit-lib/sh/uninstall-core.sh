@@ -419,7 +419,21 @@ un_tui_plugins_remove() {
         # and the plugin cleanup would silently miss root's config dir.
         _un_dev_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
         [ -n "$_un_dev_home" ] || _un_dev_home="/home/$DEFAULT_USER"
+        # #857 a F17: a gate-emptied DEFAULT_USER degenerates the fallback
+        # to "/home/" — that loop entry would walk "/home/.config/opencode"
+        # (a plausible real location!) instead of the developer's config.
+        # The developer side skips RECORDED (the un_developer_user_gate
+        # contract: loud skips); the agent's own entry still runs.
+        _un_dev_skip=0
+        if [ -z "${DEFAULT_USER:-}" ]; then
+            _un_dev_skip=1
+            echo "WARN: developer config cleanup skipped — developer name unresolvable ('')" >&2
+            log "dev config cleanup skipped: DEFAULT_USER unresolvable"
+        fi
         for _un_dir in "/home/$OPENCODE_USER/.config/opencode" "$_un_dev_home/.config/opencode"; do
+            if [ "$_un_dev_skip" = 1 ] && [ "$_un_dir" = "$_un_dev_home/.config/opencode" ]; then
+                continue
+            fi
             # Chain gate (review 0.0.39h F2): rm -rf and the tui-register rewrite
             # below act THROUGH a linked parent (~/.config, ~/.config/opencode —
             # agent-replaceable): a planted link redirects the removal/rewrite
@@ -642,19 +656,19 @@ un_git_heal_remove() {
     # hooks-disable value that MASKS the XDG carrier, the
     # _ghc_dev_hooks_path probe table: #818 b G2 masking row,
     # #818 c G3 rc attribution). rc 2 = the defining carrier is
-    # MULTI-VALUED (#835 W1): collected in $_un_gh_multi, never ranked —
-    # a single-value report over an ambiguous carrier is exactly the
-    # false state this section must not print.
+    # MULTI-VALUED (#835 W1): the merged read cannot rank it — the
+    # value is discarded and the carrier itself is collected by the
+    # SWEEP below (the one collector: collecting here too listed the
+    # same file twice, #857 a F6).
     _un_gh_cur=""
     _un_gh_cur_rc=0
     _un_gh_multi=""
     _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.gitconfig") || _un_gh_cur_rc=$?
     if [ "$_un_gh_cur_rc" -eq 2 ]; then
-        _un_gh_multi="$_un_gh_multi $_un_gh_home/.gitconfig"
+        _un_gh_cur=""
     elif [ "$_un_gh_cur_rc" -ne 0 ]; then
         _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.config/git/config") || _un_gh_cur_rc=$?
         if [ "$_un_gh_cur_rc" -eq 2 ]; then
-            _un_gh_multi="$_un_gh_multi $_un_gh_home/.config/git/config"
             _un_gh_cur=""
         fi
     fi
@@ -909,6 +923,12 @@ un_group_membership_remove() {
             echo "WARN: could not remove $DEFAULT_USER from group $OPENCODE_GROUP (gpasswd failed)" >&2
             log "group removal FAILED for $DEFAULT_USER (gpasswd)"
         fi
+    else
+        # #857 a F16: the gate-emptied DEFAULT_USER (invalid in
+        # install.conf) must skip RECORDED, never silent — the
+        # un_developer_user_gate contract promises loud skips.
+        echo "WARN: group removal skipped — developer name unresolvable ('${DEFAULT_USER:-}')" >&2
+        log "group removal skipped: DEFAULT_USER unresolvable"
     fi
 }
 

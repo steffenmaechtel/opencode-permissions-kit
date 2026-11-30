@@ -1393,8 +1393,14 @@ mkdir -p "${WORK:?}/devhome-d/.config/git"
 printf '[core]\n\thooksPath = /foreign-mask-d\n' >"$WORK/devhome-d/.gitconfig"
 git config --file "$WORK/devhome-d/.config/git/config" \
     core.hooksPath "$WORK/lib/git-heal/hooks"
-git config --file "$WORK/devhome-d/.config/git/config" \
-    --add core.hooksPath "$WORK/lib/git-heal/hooks"
+# The failing-unset injection: a non-writable CARRIER DIRECTORY (#857 a —
+# the former fixture built the failure from a DUPLICATED kit add, whose
+# --unset git refused rc 5; that multi shape now refuses at the parent
+# pre-scan before the sweep). git config rewrites via lockfile+rename in
+# the file's directory, so the unset fails there while every READ still
+# succeeds — same #818 d T2 intent: a failing masked unset fails the off
+# loud, copy intact.
+chmod 555 "$WORK/devhome-d/.config/git"
 _hr_rc=0
 _out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-d" GH_SUDO="" \
     GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
@@ -1402,6 +1408,7 @@ _out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-d" GH_SUDO="" \
     sh -c '. "$1"; ui_info() { :; }; ui_success() { echo "ok: $*"; }; \
         ui_detail() { echo "detail: $*"; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_off' \
     _ "$CORE" 2>&1) || _hr_rc=$?
+chmod 755 "$WORK/devhome-d/.config/git"
 if [ "$_hr_rc" -eq 1 ] &&
     printf '%s' "$_out" | grep -qF 'could not unset a masked kit-owned core.hooksPath' &&
     [ "$(git config --file "$WORK/devhome-d/.config/git/config" core.hooksPath 2>/dev/null)" = "$WORK/lib/git-heal/hooks" ]; then
@@ -1505,14 +1512,36 @@ _out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-g2" GH_SUDO="" \
     _ "$CORE" 2>&1) || _hr_rc=$?
 if [ "$_hr_rc" -ne 0 ] &&
     printf '%s' "$_out" | grep -qF 'defined more than once' &&
+    printf '%s' "$_out" | grep -qF 'refusing to unset (nothing changed)' &&
     printf '%s' "$_out" | grep -qF "$WORK/devhome-g2/.config/git/config" &&
-    [ -z "$(git config --file "$WORK/devhome-g2/.gitconfig" core.hooksPath 2>/dev/null)" ] &&
+    [ "$(git config --file "$WORK/devhome-g2/.gitconfig" core.hooksPath 2>/dev/null)" = "$WORK/lib/git-heal/hooks" ] &&
     [ "$(git config --file "$WORK/devhome-g2/.config/git/config" --get-all core.hooksPath | wc -l)" = 2 ]; then
-    pass "core: off names the sweep-level multi carrier, clean kit carrier unset (#835 W1)"
+    pass "core: off refuses the sweep-level multi carrier BEFORE anything is unset (#857 a F3)"
 else
-    fail "core: off sweep-multi leg (rc=$_hr_rc out=$_out) (#835 W1)"
+    fail "core: off sweep-multi leg (rc=$_hr_rc out=$_out) (#857 a F3)"
 fi
 rm -rf "${WORK:?}/devhome-g2"
+# F1 discriminator: off under set -u on the already-off branch (branch 2)
+# must exit 0 with NO unbound-variable abort — the first cut read the
+# helper's subshell-dead global in the parent and died right after the
+# success line (bin/opk runs set -u; the opk entry is the production
+# shape, the dash here is the same shell family).
+mkdir -p "${WORK:?}/devhome-h"
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-h" GH_SUDO="" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -uc '. "$1"; ui_info() { :; }; ui_success() { echo "ok: $*"; }; \
+        ui_detail() { :; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_off' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF 'already off' &&
+    ! printf '%s' "$_out" | grep -qi 'parameter not set\|unbound variable'; then
+    pass "core: off under set -u completes every arm, no unbound-variable abort (#857 a F1)"
+else
+    fail "core: off set -u leg (rc=$_hr_rc out=$_out) (#857 a F1)"
+fi
+rm -rf "${WORK:?}/devhome-h"
 # on refuses BEFORE anything is touched: no sudoers render, no write
 mkdir -p "${WORK:?}/devhome-g3"
 printf '[core]\n\thooksPath = /a-g3\n\thooksPath = /b-g3\n' >"$WORK/devhome-g3/.gitconfig"

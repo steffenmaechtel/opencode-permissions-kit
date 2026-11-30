@@ -564,6 +564,24 @@ if [ "$_ud_ok" = "untest-dev" ] && [ ! -s "$WORK/un-dug-err.log" ] &&
 else
     fail "DEFAULT_USER gate arms (#835 W2, ok=$_ud_ok dash=$_ud_dash empty=$_ud_empty nl=$_ud_nl dot=$_ud_dot)"
 fi
+# F16: the gate-emptied name skips group removal RECORDED — the
+# un_developer_user_gate contract promises loud skips, and this consumer
+# had no missing-name arm at all (the first cut skipped with zero output
+# and zero log rows, #857 a F16). `id ""` fails naturally — no stubs.
+_f16_out=$(
+    DEFAULT_USER=""
+    OPENCODE_GROUP=ocgrp
+    DRY_RUN=false
+    YES=false
+    log() { echo "log: $*"; }
+    un_group_membership_remove 2>&1
+) || true
+if printf '%s' "$_f16_out" | grep -qF 'WARN: group removal skipped — developer name unresolvable' &&
+    printf '%s' "$_f16_out" | grep -qF 'log: group removal skipped: DEFAULT_USER unresolvable'; then
+    pass "group removal: gate-emptied developer skips recorded, never silent (#857 a F16)"
+else
+    fail "group removal skip arm (#857 a F16, out=$_f16_out)"
+fi
 # Loop driver (#218; channels + extra roots #243 a Q3/S3/X2): real
 # loop + real runner, per-command sudo stub (logs the call to the sudo
 # log, fails the ops named in <fail-ops> — but ONLY on the primary
@@ -2343,11 +2361,13 @@ mkdir -p "$WORK/ghu7"
 printf '[core]\n\thooksPath = /dev/null\n\thooksPath = /usr/local/lib/opencode-permissions-kit/git-heal/hooks\n' \
     >"$WORK/ghu7/.gitconfig"
 _out=$(_ghu_run "$WORK/ghu7" ghu-dev) || true
+_ghu7_warn_line=$(printf '%s' "$_out" | grep -F 'WARN: core.hooksPath defined more than once in:')
 if printf '%s' "$_out" | grep -qF 'WARN: core.hooksPath defined more than once in:' &&
     printf '%s' "$_out" | grep -qF "$WORK/ghu7/.gitconfig" &&
+    [ "$(printf '%s\n' "$_ghu7_warn_line" | grep -oF "$WORK/ghu7/.gitconfig" | wc -l)" = 1 ] &&
     ! printf '%s' "$_out" | grep -qF 'not active (no core.hooksPath set)' &&
     [ "$(git config --file "$WORK/ghu7/.gitconfig" --get-all core.hooksPath | wc -l)" = 2 ]; then
-    pass "git-heal removal: a multi-valued carrier degrades loud, no false not-active (#835 W1)"
+    pass "git-heal removal: a multi-valued carrier degrades loud once, no false not-active (#835 W1, #857 a F6)"
 else
     fail "git-heal removal: multi-carrier leg failed (out=$_out gc=$(cat "$WORK/ghu7/.gitconfig" 2>/dev/null))"
 fi
@@ -2599,6 +2619,11 @@ check_live "uninstall summary offers the legacy untagged PATH literal grep (#834
     "$UNINSTALL" -qF 'export PATH=\"/usr/local/bin:\$PATH\"'
 check_live "the DEFAULT_USER shape gate diagnostic exists — behavior pinned by arms 8/8b/8c (#834 a S1; the sibling gate's message differs, so this literal is single-producer)" \
     "$LIB" -qF 'invalid developer name in install.conf'
+# F17: the gate-emptied name must NOT walk the degenerate /home/ fallback —
+# the skip is source-pinned (the function's real-tree [ -x ] gate keeps a
+# behavioral drive out of the sandbox; #857 a F17).
+check_live "tui plugins: the gate-emptied developer skips recorded, never the junk-home walk (#857 a F17)" \
+    "$LIB" -qF 'developer config cleanup skipped'
 
 # --- un_git_protection_remove (#704): revert offer before the library goes --------
 # Four arms at function level, on the documented UN_GP_* seams (the
