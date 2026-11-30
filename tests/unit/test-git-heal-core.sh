@@ -501,6 +501,175 @@ else
     fail "heal: failure-row log-degrade arm (rc=$_hr_rc out=$_hr_out)"
 fi
 
+# --- 3d. heal-index-head: the #840 ref-dir birth-net leg ---------------------------
+# The measured lockout class end-to-end on the scratch repo3: a dev-laid
+# slash-branch dir born 2755 (umask-022 VS Code shape) and a gitdir
+# stripped of its defaults both heal at dev git-op time. Tool-gated like
+# every ACL arm in the suites; the arms below build their own fixture
+# state per leg (repo3's ref state resets between legs where a later
+# leg depends on it).
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    mkdir -p "$WORK/repo3/.git/refs/heads/feature"
+    # The birth scenario the record measures: the gitdir's refs tree
+    # carries NO defaults (adopted outside baselined roots / stripped —
+    # earlier suite arms armed this one, so the strip restores the
+    # scenario) and the dev lays the slash-branch dir under umask 022.
+    setfacl -R -b "$WORK/repo3/.git/refs/heads"
+    chmod 2755 "$WORK/repo3/.git/refs/heads" "$WORK/repo3/.git/refs/heads/feature"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    # The mode assert: g+rwxs on a 2755 dir -> 2775 (drwxrwsr-x); the
+    # setgid renders 's' — %A is the exact shape ([1357] in %a would
+    # admit other group-execute spellings).
+    if [ "$_hr_rc" -eq 0 ] &&
+        [ "$(stat -c %A "$WORK/repo3/.git/refs/heads")" = 'drwxrwsr-x' ] &&
+        [ "$(stat -c %A "$WORK/repo3/.git/refs/heads/feature")" = 'drwxrwsr-x' ] &&
+        getfacl -d --omit-header -p "$WORK/repo3/.git/refs/heads/feature" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        grep -qF 'healed refdir refs/heads' "$LOG" &&
+        grep -qF 'healed refdir refs/heads/feature' "$LOG" &&
+        grep -qF 'armed refdir refs/heads' "$LOG" &&
+        grep -qF 'armed refdir refs/heads/feature' "$LOG"; then
+        pass "heal: a 2755 slash-branch birth is repaired and armed (the lockout class, end-to-end) (#840)"
+    else
+        fail "heal: 2755-birth leg (rc=$_hr_rc mode=$(stat -c %A "$WORK/repo3/.git/refs/heads/feature") log=$(grep refdir "$LOG" | tr '\n' ' ')) (#840)"
+    fi
+
+    # Steady state: armed + group-write dirs act on nothing — no new
+    # refdir rows on a second run (the operand rows keep firing; the
+    # ref leg is the conditional one).
+    _lines=$(grep -c 'refdir' "$LOG" || true)
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] && [ "$(grep -c 'refdir' "$LOG" || true)" = "$_lines" ]; then
+        pass "heal: the ref-dir leg is steady-state-quiet (no rows when nothing to repair) (#840)"
+    else
+        fail "heal: steady-state arm (rc=$_hr_rc lines=$_lines now=$(grep -c 'refdir' "$LOG" || true)) (#840)"
+    fi
+
+    # A stripped gitdir (the documents.git incident shape) re-arms its
+    # refs/heads tree at heal time: strip every default, keep the
+    # group-write modes, run — armed rows come back, mode stays put.
+    setfacl -R -b "$WORK/repo3/.git"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        getfacl -d --omit-header -p "$WORK/repo3/.git/refs/heads" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        getfacl -d --omit-header -p "$WORK/repo3/.git/refs/heads/feature" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        grep -qF 'armed refdir refs/heads' "$LOG" &&
+        grep -qF 'armed refdir refs/heads/feature' "$LOG" &&
+        ! grep -qF 'healed refdir' "$LOG"; then
+        pass "heal: a stripped gitdir re-arms its refs/heads tree, modes already green stay row-quiet (#840)"
+    else
+        fail "heal: stripped-gitdir arm (rc=$_hr_rc log=$(grep refdir "$LOG" | tr '\n' ' ')) (#840)"
+    fi
+
+    # Agent-influenced dir names cannot forge audit rows: a newline in
+    # a planted refs/heads name sanitizes to one row (the _gp_disp
+    # discipline; a raw newline would forge a second log line).
+    _hr_nl=$(printf '\nX')
+    _hr_nl=${_hr_nl%X}
+    mkdir "$WORK/repo3/.git/refs/heads/evil$_hr_nl""forged"
+    setfacl -k "$WORK/repo3/.git/refs/heads/evil$_hr_nl""forged"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        grep -aqF 'armed refdir refs/heads/evilforged' "$LOG" &&
+        [ "$(grep -ac 'evilforged' "$LOG")" = 1 ]; then
+        pass "heal: a newline-bearing planted ref-dir name renders one sanitized row (#840)"
+    else
+        fail "heal: newline-name arm (rc=$_hr_rc rows=$(grep -ac 'evil' "$LOG" || true) log=$(grep -a refdir "$LOG" | tr '\n' ' ')) (#840)"
+    fi
+    rm -rf "${WORK:?}/repo3/.git/refs/heads/evil$_hr_nl""forged"
+
+    # The failure arm (the #820 G6 class): a dead group resolution
+    # makes the setfacl fail — the row rides the log AND the say names
+    # the act (stderr is what the hooks discard, the log is the trace).
+    # The dir is disarmed first so the defaults leg actually runs.
+    chmod 2755 "$WORK/repo3/.git/refs/heads/feature"
+    setfacl -k "$WORK/repo3/.git/refs/heads/feature"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER=opk-gh-nonexistent \
+        GH_AGENT_GROUP=zzz-gh-nope GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
+        "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        printf '%s' "$_hr_out" | grep -qF 'setfacl failed' &&
+        grep -qF 'refdir-failed refs/heads/feature' "$LOG" &&
+        grep -qF 'healed refdir refs/heads/feature' "$LOG"; then
+        pass "heal: a failing setfacl rides the audit log and the stderr row (#840)"
+    else
+        fail "heal: setfacl-failure arm (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'setfacl' | head -1) log=$(grep refdir "$LOG" | tr '\n' ' ')) (#840)"
+    fi
+
+    # Symlink gates (L5): the operand path is per-component [ -L ]
+    # gated — refs/heads as a link never walks.
+    mv "$WORK/repo3/.git/refs/heads" "$WORK/repo3/.git/heads-bak"
+    ln -s /dev/null "$WORK/repo3/.git/refs/heads"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_hr_out" | grep -qF 'skip (symlink)' &&
+        ! grep -q 'refdir' "$LOG"; then
+        pass "heal: a symlinked refs/heads skips the birth-net leg, never walks the link (#840)"
+    else
+        fail "heal: refs/heads-symlink arm (rc=$_hr_rc out=$_hr_out) (#840)"
+    fi
+    rm "${WORK:?}/repo3/.git/refs/heads"
+    mv "$WORK/repo3/.git/heads-bak" "$WORK/repo3/.git/refs/heads"
+    chmod 2775 "$WORK/repo3/.git/refs/heads/feature"
+
+    # Tool absence (the controlled-PATH rule): getfacl/setfacl off the
+    # PATH degrades the defaults leg to a say line while the mode leg
+    # still repairs — the two legs are independent.
+    mkdir -p "$WORK/noacl-bin"
+    for _t in sh id sed tail getent cut realpath stat chown chmod find date grep tr; do
+        ln -s "$(command -v "$_t")" "$WORK/noacl-bin/$_t"
+    done
+    chmod 2755 "$WORK/repo3/.git/refs/heads/feature"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env PATH="$WORK/noacl-bin" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+        GH_AGENT_USER="$(id -un)" GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
+        "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        printf '%s' "$_hr_out" | grep -qF 'ref-dir default-ACL leg skipped (getfacl/setfacl unavailable)' &&
+        [ "$(stat -c %A "$WORK/repo3/.git/refs/heads/feature")" = 'drwxrwsr-x' ] &&
+        grep -qF 'healed refdir refs/heads/feature' "$LOG" &&
+        ! grep -qF 'armed refdir' "$LOG"; then
+        pass "heal: without acl tools the defaults leg degrades loud, the mode leg still repairs (#840)"
+    else
+        fail "heal: noacl leg (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'ref-dir' | head -1) mode=$(stat -c %A "$WORK/repo3/.git/refs/heads/feature")) (#840)"
+    fi
+
+    # Walk failure (the L1 duty): an unreadable refs/heads makes find
+    # die mid-walk — the leg degrades to the walk-incomplete say and
+    # the heal still exits 0 (never a broken git op).
+    chmod 000 "$WORK/repo3/.git/refs/heads"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        printf '%s' "$_hr_out" | grep -qF 'ref-dir birth-net walk incomplete'; then
+        pass "heal: a dying ref-dir walk degrades to the walk-incomplete say (#840)"
+    else
+        fail "heal: walk-fail leg (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'ref-dir' | head -1)) (#840)"
+    fi
+    chmod 700 "$WORK/repo3/.git/refs/heads"
+else
+    echo "skip: acl tools unavailable — the #840 ref-dir birth-net arms did not run"
+fi
+
 # --- 4c. the documented row model (#833 a A1) ---------------------------------------
 # The two docs pages describing heal.log must carry the two-row contract
 # (healed + chown-failed): the canonical docs-pin shape — raw un-ridden
@@ -1543,14 +1712,33 @@ fi
 # Dedup: the worktree pointer and the main pointer name the SAME common
 # gitdir -- exactly one re-pin detail, exactly the common gitdir's own
 # operand audits (index + HEAD once each; the registration dir is
-# non-sticky by design and never a candidate).
+# non-sticky by design and never a candidate). The count is
+# operand-row-scoped since #840: the ref-dir leg adds its own audit
+# rows for the same gitdir (the wiring arm right below).
 _repin_n=$(printf '%s' "$_out" | grep -cF "operand set re-pinned for $WORK/ptstor/main.git" || true)
-_log_n=$(grep -cF "gitdir=$WORK/ptstor/main.git " "$LOG" || true)
+_log_n=$(grep -cF -e "gitdir=$WORK/ptstor/main.git healed index" \
+    -e "gitdir=$WORK/ptstor/main.git healed HEAD" "$LOG" || true)
 if [ "$_repin_n" = 1 ] && [ "$_log_n" = 2 ] &&
     ! printf '%s' "$_out" | grep -qF "operand heal skipped for $WORK/ptstor/main.git/worktrees"; then
     pass "core: on dedups main and worktree pointers onto one common gitdir (#777)"
 else
     fail "core: on pointer dedup (repin=$_repin_n audits=$_log_n — 1/2 expected) (#777)"
+fi
+
+# #840 wiring: the on-sweep's heal rides the ref-dir leg too — the
+# storage gitdir's refs/heads (freshly moved in, no baseline behind
+# it) is armed through the pointer checkout. Tool-gated like every
+# ACL arm.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    if grep -qF "gitdir=$WORK/ptstor/main.git armed refdir refs/heads" "$LOG" &&
+        getfacl -d --omit-header -p "$WORK/ptstor/main.git/refs/heads" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx"; then
+        pass "core: the on-sweep heal arms the storage gitdir's ref dirs (#840, #777)"
+    else
+        fail "core: on-sweep refdir arming (log=$(grep refdir "$LOG" | tr '\n' ' ')) (#840)"
+    fi
+else
+    echo "skip: acl tools unavailable — the #840 on-sweep refdir arm did not run"
 fi
 
 # The relative (submodule-form) pointer is skipped LOUDLY and never

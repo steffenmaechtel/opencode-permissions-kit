@@ -267,6 +267,20 @@ check "2c: #671 — agent git add is green again after the heal" \
     E 'sudo -u opencode -H git -C /var/www/vhosts/perm-check add agent-file.txt'
 check "2c: #671 — the post-checkout hook re-heals the NEXT dev git op" \
     E 'cd /var/www/vhosts/perm-check && git checkout -q master && test "$(stat -c %U .git/index)" = "opencode" && test "$(stat -c %U .git/HEAD)" = "opencode"'
+# #840 leg 3, end-to-end: the ref-dir birth net. The gitdir's defaults
+# are stripped first (the documents.git incident shape — a baselined
+# root would otherwise carry the net by birth inheritance; root runs
+# the strip because the hook already healed operand FILES to the agent
+# user, and setfacl needs ownership) — then a dev
+# slash branch laid under umask 022 (the VS Code shape) is born 2755;
+# the post-checkout hook fires the heal, whose ref-dir leg repairs
+# mode + defaults, and the AGENT can commit on the branch (the
+# measured lockout: cannot lock ref).
+E 'sudo setfacl -R -b /var/www/vhosts/perm-check/.git'
+check "2c: #840 — the ref-dir leg repairs a umask-022 slash-branch birth (agent commits green)" \
+    E 'cd /var/www/vhosts/perm-check && (umask 022 && git checkout -q -b e2e-840/net) && test "$(stat -c %A .git/refs/heads/e2e-840)" = "drwxrwsr-x" && sudo -u opencode -H sh -c "echo z >/var/www/vhosts/perm-check/e2e-840.txt && git -C /var/www/vhosts/perm-check add e2e-840.txt && git -c user.email=agent@example.com -c user.name=agent -C /var/www/vhosts/perm-check commit -qm e840"'
+check "2c: #840 — the armed ref dir carries the birth net for FUTURE births" \
+    E 'getfacl -d -p /var/www/vhosts/perm-check/.git/refs/heads/e2e-840 2>/dev/null | grep -q "^group:opencode:rwx"'
 check "2c: #671 — the heal audit log recorded the hook-driven heals" \
     E 'test -s /usr/local/lib/opencode-permissions-kit/git-heal/heal.log && grep -q "gitdir=/var/www/vhosts/perm-check/.git" /usr/local/lib/opencode-permissions-kit/git-heal/heal.log'
 check "2c: #671 — agent staging survives the dev flip + hook heal roundtrip" \
@@ -1897,6 +1911,14 @@ check "12q: agent git green through the pointer" \
     E 'sudo -u opencode -H git -C /var/www/vhosts/perm-check status --porcelain >/dev/null'
 check "12q: relocated gitdir carries the sticky heal shape" \
     E 'test -k /var/www/gitdirs/perm-check.git && test "$(stat -c %U /var/www/gitdirs/perm-check.git/config)" = "dev"'
+# #840: the migration heal arms the default-ACL birth net (the real
+# two-uid adopt path — the unit suite runs unprivileged); hooks stays
+# deliberately un-armed behind the pins (getfacl -d prints nothing on
+# an un-armed dir).
+check "12q: relocated gitdir carries the birth net (default ACLs, #840)" \
+    E 'sudo getfacl -d -p /var/www/gitdirs/perm-check.git 2>/dev/null | grep -q "^group:opencode:rwx"'
+check "12q: adopted hooks dir stays un-armed (pin ordering, #840)" \
+    E '! sudo getfacl -d -p /var/www/gitdirs/perm-check.git/hooks 2>/dev/null | grep -q "^group:opencode:"'
 check "12q: status rows are nail-state honest (branched: overlayfs degrades)" \
     E 'if lsattr /var/www/vhosts/perm-check/.git 2>/dev/null | awk "{print \$1}" | grep -q i; then opk git-protection status >/tmp/gp-status.log 2>&1; test $? -eq 0 && grep -qF "pointer + nailed" /tmp/gp-status.log; else opk git-protection status >/tmp/gp-status.log 2>&1; test $? -eq 1 && grep -qF "pointer, NOT nailed" /tmp/gp-status.log; fi'
 check "12q: the on-run named the nail degradation loud when it happened" \
@@ -1908,11 +1930,19 @@ check "12q: opk status carries the Git protection section — ON, no classic row
 # #764 topic 1: a project NESTED below the root is stored as
 # <parent>-<basename>.git (one directly under the root keeps its
 # basename — perm-check and gp-adopt above).
-E 'mkdir -p /var/www/vhosts/gp-nest/gp-nested && git -C /var/www/vhosts/gp-nest/gp-nested init -q && git -C /var/www/vhosts/gp-nest/gp-nested -c user.email=t@e.st -c user.name=t commit -q --allow-empty -m c1'
+# #840 leg 1: the adopt-arms-by-construction pin — the source .git is
+# STRIPPED of every default ACL first (the adopted-from-outside shape:
+# the net can only come from the migration heal, not the carry).
+E 'mkdir -p /var/www/vhosts/gp-nest/gp-nested && git -C /var/www/vhosts/gp-nest/gp-nested init -q && git -C /var/www/vhosts/gp-nest/gp-nested -c user.email=t@e.st -c user.name=t commit -q --allow-empty -m c1 && setfacl -R -b /var/www/vhosts/gp-nest/gp-nested/.git'
 E 'sudo opk git-protection adopt /var/www/vhosts/gp-nest/gp-nested >/tmp/gp-adopt-nest.log 2>&1' &&
     echo "  ${GREEN}OK${NC}  opk git-protection adopt (nested project) completed"
 check "12q: a nested project is stored as <parent>-<basename>.git (#764)" \
     E 'grep -qF "gitdir: /var/www/gitdirs/gp-nest-gp-nested.git" /var/www/vhosts/gp-nest/gp-nested/.git && git -C /var/www/vhosts/gp-nest/gp-nested status --porcelain >/dev/null'
+# #840 leg 1: the stripped source .git landed ARMED — the migration
+# heal armed it by construction (no baseline, no carry: the strip
+# above removed every default ACL pre-adopt).
+check "12q: adopt arms the birth net on a stripped source gitdir (#840)" \
+    E 'sudo getfacl -d -p /var/www/gitdirs/gp-nest-gp-nested.git 2>/dev/null | grep -q "^group:opencode:rwx" && sudo getfacl -d -p /var/www/gitdirs/gp-nest-gp-nested.git/refs 2>/dev/null | grep -q "^group:opencode:rwx"'
 # #756 D4: the dev-drop's env HOME hop (#754 b D4). A HOME-preserving
 # sudo makes the dev-side git resolve ROOT's gitconfig; a 000-mode
 # /root/.gitconfig kills every such leg. Root itself bypasses mode
@@ -1936,8 +1966,10 @@ E 'git -C /var/www/vhosts/perm-check checkout -q main 2>/dev/null || git -C /var
 # copy of the repo files, the section-11 discipline). #779: the
 # adopted storage entry arrives DRIFTED (root-owned group-writable
 # config, sticky bit gone) — the pass must walk it back through the
-# current heal contract.
-E 'sudo chown root /var/www/gitdirs/perm-check.git/config && sudo chmod 666 /var/www/gitdirs/perm-check.git/config && sudo chmod -t /var/www/gitdirs/perm-check.git && sudo chown root /var/www/gitdirs/perm-check.git/index'
+# current heal contract. #840 leg 2: the drift includes a stripped
+# birth net (setfacl -R -b) — the reheal must re-arm it (the
+# strip -> update -> armed closure).
+E 'sudo chown root /var/www/gitdirs/perm-check.git/config && sudo chmod 666 /var/www/gitdirs/perm-check.git/config && sudo chmod -t /var/www/gitdirs/perm-check.git && sudo chown root /var/www/gitdirs/perm-check.git/index && sudo setfacl -R -b /var/www/gitdirs/perm-check.git'
 E 'rm -rf /tmp/gp-update-test && mkdir -p /tmp/gp-update-test/files && cp -r /home/dev/repo/files/* /tmp/gp-update-test/files/ && echo "9.9.9" >/tmp/gp-update-test/VERSION'
 E 'sudo bash /tmp/gp-update-test/files/opencode-permissions-kit-lib/management/update.sh --yes >/tmp/gp-update.log 2>&1' &&
     echo "  ${GREEN}OK${NC}  update with git-protection enabled completed"
@@ -1947,6 +1979,8 @@ check "12q: GITDIR_STORAGE survives the update's install.conf re-stamp" \
     E 'grep -qx "GITDIR_STORAGE=/var/www/gitdirs" /etc/opencode-permissions-kit/install.conf'
 check "12q: #779 — the enabled update re-applies the gitdir heal to existing storage entries" \
     E 'test "$(stat -c %U /var/www/gitdirs/perm-check.git/config)" = "dev" && test "$(stat -c %a /var/www/gitdirs/perm-check.git/config)" = "644" && test -k /var/www/gitdirs/perm-check.git && test "$(stat -c %U /var/www/gitdirs/perm-check.git/index)" = "opencode"'
+check "12q: #840 — the reheal re-arms the stripped birth net (strip -> update -> armed)" \
+    E 'sudo getfacl -d -p /var/www/gitdirs/perm-check.git 2>/dev/null | grep -q "^group:opencode:rwx" && ! sudo getfacl -d -p /var/www/gitdirs/perm-check.git/hooks 2>/dev/null | grep -q "^group:opencode:"'
 # The manual walk-back for one project; the blanket revert rides the
 # uninstall below (its --yes accepts the default-yes offer).
 E 'sudo opk git-protection revert /var/www/vhosts/perm-check >/tmp/gp-revert.log 2>&1' &&

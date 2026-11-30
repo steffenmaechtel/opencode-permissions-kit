@@ -184,8 +184,10 @@ root), and the #653 twin of the status integrity rows — `heal
 drift` warns for this project's gitdir (sticky bit, group
 access/setgid, developer-owned `config`/`hooks`, no group or other
 write — masked ACL entries alone are the #836 birth-net state, not
-drift) and a `gitdir ACLs` info row when the gitdir carries default
-ACLs (the umask-independent birth net — issue #836); re-apply via
+drift) and a `gitdir ACLs` row for the gitdir's default ACLs (the
+umask-independent birth net — issue #836, armed by the migration heal
+and re-applied by every update per #840: presence is the designed
+norm, absence warns); re-apply via
 `sudo opk update --refresh` (bare `sudo opk update` re-heals storage
 gitdirs only), a `repo keys`
 warn for suspicious repo-scope config
@@ -710,9 +712,10 @@ birth-net state, not drift — or a symlinked `config`/`hooks` entry;
 re-apply via `sudo opk update --refresh` (bare `sudo opk update`
 re-heals storage gitdirs on every update; the classic re-pin is
 stamp-gated), a
-`gitdir ACLs` info row when the gitdir carries default ACLs (the
-umask-independent birth net inherited from the baselined project
-root at adoption — issue #836), a `repo keys` warn for suspicious repo-scope config
+`gitdir ACLs` row for the gitdir's default ACLs (the
+umask-independent birth net — issue #836, armed by the migration heal
+and re-applied by every update per #840: presence is the designed
+norm, absence warns), a `repo keys` warn for suspicious repo-scope config
 keys (`core.fsmonitor`, `core.hooksPath`, `core.pager`, `core.editor`
 — the row names the keys; the agent-writable surface the issue
 names), a `planted` warn for non-`.sample` entries in

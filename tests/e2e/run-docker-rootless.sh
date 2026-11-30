@@ -317,6 +317,13 @@ check "RL2c: storage created + persisted" \
     E 'test "$(stat -c %U /var/www/gitdirs)" = "dev" && grep -qx "GITDIR_STORAGE=/var/www/gitdirs" /etc/opencode-permissions-kit/install.conf'
 check "RL2c: rl-gh migrated — pointer file + agent git green" \
     E 'test -f /var/www/vhosts/rl-gh/.git && grep -qF "gitdir: /var/www/gitdirs/rl-gh.git" /var/www/vhosts/rl-gh/.git && sudo -u opencode -H git -C /var/www/vhosts/rl-gh status --porcelain >/dev/null'
+# #840: the migration heal arms the default-ACL birth net (the real
+# two-uid adopt path — the unit suite runs unprivileged); hooks stays
+# deliberately un-armed behind the pins.
+check "RL2c: migrated gitdir carries the birth net (default ACLs, #840)" \
+    E 'sudo getfacl -d -p /var/www/gitdirs/rl-gh.git 2>/dev/null | grep -q "^group:opencode:rwx"'
+check "RL2c: migrated hooks dir stays un-armed (pin ordering, #840)" \
+    E '! sudo getfacl -d -p /var/www/gitdirs/rl-gh.git/hooks 2>/dev/null | grep -q "^group:opencode:"'
 check "RL2c: status rows are nail-state honest (branched)" \
     E 'if lsattr /var/www/vhosts/rl-gh/.git 2>/dev/null | awk "{print \$1}" | grep -q i; then opk git-protection status >/tmp/gp-status.log 2>&1; test $? -eq 0 && grep -qF "pointer + nailed" /tmp/gp-status.log; else opk git-protection status >/tmp/gp-status.log 2>&1; test $? -eq 1 && grep -qF "pointer, NOT nailed" /tmp/gp-status.log; fi'
 check "RL2c: opk status carries the Git protection section — ON, no classic row left (#764)" \
@@ -329,12 +336,17 @@ check "RL2c: no adopt hint on the adopted tree (self-silencing)" \
 # group-writable config, sticky bit gone); the same `on` pass must
 # walk it back through the current heal contract. rl-gp2 (classic,
 # created above) migrates in the same run — the sweep heals only the
-# pre-existing entry, before the migration loop.
-E 'sudo chown root /var/www/gitdirs/rl-gh.git/config && sudo chmod 666 /var/www/gitdirs/rl-gh.git/config && sudo chmod -t /var/www/gitdirs/rl-gh.git && sudo chown root /var/www/gitdirs/rl-gh.git/index'
+# pre-existing entry, before the migration loop. #840: the drift
+# includes a stripped birth net (setfacl -R -b) — the reheal must
+# re-arm it (the strip -> update -> armed closure, the run.sh 12q
+# twin).
+E 'sudo chown root /var/www/gitdirs/rl-gh.git/config && sudo chmod 666 /var/www/gitdirs/rl-gh.git/config && sudo chmod -t /var/www/gitdirs/rl-gh.git && sudo chown root /var/www/gitdirs/rl-gh.git/index && sudo setfacl -R -b /var/www/gitdirs/rl-gh.git'
 E 'sudo opk git-protection on >/tmp/gp-reheal.log 2>&1' &&
     echo "  ${GREEN}OK${NC}  opk git-protection on (reheal) completed"
 check "RL2c: #779 — on re-applies the gitdir heal to existing storage entries" \
     E 'test "$(stat -c %U /var/www/gitdirs/rl-gh.git/config)" = "dev" && test "$(stat -c %a /var/www/gitdirs/rl-gh.git/config)" = "644" && test -k /var/www/gitdirs/rl-gh.git && grep -qF "storage reheal:" /tmp/gp-reheal.log && test "$(stat -c %U /var/www/gitdirs/rl-gh.git/index)" = "opencode"'
+check "RL2c: #840 — the reheal re-arms the stripped birth net (strip -> update -> armed)" \
+    E 'sudo getfacl -d -p /var/www/gitdirs/rl-gh.git 2>/dev/null | grep -q "^group:opencode:rwx" && ! sudo getfacl -d -p /var/www/gitdirs/rl-gh.git/hooks 2>/dev/null | grep -q "^group:opencode:"'
 
 # --- RL2c/#777: the git-heal sweeps see POINTER-FILE checkouts ---
 # The run.sh 12q twin: rl-gh is adopted right now and the heal hooks

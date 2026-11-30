@@ -4,10 +4,15 @@
 > [issue #836](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/836)
 > (root-cause analysis + three revision rounds, 2026-11-29; the detection
 > adaptation shipped in its PR — status-core.sh / doctor-core.sh, the
-> `gitdir ACLs` info row and the effective-write legs). This record is
+> `gitdir ACLs` info row and the effective-write legs), CODIFIED by
+> [issue #840](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/840)
+> (2026-11-30: the gitdir heal arms the template at adoption and
+> re-arms on every update; heal-index-head repairs refs/heads dirs at
+> dev git-op time; the status/doctor row flips — presence is the
+> designed norm, absence warns). This record is
 > the in-repo home of the measured mechanisms so a session greping
 > "Default ACLs", "birth net", "umask override" or "ACL mask" finds the
-> WHY without reconstructing the issue timeline. The issue carries the
+> WHY without reconstructing the issue timeline. The issues carry the
 > full lab narrative (getfacl dumps, heal.log excerpts, commit hashes).
 
 ## 1. The problem this answers
@@ -84,15 +89,19 @@ and `opk update --refresh` re-applies it. POSIX birth inheritance arms
 every future `.git` under those roots at creation (measured: a fresh
 `mkdir` + `git init` under a baselined root carries the full template
 before any opk command runs). The git-protection migration's `mv`
-carries the defaults into `/var/www/gitdirs/<name>.git`, and NOTHING in
-the storage path ever re-sets or strips them (git-protection-core.sh has
-no `setfacl -d`; the reheal strips only config/hooks; `/var/www/gitdirs`
-is not a baseline root — it carries no defaults itself). The state is
-FROZEN at adoption. Exceptions: manual strips and projects adopted from
-outside baselined roots. The first #836 comment's "carry-along side
-effect" framing is mechanically right but must not be read as
-host-specific: the chain is the deterministic steady state of every
-standard install.
+carries the defaults into `/var/www/gitdirs/<name>.git` — and SINCE
+#840 the storage layer maintains them itself: `_gp_heal_gitdir` runs
+the same arming pass over every migrated/rehealed gitdir (before the
+config/hooks pins, so `hooks/` stays deliberately un-armed), making
+every adopted gitdir armed by construction, independent of the source
+project's baseline state. `/var/www/gitdirs` itself still carries no
+defaults (it is not a baseline root) — a storage entry born there by
+hand would get them at its first heal. Exceptions: manual strips and
+projects adopted from outside baselined roots — and both now heal at
+the next `sudo opk update`. The pre-#840 state — the net as a frozen
+fs-baseline side effect — was the deterministic steady state of every
+standard install, which is why every standard host's storage gitdirs
+carried it.
 
 ## 4. What the default ACLs do — and what they do NOT
 
@@ -140,21 +149,27 @@ entry loop):
 - the extended-ACL probe renders only as CONTEXT appended to a row
   that already warns ("group-writable, extended ACLs present" for a
   mask at `rw-`) — presence alone no longer fires;
-- a gitdir-level INFO row `gitdir ACLs … default ACLs present (the
-  birth net is active)` keeps the state observable — stable (the
+- a gitdir-level INFO row `gitdir ACLs … default ACLs present` keeps
+  the state observable — stable (the
   gitdir root's defaults never change between passes) where the entry
-  probe flapped;
-- the heal is unchanged: it still strips config/hooks
-  (`setfacl -b`) on every update — only the report surface changed;
+  probe flapped; since #840 the row FLIPS: presence renders as the
+  designed norm, ABSENCE warns (the net is armed by the heal contract
+  now, so a missing net is a stripped or never-rehealed gitdir);
+- the heal still strips config/hooks
+  (`setfacl -b`) on every update — only the report surface changed
+  with #836; #840 then added the arming walk BEFORE the pins (hooks
+  deliberately un-armed) and the heal-index-head ref-dir leg;
 - the re-apply hint dropped the misleading `--refresh` (storage
   gitdirs re-heal on EVERY `sudo opk update`).
 
-**Why observability matters:** the net hangs on an fs-baseline side
-path, not on the storage layer's contract. A future baseline change
-would silently disarm NEW adoptions while OLD gitdirs keep the net —
-documents.git (stripped for hours, then restored from its ACL backup)
-demonstrated the two states on one host, invisible to `opk status`
-before the info row.
+**Why observability matters:** pre-#840 the net hung on an fs-baseline
+side path, not on the storage layer's contract — a future baseline
+change would silently disarm NEW adoptions while OLD gitdirs kept the
+net. documents.git (stripped for hours, then restored from its ACL
+backup) demonstrated the two states on one host, invisible to `opk
+status` before the info row. Since #840 the contract carries the net
+itself; the row's absence branch is the anomaly signal for a stripped
+gitdir.
 
 **Deliberately unchanged:** the worktree registration arms keep
 presence semantics — registration pointer files are born once at
@@ -163,22 +178,27 @@ re-importing masked entries, and a fresh unhealed registration is
 exactly the row's job (the scoping note lives at the arm in both
 libs).
 
-## 6. Open items
+## 6. Open items (closed by #840, 2026-11-30)
 
-- **The ref-dir/umask gap** (dev-laid `2755` ref dirs → agent lockout
-  until the next update): [issue
-  #840](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/840)
-  — codify the birth net (arm at adopt, keep armed at reheal, repair in
-  heal-index-head). Its mode-normalization alternative (chmod legs, no
-  ACLs) is recorded there as the considered sibling.
-- **Codify or retire:** decided in principle by
-  [#840](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/840)
-  (codify, pending implementation). Until it lands, the defaults stay
-  a baseline side effect, made visible by the info row; afterwards the
-  row's "active" is the designed norm and its absence a real anomaly.
-- **Umask wiring:** a future opt-in `umask 002` via the shell-warn.sh
-  append pattern (`.bashrc` second wiring) is the in-repo precedent
-  for closing the VS Code terminal gap user-side.
+- **The ref-dir/umask gap** — CLOSED: the birth net is codified.
+  `_gp_heal_gitdir` arms the template at adoption and re-arms
+  idempotently on every `sudo opk update` (the #779 reheal sweep),
+  and heal-index-head's ref-dir leg repairs `refs/heads/**` dirs
+  (chmod g+rwxs + re-arm) at dev git-op time — the two-states-on-one-
+  host reference state ends by design (the next update re-arms
+  documents.git). The mode-normalization alternative (chmod legs, no
+  ACLs) was the considered sibling and lost: it fixes EXISTING dirs
+  at heal time but not future births by non-git writers; the shipped
+  shape does both (the combined form — chmod the just-born dir AND
+  arm defaults).
+- **Codify or retire** — CLOSED, codified (see above): the defaults
+  are the heal contract's own state now, not a baseline side effect;
+  the status/doctor row's presence branch is the designed norm and
+  the absence branch a real anomaly.
+- **Umask wiring:** still open (user-side): a future opt-in `umask
+  002` via the shell-warn.sh append pattern (`.bashrc` second wiring)
+  is the in-repo precedent for closing the VS Code terminal gap
+  user-side.
 
 Findability keys: Default ACLs, birth net, umask override, umask map,
 ACL mask, effective write, masked entries, setfacl -b defaults,

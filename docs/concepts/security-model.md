@@ -331,11 +331,12 @@ Operational notes:
   on ACL-carrying entries the mode's group bits are the ACL mask, so
   every effective grant is visible — masked entries alone are the #836
   birth-net state, not drift), or
-  a symlinked `config`/`hooks` entry — plus a `gitdir ACLs` info row
-  when the gitdir carries default ACLs (the umask-independent birth
-  net inherited from the baselined project root at adoption, issue
-  #836: entries born inside the gitdir stay group-accessible
-  regardless of the creating shell's umask; mechanisms and
+  a symlinked `config`/`hooks` entry — plus a `gitdir ACLs` row for
+  the gitdir's default ACLs (the umask-independent birth net — issue
+  #836; the migration heal arms it and every update re-applies it,
+  #840, so presence is the designed norm and its absence warns: the
+  net is off and entries born inside key on the raw terminal umask;
+  mechanisms and
   measurement history:
   [internal/records/default-acls-birth-net.md](../../internal/records/default-acls-birth-net.md))
   — non-`.sample` entries in

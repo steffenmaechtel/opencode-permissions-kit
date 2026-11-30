@@ -520,8 +520,9 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable — the #836 masked-ACL arm did not run"
 fi
-# #836 birth-net arm (tool-gated): default ACLs on the gitdir root
-# render the INFO row — stable, the gitdir root's defaults never
+# #836 birth-net arm (tool-gated; flipped by #840): default ACLs on
+# the gitdir root render the PRESENCE row — the designed norm since
+# the heal arms them — stable, the gitdir root's defaults never
 # change between passes — while the warn band stays quiet for the
 # same fixture (the healed control's absence grep rebased: the info
 # row's key is not 'heal drift').
@@ -529,15 +530,35 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     _ghd_reset
     setfacl -d -m "g:$(id -gn):rwx" "$WORK/ghs/drift/clone/.git"
     _out=$(_ghs_run || true)
-    if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone/.git — default ACLs present (the birth net is active)" &&
+    if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone/.git — default ACLs present (the birth net is active, the designed norm)" &&
         ! printf '%s' "$_out" | grep -qE '\.git/(config|hooks) — '; then
-        pass "git-heal section: gitdir default ACLs render the birth-net info row, not drift (#836)"
+        pass "git-heal section: gitdir default ACLs render the birth-net norm row, not drift (#836/#840)"
     else
-        fail "git-heal section: birth-net arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -1)) (#836)"
+        fail "git-heal section: birth-net arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -1)) (#836/#840)"
     fi
     setfacl -b "$WORK/ghs/drift/clone/.git"
 else
     echo "skip: acl tools unavailable — the #836 birth-net arm did not run"
+fi
+# #840 absence arm (tool-gated): a gitdir whose defaults were stripped
+# (or never armed) renders the MISSING row — a real anomaly signal
+# now that the heal contract arms the net; warn-class, it names the
+# re-arm path. The fixture: the same clone with any defaults stripped
+# (setfacl -b strips defaults too, measured #836 — a fresh scratch
+# clone carries none, the strip keeps the state explicit).
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _ghd_reset
+    setfacl -b "$WORK/ghs/drift/clone/.git"
+    _out=$(_ghs_run || true)
+    if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone/.git — default ACLs MISSING (the birth net is off)" &&
+        printf '%s' "$_out" | grep -qF 'raw terminal umask' &&
+        ! printf '%s' "$_out" | grep -qF 'default ACLs present'; then
+        pass "git-heal section: a stripped net renders the MISSING row, the anomaly signal (#840)"
+    else
+        fail "git-heal section: birth-net absence arm (out=$(printf '%s' "$_out" | grep -F 'default ACLs' | head -2)) (#840)"
+    fi
+else
+    echo "skip: acl tools unavailable — the #840 birth-net absence arm did not run"
 fi
 # #839 a F5 strip arm (tool-gated): the birth-net row renders the
 # tr-stripped gitdir path — a control byte in an agent-influenced

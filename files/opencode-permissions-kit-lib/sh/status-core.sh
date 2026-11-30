@@ -688,32 +688,38 @@ status_section_git_heal() {
         # gitdir path itself succeeds), so the tamper stays named.
         [ -x "$_st_gh_gd" ] ||
             ui_kv "git-heal" "entry rows under $_st_gh_gd may be incomplete (not traversable)"
-        # Birth-net row (#836, info-level): the gitdir's DEFAULT ACLs.
-        # The fs-baseline "default ACLs" pass arms every dir under a
-        # registered root (.git included) and the migration's mv
-        # carries them into storage — nothing there ever re-sets or
-        # strips them. A default ACL is a per-directory umask override
-        # (POSIX): every entry born inside stays group-accessible
-        # regardless of the creating shell's umask — the net that
-        # carried the VS Code umask-022 contexts (#836 trigger
-        # classes). NOT drift (the heal's contract never armed or
-        # disarmed them) — an info row keeps the state observable: a
-        # stripped gitdir births by the raw terminal umask (the ref-dir
-        # lockout class, its own issue), and this row is STABLE where
-        # the config-entry probe flapped (the gitdir root's defaults
-        # never change between heal passes).
-        if [ "$_st_gh_acl" = 1 ] &&
-            getfacl --omit-header -p "$_st_gh_gd" 2>/dev/null | grep -q '^default:'; then
-            # The row renders the tr-stripped path (the _st_gh_wkey
-            # discipline at the worktree arm: registration names are
-            # agent-influenced, a raw one could forge or clear rows,
-            # #839 a F5).
-            _st_gh_gkey=$(printf '%s\n' "$_st_gh_gd" | tr -d '\000-\037\177')
-            ui_kv "gitdir ACLs" "$_st_gh_gkey — default ACLs present (the birth net is active)"
-            ui_detail "(entries born inside the gitdir inherit group access regardless"
-            ui_detail "of the creating shell's umask; inherited from the baselined"
-            ui_detail "project root at adoption; masked entries on"
-            ui_detail "config/hooks are not drift)"
+        # Birth-net row (#836 info-level, flipped by #840): the
+        # gitdir's DEFAULT ACLs. The net is now ARMED BY CONTRACT —
+        # the migration heal arms the template at adoption and every
+        # update re-applies it (git-protection-core's heal; the
+        # fs-baseline pass for classic trees) — so "present" is the
+        # designed NORM and ABSENCE is a real anomaly: a stripped net
+        # (or a gitdir that has not seen the arming yet) births
+        # entries by the raw terminal umask, the ref-dir lockout
+        # class heal-index-head's ref-dir leg repairs at dev git-op
+        # time. A default ACL is a per-directory umask override
+        # (POSIX); the row is STABLE where the config-entry probe
+        # flapped (the gitdir root's defaults never change between
+        # passes), and masked entries on config/hooks are not drift
+        # (the write legs key on effective write, #836). The row
+        # renders the tr-stripped path in BOTH branches (the
+        # _st_gh_wkey discipline at the worktree arm: registration
+        # names are agent-influenced, a raw one could forge or clear
+        # rows, #839 a F5).
+        _st_gh_gkey=$(printf '%s\n' "$_st_gh_gd" | tr -d '\000-\037\177')
+        if [ "$_st_gh_acl" = 1 ]; then
+            if getfacl --omit-header -p "$_st_gh_gd" 2>/dev/null | grep -q '^default:'; then
+                ui_kv "gitdir ACLs" "$_st_gh_gkey — default ACLs present (the birth net is active, the designed norm)"
+                ui_detail "(entries born inside the gitdir inherit group access regardless"
+                ui_detail "of the creating shell's umask; masked entries on config/hooks"
+                ui_detail "are not drift)"
+            else
+                ui_kv_warn "gitdir ACLs" "$_st_gh_gkey — default ACLs MISSING (the birth net is off)"
+                ui_detail "(a stripped net, or none armed since the arming landed — entries"
+                ui_detail "born inside birth by the raw terminal umask, the ref-dir lockout"
+                ui_detail "class; re-arm: 'sudo opk update --refresh' / 'sudo opk update'"
+                ui_detail "— heal-index-head's ref-dir leg repairs refs/heads meanwhile)"
+            fi
         fi
         for _st_gh_ent in config hooks; do
             _st_gh_p="$_st_gh_gd/$_st_gh_ent"

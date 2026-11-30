@@ -1805,9 +1805,13 @@ detproj() { # git repo: ignored build/ with outputs, tracked src/
     # the fixture's .git carries the healed shape (sticky bit, 644
     # config, 755 hooks) — a kit-managed project's repo is healed, and
     # the detect legs below keep their no-findings rc-0 semantics.
+    # #840: the healed shape now includes the armed birth net (the
+    # gitdir-ACLs absence row is a counted warn too); best-effort — a
+    # host without acl tools renders no row either (the getfacl gate).
     chmod +t "$PROJ/.git"
     chmod 644 "$PROJ/.git/config"
     chmod 755 "$PROJ/.git/hooks"
+    setfacl -d -m "g:$(id -gn):rwx" "$PROJ/.git" 2>/dev/null || true
     printf 'build/\n' >"$PROJ/.gitignore"
     mkdir -p "$PROJ/build/out" "$PROJ/src"
     echo out >"$PROJ/build/out/app.min.css"
@@ -1975,10 +1979,12 @@ rm -rf "$PROJ"
 mkdir -p "$PROJ/src"
 echo s >"$PROJ/src/a.php"
 git init -q "$PROJ"
-# #653 W1: healed .git shape — see detproj's comment.
+# #653 W1: healed .git shape — see detproj's comment (the #840 birth
+# net included, same best-effort note).
 chmod +t "$PROJ/.git"
 chmod 644 "$PROJ/.git/config"
 chmod 755 "$PROJ/.git/hooks"
+setfacl -d -m "g:$(id -gn):rwx" "$PROJ/.git" 2>/dev/null || true
 rd2() { # detect run with the daemon=me fixture
     _rd_rc=0
     _rd_out="$(OPK_INSTALL_CONF="$CONF_ME" OPK_DOCTOR_PROC_ROOT="$PROCFIX" OPK_DOCTOR_OPK="" \

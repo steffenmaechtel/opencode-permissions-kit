@@ -15,6 +15,9 @@
 #     bare-/ refusals (gate, migrate, revert, storage root) and the
 #     #802 /. dot-form storage refusals), the #779 storage
 #     reheal sweep (drift heal, the symlink/foreign/junk skip gates,
+#     the #840 birth-net arms: adopt arms the default-ACL template,
+#     hooks stays un-armed by pin ordering, strip -> update ->
+#     re-armed),
 #     the failure count, the on-pass wiring and its failure
 #     propagation (the #820 G9 aggregate remediation naming the
 #     folder fix), #820 G9: a form-refused path fails the pass while
@@ -581,6 +584,34 @@ if [ "$_mode_cfg" = 644 ] && [ "$_idx_ok" = 1 ] &&
     pass "migrate: relocated heal — mode classes 644/664/755 + sticky+setgid"
 else
     fail "migrate: heal contract (cfg=$_mode_cfg idx=$_mode_idx msg=$_mode_msg hooks=$_mode_hooks)"
+fi
+
+# --- 6a. the #840 birth-net arming at adopt ---------------------------------------
+# The migration heal arms the default-ACL template on every dir of the
+# migrated gitdir BY CONSTRUCTION (the scratch roots carry no baseline:
+# the net can only come from the heal), while the pins keep hooks/
+# deliberately un-armed (arm BEFORE the pins, setfacl -b strips
+# defaults too — measured, #836). Tool-gated: the unit host and CI
+# carry the acl tools; the getfacl -d probe prints the default entries
+# (nothing on an unarmed dir).
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _bn_ok=0
+    if getfacl -d --omit-header -p "$WORK/storage/proj1.git" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        getfacl -d --omit-header -p "$WORK/storage/proj1.git/refs" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        getfacl -d --omit-header -p "$WORK/storage/proj1.git/objects" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        [ -z "$(getfacl -d --omit-header -p "$WORK/storage/proj1.git/hooks" 2>/dev/null)" ]; then
+        _bn_ok=1
+    fi
+    if [ "$_bn_ok" = 1 ]; then
+        pass "migrate: the heal arms the birth net (root/refs/objects), hooks stays un-armed (#840)"
+    else
+        fail "migrate: birth-net leg (root=$(getfacl -d --omit-header -p "$WORK/storage/proj1.git" 2>/dev/null | tr '\n' ' ') hooks=$(getfacl -d --omit-header -p "$WORK/storage/proj1.git/hooks" 2>/dev/null | tr '\n' ' ')) (#840)"
+    fi
+else
+    echo "skip: acl tools unavailable — the #840 adopt-arming arm did not run"
 fi
 
 # skip arms: no .git, not a gitdir shape, symlinked .git.
@@ -1154,6 +1185,34 @@ if [ "$_rc" = 0 ] && [ "$(stat -c %a "$WORK/rhs/rhproj.git/config")" = 644 ] &&
     pass "reheal: the sweep is idempotent (#779)"
 else
     fail "reheal: idempotence arm (rc=$_rc out=$_out)"
+fi
+
+# --- 6b-bn. the #840 re-arm at reheal (strip -> update -> armed) -------------------
+# A stripped gitdir (the documents.git incident shape: setfacl -R -b)
+# walks back through the heal and is re-armed; hooks stays un-armed
+# after the SECOND heal too — the arming walk runs before the pins,
+# so the pins' setfacl -b keeps stripping what the walk just armed
+# there. That double shape is the ordering pin: arm-after-pins would
+# leave hooks armed.
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    setfacl -R -b "$WORK/rhs/rhproj.git"
+    _rc=0
+    _out=$(_core_run '_gp_reheal_storage "$WORK/rhs"') || _rc=$?
+    _bn2=0
+    if getfacl -d --omit-header -p "$WORK/rhs/rhproj.git" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        getfacl -d --omit-header -p "$WORK/rhs/rhproj.git/refs" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        [ -z "$(getfacl -d --omit-header -p "$WORK/rhs/rhproj.git/hooks" 2>/dev/null)" ]; then
+        _bn2=1
+    fi
+    if [ "$_rc" = 0 ] && [ "$_bn2" = 1 ]; then
+        pass "reheal: a stripped gitdir is re-armed, hooks stays un-armed (strip -> update -> armed) (#840)"
+    else
+        fail "reheal: birth-net reapply leg (rc=$_rc root=$(getfacl -d --omit-header -p "$WORK/rhs/rhproj.git" 2>/dev/null | tr '\n' ' ') hooks=$(getfacl -d --omit-header -p "$WORK/rhs/rhproj.git/hooks" 2>/dev/null | tr '\n' ' ')) (#840)"
+    fi
+else
+    echo "skip: acl tools unavailable — the #840 re-arm arm did not run"
 fi
 
 # L5: a symlinked storage child is never healed THROUGH — the target
@@ -2645,6 +2704,7 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=no-such-group-xyz\n' \
 _rc=0
 _out=$(_core_run 'GP_INSTALL_CONF="$WORK/ic-c1" _gp_migrate_one "$WORK/roots/r1/badgrp" yes') || _rc=$?
 if [ "$_rc" = 1 ] && printf '%s' "$_out" | grep -qF 'chown -R failed' &&
+    printf '%s' "$_out" | grep -qF 'birth-net walk incomplete' &&
     printf '%s' "$_out" | grep -qF 'rolling back' &&
     [ -d "$WORK/roots/r1/badgrp/.git" ] &&
     git -C "$WORK/roots/r1/badgrp" status --porcelain >/dev/null 2>&1; then
