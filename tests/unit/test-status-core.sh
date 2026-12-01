@@ -671,7 +671,10 @@ rm -rf "${_ghstab:?}"
 # name STRIPPED — a junk DEFAULT_USER reaches the value column only
 # through the show sibling (the ownership compares keep the raw
 # value; with the junk name every owner leg fires, so the healed
-# drift fixture suffices). Ambient state OFF, no hooksPath set yet.
+# drift fixture suffices). The junk name forces the UNKNOWN state
+# (getent miss — the hooksPath read never happens); the drift and
+# lockout loops are state-independent, the asserts key on the
+# why-texts (#870 b T-1).
 _ghs_run_dujunk() {
     (
         PATH="$STUB:$PATH"

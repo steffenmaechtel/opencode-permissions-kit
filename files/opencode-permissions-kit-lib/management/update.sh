@@ -657,12 +657,12 @@ else
     VERSION=$(sed -n 's/^VERSION=//p' /etc/opencode-permissions-kit/install.conf \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
     [ -n "$VERSION" ] || VERSION="0.0.0"
-    # The stamp prints SANITIZED (the bin/opk F23 sibling, #870 a A5):
-    # the floor gate does NOT catch every junk stamp — dash arithmetic
-    # tolerates CR (probed, review a), so a CRLF-edited conf stamp
-    # passes the floor and would reach the banner/Kit rows raw. Every
-    # byte outside the charset becomes '?', the same at-source
-    # placement the other entry scripts carry.
+    # The stamp prints SANITIZED (the bin/opk F23 sibling, #870 b M1):
+    # the floor gate validates only the SUFFIX-STRIPPED stamp
+    # (${2%%-*}) — junk after the first hyphen (a CR-edited
+    # "0.0.42-rc1" stamp) passes the floor and would reach the
+    # banner/Kit rows raw. Every byte outside the charset becomes '?',
+    # the same at-source placement the other entry scripts carry.
     VERSION="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9_.-' '?')"
 fi
 LIBDIR="/usr/local/lib/opencode-permissions-kit"

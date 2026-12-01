@@ -788,8 +788,8 @@ fi
 rm -rf "${_dgtab:?}"
 # A4 (#870 a): the foreign hooksPath value prints STRIPPED — the
 # status twin pins the behavior; git round-trips control bytes
-# verbatim (probed, review a). The ambient state after this arm is
-# foreign, which the A1 arm below asserts around.
+# verbatim (probed, review a). The arm restores the ON value at its
+# end (the #836/#840 arms below are state-independent either way).
 git config -f "$WORK/dgh/devhome/.gitconfig" core.hooksPath \
     "$(printf '/tmp/d\ty/hooks')"
 _out=$(_dgh_run || true)
