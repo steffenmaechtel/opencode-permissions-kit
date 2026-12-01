@@ -178,7 +178,7 @@ help:
 	@echo "  make fmt-scope     Print the gate's file scope (single source, used by the format-gate suite)"
 	@echo "  make sums          Regenerate SHA256SUMS (issue #478; commit it when files/ changed)"
 	@echo "  make release-sums  Rewrite the entry-checksum blocks in README/getting-started (release PR ONLY, issue #492; NOT the SHA256SUMS manifest)"
-	@echo "  make install-shfmt Download the pinned shfmt to ~/.local/bin (no root)"
+	@echo "  make install-shfmt Install the pinned shfmt to ~/.local/bin (no root; download only on a digest mismatch)"
 	@echo "  make test-opencode-as-opencode  Run wrapper (opencode-as-opencode) validation tests"
 	@echo "  make test-as-opencode-core      Run wrapper core lib (as-opencode-core.sh) tests"
 	@echo "  make test-fs-baseline  Run group-baseline progress tests (issue #14)"
@@ -450,7 +450,7 @@ release-sums:
 #
 # Verify-and-noop (#867): an existing binary whose sha256 matches the
 # platform pin skips the download entirely -- CI caches the installed
-# binary (test-unit.yml, cache key includes the pin), and a warm cache
+# binary (test-unit.yml, cache key includes the version pin), and a warm cache
 # hit must not re-download. The noop compares DIGESTS, never --version:
 # it never executes the candidate (the F28 discipline), so a corrupted
 # cache restore falls through to a fresh digest-verified download
