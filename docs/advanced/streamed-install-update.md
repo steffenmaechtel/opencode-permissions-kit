@@ -63,9 +63,6 @@ curl -fsSL "$raw/refs/heads/<branch>/files/opencode-permissions-kit-lib/manageme
   | sudo env KIT_BRANCH=<branch> bash
 ```
 
-Updates are supported from kit 0.0.14 onwards; on older installs the
-streamed update aborts — re-run the installer instead.
-
 ## Verify manually (integrity)
 
 Every file a streamed script **fetches** is verified against the ref's

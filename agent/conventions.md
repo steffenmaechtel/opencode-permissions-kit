@@ -957,8 +957,8 @@ All shipped content (scripts, docs, prompts, messages) is English — see
 Kit vintages before 0.0.29 are retired alpha-era installs and no
 longer a subject of this project's development: no documentation for
 them, no migration or update paths from them, no compatibility arms
-or review work for them. Docs state the enforced update floor
-(0.0.14) without version-band narratives; a change that adds
+or review work for them. Docs state the supported update floor
+(0.0.29) without version-band narratives; a change that adds
 pre-0.0.29 prose, migration guidance or compatibility reasoning is
 reverted as out of scope. Rationale: the worldwide installed base is
 three hosts, all at 0.0.58 or later (maintainer count, 2026-12-01),
