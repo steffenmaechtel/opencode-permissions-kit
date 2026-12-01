@@ -666,6 +666,11 @@ doctor_git_heal() {
     # the owner-leg compare and fire a drift row for every owner (and
     # the state leg's getent lookup misses the name too).
     _dgh_dev=$(sed -n 's/^DEFAULT_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")
+    # The conf-derived name prints stripped inside the drift why-texts
+    # below (#870 a A1 — the status-core twin's comment carries the
+    # class); the ownership compares and the getent operand keep the
+    # raw value.
+    _dgh_devshow="$(printf '%s' "$_dgh_dev" | tr -d '\000-\037\177')"
     # Kit pieces: heal script + four hooks under the library.
     _dgh_ok=1
     [ -f "$_dgh_lib/git-heal/heal-index-head" ] || _dgh_ok=0
@@ -721,7 +726,9 @@ doctor_git_heal() {
             ui_detail "git workflow (git add / git switch) green across developer checkouts/pulls"
             ;;
         foreign)
-            ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_dgh_cur)"
+            # The status-core twin's comment carries the class (#870 a A4).
+            _dgh_curshow="$(printf '%s\n' "$_dgh_cur" | tr -d '\000-\037\177')"
+            ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_dgh_curshow)"
             ui_detail "the heal hooks are not in effect; 'sudo opk git-heal on' refuses foreign values —"
             ui_detail "remove the value yourself, then re-run it (git heal on guard)"
             ;;
@@ -778,7 +785,10 @@ doctor_git_heal() {
         [ -n "$_dgh_gown" ] && { _dgh_pown=$(stat -c %U "$DOCTOR_ROOT" 2>/dev/null) || _dgh_pown=""; }
         if [ -n "$_dgh_gown" ] && [ -n "$_dgh_pown" ] &&
             [ "$_dgh_gown" != "$_dgh_pown" ]; then
-            ui_kv_warn ".git owner" "$_dgh_gd is $_dgh_gown-owned while the project dir"
+            # Render strip (#846 sweep, the status-core twin's idiom):
+            # the row prints the tr-stripped path, stat keeps the raw one.
+            _dgh_gkey=$(printf '%s\n' "$_dgh_gd" | tr -d '\000-\037\177')
+            ui_kv_warn ".git owner" "$_dgh_gkey is $_dgh_gown-owned while the project dir"
             ui_detail "is $_dgh_pown-owned — wholesale .git swap suspected (or an agent-"
             ui_detail "cloned repo); inspect before trusting git output"
         fi
@@ -836,12 +846,20 @@ doctor_git_heal() {
         # Sticky: %A's last position, 't' OR 'T' -- the shared-tree
         # model's gitdirs carry o=0 (mode 3770 renders "drwxrws--T").
         _dgh_perm=$(stat -c %A "$_dgh_gd" 2>/dev/null) || _dgh_perm=""
+        # Render strip (#846 sweep, the status-core twin's idiom): every
+        # row of the drift section, the repo-keys/planted/worktree arms
+        # and the lockout rows below print the tr-stripped gitdir path —
+        # a control byte in an agent-influenced path component (a
+        # resolved pointer names storage the agent works in) cannot
+        # forge or clear report rows. The raw path stays every
+        # stat/getfacl/find operand.
+        _dgh_gkey=$(printf '%s\n' "$_dgh_gd" | tr -d '\000-\037\177')
         case "$_dgh_perm" in
             "")
                 ;;
             ?????????[tT]) ;;
             *)
-                ui_kv_warn "heal drift" "$_dgh_gd — sticky bit missing on the gitdir"
+                ui_kv_warn "heal drift" "$_dgh_gkey — sticky bit missing on the gitdir"
                 ui_detail "(a fresh clone or a partial heal; the baseline heal re-applies"
                 ui_detail "it — 'sudo opk update --refresh' / 'opk config refresh')"
                 ;;
@@ -861,7 +879,7 @@ doctor_git_heal() {
                 ;;
             ??????[xs]???) ;;
             *)
-                ui_kv_warn "heal drift" "$_dgh_gd — group access/setgid missing on the gitdir"
+                ui_kv_warn "heal drift" "$_dgh_gkey — group access/setgid missing on the gitdir"
                 ui_detail "(the healed gitdir is group-shared 3770; a dropped group leg"
                 ui_detail "locks the agent out of .git — re-apply: 'sudo opk"
                 ui_detail "update --refresh' / 'opk config refresh')"
@@ -872,7 +890,7 @@ doctor_git_heal() {
         # stat-EACCES-silent; the gitdir-level rows above still fired,
         # so the tamper stays named. The status-core twin's idiom.
         [ -x "$_dgh_gd" ] ||
-            ui_kv "git-heal" "entry rows under $_dgh_gd may be incomplete (not traversable)"
+            ui_kv "git-heal" "entry rows under $_dgh_gkey may be incomplete (not traversable)"
         # Birth-net row (#836 info-level, flipped by #840; the
         # status-core twin's comment in full): the gitdir's DEFAULT
         # ACLs — armed BY CONTRACT now (the migration heal at
@@ -884,7 +902,6 @@ doctor_git_heal() {
         # per-directory umask override (POSIX) and the row is STABLE
         # where the config-entry probe flapped (the gitdir root's
         # defaults never change between heal passes).
-        _dgh_gkey=$(printf '%s\n' "$_dgh_gd" | tr -d '\000-\037\177')
         if [ "$_dgh_acl" = 1 ]; then
             if getfacl --omit-header -p "$_dgh_gd" 2>/dev/null | grep -q '^default:'; then
                 ui_kv "gitdir ACLs" "$_dgh_gkey — default ACLs present (the birth net is active, the designed norm)"
@@ -901,11 +918,14 @@ doctor_git_heal() {
         fi
         for _dgh_ent in config hooks; do
             _dgh_p="$_dgh_gd/$_dgh_ent"
+            # Render strip (#846 sweep): the gitdir component is
+            # agent-influenced, the entry literal is not.
+            _dgh_pkey=$(printf '%s\n' "$_dgh_p" | tr -d '\000-\037\177')
             # A symlinked entry is its own drift: the heal pins regular
             # entries only (its skip rule), and stat would report the
             # LINK TARGET's state through the link, not the link.
             if [ -L "$_dgh_p" ]; then
-                ui_kv_warn "heal drift" "$_dgh_p is a symlink (the heal pins regular"
+                ui_kv_warn "heal drift" "$_dgh_pkey is a symlink (the heal pins regular"
                 ui_detail "entries only) — inspect before trusting git output"
                 continue
             fi
@@ -916,7 +936,7 @@ doctor_git_heal() {
             # EVERY owner — the state row above already carries the
             # "unknown" signal for that conf state.
             if [ -n "$_dgh_dev" ] && [ "$_dgh_own" != "$_dgh_dev" ]; then
-                _dgh_why="$_dgh_own-owned (not $_dgh_dev)"
+                _dgh_why="$_dgh_own-owned (not $_dgh_devshow)"
             fi
             _dgh_mode=$(stat -c %A "$_dgh_p" 2>/dev/null) || continue
             # Write legs key on EFFECTIVE write (#836; the status-core
@@ -951,7 +971,7 @@ doctor_git_heal() {
                 fi
             fi
             [ -n "$_dgh_why" ] || continue
-            ui_kv_warn "heal drift" "$_dgh_p — $_dgh_why"
+            ui_kv_warn "heal drift" "$_dgh_pkey — $_dgh_why"
             ui_detail "(the heal pins $_dgh_ent developer-owned with no group/other"
             ui_detail "write; masked ACL entries alone are not drift — re-apply:"
             ui_detail "'sudo opk update --refresh'; bare 'sudo opk update' re-heals"
@@ -974,9 +994,9 @@ doctor_git_heal() {
                 awk 'tolower($1) ~ /^core\.(fsmonitor|hookspath|pager|editor)$/ {print tolower($1)}' |
                 paste -sd, -)
             if [ -n "$_dgh_keys" ]; then
-                ui_kv_warn "repo keys" "suspicious repo-config keys in $_dgh_gd/config:"
+                ui_kv_warn "repo keys" "suspicious repo-config keys in ${_dgh_gkey}/config:"
                 ui_detail "$_dgh_keys — the repo-scope config is the agent-writable"
-                ui_detail "surface; inspect with 'git config -f $_dgh_gd/config --list'"
+                ui_detail "surface; inspect with 'git config -f ${_dgh_gkey}/config --list'"
                 ui_detail "and remove manually (removal stays a human decision)"
             fi
         fi
@@ -992,7 +1012,7 @@ doctor_git_heal() {
             _dgh_ns=$(find "$_dgh_hk" -mindepth 1 -maxdepth 1 \
                 ! -name '*.sample' -printf '%y\n' 2>/dev/null | wc -l 2>/dev/null || printf '0')
             if [ "${_dgh_ns:-0}" -gt 0 ] 2>/dev/null; then
-                ui_kv_warn "planted" "$_dgh_ns non-sample entries in $_dgh_hk"
+                ui_kv_warn "planted" "$_dgh_ns non-sample entries in ${_dgh_gkey}/hooks"
                 ui_detail "(planted content survives the heal — it runs only if the"
                 ui_detail "entry is executable and that git call uses .git/hooks;"
                 ui_detail "inspect and remove manually)"
@@ -1003,11 +1023,17 @@ doctor_git_heal() {
             CHERRY_PICK_HEAD REVERT_HEAD; do
             _dgh_own=$(stat -c %U "$_dgh_gd/$_dgh_f" 2>/dev/null) || continue
             if [ "$_dgh_own" != "$DOCTOR_USER" ]; then
+                # Twin alignment (#847): the status twin labels these
+                # rows "lockout" and so does every other surface naming
+                # the concept (the opk usage text, the git-heal-core
+                # rows, the docs) — the old doctor-only label was a
+                # coinage of its own. The path prints tr-stripped
+                # (#846 sweep).
                 if [ "$_dgh_state" = on ]; then
-                    ui_kv "git-heal-file" "$_dgh_gd/$_dgh_f is $_dgh_own-owned (transient —"
+                    ui_kv "lockout" "$_dgh_gkey/$_dgh_f is $_dgh_own-owned (transient —"
                     ui_detail "the next developer git operation heals it)"
                 else
-                    ui_kv_warn "git-heal-file" "$_dgh_gd/$_dgh_f is $_dgh_own-owned — agent git"
+                    ui_kv_warn "lockout" "$_dgh_gkey/$_dgh_f is $_dgh_own-owned — agent git"
                     ui_detail "blocked in this main checkout; 'sudo opk git-heal on' heals and keeps it healed"
                 fi
             fi
@@ -1022,7 +1048,7 @@ doctor_git_heal() {
         # walk (newline-safe), control-byte-stripped row names.
         _dgh_wt="$_dgh_gd/worktrees"
         if [ -L "$_dgh_wt" ]; then
-            ui_kv_warn "worktree" "$_dgh_wt is a symlink (the heal walks regular"
+            ui_kv_warn "worktree" "${_dgh_gkey}/worktrees is a symlink (the heal walks regular"
             ui_detail "collections only) — inspect before trusting git output"
         elif [ -d "$_dgh_wt" ]; then
             _dgh_wstrict=1
@@ -1040,7 +1066,7 @@ doctor_git_heal() {
                     ?????????[tT]) ;;
                     "") ;;
                     *)
-                        ui_kv_warn "worktree" "$_dgh_wt — sticky bit missing on the collection"
+                        ui_kv_warn "worktree" "${_dgh_gkey}/worktrees — sticky bit missing on the collection"
                         ui_detail "(the heal pins it sticky so a developer-owned"
                         ui_detail "registration stays un-replaceable; re-apply: 'sudo"
                         ui_detail "opk update --refresh' / 'opk config refresh')"
@@ -1077,7 +1103,7 @@ doctor_git_heal() {
                     # Owner leg gated on a readable dev name (the
                     # entries-loop twin's #785 b A5 class).
                     if [ -n "$_dgh_dev" ] && [ "$_dgh_pown" != "$_dgh_dev" ]; then
-                        _dgh_pwhy="$_dgh_pown-owned (not $_dgh_dev)"
+                        _dgh_pwhy="$_dgh_pown-owned (not $_dgh_devshow)"
                     fi
                     if [ "$_dgh_wstrict" = 1 ]; then
                         # classic-only legs: group write, other write

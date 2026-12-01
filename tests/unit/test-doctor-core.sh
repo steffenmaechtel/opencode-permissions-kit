@@ -350,8 +350,8 @@ _dgh_run() {
 _dgh_stage
 _out=$(_dgh_run || true)
 if printf '%s' "$_out" | grep -q "git-heal.*OFF — 'sudo opk git-heal on'" &&
-    printf '%s' "$_out" | grep -q "git-heal-file.*$WORK/dgh/proj/.git/index is $(id -un)-owned — agent git" &&
-    printf '%s' "$_out" | grep -q "git-heal-file.*$WORK/dgh/proj/.git/ORIG_HEAD is $(id -un)-owned"; then
+    printf '%s' "$_out" | grep -q "lockout.*$WORK/dgh/proj/.git/index is $(id -un)-owned — agent git" &&
+    printf '%s' "$_out" | grep -q "lockout.*$WORK/dgh/proj/.git/ORIG_HEAD is $(id -un)-owned"; then
     pass "doctor git-heal: OFF state + lockout rows incl. a widened operand"
 else
     fail "doctor git-heal: OFF/lockout rows broken (out=$(printf '%s' "$_out" | head -4))"
@@ -476,8 +476,8 @@ git -C "$WORK/dgh/ptproj" -c user.email=t@e -c user.name=t commit -q --allow-emp
 mv "$WORK/dgh/ptproj/.git" "$WORK/dgh/ptstor/ptproj.git"
 printf 'gitdir: %s\n' "$WORK/dgh/ptstor/ptproj.git" >"$WORK/dgh/ptproj/.git"
 _out=$(_dgh_run "$WORK/dgh/ptproj" || true)
-if printf '%s' "$_out" | grep -q "git-heal-file.*$WORK/dgh/ptstor/ptproj.git/index is $(id -un)-owned (transient —" &&
-    printf '%s' "$_out" | grep -q "git-heal-file.*$WORK/dgh/ptstor/ptproj.git/HEAD is $(id -un)-owned (transient —"; then
+if printf '%s' "$_out" | grep -q "lockout.*$WORK/dgh/ptstor/ptproj.git/index is $(id -un)-owned (transient —" &&
+    printf '%s' "$_out" | grep -q "lockout.*$WORK/dgh/ptstor/ptproj.git/HEAD is $(id -un)-owned (transient —"; then
     pass "doctor git-heal: a pointer-file project classifies through the resolved gitdir (#777)"
 else
     fail "doctor git-heal: pointer classification (out=$(printf '%s' "$_out" | grep -E 'git-heal' | head -3)) (#777)"
@@ -500,12 +500,19 @@ mkdir -p "$WORK/dgh/ptgarbage"
 printf 'not a pointer\n' >"$WORK/dgh/ptgarbage/.git"
 _out=$(_dgh_run "$WORK/dgh/ptgarbage" || true)
 if printf '%s' "$_out" | grep -qF "skip (pointer): no gitdir: line: $WORK/dgh/ptgarbage/.git" &&
-    ! printf '%s' "$_out" | grep -qF 'git-heal-file' &&
+    ! printf '%s' "$_out" | grep -qF 'lockout' &&
     ! printf '%s' "$_out" | grep -qF 'not classified'; then
     pass "doctor git-heal: a refused pointer renders the resolver note, classifies nothing (S4, review a)"
 else
     fail "doctor git-heal: refusal arm (out=$(printf '%s' "$_out" | grep -E 'git-heal|skip' | head -2)) (review a S4)"
 fi
+# Twin alignment (#847): the lockout rows render under the "lockout"
+# label on BOTH surfaces — the old doctor-only "git-heal-file" coinage
+# is gone from the shipped source entirely (an absence pin counts
+# commented lines by design, so a commented-out label cannot sneak
+# back).
+check_absent "doctor git-heal: no 'git-heal-file' label remains (#847)" \
+    "$LIB" -qF 'git-heal-file'
 
 # Wholesale-swap detection row (#653 family, #703): the doctor twin
 # flags owner($DOCTOR_ROOT/.git) != owner($DOCTOR_ROOT). Same stat-stub
@@ -758,6 +765,75 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable -- the #839 a F5 birth-net strip arm did not run"
 fi
+# #846 + #847 arm: the drift rows and the lockout rows render the
+# tr-stripped gitdir path, and the lockout rows carry the status
+# twin's "lockout" label (#847 — the form depends on the ambient heal
+# state, the label + path do not). A TAB is legal in a filename; the
+# fixture twins the project under a tab-named copy — the strip renders
+# it as its tab-less sibling name, the raw path must not reach the rows.
+_dgtab="$WORK/dgh/proj-with$(printf '\t')tab"
+cp -a "$WORK/dgh/proj" "$_dgtab"
+# The ambient fixture is healed (sticky .git, _ddr_reset) — unheal the
+# twin so the drift row fires for it.
+chmod -t "$_dgtab/.git"
+_out=$(_dgh_run "$_dgtab" || true)
+if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj-withtab/.git — sticky bit missing on the gitdir" &&
+    printf '%s' "$_out" | grep -q "lockout.*proj-withtab/.git/index is $(id -un)-owned" &&
+    ! printf '%s' "$_out" | grep -qF "$_dgtab/.git — sticky" &&
+    ! printf '%s' "$_out" | grep -qF "$_dgtab/.git/index is"; then
+    pass "doctor git-heal: drift + lockout rows render the stripped path under the lockout label (#846, #847)"
+else
+    fail "doctor git-heal: #846/#847 strip arm (out=$(printf '%s' "$_out" | grep -E 'sticky|lockout' | head -3)) (#846)"
+fi
+rm -rf "${_dgtab:?}"
+# A4 (#870 a): the foreign hooksPath value prints STRIPPED — the
+# status twin pins the behavior; git round-trips control bytes
+# verbatim (probed, review a). The ON restore sits after the
+# intervening A1 arm below (#870 c R2), so this arm's own end leaves
+# the foreign ambient; the #836/#840 arms further down assert drift
+# rows and are state-independent.
+git config -f "$WORK/dgh/devhome/.gitconfig" core.hooksPath \
+    "$(printf '/tmp/d\ty/hooks')"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -q 'foreign value (/tmp/dy/hooks)' &&
+    ! printf '%s' "$_out" | grep -qF "$(printf '/tmp/d\ty/hooks')"; then
+    pass "doctor git-heal: the foreign value renders the control-byte-stripped form (#870 a A4)"
+else
+    fail "doctor git-heal: A4 foreign strip arm (out=$(printf '%s' "$_out" | grep -F 'foreign' | head -2)) (#870 a A4)"
+fi
+# A1 (#870 a): the drift why-texts print the conf-extracted developer
+# name STRIPPED — a junk DEFAULT_USER conf (the fixture conf carries
+# the real invoking user) reaches the value column only through the
+# show sibling; the mirror harness runs the junk conf.
+_dgh_run_dujunk() {
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/dgh/devhome/.gitconfig" \
+            GH_LIBDIR="$WORK/dgh/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        . "$_dgh_repo_lib/sh/git-heal-core.sh"
+        export GH_STORAGE="$WORK/dgh/ptstor" GH_CONF_RELAX=1
+        INSTALL_CONF="$WORK/dgh/install-junk.conf"
+        DOCTOR_ROOT="${1:-$WORK/dgh/proj}"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+    ) 2>&1
+}
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
+    "$(printf 'dev\tjunk')" "$WORK/dgh/ptstor" >"$WORK/dgh/install-junk.conf"
+_out=$(_dgh_run_dujunk || true)
+if printf '%s' "$_out" | grep -qF "(not devjunk)" &&
+    ! printf '%s' "$_out" | grep -qF "$(printf 'dev\tjunk')"; then
+    pass "doctor git-heal: drift why-texts print the control-byte-stripped conf name (#870 a A1)"
+else
+    fail "doctor git-heal: A1 why-text strip arm (out=$(printf '%s' "$_out" | grep -F 'not dev' | head -2)) (#870 a A1)"
+fi
+# Restore the ambient ON state the earlier arms trained (the #836/#840
+# arms below assert drift rows, state-independent, but the pointer
+# arms further down rely on the fixture gitconfig's recorded value).
+git config -f "$WORK/dgh/devhome/.gitconfig" core.hooksPath \
+    "$WORK/dgh/lib/git-heal/hooks"
 # #836 other-write leg: the effectively-writable key covers
 # other-write too (position 9 of stat %A) — a 646 config is drift
 # even with the group leg quiet.

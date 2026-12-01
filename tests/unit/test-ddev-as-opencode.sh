@@ -1377,7 +1377,7 @@ else
 fi
 check_live "reshare detect: status.sh prints the opk ensure-shared one-command fix (issue #159)" \
     "$STATUS_CORE" \
-    -qF 'opk ensure-shared \"$_st_d\"'
+    -qF 'opk ensure-shared \"$_st_dkey\"'
 check "reshare detect: status.sh fix line is the short form only (no raw helper call)" \
     sh -c "! grep -q -- '--opk-ensure-shared' \"\$1\" && ! grep -q -- '--opk-ensure-shared' \"\$2\"" _ "$STATUS" "$STATUS_CORE"
 if live_src "$STATUS_CORE" |

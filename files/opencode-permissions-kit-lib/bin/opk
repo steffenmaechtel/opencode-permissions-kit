@@ -103,7 +103,15 @@ VERSION="0.0.0"
 INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 if [ -f "$INSTALL_CONF" ]; then
     _v=$(sed -n 's/^VERSION=//p' "$INSTALL_CONF" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
-    [ -n "$_v" ] && VERSION="$_v"
+    if [ -n "$_v" ]; then
+        # The stamp prints SANITIZED (hand-edited conf bytes — the
+        # #842 class; the update.sh precedent, #838 a A2): every byte
+        # outside A-Za-z0-9_.- becomes '?' before the usage banner and
+        # --version render them (#846 sweep, F23 pickup) — a clean
+        # stamp shows as written, a shape-clean one with a stray byte
+        # shows the '?' in its place.
+        VERSION="$(printf '%s' "$_v" | tr -c 'A-Za-z0-9_.-' '?')"
+    fi
 fi
 
 usage() {

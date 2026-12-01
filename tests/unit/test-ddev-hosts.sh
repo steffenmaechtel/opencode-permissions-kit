@@ -272,7 +272,7 @@ fi
 check_live "status.sh reports missing Windows hostnames" "$STATUS_CORE" -q 'hosts (win)'
 check_live "status.sh scan prunes vendor dirs (issue #21)" "$STATUS_CORE" -qF -e '-name vendor'
 check_live "status.sh scan prunes node_modules dirs (issue #21)" "$STATUS_CORE" -qF -e '-name node_modules'
-check_live "status.sh prints one add command per hostname (issue #21)" "$STATUS_CORE" -qF 'ddev-hosts-add $_st_h'
+check_live "status.sh prints one add command per hostname (issue #21)" "$STATUS_CORE" -qF 'ddev-hosts-add $_st_hshow'
 check_live "hook hint prints one add command per hostname (issue #21)" "$FUNC" -qF 'ddev-hosts-add $_opk_h'
 check_live "kit CLI usage documents the hostname mode (issue #21)" "$KIT" -qF 'ddev-hosts-add [dir|hostname]'
 check_live "kit CLI check output shows per-hostname add commands" "$KIT" -qF 'ddev-hosts-add /'

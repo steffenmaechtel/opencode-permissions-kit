@@ -10,6 +10,11 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KIT="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/bin/opk"
 HOCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/handover-core.sh"
 OCCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/openchamber-core.sh"
+# F23 class (the #846 sweep): the management entry scripts render the
+# sourced install.conf stamp (banner + report rows) — their sanitize
+# lines are pinned beside the dispatcher's.
+STATUS_SH="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/status.sh"
+CONFIG_SH="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/config.sh"
 
 # Shared harness (issue #394 adoption, #415 ride-along): pass/fail,
 # assert_eq, extract_func + the counters live in lib/harness.sh now;
@@ -138,6 +143,23 @@ assert_eq "--version without install.conf falls back" "opk 0.0.0" "$out"
 printf "VERSION='9.9.9'\n" >"$WORK/install-sq.conf"
 out="$(OPK_INSTALL_CONF="$WORK/install-sq.conf" "$BIN/opk" --version 2>/dev/null)" || true
 assert_eq "--version strips single-quoted stamps too (#825 W1)" "opk 9.9.9" "$out"
+# F23 (#846 sweep pickup, the #842 class): a hand-edited stamp's
+# control bytes render '?' — the banner and --version print SANITIZED
+# (the update.sh floor-row precedent). The extraction keeps the
+# raw-fsconf operands untouched; only the renders are armed.
+printf 'DEFAULT_USER=dev\nOPENCODE_USER=opencode\nOPENCODE_GROUP=opencode\nVERSION=0.0.42\tbroken\n' \
+    >"$WORK/install-ctl.conf"
+out="$(OPK_INSTALL_CONF="$WORK/install-ctl.conf" "$BIN/opk" --version 2>/dev/null)" || true
+assert_eq "--version sanitizes control bytes in the stamp (#846 F23)" "opk 0.0.42?broken" "$out"
+out="$(OPK_INSTALL_CONF="$WORK/install-ctl.conf" "$BIN/opk" 2>/dev/null | head -n 1)" || true
+assert_eq "the usage banner prints the sanitized stamp (#846 F23)" \
+    "opencode permissions kit  v0.0.42?broken" "$out"
+# The class siblings: the entry scripts sanitize the sourced stamp
+# before any render (banner + report rows), same at-source placement.
+check_live "status.sh sanitizes the sourced stamp before any render (#846 F23)" "$STATUS_SH" \
+    -qF "VERSION=\"\$(printf '%s' \"\$VERSION\" | tr -c"
+check_live "config.sh sanitizes the sourced stamp before any render (#846 F23)" "$CONFIG_SH" \
+    -qF "VERSION=\"\$(printf '%s' \"\${VERSION:-}\" | tr -c"
 
 # status dispatches without sudo (root test envs: euid matches current)
 out="$(run_kit status)" || true
@@ -198,6 +220,13 @@ check_live "openchamber-secure records the policy opt-in" "$OCCORE" \
 # 0.0.47a F1: replacing divergent policy content is announced, never silent
 check_live "openchamber-secure announces replacing divergent content (F1)" "$OCCORE" \
     -qF 'diverges from the kit pin — replacing it'
+# F22 (#846 sweep pickup): the unresolvable-home row prints the
+# conf-extracted developer name through the control-byte strip — the
+# render is root-gated upstream, so the strip construct is pinned at
+# source (the render line must use the stripped sibling, not the raw
+# conf value).
+check_live "openchamber: the unresolvable-home row prints the stripped conf name (#846 F22)" "$OCCORE" \
+    -qF "home of '\$_oc_du_show'"
 # 0.0.47a F3: the kit-symlink exemption helper exists and is used at the
 # detection, listing and removal sites
 # Comment-strip riders (#261, the #244 g W1 class): commented-out lines

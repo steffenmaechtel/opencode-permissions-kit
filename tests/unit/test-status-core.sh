@@ -151,6 +151,44 @@ else
     fail "core: missing-lib fallback rows broken (out=$(printf '%s' "$_out" | head -4))"
 fi
 
+# F21 (#846 sweep pickup, the #842 class): the Sharing row and the
+# ddev()-hook rows print the conf-rendered group/default-user names
+# through the control-byte strip — a hand-edited conf value cannot
+# forge or clear report rows, and the raw bytes must not appear.
+# OPENCODE_USER above is the entry's shape-gated value (clean by
+# construction); OPENCODE_GROUP / DEFAULT_USER carry the junk here.
+_core_run_f21() {
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1
+        . "$UI_LIB"
+        . "$LIB"
+        VERSION=0.0.0
+        KIT_CHANNEL=master
+        DEFAULT_USER="$(printf 'dev\tuser')"
+        OPENCODE_USER=opencode-no-such-user-424242
+        OPENCODE_GROUP="$(printf 'grp\tname')"
+        LIBDIR="$WORK/f21-lib"
+        OPK_UPDATE_CHECK=0
+        export OPK_UPDATE_CHECK
+        status_section_core
+        # The DEFAULT_USER twins live in the ddev section's hook row
+        # (_st_ddev_basic) — one run, both surfaces.
+        status_section_ddev
+    ) 2>&1
+}
+mkdir -p "$WORK/f21-lib/sh"
+cp "$REPO_FILES/sh/ddev-terminal.sh" "$WORK/f21-lib/sh/"
+_out=$(_core_run_f21 || true)
+if printf '%s' "$_out" | grep -qF "group 'grpname' (default user: devuser)" &&
+    printf '%s' "$_out" | grep -qF "cannot check — home '/home/devuser' of 'devuser' missing" &&
+    ! printf '%s' "$_out" | grep -qF "$(printf 'grp\tname')" &&
+    ! printf '%s' "$_out" | grep -qF "$(printf 'dev\tuser')"; then
+    pass "core: conf-rendered group/default-user names print stripped (#846 F21)"
+else
+    fail "core: F21 strip arm (out=$(printf '%s' "$_out" | grep -E 'Sharing|ddev\(\) hook' | head -2)) (#846 F21)"
+fi
+
 # --- 4b. Git heal hooks section: state rows + lockout classification (#671) -------
 # The section's whole state machine at FUNCTION level, sandboxed via
 # GH_GITCONFIG (the documented unit override) + a scratch LIBDIR and
@@ -604,6 +642,99 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable — the #839 a F5 birth-net strip arm did not run"
 fi
+# #846 sweep strip arm: the drift loop and the lockout loop render the
+# tr-stripped gitdir path too (the F5 twin shape, extended from the
+# birth-net row to the whole section). A TAB is legal in a filename;
+# the fixture twins the drift repo under a tab-named copy — the strip
+# renders it as its tab-less sibling name, the raw path must not reach
+# the rows. State is OFF here (the global gitconfig is untouched until
+# the ON arms further down), so the lockout rows render the warn form.
+_ghd_reset
+chmod -t "$WORK/ghs/drift/clone/.git"
+_ghstab="$WORK/ghs/drift/cl$(printf '\t')one4"
+cp -a "$WORK/ghs/drift/clone" "$_ghstab"
+# git init stages no index — the lockout rows are existence-gated per
+# file, so the twin (and its rows) need one (the #684 a a10 idiom).
+: >"$_ghstab/.git/index"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -qF "$WORK/ghs/drift/clone4/.git — sticky bit missing on the gitdir" &&
+    ! printf '%s' "$_out" | grep -qF "$_ghstab/.git — sticky" &&
+    printf '%s' "$_out" | grep -q "lockout.*drift/clone4/.git/index is $(id -un)-owned" &&
+    ! printf '%s' "$_out" | grep -qF "$_ghstab/.git/index is"; then
+    pass "git-heal section: drift + lockout rows render the control-byte-stripped path (#846)"
+else
+    fail "git-heal section: #846 strip arm (out=$(printf '%s' "$_out" | grep -E 'sticky|lockout' | head -3)) (#846)"
+fi
+_ghd_reset
+rm -rf "${_ghstab:?}"
+# A1 (#870 a): the drift why-texts print the conf-derived developer
+# name STRIPPED — a junk DEFAULT_USER reaches the value column only
+# through the show sibling (the ownership compares keep the raw
+# value; with the junk name every owner leg fires, so the healed
+# drift fixture suffices). The junk name forces the UNKNOWN state
+# (getent miss — the hooksPath read never happens); the drift loops
+# are state-independent and the lockout loop's FIRING too, but its
+# row WORDING varies with state (transient vs blocked) — the asserts
+# key on the drift why-texts (#870 b T-1, #870 c R1).
+_ghs_run_dujunk() {
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/ghs/devhome/.gitconfig"
+        . "$UI_LIB"
+        . "$LIB"
+        . "$GH_CORE"
+        export GH_STORAGE="$WORK/ghs/ptstor" GH_CONF_RELAX=1
+        DEFAULT_USER="$(printf 'dev\tjunk')"
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs/lib"
+        INSTALL_CONF="$WORK/ghs/install.conf"
+        PROJECTS_CONF="$WORK/ghs/projects.conf"
+        status_section_git_heal
+    ) 2>&1
+}
+_ghd_reset
+_out=$(_ghs_run_dujunk || true)
+if printf '%s' "$_out" | grep -qF "(not devjunk)" &&
+    ! printf '%s' "$_out" | grep -qF "$(printf 'dev\tjunk')"; then
+    pass "git-heal section: drift why-texts print the control-byte-stripped conf name (#870 a A1)"
+else
+    fail "git-heal section: A1 why-text strip arm (out=$(printf '%s' "$_out" | grep -F 'not dev' | head -2)) (#870 a A1)"
+fi
+# A6 (#870 a): the scan helper's skip row prints the conf-line label
+# and root STRIPPED — a TAB-named unreadable root reaches the row only
+# through the show siblings (the find operand keeps the raw root).
+# Root-hermetic guard like the git-heal-core find-notice arm: root
+# reads through the 000 dir, the skip row never fires there.
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/scan6/x$(printf '\t')y"
+    chmod 000 "$WORK/scan6/x$(printf '\t')y"
+    _out=$(
+        (
+            PATH="$STUB:$PATH"
+            export PATH NO_COLOR=1
+            . "$UI_LIB"
+            . "$LIB"
+            _st_ddev_scan "ddev share: scanning $WORK/scan6/x$(printf '\t')y" \
+                "$WORK/scan6/x$(printf '\t')y" "$WORK/scan6-out"
+        ) 2>&1 || true
+    )
+    if printf '%s' "$_out" | grep -qF "root unreadable for this caller: $WORK/scan6/xy" &&
+        ! printf '%s' "$_out" | grep -qF "$(printf 'x\ty')"; then
+        pass "ddev share: the scan skip row renders the control-byte-stripped label and root (#870 a A6)"
+    else
+        fail "ddev share: A6 scan strip arm (out=$(printf '%s' "$_out" | head -2)) (#870 a A6)"
+    fi
+    rm -rf "${WORK:?}/scan6"
+else
+    echo "  pin skipped: A6 scan strip arm needs a non-root uid (root reads through 000) (#870 a A6)"
+fi
+# A9 (#870 a): source pins for the two F21 strip siblings the F21
+# behavioral arm does not reach (the uid-0 and active-hook rows) —
+# dropping either strip must fail loud.
+check_live "ddev() hook uid-0 row prints the stripped conf name (#870 a A9)" \
+    "$LIB" -qF "developer '\$_st_du_show' has uid 0"
+check_live "ddev() hook active row prints the stripped rc path (#870 a A9)" \
+    "$LIB" -qF 'active — $_st_hooked_show'
 # #836 mechanism pins (tool-gated; both surfaces rest on these — the
 # doctor twin pins its own rendering, the mechanism once): (1) POSIX —
 # a default ACL is a per-directory umask override, births under a
@@ -1126,6 +1257,20 @@ if printf '%s' "$_out" | grep -q 'git-heal.*OFF — core.hooksPath holds a forei
 else
     fail "git-heal section: foreign row broken (out=$(printf '%s' "$_out" | head -4))"
 fi
+# A4 (#870 a): the foreign value prints STRIPPED — git round-trips
+# control bytes verbatim through config storage (probed, review a),
+# so a TAB-bearing hooksPath reaches the row only through the show
+# sibling. Restore the /dev/null ambient for the arms below.
+git config -f "$WORK/ghs/devhome/.gitconfig" core.hooksPath \
+    "$(printf '/tmp/x\ty/hooks')"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -q 'git-heal.*foreign value (/tmp/xy/hooks)' &&
+    ! printf '%s' "$_out" | grep -qF "$(printf '/tmp/x\ty/hooks')"; then
+    pass "git-heal section: the foreign value renders the control-byte-stripped form (#870 a A4)"
+else
+    fail "git-heal section: A4 foreign strip arm (out=$(printf '%s' "$_out" | grep -F 'foreign' | head -2)) (#870 a A4)"
+fi
+git config -f "$WORK/ghs/devhome/.gitconfig" core.hooksPath /dev/null
 
 # #818 a G2, the status twin: the XDG-only home. GH_GITCONFIG points
 # at a primary that does not exist, GH_GITCONFIG_XDG carries the kit
@@ -1526,6 +1671,21 @@ if printf '%s\n' "$(live_src "$LIB")" |
     pass "share-scan truncation gate renders a counted warn row (#456)"
 else
     fail "share-scan truncation gate must render a counted warn row (#456)"
+fi
+# #846 sweep: the ddev-share and hosts(win) rows render the scanned
+# project paths and the parsed hostname list through the control-byte
+# strip — source-pinned like the truncation gates around here (the
+# behavioral drive is environment-dependent, the L4b class the next
+# comment block documents for the hosts gate).
+if printf '%s\n' "$(live_src "$LIB")" |
+    grep -qF '"$(dirname "$_st_d")/.ddev" | tr -d' &&
+    printf '%s\n' "$(live_src "$LIB")" | grep -qF '$_st_dkey: group-write missing' &&
+    printf '%s\n' "$(live_src "$LIB")" | grep -qF '_st_mshow=$(printf' &&
+    printf '%s\n' "$(live_src "$LIB")" | grep -qF 'hosts (win)" "$_st_dkey: missing $_st_mshow' &&
+    printf '%s\n' "$(live_src "$LIB")" | grep -qF 'ddev-hosts-add $_st_hshow'; then
+    pass "ddev-share + hosts(win) rows render the control-byte-stripped paths (#846)"
+else
+    fail "ddev-share + hosts(win) strip pins missing (#846)"
 fi
 # The #461 a Q3 sibling gates, same counted-warn contract: ddev-hosts,
 # update-check, advisories — grep-pinned; the PATTERN itself is

@@ -141,6 +141,12 @@ _st_ddev_scan() {
     _sts_label="$1"
     _sts_root="$2"
     _sts_out="$3"
+    # Render strip (#870 a A6, the #846 sweep discipline): label and
+    # root carry the conf line — the skip row and the live progress
+    # line print the tr-stripped forms; the find operand below stays
+    # raw.
+    _sts_labelshow="$(printf '%s\n' "$_sts_label" | tr -d '\000-\037\177')"
+    _sts_rootshow="$(printf '%s\n' "$_sts_root" | tr -d '\000-\037\177')"
     # Root readability gate (#322): an EXISTING root this caller cannot
     # read used to produce an EMPTY list — the report rendered its rows
     # over that tree as if nothing lived there (false-clean over an
@@ -151,7 +157,7 @@ _st_ddev_scan() {
     # registered ROOT is load-bearing for the row's meaning.
     # Skip-with-note, never block: the remaining roots still scan.
     if [ -e "$_sts_root" ] && { [ ! -r "$_sts_root" ] || [ ! -x "$_sts_root" ]; }; then
-        ui_kv_warn "$_sts_label" "scan skipped — root unreadable for this caller: $_sts_root"
+        ui_kv_warn "$_sts_labelshow" "scan skipped — root unreadable for this caller: $_sts_rootshow"
         : >"$_sts_out"
         return 0
     fi
@@ -180,7 +186,7 @@ _st_ddev_scan() {
     if [ "$_sts_progress" = true ]; then
         # shellcheck disable=SC2086  # find expression words, built above
         find "$_sts_root" $_sts_expr -print0 2>/dev/null |
-            _st_progress_tee "$_sts_label" |
+            _st_progress_tee "$_sts_labelshow" |
             tr '\0' '\n' >"$_sts_out"
     else
         # shellcheck disable=SC2086  # find expression words, built above
@@ -298,7 +304,14 @@ status_section_core() {
     else
         ui_kv_warn "Config" "none"
     fi
-    ui_kv "Sharing" "group '$OPENCODE_GROUP' (default user: ${DEFAULT_USER:-unknown})"
+    # F21 class (the #842 transcript-forgery family, discharged through
+    # the #846 render-strip sweep): the conf-rendered group and default
+    # user names print through the control-byte strip — OPENCODE_USER
+    # above is shape-gated at the entry, these two are not, so a
+    # hand-edited conf value cannot forge or clear report rows here.
+    _st_gp_show="$(printf '%s' "$OPENCODE_GROUP" | tr -d '\000-\037\177')"
+    _st_du_show="$(printf '%s' "${DEFAULT_USER:-unknown}" | tr -d '\000-\037\177')"
+    ui_kv "Sharing" "group '$_st_gp_show' (default user: $_st_du_show)"
 
     # OpenChamber state (issue #154, internal/records/openchamber-2x-hardening.md):
     # policy pin on the wrapper => secured (leftovers inert); no policy but
@@ -415,8 +428,12 @@ status_section_git_heal() {
     for _st_gh_h in post-merge post-checkout post-rewrite post-index-change; do
         [ -f "$LIBDIR/git-heal/hooks/$_st_gh_h" ] || _st_gh_ok=0
     done
+    # Twin alignment (#847): the doctor twin labels this row
+    # "git-heal" (topic label, the state in the value); the old
+    # "kit pieces" label split the same condition differently on the
+    # two surfaces — one key per state across the twins.
     [ "$_st_gh_ok" = 1 ] ||
-        ui_kv_warn "kit pieces" "incomplete under $LIBDIR/git-heal (fix: sudo opk update)"
+        ui_kv_warn "git-heal" "kit pieces incomplete under $LIBDIR/git-heal (fix: sudo opk update)"
     # State: read the developer's global gitconfig directly (status runs
     # unsudoed as the invoking user -- normally the developer).
     # XDG-aware (#818 a G2): the global layer is ~/.gitconfig merged
@@ -465,7 +482,11 @@ status_section_git_heal() {
             ui_detail "git workflow (git add / git switch) green across developer checkouts/pulls"
             ;;
         foreign)
-            ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_st_gh_cur)"
+            # The foreign value is untrusted read-back (the developer's
+            # global gitconfig) — it prints stripped, the compare above
+            # kept the raw value (#870 a A4, the #846 discipline).
+            _st_gh_curshow="$(printf '%s\n' "$_st_gh_cur" | tr -d '\000-\037\177')"
+            ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_st_gh_curshow)"
             ui_detail "the heal hooks are not in effect; 'sudo opk git-heal on' refuses foreign values —"
             ui_detail "remove the value yourself, then re-run it (git heal on guard)"
             ;;
@@ -492,6 +513,11 @@ status_section_git_heal() {
     # renders the conf as written (bounded display residual; the
     # sanctioned writer refuses such lines).
     [ -f "$PROJECTS_CONF" ] || return 0
+    # The conf-derived developer name prints stripped inside the drift
+    # why-texts below (#870 a A1 — the F21 class completing its own
+    # sweep: the path component got the strip, the owner name rode
+    # raw). The ownership COMPARES below keep the raw value.
+    _st_gh_dushow="$(printf '%s' "$DEFAULT_USER" | tr -d '\000-\037\177')"
     # Loud but never fatal (#674 b D3): a swallowed mktemp failure
     # would silently drop the lockout rows this section exists to
     # show (the on-sweep twin fails loud).
@@ -600,6 +626,12 @@ status_section_git_heal() {
         ui_detail "git-heal: detection rows may render duplicated (dedup sort failed)"
     while IFS= read -r _st_gh_gd; do
         [ -n "$_st_gh_gd" ] || continue
+        # Render strip (#846 sweep, the _st_gh_wkey discipline
+        # section-wide): every row below prints the tr-stripped gitdir
+        # path — a control byte in an agent-influenced directory name
+        # cannot forge or clear report rows. The raw path stays every
+        # stat operand.
+        _st_gh_gkey=$(printf '%s\n' "$_st_gh_gd" | tr -d '\000-\037\177')
         # Wholesale-swap detection row (#653 family, #702/#703): with
         # the top-folder sticky gone (W1/W2 residuals, fs-baseline.sh
         # #703), the CANONICAL W1 shape (cp-a-copy + swap) leaves a
@@ -616,7 +648,7 @@ status_section_git_heal() {
         [ -n "$_st_gh_gown" ] && { _st_gh_pown=$(stat -c %U "$_st_gh_pr" 2>/dev/null) || _st_gh_pown=""; }
         if [ -n "$_st_gh_gown" ] && [ -n "$_st_gh_pown" ] &&
             [ "$_st_gh_gown" != "$_st_gh_pown" ]; then
-            ui_kv_warn ".git owner" "$_st_gh_gd is $_st_gh_gown-owned while the project dir"
+            ui_kv_warn ".git owner" "$_st_gh_gkey is $_st_gh_gown-owned while the project dir"
             ui_detail "is $_st_gh_pown-owned — wholesale .git swap suspected (or an agent-"
             ui_detail "cloned repo); inspect before trusting git output"
         fi
@@ -656,6 +688,10 @@ status_section_git_heal() {
     fi
     while IFS= read -r _st_gh_gd; do
         [ -n "$_st_gh_gd" ] || continue
+        # Render strip (the det-loop twin above): the drift section,
+        # the repo-keys/planted/worktree rows and the ACL rows all
+        # print the tr-stripped gitdir path.
+        _st_gh_gkey=$(printf '%s\n' "$_st_gh_gd" | tr -d '\000-\037\177')
         # Sticky: %A's last position, 't' OR 'T' — the shared-tree model's
         # gitdirs carry o=0 (mode 3770 renders "drwxrws--T"), so the
         # no-other-execute spelling is the live one, not an exotic one.
@@ -663,7 +699,7 @@ status_section_git_heal() {
         case "$_st_gh_perm" in
             ?????????[tT]) ;;
             *)
-                ui_kv_warn "heal drift" "$_st_gh_gd — sticky bit missing on the gitdir"
+                ui_kv_warn "heal drift" "$_st_gh_gkey — sticky bit missing on the gitdir"
                 ui_detail "(a fresh clone or a partial heal; the baseline heal re-applies"
                 ui_detail "it — 'sudo opk update --refresh' / 'opk config refresh')"
                 ;;
@@ -688,7 +724,7 @@ status_section_git_heal() {
         case "$_st_gh_perm" in
             ??????[xs]???) ;;
             *)
-                ui_kv_warn "heal drift" "$_st_gh_gd — group access/setgid missing on the gitdir"
+                ui_kv_warn "heal drift" "$_st_gh_gkey — group access/setgid missing on the gitdir"
                 ui_detail "(the healed gitdir is group-shared 3770; a dropped group leg"
                 ui_detail "locks the agent out of .git — re-apply: 'sudo opk"
                 ui_detail "update --refresh' / 'opk config refresh')"
@@ -701,7 +737,7 @@ status_section_git_heal() {
         # twin. The gitdir-level rows above still fired (stat on the
         # gitdir path itself succeeds), so the tamper stays named.
         [ -x "$_st_gh_gd" ] ||
-            ui_kv "git-heal" "entry rows under $_st_gh_gd may be incomplete (not traversable)"
+            ui_kv "git-heal" "entry rows under $_st_gh_gkey may be incomplete (not traversable)"
         # Birth-net row (#836 info-level, flipped by #840): the
         # gitdir's DEFAULT ACLs. The net is now ARMED BY CONTRACT —
         # the migration heal arms the template at adoption and every
@@ -715,12 +751,7 @@ status_section_git_heal() {
         # (POSIX); the row is STABLE where the config-entry probe
         # flapped (the gitdir root's defaults never change between
         # passes), and masked entries on config/hooks are not drift
-        # (the write legs key on effective write, #836). The row
-        # renders the tr-stripped path in BOTH branches (the
-        # _st_gh_wkey discipline at the worktree arm: registration
-        # names are agent-influenced, a raw one could forge or clear
-        # rows, #839 a F5).
-        _st_gh_gkey=$(printf '%s\n' "$_st_gh_gd" | tr -d '\000-\037\177')
+        # (the write legs key on effective write, #836).
         if [ "$_st_gh_acl" = 1 ]; then
             if getfacl --omit-header -p "$_st_gh_gd" 2>/dev/null | grep -q '^default:'; then
                 ui_kv "gitdir ACLs" "$_st_gh_gkey — default ACLs present (the birth net is active, the designed norm)"
@@ -737,11 +768,15 @@ status_section_git_heal() {
         fi
         for _st_gh_ent in config hooks; do
             _st_gh_p="$_st_gh_gd/$_st_gh_ent"
+            # Render strip (#846 sweep): the gitdir component is
+            # agent-influenced, the entry literal is not — strip the
+            # composed path for the rows, keep it raw for the operands.
+            _st_gh_pkey=$(printf '%s\n' "$_st_gh_p" | tr -d '\000-\037\177')
             # A symlinked entry is its own drift: the heal pins regular
             # entries only (its skip rule), and stat/find would report
             # the LINK TARGET's state through the link, not the link.
             if [ -L "$_st_gh_p" ]; then
-                ui_kv_warn "heal drift" "$_st_gh_p is a symlink (the heal pins regular"
+                ui_kv_warn "heal drift" "$_st_gh_pkey is a symlink (the heal pins regular"
                 ui_detail "entries only) — inspect before trusting git output"
                 continue
             fi
@@ -752,7 +787,7 @@ status_section_git_heal() {
             # EVERY owner — the state row above already carries the
             # "unknown" signal for that conf state.
             if [ -n "$DEFAULT_USER" ] && [ "$_st_gh_own" != "$DEFAULT_USER" ]; then
-                _st_gh_why="$_st_gh_own-owned (not $DEFAULT_USER)"
+                _st_gh_why="$_st_gh_own-owned (not $_st_gh_dushow)"
             fi
             _st_gh_mode=$(stat -c %A "$_st_gh_p" 2>/dev/null) || continue
             # Write legs key on EFFECTIVE write (#836): on an
@@ -789,7 +824,7 @@ status_section_git_heal() {
                 fi
             fi
             [ -n "$_st_gh_why" ] || continue
-            ui_kv_warn "heal drift" "$_st_gh_p — $_st_gh_why"
+            ui_kv_warn "heal drift" "$_st_gh_pkey — $_st_gh_why"
             ui_detail "(the heal pins $_st_gh_ent developer-owned with no group/other"
             ui_detail "write; masked ACL entries alone are not drift — re-apply:"
             ui_detail "'sudo opk update --refresh'; bare 'sudo opk update' re-heals"
@@ -822,9 +857,9 @@ status_section_git_heal() {
                 awk 'tolower($1) ~ /^core\.(fsmonitor|hookspath|pager|editor)$/ {print tolower($1)}' |
                 paste -sd, -)
             if [ -n "$_st_gh_keys" ]; then
-                ui_kv_warn "repo keys" "suspicious repo-config keys in $_st_gh_gd/config:"
+                ui_kv_warn "repo keys" "suspicious repo-config keys in ${_st_gh_gkey}/config:"
                 ui_detail "$_st_gh_keys — the repo-scope config is the agent-writable"
-                ui_detail "surface; inspect with 'git config -f $_st_gh_gd/config --list'"
+                ui_detail "surface; inspect with 'git config -f ${_st_gh_gkey}/config --list'"
                 ui_detail "and remove manually (removal stays a human decision)"
             fi
         fi
@@ -840,7 +875,7 @@ status_section_git_heal() {
             _st_gh_ns=$(find "$_st_gh_hk" -mindepth 1 -maxdepth 1 \
                 ! -name '*.sample' -printf '%y\n' 2>/dev/null | wc -l 2>/dev/null || printf '0')
             if [ "${_st_gh_ns:-0}" -gt 0 ] 2>/dev/null; then
-                ui_kv_warn "planted" "$_st_gh_ns non-sample entries in $_st_gh_hk"
+                ui_kv_warn "planted" "$_st_gh_ns non-sample entries in ${_st_gh_gkey}/hooks"
                 ui_detail "(planted content survives the heal — it runs only if the"
                 ui_detail "entry is executable and that git call uses .git/hooks;"
                 ui_detail "inspect and remove manually)"
@@ -867,7 +902,7 @@ status_section_git_heal() {
         # git-protection core).
         _st_gh_wt="$_st_gh_gd/worktrees"
         if [ -L "$_st_gh_wt" ]; then
-            ui_kv_warn "worktree" "$_st_gh_wt is a symlink (the heal walks regular"
+            ui_kv_warn "worktree" "${_st_gh_gkey}/worktrees is a symlink (the heal walks regular"
             ui_detail "collections only) — inspect before trusting git output"
         elif [ -d "$_st_gh_wt" ]; then
             _st_gh_wstrict=1
@@ -885,7 +920,7 @@ status_section_git_heal() {
                     ?????????[tT]) ;;
                     "") ;;
                     *)
-                        ui_kv_warn "worktree" "$_st_gh_wt — sticky bit missing on the collection"
+                        ui_kv_warn "worktree" "${_st_gh_gkey}/worktrees — sticky bit missing on the collection"
                         ui_detail "(the heal pins it sticky so a developer-owned"
                         ui_detail "registration stays un-replaceable; re-apply: 'sudo"
                         ui_detail "opk update --refresh' / 'opk config refresh')"
@@ -924,7 +959,7 @@ status_section_git_heal() {
                     # Owner leg gated on a readable DEFAULT_USER (the
                     # entries-loop twin's #785 b A5 class).
                     if [ -n "$DEFAULT_USER" ] && [ "$_st_gh_pown" != "$DEFAULT_USER" ]; then
-                        _st_gh_pwhy="$_st_gh_pown-owned (not $DEFAULT_USER)"
+                        _st_gh_pwhy="$_st_gh_pown-owned (not $_st_gh_dushow)"
                     fi
                     if [ "$_st_gh_wstrict" = 1 ]; then
                         # classic-only legs: group write, other write
@@ -1065,6 +1100,9 @@ status_section_git_heal() {
     done <"$_st_gh_list"
     while IFS= read -r _st_gh_gd; do
         [ -n "$_st_gh_gd" ] || continue
+        # Render strip (#846 sweep, the loop twins above): the lockout
+        # rows print the tr-stripped gitdir path, stat keeps the raw one.
+        _st_gh_gkey=$(printf '%s\n' "$_st_gh_gd" | tr -d '\000-\037\177')
         # Lockout rows over BOTH populations (dirs and resolved pointer
         # targets — #777): the row set mirrors heal-index-head's operand
         # list (#678 widening; existence-gated).
@@ -1074,10 +1112,10 @@ status_section_git_heal() {
             _st_gh_own=$(stat -c %U "$_st_gh_gd/$_st_gh_f" 2>/dev/null) || continue
             if [ "$_st_gh_own" != "$OPENCODE_USER" ]; then
                 if [ "$_st_gh_state" = on ]; then
-                    ui_kv "lockout" "$_st_gh_gd/$_st_gh_f is $_st_gh_own-owned (transient —"
+                    ui_kv "lockout" "$_st_gh_gkey/$_st_gh_f is $_st_gh_own-owned (transient —"
                     ui_detail "the next developer git operation heals it)"
                 else
-                    ui_kv_warn "lockout" "$_st_gh_gd/$_st_gh_f is $_st_gh_own-owned — agent git"
+                    ui_kv_warn "lockout" "$_st_gh_gkey/$_st_gh_f is $_st_gh_own-owned — agent git"
                     ui_detail "blocked there; 'sudo opk git-heal on' heals and keeps it healed"
                 fi
             fi
@@ -1698,8 +1736,14 @@ _st_ddev_basic() {
         _st_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || echo 1)"
         _st_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
         [ -n "$_st_home" ] || _st_home="/home/$DEFAULT_USER"
+        # F21 class (the Sharing row's strip twin in this section): the
+        # conf-derived developer name and its fallback home print
+        # stripped; the raw operands (id/getent/grep and the [ -d ]
+        # probe below) stay raw wherever they sit.
+        _st_du_show="$(printf '%s' "$DEFAULT_USER" | tr -d '\000-\037\177')"
+        _st_dh_show="$(printf '%s' "$_st_home" | tr -d '\000-\037\177')"
         if [ "$_st_dev_uid" = "0" ]; then
-            ui_kv_warn "ddev() hook" "install broken — developer '$DEFAULT_USER' has uid 0"
+            ui_kv_warn "ddev() hook" "install broken — developer '$_st_du_show' has uid 0"
             ui_detail "the install ran from a root shell; reinstall from your"
             ui_detail "normal user — opk update cannot fix this"
         else
@@ -1709,12 +1753,13 @@ _st_ddev_basic() {
                     hooked="$cf" && break
             done
             if [ -n "$hooked" ]; then
-                ui_kv_ok "ddev() hook" "active — $hooked"
+                _st_hooked_show="$(printf '%s' "$hooked" | tr -d '\000-\037\177')"
+                ui_kv_ok "ddev() hook" "active — $_st_hooked_show"
             elif [ -d "$_st_home" ]; then
                 ui_kv_warn "ddev() hook" "not hooked — run 'sudo opk update'"
             else
-                ui_kv_warn "ddev() hook" "cannot check — home '$_st_home' of '$DEFAULT_USER' missing"
-                ui_detail "if '$DEFAULT_USER' is not your user, the install is broken — reinstall it"
+                ui_kv_warn "ddev() hook" "cannot check — home '$_st_dh_show' of '$_st_du_show' missing"
+                ui_detail "if '$_st_du_show' is not your user, the install is broken — reinstall it"
             fi
         fi
     elif [ -n "$DEFAULT_USER" ]; then
@@ -1789,22 +1834,30 @@ _st_ddev_share_scan() {
                 # verdict could be "All green" over a dead scan) and its
                 # cleanup rm -f'd the device node when root ran it.
                 _st_share_list=$(mktemp) || _st_share_list=""
+                # Render strip (#870 a A6): the conf-line root prints
+                # stripped (skip row, scan label); the find operand
+                # below stays raw.
+                _st_rootshow="$(printf '%s\n' "$_st_root" | tr -d '\000-\037\177')"
                 if [ -z "$_st_share_list" ]; then
-                    ui_kv_warn "ddev share" "scan skipped for $_st_root — mktemp failed (check TMPDIR / /tmp)"
+                    ui_kv_warn "ddev share" "scan skipped for $_st_rootshow — mktemp failed (check TMPDIR / /tmp)"
                     continue
                 fi
                 # Live progress (issue #210): on a terminal the scan helper
                 # streams a found-count + elapsed line while the walk runs —
                 # minutes on a WSL host with many projects and a cold cache;
                 # piped runs stay byte-identical to a bare find.
-                _st_ddev_scan "ddev share: scanning $_st_root" "$_st_root" "$_st_share_list"
+                _st_ddev_scan "ddev share: scanning $_st_rootshow" "$_st_root" "$_st_share_list"
                 while IFS= read -r _st_d; do
                     ddev_reshare_needed "$_st_d" "$OPENCODE_USER" || continue
-                    ui_kv_warn "ddev share" "$(dirname "$_st_d")/.ddev: group-write missing (a ddev run without the following heal)"
+                    # Render strip (#846 sweep): the scanned project dir
+                    # name is agent-influenced — the rows print the
+                    # tr-stripped form, the operand above stays raw.
+                    _st_dkey=$(printf '%s\n' "$(dirname "$_st_d")/.ddev" | tr -d '\000-\037\177')
+                    ui_kv_warn "ddev share" "$_st_dkey: group-write missing (a ddev run without the following heal)"
                     ui_detail "fix: any ddev command in this project (your hook heals), or:"
                     # Short form since issue #159 — the dispatcher's ensure-shared
                     # subcommand wraps the sudo -u ddev-as-opencode heal.
-                    ui_detail "      opk ensure-shared \"$_st_d\""
+                    ui_detail "      opk ensure-shared \"$_st_dkey\""
                 done <"$_st_share_list"
                 rm -f "$_st_share_list"
             done <"$PROJECTS_CONF"
@@ -2101,22 +2154,34 @@ _st_ddev_win_hosts() {
                 # 0.0.48b W2: fail-loud mktemp (no /dev/null fallback — see
                 # the ddev share scan above for the rationale).
                 _st_hosts_list=$(mktemp) || _st_hosts_list=""
+                # Render strip (#870 a A6): the conf-line root prints
+                # stripped (skip row, scan label); the find operand
+                # below stays raw.
+                _st_rootshow="$(printf '%s\n' "$_st_root" | tr -d '\000-\037\177')"
                 if [ -z "$_st_hosts_list" ]; then
-                    ui_kv_warn "hosts (win)" "scan skipped for $_st_root — mktemp failed (check TMPDIR / /tmp)"
+                    ui_kv_warn "hosts (win)" "scan skipped for $_st_rootshow — mktemp failed (check TMPDIR / /tmp)"
                     continue
                 fi
                 # Shared scan helper (see the ddev share scan above): same
                 # prune rules, same live progress line (issue #210).
-                _st_ddev_scan "win hosts: scanning $_st_root" "$_st_root" "$_st_hosts_list"
+                _st_ddev_scan "win hosts: scanning $_st_rootshow" "$_st_root" "$_st_hosts_list"
                 # Main-shell loop via redirect (issue #158 — the summary's
                 # severity counters must see the ui_kv_warn rows; see the
                 # ddev share scan above).
                 while IFS= read -r _st_d; do
                     _st_m=$(ddev_hosts_missing "$(dirname "$_st_d")")
                     [ -n "$_st_m" ] || continue
-                    ui_kv_warn "hosts (win)" "$(dirname "$_st_d"): missing $(printf '%s' "$_st_m" | tr '\n' ' ')"
+                    # Render strip (#846 sweep): the scanned project dir
+                    # name and the parsed hostname list are agent-
+                    # influenced; the newline-to-space fold keeps its
+                    # order (fold first — the strip would delete the
+                    # separators), the probe operand above stays raw.
+                    _st_dkey=$(printf '%s\n' "$(dirname "$_st_d")" | tr -d '\000-\037\177')
+                    _st_mshow=$(printf '%s' "$_st_m" | tr '\n' ' ' | tr -d '\000-\037\177')
+                    ui_kv_warn "hosts (win)" "$_st_dkey: missing $_st_mshow"
                     for _st_h in $_st_m; do
-                        ui_detail "add: opk ddev-hosts-add $_st_h"
+                        _st_hshow=$(printf '%s\n' "$_st_h" | tr -d '\000-\037\177')
+                        ui_detail "add: opk ddev-hosts-add $_st_hshow"
                     done
                 done <"$_st_hosts_list"
                 rm -f "$_st_hosts_list"

@@ -2010,13 +2010,24 @@ fi
 # set -e: callers capture with `|| true`.
 w2_run() {
     (
+        # Controlled PATH (tests/AGENTS.md, "Test sandbox (unit
+        # suites)", the controlled-PATH rule; #870 b T-2): the
+        # eval'd block's exercised external is tr (the A6 render strip
+        # compute) — a scratch bin with a symlink pins it. The block's
+        # other externals are stubbed or unreached on the exercised
+        # arms (the control arm's pre-existing _st_ddev_scan
+        # not-found shape is recorded, #870 c R3).
+        _w2_bin="$(command mktemp -d)"
+        ln -s "$(command -v tr)" "$_w2_bin/tr"
+        PATH="$_w2_bin:$PATH"
+        export PATH
+        # the subshell trap owns _w2_dir and the bin on every path:
+        # abort and signal included (#283; the pre-wave end-of-body
+        # cleanup ran on the normal path only). command rm because rm()
+        # is stubbed below at fire time.
+        trap 'command rm -rf "${_w2_dir:-}" "${_w2_bin:-}"' EXIT INT TERM
         if [ "$2" = true ]; then
             _w2_dir=$(command mktemp -d)
-            # the subshell trap owns _w2_dir on every path: abort and
-            # signal included (#283; the pre-wave end-of-body cleanup ran
-            # on the normal path only). command rm because rm() is
-            # stubbed below at fire time.
-            trap 'command rm -rf "${_w2_dir:-}"' EXIT INT TERM
             mktemp() { printf '%s/list\n' "$_w2_dir"; }
         else
             mktemp() { return 1; }
@@ -3388,8 +3399,8 @@ if grep -q '^_st_progress_tee() {' "$STATUS_CORE" &&
 else
     fail "#210: scan helpers not found in the section lib (anchor drift?)"
 fi
-if live_src "$STATUS_CORE" | grep -qF '_st_ddev_scan "ddev share: scanning $_st_root" "$_st_root" "$_st_share_list"' &&
-    live_src "$STATUS_CORE" | grep -qF '_st_ddev_scan "win hosts: scanning $_st_root" "$_st_root" "$_st_hosts_list"' &&
+if live_src "$STATUS_CORE" | grep -qF '_st_ddev_scan "ddev share: scanning $_st_rootshow" "$_st_root" "$_st_share_list"' &&
+    live_src "$STATUS_CORE" | grep -qF '_st_ddev_scan "win hosts: scanning $_st_rootshow" "$_st_root" "$_st_hosts_list"' &&
     ! grep -qE 'find "\$_st_root" .* -name \.ddev' "$STATUS" "$STATUS_CORE"; then
     pass "#210: both scan sites run through the shared helper (emitter sweep)"
 else

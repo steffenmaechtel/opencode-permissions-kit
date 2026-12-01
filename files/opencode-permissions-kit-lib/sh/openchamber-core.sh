@@ -117,7 +117,13 @@ openchamber_core() {
     # symlink to the wrapper is never a bypass binary (0.0.47a F3).
     _oc_home=$(getent passwd "$_oc_duser" 2>/dev/null | cut -d: -f6 || true)
     if [ -z "$_oc_home" ]; then
-        ui_detail "could not resolve the home of '$_oc_duser' — leftover scan skipped"
+        # F22 class (the #842 transcript-forgery family, discharged
+        # through the #846 render-strip sweep): the conf-extracted
+        # developer name prints stripped — raw conf bytes cannot forge
+        # the ui row (the getent consumer above degrades loud on such a
+        # name; this is the row that names the degradation).
+        _oc_du_show="$(printf '%s' "$_oc_duser" | tr -d '\000-\037\177')"
+        ui_detail "could not resolve the home of '$_oc_du_show' — leftover scan skipped"
         ui_detail "restart OpenChamber if it is running (full stop + start)"
         exit 0
     fi
