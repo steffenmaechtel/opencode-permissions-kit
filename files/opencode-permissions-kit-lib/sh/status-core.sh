@@ -1729,7 +1729,7 @@ _st_ddev_basic() {
     # and keeps settings dirs + project root developer-owned; off = ddev
     # manages settings (handover model). install.conf is world-readable.
     _dv_stamp=$(sed -n 's/^DDEV_DEV_OWNED=//p' /etc/opencode-permissions-kit/install.conf \
-        2>/dev/null | tail -1 | sed 's/^"//;s/"$//' | tr 'A-Z' 'a-z')
+        2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" | tr 'A-Z' 'a-z')
     # Case-normalized set mirrors ddev_devowned_enabled (issue #823 D2):
     # two readers of one stamp key must never disagree (the #790 a A1
     # class). The on arm carries the enabled spellings; the catch-all

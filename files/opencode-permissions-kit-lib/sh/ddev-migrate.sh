@@ -962,7 +962,7 @@ ddev_migrate_import() {
     # class. The conf path honors the kit's OPK_INSTALL_CONF override.
     _dm_conf_val() {
         [ -f "$dm_conf" ] || return 0
-        sed -n "s/^$1=//p" "$dm_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//'
+        sed -n "s/^$1=//p" "$dm_conf" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"
     }
     dm_oc=$(_dm_conf_val OPENCODE_USER)
     [ -n "$dm_oc" ] || dm_oc="opencode"

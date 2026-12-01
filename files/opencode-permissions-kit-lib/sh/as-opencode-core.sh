@@ -346,6 +346,20 @@ _opk_timeout_ok() {
 # wrapper does not sanitize inherited names) must never impersonate a
 # probe result while advisories.sh is missing. Same discipline as
 # status.sh's ADV_VER="" init.
+#
+# Caller contract for every sudo probe below AND the entry's final exec
+# (issue #825 W7, recorded design tension): they assume the DEFAULT_USER
+# sudoers grant (templates/sudoers.template — grants target the
+# developer; the opencode user carries none). The wrapper is entered by
+# the developer; when it instead runs AS the opencode user, every
+# `sudo -n -u opencode` fails (this host class prints "opencode is not
+# in the sudoers file.", live-probed) and, stderr discarded, degrades
+# fail-open: OPENCODE_MAJOR resolves to 1 (the empty probe), merged_config
+# falls back to the project-only scan, the advisories row stays empty —
+# and the final exec then refuses loud (sudo without the grant).
+# sock_reachable is the one probe with a direct first arm. Fail-open is
+# the hot-path contract (a degraded probe must never keep a session from
+# starting); the exec's refusal is the loud end of the same degradation.
 wrapper_advisories() {
     ADV_LINE=""
     ADV_VERSION=""

@@ -86,10 +86,10 @@ ddev_hosts_list() {
     dhl_proj="${1:-}"
     [ -n "$dhl_proj" ] && [ -f "$dhl_proj/.ddev/config.yaml" ] || return 0
     dhl_name=$(sed -n 's/^name:[[:space:]]*//p' "$dhl_proj/.ddev/config.yaml" 2>/dev/null |
-        head -1 | tr -d '[:space:]"' | tr '[:upper:]' '[:lower:]')
+        head -1 | tr -d " \t\r\"'" | tr '[:upper:]' '[:lower:]')
     [ -n "$dhl_name" ] || dhl_name=$(basename "$dhl_proj" | tr '[:upper:]' '[:lower:]')
     dhl_tld=$(sed -n 's/^project_tld:[[:space:]]*//p' "$dhl_proj/.ddev/config.yaml" 2>/dev/null |
-        head -1 | tr -d '[:space:]"')
+        head -1 | tr -d " \t\r\"'")
     [ -n "$dhl_tld" ] || dhl_tld="ddev.site"
     # Collect via command substitution (single stream): nested
     # pipe-while subshells write interleaved and can RACE a downstream
@@ -191,7 +191,7 @@ ddev_hosts_add() {
     dha_dev="${DDEV_HOSTS_DEV_USER:-}"
     [ -n "$dha_dev" ] || {
         [ -f "$dha_conf" ] &&
-            dha_dev=$(sed -n 's/^DEFAULT_USER=//p' "$dha_conf" | tail -1 | sed 's/^"//;s/"$//')
+            dha_dev=$(sed -n 's/^DEFAULT_USER=//p' "$dha_conf" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
     }
     # Resolve the caller: prefer the override/install.conf, fall back to
     # SUDO_USER; empty when already running as that user (or root without

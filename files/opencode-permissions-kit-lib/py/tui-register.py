@@ -32,9 +32,11 @@ Exit 0 on success or no-op, 1 on usage/IO/parse errors (to stderr).
 import importlib.util
 import json
 import os
+import re
 import stat
 import sys
 import tempfile
+import time
 
 # Never drop __pycache__ beside the kit's scripts when importing the
 # parser (happened on first use; the files tree must stay clean).
@@ -88,6 +90,53 @@ def entry_package(entry):
     return None
 
 
+# A temp older than this is dead (register/unregister writes finish in
+# milliseconds; a live temp from a concurrent kit run is younger).
+MAX_TEMP_AGE = 3600
+
+
+def sweep_stale_temps(path):
+    """Opportunistic sweep of temps orphaned by a SIGKILL mid-rewrite
+    (issue #825 W5): the atomic write's except-cleanup cannot run on
+    SIGKILL, and `cli.json.opk.*` garbage used to accumulate in the
+    agent's config dir (cli.json itself stays atomic — this only cleans
+    the leftovers). Age-guarded so a fresh temp of a concurrent kit run
+    is never swept; regular files only, per-file failures silent — the
+    sweep is opportunistic, never a reason to fail the command.
+
+    Swept names carry an mktemp-SHAPED suffix (#866 a C3): prefix + 6-12
+    chars from mktemp's random alphabet (a-z0-9_). A manual user backup
+    in this directory (cli.json.opk.bak, .old, .orig — short or
+    foreign-charset suffixes) does not match and is never touched. The
+    range brackets CPython's current 8-char random suffix so a future
+    length change fails soft (the sweep skips, the unit pins redden);
+    the accepted residual is a human suffix of 6-12 mktemp-alphabet
+    characters — a name inside the tool's own namespace shape."""
+    directory = os.path.dirname(path) or "."
+    prefix = os.path.basename(path) + ".opk."
+    try:
+        names = os.listdir(directory)
+    except OSError:
+        return
+    now = time.time()
+    for name in names:
+        if not name.startswith(prefix):
+            continue
+        if not re.fullmatch(r"[a-z0-9_]{6,12}", name[len(prefix):]):
+            continue
+        candidate = os.path.join(directory, name)
+        try:
+            st = os.lstat(candidate)
+        except OSError:
+            continue
+        if not stat.S_ISREG(st.st_mode) or now - st.st_mtime < MAX_TEMP_AGE:
+            continue
+        try:
+            os.unlink(candidate)
+        except OSError:
+            pass
+
+
 def main(argv):
     args = argv[1:]
     drops = []
@@ -102,6 +151,11 @@ def main(argv):
         print(f"Usage: {argv[0]} <cli.json> register|unregister <plugin-path> [--drop <path>]...", file=sys.stderr)
         return 1
     path, mode, plugin = args
+
+    # Sweep temps a SIGKILL mid-rewrite orphaned (issue #825 W5), at
+    # entry — before the changed/no-op early return below, so a no-op
+    # run still cleans up.
+    sweep_stale_temps(path)
 
     data = {}
     # No cross-process lock around this read-modify-write (issue #661 P4,
@@ -168,7 +222,9 @@ def main(argv):
         # preserve. mkstemp (O_EXCL, random name), NOT a fixed suffix: this
         # runs as ROOT against the agent-owned ~/.config/opencode — a
         # predictable temp name is a planted-symlink primitive (wave-f
-        # review). 0.0.39g hardening, all on the same write path:
+        # review). A SIGKILL between mkstemp and os.replace orphans the
+        # temp (this except-cleanup cannot run on SIGKILL); the entry-time
+        # sweep_stale_temps() cleans those up. 0.0.39g hardening, all on the same write path:
         #   S3 — fchmod/fchown act on the mkstemp FD, never the temp PATH:
         #        the agent can watch the temp name (inotify) and swap it
         #        for a symlink before a path-based chown — an arbitrary

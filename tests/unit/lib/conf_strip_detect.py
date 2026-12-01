@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Conf-reader quote-strip detector (issue #786).
+r"""Conf-reader quote-strip detector (issue #786).
 
 Every sed-extraction of a KEY=VALUE line in shipped files/** must strip
 surrounding quotes in the same pipeline -- the DOCTOR_USER idiom
@@ -23,7 +23,12 @@ Mechanics (the trap_detect.py shape):
   read -- `grep ... '^KEY=…$'` anchored at BOTH ends over one literal
   (presence checks anchor only at ^ and are out of class; the live
   instance was ddev-handover.sh's DDEV_DEV_OWNED grep, #790 a A1);
-- every site must carry `sed 's/^"//;s/"$//'` in the SAME joined line;
+- every site must carry the BOTH-quotes strip
+  `sed "s/^['\"]//;s/['\"]\$//"` in the SAME joined line (#825 W1:
+  the #786 double-quote-only idiom left a single-quoted install.conf
+  value reading back WITH its quotes — the double-quote form is not
+  accepted anymore; `\$` is the canonical shell spelling the gate
+  matches);
 - out-of-class sites (a different input file, quote-safe by other
   means) are allowlisted by (basename, key); a stale allowlist entry
   (site gone from a still-scanned file) is reported as a row, and
@@ -52,11 +57,14 @@ ALLOW = [
     ("install-core.sh", "VERSION_ID",
      "os-release reader -- strips quotes via tr -d (equivalent)"),
     ("update-check.sh", "STATE",
-     "kit-owned decline-note file (single kit writer, never quoted)"),
+     "user-writable update-check cache, shape-gated fail-open at read "
+     "(not install.conf; update-check.sh: 'user-writable data, not kit state')"),
     ("update-check.sh", "DATE",
-     "kit-owned decline-note file (single kit writer, never quoted)"),
+     "user-writable update-check cache, shape-gated fail-open at read "
+     "(not install.conf)"),
     ("update-check.sh", "VER",
-     "kit-owned decline-note file (single kit writer, never quoted)"),
+     "user-writable update-check cache, shape-gated fail-open at read "
+     "(not install.conf)"),
     ("config.sh", "OPENCODE_DOCKER_HOST",
      "parses setup-container-backend stdout, not install.conf"),
     ("status-core.sh", "Linger",
@@ -67,17 +75,32 @@ EXTRACT = re.compile(
     r"""sed(?:\s+(?:-ne|-n|-e))*(?:\s+)?(['"])s/\^([A-Za-z_][A-Za-z0-9_]*|\$1)=//p\1""")
 GREP_VALUE = re.compile(
     r"""grep\b[^|]*['\"]\^[A-Za-z_][A-Za-z0-9_]*=[^'\"]*\$['\"]""")
-STRIP = 's/^"//;s/"$//'
+STRIP = "s/^['\\\"]//;s/['\\\"]\\$//"
 RE_COMMENT_LINE = re.compile(r'^\s*#')
 
 
-def joined_lines(text):
-    """Backslash-continuation join: line N ending in backslash merges
-    with line N+1 (leading whitespace of the tail dropped)."""
+def joined_lines(text, pipe_join=True):
+    """Backslash and pipe continuations JOINED before matching: line N
+    ending in a backslash, or (pipe_join) in a trailing pipe, merges
+    with line N+1 (leading whitespace of the tail dropped) -- UNLESS the
+    accumulating line is a COMMENT: comments do not continue, so a
+    trailing `|` or `\\` inside one must not swallow the next physical
+    line into a skipped comment (that merge made an unstripped reader
+    below the comment invisible to the gate, #866 a A1; the backslash
+    twin of the shape is pre-existing and fixed by the same guard). The
+    pipe join covers shfmt's canonical pipe wrap -- `make fmt` breaks a
+    long pipeline after the `|`, which puts the strip on the next
+    physical line the backslash join cannot see (#825 W1: the gate must
+    read every canonical spelling; tsx files skip the pipe join -- a
+    regex literal may legitimately end a line there)."""
     out = []
     for line in text.splitlines():
-        if out and out[-1].endswith('\\'):
+        if out and RE_COMMENT_LINE.match(out[-1]):
+            out.append(line)
+        elif out and out[-1].endswith('\\'):
             out[-1] = out[-1][:-1] + line.lstrip()
+        elif pipe_join and out and out[-1].rstrip().endswith('|'):
+            out[-1] = out[-1].rstrip() + ' ' + line.lstrip()
         else:
             out.append(line)
     return out
@@ -91,7 +114,7 @@ def detect_file(path):
     text = pathlib.Path(path).read_text(encoding='utf-8', errors='replace')
     base = pathlib.Path(path).name
     allow_keys = {k for b, k, _r in ALLOW if b == base}
-    for idx, line in enumerate(joined_lines(text), 1):
+    for idx, line in enumerate(joined_lines(text, pipe_join=not base.endswith('.tsx')), 1):
         if RE_COMMENT_LINE.match(line):
             continue
         if base.endswith('.tsx'):

@@ -71,7 +71,7 @@ case "${1:-}" in
         # path (install-core.sh:812-827) — the read itself carries
         # neither (#844 c S6).
         dm_conf="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
-        dm_oc=$(sed -n 's/^OPENCODE_USER=//p' "$dm_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//')
+        dm_oc=$(sed -n 's/^OPENCODE_USER=//p' "$dm_conf" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
         [ -n "$dm_oc" ] || dm_oc="opencode"
         # Shape-gate the conf value (#670 a M2 sibling idiom, #844 c
         # S1): an option-shaped value (`-u`) makes `id "$dm_oc"` parse
