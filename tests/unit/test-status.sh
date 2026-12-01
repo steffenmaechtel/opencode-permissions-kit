@@ -2003,11 +2003,29 @@ if [ -n "$W2_BLOCK_SHARE" ] && [ -n "$W2_BLOCK_HOSTS" ] && [ -n "$W2_BLOCK_GAP" 
 else
     fail "W2 scan blocks not extractable (anchor drift?)"
 fi
+# #873: the control arm below runs the REAL _st_ddev_scan — it resolves
+# through the suite's top-level `. "$STATUS_CORE"` sourcing. If that
+# sourcing ever moves or goes, the block's scan call would die rc 127
+# stderr-only, the loop would zero-iterate, and the control assert could
+# green on the rm marker alone — the #873 vacuity shape. Fail loud here
+# instead of silently changing what the control arm exercises.
+if command -v _st_ddev_scan >/dev/null 2>&1; then
+    pass "W2 harness: the real scan helper is defined (top-level status-core source intact)"
+else
+    fail "W2 harness: _st_ddev_scan undefined — control arm would be cleanup-marker-only (#873)"
+fi
 
-# w2_run <block> <mktemp-works true|false> — runs an extracted scan block
+# w2_run <block> <mktemp-works true|false> [flow] — runs an extracted scan block
 # in the loop context the real script provides (`continue` is legal
 # there), with the scan helpers stubbed to markers. The suite runs under
-# set -e: callers capture with `|| true`.
+# set -e: callers capture with `|| true`. The third argument `flow` is
+# the control arm's mode (#873): ddev_reshare_needed reports a hit, so
+# the report loop renders, and a flow-mode tail inspects the scan's list
+# file directly — the find marker's ride into the list is pinned
+# structurally, not via the rendered rows (the render-strip wave re-keyed
+# the rows to derived forms; #874 a A4). The scan itself is the REAL
+# _st_ddev_scan (the suite's top-level status-core source defines it);
+# the guard row below fails loud if that definition ever goes away.
 w2_run() {
     (
         # Controlled PATH (tests/AGENTS.md, "Test sandbox (unit
@@ -2036,8 +2054,18 @@ w2_run() {
         rm() { echo "RM-CALLED $*"; }
         grep() { echo "GREP-CALLED"; }
         ui_kv_warn() { echo "WARN|$1|$2"; }
-        ui_detail() { :; }
-        ddev_reshare_needed() { return 1; }
+        if [ "$3" = flow ]; then
+            # flow mode (#873): a hit sends the list's row through the
+            # report loop, so the report rows render into the capture.
+            # dirname is stubbed so the loop body never resolves a host
+            # PATH external.
+            ddev_reshare_needed() { return 0; }
+            dirname() { echo "DIRNAME-CALLED"; }
+            ui_detail() { echo "DETAIL|$1"; }
+        else
+            ui_detail() { :; }
+            ddev_reshare_needed() { return 1; }
+        fi
         ddev_hosts_missing() { echo ""; }
         _st_dbdump_gap() { echo "GAP-CALLED"; }
         OPENCODE_USER=opencode
@@ -2049,6 +2077,17 @@ w2_run() {
         done <<EOF
 /home/some-user-max-mustermann/w2-proj
 EOF
+        # #874 a A4: the find marker's ride is pinned STRUCTURALLY — the
+        # scan's list file is inspected directly, because the rendered
+        # rows carry derived forms, not raw list text (the render-strip
+        # wave re-keyed them). command grep because grep() is stubbed
+        # above; the marker in the list plus the report rows in the
+        # capture pin scan→list→report→cleanup without coupling to the
+        # rows' rendered bytes.
+        if [ "$3" = flow ] && [ -f "${_w2_dir:-}/list" ]; then
+            command grep -qF 'FIND-CALLED' "${_w2_dir:?}/list" &&
+                echo "LIST-CARRIED-FIND-MARKER"
+        fi
         # no inline tail rm: the subshell trap above owns _w2_dir on
         # every path now (normal, abort, signal — #287 a Q6 removed the
         # redundant double cleanup)
@@ -2064,10 +2103,13 @@ if [ -n "$W2_BLOCK_SHARE" ]; then
     else
         fail "W2 share scan: mktemp failure must warn and skip (got: $_w2out)"
     fi
-    _w2out=$(w2_run "$W2_BLOCK_SHARE" true || true)
+    _w2out=$(w2_run "$W2_BLOCK_SHARE" true flow || true)
     if ! printf '%s' "$_w2out" | grep -q 'scan skipped' &&
+        printf '%s' "$_w2out" | grep -q '^WARN|ddev share|DIRNAME-CALLED/.ddev: group-write missing' &&
+        printf '%s' "$_w2out" | grep -qF 'opk ensure-shared' &&
+        printf '%s' "$_w2out" | grep -q 'LIST-CARRIED-FIND-MARKER' &&
         printf '%s' "$_w2out" | grep -q 'RM-CALLED'; then
-        pass "W2 share scan: working mktemp flows find→report→cleanup (control)"
+        pass "W2 share scan: working mktemp flows scan→report→cleanup (control)"
     else
         fail "W2 share scan control broken (got: $_w2out)"
     fi
