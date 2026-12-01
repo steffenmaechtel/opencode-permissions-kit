@@ -2223,6 +2223,21 @@ if printf '%s' "$_out" | grep -qF "lockout risk: $WORK/zone/scan/nested/repo/.gi
 else
     fail "status renderer: recursive lockout row missing (out=$(printf '%s' "$_out" | grep lockout | head -2))"
 fi
+# #846 sweep strip arm: the lockout rows render the tr-stripped gitdir
+# path (the status/doctor twins' idiom — this surface's first strip).
+# A TAB is legal in a filename; the fixture twins the nested repo under
+# a tab-named copy — the strip renders it as its tab-less sibling name,
+# the raw path must not reach the rows. Still the foreign/OFF state, so
+# the rows render the risk form.
+git -C "$WORK/zone/scan" init -q -b main "cl$(printf '\t')one5"
+: >"$WORK/zone/scan/cl$(printf '\t')one5/.git/index"
+_out=$(_core_run 'INSTALL_CONF="$WORK/install-render.conf" _git_heal_status')
+if printf '%s' "$_out" | grep -qF "lockout risk: $WORK/zone/scan/clone5/.git/index" &&
+    ! printf '%s' "$_out" | grep -qF "scan/cl$(printf '\t')one5/.git/index"; then
+    pass "status renderer: lockout rows render the control-byte-stripped path (#846)"
+else
+    fail "status renderer: #846 strip arm (out=$(printf '%s' "$_out" | grep lockout | head -3)) (#846)"
+fi
 # The find partial-failure notice rides the same output (#674 c E4):
 # one honesty line for the unreadable subtree, rows still rendered.
 # Root-hermetic (#818 a T4): root reads through the 000 subtree, the

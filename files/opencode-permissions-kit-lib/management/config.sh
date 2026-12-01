@@ -182,6 +182,10 @@ OPENCODE_GROUP="opencode"
 if [ -f "$INSTALL_CONF" ]; then
     . "$INSTALL_CONF"
 fi
+# The stamp prints SANITIZED (hand-edited conf bytes — the #842 class;
+# the bin/opk banner sibling, #846 sweep / F23): control bytes become
+# '?' before ui_banner and the report rows render the stamp.
+VERSION="$(printf '%s' "${VERSION:-}" | tr -c 'A-Za-z0-9_.-' '?')"
 DEFAULT_USER="${DEFAULT_USER:-${SUDO_USER:-$(whoami)}}"
 OPENCODE_USER="${OPENCODE_USER:-opencode}"
 # Shape-gate the sourced value (#243 e X1 mirror, pr-00263 a F2b): the

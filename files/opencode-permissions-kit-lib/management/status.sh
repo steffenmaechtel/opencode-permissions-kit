@@ -184,6 +184,10 @@ case "$OPENCODE_USER" in
         OPENCODE_USER=opencode
         ;;
 esac
+# The stamp prints SANITIZED (hand-edited conf bytes — the #842 class;
+# the bin/opk banner sibling, #846 sweep / F23): control bytes become
+# '?' before ui_banner and the report rows render the stamp.
+VERSION="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9_.-' '?')"
 # Sharing group: the opencode user's own usergroup; prefer the live value.
 OPENCODE_GROUP="${OPENCODE_GROUP:-opencode}"
 LIVE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"

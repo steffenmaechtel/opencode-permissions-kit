@@ -350,8 +350,8 @@ _dgh_run() {
 _dgh_stage
 _out=$(_dgh_run || true)
 if printf '%s' "$_out" | grep -q "git-heal.*OFF — 'sudo opk git-heal on'" &&
-    printf '%s' "$_out" | grep -q "git-heal-file.*$WORK/dgh/proj/.git/index is $(id -un)-owned — agent git" &&
-    printf '%s' "$_out" | grep -q "git-heal-file.*$WORK/dgh/proj/.git/ORIG_HEAD is $(id -un)-owned"; then
+    printf '%s' "$_out" | grep -q "lockout.*$WORK/dgh/proj/.git/index is $(id -un)-owned — agent git" &&
+    printf '%s' "$_out" | grep -q "lockout.*$WORK/dgh/proj/.git/ORIG_HEAD is $(id -un)-owned"; then
     pass "doctor git-heal: OFF state + lockout rows incl. a widened operand"
 else
     fail "doctor git-heal: OFF/lockout rows broken (out=$(printf '%s' "$_out" | head -4))"
@@ -476,8 +476,8 @@ git -C "$WORK/dgh/ptproj" -c user.email=t@e -c user.name=t commit -q --allow-emp
 mv "$WORK/dgh/ptproj/.git" "$WORK/dgh/ptstor/ptproj.git"
 printf 'gitdir: %s\n' "$WORK/dgh/ptstor/ptproj.git" >"$WORK/dgh/ptproj/.git"
 _out=$(_dgh_run "$WORK/dgh/ptproj" || true)
-if printf '%s' "$_out" | grep -q "git-heal-file.*$WORK/dgh/ptstor/ptproj.git/index is $(id -un)-owned (transient —" &&
-    printf '%s' "$_out" | grep -q "git-heal-file.*$WORK/dgh/ptstor/ptproj.git/HEAD is $(id -un)-owned (transient —"; then
+if printf '%s' "$_out" | grep -q "lockout.*$WORK/dgh/ptstor/ptproj.git/index is $(id -un)-owned (transient —" &&
+    printf '%s' "$_out" | grep -q "lockout.*$WORK/dgh/ptstor/ptproj.git/HEAD is $(id -un)-owned (transient —"; then
     pass "doctor git-heal: a pointer-file project classifies through the resolved gitdir (#777)"
 else
     fail "doctor git-heal: pointer classification (out=$(printf '%s' "$_out" | grep -E 'git-heal' | head -3)) (#777)"
@@ -500,12 +500,19 @@ mkdir -p "$WORK/dgh/ptgarbage"
 printf 'not a pointer\n' >"$WORK/dgh/ptgarbage/.git"
 _out=$(_dgh_run "$WORK/dgh/ptgarbage" || true)
 if printf '%s' "$_out" | grep -qF "skip (pointer): no gitdir: line: $WORK/dgh/ptgarbage/.git" &&
-    ! printf '%s' "$_out" | grep -qF 'git-heal-file' &&
+    ! printf '%s' "$_out" | grep -qF 'lockout' &&
     ! printf '%s' "$_out" | grep -qF 'not classified'; then
     pass "doctor git-heal: a refused pointer renders the resolver note, classifies nothing (S4, review a)"
 else
     fail "doctor git-heal: refusal arm (out=$(printf '%s' "$_out" | grep -E 'git-heal|skip' | head -2)) (review a S4)"
 fi
+# Twin alignment (#847): the lockout rows render under the "lockout"
+# label on BOTH surfaces — the old doctor-only "git-heal-file" coinage
+# is gone from the shipped source entirely (an absence pin counts
+# commented lines by design, so a commented-out label cannot sneak
+# back).
+check_absent "doctor git-heal: no 'git-heal-file' label remains (#847)" \
+    "$LIB" -qF 'git-heal-file'
 
 # Wholesale-swap detection row (#653 family, #703): the doctor twin
 # flags owner($DOCTOR_ROOT/.git) != owner($DOCTOR_ROOT). Same stat-stub
@@ -758,6 +765,27 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
 else
     echo "skip: acl tools unavailable -- the #839 a F5 birth-net strip arm did not run"
 fi
+# #846 + #847 arm: the drift rows and the lockout rows render the
+# tr-stripped gitdir path, and the lockout rows carry the status
+# twin's "lockout" label (#847 — the form depends on the ambient heal
+# state, the label + path do not). A TAB is legal in a filename; the
+# fixture twins the project under a tab-named copy — the strip renders
+# it as its tab-less sibling name, the raw path must not reach the rows.
+_dgtab="$WORK/dgh/proj-with$(printf '\t')tab"
+cp -a "$WORK/dgh/proj" "$_dgtab"
+# The ambient fixture is healed (sticky .git, _ddr_reset) — unheal the
+# twin so the drift row fires for it.
+chmod -t "$_dgtab/.git"
+_out=$(_dgh_run "$_dgtab" || true)
+if printf '%s' "$_out" | grep -qF "$WORK/dgh/proj-withtab/.git — sticky bit missing on the gitdir" &&
+    printf '%s' "$_out" | grep -q "lockout.*proj-withtab/.git/index is $(id -un)-owned" &&
+    ! printf '%s' "$_out" | grep -qF "$_dgtab/.git — sticky" &&
+    ! printf '%s' "$_out" | grep -qF "$_dgtab/.git/index is"; then
+    pass "doctor git-heal: drift + lockout rows render the stripped path under the lockout label (#846, #847)"
+else
+    fail "doctor git-heal: #846/#847 strip arm (out=$(printf '%s' "$_out" | grep -E 'sticky|lockout' | head -3)) (#846)"
+fi
+rm -rf "${_dgtab:?}"
 # #836 other-write leg: the effectively-writable key covers
 # other-write too (position 9 of stat %A) — a 646 config is drift
 # even with the group leg quiet.

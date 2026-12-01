@@ -959,6 +959,10 @@ _git_heal_status() {
     _ghc_progress_tee "checking lockouts" <"$_ghc_stt_list" |
         while IFS= read -r _ghc_stt_gd; do
             [ -n "$_ghc_stt_gd" ] || continue
+            # Render strip (#846 sweep, the status/doctor twins' idiom):
+            # the rows print the tr-stripped gitdir path, stat keeps the
+            # raw operand.
+            _ghc_stt_gkey=$(printf '%s\n' "$_ghc_stt_gd" | tr -d '\000-\037\177')
             for _ghc_stt_f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
                 MERGE_HEAD MERGE_MSG MERGE_MODE AUTO_MERGE \
                 CHERRY_PICK_HEAD REVERT_HEAD; do
@@ -969,9 +973,9 @@ _git_heal_status() {
                         # line carries path + owner — the old wrap broke
                         # the sentence mid-verb ("operation / heals it):").
                         ui_detail "lockout (transient — the next developer git operation heals it):"
-                        ui_detail "$_ghc_stt_gd/$_ghc_stt_f is $_ghc_stt_own-owned"
+                        ui_detail "$_ghc_stt_gkey/$_ghc_stt_f is $_ghc_stt_own-owned"
                     else
-                        ui_detail "lockout risk: $_ghc_stt_gd/$_ghc_stt_f is $_ghc_stt_own-owned —"
+                        ui_detail "lockout risk: $_ghc_stt_gkey/$_ghc_stt_f is $_ghc_stt_own-owned —"
                         ui_detail "'sudo opk git-heal on' heals and keeps it healed"
                     fi
                     # Hint counter (the temp file above): one mark per
