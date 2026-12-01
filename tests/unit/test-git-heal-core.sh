@@ -2238,6 +2238,10 @@ if printf '%s' "$_out" | grep -qF "lockout risk: $WORK/zone/scan/clone5/.git/ind
 else
     fail "status renderer: #846 strip arm (out=$(printf '%s' "$_out" | grep lockout | head -3)) (#846)"
 fi
+# Immediate cleanup, the status/doctor twin arms' discipline (#870 a A3):
+# the twin's population must not leak into later zone/scan arms (a
+# future negative pin there would inherit phantom clone5 rows).
+rm -rf "${WORK:?}/zone/scan/cl$(printf '\t')one5"
 # The find partial-failure notice rides the same output (#674 c E4):
 # one honesty line for the unreadable subtree, rows still rendered.
 # Root-hermetic (#818 a T4): root reads through the 000 subtree, the

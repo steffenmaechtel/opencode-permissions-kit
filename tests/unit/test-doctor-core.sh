@@ -786,6 +786,52 @@ else
     fail "doctor git-heal: #846/#847 strip arm (out=$(printf '%s' "$_out" | grep -E 'sticky|lockout' | head -3)) (#846)"
 fi
 rm -rf "${_dgtab:?}"
+# A4 (#870 a): the foreign hooksPath value prints STRIPPED — the
+# status twin pins the behavior; git round-trips control bytes
+# verbatim (probed, review a). The ambient state after this arm is
+# foreign, which the A1 arm below asserts around.
+git config -f "$WORK/dgh/devhome/.gitconfig" core.hooksPath \
+    "$(printf '/tmp/d\ty/hooks')"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -q 'foreign value (/tmp/dy/hooks)' &&
+    ! printf '%s' "$_out" | grep -qF "$(printf '/tmp/d\ty/hooks')"; then
+    pass "doctor git-heal: the foreign value renders the control-byte-stripped form (#870 a A4)"
+else
+    fail "doctor git-heal: A4 foreign strip arm (out=$(printf '%s' "$_out" | grep -F 'foreign' | head -2)) (#870 a A4)"
+fi
+# A1 (#870 a): the drift why-texts print the conf-extracted developer
+# name STRIPPED — a junk DEFAULT_USER conf (the fixture conf carries
+# the real invoking user) reaches the value column only through the
+# show sibling; the mirror harness runs the junk conf.
+_dgh_run_dujunk() {
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/dgh/devhome/.gitconfig" \
+            GH_LIBDIR="$WORK/dgh/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        . "$_dgh_repo_lib/sh/git-heal-core.sh"
+        export GH_STORAGE="$WORK/dgh/ptstor" GH_CONF_RELAX=1
+        INSTALL_CONF="$WORK/dgh/install-junk.conf"
+        DOCTOR_ROOT="${1:-$WORK/dgh/proj}"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+    ) 2>&1
+}
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
+    "$(printf 'dev\tjunk')" "$WORK/dgh/ptstor" >"$WORK/dgh/install-junk.conf"
+_out=$(_dgh_run_dujunk || true)
+if printf '%s' "$_out" | grep -qF "(not devjunk)" &&
+    ! printf '%s' "$_out" | grep -qF "$(printf 'dev\tjunk')"; then
+    pass "doctor git-heal: drift why-texts print the control-byte-stripped conf name (#870 a A1)"
+else
+    fail "doctor git-heal: A1 why-text strip arm (out=$(printf '%s' "$_out" | grep -F 'not dev' | head -2)) (#870 a A1)"
+fi
+# Restore the ambient ON state the earlier arms trained (the #836/#840
+# arms below assert drift rows, state-independent, but the pointer
+# arms further down rely on the fixture gitconfig's recorded value).
+git config -f "$WORK/dgh/devhome/.gitconfig" core.hooksPath \
+    "$WORK/dgh/lib/git-heal/hooks"
 # #836 other-write leg: the effectively-writable key covers
 # other-write too (position 9 of stat %A) — a 646 config is drift
 # even with the group leg quiet.

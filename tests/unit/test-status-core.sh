@@ -667,6 +667,70 @@ else
 fi
 _ghd_reset
 rm -rf "${_ghstab:?}"
+# A1 (#870 a): the drift why-texts print the conf-derived developer
+# name STRIPPED — a junk DEFAULT_USER reaches the value column only
+# through the show sibling (the ownership compares keep the raw
+# value; with the junk name every owner leg fires, so the healed
+# drift fixture suffices). Ambient state OFF, no hooksPath set yet.
+_ghs_run_dujunk() {
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/ghs/devhome/.gitconfig"
+        . "$UI_LIB"
+        . "$LIB"
+        . "$GH_CORE"
+        export GH_STORAGE="$WORK/ghs/ptstor" GH_CONF_RELAX=1
+        DEFAULT_USER="$(printf 'dev\tjunk')"
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs/lib"
+        INSTALL_CONF="$WORK/ghs/install.conf"
+        PROJECTS_CONF="$WORK/ghs/projects.conf"
+        status_section_git_heal
+    ) 2>&1
+}
+_ghd_reset
+_out=$(_ghs_run_dujunk || true)
+if printf '%s' "$_out" | grep -qF "(not devjunk)" &&
+    ! printf '%s' "$_out" | grep -qF "$(printf 'dev\tjunk')"; then
+    pass "git-heal section: drift why-texts print the control-byte-stripped conf name (#870 a A1)"
+else
+    fail "git-heal section: A1 why-text strip arm (out=$(printf '%s' "$_out" | grep -F 'not dev' | head -2)) (#870 a A1)"
+fi
+# A6 (#870 a): the scan helper's skip row prints the conf-line label
+# and root STRIPPED — a TAB-named unreadable root reaches the row only
+# through the show siblings (the find operand keeps the raw root).
+# Root-hermetic guard like the git-heal-core find-notice arm: root
+# reads through the 000 dir, the skip row never fires there.
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/scan6/x$(printf '\t')y"
+    chmod 000 "$WORK/scan6/x$(printf '\t')y"
+    _out=$(
+        (
+            PATH="$STUB:$PATH"
+            export PATH NO_COLOR=1
+            . "$UI_LIB"
+            . "$LIB"
+            _st_ddev_scan "ddev share: scanning $WORK/scan6/x$(printf '\t')y" \
+                "$WORK/scan6/x$(printf '\t')y" "$WORK/scan6-out"
+        ) 2>&1 || true
+    )
+    if printf '%s' "$_out" | grep -qF "root unreadable for this caller: $WORK/scan6/xy" &&
+        ! printf '%s' "$_out" | grep -qF "$(printf 'x\ty')"; then
+        pass "ddev share: the scan skip row renders the control-byte-stripped label and root (#870 a A6)"
+    else
+        fail "ddev share: A6 scan strip arm (out=$(printf '%s' "$_out" | head -2)) (#870 a A6)"
+    fi
+    rm -rf "${WORK:?}/scan6"
+else
+    echo "  pin skipped: A6 scan strip arm needs a non-root uid (root reads through 000) (#870 a A6)"
+fi
+# A9 (#870 a): source pins for the two F21 strip siblings the F21
+# behavioral arm does not reach (the uid-0 and active-hook rows) —
+# dropping either strip must fail loud.
+check_live "ddev() hook uid-0 row prints the stripped conf name (#870 a A9)" \
+    "$LIB" -qF "developer '\$_st_du_show' has uid 0"
+check_live "ddev() hook active row prints the stripped rc path (#870 a A9)" \
+    "$LIB" -qF 'active — $_st_hooked_show'
 # #836 mechanism pins (tool-gated; both surfaces rest on these — the
 # doctor twin pins its own rendering, the mechanism once): (1) POSIX —
 # a default ACL is a per-directory umask override, births under a
@@ -1189,6 +1253,20 @@ if printf '%s' "$_out" | grep -q 'git-heal.*OFF — core.hooksPath holds a forei
 else
     fail "git-heal section: foreign row broken (out=$(printf '%s' "$_out" | head -4))"
 fi
+# A4 (#870 a): the foreign value prints STRIPPED — git round-trips
+# control bytes verbatim through config storage (probed, review a),
+# so a TAB-bearing hooksPath reaches the row only through the show
+# sibling. Restore the /dev/null ambient for the arms below.
+git config -f "$WORK/ghs/devhome/.gitconfig" core.hooksPath \
+    "$(printf '/tmp/x\ty/hooks')"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -q 'git-heal.*foreign value (/tmp/xy/hooks)' &&
+    ! printf '%s' "$_out" | grep -qF "$(printf '/tmp/x\ty/hooks')"; then
+    pass "git-heal section: the foreign value renders the control-byte-stripped form (#870 a A4)"
+else
+    fail "git-heal section: A4 foreign strip arm (out=$(printf '%s' "$_out" | grep -F 'foreign' | head -2)) (#870 a A4)"
+fi
+git config -f "$WORK/ghs/devhome/.gitconfig" core.hooksPath /dev/null
 
 # #818 a G2, the status twin: the XDG-only home. GH_GITCONFIG points
 # at a primary that does not exist, GH_GITCONFIG_XDG carries the kit

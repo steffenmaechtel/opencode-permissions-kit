@@ -316,6 +316,14 @@ check_live "#163: the pre-upgrade backup copy is atomic" \
 check_live "#163: the fallback restore is atomic" \
     "$UPDATE_CORE" \
     -qF 'copy_binary_atomic "$BACKUP_DIR/opencode.current" "$SYSTEM_BIN"'
+# A5 (#870 a): the install.conf fallback arm (the deployed norm — no
+# VERSION file ships to the library) sanitizes the extracted stamp at
+# extraction; the floor gate alone lets CR-bearing junk through
+# (probed, review a). The repo-VERSION arm is anchored-gated at 647
+# and needs no arm.
+check_live "update.sh: the conf fallback arm sanitizes the stamp (#870 a A5)" \
+    "$UPDATE" \
+    -qF "VERSION=\"\$(printf '%s' \"\$VERSION\" | tr -c"
 check "#163: no direct sudo-cp onto/from SYSTEM_BIN remains" \
     sh -c "! grep -qF 'sudo cp \"\$src\" \"\$SYSTEM_BIN\"' \"\$1\" \
         && ! grep -qF 'sudo cp \"\$SYSTEM_BIN\" \"\$BACKUP_DIR/opencode.current\"' \"\$1\" \

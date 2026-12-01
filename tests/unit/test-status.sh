@@ -3370,8 +3370,8 @@ if grep -q '^_st_progress_tee() {' "$STATUS_CORE" &&
 else
     fail "#210: scan helpers not found in the section lib (anchor drift?)"
 fi
-if live_src "$STATUS_CORE" | grep -qF '_st_ddev_scan "ddev share: scanning $_st_root" "$_st_root" "$_st_share_list"' &&
-    live_src "$STATUS_CORE" | grep -qF '_st_ddev_scan "win hosts: scanning $_st_root" "$_st_root" "$_st_hosts_list"' &&
+if live_src "$STATUS_CORE" | grep -qF '_st_ddev_scan "ddev share: scanning $_st_rootshow" "$_st_root" "$_st_share_list"' &&
+    live_src "$STATUS_CORE" | grep -qF '_st_ddev_scan "win hosts: scanning $_st_rootshow" "$_st_root" "$_st_hosts_list"' &&
     ! grep -qE 'find "\$_st_root" .* -name \.ddev' "$STATUS" "$STATUS_CORE"; then
     pass "#210: both scan sites run through the shared helper (emitter sweep)"
 else

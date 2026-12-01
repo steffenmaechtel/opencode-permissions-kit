@@ -666,6 +666,11 @@ doctor_git_heal() {
     # the owner-leg compare and fire a drift row for every owner (and
     # the state leg's getent lookup misses the name too).
     _dgh_dev=$(sed -n 's/^DEFAULT_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")
+    # The conf-derived name prints stripped inside the drift why-texts
+    # below (#870 a A1 — the status-core twin's comment carries the
+    # class); the ownership compares and the getent operand keep the
+    # raw value.
+    _dgh_devshow="$(printf '%s' "$_dgh_dev" | tr -d '\000-\037\177')"
     # Kit pieces: heal script + four hooks under the library.
     _dgh_ok=1
     [ -f "$_dgh_lib/git-heal/heal-index-head" ] || _dgh_ok=0
@@ -721,7 +726,9 @@ doctor_git_heal() {
             ui_detail "git workflow (git add / git switch) green across developer checkouts/pulls"
             ;;
         foreign)
-            ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_dgh_cur)"
+            # The status-core twin's comment carries the class (#870 a A4).
+            _dgh_curshow="$(printf '%s\n' "$_dgh_cur" | tr -d '\000-\037\177')"
+            ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_dgh_curshow)"
             ui_detail "the heal hooks are not in effect; 'sudo opk git-heal on' refuses foreign values —"
             ui_detail "remove the value yourself, then re-run it (git heal on guard)"
             ;;
@@ -929,7 +936,7 @@ doctor_git_heal() {
             # EVERY owner — the state row above already carries the
             # "unknown" signal for that conf state.
             if [ -n "$_dgh_dev" ] && [ "$_dgh_own" != "$_dgh_dev" ]; then
-                _dgh_why="$_dgh_own-owned (not $_dgh_dev)"
+                _dgh_why="$_dgh_own-owned (not $_dgh_devshow)"
             fi
             _dgh_mode=$(stat -c %A "$_dgh_p" 2>/dev/null) || continue
             # Write legs key on EFFECTIVE write (#836; the status-core
@@ -1096,7 +1103,7 @@ doctor_git_heal() {
                     # Owner leg gated on a readable dev name (the
                     # entries-loop twin's #785 b A5 class).
                     if [ -n "$_dgh_dev" ] && [ "$_dgh_pown" != "$_dgh_dev" ]; then
-                        _dgh_pwhy="$_dgh_pown-owned (not $_dgh_dev)"
+                        _dgh_pwhy="$_dgh_pown-owned (not $_dgh_devshow)"
                     fi
                     if [ "$_dgh_wstrict" = 1 ]; then
                         # classic-only legs: group write, other write

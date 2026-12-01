@@ -183,8 +183,9 @@ if [ -f "$INSTALL_CONF" ]; then
     . "$INSTALL_CONF"
 fi
 # The stamp prints SANITIZED (hand-edited conf bytes — the #842 class;
-# the bin/opk banner sibling, #846 sweep / F23): control bytes become
-# '?' before ui_banner and the report rows render the stamp.
+# the bin/opk banner sibling, #846 sweep / F23): every byte outside
+# A-Za-z0-9_.- becomes '?' before ui_banner and the report rows render
+# the stamp — a clean stamp shows as written.
 VERSION="$(printf '%s' "${VERSION:-}" | tr -c 'A-Za-z0-9_.-' '?')"
 DEFAULT_USER="${DEFAULT_USER:-${SUDO_USER:-$(whoami)}}"
 OPENCODE_USER="${OPENCODE_USER:-opencode}"

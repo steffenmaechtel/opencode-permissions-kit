@@ -141,6 +141,12 @@ _st_ddev_scan() {
     _sts_label="$1"
     _sts_root="$2"
     _sts_out="$3"
+    # Render strip (#870 a A6, the #846 sweep discipline): label and
+    # root carry the conf line — the skip row and the live progress
+    # line print the tr-stripped forms; the find operand below stays
+    # raw.
+    _sts_labelshow="$(printf '%s\n' "$_sts_label" | tr -d '\000-\037\177')"
+    _sts_rootshow="$(printf '%s\n' "$_sts_root" | tr -d '\000-\037\177')"
     # Root readability gate (#322): an EXISTING root this caller cannot
     # read used to produce an EMPTY list — the report rendered its rows
     # over that tree as if nothing lived there (false-clean over an
@@ -151,7 +157,7 @@ _st_ddev_scan() {
     # registered ROOT is load-bearing for the row's meaning.
     # Skip-with-note, never block: the remaining roots still scan.
     if [ -e "$_sts_root" ] && { [ ! -r "$_sts_root" ] || [ ! -x "$_sts_root" ]; }; then
-        ui_kv_warn "$_sts_label" "scan skipped — root unreadable for this caller: $_sts_root"
+        ui_kv_warn "$_sts_labelshow" "scan skipped — root unreadable for this caller: $_sts_rootshow"
         : >"$_sts_out"
         return 0
     fi
@@ -180,7 +186,7 @@ _st_ddev_scan() {
     if [ "$_sts_progress" = true ]; then
         # shellcheck disable=SC2086  # find expression words, built above
         find "$_sts_root" $_sts_expr -print0 2>/dev/null |
-            _st_progress_tee "$_sts_label" |
+            _st_progress_tee "$_sts_labelshow" |
             tr '\0' '\n' >"$_sts_out"
     else
         # shellcheck disable=SC2086  # find expression words, built above
@@ -476,7 +482,11 @@ status_section_git_heal() {
             ui_detail "git workflow (git add / git switch) green across developer checkouts/pulls"
             ;;
         foreign)
-            ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_st_gh_cur)"
+            # The foreign value is untrusted read-back (the developer's
+            # global gitconfig) — it prints stripped, the compare above
+            # kept the raw value (#870 a A4, the #846 discipline).
+            _st_gh_curshow="$(printf '%s\n' "$_st_gh_cur" | tr -d '\000-\037\177')"
+            ui_kv "git-heal" "OFF — core.hooksPath holds a foreign value ($_st_gh_curshow)"
             ui_detail "the heal hooks are not in effect; 'sudo opk git-heal on' refuses foreign values —"
             ui_detail "remove the value yourself, then re-run it (git heal on guard)"
             ;;
@@ -503,6 +513,11 @@ status_section_git_heal() {
     # renders the conf as written (bounded display residual; the
     # sanctioned writer refuses such lines).
     [ -f "$PROJECTS_CONF" ] || return 0
+    # The conf-derived developer name prints stripped inside the drift
+    # why-texts below (#870 a A1 — the F21 class completing its own
+    # sweep: the path component got the strip, the owner name rode
+    # raw). The ownership COMPARES below keep the raw value.
+    _st_gh_dushow="$(printf '%s' "$DEFAULT_USER" | tr -d '\000-\037\177')"
     # Loud but never fatal (#674 b D3): a swallowed mktemp failure
     # would silently drop the lockout rows this section exists to
     # show (the on-sweep twin fails loud).
@@ -772,7 +787,7 @@ status_section_git_heal() {
             # EVERY owner — the state row above already carries the
             # "unknown" signal for that conf state.
             if [ -n "$DEFAULT_USER" ] && [ "$_st_gh_own" != "$DEFAULT_USER" ]; then
-                _st_gh_why="$_st_gh_own-owned (not $DEFAULT_USER)"
+                _st_gh_why="$_st_gh_own-owned (not $_st_gh_dushow)"
             fi
             _st_gh_mode=$(stat -c %A "$_st_gh_p" 2>/dev/null) || continue
             # Write legs key on EFFECTIVE write (#836): on an
@@ -944,7 +959,7 @@ status_section_git_heal() {
                     # Owner leg gated on a readable DEFAULT_USER (the
                     # entries-loop twin's #785 b A5 class).
                     if [ -n "$DEFAULT_USER" ] && [ "$_st_gh_pown" != "$DEFAULT_USER" ]; then
-                        _st_gh_pwhy="$_st_gh_pown-owned (not $DEFAULT_USER)"
+                        _st_gh_pwhy="$_st_gh_pown-owned (not $_st_gh_dushow)"
                     fi
                     if [ "$_st_gh_wstrict" = 1 ]; then
                         # classic-only legs: group write, other write
@@ -1723,7 +1738,8 @@ _st_ddev_basic() {
         [ -n "$_st_home" ] || _st_home="/home/$DEFAULT_USER"
         # F21 class (the Sharing row's strip twin in this section): the
         # conf-derived developer name and its fallback home print
-        # stripped; the operands above (id/getent/grep) stay raw.
+        # stripped; the raw operands (id/getent/grep and the [ -d ]
+        # probe below) stay raw wherever they sit.
         _st_du_show="$(printf '%s' "$DEFAULT_USER" | tr -d '\000-\037\177')"
         _st_dh_show="$(printf '%s' "$_st_home" | tr -d '\000-\037\177')"
         if [ "$_st_dev_uid" = "0" ]; then
@@ -1818,15 +1834,19 @@ _st_ddev_share_scan() {
                 # verdict could be "All green" over a dead scan) and its
                 # cleanup rm -f'd the device node when root ran it.
                 _st_share_list=$(mktemp) || _st_share_list=""
+                # Render strip (#870 a A6): the conf-line root prints
+                # stripped (skip row, scan label); the find operand
+                # below stays raw.
+                _st_rootshow="$(printf '%s\n' "$_st_root" | tr -d '\000-\037\177')"
                 if [ -z "$_st_share_list" ]; then
-                    ui_kv_warn "ddev share" "scan skipped for $_st_root — mktemp failed (check TMPDIR / /tmp)"
+                    ui_kv_warn "ddev share" "scan skipped for $_st_rootshow — mktemp failed (check TMPDIR / /tmp)"
                     continue
                 fi
                 # Live progress (issue #210): on a terminal the scan helper
                 # streams a found-count + elapsed line while the walk runs —
                 # minutes on a WSL host with many projects and a cold cache;
                 # piped runs stay byte-identical to a bare find.
-                _st_ddev_scan "ddev share: scanning $_st_root" "$_st_root" "$_st_share_list"
+                _st_ddev_scan "ddev share: scanning $_st_rootshow" "$_st_root" "$_st_share_list"
                 while IFS= read -r _st_d; do
                     ddev_reshare_needed "$_st_d" "$OPENCODE_USER" || continue
                     # Render strip (#846 sweep): the scanned project dir
@@ -2134,13 +2154,17 @@ _st_ddev_win_hosts() {
                 # 0.0.48b W2: fail-loud mktemp (no /dev/null fallback — see
                 # the ddev share scan above for the rationale).
                 _st_hosts_list=$(mktemp) || _st_hosts_list=""
+                # Render strip (#870 a A6): the conf-line root prints
+                # stripped (skip row, scan label); the find operand
+                # below stays raw.
+                _st_rootshow="$(printf '%s\n' "$_st_root" | tr -d '\000-\037\177')"
                 if [ -z "$_st_hosts_list" ]; then
-                    ui_kv_warn "hosts (win)" "scan skipped for $_st_root — mktemp failed (check TMPDIR / /tmp)"
+                    ui_kv_warn "hosts (win)" "scan skipped for $_st_rootshow — mktemp failed (check TMPDIR / /tmp)"
                     continue
                 fi
                 # Shared scan helper (see the ddev share scan above): same
                 # prune rules, same live progress line (issue #210).
-                _st_ddev_scan "win hosts: scanning $_st_root" "$_st_root" "$_st_hosts_list"
+                _st_ddev_scan "win hosts: scanning $_st_rootshow" "$_st_root" "$_st_hosts_list"
                 # Main-shell loop via redirect (issue #158 — the summary's
                 # severity counters must see the ui_kv_warn rows; see the
                 # ddev share scan above).
