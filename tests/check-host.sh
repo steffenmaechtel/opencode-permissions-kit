@@ -14,7 +14,8 @@
 #   git, make, python3, shellcheck
 #   shfmt — EXACT version v3.14.1 (format gate; formatting output
 #           drifts between shfmt versions, so the pin is hard:
-#           make install-shfmt downloads it)
+#           make install-shfmt installs it, downloading only when
+#           no digest-verified copy is in place)
 #   setsid + script (util-linux) — hermetic/pty ui prompt tests
 # Optional (reported, never blocking):
 #   docker, curl, tar + xz  — e2e suites only (make e2e / e2e-rootless)

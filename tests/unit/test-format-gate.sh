@@ -228,10 +228,29 @@ _isf="$(work_new)" || {
 }
 if [ -d "$_isf" ]; then
     mkdir -p "$_isf/bin"
-    # failing curl: `curl -fsSL -o <path> <url>` -> $3 is the -o
-    # target; records its own invocation (F2 discriminates WHERE a
-    # run failed)
-    printf '#!/bin/sh\nprintf garbage >"$3"\ntouch "$0.ran"\nexit 22\n' >"$_isf/curl"
+    # failing curl: resolves the -o target order-independently (the
+    # #867 retry flags moved the target out of argv position $3 -- a
+    # positional stub would scatter garbage into the cwd unnoticed);
+    # writes garbage to the -o target before failing -- a non-atomic
+    # recipe that writes the destination directly must break the
+    # survival rider (review b D1); records its own invocation (F2
+    # discriminates WHERE a run failed)
+    cat >"$_isf/curl" <<'ISFCURL'
+#!/bin/sh
+_out=""
+while [ $# -gt 0 ]; do
+    if [ "$1" = "-o" ]; then
+        _out="$2"
+        shift 2
+        continue
+    fi
+    shift
+done
+[ -n "$_out" ] || exit 1
+printf garbage >"$_out"
+touch "$0.ran"
+exit 22
+ISFCURL
     chmod +x "$_isf/curl"
     # a pre-existing "install" for the B2 rider -- it must survive untouched
     printf '#!/bin/sh\necho v3.14.1\n' >"$_isf/bin/shfmt"
@@ -272,7 +291,18 @@ if [ -d "$_isf" ]; then
     mkdir -p "$_isf/okstub" "$_isf/okbin"
     cat >"$_isf/okstub/curl" <<'OKSTUB'
 #!/bin/sh
-printf '#!/bin/sh\necho v9.9.9-stub\n' >"$3"
+# order-independent -o resolution (see the fail stub above, #867)
+_out=""
+while [ $# -gt 0 ]; do
+    if [ "$1" = "-o" ]; then
+        _out="$2"
+        shift 2
+        continue
+    fi
+    shift
+done
+[ -n "$_out" ] || exit 1
+printf '#!/bin/sh\necho v9.9.9-stub\n' >"$_out"
 exit 0
 OKSTUB
     chmod +x "$_isf/okstub/curl"
@@ -330,14 +360,63 @@ OKSTUB
     else
         fail "SHFMT_SHA256_* platform pins: $_n_sha of 4 present/well-formed"
     fi
-    # F1 (round c): the fail-stub models argv position $3 -- valid only
-    # while the recipe keeps `curl -fsSL -o "$$tmp"`; a reorder must be
-    # LOUD, not a silently vacuous atomicity pin.
-    if grep -qF 'curl -fsSL -o "$$tmp"' Makefile; then
-        pass "install-shfmt curl shape pinned (fail-stub argv model valid)"
+    # F1 (round c, #867): the stubs resolve the -o target
+    # order-independently, so the shape pin holds the full curl line --
+    # retry backoff included (PR #865's red was a transient failure of
+    # exactly this fetch); a flag drift must be LOUD, not a silently
+    # vacuous atomicity/retry pin.
+    if grep -qF 'curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$$tmp"' Makefile; then
+        pass "install-shfmt curl shape pinned (retry backoff + -o target)"
     else
-        fail "install-shfmt curl invocation shape changed -- the fail-stub \$3 model is stale (F1)"
+        fail "install-shfmt curl invocation shape changed -- retry backoff or -o target drifted (#867/F1)"
     fi
+    # #867 verify-and-noop: an existing binary whose digest matches the
+    # platform pin skips the download -- the CI cache-hit path. The skip
+    # is DIGEST-based, never --version-based: the noop must not execute
+    # the candidate (the F28 discipline carried onto the warm path).
+    # Positive arm: matching digest (passed as the platform override,
+    # the ok-arm seam) and a recording FAIL-curl stub -- the noop must
+    # never reach the network: rc 0, curl not invoked, bytes untouched,
+    # exec bit kept, skip observable in the log.
+    mkdir -p "$_isf/noopbin" "$_isf/recstub"
+    printf '#!/bin/sh\necho v9.9.9-noop\n' >"$_isf/noop-payload"
+    printf '#!/bin/sh\ntouch "$0.ran"\nexit 22\n' >"$_isf/recstub/curl"
+    chmod +x "$_isf/recstub/curl"
+    cp "$_isf/noop-payload" "$_isf/noopbin/shfmt"
+    chmod +x "$_isf/noopbin/shfmt"
+    if command -v sha256sum >/dev/null 2>&1; then
+        _noop_sha="$(sha256sum "$_isf/noop-payload" | awk '{print $1}')"
+    else
+        _noop_sha="$(shasum -a 256 "$_isf/noop-payload" | awk '{print $1}')"
+    fi
+    _noop_override=""
+    [ -n "$_isf_plat" ] && _noop_override="SHFMT_SHA256_${_isf_plat}=$_noop_sha"
+    # shellcheck disable=SC2086  # _noop_override is one KEY=VALUE word (or empty)
+    PATH="$_isf/recstub:$PATH" SHFMT_BIN_DIR="$_isf/noopbin" make install-shfmt $_noop_override >"$_isf/noop.log" 2>&1
+    _noop_rc=$?
+    if [ "$_noop_rc" -eq 0 ] &&
+        [ ! -e "$_isf/recstub/curl.ran" ] &&
+        cmp -s "$_isf/noopbin/shfmt" "$_isf/noop-payload" &&
+        [ -x "$_isf/noopbin/shfmt" ] &&
+        grep -q 'already installed' "$_isf/noop.log"; then
+        pass "install-shfmt noops a digest-matching install: no download, bytes kept (#867)"
+    else
+        _noop_state="rc=$_noop_rc"
+        _noop_state="$_noop_state curl-ran=$([ -e "$_isf/recstub/curl.ran" ] && echo yes || echo no)"
+        if cmp -s "$_isf/noopbin/shfmt" "$_isf/noop-payload"; then
+            _noop_state="$_noop_state bytes=ok"
+        else
+            _noop_state="$_noop_state bytes=CHANGED"
+        fi
+        fail "install-shfmt verify-and-noop broken ($_noop_state)"
+    fi
+    # Decline arm: the B2 rider above now doubles as the noop-decline
+    # pin -- its fixture binary PRINTS v3.14.1 (version matches the pin)
+    # but its digest cannot, so the run must fall through to the
+    # download and fail loud: a noop that accepted on the version probe
+    # instead of the digest would flip that arm's rc to 0 and redden it.
+    # (The --version-first order is exactly the compromised-release
+    # shape #485 F28 refuses.)
     # F2 (round c): set-but-EMPTY SHFMT_BIN_DIR must fail loud AT THE
     # MKDIR EDGE (the `-` form keeps the empty value; mkdir -p ""
     # errors). rc!=0 alone cannot discriminate -- the curl stub fails

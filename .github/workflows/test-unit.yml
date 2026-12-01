@@ -57,10 +57,44 @@ jobs:
         run: make check-version
       - name: Install shellcheck
         run: sudo apt-get update -qq && sudo apt-get install -y shellcheck
+      - name: Resolve the shfmt pin for the cache key
+        id: shfmt-pin
+        run: |
+          # Single source: the cache key derives from the Makefile's
+          # SHFMT_VERSION (the e2e lanes' OLD_VERSION extraction model,
+          # #485 F25) -- a pin bump changes the key, the cache
+          # invalidates cleanly, and a warm run can never pair a stale
+          # binary with a new pin. Anchored-validated like every cache
+          # key extraction: a drifted sed must red the lane here, not
+          # silently key an empty version.
+          V="$(sed -n 's/^SHFMT_VERSION *= *//p' Makefile | head -1)"
+          if printf '%s' "$V" | grep -qE '^[0-9]+(\.[0-9]+)*$'; then
+            echo "SHFMT_VERSION=$V" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::SHFMT_VERSION extraction from the Makefile got '${V:-empty}' \
+                (cache-key sed and SHFMT_VERSION shape drifted, #867)" && exit 1
+          fi
+      - name: Cache the pinned shfmt binary
+        uses: actions/cache@v6
+        with:
+          # The single binary file, not ~/.local/bin wholesale: the dir
+          # accumulates unrelated tool drops, and a broad restore would
+          # resurrect stale neighbors alongside shfmt. Exact key only,
+          # NO restore-keys: a restore-keys prefix would hand a stale
+          # v3.14.1 to the install after a pin bump -- install-shfmt's
+          # verify-and-noop digest check would decline it into a fresh
+          # download, but the wasted restore would blur what "warm"
+          # means in the logs. The restored copy is digest-checked
+          # against the pin by the install step either way, so a
+          # corrupted cache entry can never pass silently (#867).
+          path: ~/.local/bin/shfmt
+          key: shfmt-ci-v${{ steps.shfmt-pin.outputs.SHFMT_VERSION }}
       - name: Install shfmt (pinned, format gate)
         # make install-shfmt is the one source of the version pin
         # (Makefile SHFMT_VERSION); the PATH export makes it visible
-        # to the lint step below.
+        # to the lint step below. A cache hit noops (digest verified),
+        # a cache miss downloads with the retry backoff and stays
+        # fail-loud once the retries are exhausted (#867).
         run: make install-shfmt && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
       - name: Check contributor host tools
         run: sh tests/check-host.sh

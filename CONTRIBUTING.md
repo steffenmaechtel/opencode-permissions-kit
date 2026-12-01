@@ -77,7 +77,8 @@ security (untrusted input)" in `agent/conventions.md`.
 
 First make sure your host has everything installed (shellcheck and
 shfmt are part of `make test` via `make lint` — shfmt is version-
-pinned exactly, `make install-shfmt` fetches the right one). The make
+pinned exactly, `make install-shfmt` fetches the right one and skips
+the download once a digest-verified copy is in place). The make
 targets find the installed shfmt in `~/.local/bin` regardless of your
 shell's PATH; only direct `shfmt` calls need the dir on PATH (new
 login shells usually pick it up from `~/.profile` once the dir
