@@ -1185,6 +1185,15 @@ if [ "$(id -u)" != 0 ]; then
         _tcap=$(printf '%s' "$_out" | grep -F 'traversable' | head -1)
         fail "git-heal section: traversability notice arm (out=$_tcap) (#787 a B4)"
     fi
+    # #861: the 000 tamper leaves this gitdir with NO permission bits —
+    # numeric chmod preserves a directory's setgid (the same measured
+    # behavior the 1700 arm documents above), so the end mode is 2000 and
+    # the fixture is done being read here. Left in place, the work
+    # registry's EXIT cleanup cannot traverse the no-perm dir: the whole
+    # scratch tree leaks into /tmp and the registry prints
+    # "could not remove" on every run. Restore the 3770 baseline — the
+    # same discipline the suite's other tamper arms apply via _wt2_reset.
+    chmod 3770 "$WORK/ghs/wt2/repo/.git"
 else
     echo "  pin skipped: traversability notice needs a non-root uid (root reads through 000) (#827)"
 fi
