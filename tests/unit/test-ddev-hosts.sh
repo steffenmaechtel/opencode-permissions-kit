@@ -81,6 +81,14 @@ assert_eq "list: single-quoted fqdn item resolves (#868 a W5)" \
     "sq868.ddev.site
 full.example.com" \
     "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
+printf 'name: tld868\n"project_tld": example.org\n' >"$WORK/proj843/.ddev/config.yaml"
+assert_eq "list: quoted project_tld resolves (#868 b Q4)" \
+    "tld868.example.org" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
+printf 'name: # commented away\ntype: php\n' >"$WORK/proj843/.ddev/config.yaml"
+assert_eq "list: comment-as-value name falls back to the basename (#868 b Q4)" \
+    "proj843.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
 
 assert_eq "list: name + custom project_tld" \
     "base-typo3-modulset.local" \

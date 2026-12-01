@@ -1048,6 +1048,11 @@ check "type/docroot reader: space-before-colon keys resolve the settings dirs (#
 printf 'name: t843f\ntype: typo3\ndocroot: # public\n' >"$TD843/.ddev/config.yaml"
 check "type/docroot reader: comment-as-value reads empty — '.' fallback, no warn (#868 a W4)" \
     sh -c ". \"\$1\" && [ \"\$(ddev_type_settings_dirs \"\$2\" 2>&1)\" = 'config/system ./typo3conf typo3conf' ]" _ "$HANDOVER" "$TD843"
+printf 'name: t843g\ntype : typo3\ndocroot : web\n' >"$TD843/.ddev/config.yaml"
+mkdir -p "$TD843/web/typo3"
+chmod 2770 "$TD843"
+check "project-root reader: space-before-colon keys take the typo3 handback arm (#868 b Q4)" \
+    sh -c ". \"\$1\" && ddev_handover_project_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\" >/dev/null && test \"\$(stat -c %a \"\$2\")\" = 2775" _ "$HANDOVER" "$TD843"
 rm -rf "${TD843:?}"
 
 # hint coverage (static): the bootstrap hint names the new type classes.
@@ -1207,6 +1212,13 @@ printf 'name: bq\n"type": modx\ndocroot: html # note\n' >"$BH/q/.ddev/config.yam
 BH_Q=$(cd "$BH/q" && PATH="$BH/bin:$PATH" OPK_DDEV_HANDOVER_LIB="$BH/lib.sh" sh -c '. "$1" && _opk_bootstrap_hint' _ "$FUNC")
 check "hint arm: quoted type key + commented docroot still print the hint (#843)" \
     sh -c "printf '%s\n' \"\$1\" | grep -q \"hint: this modx project's settings dir\"" _ "$BH_Q"
+# Space-before-colon at the hint readers (pr-00868 b Q4): the fix wave
+# adopted the admission here too — the hint must fire on `type : modx`.
+mkdir -p "$BH/q2/.ddev" "$BH/q2/html/core/config"
+printf 'name: bq2\ntype : modx\ndocroot : html\n' >"$BH/q2/.ddev/config.yaml"
+BH_Q2=$(cd "$BH/q2" && PATH="$BH/bin:$PATH" OPK_DDEV_HANDOVER_LIB="$BH/lib.sh" sh -c '. "$1" && _opk_bootstrap_hint' _ "$FUNC")
+check "hint arm: space-before-colon keys still print the hint (#868 b Q4)" \
+    sh -c "printf '%s\n' \"\$1\" | grep -q \"hint: this modx project's settings dir\"" _ "$BH_Q2"
 # owner gate: an opencode-owned target must stay silent
 printf '#!/bin/sh\necho opencode\n' >"$BH/bin/stat"
 BH_S=$(cd "$BH/x" && PATH="$BH/bin:$PATH" OPK_DDEV_HANDOVER_LIB="$BH/lib.sh" sh -c '. "$1" && _opk_bootstrap_hint' _ "$FUNC")

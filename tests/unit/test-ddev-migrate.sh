@@ -243,6 +243,10 @@ assert_eq "quoted omit_containers has NO db (#868 a W1)" "no" "$(has_db "$WORK/p
 mkproj p843d 'omit_containers : [db]'
 assert_eq "space-before-colon omit_containers has NO db (#868 a W3)" "no" "$(has_db "$WORK/p843d")"
 
+mkproj p843e 'omit_containers:
+  - '"'"'db'"'"''
+assert_eq "single-quoted block omit item has NO db (#868 b Q3)" "no" "$(has_db "$WORK/p843e")"
+
 printf 'omit_containers_global: [db]\n' >"$WORK/devhome/.ddev/global_config.yaml"
 assert_eq "global omit_containers_global [db] has NO db" "no" "$(has_db "$WORK/p1")"
 printf 'omit_containers_global:\n  - db\n' >"$WORK/devhome/.ddev/global_config.yaml"
