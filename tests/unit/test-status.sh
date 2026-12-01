@@ -2019,13 +2019,13 @@ fi
 # in the loop context the real script provides (`continue` is legal
 # there), with the scan helpers stubbed to markers. The suite runs under
 # set -e: callers capture with `|| true`. The third argument `flow` is
-# the control arm's mode (#873): ddev_reshare_needed reports a hit and
-# dirname/ui_detail render markers, so the scan list's content must ride
-# the report loop into the captured rows — the block's scan→report→
-# cleanup chain becomes observable instead of green on the rm marker
-# alone. The scan itself is the REAL _st_ddev_scan (the suite's
-# top-level status-core source defines it); the guard row below fails
-# loud if that definition ever goes away.
+# the control arm's mode (#873): ddev_reshare_needed reports a hit, so
+# the report loop renders, and a flow-mode tail inspects the scan's list
+# file directly — the find marker's ride into the list is pinned
+# structurally, not via the rendered rows (the render-strip wave re-keyed
+# the rows to derived forms; #874 a A4). The scan itself is the REAL
+# _st_ddev_scan (the suite's top-level status-core source defines it);
+# the guard row below fails loud if that definition ever goes away.
 w2_run() {
     (
         # Controlled PATH (tests/AGENTS.md, "Test sandbox (unit
@@ -2056,9 +2056,9 @@ w2_run() {
         ui_kv_warn() { echo "WARN|$1|$2"; }
         if [ "$3" = flow ]; then
             # flow mode (#873): a hit sends the list's row through the
-            # report loop; the detail marker carries the raw row text
-            # (the find marker) into the capture. dirname is stubbed so
-            # the loop body never resolves a host PATH external.
+            # report loop, so the report rows render into the capture.
+            # dirname is stubbed so the loop body never resolves a host
+            # PATH external.
             ddev_reshare_needed() { return 0; }
             dirname() { echo "DIRNAME-CALLED"; }
             ui_detail() { echo "DETAIL|$1"; }
@@ -2077,6 +2077,17 @@ w2_run() {
         done <<EOF
 /home/some-user-max-mustermann/w2-proj
 EOF
+        # #874 a A4: the find marker's ride is pinned STRUCTURALLY — the
+        # scan's list file is inspected directly, because the rendered
+        # rows carry derived forms, not raw list text (the render-strip
+        # wave re-keyed them). command grep because grep() is stubbed
+        # above; the marker in the list plus the report rows in the
+        # capture pin scan→list→report→cleanup without coupling to the
+        # rows' rendered bytes.
+        if [ "$3" = flow ] && [ -f "${_w2_dir:-}/list" ]; then
+            command grep -qF 'FIND-CALLED' "${_w2_dir:?}/list" &&
+                echo "LIST-CARRIED-FIND-MARKER"
+        fi
         # no inline tail rm: the subshell trap above owns _w2_dir on
         # every path now (normal, abort, signal — #287 a Q6 removed the
         # redundant double cleanup)
@@ -2095,7 +2106,8 @@ if [ -n "$W2_BLOCK_SHARE" ]; then
     _w2out=$(w2_run "$W2_BLOCK_SHARE" true flow || true)
     if ! printf '%s' "$_w2out" | grep -q 'scan skipped' &&
         printf '%s' "$_w2out" | grep -q '^WARN|ddev share|DIRNAME-CALLED/.ddev: group-write missing' &&
-        printf '%s' "$_w2out" | grep -qF 'DETAIL|      opk ensure-shared "FIND-CALLED"' &&
+        printf '%s' "$_w2out" | grep -qF 'opk ensure-shared' &&
+        printf '%s' "$_w2out" | grep -q 'LIST-CARRIED-FIND-MARKER' &&
         printf '%s' "$_w2out" | grep -q 'RM-CALLED'; then
         pass "W2 share scan: working mktemp flows scan→report→cleanup (control)"
     else

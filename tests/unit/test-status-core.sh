@@ -1189,10 +1189,11 @@ if [ "$(id -u)" != 0 ]; then
     # numeric chmod preserves a directory's setgid (the same measured
     # behavior the 1700 arm documents above), so the end mode is 2000 and
     # the fixture is done being read here. Left in place, the work
-    # registry's EXIT cleanup cannot traverse the no-perm dir: the whole
-    # scratch tree leaks into /tmp and the registry prints
-    # "could not remove" on every run. Restore the 3770 baseline — the
-    # same discipline the suite's other tamper arms apply via _wt2_reset.
+    # registry's EXIT cleanup cannot traverse the no-perm dir: the .git
+    # subtree and its parent-dir chain survive in /tmp and the registry
+    # prints "could not remove" on every run. Restore the 3770 baseline —
+    # the same discipline the suite's other tamper arms apply via
+    # _wt2_reset.
     chmod 3770 "$WORK/ghs/wt2/repo/.git"
 else
     echo "  pin skipped: traversability notice needs a non-root uid (root reads through 000) (#827)"
