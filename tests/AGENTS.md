@@ -107,22 +107,25 @@ review host):
   install.conf files plus `GP_INSTALL_CONF` overrides —
   opk-agent-feedback#21, narrative #757 item 2). For a conf-backed
   value, write the scratch conf and point the function's documented
-  seam at it — and a helper that assigns the seam itself discards an
-  outer prefix outright (PR #775 round a: the absent-conf pin's outer
+  seam at it — and a helper that assigns the seam unconditionally
+  discards an outer prefix outright (PR #775 round a: the absent-conf
+  pin's outer
   `GP_CONF=…` prefix was discarded by `_core_run`'s own assignment, so
   the pin exercised the suite's own conf instead of the absent one,
   until the seam moved inside the eval string) — inject the seam
   INSIDE the string a helper evals, never around the helper.
   (RM-0226)
-- A seam variable a shared harness helper ASSIGNS outranks every outer
-  spelling — and an omitted seam reaches the production default: only
-  the helper's own value-assignment discards a pin's outer prefix (a
-  bare or `:-`-conditional export alone preserves it), and that
+- A seam variable a shared harness helper ASSIGNS unconditionally
+  outranks every outer spelling — and an omitted seam reaches the
+  production default: only the helper's own unconditional
+  value-assignment discards a pin's outer prefix (a `:-`-conditional
+  spelling — export or assignment — preserves it), and that
   assignment's export answers every pin through that helper first, so
   a pin for the LOWER-priority source never reaches
   the code (PR #765's w06 trailing-slash sabotage stayed green: the
   pin passed `GP_INSTALL_CONF=<scratch>` while the suite's `_core_run`
-  always exported `GP_STORAGE` — the FIRST branch of `_gp_storage` —
+  always assigned and exported `GP_STORAGE` — the FIRST branch of
+  `_gp_storage` —
   so the pin had been vacuous since it was written; fixed by
   `unset GP_STORAGE;` inside the eval string, commit 537acd3e —
   opk-agent-feedback#9). Unset the helper's seam INSIDE the eval'd

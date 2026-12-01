@@ -688,8 +688,9 @@ Review-relevant code touched this round: yes/no → …
   the watch's own count goes through `grep -o … | wc -l` or a
   structured query (`jq 'length'`), never `grep -c` or `grep -oc` —
   gh serves the `--json` run list as ONE line (the default table
-  prints one line per run, and counting there greps glyph columns and
-  run titles, not structured fields) and `grep -c` counts LINES, so
+  prints one line per run, and a count grep there matches free text —
+  titles, branch and workflow names can carry the counted word — not
+  structured fields) and `grep -c` counts LINES, so
   an `-ge 2` gate over the one-line form can never fire past 1 and
   the loop burns its whole
   polling budget while its own captured output already shows both
