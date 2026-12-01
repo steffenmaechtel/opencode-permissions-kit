@@ -1,6 +1,6 @@
 e9dd8507f4bf0c6f42458e41aea833ad0bd3f6127272335eee9bf4d58541ed67  VERSION
 e8286582b4a2f62c91e4fd880bff9e5e01302096f2126253daa0f1808e4769b6  files/etc/umask.sh
-9fca5525518a8c47f4499d76505ed283713de382e7d584255405cc1e2cf0cbcb  files/install.sh
+2792759603f40f29558b776ffe9ed70523da7694b2fc6187c23548d03c75d9bb  files/install.sh
 3052fa97c78c4074d6cffc083ab23df97a3b4668f9a31604835fef06675b5c64  files/opencode-permissions-kit-lib/bin/browser-bridge
 cc0600ce9007dd07229d2c9d0a2538ae17d7777f4586025169679a2410190f33  files/opencode-permissions-kit-lib/bin/cwd-check
 c4e9519c341139b43037ff08cfb24537d7d8d0cedb7c708c57d1ea7b298bebb5  files/opencode-permissions-kit-lib/bin/ddev-as-opencode
@@ -21,7 +21,7 @@ b3ad447c382be34c2e19d4f7d8b02c9ebc4e76b6a44c6cf1eecb59b0b97eb159  files/opencode
 007e5bc8ebf0251dc1aacbf3d760db96939f6ed3aa315a28820f6576d4c50d33  files/opencode-permissions-kit-lib/management/uninstall.sh
 719425e2dc7af7aff15668325f31f7bb9782e6919ef9f55652baad83c2b65eb1  files/opencode-permissions-kit-lib/management/update.sh
 3a1c23aeec59d985d574bcbc50420f3e318c51ce5c30685e5bb9b54c3615d971  files/opencode-permissions-kit-lib/py/jsonc-parser.py
-b78de942dc174c5a91be997fe745982fc626ca9c068f2609cf0f5e86efd8fd67  files/opencode-permissions-kit-lib/py/tui-register.py
+a87cd57fa1da53d9a1746e13b0466269095cb19041061b90790408b781503d39  files/opencode-permissions-kit-lib/py/tui-register.py
 dcb8b17188cab386608f95f5e4b2fe3ae0a0cf87e624c4661be08074f32fa1e8  files/opencode-permissions-kit-lib/sh/advisories.sh
 7981946bd0264100de29e125e8175e58d86b0e1e55a00eeba47c67220c58108e  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
 4b06a58c643947dc7a5b28963246cbf78faea4de6ccc9d935ca83a3f0eaa33a4  files/opencode-permissions-kit-lib/sh/ddev-handover.sh

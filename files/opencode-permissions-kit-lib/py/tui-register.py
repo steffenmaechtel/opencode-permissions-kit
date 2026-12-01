@@ -110,8 +110,8 @@ def sweep_stale_temps(path):
     foreign-charset suffixes) does not match and is never touched. The
     range brackets CPython's current 8-char random suffix so a future
     length change fails soft (the sweep skips, the unit pins redden);
-    the accepted residual is a human suffix of 6-12 lowercase digits —
-    a name inside the tool's own namespace shape."""
+    the accepted residual is a human suffix of 6-12 mktemp-alphabet
+    characters — a name inside the tool's own namespace shape."""
     directory = os.path.dirname(path) or "."
     prefix = os.path.basename(path) + ".opk."
     try:
