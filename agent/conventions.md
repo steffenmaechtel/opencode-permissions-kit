@@ -200,9 +200,10 @@ never shell *structure*:
    `GH_STORAGE`, so the default no-storage host left the gate
    unpinned while `${GH_STORAGE:-$(_ghc_key GITDIR_STORAGE)}`
    degenerated to `/*` and accepted a planted bare repo (PR #778
-   round b B1, HIGH; the same degeneration at a second consumer,
-   whose own neighbor comment documents the first: PR #787 round a
-   A1; the masked-seam root cause is the harness-seam discipline,
+   round b B1, HIGH; the same degeneration at a second consumer while
+   the documenting comment sat at the FIRST site and did not reach
+   its session: PR #787 round a A1; the masked-seam root cause is the
+   harness-seam discipline,
    tests/AGENTS.md "Test sandbox" — opk-agent-feedback#29).
    (RM-0228)
 

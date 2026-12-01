@@ -687,8 +687,11 @@ Review-relevant code touched this round: yes/no → …
   shape: completed with a non-success conclusion). The counting leg:
   the watch's own count goes through `grep -o … | wc -l` or a
   structured query (`jq 'length'`), never `grep -c` or `grep -oc` —
-  gh serves the run list as ONE line and `grep -c` counts LINES, so
-  an `-ge 2` gate can never fire past 1 and the loop burns its whole
+  gh serves the `--json` run list as ONE line (the default table
+  prints one line per run, and counting there greps glyph columns and
+  run titles, not structured fields) and `grep -c` counts LINES, so
+  an `-ge 2` gate over the one-line form can never fire past 1 and
+  the loop burns its whole
   polling budget while its own captured output already shows both
   runs completed and successful (pr-801's closing watch, ~9 minutes
   and 28 polls; pr-808's, killed mid-budget — both failed in the safe
@@ -709,13 +712,16 @@ Review-relevant code touched this round: yes/no → …
   list — the fix push showed the same emptiness, and CI started only
   after the rebase). The third state: an empty list over the full sha
   on a NON-conflicting PR is registration lag, never "no runs" — the
-  runs are registered but not yet served by the commit query
-  (observed after a force-push with mergeable UNKNOWN, and on a plain
-  push with MERGEABLE/BLOCKED: `gh pr checks` served the lanes with
-  run URLs in the same minute, and the same full-sha query listed
-  both runs minutes later — pr-0800 round b, pr-808 push 2, PR #839's
-  round-b closing phase, three instances — opk-agent-feedback#63).
-  The probe that settles it: `gh pr checks` for the lanes, then
+  runs are registered but not yet served by the commit query (three
+  instances: pr-0800 round b, after a force-push with mergeable
+  UNKNOWN — `gh pr checks` served the lanes with run URLs while the
+  commit query stayed empty, `gh run view --json headSha` settled
+  identity; pr-808 push 2, a plain push with MERGEABLE/BLOCKED — the
+  checks-watch served "no checks reported" and a later full-sha
+  re-probe resolved; PR #839's round-b closing phase — the same
+  full-sha query listed both runs minutes later;
+  opk-agent-feedback#63). The probe that settles it: `gh pr checks`
+  for the lanes, then
   `gh run view <run-id> --json headSha` — the full sha in the RUN
   object is the identity, and the CI line waits for that re-probe
   instead of concluding no runs. (RM-0207)
@@ -833,8 +839,8 @@ Four places carry review knowledge, each with exactly one job:
   figure carried for hours from truncated chat-phase greps, PR #813
   round a B1 — opk-agent-feedback#47). The aging leg: a figure
   derived early in the session is re-derived at LANDING time — the
-  number was grounded when the greps ran and is a memory three hours
-  later; the record must land the measurement, not the memory.
+  number was grounded when the greps ran and is a memory hours later;
+  the record must land the measurement, not the memory.
   (RM-0200)
 - A completeness claim in a commit message or PR body states only what
   the session derived itself, cited by its own grep or sweep pattern.

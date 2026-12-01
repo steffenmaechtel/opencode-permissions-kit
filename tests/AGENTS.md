@@ -114,11 +114,12 @@ review host):
   until the seam moved inside the eval string) — inject the seam
   INSIDE the string a helper evals, never around the helper.
   (RM-0226)
-- A seam variable a shared harness helper ASSIGNS or EXPORTS outranks
-  every outer spelling — and an omitted seam reaches the production
-  default: the helper's assignment discards a pin's outer prefix
-  before the eval runs, and its export answers every pin through that
-  helper first, so a pin for the LOWER-priority source never reaches
+- A seam variable a shared harness helper ASSIGNS outranks every outer
+  spelling — and an omitted seam reaches the production default: only
+  the helper's own value-assignment discards a pin's outer prefix (a
+  bare or `:-`-conditional export alone preserves it), and that
+  assignment's export answers every pin through that helper first, so
+  a pin for the LOWER-priority source never reaches
   the code (PR #765's w06 trailing-slash sabotage stayed green: the
   pin passed `GP_INSTALL_CONF=<scratch>` while the suite's `_core_run`
   always exported `GP_STORAGE` — the FIRST branch of `_gp_storage` —
@@ -126,7 +127,8 @@ review host):
   `unset GP_STORAGE;` inside the eval string, commit 537acd3e —
   opk-agent-feedback#9). Unset the helper's seam INSIDE the eval'd
   string — the explicit-absence spelling (an empty assignment reads
-  the same to both a `[ -n ]` guard and a `:-` read, the `:-`
+  the same as unset to a `:-`-spelled guard and a `:-` read — a bare
+  `[ -n "$VAR" ]` under `set -u` dies on unset instead; the `:-`
   harness-override rule above; the unset says what the pin means) —
   and in scratch probes too: a probe without the seam resolves the
   hardcoded production default
