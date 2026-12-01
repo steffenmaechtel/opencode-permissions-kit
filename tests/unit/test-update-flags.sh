@@ -978,16 +978,23 @@ _oc164_lit="$(printf '%s\n' "$OC164_FIXED" | sed "s|$OC164_ETC|@SCRATCH@|g" |
     tr -d "\"'" | grep -F '/etc/openchamber' | head -n 1)"
 if [ -n "$OC164_BLOCK" ] && [ -z "$_oc164_leak" ] && [ -z "$_oc164_lit" ]; then
     # S1: admin 0700 dir (mode 000 = caller-blind), divergent content.
-    printf '{ "opencodeBinary": "/usr/local/bin/somewhere-else" }\n' \
-        >"$OC164_ETC/policy.json"
-    chmod 000 "$OC164_ETC"
-    OC164_MODE=000
-    _out="$(oc164_run "$OC164_FIXED" || true)"
-    if printf '%s' "$_out" | grep -q '^WARN|openchamber policy pin NOT re-applied' &&
-        ! printf '%s' "$_out" | grep -q 'SUDO-WRITE'; then
-        pass "#164 S1: blind admin dir + divergent file -> warn, no write"
+    # uid 0 has no caller-blind state (CAP_DAC_OVERRIDE sees through
+    # mode 000), so the arm is uid-gated with a disclosed skip (the
+    # S3 sibling's L4b shape; #859).
+    if [ "$(id -u)" = 0 ]; then
+        echo "  SKIP  #164 S1 blind-admin-dir arm (uid 0: no caller-blind state; needs non-root)"
     else
-        fail "#164 S1: gate must warn and not write (got: $_out)"
+        printf '{ "opencodeBinary": "/usr/local/bin/somewhere-else" }\n' \
+            >"$OC164_ETC/policy.json"
+        chmod 000 "$OC164_ETC"
+        OC164_MODE=000
+        _out="$(oc164_run "$OC164_FIXED" || true)"
+        if printf '%s' "$_out" | grep -q '^WARN|openchamber policy pin NOT re-applied' &&
+            ! printf '%s' "$_out" | grep -q 'SUDO-WRITE'; then
+            pass "#164 S1: blind admin dir + divergent file -> warn, no write"
+        else
+            fail "#164 S1: gate must warn and not write (got: $_out)"
+        fi
     fi
     # S2 control: readable dir, kit-shaped content -> write branch flows.
     chmod 755 "$OC164_ETC"
@@ -1874,27 +1881,33 @@ fi
 # pr-00429 a B2: an existing-but-unreadable VERSION file must route
 # into the named empty-content abort, not a silent set -e death. The
 # chmod-000 injection only bites for NON-ROOT runners (root reads
-# through it — environment-marked, L4); either way the fragment must
-# never exit with a raw rc > 1 and no message.
-printf '0.1.2\n' >"$_VSG/VERSION"
-chmod 000 "$_VSG/VERSION"
-if _vsg_b2=$(FILES_ROOT="$_VSG/froot" bash -c '
-        set -e
-        (set -o pipefail) 2>/dev/null && set -o pipefail || true
-        _opk_binonly=false
-        . "$1"
-    ' _ "$_VSG/vergate.sh" 2>&1); then
-    _vsg_b2rc=0
+# through it — uid 0 trivially exits 0 and the unreadable path is not
+# exercisable), so the arm is uid-gated with a disclosed skip (#859,
+# the L4b shape); either way the fragment must never exit with a raw
+# rc > 1 and no message.
+if [ "$(id -u)" = 0 ]; then
+    echo "  SKIP  pr-00429 a B2 unreadable-VERSION arm (uid 0 reads through 000; needs non-root)"
 else
-    _vsg_b2rc=$?
-fi
-chmod 644 "$_VSG/VERSION"
-if [ "$_vsg_b2rc" -le 1 ] &&
-    { [ "$_vsg_b2rc" -eq 0 ] ||
-        printf '%s\n' "$_vsg_b2" | grep -qF 'error: fetched VERSION file is malformed'; }; then
-    pass "unreadable VERSION routes into the named abort, never silent death (pr-00429 a B2)"
-else
-    fail "unreadable VERSION must not die silently (rc=$_vsg_b2rc out=$_vsg_b2) (pr-00429 a B2)"
+    printf '0.1.2\n' >"$_VSG/VERSION"
+    chmod 000 "$_VSG/VERSION"
+    if _vsg_b2=$(FILES_ROOT="$_VSG/froot" bash -c '
+            set -e
+            (set -o pipefail) 2>/dev/null && set -o pipefail || true
+            _opk_binonly=false
+            . "$1"
+        ' _ "$_VSG/vergate.sh" 2>&1); then
+        _vsg_b2rc=0
+    else
+        _vsg_b2rc=$?
+    fi
+    chmod 644 "$_VSG/VERSION"
+    if [ "$_vsg_b2rc" -le 1 ] &&
+        { [ "$_vsg_b2rc" -eq 0 ] ||
+            printf '%s\n' "$_vsg_b2" | grep -qF 'error: fetched VERSION file is malformed'; }; then
+        pass "unreadable VERSION routes into the named abort, never silent death (pr-00429 a B2)"
+    else
+        fail "unreadable VERSION must not die silently (rc=$_vsg_b2rc out=$_vsg_b2) (pr-00429 a B2)"
+    fi
 fi
 
 # B4 behavioral: ensure_local_file with an uncreatable TMPDIR fails

@@ -1000,11 +1000,18 @@ chmod 000 "$_un_w2/fake-home/opencodeux2"
 # the mkdir -m 700 alone left a 775 leaf past the copy), so the leaf
 # pin below discriminates the trailing chmod, not just the mkdir -m.
 chmod 777 "$_un_w2/fake-home/opencodeux/.agents"
-_un_w2_log="$(_un_w2_gate opencodeux2 devuser)"
-if printf '%s\n' "$_un_w2_log" | grep -q '^sudo test -d '; then
-    pass "agents-backup gate: privileged existence probe issued despite unreadable home (W2)"
+# Root-hermetic (#859): under root the 000 home is readable, the
+# unreadable-home premise does not hold — the arm is skipped with a
+# disclosed row (the sudo-stub log itself is uid-independent).
+if [ "$(id -u)" != 0 ]; then
+    _un_w2_log="$(_un_w2_gate opencodeux2 devuser)"
+    if printf '%s\n' "$_un_w2_log" | grep -q '^sudo test -d '; then
+        pass "agents-backup gate: privileged existence probe issued despite unreadable home (W2)"
+    else
+        fail "agents-backup gate: no privileged probe against the unreadable home (W2 log: $_un_w2_log)"
+    fi
 else
-    fail "agents-backup gate: no privileged probe against the unreadable home (W2 log: $_un_w2_log)"
+    echo "  pin skipped: W2 unreadable-home arm needs a non-root uid (root reads through 000) (#859)"
 fi
 _un_w2_log="$(_un_w2_gate opencodeux devuser)"
 if printf '%s\n' "$_un_w2_log" | grep -q '^sudo test -d .*agents$' &&
