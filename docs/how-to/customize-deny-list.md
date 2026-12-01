@@ -93,8 +93,9 @@ visibility aid, `opk status` ends with a **leak scan**: a name-based,
 report-only sweep of the scratch directories (`/tmp`, `/var/tmp`,
 `/dev/shm`, overridable via `LEAK_SCAN_DIRS`) listing files matching the
 deny patterns (the `permission.read` / `permission.edit` maps, plus the
-2.x `permissions` rule array's read/edit deny records). Renamed copies
-stay invisible; false positives are expected.
+2.x `permissions` rule array's deny records for the read/edit actions —
+blanket `action: "*"` denies on a concrete resource included). Renamed
+copies stay invisible; false positives are expected.
 When the scan cannot run, the verdict row distinguishes causes
 (issue #217): no agent config at all is an uncounted *unknown* (nothing
 to derive patterns from), while a missing parser/python3 or an

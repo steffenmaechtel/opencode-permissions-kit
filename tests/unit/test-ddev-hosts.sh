@@ -66,6 +66,16 @@ assert_eq "list: name lowercased (ddev uses ToLower)" \
     "with_upper_case.ddev.site" \
     "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj3")"
 
+# #866 a A3: a hand-quoted yaml name/tld reads back clean — the reader
+# strips BOTH quote forms like the sibling yaml readers (ddev-handover,
+# ddev-terminal); a single-quoted name used to yield `'quoted-proj'.local`
+# (quotes survive, the hosts line never matched what ddev serves).
+mkdir -p "$WORK/proj4/.ddev"
+printf "name: 'quoted-proj'\nproject_tld: 'local'\ntype: typo3\n" >"$WORK/proj4/.ddev/config.yaml"
+assert_eq "list: single-quoted yaml name + tld read clean (#866 a A3)" \
+    "quoted-proj.local" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj4")"
+
 # issue #46: config.yaml with Windows CRLF line endings — block-list items
 # kept their \r and it ended up mid-hostname ("name\r.tld"): the terminal
 # renders the tail at column 0 (".localosts (win)", ".localdd:") and the

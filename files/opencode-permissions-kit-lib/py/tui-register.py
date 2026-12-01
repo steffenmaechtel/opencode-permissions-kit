@@ -32,6 +32,7 @@ Exit 0 on success or no-op, 1 on usage/IO/parse errors (to stderr).
 import importlib.util
 import json
 import os
+import re
 import stat
 import sys
 import tempfile
@@ -101,7 +102,16 @@ def sweep_stale_temps(path):
     agent's config dir (cli.json itself stays atomic — this only cleans
     the leftovers). Age-guarded so a fresh temp of a concurrent kit run
     is never swept; regular files only, per-file failures silent — the
-    sweep is opportunistic, never a reason to fail the command."""
+    sweep is opportunistic, never a reason to fail the command.
+
+    Swept names carry an mktemp-SHAPED suffix (#866 a C3): prefix + 6-12
+    chars from mktemp's random alphabet (a-z0-9_). A manual user backup
+    in this directory (cli.json.opk.bak, .old, .orig — short or
+    foreign-charset suffixes) does not match and is never touched. The
+    range brackets CPython's current 8-char random suffix so a future
+    length change fails soft (the sweep skips, the unit pins redden);
+    the accepted residual is a human suffix of 6-12 lowercase digits —
+    a name inside the tool's own namespace shape."""
     directory = os.path.dirname(path) or "."
     prefix = os.path.basename(path) + ".opk."
     try:
@@ -111,6 +121,8 @@ def sweep_stale_temps(path):
     now = time.time()
     for name in names:
         if not name.startswith(prefix):
+            continue
+        if not re.fullmatch(r"[a-z0-9_]{6,12}", name[len(prefix):]):
             continue
         candidate = os.path.join(directory, name)
         try:

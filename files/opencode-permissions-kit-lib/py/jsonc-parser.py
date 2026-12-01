@@ -217,11 +217,12 @@ def extract_patterns(config_path):
     # 2.x-shape project FILES: a top-level "permissions" rule array (the
     # records `opencode debug config` normalizes to; the extract_tools
     # file fallback has read it since 0.0.38 C14). Deny records for the
-    # read/edit actions carry concrete resource globs the leak scan can
-    # sweep — skipping them rendered 0 patterns as a green "no matches"
-    # over exactly the configs that deny the most (issue #825 W4). The
-    # blanket-arm "*" resource stays excluded like the v1 "*" key above,
-    # and non-deny effects / shell actions are not path patterns.
+    # read/edit actions — and blanket-action "*" denies on a concrete
+    # resource — carry resource globs the leak scan can sweep; skipping
+    # them rendered 0 patterns as a green "no matches" over exactly the
+    # configs that deny the most (issue #825 W4). The blanket-resource
+    # "*" stays excluded like the v1 "*" key above, and non-deny
+    # effects / shell actions are not path patterns.
     permissions = config.get('permissions')
     if isinstance(permissions, list):
         for rule in permissions:

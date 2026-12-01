@@ -373,13 +373,17 @@ mkdir -p "$T2X/sweepdir"
 printf '{"plugins": []}\n' >"$T2X/sweepdir/cli.json"
 printf 'orphaned bytes\n' >"$T2X/sweepdir/cli.json.opk.stale1"
 touch -d '2 hours ago' "$T2X/sweepdir/cli.json.opk.stale1"
-printf 'fresh temp\n' >"$T2X/sweepdir/cli.json.opk.fresh"
+printf 'fresh temp\n' >"$T2X/sweepdir/cli.json.opk.fresh01"
+printf 'user backup\n' >"$T2X/sweepdir/cli.json.opk.bak"
+touch -d '2 hours ago' "$T2X/sweepdir/cli.json.opk.bak"
 check "unregister no-op on the sweep fixture stays rc 0 (W5 entry placement)" \
     python3 "$REGISTER" "$T2X/sweepdir/cli.json" unregister /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx
 check "W5 sweep: the stale orphaned temp is gone" \
     [ ! -e "$T2X/sweepdir/cli.json.opk.stale1" ]
 check "W5 sweep is age-guarded: the fresh temp survives" \
-    test -f "$T2X/sweepdir/cli.json.opk.fresh"
+    test -f "$T2X/sweepdir/cli.json.opk.fresh01"
+check "C3: a manual backup temp (suffix too short for the mktemp shape) is never swept" \
+    test -f "$T2X/sweepdir/cli.json.opk.bak"
 check "W5 sweep leaves cli.json itself untouched (no-op run)" \
     grep -q '"plugins": \[\]' "$T2X/sweepdir/cli.json"
 

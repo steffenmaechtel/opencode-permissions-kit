@@ -336,7 +336,11 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         # arm shape): a version-skewed lib (the function missing) refuses
         # loud instead of the check arm's false-green "already in" list
         # (the not-found output is empty) or the add arm's bare not-found
-        # fall-out — bin/opk sets no set -e.
+        # fall-out — bin/opk sets no set -e. The refusal prefix is the
+        # lib-level `ddev-hosts:` (deliberately NOT the subcommand): both
+        # subcommands run both guards, so naming one dispatch arm would
+        # mislead the other; the missing FUNCTION is named in every
+        # message instead.
         command -v ddev_hosts_missing >/dev/null 2>&1 || {
             ui_error "ddev-hosts: ddev-hosts.sh is version-skewed (ddev_hosts_missing missing) — refusing to run"
             exit 1
@@ -374,7 +378,11 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
             _kit_home=$(getent passwd "$_kitsu" 2>/dev/null | cut -d: -f6 || true)
             [ -n "$_kit_home" ] || _kit_home="/home/$_kitsu"
             exec sudo -u "$_kitsu" env HOME="$_kit_home" \
-                sh -c '. "$1" && "$2" "$3"' _ "$LIBDIR/sh/ddev-hosts.sh" "$_kitfn" "${1:-$PWD}"
+                sh -c '. "$1" && command -v "$2" >/dev/null 2>&1 || {
+                    printf "  error    %s missing from %s — the kit library changed mid-run\n" "$2" "$1" >&2
+                    exit 1
+                }
+                "$2" "$3"' _ "$LIBDIR/sh/ddev-hosts.sh" "$_kitfn" "${1:-$PWD}"
         fi
         case "$cmd" in
             ddev-hosts-check)
@@ -413,12 +421,17 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         # loud before the sudo hop instead of degrading the
         # browser_bridge_is_wsl call into the "not WSL" message below —
         # on an actual WSL host that would send the user debugging the
-        # wrong thing (bin/opk sets no set -e).
-        command -v browser_bridge_is_wsl >/dev/null 2>&1 || {
-            ui_error "wsl-add-opencode-1-fix: wsl-browser-bridge.sh is \
-version-skewed (browser_bridge_is_wsl missing) — refusing to run"
-            exit 1
-        }
+        # wrong thing (bin/opk sets no set -e). The loop covers EVERY
+        # function this arm calls directly (#866 a B3: a partial lib that
+        # defines is_wsl but lacks the writers used to reach bare
+        # not-found fall-out, and the closing "nothing was changed"
+        # detail could be false after a successful deploy_tree).
+        for _wsl_fn in browser_bridge_is_wsl browser_bridge_deploy_tree browser_bridge_write_conf; do
+            command -v "$_wsl_fn" >/dev/null 2>&1 || {
+                ui_error "wsl-add-opencode-1-fix: wsl-browser-bridge.sh is version-skewed ($_wsl_fn missing) — refusing to run"
+                exit 1
+            }
+        done
         if [ "$(id -u)" -ne 0 ]; then
             # Loop guard (#479 a F24, handover-core's OPK_HANDOVER_ROOT
             # shape): the re-exec enters bin/opk again, which dispatches

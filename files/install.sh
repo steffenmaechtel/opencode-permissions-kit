@@ -956,7 +956,7 @@ _py3_health_probe() {
     # json/sys (#675 a Q7). The parser's `re` import was dead and
     # removed (#661 P8). Drift-pinned: every shipped python import must
     # appear here (tests/unit/test-install-args.sh).
-    _py3_imports='import fnmatch, importlib.util, json, os, pathlib, stat, sys, tempfile, threading, time'
+    _py3_imports='import fnmatch, importlib.util, json, os, pathlib, re, stat, sys, tempfile, threading, time'
     if ! command -v python3 >/dev/null 2>&1; then
         ui_error "python3 is required but not installed (apt install python3)."
         exit 1

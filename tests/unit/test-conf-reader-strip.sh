@@ -113,6 +113,42 @@ else
     fail "scanner: pipe-wrapped unstripped probe not flagged (rows=$_rows)"
 fi
 
+# #866 a A1: a COMMENT line ending in `|` (or `\`) must not merge the
+# next physical line into itself -- the merged line starts with `#` and
+# is skipped as a comment, which silenced the gate for a reader sitting
+# directly below the comment. Comments do not continue: the next line
+# is scanned on its own, stripped or flagged.
+cat >"$WORK/probe-commentpipe.sh" <<'EOF'
+# pipeline shape: sed | tail |
+_v=$(sed -n 's/^KIT_CHANNEL=//p' "$conf" 2>/dev/null | tail -1 || true)
+EOF
+_rows=$(python3 "$DETECT" "$WORK/probe-commentpipe.sh")
+if printf '%s' "$_rows" | grep -q 'unstripped conf extraction'; then
+    pass "scanner: a reader below a trailing-pipe comment is still flagged (A1)"
+else
+    fail "scanner: comment-pipe probe escaped the gate (rows=$_rows)"
+fi
+cat >"$WORK/probe-commentpipe-stripped.sh" <<'EOF'
+# pipeline shape: sed | tail |
+_v=$(sed -n 's/^KIT_CHANNEL=//p' "$conf" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
+EOF
+_rows=$(python3 "$DETECT" "$WORK/probe-commentpipe-stripped.sh")
+if [ -z "$_rows" ]; then
+    pass "scanner: a stripped reader below a trailing-pipe comment stays clean"
+else
+    fail "scanner: comment-pipe stripped probe flagged (rows=$_rows)"
+fi
+cat >"$WORK/probe-commentbs.sh" <<'EOF'
+# wrapped command: \
+_v=$(sed -n 's/^KIT_CHANNEL=//p' "$conf" 2>/dev/null | tail -1 || true)
+EOF
+_rows=$(python3 "$DETECT" "$WORK/probe-commentbs.sh")
+if printf '%s' "$_rows" | grep -q 'unstripped conf extraction'; then
+    pass "scanner: a reader below a trailing-backslash comment is still flagged (A1 twin)"
+else
+    fail "scanner: comment-backslash probe escaped the gate (rows=$_rows)"
+fi
+
 cat >"$WORK/probe.tsx" <<'EOF'
 backend = /^CONTAINER_BACKEND=(.+)$/m.exec(conf)?.[1]?.trim() ?? ""
 EOF

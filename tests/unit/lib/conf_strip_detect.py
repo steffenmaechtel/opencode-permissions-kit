@@ -57,11 +57,14 @@ ALLOW = [
     ("install-core.sh", "VERSION_ID",
      "os-release reader -- strips quotes via tr -d (equivalent)"),
     ("update-check.sh", "STATE",
-     "kit-owned decline-note file (single kit writer, never quoted)"),
+     "user-writable update-check cache, shape-gated fail-open at read "
+     "(not install.conf; update-check.sh: 'user-writable data, not kit state')"),
     ("update-check.sh", "DATE",
-     "kit-owned decline-note file (single kit writer, never quoted)"),
+     "user-writable update-check cache, shape-gated fail-open at read "
+     "(not install.conf)"),
     ("update-check.sh", "VER",
-     "kit-owned decline-note file (single kit writer, never quoted)"),
+     "user-writable update-check cache, shape-gated fail-open at read "
+     "(not install.conf)"),
     ("config.sh", "OPENCODE_DOCKER_HOST",
      "parses setup-container-backend stdout, not install.conf"),
     ("status-core.sh", "Linger",
@@ -79,15 +82,22 @@ RE_COMMENT_LINE = re.compile(r'^\s*#')
 def joined_lines(text, pipe_join=True):
     """Backslash and pipe continuations JOINED before matching: line N
     ending in a backslash, or (pipe_join) in a trailing pipe, merges
-    with line N+1 (leading whitespace of the tail dropped). The pipe
-    join covers shfmt's canonical pipe wrap -- `make fmt` breaks a long
-    pipeline after the `|`, which puts the strip on the next physical
-    line the backslash join cannot see (#825 W1: the gate must read
-    every canonical spelling; tsx files skip the pipe join -- a regex
-    literal may legitimately end a line there)."""
+    with line N+1 (leading whitespace of the tail dropped) -- UNLESS the
+    accumulating line is a COMMENT: comments do not continue, so a
+    trailing `|` or `\\` inside one must not swallow the next physical
+    line into a skipped comment (that merge made an unstripped reader
+    below the comment invisible to the gate, #866 a A1; the backslash
+    twin of the shape is pre-existing and fixed by the same guard). The
+    pipe join covers shfmt's canonical pipe wrap -- `make fmt` breaks a
+    long pipeline after the `|`, which puts the strip on the next
+    physical line the backslash join cannot see (#825 W1: the gate must
+    read every canonical spelling; tsx files skip the pipe join -- a
+    regex literal may legitimately end a line there)."""
     out = []
     for line in text.splitlines():
-        if out and out[-1].endswith('\\'):
+        if out and RE_COMMENT_LINE.match(out[-1]):
+            out.append(line)
+        elif out and out[-1].endswith('\\'):
             out[-1] = out[-1][:-1] + line.lstrip()
         elif pipe_join and out and out[-1].rstrip().endswith('|'):
             out[-1] = out[-1].rstrip() + ' ' + line.lstrip()

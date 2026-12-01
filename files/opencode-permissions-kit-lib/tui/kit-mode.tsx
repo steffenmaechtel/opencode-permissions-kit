@@ -78,7 +78,12 @@ const tui: TuiPlugin = async (api) => {
           // below and render the bypass WARNING row as NOTHING — exactly
           // in the case the row exists for. A missing token now degrades
           // to an undefined fg (the same shape a key-missing theme
-          // already produced).
+          // already produced). The runtime premise — the renderer
+          // tolerates an undefined fg prop — is validated against the
+          // 2.x renderer only (the 2x twin's comment, #675 a S2); for
+          // the 1.x pipeline it is not provable in this repo, and if it
+          // does not hold the row vanishes again (no worse than before
+          // this change).
           const theme = api.theme.current
           if (bypass) {
             return (

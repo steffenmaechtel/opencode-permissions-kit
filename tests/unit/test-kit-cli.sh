@@ -302,6 +302,29 @@ if [ "$_wsl_rc" -ne 0 ] &&
 else
     fail "pairing guard: the wsl arm must refuse its own cause, not 'not WSL' (rc=$_wsl_rc got: $_wsl_out) (#825 W3)"
 fi
+# B3 leg: a partial lib that defines the is_wsl + deploy_tree heads but
+# lacks the writer — the loop guard must refuse naming the missing
+# writer (proving the loop REACHES its third check), before the sudo
+# hop (the old single-function guard passed here and the arm fell into
+# bare not-found fall-out with a false "nothing was changed" detail).
+printf 'browser_bridge_is_wsl() { return 1; }\nbrowser_bridge_deploy_tree() { :; }\n' >"$WSL_NOLIB/sh/wsl-browser-bridge.sh"
+_wsl2_rc=0
+_wsl2_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$WSL_NOLIB/bin/opk" wsl-add-opencode-1-fix 2>&1 >/dev/null)" || _wsl2_rc=$?
+if [ "$_wsl2_rc" -ne 0 ] &&
+    printf '%s' "$_wsl2_out" | grep -qF "browser_bridge_write_conf missing"; then
+    pass "pairing guard: a partial wsl lib refuses naming the missing writer (#866 a B3)"
+else
+    fail "pairing guard: partial wsl lib must refuse its own cause (rc=$_wsl2_rc got: $_wsl2_out) (#866 a B3)"
+fi
+# B1: the root exec path's sudo child guards its own sourcing — a lib
+# swapped between the parent's pairing guard and the child's source
+# refuses with its cause instead of a bare not-found rc 127. Source
+# pin: the child only diverges from the parent on a mid-run file
+# change, which a unit suite cannot race; the construct is the
+# deliverable (LOW-severity budget, agent/conventions.md "Pin-cost
+# budget").
+check_live "ddev-hosts root exec child guards its own sourcing (#866 a B1)" "$KIT" \
+    -qF 'command -v "$2" >/dev/null 2>&1 || {'
 
 # (#370 a E3): the bypass-removal prompt defaults to n (the
 # conventions' system-change default, agent/conventions.md
@@ -1300,11 +1323,11 @@ cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/git-heal-core.sh" \
 cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/git-protection-core.sh" \
     "$F24/lib/sh/git-protection-core.sh"
 : >"$F24/lib/sh/wsl-browser-bridge.sh"
-# #825 W3: the wsl arm sources its lib and runs the pairing guard in
-# the PARENT now (the sibling arm shape) — the stub must define the
-# guarded function or the loop-guard pins below die at the guard
-# before they can reach the sudo hop.
-printf 'browser_bridge_is_wsl() { return 1; }\n' >"$F24/lib/sh/wsl-browser-bridge.sh"
+# #825 W3 + #866 a B3: the wsl arm sources its lib and runs the pairing
+# guard over EVERY directly-called function in the PARENT now (the
+# sibling arm shape) — the stub must define all three or the loop-guard
+# pins below die at the guard before they can reach the sudo hop.
+printf 'browser_bridge_is_wsl() { return 1; }\nbrowser_bridge_deploy_tree() { :; }\nbrowser_bridge_write_conf() { return 1; }\n' >"$F24/lib/sh/wsl-browser-bridge.sh"
 printf '#!/bin/sh\necho "SUDO-CALLED $*" >> "%s/sudo.log"\nexit 0\n' "$F24" >"$F24/sbin/sudo"
 chmod +x "$F24/sbin/sudo"
 _f24_run() { # <marker-env|-> <cmd...>: rc in _f24_rc, merged out in _f24_out
