@@ -48,10 +48,12 @@ redesign moved it to the sessions that hit the topic (issue #755).
 
 History: the first v2 wave (2026-12-01, PR #863) rode on hand
 promotion — five of its six commissioned issues stood below quorum
-(two sessions each; v1-transferred filer sessions are not countable,
-and #29 joined mid-commission as a related sibling), #63 alone
-reached it. Expected while v2-era topics have not yet recurred; the
-quorum gate becomes the driver as they file.
+(one or two countable sessions: the v1-transferred
+opk-agent-feedback#9 carried no filer `Session:` line in its body,
+and opk-agent-feedback#29 joined mid-commission as a related
+sibling), opk-agent-feedback#63 alone reached it. Expected while
+v2-era topics have not yet recurred; the quorum gate becomes the
+driver as they file.
 
 ## When a docs wave runs
 
@@ -185,8 +187,8 @@ that it is still being worked, never a class record.
 
 An issue's proposed capture location ages with the tree: sections
 move (the #768 surface split moved the Test sandbox rules from
-conventions.md to tests/AGENTS.md between opk-agent-feedback#9/#21's
-filing and their wave, while both proposed the old home), so
+conventions.md to tests/AGENTS.md while both opk-agent-feedback#9
+and opk-agent-feedback#21 still proposed the old home), so
 triage re-derives every landing from the CURRENT tree — the PR
 body's disposition record names the actual landing and discloses the
 drift from the issue's proposal (PR #863, the first v2 wave).
