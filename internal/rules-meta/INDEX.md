@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**228 metas · 223 active · 5 retired · 24 review-pending · next due 2026-11-28**
+**228 metas · 223 active · 5 retired · 25 review-pending · next due 2026-11-28**
 
 ## Actionable
 
 - **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225, RM-0226, RM-0227, RM-0228
-- **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0200 (2026-12-01), RM-0206 (2026-12-01), RM-0207 (2026-12-01)
+- **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0200 (2026-12-01), RM-0206 (2026-12-01), RM-0207 (2026-12-01), RM-0217 (2026-12-01)
 
 ## AGENTS.md
 
@@ -137,7 +137,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0217](0/2/1/RM-0217.md) | A feedback issue is cited by | active | approved | 1m | 2026-12-23 |
+| [RM-0217](0/2/1/RM-0217.md) | A feedback issue is cited by | active | **amended — pending** | 1m | 2026-12-23 |
 
 ### Standing prose: history, not rosters
 

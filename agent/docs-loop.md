@@ -46,6 +46,15 @@ redesign moved it to the sessions that hit the topic (issue #755).
   repository as research issues (the #715 pattern) and closes the rest.
   (RM-0213)
 
+History: the first v2 wave (2026-12-01, PR #863) rode on hand
+promotion — five of its six commissioned issues stood below quorum
+(one or two countable sessions: the v1-transferred
+opk-agent-feedback#9 carried no filer `Session:` line in its body,
+and opk-agent-feedback#29 joined mid-commission as a related
+sibling), opk-agent-feedback#63 alone reached it. Expected while
+v2-era topics have not yet recurred; the quorum gate becomes the
+driver as they file.
+
 ## When a docs wave runs
 
 A docs wave is a commissioned case like any other — cadence is the
@@ -129,7 +138,7 @@ issue into items and classifies each:
 | code    | a script/test change — rides its own small PR; generated output stays with its code wave |
 | dedup   | same fix already open or already in text — lands once, both issues cited |
 | extract | not documentation — refiled as its own work order with proper labels (`from-reflection` stays on) |
-| covered | existing text already says it — close citing the ref |
+| covered | the demand is already in place, in text or code — close citing the ref |
 | reject  | deliberately not adopted — rationale recorded |
 | external | the fix lives outside this repository (a global skill, user-level config) — re-label `external-fix` |
 
@@ -175,6 +184,14 @@ wave's PR body, not on the issue; the only comment-side texts a
 disposition prescribes are the external class's — the landing
 citation and the keep-open note, pointers to where the fix lives or
 that it is still being worked, never a class record.
+
+An issue's proposed capture location ages with the tree: sections
+move (the #768 surface split moved the Test sandbox rules from
+conventions.md to tests/AGENTS.md while both opk-agent-feedback#9
+and opk-agent-feedback#21 still proposed the old home), so
+triage re-derives every landing from the CURRENT tree — the PR
+body's disposition record names the actual landing and discloses the
+drift from the issue's proposal (PR #863, the first v2 wave).
 
 The veto points are the commission — the maintainer reads the issues
 he names — and the PR review; the disposition record is the PR body's

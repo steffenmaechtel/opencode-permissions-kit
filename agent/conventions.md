@@ -842,7 +842,13 @@ so a number alone no longer says which tracker it means.
   `opk-agent-feedback#N`, never a bare `#N`: a bare number resolves
   inside THIS repository and silently points at an unrelated issue
   here, and GitHub autolinks nothing inside repository files — the
-  form is a grep key, not a link. Text written before the cutover
+  form is a grep key, not a link. Lists of feedback issues never
+  share one qualifier — every number carries its own
+  (`opk-agent-feedback#9 and opk-agent-feedback#21`, never
+  `opk-agent-feedback#9/#21`): a joined form leaves every number
+  after the first grep-invisible and reads it as bare again (first
+  live instance: the maintainer caught the form in PR #864,
+  2026-12-01). Text written before the cutover
   keeps its bare numbers: they mean this repository's own reflection
   archive. (RM-0217)
 
