@@ -2050,7 +2050,7 @@ cat >"$WORK/fc/driver.sh" <<'FCEOF'
 set -eu
 INSTALL_CONF="${FC_CONF:?}"
 . "${FC_FN:?}"
-if floor_check "0.0.14" "${1:?}"; then
+if floor_check "0.0.29" "${1:?}"; then
     echo FLOOR-PASS
 else
     echo FLOOR-REFUSE
@@ -2064,18 +2064,18 @@ _fc_run() { # <interpreter> <stamp>; sets _fc_rc and _fc_out
 }
 # Valid stamps compare as before (rc 0 pass; below-floor refuses
 # WITHOUT the malformed-stamp error; the hyphenated suffix splits).
-_fc_run bash 0.0.14
+_fc_run bash 0.0.29
 if [ "$_fc_rc" -eq 0 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-PASS; then
     pass "floor_check: the floor stamp passes (bash)"
 else
-    fail "floor_check: 0.0.14 must pass (bash, rc=$_fc_rc out=$_fc_out)"
+    fail "floor_check: 0.0.29 must pass (bash, rc=$_fc_rc out=$_fc_out)"
 fi
-_fc_run bash 0.0.13
+_fc_run bash 0.0.28
 if [ "$_fc_rc" -eq 1 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-REFUSE &&
     ! printf '%s' "$_fc_out" | grep -qF 'malformed version stamp'; then
-    pass "floor_check: below-floor refuses without the malformed error (bash)"
+    pass "floor_check: the retired-band edge refuses without the malformed error (bash)"
 else
-    fail "floor_check: 0.0.13 refusal shape broken (rc=$_fc_rc out=$_fc_out)"
+    fail "floor_check: 0.0.28 refusal shape broken (rc=$_fc_rc out=$_fc_out)"
 fi
 _fc_run bash 1.0.0-beta
 if [ "$_fc_rc" -eq 0 ] && printf '%s' "$_fc_out" | grep -qF FLOOR-PASS; then

@@ -1096,13 +1096,13 @@ E 'sudo cp /opencode-cache/opencode-'"$OC_VERSION"'/opencode /usr/local/lib/open
 E 'rm -rf /tmp/update-test /tmp/stub-opencode /tmp/stub-opencode2'
 
 echo ""
-echo "--- 11b. update floor check (installs < 0.0.14 abort) ---"
-# Updates are only supported from 0.0.14 onwards; an older VERSION stamp must
+echo "--- 11b. update floor check (installs < 0.0.29 abort) ---"
+# Updates are only supported from 0.0.29 onwards; an older VERSION stamp must
 # abort with re-install instructions instead of running an undefined path.
 E 'sudo cp /etc/opencode-permissions-kit/install.conf /tmp/install.conf.floor-bak'
-E "sudo sed -i 's/^VERSION=.*/VERSION=0.0.13/' /etc/opencode-permissions-kit/install.conf"
+E "sudo sed -i 's/^VERSION=.*/VERSION=0.0.28/' /etc/opencode-permissions-kit/install.conf"
 E 'sudo bash /home/dev/repo/files/opencode-permissions-kit-lib/management/update.sh --yes >/tmp/floor-abort.log 2>&1' || true
-check "floor: update aborts on VERSION=0.0.13" \
+check "floor: update aborts on VERSION=0.0.28" \
     E 'grep -q "Unsupported upgrade path" /tmp/floor-abort.log'
 check "floor: abort names the re-install way out" \
     E 'grep -q "install.sh" /tmp/floor-abort.log'

@@ -306,7 +306,7 @@ update_redeploy_umask() {
             die "umask profile re-deploy failed (atomic deploy)"
         # No legacy pre-0.0.10 name cleanup anymore (#681 site 1): the old
         # name is not kit-namespaced and its cohort can never reach a
-        # modern update (refuses pre-0.0.14) — see un_umask_remove.
+        # modern update (refuses pre-0.0.29) — see un_umask_remove.
         ui_success "umask profile re-deployed"
         log "umask profile re-deployed: /etc/profile.d/opencode-permissions-kit-umask.sh"
     else

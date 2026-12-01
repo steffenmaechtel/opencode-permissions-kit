@@ -16,7 +16,7 @@
 #     --binary is given (fetch the latest release and install it) or
 #     --binary-path <file> (install the given binary without downloading).
 #
-# Supported upgrade floor: the installed kit must be >= 0.0.14. Older
+# Supported upgrade floor: the installed kit must be >= 0.0.29. Older
 # installs abort with instructions (re-run install.sh).
 #
 # One-liner (fetches the new update.sh + all kit files at $KIT_BRANCH) —
@@ -752,7 +752,7 @@ for cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/log.sh" "$LIBDIR/sh/log
     fi
 done
 
-# install.conf (upgrade floor 0.0.14: the canonical path always exists)
+# install.conf (upgrade floor 0.0.29: the canonical path always exists)
 INSTALL_CONF="$CONFDIR/install.conf"
 
 # Shared symlink-safe privileged-write helper (review 0.0.39g S1) +
@@ -948,9 +948,9 @@ esac
 DEFAULT_HOME="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
 [ -n "$DEFAULT_HOME" ] || DEFAULT_HOME="/home/$DEFAULT_USER"
 
-# --- upgrade floor: >= 0.0.14 -------------------------------------------------
-# Updates are only supported from 0.0.14 onwards (all older migrations were
-# removed). Compare numerically: major*1000000 + minor*1000 + patch.
+# --- upgrade floor: >= 0.0.29 -------------------------------------------------
+# Updates are only supported from 0.0.29 onwards (pre-0.0.29 vintages are
+# retired alpha-era installs). Compare numerically: major*1000000 + minor*1000 + patch.
 floor_check() {
     # Shape-validate BOTH stamps before any arithmetic (#822 U1; #838 a A1):
     # the %%-* split below strips hyphenated pre-release suffixes on
@@ -996,7 +996,7 @@ floor_check() {
     [ $((_a1 * 1000000 + _a2 * 1000 + _a3)) -ge $((_f1 * 1000000 + _f2 * 1000 + _f3)) ]
 }
 if [ -f "$INSTALL_CONF" ]; then
-    if [ -z "$INSTALLED_VERSION" ] || ! floor_check "0.0.14" "$INSTALLED_VERSION"; then
+    if [ -z "$INSTALLED_VERSION" ] || ! floor_check "0.0.29" "$INSTALLED_VERSION"; then
         # The stamp prints SANITIZED (hand-edited conf bytes — the F9
         # class, #838 a A2): control bytes become '?' before the line
         # reaches the transcript; a shape-refused but charset-clean
@@ -1004,8 +1004,8 @@ if [ -f "$INSTALL_CONF" ]; then
         _uv_show="$(printf '%s' "${INSTALLED_VERSION:-unknown}" | tr -c 'A-Za-z0-9_.-' '?')"
         ui_error "Unsupported upgrade path: installed kit version is '$_uv_show'."
         echo ""
-        echo "  Updates are only supported from kit 0.0.14 onwards (older"
-        echo "  migrations have been removed). Re-run install.sh instead:"
+        echo "  Updates are only supported from kit 0.0.29 onwards (earlier"
+        echo "  installs predate the current kit layout). Re-run install.sh instead:"
         echo "    curl -fsSL https://raw.githubusercontent.com/steffenmaechtel""\
 /opencode-permissions-kit/stable/files/install.sh | sudo env KIT_BRANCH=stable bash"
         echo ""

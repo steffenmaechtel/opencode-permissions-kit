@@ -187,8 +187,7 @@ for updaters that export their staging tree (vintage 0.0.40 and later).
 Vintages 0.0.29–0.0.39 re-exec the new updater without the export
 marker and are indistinguishable from a manifest-less checkout, so
 their **first** update into the verified era deploys unverified; the
-update after that verifies. (Vintages ≤ 0.0.28 never reach the re-exec:
-they predate the current file layout and abort with a re-install hint.)
+update after that verifies.
 
 What this buys:
 
@@ -335,10 +334,7 @@ Operational notes:
   the gitdir's default ACLs (the umask-independent birth net — issue
   #836; the migration heal arms it and every update re-applies it,
   #840, so presence is the designed norm and its absence warns: the
-  net is off and entries born inside key on the raw terminal umask;
-  mechanisms and
-  measurement history:
-  [internal/records/default-acls-birth-net.md](../../internal/records/default-acls-birth-net.md))
+  net is off and entries born inside key on the raw terminal umask)
   — non-`.sample` entries in
   `.git/hooks` as a planted-hook warning, suspicious repo-scope
   config keys (`core.fsmonitor` class; the row names the keys, values

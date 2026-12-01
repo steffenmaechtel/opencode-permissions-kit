@@ -419,7 +419,7 @@ The stamp carries no mechanical meaning: the only sites that parse it
 are the `x.y.z` shape gates (`scripts/release.sh`, the
 fetched-VERSION check in `update.sh`, `make check-version`) and
 `update.sh`'s numeric upgrade floor — which compares the INSTALLED
-version against `0.0.14`, never the release target. None of them
+version against `0.0.29`, never the release target. None of them
 behaves differently for `0.0.62` than for `0.1.0`; both ride the
 identical procedure below. This subsection is a convention for the
 maintainer's judgment, kept consistent by writing it down — not a gate

@@ -88,8 +88,7 @@ asks before removing the kit block; your own entries always stay.
 Removed keys: `HARD_DENY_REMOVED` — a 0.0.11–0.0.14-era migration
 stamp; installs that crossed the migration while on ≤ 0.0.14 may
 still carry it in `install.conf` (harmless, ignored — the kit stopped
-writing it at the 0.0.14 upgrade floor; history in
-`internal/records/ddev-working.md`).
+writing it at the 0.0.14 upgrade floor).
 
 Key notes:
 
@@ -113,7 +112,7 @@ Key notes:
   issue #825 W1).
 - `VERSION` must stay the bare `major.minor.patch` triple without
   leading-zero components (`0.0.8`, never `0.0.08`). `opk update`
-  validates the stamp before comparing it against the 0.0.14 upgrade
+  validates the stamp before comparing it against the 0.0.29 upgrade
   floor and refuses a malformed value loudly (fix the line or re-run
   the installer) — an unparseable or zero-padded stamp used to die
   with a shell arithmetic error mid-update, or to skip the floor
