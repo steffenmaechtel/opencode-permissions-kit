@@ -133,16 +133,19 @@ ddev_devowned_flagged() {
     # `ddev start` aborts.
     # On single-line configs ddev can parse, the check resolves values
     # as yaml.v3 does: true/True/TRUE unquoted (a whitespace-preceded
-    # trailing comment included), everything else unflagged. Three
+    # trailing comment included), everything else unflagged. Four
     # line-based residuals: a zero-space colon (`key:true` — yaml.v3
     # rejects the document, an unmarshal-type failure; this reader
     # reads flagged) and duplicate keys (yaml.v3 rejects the document;
     # this reader takes the first line) — both where ddev itself fails
-    # the config (#844 b S2) — and a multiline-continuation value
+    # the config (#844 b S2) — a multiline-continuation value
     # (`key:` with `true` on the NEXT line: yaml.v3 folds it and
     # resolves true, this reader takes the key line only and reads
     # UNFLAGGED — pr-00868 a S4, ddev resolves true while the kit
-    # reads unflagged).
+    # reads unflagged) — and a glued value after the space-colon
+    # spelling (`key :value`: yaml.v3 parses one document-level plain
+    # scalar and rejects the document, this reader reads the value —
+    # pr-00868 b W1, the after-colon [[:space:]]* matches zero).
     sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$1/.ddev/config.yaml" | head -1 |
         sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
@@ -712,10 +715,13 @@ ddev_handover_project_root() {
     # Same reader shapes as ddev_type_settings_dirs above (issue #843
     # F1/F2): a quoted `"type":` missed the typo3 project-root branch
     # here — and the pre-843 case had no fallback arm, so NO arm
-    # matched and the root was left untouched (a dev-owned 2775 root
-    # stayed dev-owned instead of taking the handback; pr-00868 a Q1).
-    # A commented `"docroot": web # note` fed corrupt docroot material
-    # into the TYPO3 detection.
+    # matched and the root was left untouched. What that miss cost
+    # depends on the root's pre-state (pr-00868 b Q2): an oc-owned
+    # 2755 root stayed oc-owned instead of taking the handback; a
+    # dev-owned 2775 root stayed dev-owned instead of taking the
+    # handover, whose miss is the documented ddev owner-only-chmod
+    # EPERM. A commented `"docroot": web # note` fed corrupt docroot
+    # material into the TYPO3 detection.
     dhq_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$dhq_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
         sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")

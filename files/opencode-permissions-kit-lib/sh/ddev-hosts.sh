@@ -44,10 +44,13 @@ _ddev_hosts_yaml_list() {
         # output (the tail overwrites the line start) and defeats the
         # hosts-file grep, so an added hostname stays "missing" forever.
         { gsub(/\r/, "") }
-        # Quoted keys + space-before-colon are valid YAML ddev resolves
-        # (issue #843 sibling sweep, pr-00868 a W2): the plain `key:`
-        # match read quoted additional_hostnames/additional_fqdns
-        # EMPTY and dropped every entry from the hosts list.
+        # Quoted keys + space-before-colon are YAML spellings whose
+        # VALID shapes ddev resolves (issue #843 sibling sweep,
+        # pr-00868 a W2): the plain `key:` match read quoted
+        # additional_hostnames/additional_fqdns EMPTY and dropped every
+        # entry from the hosts list. The admitted class is wider than
+        # the valid shapes (degenerate quotes, glued `key :value`) and
+        # lands only on configs ddev rejects outright.
         $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)

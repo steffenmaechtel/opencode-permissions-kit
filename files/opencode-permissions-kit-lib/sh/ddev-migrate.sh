@@ -311,10 +311,15 @@ _ddev_migrate_list_has_db() {
         # CRLF guard (issue #46): Windows-edited config.yaml — block-list
         # items would keep their \r and "- db\r" would miss the comparison.
         { gsub(/\r/, "") }
-        # Quoted keys + space-before-colon are valid YAML ddev resolves
-        # (issue #843 sibling sweep, pr-00868 a W1): the plain `key:`
-        # match read a quoted/`key :` omit list as absent, so the
-        # exporter ran against a project whose db ddev omits.
+        # Quoted keys + space-before-colon are YAML spellings whose
+        # VALID shapes ddev resolves (issue #843 sibling sweep,
+        # pr-00868 a W1): the plain `key:` match read a quoted/`key :`
+        # omit list as absent, so the exporter ran against a project
+        # whose db ddev omits. The admitted class is wider than the
+        # valid shapes (degenerate quotes, glued `key :value`) and
+        # lands only on configs ddev rejects outright (the over-skip
+        # direction is safe: the skipped export would have failed
+        # loudly).
         $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
