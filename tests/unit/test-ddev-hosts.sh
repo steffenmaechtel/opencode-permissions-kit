@@ -50,6 +50,24 @@ printf 'name: base-typo3-modulset\nproject_tld: local\ntype: typo3\n' >"$WORK/pr
 printf 'type: php\nadditional_hostnames:\n  - shop\n  - api\nadditional_fqdns:\n  - full.example.com\n  - "*.wild.io"\n' >"$WORK/proj2/.ddev/config.yaml"
 printf 'name: With_Upper_Case\ntype: php\n' >"$WORK/proj3/.ddev/config.yaml"
 
+# issue #843 (sibling sweep): quoted keys and whitespace-preceded
+# trailing comments are YAML shapes ddev resolves — the raw readers fed
+# `mysite#note` / `de#germany` into hostname material or read the key
+# EMPTY (basename/tld fallback).
+mkdir -p "$WORK/proj843/.ddev"
+printf '"name": Quoted_Proj\n"project_tld": local # germany\n' >"$WORK/proj843/.ddev/config.yaml"
+assert_eq "list: quoted keys + trailing comment resolve (#843)" \
+    "quoted_proj.local" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
+printf 'name: My_Proj # note\ntype: php\n' >"$WORK/proj843/.ddev/config.yaml"
+assert_eq "list: commented name resolves (#843)" \
+    "my_proj.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
+printf 'name: my#site\ntype: php\n' >"$WORK/proj843/.ddev/config.yaml"
+assert_eq "list: glued # stays a plain string (#843, yaml comment rule)" \
+    "my#site.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
+
 assert_eq "list: name + custom project_tld" \
     "base-typo3-modulset.local" \
     "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj1")"

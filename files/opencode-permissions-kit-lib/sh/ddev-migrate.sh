@@ -314,6 +314,12 @@ _ddev_migrate_list_has_db() {
         $0 ~ "^[[:space:]]*" key ":" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
+            # YAML comment positions on the value side (issue #843
+            # family settle): comment-after-value — the convention of
+            # the ddev-hosts list readers — and comment-as-value
+            # (`key: # none`), which must not read as a scalar value
+            # and end the list scan.
+            sub(/[[:space:]]+#.*$/, "", line)
             sub(/^#.*$/, "", line)
             if (line ~ /^\[/) {
                 sub(/^\[/, "", line); sub(/\].*$/, "", line)

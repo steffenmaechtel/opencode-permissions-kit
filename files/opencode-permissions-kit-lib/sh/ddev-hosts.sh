@@ -85,11 +85,20 @@ _ddev_hosts_yaml_list() {
 ddev_hosts_list() {
     dhl_proj="${1:-}"
     [ -n "$dhl_proj" ] && [ -f "$dhl_proj/.ddev/config.yaml" ] || return 0
-    dhl_name=$(sed -n 's/^name:[[:space:]]*//p' "$dhl_proj/.ddev/config.yaml" 2>/dev/null |
-        head -1 | tr -d " \t\r\"'" | tr '[:upper:]' '[:lower:]')
+    # Quoted keys + whitespace-preceded trailing comments (issue #843,
+    # sibling sweep): `"name": x` is valid YAML ddev resolves — the old
+    # sed read it EMPTY (basename/tld fallback), and `name: mysite #
+    # note` fed `mysite#note` into hostname/tld material for the
+    # hosts-missing/add logic. Impact bounded to renamed and
+    # non-default-tld projects (the default *.ddev.site needs no hosts
+    # entry — ddev's wildcard DNS resolves it).
+    dhl_name=$(sed -n 's/^["'\'']\{0,1\}name["'\'']\{0,1\}:[[:space:]]*//p' \
+        "$dhl_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
+        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'" | tr '[:upper:]' '[:lower:]')
     [ -n "$dhl_name" ] || dhl_name=$(basename "$dhl_proj" | tr '[:upper:]' '[:lower:]')
-    dhl_tld=$(sed -n 's/^project_tld:[[:space:]]*//p' "$dhl_proj/.ddev/config.yaml" 2>/dev/null |
-        head -1 | tr -d " \t\r\"'")
+    dhl_tld=$(sed -n 's/^["'\'']\{0,1\}project_tld["'\'']\{0,1\}:[[:space:]]*//p' \
+        "$dhl_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
+        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'")
     [ -n "$dhl_tld" ] || dhl_tld="ddev.site"
     # Collect via command substitution (single stream): nested
     # pipe-while subshells write interleaved and can RACE a downstream

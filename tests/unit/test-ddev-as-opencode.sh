@@ -934,6 +934,8 @@ check "flagged: False variant stays unflagged" \
 # set is the ddev-boolean set and the negative set is everything else.
 # Fixtures are written parent-side: the quoted-key spellings carry
 # double quotes that would need escaping inside the sh -c payload.
+# The space-before-colon rows are issue #843 F3 (a valid YAML 1.2
+# mapping separator the pre-#843 pattern read unflagged).
 FL_SPELL="$HWORK/spellings"
 mkdir -p "$FL_SPELL/.ddev"
 while IFS= read -r _spl; do
@@ -948,6 +950,8 @@ done <<'EOF'
 disable_settings_management: true # kit note
 "disable_settings_management": true
 'disable_settings_management': True
+disable_settings_management : true
+'disable_settings_management' : True
 EOF
 while IFS= read -r _spl; do
     [ -n "$_spl" ] || continue
@@ -961,6 +965,7 @@ done <<'EOF'
 disable_settings_management: false # was true
 disable_settings_management: true#notacomment
 disable_settings_management: yes
+disable_settings_management : yes
 # disable_settings_management: true
 disable_settings_management: "true"
 disable_settings_management: "true # note"
@@ -991,7 +996,16 @@ printf 'name: wc\ntype: typo3\ndisable_settings_management: false # hand note\n'
 FL_WC_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" "$FL_WC" 2>&1)
 check "flag write: commented value counts as present — no second key (#823 D1)" \
     [ "$(grep -c 'disable_settings_management' "$FL_WC/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WC_OUT" ]
-rm -rf "${FL_SPELL:?}" "${FL_WQ:?}" "${FL_WC:?}"
+# Space-before-colon (issue #843 F3): the gate must count the spelling
+# ddev resolves as present or the insert duplicates a key yaml.v3
+# (uniqueKeys default true) rejects outright.
+FL_WS="$HWORK/flag-space-colon"
+mkdir -p "$FL_WS/.ddev"
+printf 'name: ws\ntype: typo3\ndisable_settings_management : false\n' >"$FL_WS/.ddev/config.yaml"
+FL_WS_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" "$FL_WS" 2>&1)
+check "flag write: space-before-colon key counts as present — no duplicate (#843 F3)" \
+    [ "$(grep -c 'disable_settings_management' "$FL_WS/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WS_OUT" ]
+rm -rf "${FL_SPELL:?}" "${FL_WQ:?}" "${FL_WC:?}" "${FL_WS:?}"
 # M3 (#844 b): the tolerance claim this wave reversed must not creep
 # back as stale prose — the 7c-3 superset note was removed with the
 # behavior change; the phrase stays absent from the suite. The needle
@@ -1000,6 +1014,34 @@ rm -rf "${FL_SPELL:?}" "${FL_WQ:?}" "${FL_WC:?}"
 _m3_needle='deliberate hand-edit tolerance, not part'
 check_absent "no stale D11 tolerance claim survives in the suite (#844 b M3)" \
     "$SCRIPT_DIR/test-ddev-as-opencode.sh" -qF "${_m3_needle} of the boolean set"
+
+# --- 7c-5. type/docroot reader shapes (issue #843 F1/F2) --------------------------
+# Quoted keys ("type": typo3 — valid YAML, ddev resolves them) read EMPTY
+# before: unflagged projects missed the settings-dir handover (the
+# EPERM-on-`ddev start` class), and a quoted "type" missed the
+# project-root typo3 branch (the root took the generic handover arm
+# instead of the handback). A whitespace-preceded trailing comment
+# corrupted docroot (`public # web root` -> `public#webroot`, refused
+# with a misleading warn, wrong "." fallback) while a glued `pub#lic`
+# is a plain string to yaml.v3 and must keep falling back via the sane
+# check.
+TD843="$HWORK/yaml-shapes"
+mkdir -p "$TD843/.ddev"
+printf 'name: t843\n"type": typo3\ndocroot: public\n' >"$TD843/.ddev/config.yaml"
+check "type/docroot reader: quoted keys resolve the settings dirs (#843 F1)" \
+    sh -c ". \"\$1\" && [ \"\$(ddev_type_settings_dirs \"\$2\" 2>/dev/null)\" = 'config/system public/typo3conf typo3conf' ]" _ "$HANDOVER" "$TD843"
+printf 'name: t843b\ntype: typo3\ndocroot: public # web root\n' >"$TD843/.ddev/config.yaml"
+check "type/docroot reader: whitespace-preceded comment stripped — no warn (#843 F2)" \
+    sh -c ". \"\$1\" && [ \"\$(ddev_type_settings_dirs \"\$2\" 2>&1)\" = 'config/system public/typo3conf typo3conf' ]" _ "$HANDOVER" "$TD843"
+printf 'name: t843c\ntype: typo3\ndocroot: pub#lic\n' >"$TD843/.ddev/config.yaml"
+check "type/docroot reader: glued # stays a plain string — refused, '.' fallback" \
+    sh -c ". \"\$1\" && out=\$(ddev_type_settings_dirs \"\$2\" 2>&1); case \"\$out\" in *WARNING*) ;; *) exit 1 ;; esac; [ \"\$(printf '%s\n' \"\$out\" | grep -v WARNING)\" = 'config/system ./typo3conf typo3conf' ]" _ "$HANDOVER" "$TD843"
+printf 'name: t843d\n"type": typo3\n"docroot": web\n' >"$TD843/.ddev/config.yaml"
+mkdir -p "$TD843/web/typo3"
+chmod 2770 "$TD843"
+check "project-root reader: quoted type/docroot take the typo3 handback arm (#843 F1)" \
+    sh -c ". \"\$1\" && ddev_handover_project_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\" >/dev/null && test \"\$(stat -c %a \"\$2\")\" = 2775" _ "$HANDOVER" "$TD843"
+rm -rf "${TD843:?}"
 
 # hint coverage (static): the bootstrap hint names the new type classes.
 # Boundary note (#416 a R6): the child-shell function-range awk legs
@@ -1149,6 +1191,15 @@ check "hint arm: maho prints the app/etc settings-dir hint (functional, 0.0.46a 
 BH_X=$(cd "$BH/x" && PATH="$BH/bin:$PATH" OPK_DDEV_HANDOVER_LIB="$BH/lib.sh" sh -c '. "$1" && _opk_bootstrap_hint' _ "$FUNC")
 check "hint arm: modx builds <docroot>/core/config (functional, 0.0.46a F6)" \
     sh -c "printf '%s\n' \"\$1\" | grep -q \"hint: this modx project's settings dir\"" _ "$BH_X"
+# Quoted type key + commented docroot (issue #843, sibling sweep): the
+# hint readers share the handover yaml-subset shapes — a quoted key
+# suppressed the hint entirely, a commented docroot corrupted the
+# target-dir build past the containment fallback.
+mkdir -p "$BH/q/.ddev" "$BH/q/html/core/config"
+printf 'name: bq\n"type": modx\ndocroot: html # note\n' >"$BH/q/.ddev/config.yaml"
+BH_Q=$(cd "$BH/q" && PATH="$BH/bin:$PATH" OPK_DDEV_HANDOVER_LIB="$BH/lib.sh" sh -c '. "$1" && _opk_bootstrap_hint' _ "$FUNC")
+check "hint arm: quoted type key + commented docroot still print the hint (#843)" \
+    sh -c "printf '%s\n' \"\$1\" | grep -q \"hint: this modx project's settings dir\"" _ "$BH_Q"
 # owner gate: an opencode-owned target must stay silent
 printf '#!/bin/sh\necho opencode\n' >"$BH/bin/stat"
 BH_S=$(cd "$BH/x" && PATH="$BH/bin:$PATH" OPK_DDEV_HANDOVER_LIB="$BH/lib.sh" sh -c '. "$1" && _opk_bootstrap_hint' _ "$FUNC")
@@ -1568,6 +1619,15 @@ mkdir -p "$DWORK/fw7/.ddev"
 printf 'webimage: config.yaml\nhooks:\n  post-start:\n    - exec: \"ls\"\n' >"$DWORK/fw7/.ddev/config.yaml"
 check "flag writer: no anchor key at all -> top of the file (issue #28)" \
     sh -c ". \"\$1\" && ddev_devowned_flag \"\$2\" >/dev/null; [ \"\$(grep -n '^disable_settings_management: true' \"\$2/.ddev/config.yaml\" | cut -d: -f1)\" = 3 ] && [ \"\$(grep -c '^\$' \"\$2/.ddev/config.yaml\")\" = 1 ]" _ "$HANDOVER" "$DWORK/fw7"
+
+# Quoted type key (issue #843, sibling sweep): the anchor greps admit
+# the quoted-key shapes, and the awk anchor must recognize the line its
+# grep selected — a grep-only admission would leave the block silently
+# UNWRITTEN (the awk `$0 ~` never matching means no insert at all).
+mkdir -p "$DWORK/fw8/.ddev"
+printf 'name: fw8\n"type": typo3\ndocroot: public\n' >"$DWORK/fw8/.ddev/config.yaml"
+check "flag writer: quoted type key takes the type fallback anchor (#843)" \
+    sh -c ". \"\$1\" && ddev_devowned_flag \"\$2\" >/dev/null; _a=\$(grep -n '^\"type\":' \"\$2/.ddev/config.yaml\" | cut -d: -f1); _b=\$(grep -n '^disable_settings_management: true' \"\$2/.ddev/config.yaml\" | cut -d: -f1); [ \"\$((_b - _a))\" = 4 ]" _ "$HANDOVER" "$DWORK/fw8"
 
 # 0.0.46a F1 reworked by #568 a D6: with the atomic temp+mv swap a
 # read-only config.yaml no longer blocks the write — the file mode
