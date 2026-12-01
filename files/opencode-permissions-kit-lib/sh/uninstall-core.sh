@@ -250,7 +250,7 @@ un_sudoers_remove() {
 
     # Legacy pre-0.0.10 kit names (0.0.43a F5): kits before v0.0.10 wrote
     # /etc/sudoers.d/opencode -> /etc/opencode/sudoers and kept their conf
-    # under /etc/opencode/. `opk update` refuses pre-0.0.14, so that cohort
+    # under /etc/opencode/. `opk update` refuses pre-0.0.29, so that cohort
     # can never have migrated names — leaving the legacy symlink behind
     # keeps an ACTIVE kit sudoers grant alive after "Uninstall complete."
     # Marker-gated (the name /etc/sudoers.d/opencode is generic): only a
@@ -882,7 +882,7 @@ un_umask_remove() {
     # is NOT kit-namespaced, so its unconditional rm was the last
     # ungated deletion of a path a foreign file can hold — and the
     # cohort that ever wrote it can never reach a modern kit (`opk
-    # update` refuses pre-0.0.14; the install base holds no pre-0.0.10
+    # update` refuses pre-0.0.29; the install base holds no pre-0.0.10
     # kits). A file at the old name is foreign by default now: left
     # untouched, its owner removes it manually.
     _un_partial=""

@@ -42,8 +42,8 @@ in
 Updates are supported from kit **0.0.29 onwards**. Older installs
 (≤ 0.0.28) predate a breaking change — the 0.0.29 release restructured
 the kit's file layout, so an updater that old can no longer fetch the
-current tree and aborts. Re-run the installer instead (it keeps your
-projects and deny list where possible).
+current tree and aborts. Re-run the installer instead (it backs your
+configs up; projects.conf is rebuilt from the selection you make).
 
 ## Know when an update is available
 
