@@ -397,16 +397,16 @@ _opk_bootstrap_hint() {
     # whitespace-preceded trailing comment corrupted docroot past the
     # containment fallback below (".". Read-only consumer — hint
     # placement only, never a write, so no corruption class here.)
-    _opk_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}:[[:space:]]*//p' \
+    _opk_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$PWD/.ddev/config.yaml" 2>/dev/null | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'")
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
     case "$_opk_type" in
         typo3 | maho | modx | codeigniter | shopware6 | symfony) ;;
         *) return 0 ;;
     esac
-    _opk_docroot=$(sed -n 's/^["'\'']\{0,1\}docroot["'\'']\{0,1\}:[[:space:]]*//p' \
+    _opk_docroot=$(sed -n 's/^["'\'']\{0,1\}docroot["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$PWD/.ddev/config.yaml" 2>/dev/null | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'")
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
     [ -n "$_opk_docroot" ] || _opk_docroot="."
     # Same containment policy as ddev-handover's _ddev_docroot_sane
     # (sourced further down, so inline here): the agent-writable

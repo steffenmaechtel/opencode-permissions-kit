@@ -119,27 +119,33 @@ ddev_devowned_flagged() {
     # mapping separator, issue #843 F3) is admitted too: the old
     # pattern read it UNFLAGGED while ddev resolved true.
     # Quoted VALUES read UNFLAGGED (#844 a S1, reversing the #568 b Z2 /
-    # #823 D11 tolerance): yaml.v3 resolves a quoted scalar as a plain
-    # string, so ddev keeps managing settings — and the value's quote
-    # characters deliberately STAY in the pipeline's result (tr strips
-    # only whitespace and \r, never quotes), failing the exact-match
-    # grep the same way ddev's resolution fails. The tolerance's
-    # recorded premise ("ownership churn only") was refuted by round a
-    # of pr-00844: kit=flagged while ddev=unflagged drives the handback
-    # arms on root-targeting project shapes, where ddev's owner-only
-    # chmod EPERMs on the 2775 dev-owned root and `ddev start` aborts.
-    # On configs ddev can parse, the check resolves values exactly as
-    # yaml.v3 does: true/True/TRUE unquoted (a whitespace-preceded
-    # trailing comment included), everything else unflagged. Two shapes
-    # the key pattern admits sit OUTSIDE that claim because ddev itself
-    # fails them (#844 b S2): a zero-space colon (`key:true` — yaml.v3
+    # #823 D11 tolerance): yaml.v3 tags a quoted scalar !!str, and
+    # decoding !!str into ddev's boolean field is an unmarshal-type
+    # error — ddev fails that config's load outright (the same failure
+    # class as the zero-space colon below), so the flag is inactive
+    # either way — and the value's quote characters deliberately STAY
+    # in the pipeline's result (tr strips only whitespace and \r,
+    # never quotes), failing the exact-match grep while ddev's decode
+    # fails. The tolerance's recorded premise ("ownership churn only")
+    # was refuted by round a of pr-00844: kit=flagged while ddev=unflagged
+    # drives the handback arms on root-targeting project shapes, where
+    # ddev's owner-only chmod EPERMs on the 2775 dev-owned root and
+    # `ddev start` aborts.
+    # On single-line configs ddev can parse, the check resolves values
+    # as yaml.v3 does: true/True/TRUE unquoted (a whitespace-preceded
+    # trailing comment included), everything else unflagged. Three
+    # line-based residuals: a zero-space colon (`key:true` — yaml.v3
     # rejects the document, an unmarshal-type failure; this reader
-    # reads flagged) and duplicate keys
-    # (yaml.v3 rejects the document; this reader takes the first
-    # line).
+    # reads flagged) and duplicate keys (yaml.v3 rejects the document;
+    # this reader takes the first line) — both where ddev itself fails
+    # the config (#844 b S2) — and a multiline-continuation value
+    # (`key:` with `true` on the NEXT line: yaml.v3 folds it and
+    # resolves true, this reader takes the key line only and reads
+    # UNFLAGGED — pr-00868 a S4, ddev resolves true while the kit
+    # reads unflagged).
     sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$1/.ddev/config.yaml" | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
 }
 
 # ddev_devowned_flag <project-dir>: insert the top-level key into
@@ -182,10 +188,10 @@ ddev_devowned_flag() {
     # anchor below must recognize what its grep selects (a grep-only
     # admission would select a line the awk `$0 ~` never matches and
     # the block would silently NOT be written at all).
-    if grep -q '^["'\'']\{0,1\}corepack_enable["'\'']\{0,1\}:' "$ddf_cfg"; then
-        ddf_anchor='^["'\'']*corepack_enable["'\'']*:'
-    elif grep -q '^["'\'']\{0,1\}type["'\'']\{0,1\}:' "$ddf_cfg"; then
-        ddf_anchor='^["'\'']*type["'\'']*:'
+    if grep -q '^["'\'']\{0,1\}corepack_enable["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
+        ddf_anchor='^["'\'']*corepack_enable["'\'']*[[:space:]]*:'
+    elif grep -q '^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
+        ddf_anchor='^["'\'']*type["'\'']*[[:space:]]*:'
     fi
     # Atomic rewrite via sibling temp + mv (#568 a D6): the old
     # temp + `cat >` truncate-write could lose the TAIL of the
@@ -534,12 +540,12 @@ ddev_type_settings_dirs() {
     dts_proj="${1:-}"
     [ -n "$dts_proj" ] && [ -d "$dts_proj/.ddev" ] || return 0
     [ -f "$dts_proj/.ddev/config.yaml" ] || return 0
-    dts_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}:[[:space:]]*//p' \
+    dts_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$dts_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'")
-    dts_docroot=$(sed -n 's/^["'\'']\{0,1\}docroot["'\'']\{0,1\}:[[:space:]]*//p' \
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
+    dts_docroot=$(sed -n 's/^["'\'']\{0,1\}docroot["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$dts_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'")
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
     [ -n "$dts_docroot" ] || dts_docroot="."
     _ddev_docroot_sane "$dts_docroot" || dts_docroot="."
     case "$dts_type" in
@@ -705,15 +711,17 @@ ddev_handover_project_root() {
     [ -f "$dhq_proj/.ddev/config.yaml" ] || return 0
     # Same reader shapes as ddev_type_settings_dirs above (issue #843
     # F1/F2): a quoted `"type":` missed the typo3 project-root branch
-    # here — the root took the generic handover arm instead of the
-    # handback, and a commented `"docroot": web # note` fed corrupt
-    # docroot material into the TYPO3 detection.
-    dhq_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}:[[:space:]]*//p' \
+    # here — and the pre-843 case had no fallback arm, so NO arm
+    # matched and the root was left untouched (a dev-owned 2775 root
+    # stayed dev-owned instead of taking the handback; pr-00868 a Q1).
+    # A commented `"docroot": web # note` fed corrupt docroot material
+    # into the TYPO3 detection.
+    dhq_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$dhq_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'")
-    dhq_docroot=$(sed -n 's/^["'\'']\{0,1\}docroot["'\'']\{0,1\}:[[:space:]]*//p' \
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
+    dhq_docroot=$(sed -n 's/^["'\'']\{0,1\}docroot["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$dhq_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'")
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
     [ -n "$dhq_docroot" ] || dhq_docroot="."
     _ddev_docroot_sane "$dhq_docroot" || dhq_docroot="."
     case "$dhq_type" in

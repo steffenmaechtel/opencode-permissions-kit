@@ -1019,12 +1019,13 @@ check_absent "no stale D11 tolerance claim survives in the suite (#844 b M3)" \
 # Quoted keys ("type": typo3 — valid YAML, ddev resolves them) read EMPTY
 # before: unflagged projects missed the settings-dir handover (the
 # EPERM-on-`ddev start` class), and a quoted "type" missed the
-# project-root typo3 branch (the root took the generic handover arm
-# instead of the handback). A whitespace-preceded trailing comment
-# corrupted docroot (`public # web root` -> `public#webroot`, refused
-# with a misleading warn, wrong "." fallback) while a glued `pub#lic`
-# is a plain string to yaml.v3 and must keep falling back via the sane
-# check.
+# project-root typo3 branch — no case arm matched at all there (the old
+# case had no fallback), so the root was LEFT UNTOUCHED instead of
+# taking the handback (pr-00868 a Q1). A whitespace-preceded trailing
+# comment corrupted docroot (`public # web root` -> `public#webroot`,
+# refused with a misleading warn, wrong "." fallback) while a glued
+# `pub#lic` is a plain string to yaml.v3 and must keep falling back via
+# the sane check.
 TD843="$HWORK/yaml-shapes"
 mkdir -p "$TD843/.ddev"
 printf 'name: t843\n"type": typo3\ndocroot: public\n' >"$TD843/.ddev/config.yaml"
@@ -1041,6 +1042,12 @@ mkdir -p "$TD843/web/typo3"
 chmod 2770 "$TD843"
 check "project-root reader: quoted type/docroot take the typo3 handback arm (#843 F1)" \
     sh -c ". \"\$1\" && ddev_handover_project_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\" >/dev/null && test \"\$(stat -c %a \"\$2\")\" = 2775" _ "$HANDOVER" "$TD843"
+printf 'name: t843e\ntype : typo3\ndocroot : public\n' >"$TD843/.ddev/config.yaml"
+check "type/docroot reader: space-before-colon keys resolve the settings dirs (#868 a W3)" \
+    sh -c ". \"\$1\" && [ \"\$(ddev_type_settings_dirs \"\$2\" 2>/dev/null)\" = 'config/system public/typo3conf typo3conf' ]" _ "$HANDOVER" "$TD843"
+printf 'name: t843f\ntype: typo3\ndocroot: # public\n' >"$TD843/.ddev/config.yaml"
+check "type/docroot reader: comment-as-value reads empty — '.' fallback, no warn (#868 a W4)" \
+    sh -c ". \"\$1\" && [ \"\$(ddev_type_settings_dirs \"\$2\" 2>&1)\" = 'config/system ./typo3conf typo3conf' ]" _ "$HANDOVER" "$TD843"
 rm -rf "${TD843:?}"
 
 # hint coverage (static): the bootstrap hint names the new type classes.
@@ -1624,10 +1631,19 @@ check "flag writer: no anchor key at all -> top of the file (issue #28)" \
 # the quoted-key shapes, and the awk anchor must recognize the line its
 # grep selected — a grep-only admission would leave the block silently
 # UNWRITTEN (the awk `$0 ~` never matching means no insert at all).
-mkdir -p "$DWORK/fw8/.ddev"
-printf 'name: fw8\n"type": typo3\ndocroot: public\n' >"$DWORK/fw8/.ddev/config.yaml"
+# Fixture named fwq (pr-00868 a Q4): the pre-existing D6 pin below owns
+# fw8 — one fixture per scenario keeps the family unambiguous.
+mkdir -p "$DWORK/fwq/.ddev"
+printf 'name: fwq\n"type": typo3\ndocroot: public\n' >"$DWORK/fwq/.ddev/config.yaml"
 check "flag writer: quoted type key takes the type fallback anchor (#843)" \
-    sh -c ". \"\$1\" && ddev_devowned_flag \"\$2\" >/dev/null; _a=\$(grep -n '^\"type\":' \"\$2/.ddev/config.yaml\" | cut -d: -f1); _b=\$(grep -n '^disable_settings_management: true' \"\$2/.ddev/config.yaml\" | cut -d: -f1); [ \"\$((_b - _a))\" = 4 ]" _ "$HANDOVER" "$DWORK/fw8"
+    sh -c ". \"\$1\" && ddev_devowned_flag \"\$2\" >/dev/null; _a=\$(grep -n '^\"type\":' \"\$2/.ddev/config.yaml\" | cut -d: -f1); _b=\$(grep -n '^disable_settings_management: true' \"\$2/.ddev/config.yaml\" | cut -d: -f1); [ \"\$((_b - _a))\" = 4 ]" _ "$HANDOVER" "$DWORK/fwq"
+# Space-before-colon anchor (pr-00868 a W3): the anchors admit the
+# `key :` spelling the readers resolve — the insert lands below the
+# anchor line, not at the top of the file.
+mkdir -p "$DWORK/fws/.ddev"
+printf 'name: fws\ntype : typo3\ndocroot: public\n' >"$DWORK/fws/.ddev/config.yaml"
+check "flag writer: space-before-colon type key takes the type fallback anchor (#868 a W3)" \
+    sh -c ". \"\$1\" && ddev_devowned_flag \"\$2\" >/dev/null; _a=\$(grep -n '^type :' \"\$2/.ddev/config.yaml\" | cut -d: -f1); _b=\$(grep -n '^disable_settings_management: true' \"\$2/.ddev/config.yaml\" | cut -d: -f1); [ \"\$((_b - _a))\" = 4 ]" _ "$HANDOVER" "$DWORK/fws"
 
 # 0.0.46a F1 reworked by #568 a D6: with the atomic temp+mv swap a
 # read-only config.yaml no longer blocks the write — the file mode

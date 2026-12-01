@@ -44,7 +44,11 @@ _ddev_hosts_yaml_list() {
         # output (the tail overwrites the line start) and defeats the
         # hosts-file grep, so an added hostname stays "missing" forever.
         { gsub(/\r/, "") }
-        $0 ~ "^[[:space:]]*" key ":" {
+        # Quoted keys + space-before-colon are valid YAML ddev resolves
+        # (issue #843 sibling sweep, pr-00868 a W2): the plain `key:`
+        # match read quoted additional_hostnames/additional_fqdns
+        # EMPTY and dropped every entry from the hosts list.
+        $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
             sub(/[[:space:]]+#.*$/, "", line)
@@ -53,7 +57,7 @@ _ddev_hosts_yaml_list() {
                 n = split(line, a, ",")
                 for (i = 1; i <= n; i++) {
                     gsub(/^[[:space:]]+|[[:space:]]+$/, "", a[i])
-                    gsub(/"/, "", a[i])
+                    gsub(/["'\'']/, "", a[i])
                     if (a[i] != "") print a[i]
                 }
                 exit
@@ -65,7 +69,7 @@ _ddev_hosts_yaml_list() {
                 line = $0
                 sub(/^[[:space:]]*-[[:space:]]*/, "", line)
                 sub(/[[:space:]]+#.*$/, "", line)
-                gsub(/"/, "", line)
+                gsub(/["'\'']/, "", line)
                 if (line != "") print line
             } else if ($0 ~ /^[^[:space:]]/) {
                 inlist = 0
@@ -92,13 +96,13 @@ ddev_hosts_list() {
     # hosts-missing/add logic. Impact bounded to renamed and
     # non-default-tld projects (the default *.ddev.site needs no hosts
     # entry — ddev's wildcard DNS resolves it).
-    dhl_name=$(sed -n 's/^["'\'']\{0,1\}name["'\'']\{0,1\}:[[:space:]]*//p' \
+    dhl_name=$(sed -n 's/^["'\'']\{0,1\}name["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$dhl_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'" | tr '[:upper:]' '[:lower:]')
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'" | tr '[:upper:]' '[:lower:]')
     [ -n "$dhl_name" ] || dhl_name=$(basename "$dhl_proj" | tr '[:upper:]' '[:lower:]')
-    dhl_tld=$(sed -n 's/^["'\'']\{0,1\}project_tld["'\'']\{0,1\}:[[:space:]]*//p' \
+    dhl_tld=$(sed -n 's/^["'\'']\{0,1\}project_tld["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
         "$dhl_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
-        sed 's/[[:space:]]#.*//' | tr -d " \t\r\"'")
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
     [ -n "$dhl_tld" ] || dhl_tld="ddev.site"
     # Collect via command substitution (single stream): nested
     # pipe-while subshells write interleaved and can RACE a downstream

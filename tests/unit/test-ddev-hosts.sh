@@ -67,6 +67,20 @@ printf 'name: my#site\ntype: php\n' >"$WORK/proj843/.ddev/config.yaml"
 assert_eq "list: glued # stays a plain string (#843, yaml comment rule)" \
     "my#site.ddev.site" \
     "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
+printf 'name: q868\n"additional_hostnames": ["shop"]\n' >"$WORK/proj843/.ddev/config.yaml"
+assert_eq "list: quoted additional_hostnames resolves (#868 a W2)" \
+    "q868.ddev.site
+shop.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
+printf 'name : spaced\ntype: php\n' >"$WORK/proj843/.ddev/config.yaml"
+assert_eq "list: space-before-colon name resolves (#868 a W3)" \
+    "spaced.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
+printf "name: sq868\nadditional_fqdns:\n  - 'full.example.com'\n" >"$WORK/proj843/.ddev/config.yaml"
+assert_eq "list: single-quoted fqdn item resolves (#868 a W5)" \
+    "sq868.ddev.site
+full.example.com" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj843")"
 
 assert_eq "list: name + custom project_tld" \
     "base-typo3-modulset.local" \

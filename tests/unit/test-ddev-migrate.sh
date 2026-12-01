@@ -237,6 +237,12 @@ mkproj p843b 'omit_containers: # none
   - db'
 assert_eq "block omit_containers after comment-as-value has NO db (#843)" "no" "$(has_db "$WORK/p843b")"
 
+mkproj p843c '"omit_containers": [db, ddev-ssh-agent]'
+assert_eq "quoted omit_containers has NO db (#868 a W1)" "no" "$(has_db "$WORK/p843c")"
+
+mkproj p843d 'omit_containers : [db]'
+assert_eq "space-before-colon omit_containers has NO db (#868 a W3)" "no" "$(has_db "$WORK/p843d")"
+
 printf 'omit_containers_global: [db]\n' >"$WORK/devhome/.ddev/global_config.yaml"
 assert_eq "global omit_containers_global [db] has NO db" "no" "$(has_db "$WORK/p1")"
 printf 'omit_containers_global:\n  - db\n' >"$WORK/devhome/.ddev/global_config.yaml"
