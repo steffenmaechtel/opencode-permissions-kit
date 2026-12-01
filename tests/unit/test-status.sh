@@ -1994,9 +1994,11 @@ w2_run() {
     (
         # Controlled PATH (tests/AGENTS.md, "Test sandbox (unit
         # suites)", the controlled-PATH rule; #870 b T-2): the
-        # eval'd block's only real external is tr (the A6 render strip
-        # compute) — a scratch bin with a symlink pins it; everything
-        # else the block reaches is stubbed to markers below.
+        # eval'd block's exercised external is tr (the A6 render strip
+        # compute) — a scratch bin with a symlink pins it. The block's
+        # other externals are stubbed or unreached on the exercised
+        # arms (the control arm's pre-existing _st_ddev_scan
+        # not-found shape is recorded, #870 c R3).
         _w2_bin="$(command mktemp -d)"
         ln -s "$(command -v tr)" "$_w2_bin/tr"
         PATH="$_w2_bin:$PATH"

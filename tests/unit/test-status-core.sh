@@ -672,9 +672,10 @@ rm -rf "${_ghstab:?}"
 # through the show sibling (the ownership compares keep the raw
 # value; with the junk name every owner leg fires, so the healed
 # drift fixture suffices). The junk name forces the UNKNOWN state
-# (getent miss — the hooksPath read never happens); the drift and
-# lockout loops are state-independent, the asserts key on the
-# why-texts (#870 b T-1).
+# (getent miss — the hooksPath read never happens); the drift loops
+# are state-independent and the lockout loop's FIRING too, but its
+# row WORDING varies with state (transient vs blocked) — the asserts
+# key on the drift why-texts (#870 b T-1, #870 c R1).
 _ghs_run_dujunk() {
     (
         PATH="$STUB:$PATH"
