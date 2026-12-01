@@ -2537,44 +2537,53 @@ fi
 # completed-pass contract): drive ddev_handover_root with a lib that
 # passes the -f guard but cannot be sourced (a chmod-000 scratch copy)
 # — the worker exits non-zero, xargs folds 123, the gate withholds the
-# stamp and the warns name the rescan. User-run by policy (root would
-# source through the 000 mode, same class as the partial leg).
-mkdir -p "$D2_dir/y2/proj/.ddev" "$D2_dir/y2/proj/config/system" "$D2_dir/y2lib"
-printf 'type: typo3\n' >"$D2_dir/y2/proj/.ddev/config.yaml"
-cp "$HANDOVER" "$D2_dir/y2lib/lib.sh"
-chmod 000 "$D2_dir/y2lib/lib.sh"
-D2_Y2_RC=0
-OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" OPK_DDEV_HANDOVER_LIB="$D2_dir/y2lib/lib.sh" \
-    sh -c ". \"\$1\" && ddev_handover_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\"" \
-    _ "$HANDOVER" "$D2_dir/y2" >"$D2_dir/y2.out" 2>&1 || D2_Y2_RC=$?
-if [ "$D2_Y2_RC" -eq 0 ] &&
-    grep -q 'stamp NOT written' "$D2_dir/y2.out" &&
-    ! (. "$HANDOVER" && OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" &&
-        ddev_handover_stamp_valid "$D2_dir/y2" "$(id -un)" "$(id -gn)" "$(id -un)"); then
-    pass "Y2: a skipped entry (re-source failure) withholds the stamp (next update rescans)"
+# stamp and the warns name the rescan. Root-hermetic (#859): root
+# sources through the 000 lib (CAP_DAC_OVERRIDE) and the re-source
+# failure never arises there — the family is uid-gated with disclosed
+# skip rows (the partial leg's class).
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$D2_dir/y2/proj/.ddev" "$D2_dir/y2/proj/config/system" "$D2_dir/y2lib"
+    printf 'type: typo3\n' >"$D2_dir/y2/proj/.ddev/config.yaml"
+    cp "$HANDOVER" "$D2_dir/y2lib/lib.sh"
+    chmod 000 "$D2_dir/y2lib/lib.sh"
+    D2_Y2_RC=0
+    OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" OPK_DDEV_HANDOVER_LIB="$D2_dir/y2lib/lib.sh" \
+        sh -c ". \"\$1\" && ddev_handover_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\"" \
+        _ "$HANDOVER" "$D2_dir/y2" >"$D2_dir/y2.out" 2>&1 || D2_Y2_RC=$?
+    if [ "$D2_Y2_RC" -eq 0 ] &&
+        grep -q 'stamp NOT written' "$D2_dir/y2.out" &&
+        ! (. "$HANDOVER" && OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" &&
+            ddev_handover_stamp_valid "$D2_dir/y2" "$(id -un)" "$(id -gn)" "$(id -un)"); then
+        pass "Y2: a skipped entry (re-source failure) withholds the stamp (next update rescans)"
+    else
+        _y2cap="$(head -3 "$D2_dir/y2.out" 2>/dev/null)"
+        fail "Y2: re-source failure must not stamp a completed pass (rc=$D2_Y2_RC out=$_y2cap)"
+    fi
+    # Y2 bash leg: under dash the failed special builtin aborts the worker
+    # BEFORE the || arm (no-stamp by accident); bash-as-sh aborts the same
+    # way (verified empirically, ENOENT and EACCES both — the arm is dead
+    # code in every kit shape, kept honest + defensive). This leg pins the
+    # CONTRACT under the second shell family: whatever the failure mode, a
+    # re-source failure must never end in a completed-pass stamp.
+    mkdir -p "$D2_dir/shbash"
+    ln -s "$(command -v bash)" "$D2_dir/shbash/sh"
+    D2_Y2B_RC=0
+    OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" OPK_DDEV_HANDOVER_LIB="$D2_dir/y2lib/lib.sh" \
+        PATH="$D2_dir/shbash:$PATH" \
+        sh -c ". \"\$1\" && ddev_handover_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\"" \
+        _ "$HANDOVER" "$D2_dir/y2" >"$D2_dir/y2b.out" 2>&1 || D2_Y2B_RC=$?
+    if [ "$D2_Y2B_RC" -eq 0 ] &&
+        grep -q 'stamp NOT written' "$D2_dir/y2b.out" &&
+        ! (. "$HANDOVER" && OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" &&
+            ddev_handover_stamp_valid "$D2_dir/y2" "$(id -un)" "$(id -gn)" "$(id -un)"); then
+        pass "Y2/bash: re-source failure withholds the stamp under sh=bash too (abort rc path)"
+    else
+        _y2bcap="$(head -4 "$D2_dir/y2b.out" 2>/dev/null)"
+        fail "Y2/bash: re-source failure must not stamp under sh=bash (rc=$D2_Y2B_RC out=$_y2bcap)"
+    fi
 else
-    fail "Y2: re-source failure must not stamp a completed pass (rc=$D2_Y2_RC out=$(head -3 "$D2_dir/y2.out" 2>/dev/null))"
-fi
-# Y2 bash leg: under dash the failed special builtin aborts the worker
-# BEFORE the || arm (no-stamp by accident); bash-as-sh aborts the same
-# way (verified empirically, ENOENT and EACCES both — the arm is dead
-# code in every kit shape, kept honest + defensive). This leg pins the
-# CONTRACT under the second shell family: whatever the failure mode, a
-# re-source failure must never end in a completed-pass stamp.
-mkdir -p "$D2_dir/shbash"
-ln -s "$(command -v bash)" "$D2_dir/shbash/sh"
-D2_Y2B_RC=0
-OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" OPK_DDEV_HANDOVER_LIB="$D2_dir/y2lib/lib.sh" \
-    PATH="$D2_dir/shbash:$PATH" \
-    sh -c ". \"\$1\" && ddev_handover_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\"" \
-    _ "$HANDOVER" "$D2_dir/y2" >"$D2_dir/y2b.out" 2>&1 || D2_Y2B_RC=$?
-if [ "$D2_Y2B_RC" -eq 0 ] &&
-    grep -q 'stamp NOT written' "$D2_dir/y2b.out" &&
-    ! (. "$HANDOVER" && OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" &&
-        ddev_handover_stamp_valid "$D2_dir/y2" "$(id -un)" "$(id -gn)" "$(id -un)"); then
-    pass "Y2/bash: re-source failure withholds the stamp under sh=bash too (abort rc path)"
-else
-    fail "Y2/bash: re-source failure must not stamp under sh=bash (rc=$D2_Y2B_RC out=$(head -4 "$D2_dir/y2b.out" 2>/dev/null))"
+    echo "  SKIP  Y2 re-source pins need a non-root suite user (root sources through the 000 lib) (#859)"
+    echo "  SKIP  Y2/bash re-source pin needs a non-root suite user (same 000-lib fixture) (#859)"
 fi
 # c V1: static presence for the re-source arm — the arm is dead code
 # in every kit shell shape (the abort dominates), so no functional pin

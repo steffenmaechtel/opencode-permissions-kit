@@ -1133,34 +1133,39 @@ fi
 # opened) must take the rc >= 2 arm — warn on stderr (the way an
 # operator sees it) and keep the line, never silently skip the resume
 # bookkeeping. The dump-dir manifest stays untouched by construction.
-# User-run by policy: under root, grep reads through the 000 mode via
+# Root-hermetic (#859): under root, grep reads through the 000 mode via
 # CAP_DAC_OVERRIDE and this leg reds spuriously (same caveat as the
-# Y2 legs in the sibling suite).
-_w5c="$(work_new)"
-mkdir -p "$_w5c/dumps"
-printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w5c/dumps/manifest.conf"
-printf 'A\n' >"$_w5c/dumps/a.sql.gz"
-# staging copy (readable) mirrors the function's find+cat staging; the
-# residual goes unreadable after seeding so only the drop-grep fails
-cp "$_w5c/dumps/manifest.conf" "$_w5c/dumps/manifest.staged"
-{
-    printf '%s\n' \
-        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
-        'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
-        'sudo() { return 0; }' \
-        'dm_manifest=$1/manifest.staged' \
-        'dm_resid=$1/resid.unreadable'
-    printf 'cat "$dm_manifest" >"$dm_resid" && chmod 000 "$dm_resid"\n'
-    sed -n '/^_ddev_migrate_show()/,/^}/p' "$MIG"
-    sed -n '/^    _dmi_drop_publish()/,/^    }/p' "$MIG"
-    sed -n "/while IFS='|' read -r dm_st dm_n dm_ar dm_f; do/,/done <\"\$dm_manifest\"/p" "$MIG"
-} >"$_w5c/run.sh"
-_w5c_out="$(sh "$_w5c/run.sh" "$_w5c/dumps" 2>&1)" || true
-if printf '%s\n' "$_w5c_out" | grep -q 'could not drop projA from the dump manifest' &&
-    grep -q '^OK|projA|' "$_w5c/dumps/manifest.conf"; then
-    pass "D3: unreadable residual warns and keeps the line (drop failure path executed)"
+# Y2 legs in the sibling suite) — uid-gated with a disclosed skip.
+if [ "$(id -u)" != 0 ]; then
+    _w5c="$(work_new)"
+    mkdir -p "$_w5c/dumps"
+    printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w5c/dumps/manifest.conf"
+    printf 'A\n' >"$_w5c/dumps/a.sql.gz"
+    # staging copy (readable) mirrors the function's find+cat staging; the
+    # residual goes unreadable after seeding so only the drop-grep fails
+    cp "$_w5c/dumps/manifest.conf" "$_w5c/dumps/manifest.staged"
+    {
+        printf '%s\n' \
+            'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
+            'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
+            'sudo() { return 0; }' \
+            'dm_manifest=$1/manifest.staged' \
+            'dm_resid=$1/resid.unreadable'
+        printf 'cat "$dm_manifest" >"$dm_resid" && chmod 000 "$dm_resid"\n'
+        sed -n '/^_ddev_migrate_show()/,/^}/p' "$MIG"
+        sed -n '/^    _dmi_drop_publish()/,/^    }/p' "$MIG"
+        sed -n "/while IFS='|' read -r dm_st dm_n dm_ar dm_f; do/,/done <\"\$dm_manifest\"/p" "$MIG"
+    } >"$_w5c/run.sh"
+    _w5c_out="$(sh "$_w5c/run.sh" "$_w5c/dumps" 2>&1)" || true
+    if printf '%s\n' "$_w5c_out" | grep -q 'could not drop projA from the dump manifest' &&
+        grep -q '^OK|projA|' "$_w5c/dumps/manifest.conf"; then
+        pass "D3: unreadable residual warns and keeps the line (drop failure path executed)"
+    else
+        _w5ccap="$(printf '%s\n' "$_w5c_out" | head -4)"
+        fail "D3: drop failure must warn and keep the line (out=$_w5ccap)"
+    fi
 else
-    fail "D3: drop failure must warn and keep the line (out=$(printf '%s\n' "$_w5c_out" | head -4))"
+    echo "  SKIP  D3 unreadable-residual pin needs a non-root suite user (root reads through 000) (#859)"
 fi
 
 # --- 6. install.sh wiring ----------------------------------------------------------
@@ -1610,7 +1615,10 @@ check "run-as never runs a command-less env" \
 # for every failure: a cat timeout / unreadable manifest masqueraded as
 # the genuine no-manifest case, a mktemp failure returned 1 SILENTLY.
 # Distinct messages now. The root guard is bypassed with an id shim —
-# every path under test exits before the first sudo call.
+# every path under test exits before the first sudo call. The
+# unreadable-manifest leg additionally carries a uid gate (#859): the
+# id shim bypasses only the product's root guard, the DAC unreadability
+# itself needs a non-root suite runner.
 _w5dir="$(work_new)"
 mkdir -p "$_w5dir/bin" "$_w5dir/bin-mk" "$_w5dir/dump"
 printf '#!/bin/sh\necho 0\n' >"$_w5dir/bin/id"
@@ -1622,20 +1630,24 @@ _w5_import() {
         _ "$MIG" "$_w5dir/dump" 2>&1 || true
 
 }
-printf 'OK|alpha|/roots/alpha|alpha.sql.gz\n' >"$_w5dir/dump/manifest.conf"
-chmod 000 "$_w5dir/dump/manifest.conf"
-_w5_out="$(_w5_import bin)"
-case "$_w5_out" in
-    *"manifest found but unreadable"*)
-        pass "import: unreadable manifest reports its cause, not 'no manifest' (W5)"
-        ;;
-    *"no dump directory"*)
-        fail "import: unreadable manifest must not claim 'no dump directory' (W5)"
-        ;;
-    *)
-        fail "import: unreadable manifest must report the unreadable cause (W5, got: $_w5_out)"
-        ;;
-esac
+if [ "$(id -u)" != 0 ]; then
+    printf 'OK|alpha|/roots/alpha|alpha.sql.gz\n' >"$_w5dir/dump/manifest.conf"
+    chmod 000 "$_w5dir/dump/manifest.conf"
+    _w5_out="$(_w5_import bin)"
+    case "$_w5_out" in
+        *"manifest found but unreadable"*)
+            pass "import: unreadable manifest reports its cause, not 'no manifest' (W5)"
+            ;;
+        *"no dump directory"*)
+            fail "import: unreadable manifest must not claim 'no dump directory' (W5)"
+            ;;
+        *)
+            fail "import: unreadable manifest must report the unreadable cause (W5, got: $_w5_out)"
+            ;;
+    esac
+else
+    echo "  SKIP  W5 unreadable-manifest pin needs a non-root suite user (root reads through 000) (#859)"
+fi
 rm -f "${_w5dir:?}/dump/manifest.conf"
 _w5_out="$(_w5_import bin)"
 case "$_w5_out" in

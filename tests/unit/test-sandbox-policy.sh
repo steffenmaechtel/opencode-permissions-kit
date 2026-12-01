@@ -1172,26 +1172,33 @@ fi
 # (chmod 000) -- as root awk/grep read through and these arms
 # false-red; no root invocation path exists for this suite today (CI
 # runner user, no e2e/kit-script call site; the vanished-dir arms
-# elsewhere in this suite are root-safe).
-_dg_dir="$(mktemp -d)"
-printf '#!/bin/sh\n# probe: unreadable file kills the scan detectors\n_dg="$(mktemp -d)"\n' \
-    >"$_dg_dir/test-probe-dying.sh"
-chmod 000 "$_dg_dir/test-probe-dying.sh"
-_dg_rc=0
-_dg_err="$( (scan "$_dg_dir") 2>&1 >/dev/null)" || _dg_rc=$?
-if [ "$_dg_rc" -ne 0 ] && printf '%s\n' "$_dg_err" | grep -q 'scan died on'; then
-    pass "self-probe: a scan detector death fails loud (#519)"
+# elsewhere in this suite are root-safe). Since #859 the two arms are
+# uid-gated with disclosed skip rows, so the caveat no longer relies
+# on the suite never meeting a root runner.
+if [ "$(id -u)" != 0 ]; then
+    _dg_dir="$(mktemp -d)"
+    printf '#!/bin/sh\n# probe: unreadable file kills the scan detectors\n_dg="$(mktemp -d)"\n' \
+        >"$_dg_dir/test-probe-dying.sh"
+    chmod 000 "$_dg_dir/test-probe-dying.sh"
+    _dg_rc=0
+    _dg_err="$( (scan "$_dg_dir") 2>&1 >/dev/null)" || _dg_rc=$?
+    if [ "$_dg_rc" -ne 0 ] && printf '%s\n' "$_dg_err" | grep -q 'scan died on'; then
+        pass "self-probe: a scan detector death fails loud (#519)"
+    else
+        fail "self-probe: a scan death must fail loud with the guard message (#519)"
+    fi
+    _dg_rc=0
+    _dg_err="$( (sfx_scan "$_dg_dir") 2>&1 >/dev/null)" || _dg_rc=$?
+    chmod 755 "$_dg_dir/test-probe-dying.sh"
+    command rm -rf "${_dg_dir:?}"
+    if [ "$_dg_rc" -ne 0 ] && printf '%s\n' "$_dg_err" | grep -q 'sfx_scan died on'; then
+        pass "self-probe: an sfx_scan detector death fails loud (#519)"
+    else
+        fail "self-probe: an sfx_scan death must fail loud with the guard message (#519)"
+    fi
 else
-    fail "self-probe: a scan death must fail loud with the guard message (#519)"
-fi
-_dg_rc=0
-_dg_err="$( (sfx_scan "$_dg_dir") 2>&1 >/dev/null)" || _dg_rc=$?
-chmod 755 "$_dg_dir/test-probe-dying.sh"
-command rm -rf "${_dg_dir:?}"
-if [ "$_dg_rc" -ne 0 ] && printf '%s\n' "$_dg_err" | grep -q 'sfx_scan died on'; then
-    pass "self-probe: an sfx_scan detector death fails loud (#519)"
-else
-    fail "self-probe: an sfx_scan death must fail loud with the guard message (#519)"
+    echo "  pin skipped: scan-death arm needs a non-root uid (root reads through 000) (#859)"
+    echo "  pin skipped: sfx_scan-death arm needs a non-root uid (root reads through 000) (#859)"
 fi
 # empty-scan-set legs: a vanished scan dir must fail loud too (zero
 # scanned suites must never read as a clean verdict)

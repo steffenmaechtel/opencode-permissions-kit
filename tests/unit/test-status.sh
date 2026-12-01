@@ -277,20 +277,27 @@ fi
 #    non-root caller cannot stat inside, sudo -n has no cached credentials;
 #    the old output said red "NOT reachable" and users thought the daemon
 #    was down). Must report "unknown — needs root", never red.
-mkdir -p "$WORK/locked-runtime"
-chmod 700 "$WORK/locked-runtime" # 700 of a nonexistent other user is untestable; 000 works for everyone
-chmod 000 "$WORK/locked-runtime"
-rm -f "$SUDO_PROMPT_MARKER"
-out=$(run_case "docker-rootless" "unix://$WORK/locked-runtime/docker.sock" "" || true)
-if printf '%s' "$out" | grep -q "unknown — needs root to check" &&
-    ! printf '%s' "$out" | grep -q "NOT reachable" &&
-    ! printf '%s' "$out" | grep -q "parameter not set" &&
-    [ ! -f "$SUDO_PROMPT_MARKER" ]; then
-    pass "docker-rootless: socket in inaccessible runtime dir reports unknown (needs root)"
+#    Root-hermetic (#859): the suite-runner uid makes the dir opaque for
+#    a non-root runner only — root stats through it and the arm is
+#    skipped with a disclosed row (the simulated caller is unaffected).
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/locked-runtime"
+    chmod 700 "$WORK/locked-runtime" # 700 of a nonexistent other user is untestable; 000 works for everyone
+    chmod 000 "$WORK/locked-runtime"
+    rm -f "$SUDO_PROMPT_MARKER"
+    out=$(run_case "docker-rootless" "unix://$WORK/locked-runtime/docker.sock" "" || true)
+    if printf '%s' "$out" | grep -q "unknown — needs root to check" &&
+        ! printf '%s' "$out" | grep -q "NOT reachable" &&
+        ! printf '%s' "$out" | grep -q "parameter not set" &&
+        [ ! -f "$SUDO_PROMPT_MARKER" ]; then
+        pass "docker-rootless: socket in inaccessible runtime dir reports unknown (needs root)"
+    else
+        fail "docker-rootless: socket in inaccessible runtime dir reports unknown (needs root) (out=$out)"
+    fi
+    chmod 755 "$WORK/locked-runtime" 2>/dev/null || true
 else
-    fail "docker-rootless: socket in inaccessible runtime dir reports unknown (needs root) (out=$out)"
+    echo "  pin skipped: docker-rootless unknown-arm needs a non-root uid (root reads through 000) (#859)"
 fi
-chmod 755 "$WORK/locked-runtime" 2>/dev/null || true
 
 # e)–h) podman-rootless run_case legs (issue #440): the podman arm of
 #    status_section_backend — the backend row, the optional socket probe
@@ -324,20 +331,25 @@ fi
 # f) podman + socket inside a NON-TRAVERSABLE runtime dir: unknown —
 #    needs root, never red (same production geometry as the docker twin:
 #    000 works for every non-root caller; the suite itself must not run
-#    as root for the same reason).
-mkdir -p "$WORK/locked-runtime-podman"
-chmod 000 "$WORK/locked-runtime-podman"
-rm -f "$SUDO_PROMPT_MARKER"
-out=$(run_case "podman-rootless" "" "unix://$WORK/locked-runtime-podman/podman.sock" || true)
-if printf '%s' "$out" | grep -q "unknown — needs root to check" &&
-    ! printf '%s' "$out" | grep -q "NOT reachable" &&
-    ! printf '%s' "$out" | grep -q "parameter not set" &&
-    [ ! -f "$SUDO_PROMPT_MARKER" ]; then
-    pass "podman-rootless: socket in inaccessible runtime dir reports unknown (needs root)"
+#    as root for the same reason — uid-gated with a disclosed skip,
+#    #859).
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/locked-runtime-podman"
+    chmod 000 "$WORK/locked-runtime-podman"
+    rm -f "$SUDO_PROMPT_MARKER"
+    out=$(run_case "podman-rootless" "" "unix://$WORK/locked-runtime-podman/podman.sock" || true)
+    if printf '%s' "$out" | grep -q "unknown — needs root to check" &&
+        ! printf '%s' "$out" | grep -q "NOT reachable" &&
+        ! printf '%s' "$out" | grep -q "parameter not set" &&
+        [ ! -f "$SUDO_PROMPT_MARKER" ]; then
+        pass "podman-rootless: socket in inaccessible runtime dir reports unknown (needs root)"
+    else
+        fail "podman-rootless: socket in inaccessible runtime dir reports unknown (needs root) (out=$out)"
+    fi
+    chmod 755 "$WORK/locked-runtime-podman" 2>/dev/null || true
 else
-    fail "podman-rootless: socket in inaccessible runtime dir reports unknown (needs root) (out=$out)"
+    echo "  pin skipped: podman-rootless unknown-arm needs a non-root uid (root reads through 000) (#859)"
 fi
-chmod 755 "$WORK/locked-runtime-podman" 2>/dev/null || true
 
 # The podman-CLI legs (g/h) run WITHOUT the host PATH: a host podman
 # (the maintainer machine develops podman-rootless support) would flip
@@ -784,37 +796,43 @@ fi
 # counted unknown row (the rc-2 arm's wording), ENOENT stays a silent skip.
 # Real socket, real ls, real permissions — no stubs can fake the kernel's
 # EACCES. The jail dir returns to 0755 before the arm ends: the harness
-# EXIT trap's rm cannot cross a 000 dir.
-_audit_jail="$WORK/e841-jail"
-mkdir -p "$_audit_jail"
-python3 - "$_audit_jail/hidden.sock" <<'PYEOF'
+# EXIT trap's rm cannot cross a 000 dir. Root-hermetic (#859): root stats
+# through the 000 jail, the EACCES never arises — uid-gated, disclosed skip.
+if [ "$(id -u)" != 0 ]; then
+    _audit_jail="$WORK/e841-jail"
+    mkdir -p "$_audit_jail"
+    python3 - "$_audit_jail/hidden.sock" <<'PYEOF'
 import socket, sys
 s = socket.socket(socket.AF_UNIX)
 s.bind(sys.argv[1])
 s.listen(1)
 PYEOF
-chmod 666 "$_audit_jail/hidden.sock"
-chmod 000 "$_audit_jail"
-_e841_out=$(
-    (
-        PATH="$_m3bin:$PATH" # the healthy id stub (-nG rc 0), healthy sudo
-        OPK_SUDO_STUB=clean
-        export PATH OPK_SUDO_STUB
-        set +e
-        . "$UI_LIB"
-        . "$STATUS_CORE"
-        OPENCODE_USER=opencode
-        ROOT_EQUIV_SOCKS="$_audit_jail/hidden.sock"
-        status_section_root_equiv
-    ) 2>&1 || true
-)
-chmod 755 "$_audit_jail" # restore BEFORE the harness trap (rm vs 000 dir)
-if printf '%s' "$_e841_out" | grep -qF 'unknown (cannot stat the socket)' &&
-    printf '%s' "$_e841_out" | grep -qF 'incomplete — ' &&
-    ! printf '%s' "$_e841_out" | grep -qF 'no root-equivalent access found'; then
-    pass "socket row: EACCES parent renders the counted unknown, never the green negative (#841)"
+    chmod 666 "$_audit_jail/hidden.sock"
+    chmod 000 "$_audit_jail"
+    _e841_out=$(
+        (
+            PATH="$_m3bin:$PATH" # the healthy id stub (-nG rc 0), healthy sudo
+            OPK_SUDO_STUB=clean
+            export PATH OPK_SUDO_STUB
+            set +e
+            . "$UI_LIB"
+            . "$STATUS_CORE"
+            OPENCODE_USER=opencode
+            ROOT_EQUIV_SOCKS="$_audit_jail/hidden.sock"
+            status_section_root_equiv
+        ) 2>&1 || true
+    )
+    chmod 755 "$_audit_jail" # restore BEFORE the harness trap (rm vs 000 dir)
+    if printf '%s' "$_e841_out" | grep -qF 'unknown (cannot stat the socket)' &&
+        printf '%s' "$_e841_out" | grep -qF 'incomplete — ' &&
+        ! printf '%s' "$_e841_out" | grep -qF 'no root-equivalent access found'; then
+        pass "socket row: EACCES parent renders the counted unknown, never the green negative (#841)"
+    else
+        _e841cap=$(printf '%s' "$_e841_out" | tail -4)
+        fail "socket row: EACCES-parent socket skipped or audit stayed green (#841, out=$_e841cap)"
+    fi
 else
-    fail "socket row: EACCES-parent socket skipped or audit stayed green (#841, out=$(printf '%s' "$_e841_out" | tail -4))"
+    echo "  pin skipped: #841 EACCES-jail arm needs a non-root uid (root reads through 000) (#859)"
 fi
 # the ENOENT negative: an absent path under a TRAVERSABLE parent stays a
 # silent skip — no unknown row, and the healthy audit keeps the green

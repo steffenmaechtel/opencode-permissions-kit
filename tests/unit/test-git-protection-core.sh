@@ -531,18 +531,24 @@ fi
 # an unreadable subtree under a good root: the scan note fires on
 # stderr, the data channel keeps the readable projects (the
 # git-heal-status twin shape — find rc 1 must not be silence).
+# Root-hermetic (#859): root reads through 000, the note never
+# renders there.
 printf '%s\n' "$WORK/roots/r1" >"$CONF"
-mkdir -p "$WORK/roots/r1/locked/sub"
-_mkrepo "$WORK/roots/r1/locked/sub/inner"
-chmod 000 "$WORK/roots/r1/locked/sub"
-_rc=0
-_out=$(_core_run '_gp_projects') || _rc=$?
-chmod 755 "$WORK/roots/r1/locked/sub"
-if printf '%s' "$_out" | grep -qF 'scan may be incomplete under' &&
-    printf '%s' "$_out" | grep -qF "classic $WORK/roots/r1/classic"; then
-    pass "classify: unreadable subtree renders the incompleteness note, data flows"
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/roots/r1/locked/sub"
+    _mkrepo "$WORK/roots/r1/locked/sub/inner"
+    chmod 000 "$WORK/roots/r1/locked/sub"
+    _rc=0
+    _out=$(_core_run '_gp_projects') || _rc=$?
+    chmod 755 "$WORK/roots/r1/locked/sub"
+    if printf '%s' "$_out" | grep -qF 'scan may be incomplete under' &&
+        printf '%s' "$_out" | grep -qF "classic $WORK/roots/r1/classic"; then
+        pass "classify: unreadable subtree renders the incompleteness note, data flows"
+    else
+        fail "classify: unreadable-subtree arm (out=$_out)"
+    fi
 else
-    fail "classify: unreadable-subtree arm (out=$_out)"
+    echo "  SKIP  unreadable-subtree scan-note arm needs a non-root suite user (root reads through 000) (#859)"
 fi
 
 # --- 6. the atomic migrate -----------------------------------------------------------
@@ -1305,18 +1311,24 @@ fi
 # The resolve-failure arm (#851 a A1 class, the L1 duty): a storage
 # entry the heal cannot cd into warns its own cause — and the
 # load-bearing ownership steps still fail the heal loud (the
-# #754 a C1 contract: perms warn, ownership fails).
-chmod 000 "$WORK/rhs/rhproj.git"
-_rc=0
-_out=$(_core_run '_gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
-if printf '%s' "$_out" | grep -qF 'birth-net walk incomplete on' &&
-    printf '%s' "$_out" | grep -qF '(resolve)' &&
-    [ "$_rc" -ne 0 ]; then
-    pass "heal: an unresolvable gitdir warns its own cause, the heal fails loud (#840)"
+# #754 a C1 contract: perms warn, ownership fails). Root-hermetic
+# (#859): root reads through 000, the unresolvable state never
+# arises there.
+if [ "$(id -u)" != 0 ]; then
+    chmod 000 "$WORK/rhs/rhproj.git"
+    _rc=0
+    _out=$(_core_run '_gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
+    if printf '%s' "$_out" | grep -qF 'birth-net walk incomplete on' &&
+        printf '%s' "$_out" | grep -qF '(resolve)' &&
+        [ "$_rc" -ne 0 ]; then
+        pass "heal: an unresolvable gitdir warns its own cause, the heal fails loud (#840)"
+    else
+        fail "heal: resolve-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'birth-net' | head -1)) (#840)"
+    fi
+    chmod 755 "$WORK/rhs/rhproj.git"
 else
-    fail "heal: resolve-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'birth-net' | head -1)) (#840)"
+    echo "  SKIP  resolve-failure arm needs a non-root suite user (root reads through 000) (#859)"
 fi
-chmod 755 "$WORK/rhs/rhproj.git"
 
 # L5: a symlinked storage child is never healed THROUGH — the target
 # keeps its drift and gains no sticky bit.
@@ -2103,21 +2115,27 @@ fi
 
 # A8, mktemp arm: an unwritable TMPDIR refuses at the staging mktemp —
 # loud, named, nothing authorized (the 0.0.48b W2 class).
-mkdir -p "$WORK/ro-tmp"
-chmod 000 "$WORK/ro-tmp"
-_rc=0
-_out=$(
-    TMPDIR="$WORK/ro-tmp"
-    export TMPDIR
-    _core_run '_gp_projects'
-) || _rc=$?
-chmod 755 "$WORK/ro-tmp"
-if [ "$_rc" = 2 ] &&
-    printf '%s' "$_out" | grep -qF 'mktemp failed' &&
-    ! printf '%s' "$_out" | grep -q '^classic '; then
-    pass "enumeration: a failed staging mktemp refuses the sweep loud (#756 A8)"
+# Root-hermetic (#859): root's mktemp succeeds inside the 000 dir, the
+# refusal never fires there.
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/ro-tmp"
+    chmod 000 "$WORK/ro-tmp"
+    _rc=0
+    _out=$(
+        TMPDIR="$WORK/ro-tmp"
+        export TMPDIR
+        _core_run '_gp_projects'
+    ) || _rc=$?
+    chmod 755 "$WORK/ro-tmp"
+    if [ "$_rc" = 2 ] &&
+        printf '%s' "$_out" | grep -qF 'mktemp failed' &&
+        ! printf '%s' "$_out" | grep -q '^classic '; then
+        pass "enumeration: a failed staging mktemp refuses the sweep loud (#756 A8)"
+    else
+        fail "enumeration mktemp arm (rc=$_rc out=$_out)"
+    fi
 else
-    fail "enumeration mktemp arm (rc=$_rc out=$_out)"
+    echo "  SKIP  mktemp-refusal arm needs a non-root suite user (root reads through 000) (#859)"
 fi
 
 # S1 (#775 a): a refused enumeration (rc 2) must read as FAILURE at

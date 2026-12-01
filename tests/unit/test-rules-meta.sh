@@ -1095,7 +1095,9 @@ chmod 755 "$P10D/tests/e2e/dumps/run-20260101-000000/tmp" # teardown rc 2 guard
 # Root-context caveat (#520 a B4): the lane c death is DAC-enforced
 # (chmod 000) -- as root grep reads through and this arm false-reds;
 # no root invocation path exists for this suite today (CI runner
-# user, no e2e/kit-script call site).
+# user, no e2e/kit-script call site). Since #859 the lane c arm is
+# uid-gated with a disclosed skip row, so the caveat no longer relies
+# on the suite never meeting a root runner.
 _gb_rc=0
 _gb_err="$( (p10b_scan "$WORK/no-such-metadir-$$" "$WORK/p10b.arm") 2>&1 >/dev/null)" || _gb_rc=$?
 # The rc=0) veto pins the #522 a A1 capture: the old negated-if shape
@@ -1114,16 +1116,20 @@ if [ "$_gb_rc" -ne 0 ] && printf '%s\n' "$_gb_err" | grep -q 'lane b scan empty'
 else
     fail "pin10 lane b guard: an empty scan must fail loud (rc=$_gb_rc) (#519)"
 fi
-_gc_dir="$WORK/p10guard.$$"
-mkdir -p "$_gc_dir"
-printf 'unreadable\n' >"$_gc_dir/hidden.md"
-chmod 000 "$_gc_dir/hidden.md"
-_gc_rc=0
-_gc_err="$( (p10_lane_c_hits "$_gc_dir" "") 2>&1 >/dev/null)" || _gc_rc=$?
-if [ "$_gc_rc" -ne 0 ] && printf '%s\n' "$_gc_err" | grep -q 'lane c scan died'; then
-    pass "pin10 lane c guard: scan death fails loud (#519)"
+if [ "$(id -u)" != 0 ]; then
+    _gc_dir="$WORK/p10guard.$$"
+    mkdir -p "$_gc_dir"
+    printf 'unreadable\n' >"$_gc_dir/hidden.md"
+    chmod 000 "$_gc_dir/hidden.md"
+    _gc_rc=0
+    _gc_err="$( (p10_lane_c_hits "$_gc_dir" "") 2>&1 >/dev/null)" || _gc_rc=$?
+    if [ "$_gc_rc" -ne 0 ] && printf '%s\n' "$_gc_err" | grep -q 'lane c scan died'; then
+        pass "pin10 lane c guard: scan death fails loud (#519)"
+    else
+        fail "pin10 lane c guard: an unreadable scan root must fail loud (rc=$_gc_rc) (#519)"
+    fi
 else
-    fail "pin10 lane c guard: an unreadable scan root must fail loud (rc=$_gc_rc) (#519)"
+    echo "  pin skipped: lane c death arm needs a non-root uid (root reads through 000) (#859)"
 fi
 
 # 11. ACTIVE_SECTIONS anchors resolve to real headings (#540 §4): a

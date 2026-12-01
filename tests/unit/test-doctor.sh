@@ -787,9 +787,9 @@ fi
 # the aggregate rc is worst-of (alert 1 > warning 2 > green 0; nothing
 # scanned = 2). Every no-positional arm wires the OPK_DOCTOR_SCAN_ROOTS
 # seam: no pin ever scans the real /var/www/vhosts or projects.conf
-# (sandbox policy + determinism). The chmod-000 arms assume a non-root
-# suite user (CI), the same sensitivity the §4 unreadable-subtree pins
-# carry.
+# (sandbox policy + determinism). The chmod-000 arms are uid-gated with
+# disclosed skips (#859 — root reads through 000), the same sensitivity
+# the §4 unreadable-subtree pins carry.
 rm -rf "$PROCFIX"
 mkmap 42 "0 0 1" "1 $CURUID 65536"
 ALLSCAN="$WORK/allscan"
@@ -902,10 +902,15 @@ rc_doctor_roots "all: no scan roots -> rc 2" 2 "$ALLNONE" all
 grep_last_out "no-roots warn" grep -qF "no scan roots available"
 
 # seam set but unreadable -> loud rc 1, never a silent real-tree fallback
-chmod 000 "$ALLROOTS"
-rc_doctor_roots "all: unreadable seam -> rc 1" 1 "$ALLROOTS" all
-grep_last_out "seam error row" grep -qF "OPK_DOCTOR_SCAN_ROOTS is set but not a readable file"
-chmod 644 "$ALLROOTS"
+# (root-hermetic #859: root reads through 000, the seam reads fine there)
+if [ "$(id -u)" != 0 ]; then
+    chmod 000 "$ALLROOTS"
+    rc_doctor_roots "all: unreadable seam -> rc 1" 1 "$ALLROOTS" all
+    grep_last_out "seam error row" grep -qF "OPK_DOCTOR_SCAN_ROOTS is set but not a readable file"
+    chmod 644 "$ALLROOTS"
+else
+    echo "  pin skipped: unreadable-seam arm needs a non-root uid (root reads through 000) (#859)"
+fi
 
 # --- #569 M5: a roots-list read failure warns, never silently shrinks -------
 # The -f/-r precheck above covers the static case; the precheck-to-read
@@ -1073,11 +1078,16 @@ fi
 rm -rf "${ALLCT:?}"
 
 # unreadable subtree under a scan root: the marker list warns incomplete
-mkdir -p "$ALLSCAN/locked/sub"
-chmod 000 "$ALLSCAN/locked"
-rc_doctor_roots "all: unreadable subtree -> warn, fleet rc 1" 1 "$ALLROOTS" all
-grep_last_out "incomplete-walk warn row" grep -qF "marker list may be incomplete"
-chmod 755 "$ALLSCAN/locked"
+# (root-hermetic #859: root reads through 000, the warn never renders)
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$ALLSCAN/locked/sub"
+    chmod 000 "$ALLSCAN/locked"
+    rc_doctor_roots "all: unreadable subtree -> warn, fleet rc 1" 1 "$ALLROOTS" all
+    grep_last_out "incomplete-walk warn row" grep -qF "marker list may be incomplete"
+    chmod 755 "$ALLSCAN/locked"
+else
+    echo "  pin skipped: unreadable-subtree arm needs a non-root uid (root reads through 000) (#859)"
+fi
 
 # usage errors: --dry-run is fix-only, grammar stays strict
 rc_doctor "all: --dry-run rejected -> rc 64" 64 all --dry-run
@@ -1470,17 +1480,22 @@ else
     fail "shape-invalid OPENCODE_USER must warn sanitized and fall back (#660 M7, rc $_rd_rc)"
 fi
 
-# unreadable subtree: the scan must warn, never shrink silently (L1)
+# unreadable subtree: the scan must warn, never shrink silently (L1).
+# Root-hermetic (#859): root reads through 000, the warn never renders.
 rm -rf "$PROCFIX"
 mkmap 42 "0 0 1" "1 $CURUID 65536"
 mkproj
 policy '{"containerTrees":["tree"]}'
-mkdir -p "$PROJ/tree/secret"
-echo h >"$PROJ/tree/secret/file"
-chmod 000 "$PROJ/tree/secret"
-rc_doctor "unreadable subtree -> rc 2 (warn, not silent)" 2 "$PROJ"
-grep_last_out "incomplete-scan warn shown" grep -qF "scan incomplete"
-chmod 755 "$PROJ/tree/secret"
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$PROJ/tree/secret"
+    echo h >"$PROJ/tree/secret/file"
+    chmod 000 "$PROJ/tree/secret"
+    rc_doctor "unreadable subtree -> rc 2 (warn, not silent)" 2 "$PROJ"
+    grep_last_out "incomplete-scan warn shown" grep -qF "scan incomplete"
+    chmod 755 "$PROJ/tree/secret"
+else
+    echo "  pin skipped: unreadable-subtree arm needs a non-root uid (root reads through 000) (#859)"
+fi
 
 # newline in a FILENAME must not corrupt the verdict (#344 a S1): the
 # count stream is uid-only, so a healthy tree stays healthy
@@ -2116,7 +2131,12 @@ fi
 # unusable path forms are dropped at classify time (charset belt): a
 # single-quote directory and a non-ASCII directory are evidence-class S
 # (fixture A) but never a candidate; the drop count warns under the
-# honest label (#356 a A1: non-ASCII is not "control/shell")
+# honest label (#356 a A1: non-ASCII is not "control/shell").
+# The fixture build stays ungated: the 7a/D1 arms behind this block
+# inherit the $PROCFIX map built here (they carry no mkmap of their
+# own). Root-hermetic (#859): root reads through 000, the
+# drop/incomplete geometry changes — the run and its pins are
+# uid-gated with a disclosed skip.
 rm -rf "$PROCFIX"
 mkmap 42 "0 0 1" "1 $CURUID 65536"
 detproj
@@ -2125,22 +2145,27 @@ echo q >"$PROJ/qu'ote/file"
 echo l >"$PROJ/locked/file"
 mkdir -p "$PROJ/$(printf '\303\234ber')" # non-ASCII (UTF-8 umlaut) dir
 echo u >"$PROJ/$(printf '\303\234ber')/file"
-chmod 000 "$PROJ/locked"
-rc_doctor "detect drops unusable paths, keeps working ones (rc 1)" 1 detect "$PROJ"
-grep_last_out "drop-count warn row" grep -qF "entries dropped — unusable path forms"
-grep_last_out "drop label names non-ASCII honestly (#356 a A1)" grep -qF "non-ASCII, control or shell-significant characters"
-grep_last_out "incomplete-walk warn row" grep -qF "unreadable entries — evidence may be incomplete"
-if printf '%s' "$_rd_out" | grep -qF "qu'ote"; then
-    fail "quoted dir never reaches a row"
+if [ "$(id -u)" != 0 ]; then
+    chmod 000 "$PROJ/locked"
+    rc_doctor "detect drops unusable paths, keeps working ones (rc 1)" 1 detect "$PROJ"
+    grep_last_out "drop-count warn row" grep -qF "entries dropped — unusable path forms"
+    _drop_label="non-ASCII, control or shell-significant characters"
+    grep_last_out "drop label names non-ASCII honestly (#356 a A1)" grep -qF "$_drop_label"
+    grep_last_out "incomplete-walk warn row" grep -qF "unreadable entries — evidence may be incomplete"
+    if printf '%s' "$_rd_out" | grep -qF "qu'ote"; then
+        fail "quoted dir never reaches a row"
+    else
+        pass "quoted dir never reaches a row"
+    fi
+    if printf '%s' "$_rd_out" | grep -q "$(printf '\303\234ber')"; then
+        fail "non-ASCII dir never reaches a row"
+    else
+        pass "non-ASCII dir never reaches a row"
+    fi
+    chmod 755 "$PROJ/locked"
 else
-    pass "quoted dir never reaches a row"
+    echo "  pin skipped: detect locked-dir arm needs a non-root uid (root reads through 000) (#859)"
 fi
-if printf '%s' "$_rd_out" | grep -q "$(printf '\303\234ber')"; then
-    fail "non-ASCII dir never reaches a row"
-else
-    pass "non-ASCII dir never reaches a row"
-fi
-chmod 755 "$PROJ/locked"
 
 # --- 7a. fix-wave pins (#356 a) ------------------------------------------------------
 # D1: an EMPTY ignore-answer file voided the whole classification (the
