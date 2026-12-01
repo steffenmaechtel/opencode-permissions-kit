@@ -311,13 +311,28 @@ _ddev_migrate_list_has_db() {
         # CRLF guard (issue #46): Windows-edited config.yaml — block-list
         # items would keep their \r and "- db\r" would miss the comparison.
         { gsub(/\r/, "") }
-        $0 ~ "^[[:space:]]*" key ":" {
+        # Quoted keys + space-before-colon are YAML spellings whose
+        # VALID shapes ddev resolves (issue #843 sibling sweep,
+        # pr-00868 a W1): the plain `key:` match read a quoted/`key :`
+        # omit list as absent, so the exporter ran against a project
+        # whose db ddev omits. The admitted class is wider than the
+        # valid shapes (degenerate quotes, glued `key :value`) and
+        # lands only on configs ddev rejects outright (the over-skip
+        # direction is safe: the skipped export would have failed
+        # loudly).
+        $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
+            # YAML comment positions on the value side (issue #843
+            # family settle): comment-after-value — the convention of
+            # the ddev-hosts list readers — and comment-as-value
+            # (`key: # none`), which must not read as a scalar value
+            # and end the list scan.
+            sub(/[[:space:]]+#.*$/, "", line)
             sub(/^#.*$/, "", line)
             if (line ~ /^\[/) {
                 sub(/^\[/, "", line); sub(/\].*$/, "", line)
-                gsub(/"/, "", line)
+                gsub(/["'\'']/, "", line)
                 if (line ~ /(^|[^A-Za-z0-9_-])db([^A-Za-z0-9_-]|$)/) found = 1
                 done = 1; exit
             }
@@ -329,7 +344,7 @@ _ddev_migrate_list_has_db() {
                 line = $0
                 sub(/^[[:space:]]*-[[:space:]]*/, "", line)
                 sub(/[[:space:]]+#.*$/, "", line)
-                gsub(/"/, "", line)
+                gsub(/["'\'']/, "", line)
                 if (line == "db") found = 1
             } else if ($0 ~ /^[^[:space:]]/) {
                 inlist = 0

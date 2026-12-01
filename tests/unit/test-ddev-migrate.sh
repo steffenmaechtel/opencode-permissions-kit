@@ -225,6 +225,28 @@ mkproj p6 'omit_containers:
   - ddev-ssh-agent'
 assert_eq "block list without db keeps the db" "yes" "$(has_db "$WORK/p6")"
 
+# issue #843 family settle: the key line strips BOTH yaml comment
+# positions — comment-after-value (the ddev-hosts list readers
+# convention) and comment-as-value. Both shapes resolved before
+# through other paths (the inline `]`-strip / the leading strip); the
+# pins keep them from regressing while the conventions align.
+mkproj p843a 'omit_containers: [db, ddev-ssh-agent] # note'
+assert_eq "inline omit_containers with trailing comment has NO db (#843)" "no" "$(has_db "$WORK/p843a")"
+
+mkproj p843b 'omit_containers: # none
+  - db'
+assert_eq "block omit_containers after comment-as-value has NO db (#843)" "no" "$(has_db "$WORK/p843b")"
+
+mkproj p843c '"omit_containers": [db, ddev-ssh-agent]'
+assert_eq "quoted omit_containers has NO db (#868 a W1)" "no" "$(has_db "$WORK/p843c")"
+
+mkproj p843d 'omit_containers : [db]'
+assert_eq "space-before-colon omit_containers has NO db (#868 a W3)" "no" "$(has_db "$WORK/p843d")"
+
+mkproj p843e 'omit_containers:
+  - '"'"'db'"'"''
+assert_eq "single-quoted block omit item has NO db (#868 b Q3)" "no" "$(has_db "$WORK/p843e")"
+
 printf 'omit_containers_global: [db]\n' >"$WORK/devhome/.ddev/global_config.yaml"
 assert_eq "global omit_containers_global [db] has NO db" "no" "$(has_db "$WORK/p1")"
 printf 'omit_containers_global:\n  - db\n' >"$WORK/devhome/.ddev/global_config.yaml"

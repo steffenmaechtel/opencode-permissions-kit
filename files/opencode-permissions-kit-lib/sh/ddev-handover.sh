@@ -115,28 +115,40 @@ ddev_devowned_flagged() {
     # flag's dev-owned intent. The key pattern admits both quote forms
     # around the key; the comment strip removes a trailing #[...] only
     # after whitespace, mirroring YAML's comment rule for unquoted
-    # scalars.
+    # scalars. A space-before-colon key (`key :` — a valid YAML 1.2
+    # mapping separator, issue #843 F3) is admitted too: the old
+    # pattern read it UNFLAGGED while ddev resolved true.
     # Quoted VALUES read UNFLAGGED (#844 a S1, reversing the #568 b Z2 /
-    # #823 D11 tolerance): yaml.v3 resolves a quoted scalar as a plain
-    # string, so ddev keeps managing settings — and the value's quote
-    # characters deliberately STAY in the pipeline's result (tr strips
-    # only whitespace and \r, never quotes), failing the exact-match
-    # grep the same way ddev's resolution fails. The tolerance's
-    # recorded premise ("ownership churn only") was refuted by round a
-    # of pr-00844: kit=flagged while ddev=unflagged drives the handback
-    # arms on root-targeting project shapes, where ddev's owner-only
-    # chmod EPERMs on the 2775 dev-owned root and `ddev start` aborts.
-    # On configs ddev can parse, the check resolves values exactly as
-    # yaml.v3 does: true/True/TRUE unquoted (a whitespace-preceded
-    # trailing comment included), everything else unflagged. Two shapes
-    # the key pattern admits sit OUTSIDE that claim because ddev itself
-    # fails them (#844 b S2): a zero-space colon (`key:true` — yaml.v3
+    # #823 D11 tolerance): yaml.v3 tags a quoted scalar !!str, and
+    # decoding !!str into ddev's boolean field is an unmarshal-type
+    # error — ddev fails that config's load outright (the same failure
+    # class as the zero-space colon below), so the flag is inactive
+    # either way — and the value's quote characters deliberately STAY
+    # in the pipeline's result (tr strips only whitespace and \r,
+    # never quotes), failing the exact-match grep while ddev's decode
+    # fails. The tolerance's recorded premise ("ownership churn only")
+    # was refuted by round a of pr-00844: kit=flagged while ddev=unflagged
+    # drives the handback arms on root-targeting project shapes, where
+    # ddev's owner-only chmod EPERMs on the 2775 dev-owned root and
+    # `ddev start` aborts.
+    # On single-line configs ddev can parse, the check resolves values
+    # as yaml.v3 does: true/True/TRUE unquoted (a whitespace-preceded
+    # trailing comment included), everything else unflagged. Four
+    # line-based residuals: a zero-space colon (`key:true` — yaml.v3
     # rejects the document, an unmarshal-type failure; this reader
-    # reads flagged) and duplicate keys
-    # (yaml.v3 rejects the document; this reader takes the first
-    # line).
-    sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}:[[:space:]]*//p' "$1/.ddev/config.yaml" |
-        head -1 | sed 's/[[:space:]]#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
+    # reads flagged) and duplicate keys (yaml.v3 rejects the document;
+    # this reader takes the first line) — both where ddev itself fails
+    # the config (#844 b S2) — a multiline-continuation value
+    # (`key:` with `true` on the NEXT line: yaml.v3 folds it and
+    # resolves true, this reader takes the key line only and reads
+    # UNFLAGGED — pr-00868 a S4, ddev resolves true while the kit
+    # reads unflagged) — and a glued value after the space-colon
+    # spelling (`key :value`: yaml.v3 parses one document-level plain
+    # scalar and rejects the document, this reader reads the value —
+    # pr-00868 b W1, the after-colon [[:space:]]* matches zero).
+    sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
+        "$1/.ddev/config.yaml" | head -1 |
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
 }
 
 # ddev_devowned_flag <project-dir>: insert the top-level key into
@@ -166,15 +178,23 @@ ddev_devowned_flag() {
     # the awk insert below would add a SECOND top-level key — yaml.v3
     # (uniqueKeys default true) rejects duplicates outright and ddev
     # fails to read that project's config entirely. Keep this pattern in
-    # sync with ddev_devowned_flagged's.
-    if grep -q '^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}:' "$ddf_cfg"; then
+    # sync with ddev_devowned_flagged's — including the space-before-
+    # colon admission (issue #843 F3): a `key :` spelling ddev can
+    # parse must count as present or the insert duplicates it.
+    if grep -q '^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
         return 0
     fi
     ddf_anchor=''
-    if grep -q '^corepack_enable:' "$ddf_cfg"; then
-        ddf_anchor='^corepack_enable:'
-    elif grep -q '^type:' "$ddf_cfg"; then
-        ddf_anchor='^type:'
+    # Anchor greps admit the quoted-key shapes too (issue #843, sibling
+    # sweep): a `"type":` config degraded to the top-of-file insert
+    # branch before — valid YAML, cosmetic placement only, but the awk
+    # anchor below must recognize what its grep selects (a grep-only
+    # admission would select a line the awk `$0 ~` never matches and
+    # the block would silently NOT be written at all).
+    if grep -q '^["'\'']\{0,1\}corepack_enable["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
+        ddf_anchor='^["'\'']*corepack_enable["'\'']*[[:space:]]*:'
+    elif grep -q '^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
+        ddf_anchor='^["'\'']*type["'\'']*[[:space:]]*:'
     fi
     # Atomic rewrite via sibling temp + mv (#568 a D6): the old
     # temp + `cat >` truncate-write could lose the TAIL of the
@@ -508,13 +528,27 @@ _ddev_docroot_sane() {
 
 # ddev_type_settings_dirs <project-dir>: echoes the settings dirs ddev
 # chmods for the project's app type (empty for unknown types).
+# Key spellings + trailing comments (issue #843 F1/F2): `"type": typo3`
+# is valid YAML ddev resolves, but the old key-anchored sed read it
+# EMPTY — unflagged projects never got the settings-dir handover (the
+# EPERM-on-`ddev start` class this handover exists to fix). A
+# whitespace-preceded trailing comment corrupted docroot
+# (`public # web root` -> `public#webroot`), _ddev_docroot_sane refused
+# it with a misleading "not a contained relative path" warn and the
+# caller fell back to "." — settings dirs derived from the wrong
+# docroot. The key pattern mirrors the flag reader's (#823 D1); the
+# strip mirrors YAML's comment rule (a glued `pub#lic` is a plain
+# string, stays intact, and keeps falling back via the sane check).
 ddev_type_settings_dirs() {
     dts_proj="${1:-}"
     [ -n "$dts_proj" ] && [ -d "$dts_proj/.ddev" ] || return 0
     [ -f "$dts_proj/.ddev/config.yaml" ] || return 0
-    dts_type=$(sed -n 's/^type:[[:space:]]*//p' "$dts_proj/.ddev/config.yaml" 2>/dev/null | head -1 | tr -d " \t\r\"'")
-    dts_docroot=$(sed -n 's/^docroot:[[:space:]]*//p' "$dts_proj/.ddev/config.yaml" 2>/dev/null |
-        head -1 | tr -d " \t\r\"'")
+    dts_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
+        "$dts_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
+    dts_docroot=$(sed -n 's/^["'\'']\{0,1\}docroot["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
+        "$dts_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
     [ -n "$dts_docroot" ] || dts_docroot="."
     _ddev_docroot_sane "$dts_docroot" || dts_docroot="."
     case "$dts_type" in
@@ -678,9 +712,22 @@ ddev_handover_project_root() {
         return 0
     fi
     [ -f "$dhq_proj/.ddev/config.yaml" ] || return 0
-    dhq_type=$(sed -n 's/^type:[[:space:]]*//p' "$dhq_proj/.ddev/config.yaml" 2>/dev/null | head -1 | tr -d " \t\r\"'")
-    dhq_docroot=$(sed -n 's/^docroot:[[:space:]]*//p' "$dhq_proj/.ddev/config.yaml" 2>/dev/null |
-        head -1 | tr -d " \t\r\"'")
+    # Same reader shapes as ddev_type_settings_dirs above (issue #843
+    # F1/F2): a quoted `"type":` missed the typo3 project-root branch
+    # here — and the pre-843 case had no fallback arm, so NO arm
+    # matched and the root was left untouched. What that miss cost
+    # depends on the root's pre-state (pr-00868 b Q2): an oc-owned
+    # 2755 root stayed oc-owned instead of taking the handback; a
+    # dev-owned 2775 root stayed dev-owned instead of taking the
+    # handover, whose miss is the documented ddev owner-only-chmod
+    # EPERM. A commented `"docroot": web # note` fed corrupt docroot
+    # material into the TYPO3 detection.
+    dhq_type=$(sed -n 's/^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
+        "$dhq_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
+    dhq_docroot=$(sed -n 's/^["'\'']\{0,1\}docroot["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
+        "$dhq_proj/.ddev/config.yaml" 2>/dev/null | head -1 |
+        sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d " \t\r\"'")
     [ -n "$dhq_docroot" ] || dhq_docroot="."
     _ddev_docroot_sane "$dhq_docroot" || dhq_docroot="."
     case "$dhq_type" in
