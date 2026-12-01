@@ -21,7 +21,14 @@ Every yes/no question in shipped scripts follows one pattern:
 - Accepted input: `y`, `yes`, `n`, `no` — case-insensitive;
   leading/trailing whitespace is trimmed before matching (a padded
   ` y` is an explicit answer, #189 a W2). Unknown input falls back
-  to the default. (RM-0006)
+  to the default. A failed read (EOF — Ctrl-D, closed input end) is
+  never consent where the prompt guards a destructive action:
+  destructive prompts default `n` (so EOF falls back to the decline),
+  and every y-default prompt hardens EOF in place — install prompts
+  exit 1 under `UI_NO_STDIN_FALLBACK=1` (the streamed arm), the
+  update deploy gate refuses loudly, uninstall's audit-log deletion
+  declines via `prompt_yn`. The per-surface EOF behavior is named at
+  each helper. (RM-0006)
 - **Default choice:** `n` for anything that changes the system (remove,
   provision, proceed with destructive steps), `y` only where "no" is the
   surprising/riskier answer (e.g. the recommended audit-log deletion during

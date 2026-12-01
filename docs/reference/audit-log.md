@@ -14,8 +14,12 @@ Every kit **management** script that changes the system writes to
   can read it without `sudo`.
 
 Known unlogged operations: the `opk wsl-add-opencode-1-fix` carrier write
-itself and `opk handover`'s recursive pass — their outcomes are visible in
-the command output and the filesystem state.
+itself, `opk handover`'s recursive pass, and the security arms' own writes
+— `opk git-heal on` (sudoers re-render, global `core.hooksPath`),
+`opk git-protection on` (gitdir storage init, `GITDIR_STORAGE` persist,
+`chattr +i` pointer seal) and `opk openchamber-secure`
+(`/etc/openchamber/policy.json`) — their outcomes are visible in the
+command output and the filesystem state.
 
 ## Notable events
 

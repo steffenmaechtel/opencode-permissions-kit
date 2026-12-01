@@ -107,12 +107,13 @@ outside the kit.
 As a safety net, the kit installs a lockout config for the default user
 (`~/.config/opencode/opencode.jsonc`) that denies **everything** — even if
 the real binary takes over, it cannot read or modify anything. The lockout
-is `"permission": { "*": "deny" }` plus two explicit keys:
+is `"permission": { "*": "deny" }` plus three explicit keys:
 
 - `"external_directory": "deny"` — the `"*"` catch-all does **not** cover
   that action (measured on opencode 2.3.0: it evaluates *allow* under a
   bare `"*": "deny"`; only the explicit key denies it — issue #570).
 - `"autoupdate": false` — a bypassed binary must not self-update either.
+- `"share": "disabled"` — opencode's session-sharing feature stays off.
 
 This is verified behaviorally, not just deployed: the e2e suite runs the
 real binary as the default user against the deployed lockout config and

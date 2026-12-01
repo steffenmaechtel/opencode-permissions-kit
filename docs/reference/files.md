@@ -88,8 +88,7 @@ asks before removing the kit block; your own entries always stay.
 Removed keys: `HARD_DENY_REMOVED` — a 0.0.11–0.0.14-era migration
 stamp; installs that crossed the migration while on ≤ 0.0.14 may
 still carry it in `install.conf` (harmless, ignored — the kit stopped
-writing it at the 0.0.14 upgrade floor; history in
-`internal/records/ddev-working.md`).
+writing it at the 0.0.14 upgrade floor).
 
 Key notes:
 

@@ -335,10 +335,7 @@ Operational notes:
   the gitdir's default ACLs (the umask-independent birth net — issue
   #836; the migration heal arms it and every update re-applies it,
   #840, so presence is the designed norm and its absence warns: the
-  net is off and entries born inside key on the raw terminal umask;
-  mechanisms and
-  measurement history:
-  [internal/records/default-acls-birth-net.md](../../internal/records/default-acls-birth-net.md))
+  net is off and entries born inside key on the raw terminal umask)
   — non-`.sample` entries in
   `.git/hooks` as a planted-hook warning, suspicious repo-scope
   config keys (`core.fsmonitor` class; the row names the keys, values
