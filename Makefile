@@ -447,6 +447,18 @@ release-sums:
 # sweep at the start clears orphans from interrupted runs, age-guarded
 # (review b D7 + c F3): only temps older than 30 minutes match, so a
 # concurrent run's in-flight temp (seconds old) is never swept.
+#
+# Verify-and-noop (#867): an existing binary whose sha256 matches the
+# platform pin skips the download entirely -- CI caches the installed
+# binary (test-unit.yml, cache key includes the pin), and a warm cache
+# hit must not re-download. The noop compares DIGESTS, never --version:
+# it never executes the candidate (the F28 discipline), so a corrupted
+# cache restore falls through to a fresh digest-verified download
+# instead of passing, and a pin bump invalidates by digest too. The
+# curl carries the same retry backoff as the workflows' opencode
+# fetches (--retry 5 --retry-delay 10 --retry-all-errors) -- PR #865's
+# red was a transient HTTP 618 on exactly this fetch -- and stays
+# fail-loud once the retries are exhausted.
 install-shfmt:
 	@case "$$(uname -s)/$$(uname -m)" in \
 		Linux/x86_64) plat=linux_amd64; want='$(SHFMT_SHA256_linux_amd64)' ;; \
@@ -457,10 +469,22 @@ install-shfmt:
 	esac; \
 	bin="$${SHFMT_BIN_DIR-$${HOME}/.local/bin}"; \
 	mkdir -p "$$bin" || exit 1; \
+	if [ -f "$$bin/shfmt" ]; then \
+		if command -v sha256sum >/dev/null 2>&1; then \
+			have="$$(sha256sum "$$bin/shfmt" | awk '{print $$1}')"; \
+		else \
+			have="$$(shasum -a 256 "$$bin/shfmt" | awk '{print $$1}')"; \
+		fi; \
+		if [ "$$have" = "$$want" ]; then \
+			chmod +x "$$bin/shfmt" || exit 1; \
+			echo "shfmt v$(SHFMT_VERSION) already installed at $$bin/shfmt (digest verified) -- skipping download"; \
+			exit 0; \
+		fi; \
+	fi; \
 	find "$$bin" -name '.shfmt.tmp.*' -mmin +30 -delete 2>/dev/null || true; \
 	tmp="$$bin/.shfmt.tmp.$$"; \
 	echo "downloading shfmt v$(SHFMT_VERSION) ($$plat) -> $$bin/shfmt"; \
-	curl -fsSL -o "$$tmp" \
+	curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$$tmp" \
 		"https://github.com/mvdan/sh/releases/download/v$(SHFMT_VERSION)/shfmt_v$(SHFMT_VERSION)_$$plat" \
 		|| { rm -f "$$tmp"; exit 1; }; \
 	if command -v sha256sum >/dev/null 2>&1; then \

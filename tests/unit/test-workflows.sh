@@ -625,6 +625,32 @@ else
     fail "plain multi-line run: scalar(s) above must be 'run: |' block literals"
 fi
 
+# --- shfmt toolchain cache (issue #867) ------------------------------------------
+# Every unit lane paid the shfmt download fresh (PR #865's transient
+# HTTP 618 red was exactly that fetch, 2026-12-01). test-unit.yml now
+# resolves the pin from the Makefile into the cache key (the #485 F25
+# extraction model), restores ~/.local/bin/shfmt BEFORE the install
+# step, and the install verify-and-noops on a digest match (Makefile).
+# Pins, comment-stripped: the key + path literals, the anchored
+# validation, and the order resolution -> cache -> install (a cache
+# that restores after the install re-downloaded is dead weight -- the
+# pages-hygiene order-pin model).
+check_live "test-unit.yml: shfmt cache key derives from the Makefile pin (#867)" "$WF_TEST" \
+    -qF 'key: shfmt-ci-v${{ steps.shfmt-pin.outputs.SHFMT_VERSION }}'
+check_live "test-unit.yml: shfmt cache restores the single binary (#867)" "$WF_TEST" \
+    -qF 'path: ~/.local/bin/shfmt'
+check_live "test-unit.yml: shfmt pin extraction anchored-validated (#867)" "$WF_TEST" \
+    -qF '::error::SHFMT_VERSION extraction'
+_ext_ln="$(live_src "$WF_TEST" | grep -nF 'Resolve the shfmt pin' | cut -d: -f1 | head -1)"
+_cache_ln="$(live_src "$WF_TEST" | grep -nF 'Cache the pinned shfmt' | cut -d: -f1 | head -1)"
+_inst_ln="$(live_src "$WF_TEST" | grep -nF 'make install-shfmt && echo' | cut -d: -f1 | head -1)"
+if [ -n "$_ext_ln" ] && [ -n "$_cache_ln" ] && [ -n "$_inst_ln" ] &&
+    [ "$_ext_ln" -lt "$_cache_ln" ] && [ "$_cache_ln" -lt "$_inst_ln" ]; then
+    pass "test-unit.yml: pin resolution -> cache restore -> install, in that order (#867)"
+else
+    fail "test-unit.yml: shfmt cache wiring order broken (ext=$_ext_ln cache=$_cache_ln inst=$_inst_ln, #867)"
+fi
+
 # --- 7. e2e path-filter = e2e inputs --------------------------------------------
 #
 # The e2e workflows' 'code' set must stay the e2e INPUTS only
