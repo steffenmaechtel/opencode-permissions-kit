@@ -107,11 +107,10 @@ Key notes:
   `--openchamber-policy yes`, or `opk openchamber-secure`; `opk update`
   re-applies the pin only on `yes`.
 - Value quoting: the kit writes every key unquoted. A hand-edited
-  double-quoted value (`KEY="value"`) reads back the same as its
-  unquoted form — the conf readers strip surrounding double quotes
-  at extraction (issue #786). Single-quoted values are read clean
-  only where install.conf is sourced wholesale; the extraction
-  readers do not strip single quotes.
+  quoted value (`KEY="value"`, `KEY='value'`) reads back the same as
+  its unquoted form — the conf readers strip both single and double
+  surrounding quotes at extraction (issue #786; single quotes since
+  issue #825 W1).
 - `VERSION` must stay the bare `major.minor.patch` triple without
   leading-zero components (`0.0.8`, never `0.0.08`). `opk update`
   validates the stamp before comparing it against the 0.0.14 upgrade

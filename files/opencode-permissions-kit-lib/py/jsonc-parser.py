@@ -3,10 +3,11 @@
 opencode permissions kit — JSONC Pattern Extractor
 
 Parses opencode.json[c] and extracts deny patterns from permission.read and
-permission.edit sections (used by status.sh's report-only leak scan; a
-whole-section "*" deny is deliberately excluded — it would match every
-path in the scan), or reports which container tools (docker/ddev) a
-config explicitly enables via
+permission.edit sections plus the 2.x top-level `permissions` rule array
+(the normalized {action, resource, effect} records; used by status.sh's
+report-only leak scan; a whole-section "*" deny is deliberately excluded —
+it would match every path in the scan), or reports which container tools
+(docker/ddev) a config explicitly enables via
 permission.bash (used by the wrapper's container opt-in). Both modes accept
 "-" to read JSON from stdin instead of a file — the wrapper pipes
 `opencode debug config` output there (the session's final merged config,
@@ -212,6 +213,25 @@ def extract_patterns(config_path):
                 for pattern, act in rules.items():
                     if act == 'deny' and pattern != '*':
                         patterns.add(pattern)
+
+    # 2.x-shape project FILES: a top-level "permissions" rule array (the
+    # records `opencode debug config` normalizes to; the extract_tools
+    # file fallback has read it since 0.0.38 C14). Deny records for the
+    # read/edit actions carry concrete resource globs the leak scan can
+    # sweep — skipping them rendered 0 patterns as a green "no matches"
+    # over exactly the configs that deny the most (issue #825 W4). The
+    # blanket-arm "*" resource stays excluded like the v1 "*" key above,
+    # and non-deny effects / shell actions are not path patterns.
+    permissions = config.get('permissions')
+    if isinstance(permissions, list):
+        for rule in permissions:
+            if not isinstance(rule, dict):
+                continue
+            if rule.get('action') not in ('read', 'edit', '*'):
+                continue
+            resource = rule.get('resource')
+            if isinstance(resource, str) and rule.get('effect') == 'deny' and resource != '*':
+                patterns.add(resource)
 
     for p in sorted(patterns):
         print(p)

@@ -42,7 +42,7 @@ log_init() {
     # swallowed by || true).
     conf="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
     if [ -f "$conf" ]; then
-        default_user=$(sed -n 's/^DEFAULT_USER=//p' "$conf" | tail -1 | sed 's/^"//;s/"$//')
+        default_user=$(sed -n 's/^DEFAULT_USER=//p' "$conf" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
     fi
     if [ -n "${default_user:-}" ] && id -u "$default_user" >/dev/null 2>&1; then
         LOG_GROUP=$(id -gn "$default_user")

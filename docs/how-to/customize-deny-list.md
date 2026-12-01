@@ -92,7 +92,9 @@ the project roots (`cp .env /tmp/backup`), no scan recaptures it. As a
 visibility aid, `opk status` ends with a **leak scan**: a name-based,
 report-only sweep of the scratch directories (`/tmp`, `/var/tmp`,
 `/dev/shm`, overridable via `LEAK_SCAN_DIRS`) listing files matching the
-deny patterns. Renamed copies stay invisible; false positives are expected.
+deny patterns (the `permission.read` / `permission.edit` maps, plus the
+2.x `permissions` rule array's read/edit deny records). Renamed copies
+stay invisible; false positives are expected.
 When the scan cannot run, the verdict row distinguishes causes
 (issue #217): no agent config at all is an uncounted *unknown* (nothing
 to derive patterns from), while a missing parser/python3 or an

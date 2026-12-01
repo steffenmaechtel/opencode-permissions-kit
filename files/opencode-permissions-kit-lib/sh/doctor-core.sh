@@ -665,7 +665,7 @@ doctor_git_heal() {
     # hand-quoted DEFAULT_USER would otherwise keep its quotes through
     # the owner-leg compare and fire a drift row for every owner (and
     # the state leg's getent lookup misses the name too).
-    _dgh_dev=$(sed -n 's/^DEFAULT_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -n 1 | sed 's/^"//;s/"$//')
+    _dgh_dev=$(sed -n 's/^DEFAULT_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")
     # Kit pieces: heal script + four hooks under the library.
     _dgh_ok=1
     [ -f "$_dgh_lib/git-heal/heal-index-head" ] || _dgh_ok=0
@@ -1218,7 +1218,7 @@ doctor_daemon_user() {
     # sed, not source: doctor needs one key, and a sourced conf must not be
     # able to shadow the script's own variables. Quotes are stripped in case
     # a future writer quotes the value (handover reads it unquoted today).
-    DOCTOR_USER="$(sed -n 's/^OPENCODE_USER=//p' "$INSTALL_CONF" | tail -1 | sed 's/^"//;s/"$//')"
+    DOCTOR_USER="$(sed -n 's/^OPENCODE_USER=//p' "$INSTALL_CONF" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")"
     if [ -z "$DOCTOR_USER" ]; then
         ui_error "doctor: install.conf has no OPENCODE_USER — is the kit installed?"
         exit 1

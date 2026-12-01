@@ -57,8 +57,11 @@ else
         # DEFAULT — an explicit No under a y default answered yes.
         # Semantics mirror ui.sh's ui_confirm: y/yes/n/no accepted
         # case-insensitively; the read trims edge whitespace (#189 a
-        # W2), anything else (EOF, garbage) falls back to the default.
-        _uic="$(printf '%s' "$_uic" | tr '[:upper:]' '[:lower:]')"
+        # W2), the \r strip keeps icrnl-off CRLF terminals from
+        # appending a carriage return to the match (#818 round f U1,
+        # the class twin of ui.sh's ui_confirm), anything else (EOF,
+        # garbage) falls back to the default.
+        _uic="$(printf '%s' "$_uic" | tr '[:upper:]' '[:lower:]' | tr -d '\r')"
         case "$_uic" in
             y | yes) return 0 ;;
             n | no) return 1 ;;
@@ -99,7 +102,7 @@ oc_bypass_bin() { # <path> -> rc 0 when the path is a bypass binary
 VERSION="0.0.0"
 INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 if [ -f "$INSTALL_CONF" ]; then
-    _v=$(sed -n 's/^VERSION=//p' "$INSTALL_CONF" | tail -1 | sed 's/^"//;s/"$//')
+    _v=$(sed -n 's/^VERSION=//p' "$INSTALL_CONF" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
     [ -n "$_v" ] && VERSION="$_v"
 fi
 
@@ -329,10 +332,24 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
             }
         # shellcheck disable=SC1090
         . "$LIBDIR/sh/ddev-hosts.sh"
+        # Pairing guard (the openchamber/git-heal/git-protection/handover
+        # arm shape): a version-skewed lib (the function missing) refuses
+        # loud instead of the check arm's false-green "already in" list
+        # (the not-found output is empty) or the add arm's bare not-found
+        # fall-out — bin/opk sets no set -e.
+        command -v ddev_hosts_missing >/dev/null 2>&1 || {
+            ui_error "ddev-hosts: ddev-hosts.sh is version-skewed (ddev_hosts_missing missing) — refusing to run"
+            exit 1
+        }
+        command -v ddev_hosts_add >/dev/null 2>&1 || {
+            ui_error "ddev-hosts: ddev-hosts.sh is version-skewed (ddev_hosts_add missing) — refusing to run"
+            exit 1
+        }
         if [ "$(id -u)" -eq 0 ]; then
             _kitsu=""
             [ -f /etc/opencode-permissions-kit/install.conf ] &&
-                _kitsu=$(sed -n 's/^DEFAULT_USER=//p' /etc/opencode-permissions-kit/install.conf | tail -1 | sed 's/^"//;s/"$//')
+                _kitsu=$(sed -n 's/^DEFAULT_USER=//p' /etc/opencode-permissions-kit/install.conf |
+                    tail -1 | sed "s/^['\"]//;s/['\"]\$//")
             [ -n "$_kitsu" ] || _kitsu="${SUDO_USER:-}"
             if [ -z "$_kitsu" ] || [ "$(id -u "$_kitsu" 2>/dev/null || echo 0)" = "0" ]; then
                 ui_error "cannot resolve the developer user — run as your user, not as root"
@@ -389,6 +406,19 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
                 ui_error "$LIBDIR/sh/wsl-browser-bridge.sh not found — is the kit installed?"
                 exit 1
             }
+        # shellcheck disable=SC1090
+        . "$LIBDIR/sh/wsl-browser-bridge.sh"
+        # Pairing guard (the openchamber/git-heal/git-protection/handover
+        # arm shape): a version-skewed lib (the function missing) refuses
+        # loud before the sudo hop instead of degrading the
+        # browser_bridge_is_wsl call into the "not WSL" message below —
+        # on an actual WSL host that would send the user debugging the
+        # wrong thing (bin/opk sets no set -e).
+        command -v browser_bridge_is_wsl >/dev/null 2>&1 || {
+            ui_error "wsl-add-opencode-1-fix: wsl-browser-bridge.sh is \
+version-skewed (browser_bridge_is_wsl missing) — refusing to run"
+            exit 1
+        }
         if [ "$(id -u)" -ne 0 ]; then
             # Loop guard (#479 a F24, handover-core's OPK_HANDOVER_ROOT
             # shape): the re-exec enters bin/opk again, which dispatches
@@ -402,10 +432,10 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
             exec sudo env OPK_WSLFIX_ROOT=1 sh "$LIBDIR/bin/opk" "$cmd"
         fi
         # Running as root: the bridge helper's writes need no sudo prefix.
+        # The lib is already sourced (guard above, this side of the
+        # re-exec; the exec'd root process sources it again on entry).
         OPK_WSL_SUDO=""
         export OPK_WSL_SUDO
-        # shellcheck disable=SC1090
-        . "$LIBDIR/sh/wsl-browser-bridge.sh"
         browser_bridge_is_wsl || {
             ui_error "not WSL — the browser bridge is WSL-only"
             exit 1
@@ -539,7 +569,7 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         [ "$#" -le 1 ] || _es_err "ensure-shared: exactly one directory expected (got $# arguments)"
         _es_dir="${1:-$PWD/.ddev}"
         [ -f "$INSTALL_CONF" ] || _es_err "ensure-shared: $INSTALL_CONF not found — is the kit installed?"
-        _es_user=$(sed -n 's/^OPENCODE_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//')
+        _es_user=$(sed -n 's/^OPENCODE_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
         _es_user_empty=0
         [ -n "$_es_user" ] || {
             _es_user=opencode

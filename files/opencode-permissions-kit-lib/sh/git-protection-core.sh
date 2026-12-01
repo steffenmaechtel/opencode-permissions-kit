@@ -127,7 +127,7 @@ _gp_libdir() {
 # dev-owner gate — silent storage-reheal skips, wrong-reason refusals.
 _gp_var() {
     _gpv_ic="${GP_INSTALL_CONF:-${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}}"
-    sed -n "s/^$1=//p" "$_gpv_ic" 2>/dev/null | tail -n 1 | sed 's/^"//;s/"$//'
+    sed -n "s/^$1=//p" "$_gpv_ic" 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//"
 }
 
 # _gp_devuser: the developer username; loud empty on a missing key

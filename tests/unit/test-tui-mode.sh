@@ -107,7 +107,14 @@ check "plugin detects the bypass via the real process user" \
 check "plugin reads OPENCODE_USER from install.conf for bypass detection" \
     grep -q 'OPENCODE_USER' "$PLUGIN"
 check "bypass warning renders in the theme error color" \
-    grep -q 'theme.error' "$PLUGIN"
+    grep -q 'theme?.error' "$PLUGIN"
+# #825 W6: optional-chaining parity with the 2x twin (#661 P5) — an
+# undefined api.theme.current used to throw into the render catch and
+# vanish the bypass WARNING row (the exact case the row exists for).
+check "1x plugin reads theme tokens via optional chaining (W6, the 2x twin's P5 hardening)" \
+    grep -qF 'theme?.error' "$PLUGIN" &&
+    grep -qF 'theme?.info' "$PLUGIN" &&
+    grep -qF 'theme?.textMuted' "$PLUGIN"
 check "plugin wording: with ddev/docker" \
     grep -q '"with ddev/docker"' "$PLUGIN"
 check "plugin wording: no ddev/docker" \
@@ -222,14 +229,15 @@ else
     fail "uninstall.sh removes the 2x plugin dir and cli.json entries"
 fi
 
-# #786: the conf regex reads strip surrounding quotes — the TSX sibling
-# of the shell readers' DOCTOR_USER idiom. A hand-quoted install.conf
-# value must not flip the mode facts or fire a false bypass warning
-# (opencodeUser comparing against the quoted name).
-check_live "kit-mode.tsx: conf reads strip quoted values (#786)" "$PLUGIN" \
-    -qF '.replace(/^"|"$/g, "")'
-check_live "kit-mode-2x.tsx: conf reads strip quoted values (#786)" "$PLUGIN2X" \
-    -qF '.replace(/^"|"$/g, "")'
+# #786, extended by #825 W1: the conf regex reads strip BOTH quote forms —
+# the TSX sibling of the shell readers' DOCTOR_USER idiom. A hand-quoted
+# install.conf value must not flip the mode facts or fire a false bypass
+# warning (opencodeUser comparing against the quoted name); the
+# double-quote-only form is the #786 residual the W1 sweep closed.
+check_live "kit-mode.tsx: conf reads strip both quote forms (#786, #825 W1)" "$PLUGIN" \
+    -qF ".replace(/^['\"]|['\"]\$/g, \"\")"
+check_live "kit-mode-2x.tsx: conf reads strip both quote forms (#786, #825 W1)" "$PLUGIN2X" \
+    -qF ".replace(/^['\"]|['\"]\$/g, \"\")"
 
 # tui-register.py functional behavior (cli.json is user-owned state)
 check "tui-register.py exists" test -f "$REGISTER"
@@ -352,6 +360,28 @@ if echo "$_deep_err" | grep -q 'cannot parse' && ! echo "$_deep_err" | grep -q '
 else
     fail "register: nested refusal carries the diagnostic, no traceback (P3) (err=$_deep_err)"
 fi
+
+# #825 W5: a SIGKILL between mkstemp and os.replace orphans a
+# cli.json.opk.* temp (the write path's except-cleanup cannot run on
+# SIGKILL); the entry-time sweep removes AGE-GUARDED stale temps — a
+# fresh temp of a concurrent run survives, and the sweep runs even on a
+# no-op command (entry placement, before the changed early return).
+# Each assertion is its own check leg (a && chain around one check call
+# would leave the file-state legs outside the verdict — sabotaged-pin
+# cycle proof, #825 wave).
+mkdir -p "$T2X/sweepdir"
+printf '{"plugins": []}\n' >"$T2X/sweepdir/cli.json"
+printf 'orphaned bytes\n' >"$T2X/sweepdir/cli.json.opk.stale1"
+touch -d '2 hours ago' "$T2X/sweepdir/cli.json.opk.stale1"
+printf 'fresh temp\n' >"$T2X/sweepdir/cli.json.opk.fresh"
+check "unregister no-op on the sweep fixture stays rc 0 (W5 entry placement)" \
+    python3 "$REGISTER" "$T2X/sweepdir/cli.json" unregister /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx
+check "W5 sweep: the stale orphaned temp is gone" \
+    [ ! -e "$T2X/sweepdir/cli.json.opk.stale1" ]
+check "W5 sweep is age-guarded: the fresh temp survives" \
+    test -f "$T2X/sweepdir/cli.json.opk.fresh"
+check "W5 sweep leaves cli.json itself untouched (no-op run)" \
+    grep -q '"plugins": \[\]' "$T2X/sweepdir/cli.json"
 
 # --- shared per-user sync (sh/tui-plugin.sh, 0.0.41e wave) ----------------------
 # tui_plugin_sync_user replaces the twin inline bodies in install.sh

@@ -131,6 +131,13 @@ assert_eq "--version prints 'opk <stamp>'" "opk 9.9.9" "$out"
 # No install.conf: fallback stamp, never an error (dev checkouts)
 out="$(OPK_INSTALL_CONF="$WORK/no-such.conf" "$BIN/opk" --version 2>/dev/null)" || true
 assert_eq "--version without install.conf falls back" "opk 0.0.0" "$out"
+# #825 W1: a SINGLE-quoted stamp (valid in a sourced conf) read back
+# WITH its quotes through the #786 double-quote-only strip — the
+# both-quotes strip at the extraction point answers the behavioral twin
+# of the conf-reader-strip gate.
+printf "VERSION='9.9.9'\n" >"$WORK/install-sq.conf"
+out="$(OPK_INSTALL_CONF="$WORK/install-sq.conf" "$BIN/opk" --version 2>/dev/null)" || true
+assert_eq "--version strips single-quoted stamps too (#825 W1)" "opk 9.9.9" "$out"
 
 # status dispatches without sudo (root test envs: euid matches current)
 out="$(run_kit status)" || true
@@ -247,6 +254,55 @@ else
     fail "pairing guard: a function-less lib must refuse with its own cause (rc=$_sk_rc got: $_sk_out) (#447)"
 fi
 
+# --- #825 W2/W3: ddev-hosts + wsl arms carry the pairing guard ------------
+# The ddev-hosts arm sourced its lib behind a file-exists check only: a
+# version-skewed lib (file present, functions missing) degraded the
+# check arm into the FALSE-GREEN "already in" list (the not-found
+# command substitution is empty) and the add arm into bare not-found
+# fall-out; the wsl arm degraded browser_bridge_is_wsl into the
+# misleading "not WSL" message on a real WSL host. Both refuse loud
+# like the openchamber/git-heal/git-protection/handover sibling arms
+# now. The two ddev guards get their own stub leg each (the pin must
+# discriminate the arm's OWN guard, not fire on the sibling's).
+DH_NOLIB="$WORK/dh-nolib"
+mkdir -p "$DH_NOLIB/bin" "$DH_NOLIB/sh"
+cp "$BIN/opk" "$DH_NOLIB/bin/opk"
+printf 'ddev_hosts_add() { :; }\n' >"$DH_NOLIB/sh/ddev-hosts.sh"
+_dhc_rc=0
+_dhc_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$DH_NOLIB/bin/opk" ddev-hosts-check "$WORK" 2>&1 >/dev/null)" || _dhc_rc=$?
+if [ "$_dhc_rc" -ne 0 ] &&
+    printf '%s' "$_dhc_out" | grep -qF "ddev_hosts_missing missing"; then
+    pass "pairing guard: ddev-hosts-check refuses on a missing ddev_hosts_missing (#825 W2)"
+else
+    fail "pairing guard: ddev-hosts-check must refuse its own cause (rc=$_dhc_rc got: $_dhc_out) (#825 W2)"
+fi
+printf 'ddev_hosts_missing() { :; }\n' >"$DH_NOLIB/sh/ddev-hosts.sh"
+_dha_rc=0
+_dha_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$DH_NOLIB/bin/opk" ddev-hosts-add "$WORK" 2>&1 >/dev/null)" || _dha_rc=$?
+if [ "$_dha_rc" -ne 0 ] &&
+    printf '%s' "$_dha_out" | grep -qF "ddev_hosts_add missing"; then
+    pass "pairing guard: ddev-hosts-add refuses on a missing ddev_hosts_add (#825 W2)"
+else
+    fail "pairing guard: ddev-hosts-add must refuse its own cause (rc=$_dha_rc got: $_dha_out) (#825 W2)"
+fi
+# wsl arm: the guard fires BEFORE the sudo re-exec (the sibling arm
+# shape), so the non-root suite path reaches it. The refusal names the
+# skewed lib — never the misleading "not WSL" the missing call used to
+# degrade into (#825 W3).
+WSL_NOLIB="$WORK/wsl-nolib"
+mkdir -p "$WSL_NOLIB/bin" "$WSL_NOLIB/sh"
+cp "$BIN/opk" "$WSL_NOLIB/bin/opk"
+printf '# stub lib without the function\n' >"$WSL_NOLIB/sh/wsl-browser-bridge.sh"
+_wsl_rc=0
+_wsl_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$WSL_NOLIB/bin/opk" wsl-add-opencode-1-fix 2>&1 >/dev/null)" || _wsl_rc=$?
+if [ "$_wsl_rc" -ne 0 ] &&
+    printf '%s' "$_wsl_out" | grep -qF "version-skewed" &&
+    ! printf '%s' "$_wsl_out" | grep -qF "not WSL"; then
+    pass "pairing guard: the wsl arm refuses its skewed lib before the sudo hop (#825 W3)"
+else
+    fail "pairing guard: the wsl arm must refuse its own cause, not 'not WSL' (rc=$_wsl_rc got: $_wsl_out) (#825 W3)"
+fi
+
 # (#370 a E3): the bypass-removal prompt defaults to n (the
 # conventions' system-change default, agent/conventions.md
 # "Interactive prompts"; under the old y default an unattended EOF
@@ -272,6 +328,18 @@ if printf '%s' "$(sed -n '/^    ui_confirm() {/,/^    }/p' "$KIT" | tr '\n' ' ')
     fail "fallback ui_confirm header states true EOF semantics (#370 a E3)"
 else
     pass "fallback ui_confirm header states true EOF semantics (#370 a E3)"
+fi
+# #825 U1 (the #818 round-f fold): the fallback twin strips \r like
+# every closed sibling (ui.sh's ui_confirm/ui_ask/ui_menu, prompt_yn,
+# update.sh's confirm) — an icrnl-off CRLF terminal's y\r must match
+# the y arm instead of falling to the default. Source pin over the
+# fallback block: the fallback reads /dev/tty only (no stdin fallback),
+# and the suite owns no terminal — a behavioral probe would blow the
+# LOW-severity pin budget (agent/conventions.md "Pin-cost budget").
+if live_src "$KIT" | sed -n '/^    ui_confirm() {/,/^    }/p' | grep -qF "tr -d '\\r'"; then
+    pass "fallback ui_confirm strips CR like its ui.sh twin (#825 U1)"
+else
+    fail "fallback ui_confirm lost the CR strip (#825 U1)"
 fi
 
 # unknown command fails with exit 1
@@ -1232,6 +1300,11 @@ cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/git-heal-core.sh" \
 cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/git-protection-core.sh" \
     "$F24/lib/sh/git-protection-core.sh"
 : >"$F24/lib/sh/wsl-browser-bridge.sh"
+# #825 W3: the wsl arm sources its lib and runs the pairing guard in
+# the PARENT now (the sibling arm shape) — the stub must define the
+# guarded function or the loop-guard pins below die at the guard
+# before they can reach the sudo hop.
+printf 'browser_bridge_is_wsl() { return 1; }\n' >"$F24/lib/sh/wsl-browser-bridge.sh"
 printf '#!/bin/sh\necho "SUDO-CALLED $*" >> "%s/sudo.log"\nexit 0\n' "$F24" >"$F24/sbin/sudo"
 chmod +x "$F24/sbin/sudo"
 _f24_run() { # <marker-env|-> <cmd...>: rc in _f24_rc, merged out in _f24_out

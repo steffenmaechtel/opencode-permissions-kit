@@ -1974,8 +1974,12 @@ check_absent "migrate import arm no longer sources the conf file (#844 a M2)" \
     "$MIG" -qF '. "$dm_conf"'
 check_live "migrate export arm reads OPENCODE_USER with the doctor idiom (#844 a M2)" \
     "$BIN_MIG" -qF "sed -n 's/^OPENCODE_USER=//p'"
+# #825 W1: the strip is the both-quotes form now; the literal carries
+# single AND double quotes, so it is built as a double-quoted shell word
+# (\" -> ", \\ -> \, \$ -> $) instead of nested quote splicing.
+_strip_lit="tail -1 | sed \"s/^['\\\"]//;s/['\\\"]\\\$//\""
 check_live "migrate export arm carries the doctor quote-strip (#844 a M2)" \
-    "$BIN_MIG" -qF 'tail -1 | sed '"'"'s/^"//;s/"$//'"'"''
+    "$BIN_MIG" -qF "$_strip_lit"
 check_live "migrate import arm reads conf keys through the shared helper (#844 a M2)" \
     "$MIG" -qF '_dm_conf_val() {'
 if [ "$(live_src "$MIG" | grep -c '_dm_conf_val')" -ge 5 ]; then

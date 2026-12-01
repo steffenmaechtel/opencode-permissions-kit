@@ -48,7 +48,7 @@ function kitState(confPath: string) {
     const conf = fs.readFileSync(confPath, "utf8")
     // Quote-strip (issue #786): a hand-quoted conf value reads back the
     // same as the unquoted one, so mode/version/bypass facts stay correct.
-    const val = (re: RegExp) => re.exec(conf)?.[1]?.trim()?.replace(/^"|"$/g, "") ?? ""
+    const val = (re: RegExp) => re.exec(conf)?.[1]?.trim()?.replace(/^['"]|['"]$/g, "") ?? ""
     backend = val(/^CONTAINER_BACKEND=(.+)$/m)
     version = val(/^VERSION=(.+)$/m)
     opencodeUser = val(/^OPENCODE_USER=(.+)$/m)
@@ -73,15 +73,21 @@ const tui: TuiPlugin = async (api) => {
         try {
           const confPath = process.env.OPK_TUI_CONF ?? CONF
           const { mode, version, bypass } = kitState(confPath)
+          // Optional chaining (#661 P5 parity with the 2x twin): an
+          // undefined api.theme.current used to throw into the catch
+          // below and render the bypass WARNING row as NOTHING — exactly
+          // in the case the row exists for. A missing token now degrades
+          // to an undefined fg (the same shape a key-missing theme
+          // already produced).
           const theme = api.theme.current
           if (bypass) {
             return (
               <box paddingLeft={2} paddingRight={2} paddingBottom={1} flexShrink={0}>
-                <text fg={theme.error}>{WARNING}</text>
+                <text fg={theme?.error}>{WARNING}</text>
               </box>
             )
           }
-          const color = mode === "with ddev/docker" ? theme.info : theme.textMuted
+          const color = mode === "with ddev/docker" ? theme?.info : theme?.textMuted
           const prefix = version ? `opencode-permissions-kit (${version})` : "opencode-permissions-kit"
           return (
             <box paddingLeft={2} paddingRight={2} paddingBottom={1} flexShrink={0}>

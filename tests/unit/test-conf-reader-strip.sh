@@ -57,13 +57,25 @@ else
 fi
 
 cat >"$WORK/probe-stripped.sh" <<'EOF'
-_v=$(sed -n 's/^KIT_CHANNEL=//p' "$conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//' || true)
+_v=$(sed -n 's/^KIT_CHANNEL=//p' "$conf" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
 EOF
 _rows=$(python3 "$DETECT" "$WORK/probe-stripped.sh")
 if [ -z "$_rows" ]; then
-    pass "scanner: a stripped extraction stays clean (green direction)"
+    pass "scanner: a both-quotes-stripped extraction stays clean (green direction)"
 else
     fail "scanner: stripped probe flagged (rows=$_rows)"
+fi
+
+# #825 W1: the double-quote-only strip is no longer accepted — the
+# single-quoted install.conf value read back WITH its quotes through it.
+cat >"$WORK/probe-dq-only.sh" <<'EOF'
+_v=$(sed -n 's/^KIT_CHANNEL=//p' "$conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//' || true)
+EOF
+_rows=$(python3 "$DETECT" "$WORK/probe-dq-only.sh")
+if printf '%s' "$_rows" | grep -q 'unstripped conf extraction'; then
+    pass "scanner: a double-quote-only strip is flagged (#825 W1)"
+else
+    fail "scanner: dq-only probe not flagged (rows=$_rows)"
 fi
 
 cat >"$WORK/probe-wrap.sh" <<'EOF'
@@ -77,6 +89,30 @@ else
     fail "scanner: wrapped probe not flagged (rows=$_rows)"
 fi
 
+# #825 W1: shfmt's canonical PIPE wrap (`make fmt` breaks after the
+# `|`) puts the strip on the next physical line -- the joined view must
+# see it there too, stripped clean and unstripped flagged alike.
+cat >"$WORK/probe-pipewrap.sh" <<'EOF'
+_v=$(sed -n 's/^KIT_CHANNEL=//p' "$conf" |
+    tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
+EOF
+_rows=$(python3 "$DETECT" "$WORK/probe-pipewrap.sh")
+if [ -z "$_rows" ]; then
+    pass "scanner: a pipe-wrapped stripped extraction joins before matching"
+else
+    fail "scanner: pipe-wrapped stripped probe flagged (rows=$_rows)"
+fi
+cat >"$WORK/probe-pipewrap-unstripped.sh" <<'EOF'
+_v=$(sed -n 's/^KIT_CHANNEL=//p' "$conf" |
+    tail -1 || true)
+EOF
+_rows=$(python3 "$DETECT" "$WORK/probe-pipewrap-unstripped.sh")
+if printf '%s' "$_rows" | grep -q 'unstripped conf extraction'; then
+    pass "scanner: a pipe-wrapped unstripped extraction is flagged"
+else
+    fail "scanner: pipe-wrapped unstripped probe not flagged (rows=$_rows)"
+fi
+
 cat >"$WORK/probe.tsx" <<'EOF'
 backend = /^CONTAINER_BACKEND=(.+)$/m.exec(conf)?.[1]?.trim() ?? ""
 EOF
@@ -88,7 +124,7 @@ else
 fi
 
 cat >"$WORK/probe-ok.tsx" <<'EOF'
-const val = (re: RegExp) => re.exec(conf)?.[1]?.trim()?.replace(/^"|"$/g, "") ?? ""
+const val = (re: RegExp) => re.exec(conf)?.[1]?.trim()?.replace(/^['"]|['"]$/g, "") ?? ""
 EOF
 _rows=$(python3 "$DETECT" "$WORK/probe-ok.tsx")
 if [ -z "$_rows" ]; then

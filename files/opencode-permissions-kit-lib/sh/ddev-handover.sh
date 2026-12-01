@@ -85,7 +85,8 @@ ddev_devowned_enabled() {
     # mode read OFF while the status reader (sed, stripped since #786)
     # displayed ON — two readers of one conf line disagreeing.
     # Case-normalized like the env arm above (issue #823 D2).
-    _dve_stamp=$(sed -n 's/^DDEV_DEV_OWNED=//p' "$_dve_conf" 2>/dev/null | tail -1 | sed 's/^"//;s/"$//' | tr 'A-Z' 'a-z')
+    _dve_stamp=$(sed -n 's/^DDEV_DEV_OWNED=//p' "$_dve_conf" \
+        2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" | tr 'A-Z' 'a-z')
     case "${_dve_stamp:-}" in
         true | 1 | yes | on) return 0 ;;
     esac

@@ -418,5 +418,45 @@ printf '%s' '{"permission": {"read": {"*.env*": "deny"}}} /* fine */' >"$TMP/ter
 OUT=$(python3 "$PARSER" "$TMP/term.jsonc" 2>/dev/null || true)
 assert_contains "terminated trailing comment: still parses (P7 control)" ".env*" "$OUT"
 
+# --- 32. 2.x top-level permissions array (#825 W4): a project FILE in
+# the 2.x shape (the normalized {action, resource, effect} records
+# `opencode debug config` reports; the extract_tools file fallback has
+# read the array since 0.0.38 C14) used to yield ZERO patterns rc 0 —
+# the status leak scan then printed its green "no matches" over
+# exactly the configs that deny the most. extract_patterns reads the
+# array now: read/edit/* deny records contribute their resource globs;
+# the blanket "*" resource stays excluded (v1 "*" parity); shell
+# actions, allow/ask effects and non-deny records stay out. ---
+printf '%s\n' '{ "permissions": [
+  { "action": "read", "resource": "*.env*", "effect": "deny" },
+  { "action": "edit", "resource": "**/*.pem", "effect": "deny" },
+  { "action": "*", "resource": "/var/tmp/**", "effect": "deny" },
+  { "action": "shell", "resource": "docker *", "effect": "deny" },
+  { "action": "read", "resource": "README.md", "effect": "allow" },
+  { "action": "*", "resource": "*", "effect": "deny" },
+  { "action": "read", "resource": "*.tmp", "effect": "ask" },
+  "not-a-rule"
+] }' >"$TMP/2xarray.jsonc"
+OUT=$(python3 "$PARSER" "$TMP/2xarray.jsonc" 2>/dev/null || true)
+assert_eq "patterns-2x: exact deny-pattern set from the 2.x array (W4)" \
+    "**/*.pem
+*.env*
+/var/tmp/**" "$OUT"
+assert_exitcode "patterns-2x: 2.x array exits 0 (W4)" 0 python3 "$PARSER" "$TMP/2xarray.jsonc"
+# union: v1 map and 2.x array in one file both contribute
+printf '%s\n' '{ "permission": { "read": { ".aws/**": "deny" } }, "permissions": [
+  { "action": "edit", "resource": ".ssh/*", "effect": "deny" }
+] }' >"$TMP/2xunion.jsonc"
+OUT=$(python3 "$PARSER" "$TMP/2xunion.jsonc" 2>/dev/null || true)
+assert_contains "patterns-2x: v1 map still read (union)" ".aws/**" "$OUT"
+assert_contains "patterns-2x: 2.x array joined into the union" ".ssh/*" "$OUT"
+# a non-list permissions key (2.x string shorthand sibling) stays out —
+# the #661 P12 disclosed blanket class, no crash
+printf '%s\n' '{ "permissions": "deny" }' >"$TMP/2xstr.jsonc"
+assert_exitcode "patterns-2x: string shorthand exits cleanly" 0 \
+    sh -c 'python3 "$0" "$1" >/dev/null 2>&1' "$PARSER" "$TMP/2xstr.jsonc"
+OUT=$(python3 "$PARSER" "$TMP/2xstr.jsonc" 2>/dev/null || true)
+assert_empty "patterns-2x: string shorthand carries no path patterns (P12 class)" "$OUT"
+
 # --- Summary ---
 suite_done "jsonc parser edge-case tests"
