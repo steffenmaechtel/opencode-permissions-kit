@@ -17,9 +17,9 @@ Known unlogged operations: the `opk wsl-add-opencode-1-fix` carrier write
 itself, `opk handover`'s recursive pass, and the security arms' own writes
 — `opk git-heal on` (sudoers re-render, global `core.hooksPath`),
 `opk git-protection on` (gitdir storage init, `GITDIR_STORAGE` persist,
-`chattr +i` pointer seal) and `opk openchamber-secure`
-(`/etc/openchamber/policy.json`) — their outcomes are visible in the
-command output and the filesystem state.
+`chattr +i` pointer seal) and `opk openchamber-secure` (the `/etc/openchamber/policy.json`
+pin, bypass-binary removal) — their outcomes are visible in the command
+output and the filesystem state.
 
 ## Notable events
 

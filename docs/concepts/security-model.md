@@ -187,8 +187,7 @@ for updaters that export their staging tree (vintage 0.0.40 and later).
 Vintages 0.0.29–0.0.39 re-exec the new updater without the export
 marker and are indistinguishable from a manifest-less checkout, so
 their **first** update into the verified era deploys unverified; the
-update after that verifies. (Vintages ≤ 0.0.28 never reach the re-exec:
-they predate the current file layout and abort with a re-install hint.)
+update after that verifies.
 
 What this buys:
 

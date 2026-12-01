@@ -25,7 +25,8 @@ Every yes/no question in shipped scripts follows one pattern:
   never consent where the prompt guards a destructive action:
   destructive prompts default `n` (so EOF falls back to the decline),
   and every y-default prompt hardens EOF in place — install prompts
-  exit 1 under `UI_NO_STDIN_FALLBACK=1` (the streamed arm), the
+  exit 1 under `UI_NO_STDIN_FALLBACK=1` (unconditional on install.sh
+  since #818 b U2), the
   update deploy gate refuses loudly, uninstall's audit-log deletion
   declines via `prompt_yn`. The per-surface EOF behavior is named at
   each helper. (RM-0006)
@@ -950,3 +951,16 @@ until round a B2, fixed in 6e13493b).
 
 All shipped content (scripts, docs, prompts, messages) is English — see
 `AGENTS.md`. American English spelling.
+
+## Legacy kit versions (pre-0.0.29)
+
+Kit vintages before 0.0.29 are retired alpha-era installs and no
+longer a subject of this project's development: no documentation for
+them, no migration or update paths from them, no compatibility arms
+or review work for them. Docs state the enforced update floor
+(0.0.14) without version-band narratives; a change that adds
+pre-0.0.29 prose, migration guidance or compatibility reasoning is
+reverted as out of scope. Rationale: the worldwide installed base is
+three hosts, all at 0.0.58 or later (maintainer count, 2026-12-01),
+and legacy archaeology has consumed session hours repeatedly for
+zero users. (RM-0229)

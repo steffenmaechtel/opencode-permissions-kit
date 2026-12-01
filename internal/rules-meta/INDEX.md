@@ -8,7 +8,7 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**228 metas · 223 active · 5 retired · 25 review-pending · next due 2026-11-28**
+**229 metas · 224 active · 5 retired · 25 review-pending · next due 2026-11-28**
 
 ## Actionable
 
@@ -164,6 +164,12 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0152](0/1/5/RM-0152.md) | Markdown structure inside rule bullets | active | approved | 1m | 2026-12-15 |
+
+### Legacy kit versions (pre-0.0.29)
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0229](0/2/2/RM-0229.md) | Kit vintages before 0.0.29 are | active | approved | 6m | 2027-06-01 |
 
 ## agent/docs-loop.md
 
