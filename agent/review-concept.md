@@ -684,7 +684,21 @@ Review-relevant code touched this round: yes/no → …
   closing-phase watch counted completed entries and would have
   reported ALL-COMPLETED over two completed-but-failed runs — the
   maintainer's cross-check caught it; cancelled lanes show the same
-  shape: completed with a non-success conclusion). (RM-0206)
+  shape: completed with a non-success conclusion). The counting leg:
+  the watch's own count goes through `grep -o … | wc -l` or a
+  structured query (`jq 'length'`), never `grep -c` or `grep -oc` —
+  gh serves the `--json` run list as ONE line (the default table
+  prints one line per run, and a count grep there matches free text —
+  titles, branch and workflow names can carry the counted word — not
+  structured fields) and `grep -c` counts LINES, so
+  an `-ge 2` gate over the one-line form can never fire past 1 and
+  the loop burns its whole
+  polling budget while its own captured output already shows both
+  runs completed and successful (pr-801's closing watch, ~9 minutes
+  and 28 polls; pr-808's, killed mid-budget — both failed in the safe
+  direction: a lost cycle, no false verdict; the
+  line-versus-occurrence rule is owned by conventions.md
+  "Source-counting pins" — opk-agent-feedback#60). (RM-0206)
 - An EMPTY run list over the full sha is diagnosed by the PR's
   `mergeable` state FIRST: a CONFLICTING PR runs no workflows at all —
   the website shows the conflict banner while the API's run list just
@@ -697,7 +711,21 @@ Review-relevant code touched this round: yes/no → …
   CI claim (PR #742, born conflicting from PR #740's minutes-earlier
   merge, its round a mis-diagnosed lost push events over the empty
   list — the fix push showed the same emptiness, and CI started only
-  after the rebase). (RM-0207)
+  after the rebase). The third state: an empty list over the full sha
+  on a NON-conflicting PR is registration lag, never "no runs" — the
+  runs are registered but not yet served by the commit query (three
+  instances: pr-0800 round b, after a force-push with mergeable
+  UNKNOWN — `gh pr checks` served the lanes with run URLs while the
+  commit query stayed empty, `gh run view --json headSha` settled
+  identity; pr-808 push 2, a plain push with MERGEABLE/BLOCKED — the
+  checks-watch served "no checks reported" and a later full-sha
+  re-probe resolved; PR #839's round-b closing phase — the same
+  full-sha query listed both runs minutes later;
+  opk-agent-feedback#63). The probe that settles it: `gh pr checks`
+  for the lanes, then
+  `gh run view <run-id> --json headSha` — the full sha in the RUN
+  object is the identity, and the CI line waits for that re-probe
+  instead of concluding no runs. (RM-0207)
 - Size guard: GitHub caps one comment at ~64k characters; a comment
   that would exceed ~60k is SPLIT into part 1/2 (each part with its
   own marker and a `"part":1|2` field) — content is NEVER trimmed to
@@ -803,7 +831,18 @@ Four places carry review knowledge, each with exactly one job:
   locale-rendered date — a host rendering `git show` in +01:00 shifts
   day boundaries against UTC-dated records, and the reviewer finding
   built on that rendering retracted only by showing the conversion
-  (PR #742 round a A3). (RM-0200)
+  (PR #742 round a A3). The sweep-list twin: a class-sweep grep
+  prints a LIST — a figure written beside it is a count the grep
+  never produced: the number rides `… | wc -l` (or the structured
+  query) with the output pasted and the sites enumerated by open
+  class, never an eyeballed read of the list ("15 form-arm sites"
+  over a 14-line grep list, PR #791 round a C2; an eyeball-merged
+  figure carried for hours from truncated chat-phase greps, PR #813
+  round a B1 — opk-agent-feedback#47). The aging leg: a figure
+  derived early in the session is re-derived at LANDING time — the
+  number was grounded when the greps ran and is a memory hours later;
+  the record must land the measurement, not the memory.
+  (RM-0200)
 - A completeness claim in a commit message or PR body states only what
   the session derived itself, cited by its own grep or sweep pattern.
   Restating a reviewer axis's coverage self-report as the record's

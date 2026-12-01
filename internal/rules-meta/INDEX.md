@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**225 metas · 220 active · 5 retired · 18 review-pending · next due 2026-11-28**
+**228 metas · 223 active · 5 retired · 24 review-pending · next due 2026-11-28**
 
 ## Actionable
 
-- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225
-- **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29)
+- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225, RM-0226, RM-0227, RM-0228
+- **Amended — pending:** RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0200 (2026-12-01), RM-0206 (2026-12-01), RM-0207 (2026-12-01)
 
 ## AGENTS.md
 
@@ -66,6 +66,7 @@
 | [RM-0013](0/0/1/RM-0013.md) | Allowlist before argv/query | active | approved | 6m | 2027-05-17 |
 | [RM-0040](0/0/4/RM-0040.md) | Fail loud vs. fail open. Maintainer | active | approved | 6m | 2027-05-20 |
 | [RM-0041](0/0/4/RM-0041.md) | Prove it in tests. Payload attempts | active | approved | 6m | 2027-05-20 |
+| [RM-0228](0/2/2/RM-0228.md) | Gate emptiness before prefix compares | active | **pending** | 1m | 2027-01-01 |
 
 ### Shell semantics (dash and POSIX sh)
 
@@ -290,8 +291,8 @@
 | [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 1m | 2026-12-16 |
 | [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 1m | 2026-12-17 |
 | [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | approved | 1m | 2026-12-17 |
-| [RM-0206](0/2/0/RM-0206.md) | A polling CI watch | active | approved | 1m | 2026-12-22 |
-| [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | approved | 1m | 2026-12-22 |
+| [RM-0206](0/2/0/RM-0206.md) | A polling CI watch | active | **amended — pending** | 1m | 2026-12-22 |
+| [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | **amended — pending** | 1m | 2026-12-22 |
 
 ### Fixes close classes, not sites
 
@@ -326,7 +327,7 @@
 | [RM-0168](0/1/6/RM-0168.md) | A claim about what a | active | approved | 1m | 2026-12-17 |
 | [RM-0197](0/1/9/RM-0197.md) | A CONFIRMED verdict covers the | active | approved | 1m | 2026-12-21 |
 | [RM-0199](0/1/9/RM-0199.md) | The empirical probe owed before | active | approved | 1m | 2026-12-22 |
-| [RM-0200](0/2/0/RM-0200.md) | A figure the session itself generates | active | approved | 1m | 2026-12-22 |
+| [RM-0200](0/2/0/RM-0200.md) | A figure the session itself generates | active | **amended — pending** | 1m | 2026-12-22 |
 | [RM-0201](0/2/0/RM-0201.md) | A completeness claim in a commit | active | approved | 1m | 2026-12-22 |
 
 ### Suites are the standing review
@@ -508,3 +509,5 @@
 | [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 1m | 2026-12-17 |
 | [RM-0179](0/1/7/RM-0179.md) | The controlled PATH of an | active | approved | 1m | 2026-12-20 |
 | [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 1m | 2026-12-22 |
+| [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | **pending** | 1m | 2027-01-01 |
+| [RM-0227](0/2/2/RM-0227.md) | A seam variable a shared | active | **pending** | 1m | 2027-01-01 |

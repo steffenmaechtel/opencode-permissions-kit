@@ -93,6 +93,60 @@ review host):
   line dies with the shell's unbound-variable diagnostic
   (`parameter not set` in dash, `unbound variable` in bash) instead
   of its message (all three probed 2026-11-18, #616). (RM-0179)
+- An env-assignment prefix steers the function's ENV reads, never its
+  FILE reads: `VAR=x func` is exported for the call's execution, so an
+  arm targeting an env-read branch works through the prefix
+  (`GP_CHATTR_FAIL=1 _core_run …`, exactly as POSIX promises) — while
+  a function that reads a config file INSIDE its body (sed or grep on
+  install.conf) never sees the prefix: the arm runs green over the
+  wrong source until its asserts catch the mismatch (PR #754 round
+  b — the `DEFAULT_USER=root _gp_revert_one` and
+  `OPENCODE_GROUP=no-such-group _gp_migrate_one` arms expected the
+  prefixes to steer `_gp_devuser`/`_gp_group`, which read install.conf
+  internally; a rollback arm "migrated" instead; fixed with scratch
+  install.conf files plus `GP_INSTALL_CONF` overrides —
+  opk-agent-feedback#21, narrative #757 item 2). For a conf-backed
+  value, write the scratch conf and point the function's documented
+  seam at it — and a helper that assigns the seam unconditionally
+  discards an outer prefix outright (PR #775 round a: the absent-conf
+  pin's outer
+  `GP_CONF=…` prefix was discarded by `_core_run`'s own assignment, so
+  the pin exercised the suite's own conf instead of the absent one,
+  until the seam moved inside the eval string) — inject the seam
+  INSIDE the string a helper evals, never around the helper.
+  (RM-0226)
+- A seam variable a shared harness helper ASSIGNS unconditionally
+  outranks every outer spelling — and an omitted seam reaches the
+  production default: only the helper's own unconditional
+  value-assignment discards a pin's outer prefix (a `:-`-conditional
+  spelling — export or assignment — preserves it), and that
+  assignment's export answers every pin through that helper first, so
+  a pin for the LOWER-priority source never reaches
+  the code (PR #765's w06 trailing-slash sabotage stayed green: the
+  pin passed `GP_INSTALL_CONF=<scratch>` while the suite's `_core_run`
+  always assigned and exported `GP_STORAGE` — the FIRST branch of
+  `_gp_storage` —
+  so the pin had been vacuous since it was written; fixed by
+  `unset GP_STORAGE;` inside the eval string, commit 537acd3e —
+  opk-agent-feedback#9). Unset the helper's seam INSIDE the eval'd
+  string — the explicit-absence spelling (an empty assignment reads
+  the same as unset to a `:-`-spelled guard and a `:-` read — a bare
+  `[ -n "$VAR" ]` under `set -u` dies on unset instead; the `:-`
+  harness-override rule above; the unset says what the pin means) —
+  and in scratch probes too: a probe without the seam resolves the
+  hardcoded production default
+  (`${GP_INSTALL_CONF:-${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}}`,
+  git-protection-core.sh) and its write attempt lands on the REAL host
+  file, refused only because the suite user is unprivileged — a
+  hazard the sandbox floor cannot see, the test source carries no
+  real-tree literal. The suite-level seam export
+  (`GP_INSTALL_CONF` pointing at the scratch conf — verified in
+  test-git-protection-core.sh's `_core_run` and test-update-core.sh's
+  driver, 2026-12-01) is the floor a forgotten per-arm assignment
+  falls back on. PR #778 round b met the same mask shipped-side:
+  every harness exported `GH_STORAGE`, so the no-storage default host
+  had no pin — the empty-prefix degeneration it fed is codified in
+  conventions.md "Shell security" (opk-agent-feedback#29). (RM-0227)
 
 Enforced by `tests/unit/test-sandbox-policy.sh`, three checks over every
 unit suite (backslash-continued commands are joined first; full-comment
