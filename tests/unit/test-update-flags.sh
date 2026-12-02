@@ -1060,11 +1060,16 @@ if [ -n "$_hk_block" ]; then
         # $1=DEFAULT_USER $2=uid|empty=id-fails $3=DEFAULT_HOME — sudo runs
         # inlined (the suite is rootless), ui/log echo, so arms assert on
         # output. An EMPTY uid makes id fail, executing the probe's
-        # `|| echo 1` fallback arm (#196 a T2).
+        # `|| echo 1` fallback arm (#196 a T2). $4=OPENCODE_USER (default
+        # 'opencode' — update.sh always provides the value, the extraction
+        # must mirror its caller's environment, #824 D7: the gate legs
+        # drive both arms through it).
         (
             DEFAULT_USER="$1"
             DEFAULT_HOME="$3"
             export DEFAULT_USER DEFAULT_HOME
+            OPENCODE_USER="${4:-opencode}"
+            export OPENCODE_USER
             HK_UID="$2"
             export HK_UID
             id() {
@@ -1154,6 +1159,32 @@ if [ -n "$_hk_block" ]; then
         pass "id-probe failure: sentinel uid provisions, no false uid-0 skip (executed)"
     else
         fail "id-probe failure: sentinel uid provisions, no false uid-0 skip (rc=$_rc out=$_out)"
+    fi
+    # (#824 D7) the canonical-user gate, executed on the update side: a
+    # hand-edited OPENCODE_USER run installs NO hook line, and a stale
+    # line from an earlier canonical install is REMOVED — the update heal
+    # would otherwise reinstall the broken wrapper on every run, undoing
+    # the install-side gate.
+    mkdir -p "$WORK/hku-custom"
+    printf '# plain rc\n[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)\n' >"$WORK/hku-custom/.bashrc"
+    _rc=0
+    _out=$(_hk_run hku-dev 1000 "$WORK/hku-custom" customagent) || _rc=$?
+    if [ "$_rc" -eq 0 ] &&
+        ! grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$WORK/hku-custom/.bashrc" &&
+        printf '%s' "$_out" | grep -qF 'stale ddev-terminal hook removed from'; then
+        pass "custom OPENCODE_USER: no hook install, stale line removed (#824 D7)"
+    else
+        fail "custom OPENCODE_USER: gate refused or stale removal silent (#824 D7, rc=$_rc rcfile=$(cat "$WORK/hku-custom/.bashrc" 2>/dev/null))"
+    fi
+    # the canonical run still provisions (the gate's then-arm, same block)
+    mkdir -p "$WORK/hku-canonical"
+    printf '# plain rc\n' >"$WORK/hku-canonical/.bashrc"
+    _rc=0
+    _out=$(_hk_run hku-dev 1000 "$WORK/hku-canonical" opencode) || _rc=$?
+    if [ "$_rc" -eq 0 ] && grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$WORK/hku-canonical/.bashrc"; then
+        pass "canonical OPENCODE_USER: hook still installed (gate then-arm, #824 D7)"
+    else
+        fail "canonical OPENCODE_USER: gate must not refuse the canonical user (#824 D7)"
     fi
 else
     fail "shell-startup hook block extractable from update-core.sh (issue #192)"

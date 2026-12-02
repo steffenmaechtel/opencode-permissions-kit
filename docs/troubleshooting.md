@@ -372,8 +372,10 @@ offers exactly this handover per at-risk tree — one `[y/N]` each, default
 `n`, `--dry-run` for the plan only
 ([doctor fix](reference/cli.md#doctor-fix)).
 
-The owner flips, the sharing group never changes — you keep full group
-write access (see [`opk handover`](reference/cli.md#handover)). The
+The owner flips to the kit user, every entry is re-grouped to the
+sharing group (a foreign group on an entry flips to it too) and gets
+group write — you keep full group write access through the sharing
+group (see [`opk handover`](reference/cli.md#handover)). The
 flip side: with the sources agent-owned, *your* metadata operations on
 that tree fail the same way — host-side `chmod`, exec-bit-preserving
 `git checkout` and explicit `touch -d` as your user now hit the EPERM

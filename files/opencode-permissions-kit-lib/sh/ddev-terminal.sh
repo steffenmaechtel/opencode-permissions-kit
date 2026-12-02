@@ -430,7 +430,15 @@ _opk_bootstrap_hint() {
             echo "  the root belongs to you, ddev runs as opencode). Hand it over once"
             echo "  (the kit hands it back after install):"
             echo ""
-            echo "    sudo opk config handover \"$PWD\""
+            # Placeholder, never the interpolated $PWD (#824 D4, the Y3
+            # class's last unfixed site): the cwd's name is agent-plantable
+            # in shared trees, and a quote/escape byte in it would break
+            # the printed quotes — the pasted line then executes the
+            # planted fragment as the dev user. The ddev-migrate.sh
+            # import-failure hint and the ddev-hosts.sh manual fallback
+            # carry the same rule; the operator is IN the project here,
+            # the placeholder loses nothing.
+            echo "    sudo opk config handover \"<project-path>\""
             ;;
         maho | modx)
             case "$_opk_type" in
@@ -444,7 +452,7 @@ _opk_bootstrap_hint() {
             echo "  ddev on every start (owner-only; it arrived dev-owned via git,"
             echo "  ddev runs as opencode). Hand it over once:"
             echo ""
-            echo "    sudo opk config handover \"$PWD\""
+            echo "    sudo opk config handover \"<project-path>\""
             ;;
         codeigniter | shopware6 | symfony)
             [ "$(stat -c %U "$PWD" 2>/dev/null)" = "opencode" ] && return 0
@@ -454,7 +462,7 @@ _opk_bootstrap_hint() {
             echo "  the root belongs to you, ddev runs as opencode). Hand it over"
             echo "  once (the dev-owned flag is the durable fix):"
             echo ""
-            echo "    sudo opk config handover \"$PWD\""
+            echo "    sudo opk config handover \"<project-path>\""
             ;;
     esac
     # Dev-owned mode: the same command also writes

@@ -1293,7 +1293,15 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
                         # failure); now the user decides: fix first (abort — the
                         # handover has not run, the dev side still works) or accept.
                         ui_warn "these projects could NOT be exported (no database dump):"
-                        printf '%s\n' "${DD_MIG_FAILLIST:-}" | sed '/^$/d; s/^/     /'
+                        # Registry-derived names at a root-terminal display
+                        # (#824 D5, the #642 a S1 class): the export name gate
+                        # refuses only slash/dash shapes, escape bytes pass —
+                        # scrub like the export summary's outside-warning list
+                        # in ddev-migrate.sh (the same two sed expressions as
+                        # _ddev_migrate_show, run-collapsing #642 b S2; the
+                        # multi-line list form of that helper's idiom).
+                        printf '%s\n' "${DD_MIG_FAILLIST:-}" |
+                            LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e '/^$/d' -e 's/^/     /'
                         ui_detail "once the install continues, their databases are only reachable via"
                         ui_detail "the old daemon — a later dev-side export is impossible (handover)."
                         if [ "$INTERACTIVE" = true ]; then
@@ -1795,10 +1803,30 @@ do_deploy_phase() {
             # one ddev home. The [ -f ... ] guard keeps the line harmless after
             # uninstall. Only the DEFAULT user gets it — the opencode session must
             # never be wrapped (the function's id check would be recursive).
-            if ! sudo grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$cf" 2>/dev/null; then
-                echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
+            # Canonical-user gate (#824 D7): the hook's sudo/id probes (and the
+            # sudoers RunAs target the template pins) hardcode 'opencode', so on
+            # a hand-edited OPENCODE_USER install every interactive ddev failed
+            # "sudo: unknown user: opencode". Install only when the user
+            # matches; a stale line from an earlier canonical install is
+            # removed (the stale-PATH-export cleanup pattern above) — leaving
+            # it would keep the broken wrapper alive past the gate.
+            if [ "$OPENCODE_USER" = "opencode" ]; then
+                if ! sudo grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$cf" 2>/dev/null; then
+                    echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit""\
  (ddev always runs as opencode)" | sudo tee -a "$cf" >/dev/null
+                fi
+            elif sudo grep -q \
+                '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                "$cf" 2>/dev/null; then
+                if sudo sed -i \
+                    '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
+                    "$cf" 2>/dev/null; then
+                    log "stale ddev-terminal hook removed from $cf (OPENCODE_USER is not opencode)"
+                else
+                    ui_warn "could not remove the stale ddev-terminal hook from $cf — edit the file yourself"
+                    log "rc ddev-hook cleanup FAILED for $cf"
+                fi
             fi
         fi
     done

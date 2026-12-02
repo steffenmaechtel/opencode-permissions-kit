@@ -151,6 +151,26 @@ assert_eq "missing: custom project_tld hostnames reported (need hosts entries)" 
 assert_eq "missing: default-tld project fully silent (wildcard DNS)" "" \
     "$(DDEV_WIN_HOSTS="$WORK/nonexistent" sh -c '. "$1" && ddev_hosts_missing "$2"' _ "$HOSTS" "$WORK/proj3")"
 
+# (#824 D3) glob-off around the split: a wildcard additional_hostname
+# (the fqdns leg filters wildcards, the hostnames leg does not) used to
+# expand against the CALLER's cwd BEFORE the charset gate — an
+# agent-plantable file matching the pattern yielded a charset-clean
+# token that reached `ddev hostname` argv. Plant the match and run from
+# the planted cwd: the raw wildcard token must be refused (only the
+# legitimate base name lists), never silently replaced by the file name.
+mkdir -p "$WORK/globproj/.ddev" "$WORK/globcwd"
+printf 'name: globproj\nproject_tld: example.com\nadditional_hostnames:\n  - "foo*"\n' >"$WORK/globproj/.ddev/config.yaml"
+: >"$WORK/globcwd/foo9.example.com"
+assert_eq "missing: glob-matching plant does not resolve the wildcard token (#824 D3)" \
+    "globproj.example.com" \
+    "$(cd "$WORK/globcwd" && DDEV_WIN_HOSTS="$WORK/nonexistent" sh -c '. "$1" && ddev_hosts_missing "$2"' _ "$HOSTS" "$WORK/globproj")"
+if live_src "$HOSTS" | awk '/^ddev_hosts_missing\(\)/,/^}/' | grep -q 'set -f' &&
+    live_src "$HOSTS" | awk '/^ddev_hosts_missing\(\)/,/^}/' | grep -q 'set +f'; then
+    pass "missing loop runs with pathname expansion off (#824 D3)"
+else
+    fail "missing loop lost the set -f/set +f glob-off pair (#824 D3)"
+fi
+
 # Word-boundary safety: a longer hostname containing the checked one must
 # NOT count as present.
 printf '127.0.0.1 localhost\n127.0.0.1 xbase-typo3-modulset.localy\n' >"$WORK/winhosts2"

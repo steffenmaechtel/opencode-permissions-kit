@@ -141,6 +141,18 @@ ddev_hosts_missing() {
     # then filter line by line in a plain loop writing to stdout directly.
     dhmi_list=$(ddev_hosts_list "$dhmi_proj")
     [ -n "$dhmi_list" ] || return 0
+    # Glob-off around the split (#824 D3): word splitting AND pathname
+    # expansion both happen BEFORE the charset gate below sees a token.
+    # A wildcard entry in additional_hostnames (the fqdns leg filters
+    # wildcards, the hostnames leg does not) expands against the CURRENT
+    # directory, and an agent-plantable file matching the pattern
+    # replaces the token with a charset-clean FILE name that passes the
+    # gate and reaches `ddev hostname` argv (quoted, 127.0.0.1-only —
+    # hence LOW). With expansion off, the raw wildcard token reaches the
+    # gate, which refuses it (* is outside the allowed charset) — the
+    # 0.0.39a S5 design assumption restored. The loop body only
+    # `continue`s and prints, so the glob state is always restored.
+    set -f
     for dhmi_h in $dhmi_list; do
         # Hostnames only ever contain letters, digits, dots and hyphens,
         # and must START with a letter or digit — a leading hyphen would
@@ -168,6 +180,7 @@ ddev_hosts_missing() {
         fi
         printf '%s\n' "$dhmi_h"
     done
+    set +f
     return 0
 }
 

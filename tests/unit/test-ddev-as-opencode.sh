@@ -770,6 +770,24 @@ if live_src "$INSTALL_CORE" | grep -qF '"[ -f /usr/local/lib/opencode-permission
 else
     fail "install.sh hooks use the [ -f ] uninstall-safe guard"
 fi
+# (#824 D7) canonical-user gate: the hook's sudo/id probes hardcode
+# 'opencode' (as does the sudoers RunAs target), so a hand-edited
+# OPENCODE_USER install must not get — or keep — the line; BOTH
+# installers gate, and the stale-line removal arms keep a previously
+# installed hook from surviving the refusal (the update heal would
+# otherwise reinstall it every run).
+check_live "hook install gated on OPENCODE_USER=opencode (install, #824 D7)" \
+    "$INSTALL_CORE" -qF '[ "$OPENCODE_USER" = "opencode" ]'
+check_live "stale hook line removed when the gate refuses (install, #824 D7)" \
+    "$INSTALL_CORE" -qF 'stale ddev-terminal hook removed from'
+check_live "hook cleanup failure warns loudly (install, #824 D7)" \
+    "$INSTALL_CORE" -qF 'could not remove the stale ddev-terminal hook'
+check_live "hook install gated on OPENCODE_USER=opencode (update heal, #824 D7)" \
+    "$UPDATE_CORE" -qF '[ "$OPENCODE_USER" = "opencode" ]'
+check_live "stale hook line removed when the gate refuses (update heal, #824 D7)" \
+    "$UPDATE_CORE" -qF 'stale ddev-terminal hook removed from'
+check_live "hook cleanup failure warns loudly (update heal, #824 D7)" \
+    "$UPDATE_CORE" -qF 'could not remove the stale ddev-terminal hook'
 # #407 a P1: bare-name pin retargeted to the lib — install.sh's only
 # remaining match was the bootstrap stub definer (vacuous pass, its
 # label lied); the real handover call lives in do_deploy_phase.
@@ -1167,6 +1185,15 @@ check_live "hook prints the typo3-bootstrap hint before start/restart" \
     "$FUNC" \
     -qF 'start | restart) _opk_bootstrap_hint'
 check_live "hook bootstrap hint shows the ready-made handover command" "$FUNC" -q 'config handover'
+# (#824 D4, the Y3 class's last unfixed site): the hint's path slot is a
+# PLACEHOLDER — the cwd's name is agent-plantable in shared trees and a
+# quote/escape byte in it broke the printed quotes (the pasted line
+# executed the planted fragment as the dev user). The three hint arms
+# share the placeholder; no interpolated $PWD paste-me line may return.
+check_live "hook bootstrap hint is placeholder-shaped (#824 D4)" \
+    "$FUNC" -qF 'sudo opk config handover \"<project-path>\"'
+check_absent "no interpolated \$PWD paste-me hint left (#824 D4)" \
+    "$FUNC" -qF 'config handover \"$PWD\"'
 check_live "hook bootstrap hint is gated on a project in the cwd" "$FUNC" -qF '[ -f "$PWD/.ddev/config.yaml" ]'
 check_live "hook bootstrap hint reuses the kit typo3 detection" "$FUNC" -q 'ddev_typo3_detected'
 if live_src "$FUNC" | awk '/^_opk_bootstrap_hint\(\)/,/^}/' |
