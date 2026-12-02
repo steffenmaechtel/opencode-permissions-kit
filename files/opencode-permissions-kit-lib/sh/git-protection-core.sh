@@ -646,6 +646,45 @@ for path in paths:
     [ "$_gpsu_failed" -eq 0 ]
 }
 
+# _gp_perm_walk <root> <type> <mode>: one chmod perm-walk leg (<type>
+# is find's -type argument: d or f) with act-time containment (#852,
+# the walk-window class): find -exec batches operand strings at
+# readdir time, and an intermediate component swapped to a symlink
+# after enumeration would redirect a stale string's resolution —
+# chmod has no -h form and follows the swap — so the worker
+# re-resolves EVERY operand at act time (readlink -f against the
+# realpathed root, the 8f262d6e worker shape the birth-net walk and
+# heal-index-head's ref-dir leg carry) and skips an operand whose
+# resolution leaves the tree. A resolve failure (the root vanished, is
+# untraversable or is not a directory — a file-shaped root fails the
+# same arm, the old raw find's silent rc-0 on it was the unguarded
+# shape) skips the whole walk — fail-safe: the recoverable
+# perms stay unrepaired, nothing acts through an unresolved base.
+# The documented residual is the instant between the containment
+# check and the act itself (the same accepted shape as the fs-baseline
+# and handover workers', #420 a A4). Silent by contract: the helper
+# returns non-zero on a resolve failure or when any act in any batch
+# failed — warn-once semantics belong to the caller (the heal warns
+# per leg, the rollback/revert error-path legs discard the rc).
+_gp_perm_walk() {
+    _gppw_root=$1 _gppw_type=$2 _gppw_mode=$3
+    _gppw_base=$(CDPATH='' cd -- "$_gppw_root" 2>/dev/null && pwd -P) || return 1
+    find "$_gppw_root" -type "$_gppw_type" -exec sh -c '
+        b=$1
+        m=$2
+        shift 2
+        _rc=0
+        for d do
+            case $(readlink -f -- "$d") in
+                "$b" | "$b"/*) ;;
+                *) continue ;;
+            esac
+            chmod "$m" -- "$d" 2>/dev/null || _rc=1
+        done
+        exit $_rc
+    ' _gp_perm_walk "$_gppw_base" "$_gppw_mode" {} + 2>/dev/null
+}
+
 # _gp_heal_gitdir <gitdir>: the relocated #651 heal + the Phase A
 # ownership contract (see header). chmod walks BEFORE the chown walk
 # (L5: the walk order decides who can plant what — after the chmod
@@ -657,9 +696,9 @@ for path in paths:
 # recoverable, an un-owned or un-sticky gitdir is not).
 _gp_heal_gitdir() {
     _gph_gd=$1
-    find "$_gph_gd" -type d -exec chmod g+rwxs {} + 2>/dev/null ||
+    _gp_perm_walk "$_gph_gd" d g+rwxs ||
         ui_warn "perm walk incomplete on $_gph_gd (chmod)"
-    find "$_gph_gd" -type f -exec chmod g+rw {} + 2>/dev/null ||
+    _gp_perm_walk "$_gph_gd" f g+rw ||
         ui_warn "perm walk incomplete on $_gph_gd (file chmod)"
     # Birth-net walk (#840): arm the default-ACL template on every
     # dir — the full shape fs-baseline materializes (setfacl -d -m
@@ -943,8 +982,8 @@ _gp_rollback() {
     # for manual recovery, said above).
     _gp_submodules "$_gpb_p" "$_gpb_gd" "$_gpb_p/.git" ||
         ui_warn "module pointers may still name the external gitdir for $_gpb_p — check manually"
-    find "$_gpb_p/.git" -type d -exec chmod g+rwxs {} + 2>/dev/null
-    find "$_gpb_p/.git" -type f -exec chmod g+rw {} + 2>/dev/null
+    _gp_perm_walk "$_gpb_p/.git" d g+rwxs
+    _gp_perm_walk "$_gpb_p/.git" f g+rw
     return 0
 }
 
@@ -1370,8 +1409,8 @@ _gp_migrate_one() {
         done <<GPM_WTS
 $_gpm_wts
 GPM_WTS
-        find "$_gpm_tgt/worktrees" -type d -exec chmod g+rwxs {} + 2>/dev/null
-        find "$_gpm_tgt/worktrees" -type f -exec chmod g+rw {} + 2>/dev/null
+        _gp_perm_walk "$_gpm_tgt/worktrees" d g+rwxs
+        _gp_perm_walk "$_gpm_tgt/worktrees" f g+rw
     fi
 
     # .git/modules pointers (#853): submodule gitfiles dangle after
@@ -1646,8 +1685,8 @@ _gp_revert_one() {
         ui_error "a planted directory may hold it one level deep (inspect: $_gpr_p/.git)"
         return 1
     fi
-    find "$_gpr_p/.git" -type d -exec chmod g+rwxs {} + 2>/dev/null
-    find "$_gpr_p/.git" -type f -exec chmod g+rw {} + 2>/dev/null
+    _gp_perm_walk "$_gpr_p/.git" d g+rwxs
+    _gp_perm_walk "$_gpr_p/.git" f g+rw
     # worktree pointers still point into the (now moved-away) storage
     # (dev-dropped git per #754 a A2). Line-fed per #820 G7 — see the
     # migrate twin for the word-split mechanism.
