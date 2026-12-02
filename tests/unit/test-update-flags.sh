@@ -1166,13 +1166,21 @@ if [ -n "$_hk_block" ]; then
     # would otherwise reinstall the broken wrapper on every run, undoing
     # the install-side gate.
     mkdir -p "$WORK/hku-custom"
-    printf '# plain rc\n[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)\n' >"$WORK/hku-custom/.bashrc"
+    # Plant BOTH spellings (R-a4): the current line and the pre-0.0.29
+    # legacy one — the retired top-level file may still exist on that
+    # lineage (lib_deploy never prunes), so the removal must sweep both.
+    printf '# plain rc\n' >"$WORK/hku-custom/.bashrc"
+    printf "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . \
+/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)\n" >>"$WORK/hku-custom/.bashrc"
+    printf "[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh ] && . \
+/usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # opencode permissions kit (ddev always runs as opencode)\n" >>"$WORK/hku-custom/.bashrc"
     _rc=0
     _out=$(_hk_run hku-dev 1000 "$WORK/hku-custom" customagent) || _rc=$?
     if [ "$_rc" -eq 0 ] &&
         ! grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$WORK/hku-custom/.bashrc" &&
+        ! grep -q 'opencode-permissions-kit/ddev-as-opencode.sh' "$WORK/hku-custom/.bashrc" &&
         printf '%s' "$_out" | grep -qF 'stale ddev-terminal hook removed from'; then
-        pass "custom OPENCODE_USER: no hook install, stale line removed (#824 D7)"
+        pass "custom OPENCODE_USER: no hook install, stale lines (both spellings) removed (#824 D7)"
     else
         fail "custom OPENCODE_USER: gate refused or stale removal silent (#824 D7, rc=$_rc rcfile=$(cat "$WORK/hku-custom/.bashrc" 2>/dev/null))"
     fi

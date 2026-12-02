@@ -1297,9 +1297,15 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
                         # (#824 D5, the #642 a S1 class): the export name gate
                         # refuses only slash/dash shapes, escape bytes pass —
                         # scrub like the export summary's outside-warning list
-                        # in ddev-migrate.sh (the same two sed expressions as
-                        # _ddev_migrate_show, run-collapsing #642 b S2; the
-                        # multi-line list form of that helper's idiom).
+                        # (ddev-migrate.sh, the #642 b S2 run-collapsing
+                        # idiom). This is the FIRST expression of
+                        # _ddev_migrate_show only (R-a8): the helper's
+                        # backslash-collapse leg exists for echo-rendered rows
+                        # re-interpreting `\033` sequences — this pipeline
+                        # renders through sed, which emits the bytes verbatim,
+                        # so there is nothing for an echo variant to
+                        # re-materialize. The multi-line list form of the
+                        # helper's idiom.
                         printf '%s\n' "${DD_MIG_FAILLIST:-}" |
                             LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e '/^$/d' -e 's/^/     /'
                         ui_detail "once the install continues, their databases are only reachable via"
@@ -1810,6 +1816,11 @@ do_deploy_phase() {
             # matches; a stale line from an earlier canonical install is
             # removed (the stale-PATH-export cleanup pattern above) — leaving
             # it would keep the broken wrapper alive past the gate.
+            # Reachability (R-a9): install.sh pins the canonical default at
+            # :710 and never sources install.conf, so the refusal arm below
+            # is DEFENSE-IN-DEPTH here — the live path for hand-edited confs
+            # is the update heal (update.sh sources install.conf), which
+            # carries the identical gate.
             if [ "$OPENCODE_USER" = "opencode" ]; then
                 if ! sudo grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$cf" 2>/dev/null; then
                     echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
@@ -1817,10 +1828,17 @@ do_deploy_phase() {
  (ddev always runs as opencode)" | sudo tee -a "$cf" >/dev/null
                 fi
             elif sudo grep -q \
-                '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]' \
                 "$cf" 2>/dev/null; then
+                # The alternation covers the pre-0.0.29 legacy spelling
+                # (R-a4): old deploys placed the top-level
+                # ddev-as-opencode.sh, lib_deploy never prunes, so on that
+                # lineage the legacy [ -f ] guard is TRUE and the line is
+                # NOT inert — the opencode-hardcoded hook would load.
                 if sudo sed -i \
-                    '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
+                    -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
+                    -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
                     "$cf" 2>/dev/null; then
                     log "stale ddev-terminal hook removed from $cf (OPENCODE_USER is not opencode)"
                 else

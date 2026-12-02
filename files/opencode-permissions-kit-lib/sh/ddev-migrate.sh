@@ -443,6 +443,23 @@ ddev_migrate_export() {
     # The dev user's ddev home (DDEV_MIG_DEV_HOME override keeps the
     # unit tests hermetic — never read a real user's registry there).
     dm_home=$(ddev_migrate_home "$dm_dev")
+    # Same silently-shrinking-dump-set duty for registry entries whose
+    # approot dir is GONE (#824 D9; placement R-a1): the dir filter drops
+    # them without a dump and the outside warning does not cover them —
+    # name them like the outside leg. BEFORE the dm_list empty-check
+    # below: when every under-roots entry's dir is gone, dm_list is empty
+    # and the early return would say "no ddev projects" without naming
+    # the registry's entries — the warning must fire first.
+    dm_missing=$(ddev_migrate_missing "$dm_home/.ddev" "$@")
+    if [ -n "$dm_missing" ]; then
+        echo "  WARNING: $(printf '%s\n' "$dm_missing" | grep -c .) registered ddev project(s)""\
+ have a MISSING approot — NOT exported:"
+        # Registry-derived names and paths: scrubbed for display (#642 a S1),
+        # run-collapsing like the helper (#642 b S2); the first | renders
+        # as the name/path separator (further pipes stay literal data).
+        printf '%s\n' "$dm_missing" |
+            LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/|/ — /' -e 's/^/    /'
+    fi
     dm_list=$(ddev_migrate_projects "$dm_home/.ddev" "$@")
     [ -n "$dm_list" ] || {
         echo "  no ddev projects under the registered roots."
@@ -458,20 +475,6 @@ ddev_migrate_export() {
         # Names are registry-derived: scrubbed for display (#642 a S1),
         # run-collapsing like the helper (#642 b S2).
         printf '%s\n' "$dm_outside" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^/    /'
-    fi
-    # Same silently-shrinking-dump-set duty for registry entries whose
-    # approot dir is GONE (#824 D9): the dir filter drops them without a
-    # dump and the outside warning does not cover them — name them like
-    # the outside leg (the "say it loudly, with names" promise above).
-    dm_missing=$(ddev_migrate_missing "$dm_home/.ddev" "$@")
-    if [ -n "$dm_missing" ]; then
-        echo "  WARNING: $(printf '%s\n' "$dm_missing" | grep -c .) registered ddev project(s)""\
- have a MISSING approot — NOT exported:"
-        # Registry-derived names and paths: scrubbed for display (#642 a S1),
-        # run-collapsing like the helper (#642 b S2); the first | renders
-        # as the name/path separator.
-        printf '%s\n' "$dm_missing" |
-            LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/|/ — /' -e 's/^/    /'
     fi
 
     dm_stamp=$(date +%Y%m%d-%H%M%S)

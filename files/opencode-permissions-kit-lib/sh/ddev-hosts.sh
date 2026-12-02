@@ -150,37 +150,41 @@ ddev_hosts_missing() {
     # gate and reaches `ddev hostname` argv (quoted, 127.0.0.1-only —
     # hence LOW). With expansion off, the raw wildcard token reaches the
     # gate, which refuses it (* is outside the allowed charset) — the
-    # 0.0.39a S5 design assumption restored. The loop body only
-    # `continue`s and prints, so the glob state is always restored.
-    set -f
-    for dhmi_h in $dhmi_list; do
-        # Hostnames only ever contain letters, digits, dots and hyphens,
-        # and must START with a letter or digit — a leading hyphen would
-        # reach `ddev hostname` as an option-looking argv. Anything else
-        # (whitespace, quotes, metacharacters) is refused here instead of
-        # being trusted on the way into argv and printed hints
-        # (review 0.0.39a S5, fix-wave review).
-        case "$dhmi_h" in
-            [!A-Za-z0-9]* | *[!A-Za-z0-9.-]*) continue ;;
-        esac
-        case "$dhmi_h" in
-            *.ddev.site) continue ;;
-        esac
-        # Exact field comparison (0.0.38 C22): interpolating the hostname into a
-        # grep -E pattern mis-matches on regex metacharacters — a name
-        # with "[y]" never matched (re-added forever), "+" false-matched
-        # other names. Fields 2+ are the names; field 1 is the IP. CR is
-        # stripped first — a Windows-edited hosts file carries CRLF and
-        # "name\r" would never equal the checked name (issue #46).
-        if [ -f "$dhmi_hosts" ] && awk -v h="$dhmi_h" '
-            { gsub(/\r/, ""); for (i = 2; i <= NF; i++) if ($i == h) found = 1 }
-            END { exit !found }
-        ' "$dhmi_hosts" 2>/dev/null; then
-            continue
-        fi
-        printf '%s\n' "$dhmi_h"
-    done
-    set +f
+    # 0.0.39a S5 design assumption restored. The loop runs in a SUBSHELL
+    # (R-a5): an unconditional `set +f` would flip a `set -f` caller's
+    # state back on, and an errexit (printf-EPIPE) mid-loop would skip
+    # the restore entirely — the subshell confines the glob-off to this
+    # call in both directions; the caller's state is untouched.
+    (
+        set -f
+        for dhmi_h in $dhmi_list; do
+            # Hostnames only ever contain letters, digits, dots and hyphens,
+            # and must START with a letter or digit — a leading hyphen would
+            # reach `ddev hostname` as an option-looking argv. Anything else
+            # (whitespace, quotes, metacharacters) is refused here instead of
+            # being trusted on the way into argv and printed hints
+            # (review 0.0.39a S5, fix-wave review).
+            case "$dhmi_h" in
+                [!A-Za-z0-9]* | *[!A-Za-z0-9.-]*) continue ;;
+            esac
+            case "$dhmi_h" in
+                *.ddev.site) continue ;;
+            esac
+            # Exact field comparison (0.0.38 C22): interpolating the hostname into a
+            # grep -E pattern mis-matches on regex metacharacters — a name
+            # with "[y]" never matched (re-added forever), "+" false-matched
+            # other names. Fields 2+ are the names; field 1 is the IP. CR is
+            # stripped first — a Windows-edited hosts file carries CRLF and
+            # "name\r" would never equal the checked name (issue #46).
+            if [ -f "$dhmi_hosts" ] && awk -v h="$dhmi_h" '
+                { gsub(/\r/, ""); for (i = 2; i <= NF; i++) if ($i == h) found = 1 }
+                END { exit !found }
+            ' "$dhmi_hosts" 2>/dev/null; then
+                continue
+            fi
+            printf '%s\n' "$dhmi_h"
+        done
+    )
     return 0
 }
 

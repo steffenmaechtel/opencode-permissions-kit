@@ -165,11 +165,18 @@ assert_eq "missing: glob-matching plant does not resolve the wildcard token (#82
     "globproj.example.com" \
     "$(cd "$WORK/globcwd" && DDEV_WIN_HOSTS="$WORK/nonexistent" sh -c '. "$1" && ddev_hosts_missing "$2"' _ "$HOSTS" "$WORK/globproj")"
 if live_src "$HOSTS" | awk '/^ddev_hosts_missing\(\)/,/^}/' | grep -q 'set -f' &&
-    live_src "$HOSTS" | awk '/^ddev_hosts_missing\(\)/,/^}/' | grep -q 'set +f'; then
-    pass "missing loop runs with pathname expansion off (#824 D3)"
+    ! live_src "$HOSTS" | awk '/^ddev_hosts_missing\(\)/,/^}/' | grep -q 'set +f'; then
+    pass "missing loop runs glob-off inside a subshell (R-a5: no bare restore to skip)"
 else
-    fail "missing loop lost the set -f/set +f glob-off pair (#824 D3)"
+    fail "missing loop lost the subshell-confined set -f (R-a5)"
 fi
+# (R-a5) executed: a caller running set -f keeps its glob-off state after
+# the call — the unconditional set +f restore used to flip it back on;
+# the subshell confines the glob-off to the call in both directions. $-
+# carries `f` while globbing is OFF (noglob), so *f* = the caller's
+# glob-off survived.
+_d5_state="$(cd "$WORK/globcwd" && sh -c 'set -f; . "$1" && ddev_hosts_missing "$2" >/dev/null; case $- in *f*) echo GLOB-OFF ;; *) echo GLOB-ON ;; esac' _ "$HOSTS" "$WORK/globproj")"
+assert_eq "caller's set -f survives the missing loop (R-a5)" "GLOB-OFF" "$_d5_state"
 
 # Word-boundary safety: a longer hostname containing the checked one must
 # NOT count as present.

@@ -441,10 +441,17 @@ update_redeploy_shell_hooks() {
                         log "ddev-terminal hook appended: $cf"
                     fi
                 elif sudo grep -q \
-                    '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                    -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                    -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]' \
                     "$cf" 2>/dev/null; then
+                    # The alternation covers the pre-0.0.29 legacy spelling
+                    # (R-a4): the retired top-level ddev-as-opencode.sh was
+                    # deployed by old installs and lib_deploy never prunes —
+                    # where the file still exists the legacy [ -f ] guard is
+                    # TRUE and the opencode-hardcoded hook loads.
                     if sudo sed -i \
-                        '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
+                        -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
+                        -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
                         "$cf" 2>/dev/null; then
                         log "stale ddev-terminal hook removed from $cf (OPENCODE_USER is not opencode)"
                     else

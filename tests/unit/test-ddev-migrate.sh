@@ -141,8 +141,18 @@ YML
 RESULT=$(sh -c ". \"\$1\" && ddev_migrate_missing \"\$2\" \"\$3\"" _ "$MIG" "$WORK/gonehome/.ddev" "$WORK/gonearea") || true
 assert_eq "missing filter names the gone-dir entry with its approot (#824 D9)" \
     "gone|$WORK/gonearea/vanished" "$RESULT"
-RESULT=$(sh -c ". \"\$1\" && ddev_migrate_missing \"\$2\" \"\$3\"" _ "$MIG" "$WORK/gonehome/.ddev" "$WORK/nowhere") || true
-assert_eq "missing filter is empty when every under-root dir exists (#824 D9)" "" "$RESULT"
+# (R-a7) the "-d exists" negative leg, actually executed: a home whose
+# only under-roots entry EXISTS empties via the dir check — the former
+# pin drove a root with no registered entries at all, so the ROOT filter
+# emptied it and the named leg never ran.
+mkdir -p "$WORK/realhome/.ddev"
+cat >"$WORK/realhome/.ddev/global_config.yaml" <<YML
+project_info:
+  real:
+    approot: $WORK/gonearea/real
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_missing \"\$2\" \"\$3\"" _ "$MIG" "$WORK/realhome/.ddev" "$WORK/gonearea") || true
+assert_eq "missing filter empties via the dir-exists leg (R-a7)" "" "$RESULT"
 
 # --- 2b. ddev >= 1.23 registry: standalone project_list.yaml -----------------------
 # ddev >= 1.23.0 (commit 94d77509a) keeps the project list in its own
@@ -390,6 +400,33 @@ if printf '%s' "$OUT" | grep -q 'have a MISSING approot' &&
     pass "export names registry projects with a missing approot (#824 D9)"
 else
     fail "export must name registry projects with a missing approot (#824 D9, out=$(printf '%s' "$OUT" | grep -A1 'MISSING approot'))"
+fi
+
+# (R-a1) the placement leg, executed: a registry whose under-roots
+# entries are ALL gone empties dm_list, so the export takes the
+# "no ddev projects" early return — the missing-approot warning must
+# fire BEFORE it and name the entries (the round-a placement bug said
+# "no ddev projects" and never named them).
+mkdir -p "$WORK/allgone/.ddev"
+cat >"$WORK/allgone/.ddev/global_config.yaml" <<'YML'
+project_info:
+  vanished1:
+    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone1
+  vanished2:
+    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone2
+YML
+_agrc=0
+AG_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-ag" DDEV_LOG="$WORK/ag-ddev.log" \
+    DDEV_MIG_DEV_HOME="$WORK/allgone" \
+    PATH="$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _agrc=$?
+_ag_first=$(printf '%s' "$AG_OUT" | grep -n 'have a MISSING approot\|no ddev projects' | head -1)
+if printf '%s' "$AG_OUT" | grep -qF 'vanished1 — /var/tmp/opencode-ddev-mig-roots/vhosts/gone1' &&
+    printf '%s' "$AG_OUT" | grep -q 'no ddev projects under the registered roots' &&
+    case "$_ag_first" in *MISSING\ approot*) true ;; *) false ;; esac then
+    pass "export warns FIRST when every under-roots entry is gone (R-a1)"
+else
+    fail "export must name gone entries before the no-projects return (R-a1, rc=${_agrc:-0}, first=$_ag_first, out=$AG_OUT)"
 fi
 
 # Per project: start -> export-db -> stop (one at a time); ONE poweroff at
@@ -1034,35 +1071,44 @@ printf 'OK|projA|ar|a.sql.gz\n' >"$_w8/stage2/manifest.auth"
         '_dm_manifest_drop "evil$(printf '"'"'\033'"'"')[2Kcancel]"' \
         'printf "AUTH:%s\n" "$(cat "$DM_STAGE/manifest.auth")"'
 } >"$_w8/run.sh"
-_w8_out="$(sh "$_w8/run.sh" "$_w8/dumps" "$_w8/stage" 2>&1)" || true
-chmod 755 "$_w8/dumps"
-case "$_w8_out" in
-    *"$(printf '\033')"*)
-        fail "X8: export drop warn carries a raw escape byte (#824 D8)"
-        ;;
-    *) pass "X8: export drop warn output carries no raw escape byte (#824 D8)" ;;
-esac
-if printf '%s' "$_w8_out" | grep -qF 'could not republish the export manifest — the stage copy stays authoritative' &&
-    printf '%s' "$_w8_out" | grep -qF 'after dropping evil?[2Kcancel'; then
-    pass "X8: add + drop publish failures warn, drop name scrubbed (#824 D8)"
+# (R-a3) the executed legs ride the family uid gate (the _w5v2 twin
+# shape): a root suite user's CAP_DAC_OVERRIDE writes through the 555
+# phases, so the pins would red spuriously — the fixture bytes and the
+# static per-arm pins above stay unconditional, only the executed legs
+# skip, loudly.
+if [ "$(id -u)" != 0 ]; then
+    _w8_out="$(sh "$_w8/run.sh" "$_w8/dumps" "$_w8/stage" 2>&1)" || true
+    chmod 755 "$_w8/dumps"
+    case "$_w8_out" in
+        *"$(printf '\033')"*)
+            fail "X8: export drop warn carries a raw escape byte (#824 D8)"
+            ;;
+        *) pass "X8: export drop warn output carries no raw escape byte (#824 D8)" ;;
+    esac
+    if printf '%s' "$_w8_out" | grep -qF 'could not republish the export manifest — the stage copy stays authoritative' &&
+        printf '%s' "$_w8_out" | grep -qF 'after dropping evil?[2Kcancel'; then
+        pass "X8: add + drop publish failures warn, drop name scrubbed (#824 D8)"
+    else
+        fail "X8: export publish warn arms silent or unscrubbed (out=$_w8_out)"
+    fi
+    if printf '%s' "$_w8_out" | grep -qF 'AUTH:OK|projC|ar|c.sql.gz' &&
+        ! printf '%s' "$_w8_out" | grep -qF 'OK|projA'; then
+        pass "X8: the drop still landed in the authoritative stage copy (#824 D8)"
+    else
+        fail "X8: stage copy wrong after the failed publishes (out=$_w8_out)"
+    fi
+    chmod 755 "$_w8/dumps"
+    chmod 555 "$_w8/stage2"
+    _w8_out2="$(sh "$_w8/run.sh" "$_w8/dumps" "$_w8/stage2" 2>&1)" || true
+    chmod 755 "$_w8/stage2"
+    if printf '%s' "$_w8_out2" | grep -qF 'could not drop projA from the export manifest' &&
+        printf '%s' "$_w8_out2" | grep -qF 'AUTH:OK|projA|ar|a.sql.gz'; then
+        pass "X8: stage-auth rewrite failure warns and KEEPS the lines (#824 D8)"
+    else
+        fail "X8: auth-mv warn arm silent or the drop kept wrong (out=$_w8_out2)"
+    fi
 else
-    fail "X8: export publish warn arms silent or unscrubbed (out=$_w8_out)"
-fi
-if printf '%s' "$_w8_out" | grep -qF 'AUTH:OK|projC|ar|c.sql.gz' &&
-    ! printf '%s' "$_w8_out" | grep -qF 'OK|projA'; then
-    pass "X8: the drop still landed in the authoritative stage copy (#824 D8)"
-else
-    fail "X8: stage copy wrong after the failed publishes (out=$_w8_out)"
-fi
-chmod 755 "$_w8/dumps"
-chmod 555 "$_w8/stage2"
-_w8_out2="$(sh "$_w8/run.sh" "$_w8/dumps" "$_w8/stage2" 2>&1)" || true
-chmod 755 "$_w8/stage2"
-if printf '%s' "$_w8_out2" | grep -qF 'could not drop projA from the export manifest' &&
-    printf '%s' "$_w8_out2" | grep -qF 'AUTH:OK|projA|ar|a.sql.gz'; then
-    pass "X8: stage-auth rewrite failure warns and KEEPS the lines (#824 D8)"
-else
-    fail "X8: auth-mv warn arm silent or the drop kept wrong (out=$_w8_out2)"
+    echo "  SKIP  X8 executed warn-legs need a non-root suite user (555 phases vs CAP_DAC_OVERRIDE, R-a3)"
 fi
 check_live "D4: import hint is placeholder-shaped (0.0.39a S5 rule)" \
     "$MIG" -qF 'import manually: ddev start <project> && ddev import-db <project>'
@@ -1710,7 +1756,13 @@ printf '#!/bin/sh\n' >"$WORK/spaced/ddev"
 # non-executable `ddev` on PATH: command -v must not find it
 cat >"$WORK/getent" <<EOF
 #!/bin/sh
-[ "\$1" = passwd ] && { printf '%s\n' "spaced:x:\$(id -u):\$(id -g)::$WORK/spaced home:/bin/sh"; exit 0; }
+[ "\$1" = passwd ] && [ "\$2" = spaced ] && {
+    # OPK_GETENT_MODE=empty (R-a2): answers with NO passwd line, so the
+    # runner's home resolution is empty — the fail-closed leg's driver.
+    [ "\$OPK_GETENT_MODE" = empty ] && exit 0
+    printf '%s\n' "spaced:x:\$(id -u):\$(id -g)::$WORK/spaced home:/bin/sh"
+    exit 0
+}
 exec $(command -v getent) "\$@"
 EOF
 chmod +x "$WORK/getent"
@@ -1775,6 +1827,18 @@ if [ -d "/run/user/$(id -u)" ]; then
         sh -c "printf '%s\n' \"\$1\" | grep -qxF \"XDG_RUNTIME_DIR=/run/user/\$(id -u)\"" _ "$_guard_xdg"
 else
     echo "  SKIP  guard positive leg needs /run/user/<uid> (no lingering session here)"
+fi
+# (R-a2) the fail-closed leg, executed: a getent-empty home (no passwd
+# line for the user) makes the runner return 1 — the import hops count
+# the project FAILED instead of guessing /home/<user> (the inline-prefix
+# fallback the D6 routing deliberately dropped; pinning the wave's own
+# delta per the round-a disposition).
+_ercrem=0
+_empty_out="$(OPK_GETENT_MODE=empty OPK_FAKE_UID=42424242 PATH="$WORK:$PATH" sh "$WORK/runas.sh" "$MIG" 2>/dev/null)" || _ercrem=$?
+if [ "${_ercrem:-0}" -eq 1 ] && [ -z "$_empty_out" ]; then
+    pass "runner fails closed on a getent-empty home (R-a2)"
+else
+    fail "runner must return 1 (not guess /home/<user>) on an empty getent home (rc=${_ercrem:-0}, out=$_empty_out)"
 fi
 
 # --- 0.0.45d W5: import's failure paths report their real cause --------------------
