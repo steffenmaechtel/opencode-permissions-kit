@@ -35,7 +35,8 @@ Two different origins (`git log -S` and `git grep <sha>`, measured
   `#243 e X1`, `#670 a M2`, `#835 W3`, the `#842` class) — that is what
   makes the key look configurable.
 
-## State (measured 2026-12-02 at 7acc0da5)
+## State (measured 2026-12-02: raw counts at 7acc0da5, per-reader
+classification at HEAD)
 
 Enumerated by class; the raw sweep finds candidates, reading
 classifies them:
@@ -44,18 +45,20 @@ classifies them:
   The sweep (`git grep -l OPENCODE_USER -- files/` at HEAD) lands 22
   files; every resolution site was read and classified (PR #887 fix
   wave b, 2026-12-02). Resolution runs in five measured classes —
-  three clean shapes and two hybrids; the raw reference count (296 in
-  22 at 7acc0da5; `OPENCODE_GROUP`: 82 in 12) is an upper bound that
-  counts uses beside resolutions:
+  three clean shapes and two hybrids; the comment-dropped reference
+  count (296 of 320 raw in 22 at 7acc0da5; `OPENCODE_GROUP`: 82 of
+  98 raw in 12) counts uses beside resolutions — an upper bound on
+  true resolutions, a floor of the raw grep:
   - **Gate + canonical fallback on an EMPTY or shape-invalid value**
-    (8): `management/update.sh`, `management/config.sh` (the shared
-    lib — update, uninstall, opk, doctor, ddev-as-opencode,
-    wsl-browser-bridge, deploy-lib and fs-baseline inherit its gate
-    through sourcing), `management/status.sh`, `sh/uninstall-core.sh`
+    (8): `management/update.sh`, `management/config.sh`,
+    `management/status.sh`, `sh/uninstall-core.sh`
     (`un_opencode_user_gate`), `bin/opk` (ensure-shared),
     `bin/ddev-as-opencode`, `bin/ddev-migrate`, `sh/ddev-migrate.sh`
-    (export arm) — the last three split the empty fallback from the
-    gate, same observable contract.
+    (export arm) — each resolves at its own site; nothing sources
+    `management/config.sh` (`opk config` execs it as a subprocess),
+    so there is no inherited-gate shortcut: every member owns its
+    gate. The last three split the empty fallback from the gate,
+    same observable contract.
   - **Ungated read + canonical fallback on an EMPTY value only; a
     shape-invalid value is USED verbatim where the reader reads the
     conf itself** (6): `sh/git-protection-core.sh` (`_gp_agentuser`),
