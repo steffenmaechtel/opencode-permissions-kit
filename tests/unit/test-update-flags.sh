@@ -1150,14 +1150,16 @@ if [ -n "$_hk_block" ]; then
     # current and the legacy line existed (reachable via the install side's
     # pre-WO-1 re-install shape), the legacy->current rewrite yielded TWO
     # identical current lines and nothing deduped. Exactly one current hook
-    # line and zero legacy lines must survive.
+    # line and zero legacy lines must survive. Production order is
+    # legacy-first (the fresh line is appended after the surviving legacy
+    # line) — the fixture mirrors it (pr-891 a F9).
     mkdir -p "$WORK/hku-both"
     {
         printf '# plain rc\n'
-        printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)'
         printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh ] && . /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # opencode permissions kit (ddev always runs as opencode)'
-        printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # opencode permissions kit (wrapper bypass warning)'
+        printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)'
         printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # opencode permissions kit (wrapper bypass warning)'
+        printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # opencode permissions kit (wrapper bypass warning)'
     } >"$WORK/hku-both/.bashrc"
     _rc=0
     _out=$(_hk_run hku-dev 1000 "$WORK/hku-both") || _rc=$?

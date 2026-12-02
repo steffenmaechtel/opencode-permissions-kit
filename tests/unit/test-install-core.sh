@@ -1365,6 +1365,46 @@ else
     fail "old-layout prune drive (out=$_w1p_out) (#881 WO-1)"
 fi
 
+# Prune failure + dangling-symlink arms (pr-891 a F1, executed): an rm that
+# FAILS must warn and leave the path (no silent survival), and a DANGLING
+# symlink at a retired path ([ -e ] is false — it follows links) must still
+# be removed and announced. The sudo stub fails exactly one rm (the
+# ddev-as-opencode operand); every other rm runs real.
+mkdir -p "$_F44W/ldir5" "$_F44W/backups5/install"
+printf 'stub\n' >"$_F44W/ldir5/ddev-as-opencode.sh"
+ln -s "$_F44W/ldir5/nonexistent-target" "$_F44W/ldir5/ddev-handover.sh"
+_w1f_out=$(
+    sh -c '
+        SCRIPT_DIR="$1/froot"
+        LIBDIR="$1/ldir5"
+        BACKUP_DIR="$1/backups5/install"
+        log() { echo "log: $*"; }
+        ui_section() { :; }
+        ui_success() { :; }
+        ui_detail() { echo "detail: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_error() { :; }
+        lib_deploy() { return 0; }
+        sudo() {
+            if [ "$1" = rm ] && printf "%s" "$*" | grep -q ddev-as-opencode; then
+                return 1
+            fi
+            "$@"
+        }
+        . "$2"
+        install_deploy_library
+    ' _ "$_F44W" "$LIB" 2>&1
+) || true
+if printf '%s\n' "$_w1f_out" | grep -qF "warn: could not remove old file: $_F44W/ldir5/ddev-as-opencode.sh" &&
+    printf '%s\n' "$_w1f_out" | grep -qF "log: old-layout prune FAILED for $_F44W/ldir5/ddev-as-opencode.sh" &&
+    [ -f "$_F44W/ldir5/ddev-as-opencode.sh" ] &&
+    [ ! -L "$_F44W/ldir5/ddev-handover.sh" ] &&
+    printf '%s\n' "$_w1f_out" | grep -qF "detail: removed old file: $_F44W/ldir5/ddev-handover.sh"; then
+    pass "prune failure arms: rm failure warns + path survives, dangling symlink removed (pr-891 a F1)"
+else
+    fail "prune failure arms drive (out=$_w1f_out) (pr-891 a F1)"
+fi
+
 # --- #881 WO-1: the canonical-user arm removes a legacy hook line ----------------
 # The append probe matches only the current spelling, so a re-install over a
 # pre-0.0.29 lineage appended the fresh line while the legacy
@@ -1451,22 +1491,33 @@ fi
 # /run/user/<uid> exists; this non-migrate restart block used to set it
 # unconditionally (pointing at a nonexistent dir on hosts without a
 # lingering session). Extract the port-start block (test-status.sh's anchor
-# shape for the status twin) and pin gate -> assignment order plus both
-# attempt spellings and both hint spellings.
+# shape for the status twin) and pin the order wiring, the single-capture
+# property (ONE probe decides attempt AND hint — the re-probe race,
+# pr-891 a F8) and all four command/hint spellings.
 _w3_block="$(sed -n '/^    port_start=\$(cat \/proc\/sys\/net\/ipv4\/ip_unprivileged_port_start/,/^    fi$/p' "$LIB")"
 if [ -n "$_w3_block" ]; then
     _w3_gate_ln="$(printf '%s\n' "$_w3_block" | grep -nF '[ -d "/run/user/$oc_uid" ]' | head -1 | cut -d: -f1)"
-    _w3_env_ln="$(printf '%s\n' "$_w3_block" | grep -nF 'XDG_RUNTIME_DIR="/run/user/$oc_uid" \' | head -1 | cut -d: -f1)"
-    if [ -n "$_w3_gate_ln" ] && [ -n "$_w3_env_ln" ] && [ "$_w3_gate_ln" -lt "$_w3_env_ln" ]; then
-        pass "daemon restart: XDG_RUNTIME_DIR assignment sits inside the runtime-dir gate (#881 WO-3)"
+    _w3_cap_ln="$(printf '%s\n' "$_w3_block" | grep -nF '_ocd_gate=yes' | head -1 | cut -d: -f1)"
+    _w3_gate_n="$(printf '%s\n' "$_w3_block" | grep -cF '[ -d "/run/user/$oc_uid" ]' || true)"
+    if [ -n "$_w3_gate_ln" ] && [ -n "$_w3_cap_ln" ] && [ "$_w3_gate_ln" -lt "$_w3_cap_ln" ] &&
+        [ "$_w3_gate_n" = 1 ] &&
+        printf '%s\n' "$_w3_block" | grep -qF '_ocd_gate=no'; then
+        pass "daemon restart: one runtime-dir probe captures the gate verdict, before its use (pr-891 a F8)"
     else
-        fail "daemon restart gate wiring: gate line must precede the assignment (gate=$_w3_gate_ln env=$_w3_env_ln) (#881 WO-3)"
+        fail "daemon restart gate wiring: single capture must follow the probe (gate=$_w3_gate_ln cap=$_w3_cap_ln count=$_w3_gate_n) (#881 WO-3, pr-891 a F8)"
     fi
-    if printf '%s\n' "$_w3_block" | grep -qF 'systemctl --user restart docker.service 2>/dev/null || _ocd_rc=$?' &&
-        printf '%s\n' "$_w3_block" | grep -qF 'echo "  sudo -u $OPENCODE_USER systemctl --user restart docker.service"'; then
-        pass "daemon restart: ungated attempt + hint carry no env assignment (#881 WO-3)"
+    if printf '%s\n' "$_w3_block" | grep -qF 'sudo -u "$OPENCODE_USER" XDG_RUNTIME_DIR="/run/user/$oc_uid" \' &&
+        printf '%s\n' "$_w3_block" | grep -qF 'sudo -u "$OPENCODE_USER" \' &&
+        printf '%s\n' "$_w3_block" | grep -qF 'systemctl --user restart docker.service 2>/dev/null || _ocd_rc=$?'; then
+        pass "daemon restart: both attempt arms pinned (XDG + bare) (#881 WO-3)"
     else
-        fail "daemon restart: the no-runtime-dir arm (attempt or hint) lost its bare spelling (#881 WO-3)"
+        fail "daemon restart: attempt arm spellings incomplete (#881 WO-3)"
+    fi
+    if printf '%s\n' "$_w3_block" | grep -qF 'echo "  sudo -u $OPENCODE_USER XDG_RUNTIME_DIR=/run/user/$oc_uid""' &&
+        printf '%s\n' "$_w3_block" | grep -qF 'echo "  sudo -u $OPENCODE_USER systemctl --user restart docker.service"'; then
+        pass "daemon restart: both hint spellings pinned (XDG + bare) (#881 WO-3)"
+    else
+        fail "daemon restart: hint spellings incomplete (#881 WO-3)"
     fi
 else
     fail "port-start block extractable (WO-3 restart pins; empty extraction)"

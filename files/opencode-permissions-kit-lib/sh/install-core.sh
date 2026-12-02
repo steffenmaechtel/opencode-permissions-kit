@@ -1022,10 +1022,19 @@ do_ddev_phase() {
                         # set XDG_RUNTIME_DIR only when /run/user/<uid>
                         # exists — on a host without a lingering session the
                         # unconditional assignment pointed systemctl at a
-                        # nonexistent directory. The manual hint mirrors the
-                        # shape that was attempted.
-                        _ocd_rc=0
+                        # nonexistent directory. One probe decides BOTH the
+                        # attempt and the manual hint: re-probing after the
+                        # sudo+systemctl round-trip could disagree in a
+                        # logind race (session end / linger) and the hint
+                        # would then mirror the current dir state instead
+                        # of the attempted shape (pr-891 a F8).
                         if [ -d "/run/user/$oc_uid" ]; then
+                            _ocd_gate=yes
+                        else
+                            _ocd_gate=no
+                        fi
+                        _ocd_rc=0
+                        if [ "$_ocd_gate" = yes ]; then
                             sudo -u "$OPENCODE_USER" XDG_RUNTIME_DIR="/run/user/$oc_uid" \
                                 systemctl --user restart docker.service 2>/dev/null || _ocd_rc=$?
                         else
@@ -1037,7 +1046,7 @@ do_ddev_phase() {
                             log "rootless docker daemon restarted for port-start 80"
                         else
                             ui_warn "could not restart the rootless daemon — run it manually:"
-                            if [ -d "/run/user/$oc_uid" ]; then
+                            if [ "$_ocd_gate" = yes ]; then
                                 echo "  sudo -u $OPENCODE_USER XDG_RUNTIME_DIR=/run/user/$oc_uid""\
  systemctl --user restart docker.service"
                             else
@@ -1449,7 +1458,17 @@ install_deploy_library() {
         "$LIBDIR/config.sh" "$LIBDIR/update.sh" "$LIBDIR/status.sh" "$LIBDIR/uninstall.sh" \
         "$LIBDIR/sudoers.template" "$LIBDIR/opencode.jsonc" "$LIBDIR/opencode-deny-all.jsonc" \
         "$LIBDIR/migrate-denies.sh"; do
-        [ -e "$_opk_old" ] && sudo rm -f "$_opk_old" && ui_detail "removed old file: $_opk_old"
+        # A dangling symlink fails [ -e ] (follows links) and a failed rm
+        # must not pass silently — a retired path that survives is exactly
+        # the state this prune exists to eliminate (pr-891 a F1).
+        if [ -e "$_opk_old" ] || [ -L "$_opk_old" ]; then
+            if sudo rm -f "$_opk_old" 2>/dev/null; then
+                ui_detail "removed old file: $_opk_old"
+            else
+                ui_warn "could not remove old file: $_opk_old — remove it yourself"
+                log "old-layout prune FAILED for $_opk_old"
+            fi
+        fi
     done
     # The loop's last body can short-circuit rc 1 (an absent list entry) —
     # a successful deploy is rc 0, never the loop's status.
@@ -1911,9 +1930,12 @@ do_deploy_phase() {
                 "$cf" 2>/dev/null; then
                 # The alternation covers the pre-0.0.29 legacy spelling
                 # (R-a4): old deploys placed the top-level
-                # ddev-as-opencode.sh, lib_deploy never prunes, so on that
-                # lineage the legacy [ -f ] guard is TRUE and the line is
-                # NOT inert — the opencode-hardcoded hook would load.
+                # ddev-as-opencode.sh. install_deploy_library prunes the
+                # retired file later in the same deploy phase, so past a
+                # completed install the legacy [ -f ] guard is FALSE and
+                # the line is inert — the removal below is text hygiene
+                # plus belt for the mid-run window (the file still exists
+                # until the prune runs).
                 if sudo sed -i \
                     -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
                     -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
