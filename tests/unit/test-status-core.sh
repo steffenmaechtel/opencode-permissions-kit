@@ -2162,4 +2162,21 @@ else
     fail "ddev hint rows lost the sudo spelling (issue #810)"
 fi
 
+# Review a A2 (#875): the status renderer's two blocking pointer reads
+# (the registration gitdir head, the worktree pointer sed — the
+# doctor twins) carry regular-file re-checks — race-window gates are
+# unreachable behaviorally without racing the pass, so the pins are
+# counted presence pins over live source. The bref literal counts the
+# elif + the re-check = 2.
+if [ "$(live_src "$LIB" | grep -cF '[ ! -f "$_st_gh_bg" ]')" -ne 1 ]; then
+    fail "#875 a A2: the status renderer re-checks the registration gitdir before the blocking head"
+else
+    pass "#875 a A2: the status renderer re-checks the registration gitdir before the blocking head"
+fi
+if [ "$(live_src "$LIB" | grep -cF '[ ! -f "$_st_gh_bref" ]')" -ne 2 ]; then
+    fail "#875 a A2: the status renderer re-checks the worktree pointer before the blocking sed (elif + re-check)"
+else
+    pass "#875 a A2: the status renderer re-checks the worktree pointer before the blocking sed"
+fi
+
 suite_done "status core tests"

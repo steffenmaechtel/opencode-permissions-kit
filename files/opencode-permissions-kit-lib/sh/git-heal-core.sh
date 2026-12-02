@@ -438,6 +438,11 @@ _ghc_root_ok() {
 _ghc_pt_target() {
     _ghc_pt_file=$1
     [ -f "$_ghc_pt_file" ] || return 1
+    # Review a A1 (L5 re-check, #875): the gate above is stale at open
+    # time — a pointer name swapped to a FIFO in the window would hang
+    # the blocking sed below (no writer); the regular-file re-check
+    # fails the nomination instead.
+    [ -f "$_ghc_pt_file" ] || return 1
     _ghc_pt_t=$(sed -n 's/^gitdir: //p' "$_ghc_pt_file" 2>/dev/null | head -n 1)
     case "$_ghc_pt_t" in
         '')

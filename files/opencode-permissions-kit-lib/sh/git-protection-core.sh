@@ -1414,6 +1414,17 @@ GPM_WTS
 # (#754 a A5).
 _gp_nail_one() {
     _gpn_p=$1 _gpn_gd=$2
+    # Review b B1 (L5 name gate, #875): the chattr leg below acts on
+    # the NAME — a symlink-shaped pointer name is never ours (the
+    # revert twin refuses it at its -L gate), and sealing would land
+    # on the link's target while _gp_has_i reports the pointer nailed.
+    # This is the SHARED leg gate: it covers all three call sites
+    # (the migrate nail leg, `nail <path>`, the sweep) — the A3 gate
+    # in _gp_nail_path covered one leg only.
+    [ -L "$_gpn_p/.git" ] && {
+        ui_warn "not nailing: .git is a symlink (not ours): $_gpn_p"
+        return 1
+    }
     _gpn_stor_rc=0
     _gpn_stor=$(_gp_storage) || _gpn_stor_rc=$?
     [ "$_gpn_stor_rc" -eq 0 ] || return 1
@@ -1503,6 +1514,14 @@ _gp_revert_one() {
     }
     [ -L "$_gpr_p/.git" ] && {
         ui_detail "skip: .git is a symlink (not ours): $_gpr_p"
+        return 0
+    }
+    # S3 sweep (L5 re-check, #856): the gates above are stale at open
+    # time — a pointer name swapped to a FIFO in the window would hang
+    # the blocking sed below (no writer) and with it the whole root
+    # pass; the regular-file re-check skips the raced project instead.
+    [ -f "$_gpr_p/.git" ] || {
+        ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $_gpr_p"
         return 0
     }
     _gpr_tgt=$(sed -n 's/^gitdir: //p' "$_gpr_p/.git" 2>/dev/null | head -n 1)
@@ -1674,6 +1693,10 @@ GPR_WTS
 #                    classification) a pointer FILE targeting
 #                    <something>.git/worktrees/<id>; never actionable
 #                    (the main project owns repair and nail decisions)
+#                    (and, since the #856 re-checks, a pointer name
+#                    swapped mid-enumeration — review a A5: the raced
+#                    row is never actionable either and re-classifies
+#                    on the next pass)
 #   submodule-reg    a checked-out submodule's worktree side (#853):
 #                    a pointer FILE targeting
 #                    <something>.git/modules/<name>; never actionable
@@ -1794,6 +1817,21 @@ for path in paths:
     while IFS= read -r _gpp_g; do
         _gpp_proj=$(dirname "$_gpp_g")
         if [ -f "$_gpp_g" ]; then
+            # S3 sweep (L5 re-check, #856): the -type f gate above is
+            # stale at open time — a pointer name swapped to a FIFO in
+            # the window would hang the blocking sed below (no writer)
+            # and with it the whole enumeration; the raced name
+            # re-classifies as worktree-reg, exactly what the chain
+            # below prints for a non-file, non-classic .git.
+            # Review a A6 honesty note: the raced row also skips the
+            # _gpp_ref recording leg — the orphan pass can render its
+            # storage child unreferenced until the next clean pass
+            # (display-only; the pre-fix delete-swap shape skipped
+            # recording identically).
+            if [ ! -f "$_gpp_g" ]; then
+                printf 'worktree-reg %s\n' "$_gpp_proj"
+                continue
+            fi
             _gpp_t=$(sed -n 's/^gitdir: //p' "$_gpp_g" 2>/dev/null | head -n 1)
             # referenced storage child, for the orphan pass (#764
             # topic 4) — recorded before any classification branches.
@@ -2269,6 +2307,22 @@ _gp_nail_path() {
         ui_detail "skip: no pointer file: $_gpnp_p"
         return 0
     }
+    # Review a A3: a symlink-shaped pointer is never ours (the revert
+    # twin refuses it at its -L gate) — sealing would run chattr on the
+    # NAME while the string gates validated only the content-spelled
+    # target; skip so nothing is sealed through a link.
+    [ -L "$_gpnp_p/.git" ] && {
+        ui_detail "skip: .git is a symlink (not ours): $_gpnp_p"
+        return 0
+    }
+    # S3 sweep (L5 re-check, #856): the gate above is stale at open
+    # time — a pointer name swapped to a FIFO in the window would hang
+    # the blocking sed below (no writer); the regular-file re-check
+    # skips the raced project instead.
+    [ -f "$_gpnp_p/.git" ] || {
+        ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $_gpnp_p"
+        return 0
+    }
     _gpnp_t=$(sed -n 's/^gitdir: //p' "$_gpnp_p/.git" 2>/dev/null | head -n 1)
     if _gp_nail_one "$_gpnp_p" "$_gpnp_t"; then
         ui_detail "nailed: $_gpnp_p"
@@ -2310,6 +2364,15 @@ _git_protection_nail() {
     fi
     while IFS=' ' read -r _gpnl_state _gpnl_proj; do
         [ "$_gpnl_state" = unnailed ] || continue
+        # S3 sweep (L5 re-check, #856): the enumeration's gate is stale
+        # by the time this loop reads — the widest gate-to-open window
+        # in this file (the whole walk runs in between); a pointer name
+        # swapped to a FIFO there would hang the blocking sed below (no
+        # writer). The re-check leaves the raced project unnailed.
+        [ -f "$_gpnl_proj/.git" ] || {
+            ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $(_gp_rowkey "$_gpnl_proj")"
+            continue
+        }
         _gpnl_t=$(sed -n 's/^gitdir: //p' "$_gpnl_proj/.git" 2>/dev/null | head -n 1)
         if _gp_nail_one "$_gpnl_proj" "$_gpnl_t"; then
             ui_detail "nailed: $(_gp_rowkey "$_gpnl_proj")"
@@ -2326,7 +2389,8 @@ _git_protection_nail() {
 # the `off` honesty gate (#754 a B2): _gpra_n reverted, _gpra_skip
 # skipped-as-not-ours — since the #754 b classification, worktree
 # registrations never reach this filter; a skip means a non-dev-owned
-# or otherwise ungated target inside the storage (the A6 plant shape).
+# or otherwise ungated target inside the storage (the A6 plant shape);
+# a pointer raced away mid-pass skips the same way (review a A9).
 _gp_revert_all() {
     _gpra_list=$(mktemp) || {
         ui_error "mktemp failed — cannot enumerate revert targets"
@@ -2413,6 +2477,12 @@ _git_protection_off() {
     fi
     # #853: submodule registrations count as pointer projects — a
     # dropped config orphans their storage targets just the same.
+    # Race residual (review a A4): a pointer swapped away before or
+    # during the enumeration classifies worktree-reg — outside this
+    # count — so the refusal below does not fire for it. The
+    # drop-over-live-pointer outcome is reachable pre- and post-wave
+    # (this arm only moves the window); the storage dir survives and
+    # on/adopt re-adopts.
     _gpof_ptr=$(grep -cE '^(nailed|unnailed|foreign-pointer|submodule-reg) ' "$_gpof_list" || true)
     if [ "$_gpof_stor_rc" -ne 0 ] && [ "${_gpof_ptr:-0}" -gt 0 ]; then
         ui_error "pointer projects exist ($_gpof_ptr) but the storage is not resolvable —"

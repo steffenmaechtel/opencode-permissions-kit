@@ -1022,8 +1022,17 @@ status_section_git_heal() {
                 # closed).
                 _st_gh_bg="$_st_gh_w/gitdir"
                 if [ -f "$_st_gh_bg" ] && [ ! -L "$_st_gh_bg" ]; then
-                    _st_gh_bref=$(head -n 1 "$_st_gh_bg" 2>/dev/null)
-                    _st_gh_bbad=0
+                    # Review a A2 (L5 re-check, #875): the gate above
+                    # is stale at open time — a gitdir name swapped to
+                    # a FIFO in the window would hang the blocking head
+                    # below (no writer); the re-check renders the raced
+                    # name as a malformed back-reference.
+                    if [ ! -f "$_st_gh_bg" ]; then
+                        _st_gh_bref="" _st_gh_bbad=1
+                    else
+                        _st_gh_bref=$(head -n 1 "$_st_gh_bg" 2>/dev/null)
+                        _st_gh_bbad=0
+                    fi
                     case "$_st_gh_bref" in
                         '' | *[[:cntrl:]]*)
                             _st_gh_bbad=1
@@ -1066,7 +1075,17 @@ status_section_git_heal() {
                             ui_kv "worktree" "$_st_gh_wkey names a gone worktree (prunable —"
                             ui_detail "'git worktree prune' cleans stale registrations)"
                         else
-                            _st_gh_btgt=$(sed -n 's/^gitdir: //p' "$_st_gh_bref" 2>/dev/null | head -n 1)
+                            # Review a A2 (L5 re-check, #875): the gate
+                            # above is stale at open time — a pointer
+                            # name swapped to a FIFO in the window
+                            # would hang the blocking sed below (no
+                            # writer); the re-check renders the raced
+                            # name as the not-a-pointer row.
+                            if [ ! -f "$_st_gh_bref" ]; then
+                                _st_gh_btgt=""
+                            else
+                                _st_gh_btgt=$(sed -n 's/^gitdir: //p' "$_st_gh_bref" 2>/dev/null | head -n 1)
+                            fi
                             case "$_st_gh_btgt" in
                                 *[[:cntrl:]]*) _st_gh_btgt="" ;;
                             esac

@@ -1157,8 +1157,17 @@ doctor_git_heal() {
                 # their byte range is UTF-8 continuation space).
                 _dgh_bg="$_dgh_w/gitdir"
                 if [ -f "$_dgh_bg" ] && [ ! -L "$_dgh_bg" ]; then
-                    _dgh_bref=$(head -n 1 "$_dgh_bg" 2>/dev/null)
-                    _dgh_bbad=0
+                    # Review a A2 (L5 re-check, #875): the gate above
+                    # is stale at open time — a gitdir name swapped to
+                    # a FIFO in the window would hang the blocking head
+                    # below (no writer); the re-check renders the raced
+                    # name as a malformed back-reference.
+                    if [ ! -f "$_dgh_bg" ]; then
+                        _dgh_bref="" _dgh_bbad=1
+                    else
+                        _dgh_bref=$(head -n 1 "$_dgh_bg" 2>/dev/null)
+                        _dgh_bbad=0
+                    fi
                     case "$_dgh_bref" in
                         '' | *[[:cntrl:]]*)
                             _dgh_bbad=1
@@ -1200,7 +1209,17 @@ doctor_git_heal() {
                             ui_kv "worktree" "$_dgh_wkey names a gone worktree (prunable —"
                             ui_detail "'git worktree prune' cleans stale registrations)"
                         else
-                            _dgh_btgt=$(sed -n 's/^gitdir: //p' "$_dgh_bref" 2>/dev/null | head -n 1)
+                            # Review a A2 (L5 re-check, #875): the gate
+                            # above is stale at open time — a pointer
+                            # name swapped to a FIFO in the window
+                            # would hang the blocking sed below (no
+                            # writer); the re-check renders the raced
+                            # name as the not-a-pointer row.
+                            if [ ! -f "$_dgh_bref" ]; then
+                                _dgh_btgt=""
+                            else
+                                _dgh_btgt=$(sed -n 's/^gitdir: //p' "$_dgh_bref" 2>/dev/null | head -n 1)
+                            fi
                             case "$_dgh_btgt" in
                                 *[[:cntrl:]]*) _dgh_btgt="" ;;
                             esac

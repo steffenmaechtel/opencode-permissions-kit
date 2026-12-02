@@ -2378,4 +2378,15 @@ else
     fail "status renderer: pointer skip notes (out=$(printf '%s' "$_out" | grep 'skip (pointer)' | head -2)) (#777)"
 fi
 
+# Review a A1 (#875): _ghc_pt_target's blocking sed carries the
+# regular-file re-check — race-window gates are unreachable
+# behaviorally without racing the pass, so the pin is a counted
+# presence pin over live source (first gate + re-check = 2; deleting
+# either drops the count and reds).
+if [ "$(live_src "$CORE" | grep -cF '[ -f "$_ghc_pt_file" ] || return 1')" -ne 2 ]; then
+    fail "#875 a A1: the heal nomination re-checks the pointer regular-file before the blocking sed (first gate + re-check)"
+else
+    pass "#875 a A1: the heal nomination re-checks the pointer regular-file before the blocking sed"
+fi
+
 suite_done "git heal hooks (heal script + hook matrix + core)"
