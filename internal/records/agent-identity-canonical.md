@@ -44,8 +44,8 @@ classifies them:
 - **Conf-reading surfaces** — resolve the identity from `install.conf`.
   The sweep (`git grep -l OPENCODE_USER -- files/` at HEAD) lands 22
   files; every resolution site was read and classified (PR #887 fix
-  wave b, 2026-12-02). Resolution runs in five measured classes —
-  three clean shapes and two hybrids; the comment-dropped reference
+  wave b, 2026-12-02). Resolution runs in four measured classes —
+  three clean shapes and one hybrid; the comment-dropped reference
   count (296 of 320 raw in 22 at 7acc0da5; `OPENCODE_GROUP`: 82 of
   98 raw in 12) counts uses beside resolutions — an upper bound on
   true resolutions, a floor of the raw grep:
@@ -60,8 +60,11 @@ classifies them:
     re-classified at the wave's own HEAD). Each resolves at its own
     site; nothing sources `management/config.sh` (`opk config` execs
     it as a subprocess), so there is no inherited-gate shortcut:
-    every member owns its gate. The last five split the empty
-    fallback from the gate, same observable contract.
+    every member owns its gate. Six members split the empty
+    fallback from the gate — `bin/opk`, `bin/ddev-as-opencode`,
+    `bin/ddev-migrate`, `sh/ddev-migrate.sh`,
+    `bin/setup-container-backend`, `git-heal/heal-index-head` —
+    same observable contract.
   - **Ungated read + canonical fallback on an EMPTY value only; a
     shape-invalid value is USED verbatim where the reader reads the
     conf itself** (5): `sh/git-protection-core.sh` (`_gp_agentuser`),

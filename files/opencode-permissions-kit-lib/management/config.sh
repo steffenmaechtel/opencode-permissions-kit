@@ -753,13 +753,15 @@ container_backend_status() {
                 # socket's parent exists but is not traversable by the
                 # caller — the state is UNKNOWN, not broken (a red
                 # "NOT reachable" would claim a downed daemon the probe
-                # never observed). This entry runs as root, which
-                # traverses restricted parents, so the arm is a narrow
-                # exotic-filesystem residual here.
+                # never observed). Via `opk config` the entry auto-sudos
+                # to root and traverses restricted parents (narrow
+                # residual); the header's documented direct non-root
+                # mode makes the arm load-bearing there (the 700
+                # runtime-parent case).
                 if [ -S "$sp" ]; then
                     ui_kv "socket" "reachable — $sock" "$UI_GREEN"
                 elif [ -d "$(dirname "$sp")" ] && [ ! -x "$(dirname "$sp")" ]; then
-                    ui_kv "socket" "unknown — parent dir not traversable ($sp)"
+                    ui_kv "socket" "unknown — parent dir not traversable"
                 else
                     ui_kv "socket" "NOT reachable — $sock" "$UI_RED"
                 fi
@@ -773,7 +775,7 @@ container_backend_status() {
                 if [ -S "$sp" ]; then
                     ui_kv "socket" "reachable — $OPENCODE_PODMAN_SOCKET" "$UI_GREEN"
                 elif [ -d "$(dirname "$sp")" ] && [ ! -x "$(dirname "$sp")" ]; then
-                    ui_kv "socket" "unknown — parent dir not traversable ($sp)"
+                    ui_kv "socket" "unknown — parent dir not traversable"
                 else
                     ui_kv "socket" "NOT reachable — $OPENCODE_PODMAN_SOCKET" "$UI_RED"
                 fi

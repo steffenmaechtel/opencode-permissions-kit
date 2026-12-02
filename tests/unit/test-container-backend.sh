@@ -351,7 +351,10 @@ check_live "setup scrubs the systemctl --user status dump for display" "$SETUP" 
 # case block (its unique opener span) and drives it under a
 # controlled PATH: a flag-shaped value falls back to the canonical
 # literal with a WARN on stderr (sanitized form), clean values pass
-# through untouched.
+# through untouched. Position residual, disclosed (#890 a C11): the
+# pins are order-blind — a refactor moving the gate BELOW the id
+# probes (the F18 bug order) ships green; deletion, weakening and
+# re-nesting are caught.
 check_live "setup shape-gates OPENCODE_USER after the conf read (#860 F18)" "$SETUP" \
     -Fq 'WARN: invalid OPENCODE_USER value in install.conf'
 G18="$(work_new)"
@@ -375,6 +378,9 @@ if [ -s "$G18/block.sh" ] &&
 else
     check "F18 gate: flag-shaped value survived (got '$(_g18_run '-n')') (#860 F18)" false
 fi
+# Leg 2 alone passes vacuously against gate deletion (clean value,
+# empty block) — leg 1's `[ -s block.sh ]` conjunct is the deletion
+# discriminator; the pair is sound (#818 b T1 standard, #890 a C15).
 if [ "$(_g18_run 'opencode')" = "opencode" ] && [ ! -s "$G18/err.txt" ]; then
     check "F18 gate: a clean value passes through silently (#860 F18)" true
 else
@@ -650,23 +656,23 @@ if [ -n "$_cbs_fn" ] && [ "$(id -u)" != 0 ]; then
     printf '%s\n' "$_cbs_fn" >"$F24/fn.sh"
     _cbs_sh="$(command -v sh)"
     _cbs_run() {
-        ROWS="$1" SOCK="$2" FN="$F24/fn.sh" PATH="$F24/bin" "$_cbs_sh" -c '
+        ROWS="$1" BACKEND="$2" DOCK="$3" PMSOCK="$4" FN="$F24/fn.sh" PATH="$F24/bin" "$_cbs_sh" -c '
             ui_kv() { printf "%s|%s\n" "$1" "$2" >>"$ROWS"; }
             ui_kv_ok() { ui_kv "$1" "$2"; }
             ui_kv_bad() { ui_kv "$1" "$2"; }
             ui_kv_warn() { ui_kv "$1" "$2"; }
             ui_detail() { :; }
             UI_GREEN=""; UI_RED=""; UI_YELLOW=""
-            CONTAINER_BACKEND=docker-rootless
-            OPENCODE_DOCKER_HOST="$SOCK"
-            OPENCODE_PODMAN_SOCKET=""
+            CONTAINER_BACKEND="$BACKEND"
+            OPENCODE_DOCKER_HOST="$DOCK"
+            OPENCODE_PODMAN_SOCKET="$PMSOCK"
             eval "$(cat "$FN")"
             container_backend_status
         ' sh
     }
     # unknown leg: parent exists, opaque for a non-root caller
     : >"$F24/rows"
-    _cbs_run "$F24/rows" "unix://$F24/locked/docker.sock" >/dev/null 2>&1 || true
+    _cbs_run "$F24/rows" docker-rootless "unix://$F24/locked/docker.sock" "" >/dev/null 2>&1 || true
     if grep -qF 'socket|unknown — parent dir not traversable' "$F24/rows" &&
         ! grep -qF 'NOT reachable' "$F24/rows"; then
         check "config.sh socket: non-traversable parent reports unknown, never red (#860 F24)" true
@@ -676,12 +682,23 @@ if [ -n "$_cbs_fn" ] && [ "$(id -u)" != 0 ]; then
     # NOT-reachable leg: parent traversable, no socket inside
     mkdir -p "$F24/open"
     : >"$F24/rows2"
-    _cbs_run "$F24/rows2" "unix://$F24/open/docker.sock" >/dev/null 2>&1 || true
+    _cbs_run "$F24/rows2" docker-rootless "unix://$F24/open/docker.sock" "" >/dev/null 2>&1 || true
     if grep -qF 'NOT reachable' "$F24/rows2" &&
         ! grep -qF 'unknown' "$F24/rows2"; then
         check "config.sh socket: traversable parent without socket stays red (#860 F24)" true
     else
         check "config.sh socket: traversable parent without a socket must stay red (#860 F24)" false
+    fi
+    # podman twin leg (#890 a C12): the identical unknown row must
+    # hold in the podman arm too — the presence pin cannot attribute
+    # its match to an arm
+    : >"$F24/rows3"
+    _cbs_run "$F24/rows3" podman-rootless "" "unix://$F24/locked/podman.sock" >/dev/null 2>&1 || true
+    if grep -qF 'socket|unknown — parent dir not traversable' "$F24/rows3" &&
+        ! grep -qF 'NOT reachable' "$F24/rows3"; then
+        check "config.sh socket: podman twin arm reports unknown, never red (#860 F24)" true
+    else
+        check "config.sh socket: podman twin arm reports unknown, never red (#860 F24)" false
     fi
     chmod 755 "$F24/locked" 2>/dev/null || true
     rm -rf "$F24"

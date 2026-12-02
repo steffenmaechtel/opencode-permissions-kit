@@ -165,10 +165,12 @@ fi
 # `id -u -n` passes with the CALLER's identity and LOG_GROUP would
 # become the caller's group instead of the admin's. The gate bounces
 # the value to the root fallback — the same observable as an
-# unresolvable user. Root-hermetic: under a root runner the caller's
-# group IS root and the pre-fix behavior is indistinguishable, so the
-# leg is skipped with a disclosed row.
-if [ "$(id -u)" != 0 ]; then
+# unresolvable user. Root-hermetic: under a root runner OR any uid
+# whose primary group is root (gid 0 — the container idiom), the
+# caller's group IS root and the pre-fix behavior is
+# indistinguishable, so the leg is skipped with a disclosed row
+# (#890 a C10).
+if [ "$(id -u)" != 0 ] && [ "$(id -gn)" != "root" ]; then
     printf 'DEFAULT_USER=-n\n' >"$WORK/flag.conf"
     _fgrp=$(
         OPK_INSTALL_CONF="$WORK/flag.conf" LOG_DIR="$WORK/log" \
@@ -184,7 +186,7 @@ if [ "$(id -u)" != 0 ]; then
         fail "log_init: flag-shaped DEFAULT_USER left LOG_GROUP=${_fgrp:-empty} (want root) (#860 F19)"
     fi
 else
-    echo "  pin skipped: the F19 flag-shape leg needs a non-root uid (root's own group is root) (#860 F19)"
+    echo "  pin skipped: the F19 flag-shape leg needs a caller whose primary group is not root (#860 F19)"
 fi
 
 # --- Summary ---------------------------------------------------------------------

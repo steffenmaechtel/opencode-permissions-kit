@@ -98,13 +98,16 @@ if [ -f "$INSTALL_CONF" ]; then
 fi
 OPENCODE_USER="${OPENCODE_USER:-opencode}"
 # Shape-gate the conf/env value (#860 F18, the ddev-as-opencode
-# sibling idiom): an option-shaped value (`-n`, `--`) makes the
-# `id` probes below parse the value as a FLAG and self-pass with the
-# CALLER's identity — the uid/name resolution then answers the wrong
-# user and the chown over /run/user/<uid> fails against a
-# charset-clean flag-shaped operand, swallowed by `|| true`. Fall
-# back to the canonical literal, loudly (the WARN echoes a sanitized
-# form — a raw corrupted value can forge transcript lines).
+# sibling idiom). Flag shapes split against the two probes below
+# (probed, #890 a C1): bare `id "-n"` / `"-g"` fail rc 1 — pre-fix
+# the existence refusal fired loudly — while `id "--"` and `"-u"`
+# SELF-PASS both probes with the CALLER's identity: the resolution
+# answers the wrong user, the docker-arm chown over /run/user/<uid>
+# dies against the flag operand swallowed by `|| true` (:305), and
+# the podman arm (:462, no `|| true`) aborts under set -e instead.
+# The gate canonicalizes every flag shape uniformly. Fall back to
+# the canonical literal, loudly (the WARN echoes a sanitized form —
+# a raw corrupted value can forge transcript lines).
 case "$OPENCODE_USER" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.])
         _scb_bad="$(printf '%s' "$OPENCODE_USER" | tr -c 'A-Za-z0-9_.-' '?')"
