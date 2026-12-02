@@ -964,10 +964,12 @@ here.
   call (maintainer figure, 2026-12-02; per-token ratios vary by
   pricing venue), so a 3–4-reviewer round staged on the strong main
   consumes a day's budget — and rate-limit guidance that names the
-  strong model for large fan-outs describes non-review batches,
-  never reviewers (2026-12-02: a round-a fan-out was staged on the
-  strong main from exactly that reading, caught by the maintainer's
-  interjection before launch; issue #877). (RM-0080)
+  strong model for large fan-outs describes non-review batches and
+  never sets reviewer staffing (reviewers read their tier from this
+  pairing; the commissioned redundancy pass below is the sanctioned
+  strong-tier exception) (2026-12-02: a round-a fan-out was staged on
+  the strong main from exactly that reading, caught by the
+  maintainer's interjection before launch; issue #877). (RM-0080)
 - Reviewer subagents get ad-hoc axis prompts per session (mechanical
   sweep, security, quality); the durable spec any reviewer prompt
   implements is the subagent output contract (the final-chat-answers
