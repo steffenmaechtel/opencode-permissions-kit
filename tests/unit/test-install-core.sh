@@ -1016,12 +1016,12 @@ chmod 750 "$_MGC_W/out/leaf"
 _mgc_a=$(grep -nF -- '-type d -exec sh -c' "$_MIG_CORE" | head -1 | cut -d: -f1)
 _mgc_b=$(grep -nF -- "' _opk_mgc \"\$_opk_mg_base\" g+rwxs" "$_MIG_CORE" | head -1 | cut -d: -f1)
 # explicit missing-anchor fail BEFORE the sed, with the extraction
-# SKIPPED on that path (#885 d E1): a `${:-0}` fallback fed GNU sed
-# address 0 ("invalid usage of line address 0", rc 1) and the suite's
-# set -e aborted with sed's raw diagnostic after the named failure —
-# the skip lets the structural [ -s ] guard red second, named, without
-# any abort. head -1 pins a deterministic FIRST match against a
-# multi-match drift (#885 d E2: select-first, not select-right — the
+# SKIPPED on that path (#885 d E1): both pre-guard shapes aborted the
+# suite raw under set -e — the wave-b `${:-0}` fallback fed GNU sed
+# address 0, the wave-c bare empty anchor fed an unmatched-comma
+# address — so the named failure plus the skip is the only loud,
+# non-aborting path. head -1 pins a deterministic FIRST match against
+# a multi-match drift (#885 d E2: select-first, not select-right — the
 # guard greps and the behavioral arm catch wrong-region captures loud).
 if [ -z "$_mgc_a" ] || [ -z "$_mgc_b" ]; then
     fail "worker extraction anchors missing (a=$_mgc_a b=$_mgc_b) (#885 a A1)"
