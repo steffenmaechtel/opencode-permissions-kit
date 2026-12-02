@@ -1017,14 +1017,41 @@ do_ddev_phase() {
                     # podman-rootless is daemonless (fresh netns per run) — no restart.
                     oc_uid=$(id -u "$OPENCODE_USER" 2>/dev/null)
                     if [ "$CONTAINER_BACKEND" = "docker-rootless" ] && [ -n "$oc_uid" ]; then
-                        if sudo -u "$OPENCODE_USER" XDG_RUNTIME_DIR="/run/user/$oc_uid" \
-                            systemctl --user restart docker.service 2>/dev/null; then
+                        # The runtime-dir assignment follows the migrate
+                        # runner's gate (_ddev_migrate_run_as, #881 WO-3):
+                        # set XDG_RUNTIME_DIR only when /run/user/<uid>
+                        # exists — on a host without a lingering session the
+                        # unconditional assignment pointed systemctl at a
+                        # nonexistent directory. One probe decides BOTH the
+                        # attempt and the manual hint: re-probing after the
+                        # sudo+systemctl round-trip could disagree in a
+                        # logind race (session end / linger) and the hint
+                        # would then mirror the current dir state instead
+                        # of the attempted shape (pr-891 a F8).
+                        if [ -d "/run/user/$oc_uid" ]; then
+                            _ocd_gate=yes
+                        else
+                            _ocd_gate=no
+                        fi
+                        _ocd_rc=0
+                        if [ "$_ocd_gate" = yes ]; then
+                            sudo -u "$OPENCODE_USER" XDG_RUNTIME_DIR="/run/user/$oc_uid" \
+                                systemctl --user restart docker.service 2>/dev/null || _ocd_rc=$?
+                        else
+                            sudo -u "$OPENCODE_USER" \
+                                systemctl --user restart docker.service 2>/dev/null || _ocd_rc=$?
+                        fi
+                        if [ "$_ocd_rc" -eq 0 ]; then
                             ui_success "restarted the opencode rootless docker daemon (its netns re-inherits port-start 80)"
                             log "rootless docker daemon restarted for port-start 80"
                         else
                             ui_warn "could not restart the rootless daemon — run it manually:"
-                            echo "  sudo -u $OPENCODE_USER XDG_RUNTIME_DIR=/run/user/$oc_uid""\
+                            if [ "$_ocd_gate" = yes ]; then
+                                echo "  sudo -u $OPENCODE_USER XDG_RUNTIME_DIR=/run/user/$oc_uid""\
  systemctl --user restart docker.service"
+                            else
+                                echo "  sudo -u $OPENCODE_USER systemctl --user restart docker.service"
+                            fi
                             log "rootless daemon restart failed (admin must restart manually)"
                         fi
                     fi
@@ -1414,6 +1441,40 @@ install_deploy_library() {
         ui_error "library deploy failed — install aborted"
         exit 1
     fi
+
+    # --- old-layout cleanup (the update twin's post-deploy prune, #881 WO-1) ---
+    # Remove the union of pre-0.0.29 deployed paths after the new layout is
+    # in place — the install side previously never pruned, so a re-install
+    # over an old lineage kept the retired top-level ddev-as-opencode.sh
+    # and the legacy rc line's [ -f ] guard stayed TRUE. Idempotent rm -f,
+    # the same list update_redeploy_library removes after its deploy.
+    for _opk_old in \
+        "$LIBDIR/wrapper" "$LIBDIR/kit" "$LIBDIR/jsonc-parser.py" \
+        "$LIBDIR/bin/socket-check.sh" "$LIBDIR/bin/cwd-check.sh" \
+        "$LIBDIR/log.sh" "$LIBDIR/ui.sh" "$LIBDIR/shell-warn.sh" \
+        "$LIBDIR/setup-container-backend.sh" "$LIBDIR/ddev-as-opencode.sh" \
+        "$LIBDIR/ddev-handover.sh" "$LIBDIR/ddev-migrate.sh" \
+        "$LIBDIR/ddev-hosts.sh" "$LIBDIR/fs-baseline.sh" \
+        "$LIBDIR/config.sh" "$LIBDIR/update.sh" "$LIBDIR/status.sh" "$LIBDIR/uninstall.sh" \
+        "$LIBDIR/sudoers.template" "$LIBDIR/opencode.jsonc" "$LIBDIR/opencode-deny-all.jsonc" \
+        "$LIBDIR/migrate-denies.sh"; do
+        # A dangling symlink fails [ -e ] (follows links) and a failed rm
+        # must not pass silently — a retired path that survives is exactly
+        # the state this prune exists to eliminate (pr-891 a F1).
+        if [ -e "$_opk_old" ] || [ -L "$_opk_old" ]; then
+            if sudo rm -f "$_opk_old" 2>/dev/null; then
+                ui_detail "removed old file: $_opk_old"
+            else
+                ui_warn "could not remove old file: $_opk_old — remove it yourself"
+                log "old-layout prune FAILED for $_opk_old"
+            fi
+        fi
+    done
+    # Every loop-body path ends rc 0 now (probe-false skip, rm-failure
+    # warn arm, success row) — the trailing return 0 stays as cheap
+    # defense tying the function to rc 0 on a successful deploy
+    # regardless (pr-891 b G1).
+    return 0
 }
 
 # === Phase 3: deploy (Step 5 .. Step 9) =========================================
@@ -1796,6 +1857,24 @@ do_deploy_phase() {
                 echo "[ -f /usr/local/lib/opencode-permissions-kit/bin/opk ] && export PATH=\"""\
 /usr/local/bin:\$PATH\"  # opencode permissions kit (PATH export)" | sudo tee -a "$cf" >/dev/null
             fi
+            # Legacy-spelling hygiene (#881 WO-1, the ddev-hook twin): the
+            # append probe below matches only the current /sh/ spelling, so
+            # a re-install over a pre-0.0.29 lineage kept the legacy
+            # shell-warn line beside the fresh one (the retired top-level
+            # file it points at is pruned by install_deploy_library now, so
+            # the stale line is inert — removing it is text hygiene).
+            if sudo grep -q \
+                '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh \]' \
+                "$cf" 2>/dev/null; then
+                if sudo sed -i \
+                    '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh \]|d' \
+                    "$cf" 2>/dev/null; then
+                    log "legacy shell-warn hook line removed from $cf"
+                else
+                    ui_warn "could not remove the legacy shell-warn hook line from $cf — edit the file yourself"
+                    log "rc legacy shell-warn cleanup FAILED for $cf"
+                fi
+            fi
             # Interactive-shell bypass warning: sources shell-warn.sh so a
             # self-installed opencode binary is reported in non-login shells too.
             # The [ -f ... ] guard keeps the line harmless after uninstall.
@@ -1822,6 +1901,26 @@ do_deploy_phase() {
             # is the update heal (update.sh sources install.conf), which
             # carries the identical gate.
             if [ "$OPENCODE_USER" = "opencode" ]; then
+                # Legacy-spelling hygiene (#881 WO-1): the append probe
+                # below matches only the current spelling, so on a
+                # re-install over a pre-0.0.29 lineage the legacy
+                # ddev-as-opencode.sh line survived beside the freshly
+                # appended one (and the retired top-level file it points
+                # at persisted — install_deploy_library never pruned).
+                # Same line-text deletion the custom-user arm below runs,
+                # executed for the canonical user too.
+                if sudo grep -q \
+                    '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]' \
+                    "$cf" 2>/dev/null; then
+                    if sudo sed -i \
+                        '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
+                        "$cf" 2>/dev/null; then
+                        log "legacy ddev-as-opencode hook line removed from $cf"
+                    else
+                        ui_warn "could not remove the legacy ddev-as-opencode hook line from $cf — edit the file yourself"
+                        log "rc legacy ddev-hook cleanup FAILED for $cf"
+                    fi
+                fi
                 if ! sudo grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$cf" 2>/dev/null; then
                     echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit""\
@@ -1833,9 +1932,12 @@ do_deploy_phase() {
                 "$cf" 2>/dev/null; then
                 # The alternation covers the pre-0.0.29 legacy spelling
                 # (R-a4): old deploys placed the top-level
-                # ddev-as-opencode.sh, lib_deploy never prunes, so on that
-                # lineage the legacy [ -f ] guard is TRUE and the line is
-                # NOT inert — the opencode-hardcoded hook would load.
+                # ddev-as-opencode.sh. install_deploy_library prunes the
+                # retired file later in the same deploy phase, so past a
+                # completed install the legacy [ -f ] guard is FALSE and
+                # the line is inert — the removal below is text hygiene
+                # plus belt for the mid-run window (the file still exists
+                # until the prune runs).
                 if sudo sed -i \
                     -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
                     -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \

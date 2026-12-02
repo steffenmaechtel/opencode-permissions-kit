@@ -141,23 +141,30 @@ ddev_hosts_missing() {
     # then filter line by line in a plain loop writing to stdout directly.
     dhmi_list=$(ddev_hosts_list "$dhmi_proj")
     [ -n "$dhmi_list" ] || return 0
-    # Glob-off around the split (#824 D3): word splitting AND pathname
-    # expansion both happen BEFORE the charset gate below sees a token.
-    # A wildcard entry in additional_hostnames (the fqdns leg filters
-    # wildcards, the hostnames leg does not) expands against the CURRENT
-    # directory, and an agent-plantable file matching the pattern
-    # replaces the token with a charset-clean FILE name that passes the
-    # gate and reaches `ddev hostname` argv (quoted, 127.0.0.1-only —
-    # hence LOW). With expansion off, the raw wildcard token reaches the
-    # gate, which refuses it (* is outside the allowed charset) — the
-    # 0.0.39a S5 design assumption restored. The loop runs in a SUBSHELL
-    # (R-a5): an unconditional `set +f` would flip a `set -f` caller's
-    # state back on, and an errexit (printf-EPIPE) mid-loop would skip
-    # the restore entirely — the subshell confines the glob-off to this
-    # call in both directions; the caller's state is untouched.
+    # Glob-off around the loop (#824 D3, kept as belt after #881 WO-2):
+    # the iteration is LINE-WISE now (the for-word split also broke on
+    # interior spaces — a space-carrying yaml list item "foo bar" reached
+    # the gate as two charset-clean FRAGMENTS, each rendered/added as its
+    # own hostname), and `read` never expands what it reads. The glob-off
+    # stays confined to this call as cheap defense around list-derived
+    # tokens: a wildcard entry (the fqdns leg filters wildcards, the
+    # hostnames leg does not) arrives as its raw token and the charset
+    # gate refuses it (* is outside the allowed charset) — the 0.0.39a
+    # S5 design assumption restored. The loop runs in a SUBSHELL (R-a5):
+    # an unconditional `set +f` would flip a `set -f` caller's state back
+    # on, and an errexit (printf-EPIPE) mid-loop would skip the restore
+    # entirely — the subshell confines the glob-off to this call in both
+    # directions; the caller's state is untouched.
     (
         set -f
-        for dhmi_h in $dhmi_list; do
+        # Line-wise iteration (#881 WO-2): the list is newline-separated
+        # (one hostname per line, ddev_hosts_list), so a whole line
+        # arrives per iteration — a space-carrying item reaches the
+        # charset gate WHOLE and is refused (whitespace is outside the
+        # allowed charset), instead of passing as fragments. ddev itself
+        # does not write such names, so nothing legitimate is lost.
+        while IFS= read -r dhmi_h; do
+            [ -n "$dhmi_h" ] || continue
             # Hostnames only ever contain letters, digits, dots and hyphens,
             # and must START with a letter or digit — a leading hyphen would
             # reach `ddev hostname` as an option-looking argv. Anything else
@@ -183,7 +190,9 @@ ddev_hosts_missing() {
                 continue
             fi
             printf '%s\n' "$dhmi_h"
-        done
+        done <<DHMI_LIST
+$dhmi_list
+DHMI_LIST
     )
     return 0
 }

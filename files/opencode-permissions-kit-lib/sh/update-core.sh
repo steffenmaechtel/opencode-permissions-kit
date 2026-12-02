@@ -115,7 +115,16 @@ update_redeploy_library() {
         "$LIBDIR/config.sh" "$LIBDIR/update.sh" "$LIBDIR/status.sh" "$LIBDIR/uninstall.sh" \
         "$LIBDIR/sudoers.template" "$LIBDIR/opencode.jsonc" "$LIBDIR/opencode-deny-all.jsonc" \
         "$LIBDIR/migrate-denies.sh"; do
-        [ -e "$_opk_old" ] && sudo rm -f "$_opk_old" && ui_detail "removed old file: $_opk_old"
+        # Same failure discipline as the install twin's prune (pr-891 a
+        # F1): a dangling symlink fails [ -e ], a failed rm must warn.
+        if [ -e "$_opk_old" ] || [ -L "$_opk_old" ]; then
+            if sudo rm -f "$_opk_old" 2>/dev/null; then
+                ui_detail "removed old file: $_opk_old"
+            else
+                ui_warn "could not remove old file: $_opk_old — remove it yourself"
+                log "old-layout cleanup FAILED for $_opk_old"
+            fi
+        fi
     done
     ui_success "library re-deployed: $LIBDIR"
     log "library re-deployed: $LIBDIR (old-layout cleanup applied)"
@@ -412,6 +421,13 @@ update_redeploy_shell_hooks() {
                     "$cf" 2>/dev/null; then
                     sudo sed -i "s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh|g" "$cf"
+                    # Coexisting-spellings dedupe (#881 WO-1, the ddev-hook
+                    # twin): BOTH spellings present rewrote into TWO
+                    # identical current lines. Keep the first kit hook line
+                    # and drop later duplicates (GNU 0,/re/ first-match
+                    # range; the line-text anchor never touches user lines).
+                    sudo sed -i "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/!{""\
+/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/d;}" "$cf"
                 else
                     echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # opencode permissions kit""\
@@ -433,6 +449,15 @@ update_redeploy_shell_hooks() {
                         "$cf" 2>/dev/null; then
                         sudo sed -i "s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh|g" "$cf"
+                        # When BOTH spellings coexisted (reachable via the
+                        # install side's pre-#881-WO-1 re-install shape) the
+                        # rewrite yielded TWO identical current lines and
+                        # nothing deduped. Keep the first kit hook line and
+                        # drop later duplicates (GNU 0,/re/ first-match
+                        # range; the line-text anchor never touches user
+                        # lines).
+                        sudo sed -i "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/!{""\
+/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/d;}" "$cf"
                     else
                         echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit""\
@@ -454,8 +479,9 @@ update_redeploy_shell_hooks() {
                     # is text hygiene (the CURRENT-spelling deletion in the
                     # same arm stays load-bearing: that file is freshly
                     # deployed, its guard is TRUE, the hook would load).
-                    # The guard-true legacy case is the install side's twin
-                    # (install-core.sh never prunes).
+                    # (install_deploy_library runs the same retired-path
+                    # prune during install — both sides converge to the
+                    # same inert-legacy-line state post-run.)
                     if sudo sed -i \
                         -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
                         -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \

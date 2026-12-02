@@ -2853,6 +2853,23 @@ else
     fail "wrapper/cli removal wiring: rm must sit inside the ownership gate (#662 S3)"
 fi
 
+# --- #881 WO-3: the podman reset gates XDG_RUNTIME_DIR on the runtime dir ---------
+# The migrate runner (_ddev_migrate_run_as) sets XDG_RUNTIME_DIR only when
+# /run/user/<uid> exists; this reset used to set it unconditionally — and it
+# runs AFTER disable-linger/stop, so the dir may already be gone here.
+# Structural wiring pin (comment-stripped, the #662 S3 shape): the gate line
+# precedes the assignment line, and the ungated arm carries the bare run_q
+# spelling (best-effort reset without a nonexistent-dir env assignment).
+_un_w3_src="$(extract_func "$LIB" un_user_remove | sed 's/^[[:space:]]*#.*$//')"
+_un_w3_gate_ln="$(printf '%s\n' "$_un_w3_src" | grep -nF '[ -d "/run/user/$OC_UID" ]' | head -1 | cut -d: -f1)"
+_un_w3_env_ln="$(printf '%s\n' "$_un_w3_src" | grep -nF 'XDG_RUNTIME_DIR=/run/user/"$OC_UID" podman system reset --force' | head -1 | cut -d: -f1)"
+if [ -n "$_un_w3_gate_ln" ] && [ -n "$_un_w3_env_ln" ] && [ "$_un_w3_gate_ln" -lt "$_un_w3_env_ln" ] &&
+    printf '%s\n' "$_un_w3_src" | grep -qF 'run_q sudo -u "$OPENCODE_USER" podman system reset --force'; then
+    pass "podman reset: runtime-dir gate precedes the XDG assignment, bare arm present (order pin) (#881 WO-3)"
+else
+    fail "podman reset wiring: gate must precede the assignment + bare arm present (gate=$_un_w3_gate_ln env=$_un_w3_env_ln) (#881 WO-3)"
+fi
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

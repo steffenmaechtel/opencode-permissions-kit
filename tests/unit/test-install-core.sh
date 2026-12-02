@@ -1324,5 +1324,204 @@ else
     fail "fresh-install arm drive (rc=$_f44f_rc out=$_f44f_out) (#482 F44, #497 a Q5)"
 fi
 
+# --- #881 WO-1: install_deploy_library prunes the old layout (update twin) ------
+# The install side previously never removed retired entries, so a re-install
+# over a pre-0.0.29 lineage kept the top-level ddev-as-opencode.sh (and the
+# legacy rc line's [ -f ] guard stayed TRUE). Success-path drive: lib_deploy
+# rc 0, two retired entries pre-planted, real rm through an inlined sudo —
+# the retired entries are gone (each removal announced), the fresh deploy
+# entry and other pre-existing tree content stay.
+mkdir -p "$_F44W/ldir4" "$_F44W/backups4/install"
+printf 'old-lib-4\n' >"$_F44W/ldir4/marker-old.txt"
+printf 'retired\n' >"$_F44W/ldir4/ddev-as-opencode.sh"
+printf 'retired\n' >"$_F44W/ldir4/shell-warn.sh"
+_w1p_out=$(
+    sh -c '
+        SCRIPT_DIR="$1/froot"
+        LIBDIR="$1/ldir4"
+        BACKUP_DIR="$1/backups4/install"
+        log() { echo "log: $*"; }
+        ui_section() { :; }
+        ui_success() { :; }
+        ui_detail() { echo "detail: $*"; }
+        ui_warn() { :; }
+        ui_error() { :; }
+        lib_deploy() { echo "new-lib" >"$LIBDIR/planted-new.txt"; return 0; }
+        sudo() { "$@"; }
+        . "$2"
+        install_deploy_library
+        echo "PRUNE-RC=$?"
+    ' _ "$_F44W" "$LIB" 2>&1
+) || true
+if printf '%s\n' "$_w1p_out" | grep -qF "detail: removed old file: $_F44W/ldir4/ddev-as-opencode.sh" &&
+    printf '%s\n' "$_w1p_out" | grep -qF "detail: removed old file: $_F44W/ldir4/shell-warn.sh" &&
+    printf '%s\n' "$_w1p_out" | grep -qF 'PRUNE-RC=0' &&
+    [ ! -e "$_F44W/ldir4/ddev-as-opencode.sh" ] &&
+    [ ! -e "$_F44W/ldir4/shell-warn.sh" ] &&
+    [ -f "$_F44W/ldir4/planted-new.txt" ] &&
+    [ -f "$_F44W/ldir4/marker-old.txt" ]; then
+    pass "old-layout prune: retired entries removed (announced), deploy + other content stay, rc 0 (#881 WO-1)"
+else
+    fail "old-layout prune drive (out=$_w1p_out) (#881 WO-1)"
+fi
+
+# Prune failure + dangling-symlink arms (pr-891 a F1, executed): an rm that
+# FAILS must warn and leave the path (no silent survival), and a DANGLING
+# symlink at a retired path ([ -e ] is false — it follows links) must still
+# be removed and announced. The sudo stub fails exactly one rm (the
+# ddev-as-opencode operand); every other rm runs real.
+mkdir -p "$_F44W/ldir5" "$_F44W/backups5/install"
+printf 'stub\n' >"$_F44W/ldir5/ddev-as-opencode.sh"
+ln -s "$_F44W/ldir5/nonexistent-target" "$_F44W/ldir5/ddev-handover.sh"
+_w1f_out=$(
+    sh -c '
+        SCRIPT_DIR="$1/froot"
+        LIBDIR="$1/ldir5"
+        BACKUP_DIR="$1/backups5/install"
+        log() { echo "log: $*"; }
+        ui_section() { :; }
+        ui_success() { :; }
+        ui_detail() { echo "detail: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_error() { :; }
+        lib_deploy() { return 0; }
+        sudo() {
+            if [ "$1" = rm ] && printf "%s" "$*" | grep -q ddev-as-opencode; then
+                return 1
+            fi
+            "$@"
+        }
+        . "$2"
+        install_deploy_library
+    ' _ "$_F44W" "$LIB" 2>&1
+) || true
+if printf '%s\n' "$_w1f_out" | grep -qF "warn: could not remove old file: $_F44W/ldir5/ddev-as-opencode.sh" &&
+    printf '%s\n' "$_w1f_out" | grep -qF "log: old-layout prune FAILED for $_F44W/ldir5/ddev-as-opencode.sh" &&
+    [ -f "$_F44W/ldir5/ddev-as-opencode.sh" ] &&
+    [ ! -L "$_F44W/ldir5/ddev-handover.sh" ] &&
+    printf '%s\n' "$_w1f_out" | grep -qF "detail: removed old file: $_F44W/ldir5/ddev-handover.sh"; then
+    pass "prune failure arms: rm failure warns + path survives, dangling symlink removed (pr-891 a F1)"
+else
+    fail "prune failure arms drive (out=$_w1f_out) (pr-891 a F1)"
+fi
+
+# --- #881 WO-1: the canonical-user arm removes a legacy hook line ----------------
+# The append probe matches only the current spelling, so a re-install over a
+# pre-0.0.29 lineage appended the fresh line while the legacy
+# ddev-as-opencode.sh line survived beside it. Extract the whole
+# canonical/custom-user arm (comment anchor -> the chain's 12-space fi) and
+# drive it hermetically (sudo inlined like the update suite's _hk_run).
+_w1h_block="$(sed -n '/^            # Canonical-user gate/,/^            fi$/p' "$LIB")"
+if [ -n "$_w1h_block" ]; then
+    pass "canonical-user hook arm extractable (#881 WO-1)"
+    _w1h_run() {
+        (
+            cf="$1"
+            export cf
+            OPENCODE_USER="${2:-opencode}"
+            export OPENCODE_USER
+            sudo() { "$@"; }
+            log() { echo "log: $*"; }
+            ui_warn() { echo "warn: $*"; }
+            eval "$_w1h_block"
+        ) 2>&1
+    }
+    mkdir -p "$_F44W/w1home"
+    _w1h_rcf="$_F44W/w1home/.bashrc"
+    printf '# plain rc\n' >"$_w1h_rcf"
+    printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh ] && . /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # opencode permissions kit (ddev always runs as opencode)' >>"$_w1h_rcf"
+    _w1h_out=$(_w1h_run "$_w1h_rcf" opencode) || true
+    _w1h_cur="$(grep -cF '/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh' "$_w1h_rcf" || true)"
+    _w1h_leg="$(grep -cF '/usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh' "$_w1h_rcf" || true)"
+    if [ "$_w1h_cur" = 1 ] && [ "$_w1h_leg" = 0 ] &&
+        printf '%s\n' "$_w1h_out" | grep -qF 'legacy ddev-as-opencode hook line removed from'; then
+        pass "canonical user, legacy line: line removed, exactly one current hook appended (#881 WO-1)"
+    else
+        fail "canonical arm must remove the legacy line and append once (cur=$_w1h_cur leg=$_w1h_leg out=$_w1h_out) (#881 WO-1)"
+    fi
+    # Re-run over the healed rc: the append probe must not add a second
+    # current line (install-side idempotence through the same arm).
+    _w1h_out2=$(_w1h_run "$_w1h_rcf" opencode) || true
+    _w1h_cur2="$(grep -cF '/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh' "$_w1h_rcf" || true)"
+    if [ "$_w1h_cur2" = 1 ]; then
+        pass "canonical user, re-run: no duplicate hook line (#881 WO-1)"
+    else
+        fail "re-run over healed rc duplicated the hook line (cur=$_w1h_cur2) (#881 WO-1)"
+    fi
+else
+    fail "canonical-user hook arm extractable (#881 WO-1: empty extraction)"
+fi
+
+# The shell-warn twin (#881 WO-1, L2 sibling sweep): the same append-probe
+# shape for the bypass-warning hook — the legacy pre-/sh/ line survived a
+# re-install beside the fresh one. Same extraction drive over the twin arm
+# (comment anchor -> the deletion if's 12-space fi).
+_w1s_block="$(sed -n '/^            # Legacy-spelling hygiene (#881 WO-1, the ddev-hook twin)/,/^            fi$/p' "$LIB")"
+if [ -n "$_w1s_block" ]; then
+    _w1s_run() {
+        (
+            cf="$1"
+            export cf
+            OPENCODE_USER="${2:-opencode}"
+            export OPENCODE_USER
+            sudo() { "$@"; }
+            log() { echo "log: $*"; }
+            ui_warn() { echo "warn: $*"; }
+            eval "$_w1s_block"
+        ) 2>&1
+    }
+    mkdir -p "$_F44W/w1home2"
+    _w1s_rcf="$_F44W/w1home2/.bashrc"
+    printf '# plain rc\n' >"$_w1s_rcf"
+    printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # opencode permissions kit (wrapper bypass warning)' >>"$_w1s_rcf"
+    _w1s_out=$(_w1s_run "$_w1s_rcf" opencode) || true
+    _w1s_leg="$(grep -cF '/usr/local/lib/opencode-permissions-kit/shell-warn.sh' "$_w1s_rcf" || true)"
+    if [ "$_w1s_leg" = 0 ] &&
+        printf '%s\n' "$_w1s_out" | grep -qF 'legacy shell-warn hook line removed from'; then
+        pass "shell-warn twin: legacy line removed by the install arm (#881 WO-1 sibling)"
+    else
+        fail "shell-warn twin must remove the legacy line (leg=$_w1s_leg out=$_w1s_out) (#881 WO-1 sibling)"
+    fi
+else
+    fail "shell-warn legacy-deletion arm extractable (#881 WO-1 sibling: empty extraction)"
+fi
+
+# --- #881 WO-3: the daemon restart gates XDG_RUNTIME_DIR on the runtime dir ------
+# The migrate runner (_ddev_migrate_run_as) sets XDG_RUNTIME_DIR only when
+# /run/user/<uid> exists; this non-migrate restart block used to set it
+# unconditionally (pointing at a nonexistent dir on hosts without a
+# lingering session). Extract the port-start block (test-status.sh's anchor
+# shape for the status twin) and pin the order wiring, the single-capture
+# property (ONE probe decides attempt AND hint — the re-probe race,
+# pr-891 a F8) and all four command/hint spellings.
+_w3_block="$(sed -n '/^    port_start=\$(cat \/proc\/sys\/net\/ipv4\/ip_unprivileged_port_start/,/^    fi$/p' "$LIB")"
+if [ -n "$_w3_block" ]; then
+    _w3_gate_ln="$(printf '%s\n' "$_w3_block" | grep -nF '[ -d "/run/user/$oc_uid" ]' | head -1 | cut -d: -f1)"
+    _w3_cap_ln="$(printf '%s\n' "$_w3_block" | grep -nF '_ocd_gate=yes' | head -1 | cut -d: -f1)"
+    _w3_gate_n="$(printf '%s\n' "$_w3_block" | grep -cF '[ -d "/run/user/$oc_uid" ]' || true)"
+    if [ -n "$_w3_gate_ln" ] && [ -n "$_w3_cap_ln" ] && [ "$_w3_gate_ln" -lt "$_w3_cap_ln" ] &&
+        [ "$_w3_gate_n" = 1 ] &&
+        printf '%s\n' "$_w3_block" | grep -qF '_ocd_gate=no'; then
+        pass "daemon restart: one runtime-dir probe captures the gate verdict, before its use (pr-891 a F8)"
+    else
+        fail "daemon restart gate wiring: single capture must follow the probe (gate=$_w3_gate_ln cap=$_w3_cap_ln count=$_w3_gate_n) (#881 WO-3, pr-891 a F8)"
+    fi
+    if printf '%s\n' "$_w3_block" | grep -qF 'sudo -u "$OPENCODE_USER" XDG_RUNTIME_DIR="/run/user/$oc_uid" \' &&
+        printf '%s\n' "$_w3_block" | grep -qF 'sudo -u "$OPENCODE_USER" \' &&
+        printf '%s\n' "$_w3_block" | grep -qF 'systemctl --user restart docker.service 2>/dev/null || _ocd_rc=$?'; then
+        pass "daemon restart: both attempt arms pinned (XDG + bare) (#881 WO-3)"
+    else
+        fail "daemon restart: attempt arm spellings incomplete (#881 WO-3)"
+    fi
+    if printf '%s\n' "$_w3_block" | grep -qF 'echo "  sudo -u $OPENCODE_USER XDG_RUNTIME_DIR=/run/user/$oc_uid""' &&
+        printf '%s\n' "$_w3_block" | grep -qF 'echo "  sudo -u $OPENCODE_USER systemctl --user restart docker.service"'; then
+        pass "daemon restart: both hint spellings pinned (XDG + bare) (#881 WO-3)"
+    else
+        fail "daemon restart: hint spellings incomplete (#881 WO-3)"
+    fi
+else
+    fail "port-start block extractable (WO-3 restart pins; empty extraction)"
+fi
+
 echo ""
 suite_done "install core tests"

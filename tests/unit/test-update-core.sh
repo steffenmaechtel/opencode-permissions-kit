@@ -632,6 +632,47 @@ else
     fail "recovery copy missing after failed deploy (#376 B5)"
 fi
 
+# --- 18b. old-layout prune failure + dangling-symlink arms (pr-891 a F1) ---------
+# The install twin's executed drive (test-install-core.sh) covers the same
+# fix there; this drive covers the update side: an rm that FAILS must warn
+# and leave the path, a DANGLING symlink ([ -e ] is false — it follows
+# links) must still be removed and announced. The sudo stub fails exactly
+# one rm (the ddev-as-opencode operand); every other rm runs real.
+mkdir -p "$WORK/ldir3" "$WORK/updbackups3"
+printf 'stub\n' >"$WORK/ldir3/ddev-as-opencode.sh"
+ln -s "$WORK/ldir3/nonexistent-target" "$WORK/ldir3/ddev-handover.sh"
+_upf_out=$(
+    UPD_BACKUP_ROOT="$WORK/updbackups3" sh -c '
+        FILES_ROOT="$1/froot"
+        LIBDIR="$1/ldir3"
+        log() { echo "log: $*"; }
+        ui_section() { :; }
+        ui_success() { :; }
+        ui_detail() { echo "detail: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        die() { echo "die: $*"; exit 1; }
+        lib_deploy() { return 0; }
+        sudo() {
+            if [ "$1" = rm ] && printf "%s" "$*" | grep -q ddev-as-opencode; then
+                return 1
+            fi
+            "$@"
+        }
+        . "$2"
+        update_redeploy_library
+    ' _ "$WORK" "$LIB" 2>&1
+) || true
+if printf '%s\n' "$_upf_out" | grep -qF "warn: could not remove old file: $WORK/ldir3/ddev-as-opencode.sh" &&
+    printf '%s\n' "$_upf_out" | grep -qF "log: old-layout cleanup FAILED for $WORK/ldir3/ddev-as-opencode.sh" &&
+    [ -f "$WORK/ldir3/ddev-as-opencode.sh" ] &&
+    [ ! -L "$WORK/ldir3/ddev-handover.sh" ] &&
+    printf '%s\n' "$_upf_out" | grep -qF "detail: removed old file: $WORK/ldir3/ddev-handover.sh" &&
+    printf '%s\n' "$_upf_out" | grep -qF 'log: library re-deployed'; then
+    pass "old-layout cleanup failure arms: rm failure warns + path survives, dangling symlink removed, re-deploy succeeds (pr-891 a F1)"
+else
+    fail "old-layout cleanup failure arms drive (out=$_upf_out) (pr-891 a F1)"
+fi
+
 # --- 19. binary backup base is durable (#376 B3') ---------------------------------
 # Static + executed hybrid: no volatile mktemp may remain in the
 # upgrade path, the backup lands in $UPD_BACKUP_DIR/bin, and the
