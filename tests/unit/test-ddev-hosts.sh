@@ -178,6 +178,18 @@ fi
 _d5_state="$(cd "$WORK/globcwd" && sh -c 'set -f; . "$1" && ddev_hosts_missing "$2" >/dev/null; case $- in *f*) echo GLOB-OFF ;; *) echo GLOB-ON ;; esac' _ "$HOSTS" "$WORK/globproj")"
 assert_eq "caller's set -f survives the missing loop (R-a5)" "GLOB-OFF" "$_d5_state"
 
+# (#881 WO-2) a space-carrying yaml list item must arrive at the charset
+# gate WHOLE (line-wise read). The old for-word split broke the line on
+# its interior space, and both fragments passed the gate as separate
+# charset-clean "hostnames" that were rendered and added separately. The
+# gate refuses the whole line (whitespace is outside the allowed charset)
+# — ddev itself never writes such names.
+mkdir -p "$WORK/spaceproj/.ddev"
+printf 'name: spaceproj\nproject_tld: example.com\nadditional_hostnames:\n  - "foo bar"\n' >"$WORK/spaceproj/.ddev/config.yaml"
+assert_eq "missing: space-carrying yaml item refused whole, not split into fragments (#881 WO-2)" \
+    "spaceproj.example.com" \
+    "$(DDEV_WIN_HOSTS="$WORK/nonexistent" sh -c '. "$1" && ddev_hosts_missing "$2"' _ "$HOSTS" "$WORK/spaceproj")"
+
 # Word-boundary safety: a longer hostname containing the checked one must
 # NOT count as present.
 printf '127.0.0.1 localhost\n127.0.0.1 xbase-typo3-modulset.localy\n' >"$WORK/winhosts2"

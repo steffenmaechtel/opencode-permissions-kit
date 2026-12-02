@@ -1040,7 +1040,17 @@ un_user_remove() {
             run_q sudo loginctl disable-linger "$OPENCODE_USER"
             run_q sudo systemctl stop "user@$OC_UID.service"
             # Rootless podman storage keeps the home busy — reset it (best-effort).
-            run_q sudo -u "$OPENCODE_USER" XDG_RUNTIME_DIR=/run/user/"$OC_UID" podman system reset --force
+            # XDG_RUNTIME_DIR follows the migrate runner's gate
+            # (_ddev_migrate_run_as, #881 WO-3): set it only when
+            # /run/user/<uid> exists — without a lingering session the
+            # unconditional assignment pointed podman at a nonexistent
+            # directory (this arm runs AFTER disable-linger/stop, so the
+            # dir may already be gone here).
+            if [ -d "/run/user/$OC_UID" ]; then
+                run_q sudo -u "$OPENCODE_USER" XDG_RUNTIME_DIR=/run/user/"$OC_UID" podman system reset --force
+            else
+                run_q sudo -u "$OPENCODE_USER" podman system reset --force
+            fi
             # Stopping the user manager can leave a rootless container's init
             # (e.g. docker-rootless `catatonit`) orphaned and re-parented to
             # init.scope; userdel refuses while ANY process of the user runs.

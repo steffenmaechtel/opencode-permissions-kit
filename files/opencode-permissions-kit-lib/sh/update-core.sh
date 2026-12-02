@@ -412,6 +412,13 @@ update_redeploy_shell_hooks() {
                     "$cf" 2>/dev/null; then
                     sudo sed -i "s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh|g" "$cf"
+                    # Coexisting-spellings dedupe (#881 WO-1, the ddev-hook
+                    # twin): BOTH spellings present rewrote into TWO
+                    # identical current lines. Keep the first kit hook line
+                    # and drop later duplicates (GNU 0,/re/ first-match
+                    # range; the line-text anchor never touches user lines).
+                    sudo sed -i "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/!{""\
+/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/d;}" "$cf"
                 else
                     echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # opencode permissions kit""\
@@ -433,6 +440,15 @@ update_redeploy_shell_hooks() {
                         "$cf" 2>/dev/null; then
                         sudo sed -i "s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh|g" "$cf"
+                        # When BOTH spellings coexisted (reachable via the
+                        # install side's pre-#881-WO-1 re-install shape) the
+                        # rewrite yielded TWO identical current lines and
+                        # nothing deduped. Keep the first kit hook line and
+                        # drop later duplicates (GNU 0,/re/ first-match
+                        # range; the line-text anchor never touches user
+                        # lines).
+                        sudo sed -i "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/!{""\
+/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/d;}" "$cf"
                     else
                         echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit""\
