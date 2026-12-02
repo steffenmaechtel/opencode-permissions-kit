@@ -1814,6 +1814,74 @@ else
     fail "update.sh gate arms (pr-00263 a F2b)"
 fi
 
+# --- #881 WO-4: canonical-identity notice in the update pre-flight ----------------
+# Extract and drive REAL (the _f2bG idiom above): a conf user or group
+# other than 'opencode' renders its warn row plus the remediation rows;
+# canonical values render nothing; a newline-bearing value cannot forge
+# a second transcript line (the rows are sanitized -- the pr-00263 a F9
+# class; OPENCODE_GROUP reaches update.sh without a shape gate of its
+# own). The row assertions key on the ROW PREFIX: the remediation
+# detail names both keys, so a bare 'OPENCODE_GROUP=' phrase would match
+# the detail and never discriminate the group arm. The seat pin holds
+# the block after the user shape gate (whose fallback the user row
+# relies on) and before the confirmation prompt it refers to.
+_f881G="$(sed -n '/^if \[ "\$OPENCODE_USER" != "opencode" \] ||/,/^fi$/p' "$UPDATE")"
+if [ -n "$_f881G" ] && printf '%s' "$_f881G" | grep -q 'OPENCODE_USER=' &&
+    printf '%s' "$_f881G" | grep -q 'OPENCODE_GROUP=' && printf '%s' "$_f881G" | grep -q 'ui_detail'; then
+    pass "update.sh canonical-identity notice extractable (#881 WO-4)"
+else
+    fail "update.sh canonical-identity notice extractable (#881 WO-4)"
+fi
+_f881_run() {
+    (
+        INSTALL_CONF="$WORK/ic.conf"
+        OPENCODE_USER="$1"
+        OPENCODE_GROUP="$2"
+        ui_warn() { echo "warn: $1"; }
+        ui_detail() { echo "detail: $1"; }
+        log() { echo "log: $1"; }
+        eval "$_f881G"
+    ) 2>&1
+}
+_f881_user=$(_f881_run agent-x opencode)
+_f881_grp=$(_f881_run opencode devs-x)
+_f881_both=$(_f881_run agent-x devs-x)
+_f881_none=$(_f881_run opencode opencode)
+_f881_nl=$(_f881_run "$(printf 'oco\nd')" opencode)
+if printf '%s\n' "$_f881_user" | grep -qF "warn: install.conf names OPENCODE_USER='agent-x'" &&
+    ! printf '%s\n' "$_f881_user" | grep -qF 'warn: install.conf names OPENCODE_GROUP=' &&
+    printf '%s\n' "$_f881_user" | grep -qF "detail: answer 'n' below unless this is intended" &&
+    printf '%s\n' "$_f881_user" | grep -qF "detail: in $WORK/ic.conf" &&
+    printf '%s\n' "$_f881_user" | grep -qF "OPENCODE_USER='agent-x' OPENCODE_GROUP='opencode')" &&
+    printf '%s\n' "$_f881_user" | grep -q 'log: install.conf: non-canonical agent identity' &&
+    printf '%s\n' "$_f881_grp" | grep -qF "warn: install.conf names OPENCODE_GROUP='devs-x'" &&
+    ! printf '%s\n' "$_f881_grp" | grep -qF 'warn: install.conf names OPENCODE_USER=' &&
+    printf '%s\n' "$_f881_both" | grep -qF "warn: install.conf names OPENCODE_USER='agent-x'" &&
+    printf '%s\n' "$_f881_both" | grep -qF "warn: install.conf names OPENCODE_GROUP='devs-x'" &&
+    [ -z "$_f881_none" ]; then
+    pass "update.sh identity notice arms: user / group / both / canonical-silent (#881 WO-4)"
+else
+    fail "update.sh identity notice arms (#881 WO-4)"
+    printf 'user:[%s]\ngrp:[%s]\nboth:[%s]\nnone:[%s]\n' "$_f881_user" "$_f881_grp" "$_f881_both" "$_f881_none"
+fi
+_f881_nl_rows=$(printf '%s\n' "$_f881_nl" | grep -c '^warn:' || true)
+_f881_nl_lines=$(printf '%s\n' "$_f881_nl" | grep -c . || true)
+_f881_nl_foreign=$(printf '%s\n' "$_f881_nl" | grep -cv '^\(warn\|detail\|log\): ' || true)
+if [ "$_f881_nl_rows" = 1 ] && [ "$_f881_nl_lines" = 7 ] && [ "$_f881_nl_foreign" = 0 ] &&
+    printf '%s\n' "$_f881_nl" | grep -qF "warn: install.conf names OPENCODE_USER='oco?d'"; then
+    pass "update.sh identity notice: newline value sanitized, no forged row (#881 WO-4)"
+else
+    fail "update.sh identity notice: newline value sanitized (#881 WO-4)"
+    printf '        rows=%s lines=%s foreign=%s\n' "$_f881_nl_rows" "$_f881_nl_lines" "$_f881_nl_foreign"
+fi
+if live_src "$UPDATE" | awk '/^if \[ "\$OPENCODE_USER" != "opencode" \] \|\|/{s=NR}
+    /^if ! confirm "\$_uc_msg"; then$/{c=NR}
+    END{exit !(s && c && s < c)}'; then
+    pass "update.sh identity notice sits before the confirmation prompt (#881 WO-4)"
+else
+    fail "update.sh identity notice sits before the confirmation prompt (#881 WO-4)"
+fi
+
 # pr-00263 a F7: both conservative re-deploy skips carry a terminal
 # line — log() alone is the no-op stub when log.sh is missing from
 # both roots, and the in-code contract says the skip must not be silent.
