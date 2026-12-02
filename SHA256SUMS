@@ -7,7 +7,7 @@ c4e9519c341139b43037ff08cfb24537d7d8d0cedb7c708c57d1ea7b298bebb5  files/opencode
 3a413f5018b3cd0ca7fe481836f9eaf9e51ed63954d324ba04854e41c8e5c080  files/opencode-permissions-kit-lib/bin/ddev-migrate
 5bbb2268b90db2bb134bf23d92a9bee56b76c717e95940c8d3f15f982ca41bf5  files/opencode-permissions-kit-lib/bin/opencode-as-opencode
 52aee3fc092ddd141e2220055128360a5222c96b90fb9b48c39dcea33668f02d  files/opencode-permissions-kit-lib/bin/opk
-261e230d164bd33227622076dc6d26536544db473c3fb572720104e475077fac  files/opencode-permissions-kit-lib/bin/setup-container-backend
+15ff690f6f248ef94908991e807247d5638e0cdae463c311e78945666652196a  files/opencode-permissions-kit-lib/bin/setup-container-backend
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
 e5269abbf8eeb177dc294be7f0c19a80023559a71e73424049fffa2a107de1ba  files/opencode-permissions-kit-lib/git-heal/heal-index-head
