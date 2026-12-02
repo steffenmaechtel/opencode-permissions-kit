@@ -944,17 +944,17 @@ _O372D1C_OUT=$(
     ' _ "$_O372W/migrate-one.sh" 2>&1
 )
 if printf '%s\n' "$_O372D1C_OUT" | grep -qF 'SUDO: rm -rf' &&
-    printf '%s\n' "$_O372D1C_OUT" | grep -qF 'perm walk skipped on /home/oc/.agents (resolve)' &&
+    printf '%s\n' "$_O372D1C_OUT" | grep -qF 'SUDO: find' &&
     printf '%s\n' "$_O372D1C_OUT" | grep -qF 'success: agent resources MOVED:'; then
     pass "move-mode control: source removed after copy AND baseline phase (pr-00429 b D1)"
 else
     fail "move-mode happy path must still remove the source (out=$_O372D1C_OUT) (pr-00429 b D1)"
 fi
-# The baseline phase's marker in this stub world is the resolve-skip
-# warn (#885 a A1): the walks' act-time containment resolves the root
-# first, and /home/oc/.agents never exists under the echo-sudo stubs —
-# the fail-safe skip + its own warn IS the baseline phase executing.
-# The pin asserts the source removal still waits for that phase.
+# The baseline phase's marker is the `SUDO: find` echo again (#885 b R1):
+# the walks' resolve runs through sudo (the acts' privilege context), so
+# the echo-sudo stub captures a non-empty base and the walk statements
+# emit — the stub world observes the baseline legs directly again. The
+# pin asserts the source removal still waits for that phase.
 # rm -rf census (#571): the move-mode source removal carries the `:?`
 # empty-variable guard — a deliberate strengthening of the shipped-code
 # standard in tests/AGENTS.md "Test sandbox" (the rm suffix guard,
@@ -970,35 +970,44 @@ check_live "move-mode rm -rf carries the :? empty-variable guard (rm -rf census,
 # re-install dst holds agent-owned subtrees the merge never
 # re-attributes — the worker must re-resolve every operand before its
 # chmod (the #852 walk-window class). The worker body is extracted from
-# the shipped function by its argv0 marker and executed directly
-# against a scratch fixture: the inside dir gets g+rwxs, the stale
-# string whose resolution leaves the base is skipped. Behavioral — a
-# deleted case-guard reds here; the git-protection twin's containment
+# the shipped function by LINE ANCHORS (grep -nF on the d-leg's find
+# statement and its g+rwxs closing line) cut out by a numeric sed
+# range: the two-address regex-range form was observed inconsistent
+# across equivalent start spellings during round b's verification (28
+# vs 390-line captures of the same file — sed re-arms the range at the
+# f-leg's opening statement, #885 b B2), so the anchors are resolved to
+# line numbers first. The extraction must yield a non-empty body
+# carrying the case-guard, else this reds loud before any behavior arm
+# runs; behavioral — a deleted case-guard reds the leaf assert below
+# (the stale operand is a leaf UNDER the swap point, resolving to
+# exactly the asserted node), and the git-protection twin's containment
 # is behavior-pinned in test-git-protection-core.sh (#852).
 _MGC_W="$(work_new)"
 mkdir -p "$_MGC_W/tree/sub" "$_MGC_W/out/leaf"
 chmod 750 "$_MGC_W/out/leaf"
-sed -n "/-exec sh -c '/,/' _opk_mgc /p" "$_MIG_CORE" >"$_MGC_W/invocation.txt"
-# the worker body sits between the opening-quote line and the closing
-# `' _opk_mgc ` line — strip both, keep the middle; a drifted
-# extraction must yield a non-empty body carrying the case-guard, else
-# this reds loud before any behavior arm runs.
+_mgc_a=$(grep -nF -- '-type d -exec sh -c' "$_MIG_CORE" | cut -d: -f1)
+_mgc_b=$(grep -nF -- "' _opk_mgc \"\$_opk_mg_base\" g+rwxs" "$_MIG_CORE" | cut -d: -f1)
+sed -n "${_mgc_a:-0},${_mgc_b:-0}p" "$_MIG_CORE" >"$_MGC_W/invocation.txt"
 sed '1d;$d' "$_MGC_W/invocation.txt" >"$_MGC_W/worker.sh"
 if [ -s "$_MGC_W/worker.sh" ] &&
     grep -q 'readlink -f' "$_MGC_W/worker.sh" &&
     grep -qF '"$b" | "$b"/*' "$_MGC_W/worker.sh"; then
     pass "contained-walk worker extracted from _opk_migrate_one, case-guard present (#885 a A1)"
 else
-    fail "worker extraction failed or the containment guard is gone (body=$(wc -l <"$_MGC_W/worker.sh" 2>/dev/null) lines) (#885 a A1)"
+    fail "worker extraction failed or the containment guard is gone (a=$_mgc_a b=$_mgc_b body=$(wc -l <"$_MGC_W/worker.sh" 2>/dev/null) lines) (#885 a A1)"
 fi
 # behavioral: the stale string for an outside-redirected operand skips,
 # the inside operand is chmod'd — the batched-exec instant, simulated
-# by delivering the stale string directly to the worker.
+# by delivering the stale strings directly to the worker. The stale
+# operand is a leaf UNDER the swap point (tree/deep -> out): its
+# resolution IS the asserted node, so a deleted guard lands the chmod
+# exactly where the assert looks (#885 b B1 — the swap point itself is
+# not discriminative; chmod does not recurse).
 chmod 755 "$_MGC_W/tree/sub"
 ln -s "$_MGC_W/out" "$_MGC_W/tree/deep"
 _rc=0
 sh "$_MGC_W/worker.sh" "$_MGC_W/tree" g+rwxs \
-    "$_MGC_W/tree/sub" "$_MGC_W/tree/deep" 2>/dev/null || _rc=$?
+    "$_MGC_W/tree/sub" "$_MGC_W/tree/deep/leaf" 2>/dev/null || _rc=$?
 if [ "$_rc" = 0 ] &&
     [ "$(stat -c %A "$_MGC_W/tree/sub")" = "drwxrwsr-x" ] &&
     [ "$(stat -c %A "$_MGC_W/out/leaf")" = "drwxr-x---" ]; then

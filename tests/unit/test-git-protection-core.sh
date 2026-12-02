@@ -2617,11 +2617,17 @@ fi
 # migrate heal had already armed it, so nothing but the revert's own
 # walk can restore the setgid shape.
 _gp1store=$(sed -n 's/^gitdir: //p' "$WORK/roots/r1/proj1/.git")
-# guarded: an empty read (a non-pointer .git after a pin reorder) must
-# fail the pin's asserts, not degenerate to `chmod 755 /refs/heads` and
-# abort the whole set -e suite (#885 a Q5)
+# guarded: an empty read (a non-pointer .git after a pin reorder) fails
+# the pin HERE, by design — the degenerate alternative was
+# `chmod 755 /refs/heads` aborting the whole set -e suite (#885 a Q5),
+# and a silent skip would false-pass: revert_one returns rc 0 on a
+# non-pointer .git ("skip: no pointer file") and the chattr grep passes
+# on a stale accumulating log (#885 b R2), so the explicit fail is the
+# only enforced loud path.
 if [ -n "$_gp1store" ]; then
     chmod 755 "$_gp1store/refs/heads"
+else
+    fail "revert fixture: the pointer read came back empty — the strip precondition is unapplyable (#885 b R2)"
 fi
 _rc=0
 _out=$(_core_run '_gp_revert_one "$WORK/roots/r1/proj1"') || _rc=$?
