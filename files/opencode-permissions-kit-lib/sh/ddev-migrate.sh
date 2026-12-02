@@ -460,14 +460,12 @@ ddev_migrate_export() {
         printf '%s\n' "$dm_missing" |
             LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/|/ — /' -e 's/^/    /'
     fi
-    dm_list=$(ddev_migrate_projects "$dm_home/.ddev" "$@")
-    [ -n "$dm_list" ] || {
-        echo "  no ddev projects under the registered roots."
-        return 1
-    }
-    # Registry entries outside the given roots are legal by design (the
-    # kit only takes over registered roots) — but a silently shrinking
-    # dump set is the #1 migration surprise. Say it loudly, with names.
+    # Same placement duty for registry entries OUTSIDE the given roots
+    # (R-b4, the placement twin of R-a1): the early return below would
+    # say "no ddev projects under the registered roots." without naming
+    # them. These entries are legal by design (the kit only takes over
+    # registered roots) — but a silently shrinking dump set is the #1
+    # migration surprise. Say it loudly, with names.
     dm_outside=$(ddev_migrate_outside "$dm_home/.ddev" "$@")
     if [ -n "$dm_outside" ]; then
         echo "  WARNING: $(printf '%s\n' "$dm_outside" | grep -c .) registered ddev project(s)""\
@@ -476,6 +474,11 @@ ddev_migrate_export() {
         # run-collapsing like the helper (#642 b S2).
         printf '%s\n' "$dm_outside" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^/    /'
     fi
+    dm_list=$(ddev_migrate_projects "$dm_home/.ddev" "$@")
+    [ -n "$dm_list" ] || {
+        echo "  no ddev projects under the registered roots."
+        return 1
+    }
 
     dm_stamp=$(date +%Y%m%d-%H%M%S)
     # Resume: an interrupted install (Ctrl-C mid-export, or the

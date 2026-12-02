@@ -788,6 +788,17 @@ check_live "stale hook line removed when the gate refuses (update heal, #824 D7)
     "$UPDATE_CORE" -qF 'stale ddev-terminal hook removed from'
 check_live "hook cleanup failure warns loudly (update heal, #824 D7)" \
     "$UPDATE_CORE" -qF 'could not remove the stale ddev-terminal hook'
+# (PR #876 round b R-b3) the both-spellings alternation bytes, pinned for
+# the install side: the executed proof lives on the update side
+# (test-update-flags.sh custom arm, sabotage-proven in review cycle b-S5),
+# the install arm is byte-identical (diff-verified) and defense-in-depth
+# (install.sh pins OPENCODE_USER, never sources install.conf) — these
+# static pins carry its alternation; a full install-side execution
+# harness stays deferred (pin-cost budget, no shipped flow reaches it).
+check_live "legacy spelling in the stale-hook grep alternation (install, #876 b R-b3)" \
+    "$INSTALL_CORE" -qF "-e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]'"
+check_live "legacy spelling in the stale-hook sed deletion (install, #876 b R-b3)" \
+    "$INSTALL_CORE" -qF "-e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d'"
 # #407 a P1: bare-name pin retargeted to the lib — install.sh's only
 # remaining match was the bootstrap stub definer (vacuous pass, its
 # label lied); the real handover call lives in do_deploy_phase.

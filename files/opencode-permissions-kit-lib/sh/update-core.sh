@@ -445,10 +445,14 @@ update_redeploy_shell_hooks() {
                     -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]' \
                     "$cf" 2>/dev/null; then
                     # The alternation covers the pre-0.0.29 legacy spelling
-                    # (R-a4): the retired top-level ddev-as-opencode.sh was
-                    # deployed by old installs and lib_deploy never prunes —
-                    # where the file still exists the legacy [ -f ] guard is
-                    # TRUE and the opencode-hardcoded hook loads.
+                    # (R-a4): the removal arm matches LINE TEXT, not file
+                    # existence — a custom user's rc keeps neither spelling.
+                    # On this path update_redeploy_library has already
+                    # pruned the retired top-level file (update.sh runs it
+                    # before this phase), so the legacy [ -f ] guard is
+                    # FALSE and the line is inert here — the removal is
+                    # text hygiene; the guard-true case is the install
+                    # side's twin (install-core.sh never prunes).
                     if sudo sed -i \
                         -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
                         -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \

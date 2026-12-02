@@ -1166,9 +1166,10 @@ if [ -n "$_hk_block" ]; then
     # would otherwise reinstall the broken wrapper on every run, undoing
     # the install-side gate.
     mkdir -p "$WORK/hku-custom"
-    # Plant BOTH spellings (R-a4): the current line and the pre-0.0.29
-    # legacy one — the retired top-level file may still exist on that
-    # lineage (lib_deploy never prunes), so the removal must sweep both.
+    # Plant BOTH spellings (R-a4): the removal arm matches LINE TEXT, not
+    # file existence (update_redeploy_library prunes the retired top-level
+    # file earlier in the same update run — this sweep is rc-text hygiene;
+    # the install-side twin, which never prunes, owns the guard-true case).
     printf '# plain rc\n' >"$WORK/hku-custom/.bashrc"
     printf "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . \
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)\n" >>"$WORK/hku-custom/.bashrc"

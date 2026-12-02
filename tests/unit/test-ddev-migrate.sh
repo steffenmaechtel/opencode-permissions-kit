@@ -182,6 +182,20 @@ assert_eq "root filter applies to project_list.yaml projects too" \
     "client07-test-260605|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha
 beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta" "$RESULT"
 
+# (R-b5) the missing leg on the MODERN layout: a project_list.yaml
+# registry with one gone under-roots entry and one existing one names
+# exactly the gone entry — the layout twin of the global_config pins.
+mkdir -p "$WORK/modernmiss/.ddev" "$WORK/modernmiss-roots/realentry"
+cat >"$WORK/modernmiss/.ddev/project_list.yaml" <<YML
+goneentry:
+    approot: $WORK/modernmiss-roots/goneentry
+realentry:
+    approot: $WORK/modernmiss-roots/realentry
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_missing \"\$2\" \"\$3\"" _ "$MIG" "$WORK/modernmiss/.ddev" "$WORK/modernmiss-roots") || true
+assert_eq "missing filter names the gone entry on the project_list.yaml layout (R-b5)" \
+    "goneentry|$WORK/modernmiss-roots/goneentry" "$RESULT"
+
 # Both layouts side by side (mid-migration home): entries from both
 # files are emitted — duplicates are tolerated downstream (the export
 # resume logic skips projects already in the manifest).
@@ -427,6 +441,59 @@ if printf '%s' "$AG_OUT" | grep -qF 'vanished1 — /var/tmp/opencode-ddev-mig-ro
     pass "export warns FIRST when every under-roots entry is gone (R-a1)"
 else
     fail "export must name gone entries before the no-projects return (R-a1, rc=${_agrc:-0}, first=$_ag_first, out=$AG_OUT)"
+fi
+
+# (R-b4) the outside twin, placed the same way: entries OUTSIDE the roots
+# must be named BEFORE the "no ddev projects" early return — the placement
+# the R-a1 move gave the missing leg now covers both legs. The approots
+# exist but sit outside the roots operand ($WORK is scratch, never under
+# the fixed root).
+mkdir -p "$WORK/alloutside/.ddev" "$WORK/elsewhere/one" "$WORK/elsewhere/two"
+cat >"$WORK/alloutside/.ddev/global_config.yaml" <<YML
+project_info:
+  outside1:
+    approot: $WORK/elsewhere/one
+  outside2:
+    approot: $WORK/elsewhere/two
+YML
+_aorc=0
+AO_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-ao" DDEV_LOG="$WORK/ao-ddev.log" \
+    DDEV_MIG_DEV_HOME="$WORK/alloutside" \
+    PATH="$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _aorc=$?
+_ao_first=$(printf '%s' "$AO_OUT" | grep -n 'are OUTSIDE the given roots\|no ddev projects' | head -1)
+if printf '%s' "$AO_OUT" | grep -qF 'outside1' &&
+    printf '%s' "$AO_OUT" | grep -qF 'outside2' &&
+    printf '%s' "$AO_OUT" | grep -q 'no ddev projects under the registered roots' &&
+    case "$_ao_first" in *OUTSIDE\ the\ given\ roots*) true ;; *) false ;; esac then
+    pass "export names outside-roots entries BEFORE the no-projects return (R-b4)"
+else
+    fail "export must name outside entries before the no-projects return (R-b4, rc=${_aorc:-0}, first=$_ao_first, out=$AO_OUT)"
+fi
+
+# (R-b4/R-b6) mixed registry, order pinned: MISSING prints before OUTSIDE,
+# both before the no-projects return.
+mkdir -p "$WORK/mixedwo/.ddev" "$WORK/elsewhere/three"
+cat >"$WORK/mixedwo/.ddev/global_config.yaml" <<YML
+project_info:
+  goneproj:
+    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone3
+  farproj:
+    approot: $WORK/elsewhere/three
+YML
+_mwrc=0
+MW_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-mw" DDEV_LOG="$WORK/mw-ddev.log" \
+    DDEV_MIG_DEV_HOME="$WORK/mixedwo" \
+    PATH="$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _mwrc=$?
+_mw_missing=$(printf '%s' "$MW_OUT" | grep -n 'have a MISSING approot' | head -1 | cut -d: -f1)
+_mw_outside=$(printf '%s' "$MW_OUT" | grep -n 'are OUTSIDE the given roots' | head -1 | cut -d: -f1)
+_mw_return=$(printf '%s' "$MW_OUT" | grep -n 'no ddev projects' | head -1 | cut -d: -f1)
+if [ -n "$_mw_missing" ] && [ -n "$_mw_outside" ] && [ -n "$_mw_return" ] &&
+    [ "$_mw_missing" -lt "$_mw_outside" ] && [ "$_mw_outside" -lt "$_mw_return" ]; then
+    pass "export warns MISSING before OUTSIDE before the no-projects return (R-b4/R-b6)"
+else
+    fail "warning order wrong (R-b4/R-b6, missing=$_mw_missing outside=$_mw_outside return=$_mw_return, out=$MW_OUT)"
 fi
 
 # Per project: start -> export-db -> stop (one at a time); ONE poweroff at
