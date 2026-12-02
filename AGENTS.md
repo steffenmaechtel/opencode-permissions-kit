@@ -190,8 +190,7 @@ make e2e-rootless        # docker-rootless e2e (skips without systemd-in-contain
 waves of ≤ 5 and backfill as seats free up — an over-wide launch hits
 provider rate limits (the 2026-10-22 meta run lost 1 of 8 seats that
 way). Reviewer subagents always run the fast tier (house instance:
-GLM-5.3-Flash), regardless of batch size — a rate-limit bullet's
-strong-model naming covers non-review fan-outs, and verifiers stay a
+GLM-5.3-Flash), regardless of batch size — verifiers stay a
 strong-tier role of their own; the pair and its cost why:
 [review-concept.md](agent/review-concept.md#parallel-reviewer-agents).
 Exceptions, in order of precedence:
