@@ -41,27 +41,47 @@ Enumerated by class; the raw sweep finds candidates, reading
 classifies them:
 
 - **Conf-reading surfaces** — resolve the identity from `install.conf`.
-  The sweep (`git grep -E 'OPENCODE_USER' <sha> -- files/`, comment
-  lines dropped: 296 references in 22 files; `OPENCODE_GROUP`: 82 in
-  12) is an upper bound — it counts stamp defaults beside true conf
-  reads — so the split below reads the sites, not the grep.
-  Resolution runs in three shapes:
-  - charset gate + canonical fallback on an EMPTY or shape-invalid
-    value: `management/update.sh` (the `OPENCODE_USER` case gate),
-    `sh/uninstall-core.sh` (`un_opencode_user_gate`), `bin/opk`
-    (ensure-shared);
-  - ungated read + canonical fallback on an EMPTY value only — a
-    shape-invalid value is USED verbatim: `sh/git-protection-core.sh`
-    (`_gp_agentuser`), `sh/git-heal-core.sh` (`_ghc_agentuser`),
+  The sweep (`git grep -l OPENCODE_USER -- files/` at HEAD) lands 22
+  files; every resolution site was read and classified (PR #887 fix
+  wave b, 2026-12-02). Resolution runs in five measured classes —
+  three clean shapes and two hybrids; the raw reference count (296 in
+  22 at 7acc0da5; `OPENCODE_GROUP`: 82 in 12) is an upper bound that
+  counts uses beside resolutions:
+  - **Gate + canonical fallback on an EMPTY or shape-invalid value**
+    (8): `management/update.sh`, `management/config.sh` (the shared
+    lib — update, uninstall, opk, doctor, ddev-as-opencode,
+    wsl-browser-bridge, deploy-lib and fs-baseline inherit its gate
+    through sourcing), `management/status.sh`, `sh/uninstall-core.sh`
+    (`un_opencode_user_gate`), `bin/opk` (ensure-shared),
+    `bin/ddev-as-opencode`, `bin/ddev-migrate`, `sh/ddev-migrate.sh`
+    (export arm) — the last three split the empty fallback from the
+    gate, same observable contract.
+  - **Ungated read + canonical fallback on an EMPTY value only; a
+    shape-invalid value is USED verbatim where the reader reads the
+    conf itself** (6): `sh/git-protection-core.sh` (`_gp_agentuser`),
+    `sh/git-heal-core.sh` (`_ghc_agentuser`),
     `git-heal/heal-index-head`, `sh/status-core.sh` (the
-    ddev-as-opencode hop);
-  - no gate, no fallback — REFUSES on an empty value and existence
-    checks the name: `sh/handover-core.sh` (`opk handover opencode`).
-  The ownership-deciding readers span the last two shapes: the heal
-  and consent surfaces pass a shape-invalid value onward, handover
-  refuses. (Three-shape split measured at 7acc0da5 and re-verified at
-  HEAD in the PR #887 review-a fix wave; it replaces the earlier
-  "one shared charset-gate idiom" claim.)
+    ddev-as-opencode hop — entry-gated upstream through
+    `management/status.sh`, so verbatim use is unreachable via the
+    shipped entry), `tui/kit-mode.tsx`, `tui/kit-mode-2x.tsx` (regex
+    conf read; empty reads as no-bypass).
+  - **No gate, no fallback — refuses on empty, existence-checks the
+    name** (1): `sh/handover-core.sh` (`opk handover opencode`).
+  - **Hybrid — refuses on empty but gates + falls back on a
+    shape-invalid value** (1): `sh/doctor-core.sh`
+    (`doctor_daemon_user`).
+  - **Hybrid — empty-only fallback, no gate, existence refusal** (1):
+    `bin/setup-container-backend`.
+  The remaining sweep sites carry no own resolution: the pinned
+  literal class (`files/install.sh`, the `OPENCODE_USER="opencode"`
+  default; `sh/install-core.sh` — its #824 D7 gate is
+  defense-in-depth, unreachable while install.sh never sources the
+  conf), entry defaults feeding a gated core
+  (`management/uninstall.sh` feeds uninstall-core's gate) and
+  consumers of already-gated values (`sh/update-core.sh`,
+  `sh/path-sane.sh` — empty-only fallback at its own site, callers
+  feed gated values). The `OPENCODE_GROUP` readers (82/12) are
+  unclassified — recorded for #886.
 - **Pinned surfaces** — the literal `opencode`, no conf read
   (`/home/opencode`, `-u opencode`, `id -u opencode`,
   `ALL=(opencode)`; comment lines dropped: 63 code lines in 5 files).
