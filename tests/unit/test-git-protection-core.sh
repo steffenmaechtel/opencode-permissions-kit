@@ -1343,7 +1343,6 @@ fi
 # worker args $7-$10 line up: script, name, base, mode).
 mkdir -p "$WORK/cwbin" "$WORK/cw-out/leaf" "$WORK/cw-tree/sub/deep"
 chmod 750 "$WORK/cw-out/leaf"
-printf 'x' >"$WORK/cw-tree/sub/f1"
 {
     printf '%s\n' "$WORK/cw-tree"
     printf '%s\n' "$WORK/cw-tree/sub"
@@ -1356,7 +1355,10 @@ cat >"$WORK/cwbin/find" <<STUB_EOF
 # -exec sh worker is the walk's only shape) instead of walking; every
 # other invocation passes through to the real find (the path is baked
 # at write time, the house stub idiom). STUB_CW_LIST holds one path
-# per line, enumerated pre-swap.
+# per line — the pre-swap enumeration shape the batch delivers; the
+# deep/leaf entry never existed under the real tree, it IS the stale
+# string the containment must skip (its resolution leaves via the
+# planted symlink below).
 if [ "\${STUB_CW_LIST:-}" = "" ]; then
     exec $(command -v find) "\$@"
 fi
@@ -1398,24 +1400,22 @@ fi
 
 # The resolve-failure arm (#852, the L1 duty on the new skip): an
 # unresolvable walk root fails the leg rc-loud instead of proceeding
-# on an empty base. The fixture is a BROKEN-SYMLINK root on purpose:
-# cd fails (ENOENT) while find selects nothing and exits 0 — the
-# non-zero observable can only come from the resolve arm itself (a
-# 000 root would fail find too and mask the guard, the L4
-# environment-luck shape). Root-hermetic (#859): the guard keeps the
-# root CI honest the same way.
-if [ "$(id -u)" != 0 ]; then
-    mv "$WORK/cw-tree" "$WORK/cw-tree-real"
-    ln -s "$WORK/cw-tree/nowhere" "$WORK/cw-tree"
-    _rc=0
-    _core_run '_gp_perm_walk "$WORK/cw-tree" d g+rwxs' >/dev/null || _rc=$?
-    if [ "$_rc" -ne 0 ]; then
-        pass "perm-walk: an unresolvable root fails the leg loud, nothing walks (#852)"
-    else
-        fail "perm-walk: resolve arm (rc=$_rc) (#852)"
-    fi
+# on an empty base. The fixture is a SELF-REFERENTIAL symlink root on
+# purpose: cd fails (ELOOP — a plain-dangling root behaves identically,
+# both probed) while find selects nothing and exits 0 — the non-zero
+# observable can only come from the resolve arm itself (a 000 root
+# would fail find too and mask the guard, the L4 environment-luck
+# shape). Both failure modes are resolution failures, uid-independent
+# by construction — no root guard, the pin runs on root CI too
+# (#885 a S2).
+mv "$WORK/cw-tree" "$WORK/cw-tree-real"
+ln -s "$WORK/cw-tree/nowhere" "$WORK/cw-tree"
+_rc=0
+_core_run '_gp_perm_walk "$WORK/cw-tree" d g+rwxs' >/dev/null || _rc=$?
+if [ "$_rc" -ne 0 ]; then
+    pass "perm-walk: an unresolvable root fails the leg loud, nothing walks (#852)"
 else
-    echo "  SKIP  perm-walk resolve arm needs a non-root suite user (#859)"
+    fail "perm-walk: resolve arm (rc=$_rc) (#852)"
 fi
 
 # The heal's perm legs ride the contained worker (#852 wiring): a
@@ -2617,7 +2617,12 @@ fi
 # migrate heal had already armed it, so nothing but the revert's own
 # walk can restore the setgid shape.
 _gp1store=$(sed -n 's/^gitdir: //p' "$WORK/roots/r1/proj1/.git")
-chmod 755 "$_gp1store/refs/heads"
+# guarded: an empty read (a non-pointer .git after a pin reorder) must
+# fail the pin's asserts, not degenerate to `chmod 755 /refs/heads` and
+# abort the whole set -e suite (#885 a Q5)
+if [ -n "$_gp1store" ]; then
+    chmod 755 "$_gp1store/refs/heads"
+fi
 _rc=0
 _out=$(_core_run '_gp_revert_one "$WORK/roots/r1/proj1"') || _rc=$?
 if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/proj1/.git" ] &&

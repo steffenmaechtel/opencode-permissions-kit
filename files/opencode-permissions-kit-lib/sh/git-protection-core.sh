@@ -655,8 +655,10 @@ for path in paths:
 # re-resolves EVERY operand at act time (readlink -f against the
 # realpathed root, the 8f262d6e worker shape the birth-net walk and
 # heal-index-head's ref-dir leg carry) and skips an operand whose
-# resolution leaves the tree. A resolve failure (the root vanished or
-# is untraversable) skips the whole walk — fail-safe: the recoverable
+# resolution leaves the tree. A resolve failure (the root vanished, is
+# untraversable or is not a directory — a file-shaped root fails the
+# same arm, the old raw find's silent rc-0 on it was the unguarded
+# shape) skips the whole walk — fail-safe: the recoverable
 # perms stay unrepaired, nothing acts through an unresolved base.
 # The documented residual is the instant between the containment
 # check and the act itself (the same accepted shape as the fs-baseline

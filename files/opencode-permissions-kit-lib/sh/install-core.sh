@@ -2137,8 +2137,10 @@ do_deploy_phase() {
         # THROUGH the link (live-verified in review #370). Which legs
         # dereference: cp -a AND the chmod OPERANDS (chmod follows a
         # symlink command-line operand — no -P exists; measured,
-        # pr-00429 a C2); the find walks stay inside (find never
-        # descends a symlinked intermediate), chown -R stays bounded on
+        # (pr-00429 a C2); the find ENUMERATION stays inside (find never
+        # descends a symlinked intermediate — the batched acts are
+        # contained at act time by the workers below, #885 a A2),
+        # chown -R stays bounded on
         # current coreutils (-P default). Re-run the gate immediately
         # before the copy (it walks the chain again, covering a swapped
         # parent too) and skip loudly on a trip. Accepted residual
@@ -2158,11 +2160,13 @@ do_deploy_phase() {
         if sudo cp -a "$_opk_src/." "$_opk_dst/" 2>/dev/null; then
             # SECOND exec-time recheck (pr-00429 a C2): the baseline legs
             # below end in chmod OPERANDS that dereference a swapped leaf
-            # (the find walks themselves stay inside). A trip skips the
-            # baseline loudly — and move mode's source removal waits for
-            # the pass arm (pr-00429 b D1): the dev's original survives
-            # as recovery, so the re-run remedy below holds for BOTH
-            # modes (the entry gate skips a vanished source, and no
+            # (the find ENUMERATION stays inside — find never descends a
+            # symlinked intermediate — but the batched acts are contained
+            # at act time by the workers below, #885 a A2). A trip skips
+            # the baseline loudly — and move mode's source removal waits
+            # for the pass arm (pr-00429 b D1): the dev's original
+            # survives as recovery, so the re-run remedy below holds for
+            # BOTH modes (the entry gate skips a vanished source, and no
             # other code path baselines .claude/skills).
             if ! agent_home_sane "$OPENCODE_USER" "$_opk_dst"; then
                 ui_warn "agent resources copied but the sharing baseline was NOT applied:""\
@@ -2183,12 +2187,62 @@ do_deploy_phase() {
                 # covered by the recheck above: the walk includes every
                 # component of $_opk_dst's chain, $_opk_parent included.
                 # ORDER (0.0.45e W1, the 0.0.45c S4 class): the chmod walks
-                # run FIRST, while the copied-in tree is still dev-owned —
-                # chown-first would walk a just-re-owned, fully agent-writable
-                # tree (re-install over a live agent: scan-then-act for a
-                # racing agent); chown -R hands over LAST.
-                sudo find "$_opk_dst" -type d -exec chmod g+rwxs {} + 2>/dev/null || true
-                sudo find "$_opk_dst" -type f -exec chmod g+rw {} + 2>/dev/null || true
+                # run FIRST, while the copied-in entries are still
+                # dev-owned — chown-first would walk a just-re-owned, fully
+                # agent-writable tree (re-install over a live agent:
+                # scan-then-act for a racing agent); chown -R hands over
+                # LAST. On a re-install the walks also see agent-owned
+                # subtrees the merge never re-attributes (cp -a re-creates
+                # only the copied-in entries and the top dir — probed,
+                # #885 a A1) — which is exactly why the walks below carry
+                # act-time containment instead of relying on ownership.
+                # The workers re-resolve every operand at act time
+                # (readlink -f against the realpathed root, the #852
+                # walk-window class closure's shape): an intermediate
+                # component swapped between enumeration and the batched
+                # exec cannot redirect root's chmod outside the tree —
+                # the operand skips, the walk stays best-effort (`|| true`
+                # kept from the raw-find shape; a batch act failure rides
+                # the same swallow). A resolve failure skips the walks
+                # fail-safe and warns its own cause (the baseline stays
+                # partial; the next update re-applies it — the old
+                # silent-failure shape is gone, #885 a A1). The documented
+                # residual is the instant between the containment check
+                # and the act (the #420 a A4 shape, the _gp_perm_walk
+                # twin's contract).
+                _opk_mg_base=$(CDPATH='' cd -- "$_opk_dst" 2>/dev/null && pwd -P) || _opk_mg_base=""
+                if [ -n "$_opk_mg_base" ]; then
+                    sudo find "$_opk_dst" -type d -exec sh -c '
+                        b=$1
+                        m=$2
+                        shift 2
+                        _rc=0
+                        for d do
+                            case $(readlink -f -- "$d") in
+                                "$b" | "$b"/*) ;;
+                                *) continue ;;
+                            esac
+                            chmod "$m" -- "$d" 2>/dev/null || _rc=1
+                        done
+                        exit $_rc
+                    ' _opk_mgc "$_opk_mg_base" g+rwxs {} + 2>/dev/null || true
+                    sudo find "$_opk_dst" -type f -exec sh -c '
+                        b=$1
+                        m=$2
+                        shift 2
+                        _rc=0
+                        for d do
+                            case $(readlink -f -- "$d") in
+                                "$b" | "$b"/*) ;;
+                                *) continue ;;
+                            esac
+                            chmod "$m" -- "$d" 2>/dev/null || _rc=1
+                        done
+                        exit $_rc
+                    ' _opk_mgc "$_opk_mg_base" g+rw {} + 2>/dev/null || true
+                else
+                    ui_warn "perm walk skipped on $_opk_dst (resolve) — the sharing baseline is partial, the next update re-applies it"
+                fi
                 sudo chown -R "$OPENCODE_USER:$OPENCODE_GROUP" "$_opk_dst"
                 sudo chmod 2775 "$_opk_dst"
                 case "$1" in
