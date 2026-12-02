@@ -3477,19 +3477,25 @@ fi
 
 # Review a A3 (#875): nail <path> refuses a symlink-shaped pointer —
 # statically reachable, unlike the race gates above: the [ -f ] gate
-# follows symlinks, so a symlink→regular-file pointer passes it, and
-# pre-fix the flow reached chattr acting on the NAME (the string gates
-# validated only the content-spelled target). The [ -L ] arm skips
-# like the revert twin's (#754). The chattr stub's log must not grow.
+# follows symlinks, so a symlink→regular-file pointer passes it. The
+# [ -L ] arm skips like the revert twin's (#754); the shared name gate
+# in _gp_nail_one (review b B1) backs this up for the sweep and
+# migrate legs. The chattr stub's log must not grow.
 if [ "$(live_src "$CORE" | grep -cF '[ -L "$_gpnp_p/.git" ] && {')" -ne 1 ]; then
     fail "#875 a A3: _gp_nail_path carries the symlink refusal gate"
 else
     pass "#875 a A3: _gp_nail_path carries the symlink refusal gate"
 fi
+if [ "$(live_src "$CORE" | grep -cF '[ -L "$_gpn_p/.git" ] && {')" -ne 1 ]; then
+    fail "#875 b B1: _gp_nail_one carries the shared name-level symlink gate (covers sweep + migrate legs)"
+else
+    pass "#875 b B1: _gp_nail_one carries the shared name-level symlink gate (covers sweep + migrate legs)"
+fi
 _mkrepo "$WORK/roots/r1/symnail"
 rm -rf "${WORK:?}/roots/r1/symnail/.git"
 printf 'gitdir: %s\n' "$WORK/storage/symnail.git" >"$WORK/roots/r1/symnail-ptr-target"
 ln -s "$WORK/roots/r1/symnail-ptr-target" "$WORK/roots/r1/symnail/.git"
+mkdir -p "${WORK:?}/storage/symnail.git"
 _a3_stub_before=$(wc -l <"$GP_STUB_LOG" 2>/dev/null || echo 0)
 _rc=0
 _out=$(_core_run '_gp_nail_path "$WORK/roots/r1/symnail"') || _rc=$?

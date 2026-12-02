@@ -1414,6 +1414,17 @@ GPM_WTS
 # (#754 a A5).
 _gp_nail_one() {
     _gpn_p=$1 _gpn_gd=$2
+    # Review b B1 (L5 name gate, #875): the chattr leg below acts on
+    # the NAME — a symlink-shaped pointer name is never ours (the
+    # revert twin refuses it at its -L gate), and sealing would land
+    # on the link's target while _gp_has_i reports the pointer nailed.
+    # This is the SHARED leg gate: it covers all three call sites
+    # (the migrate nail leg, `nail <path>`, the sweep) — the A3 gate
+    # in _gp_nail_path covered one leg only.
+    [ -L "$_gpn_p/.git" ] && {
+        ui_warn "not nailing: .git is a symlink (not ours): $_gpn_p"
+        return 1
+    }
     _gpn_stor_rc=0
     _gpn_stor=$(_gp_storage) || _gpn_stor_rc=$?
     [ "$_gpn_stor_rc" -eq 0 ] || return 1
