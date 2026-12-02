@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**229 metas · 224 active · 5 retired · 36 review-pending · next due 2026-11-28**
+**231 metas · 226 active · 5 retired · 38 review-pending · next due 2026-11-28**
 
 ## Actionable
 
-- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225, RM-0226, RM-0227, RM-0228
+- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225, RM-0226, RM-0227, RM-0228, RM-0230, RM-0231
 - **Amended — pending:** RM-0028 (2026-10-15), RM-0007 (2026-10-16), RM-0004 (2026-10-17), RM-0116 (2026-10-24), RM-0018 (2026-10-28), RM-0061 (2026-10-28), RM-0071 (2026-10-28), RM-0115 (2026-10-28), RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0006 (2026-12-01), RM-0200 (2026-12-01), RM-0206 (2026-12-01), RM-0207 (2026-12-01), RM-0217 (2026-12-01), RM-0229 (2026-12-01), RM-0080 (2026-12-02)
 
 ## AGENTS.md
@@ -67,6 +67,13 @@
 | [RM-0040](0/0/4/RM-0040.md) | Fail loud vs. fail open. Maintainer | active | approved | 6m | 2027-05-20 |
 | [RM-0041](0/0/4/RM-0041.md) | Prove it in tests. Payload attempts | active | approved | 6m | 2027-05-20 |
 | [RM-0228](0/2/2/RM-0228.md) | Gate emptiness before prefix compares | active | **pending** | 1m | 2027-01-01 |
+
+### Agent identity (user and group)
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0230](0/2/3/RM-0230.md) | New code resolves the identity through | active | **pending** | 1m | 2027-01-02 |
+| [RM-0231](0/2/3/RM-0231.md) | A new consumer of the keys | active | **pending** | 1m | 2027-01-02 |
 
 ### Shell semantics (dash and POSIX sh)
 

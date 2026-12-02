@@ -236,10 +236,10 @@ The contract, the site classes and the hand-edit consequences live in
 - New code resolves the identity through the reader idiom — the conf
   key after its shape gate, canonical fallback — never through a fresh
   literal `-u opencode` / `/home/opencode` operand: a new pinned site
-  widens the class the open decision (#886) has to sweep.
+  widens the class the open decision (#886) has to sweep. (RM-0230)
 - A new consumer of the keys that drives a root action refuses on a
   non-canonical value instead of warning. `opk update`'s advisory seat
-  predates this rule and is the open decision's subject.
+  predates this rule and is the open decision's subject. (RM-0231)
 
 ## Shell semantics (dash and POSIX sh)
 
