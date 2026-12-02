@@ -19,7 +19,7 @@ a21b6f6ee642162ebbcc1602eef69649c128be87caa94239cb0cdcbfd4f83721  files/opencode
 b3ad447c382be34c2e19d4f7d8b02c9ebc4e76b6a44c6cf1eecb59b0b97eb159  files/opencode-permissions-kit-lib/management/doctor.sh
 d35c899c41b8b0274c6b4fcf783f69b11e0566832e1a338fdc6bbf8eb6755ca3  files/opencode-permissions-kit-lib/management/status.sh
 007e5bc8ebf0251dc1aacbf3d760db96939f6ed3aa315a28820f6576d4c50d33  files/opencode-permissions-kit-lib/management/uninstall.sh
-51ae7d6a3d278cde6f4cadcfd5ae17ecae87d286dda3ce7a056b5d2a419a1e47  files/opencode-permissions-kit-lib/management/update.sh
+2861271830994e2ab4cfa8f367610b0b8e1941ce2bfb35e91e626aed90765733  files/opencode-permissions-kit-lib/management/update.sh
 3a1c23aeec59d985d574bcbc50420f3e318c51ce5c30685e5bb9b54c3615d971  files/opencode-permissions-kit-lib/py/jsonc-parser.py
 a87cd57fa1da53d9a1746e13b0466269095cb19041061b90790408b781503d39  files/opencode-permissions-kit-lib/py/tui-register.py
 dcb8b17188cab386608f95f5e4b2fe3ae0a0cf87e624c4661be08074f32fa1e8  files/opencode-permissions-kit-lib/sh/advisories.sh
@@ -32,8 +32,8 @@ bb13f87e880916455b91f6fb469e098683b7b62067cdb8f7cea005de0ef1db82  files/opencode
 c12921605a682f946e7e6cbf4d6d5dff5267426b152a17cfda85ec902b846ab7  files/opencode-permissions-kit-lib/sh/doctor-core.sh
 2c0894162f004fdea46b61c9a499aef334e0b393f3cefba87137a9fe8bcfca62  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
-3d5627cd85a09f9e510aabe51c6e2f4044a0182a77439b802178593d1cd2520f  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
-0ade445afdd756db4294b919d5c5faa0cfea21d8d48f0df4fabe6d740be627b5  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
+eb4cc7464031ad664d243bcbd3a24f1b03abfaad7131ea3d1106522ec02c4b0d  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
+8e9155ce958ac71ed032a0dd07dc45b349dcd5996617aa59ebbbe35b316bc399  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 56339cbda1583f6b1706ade8d56fa0dd45a260d8ef6425a8246194650e79693e  files/opencode-permissions-kit-lib/sh/handover-core.sh
 949d3cea9805b57174897ecdb4c56a8c6c9de9f29f330ee9ce1b0f4865fde68f  files/opencode-permissions-kit-lib/sh/install-core.sh
 506bd2d6dd2d28a98556c66ca2c8cc686ff82932b7410d253802edf2269e51ae  files/opencode-permissions-kit-lib/sh/log.sh

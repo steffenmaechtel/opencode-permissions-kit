@@ -224,6 +224,23 @@ Patterns already in this repo:
 | version probes | strict `grep -oE` extract; empty means unknown, never a guess | wrapper, `management/status.sh` |
 | exact id comparison | `grep -qxF` (fixed string, whole line) | `sh/advisories.sh` callers, scan dedup |
 
+## Agent identity (user and group)
+
+The agent user and the sharing group are the canonical literal
+`opencode`; `install.conf`'s `OPENCODE_USER` / `OPENCODE_GROUP` are
+stamps the kit writes, not settings (decision 2026-12-02, #881 WO-4).
+The contract, the site classes and the hand-edit consequences live in
+[internal/records/agent-identity-canonical.md]
+(../internal/records/agent-identity-canonical.md) alone.
+
+- New code resolves the identity through the reader idiom — the conf
+  key after its shape gate, canonical fallback — never through a fresh
+  literal `-u opencode` / `/home/opencode` operand: a new pinned site
+  widens the class the open decision (#886) has to sweep. (RM-0230)
+- A new consumer of the keys that drives a root action refuses on a
+  non-canonical value instead of warning. `opk update`'s advisory seat
+  predates this rule and is the open decision's subject. (RM-0231)
+
 ## Shell semantics (dash and POSIX sh)
 
 The kit targets exactly two shells (dash and bash-as-sh — the SC3043

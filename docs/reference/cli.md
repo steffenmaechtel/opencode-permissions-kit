@@ -683,6 +683,11 @@ sudo opk upgrade-opencode --major 1       # switch back to latest 1.x
 sudo opk upgrade-opencode --version 2.0.11
 ```
 
+A hand-edited `install.conf` identity (`OPENCODE_USER` or
+`OPENCODE_GROUP` other than `opencode`) is called out before the
+confirmation prompt — both are stamps, not settings; see
+[Files and paths](files.md).
+
 Never touches `projects.conf` or the agent's `opencode.jsonc`. See
 [update](../how-to/update.md).
 

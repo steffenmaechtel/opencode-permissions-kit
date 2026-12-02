@@ -203,6 +203,11 @@ All readers (`status.sh`, `config.sh`, `update.sh`, `uninstall.sh`) treat a
 missing key with the new defaults; unknown legacy values are ignored, not
 inherited.
 
+The agent identity behind `OPENCODE_USER` / `OPENCODE_GROUP` — user and
+group are the canonical `opencode`, both keys are stamps, a hand-edited
+value is unsupported — is recorded in
+[agent-identity-canonical.md](agent-identity-canonical.md).
+
 ## 6. Install-time questions (final list)
 
 1. **Project folders** (`/var/www/vhosts` etc.) — unchanged.

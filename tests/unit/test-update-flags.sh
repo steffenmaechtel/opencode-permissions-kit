@@ -1814,6 +1814,99 @@ else
     fail "update.sh gate arms (pr-00263 a F2b)"
 fi
 
+# --- #881 WO-4: canonical-identity notice in the update pre-flight ----------------
+# Extract and drive REAL (the _f2bG idiom above): a conf user or group
+# other than 'opencode' renders its warn row plus the remediation rows;
+# canonical values render nothing; a newline-bearing value cannot forge
+# a second transcript line (the rows are sanitized -- the pr-00263 a F9
+# class; OPENCODE_GROUP reaches update.sh without a shape gate of its
+# own). The row assertions key on the ROW PREFIX: the remediation
+# detail names both keys, so a bare 'OPENCODE_GROUP=' phrase would match
+# the detail and never discriminate the group arm. The seat pin holds
+# the block after the user shape gate (whose fallback the user row
+# relies on) and before the confirmation prompt it refers to.
+_f881G="$(sed -n '/^if \[ "\$OPENCODE_USER" != "opencode" \] ||/,/^fi$/p' "$UPDATE")"
+if [ -n "$_f881G" ] && printf '%s' "$_f881G" | grep -q 'OPENCODE_USER=' &&
+    printf '%s' "$_f881G" | grep -q 'OPENCODE_GROUP=' && printf '%s' "$_f881G" | grep -q 'ui_detail'; then
+    pass "update.sh canonical-identity notice extractable (#881 WO-4)"
+else
+    fail "update.sh canonical-identity notice extractable (#881 WO-4)"
+fi
+_f881_run() {
+    (
+        INSTALL_CONF="$WORK/ic.conf"
+        OPENCODE_USER="$1"
+        case "$2" in
+            unset) unset OPENCODE_GROUP ;;
+            *) OPENCODE_GROUP="$2" ;;
+        esac
+        ui_warn() { echo "warn: $1"; }
+        ui_detail() { echo "detail: $1"; }
+        log() { echo "log: $1"; }
+        eval "$_f881G"
+    ) 2>&1
+}
+_f881_user=$(_f881_run agent-x opencode)
+_f881_grp=$(_f881_run opencode devs-x)
+_f881_both=$(_f881_run agent-x devs-x)
+_f881_none=$(_f881_run opencode opencode)
+_f881_nl=$(_f881_run "$(printf 'oco\nd')" opencode)
+if printf '%s\n' "$_f881_user" | grep -qF "warn: install.conf names OPENCODE_USER='agent-x'" &&
+    ! printf '%s\n' "$_f881_user" | grep -qF 'warn: install.conf names OPENCODE_GROUP=' &&
+    printf '%s\n' "$_f881_user" | grep -qF "detail: answer 'n' below unless this is intended" &&
+    printf '%s\n' "$_f881_user" | grep -qF "detail: in $WORK/ic.conf" &&
+    printf '%s\n' "$_f881_user" | grep -qF "OPENCODE_USER='agent-x' OPENCODE_GROUP='opencode')" &&
+    printf '%s\n' "$_f881_user" | grep -q 'log: install.conf: non-canonical agent identity' &&
+    printf '%s\n' "$_f881_grp" | grep -qF "warn: install.conf names OPENCODE_GROUP='devs-x'" &&
+    ! printf '%s\n' "$_f881_grp" | grep -qF 'warn: install.conf names OPENCODE_USER=' &&
+    printf '%s\n' "$_f881_both" | grep -qF "warn: install.conf names OPENCODE_USER='agent-x'" &&
+    printf '%s\n' "$_f881_both" | grep -qF "warn: install.conf names OPENCODE_GROUP='devs-x'" &&
+    [ -z "$_f881_none" ]; then
+    pass "update.sh identity notice arms: user / group / both / canonical-silent (#881 WO-4)"
+else
+    fail "update.sh identity notice arms (#881 WO-4)"
+    printf 'user:[%s]\ngrp:[%s]\nboth:[%s]\nnone:[%s]\n' "$_f881_user" "$_f881_grp" "$_f881_both" "$_f881_none"
+fi
+_f881_nl_rows=$(printf '%s\n' "$_f881_nl" | grep -c '^warn:' || true)
+_f881_nl_lines=$(printf '%s\n' "$_f881_nl" | grep -c . || true)
+_f881_nl_foreign=$(printf '%s\n' "$_f881_nl" | grep -cvE '^(warn|detail|log): ' || true)
+if [ "$_f881_nl_rows" = 1 ] && [ "$_f881_nl_lines" = 7 ] && [ "$_f881_nl_foreign" = 0 ] &&
+    printf '%s\n' "$_f881_nl" | grep -qF "warn: install.conf names OPENCODE_USER='oco?d'"; then
+    pass "update.sh identity notice: newline value sanitized, no forged row (#881 WO-4)"
+else
+    fail "update.sh identity notice: newline value sanitized (#881 WO-4)"
+    printf '        rows=%s lines=%s foreign=%s\n' "$_f881_nl_rows" "$_f881_nl_lines" "$_f881_nl_foreign"
+fi
+# (#887 a A1) an UNSET group key renders 'absent' in the audit log --
+# the key is not in the conf, so the log must not say it is empty --
+# and no group warn row fires; an EMPTY value still renders '' (that is
+# what the conf carries).
+_f881_unset=$(_f881_run agent-x unset)
+if printf '%s\n' "$_f881_unset" | grep -qF "warn: install.conf names OPENCODE_USER='agent-x'" &&
+    ! printf '%s\n' "$_f881_unset" | grep -qF 'warn: install.conf names OPENCODE_GROUP=' &&
+    printf '%s\n' "$_f881_unset" | grep -qF "OPENCODE_USER='agent-x' OPENCODE_GROUP='absent')"; then
+    pass "update.sh identity notice: unset group renders 'absent' in the log, no group row (#887 a A1)"
+else
+    fail "update.sh identity notice: unset group render (#887 a A1)"
+    printf '        unset:[%s]\n' "$_f881_unset"
+fi
+_f881_empty=$(_f881_run agent-x '')
+if printf '%s\n' "$_f881_empty" | grep -qF "OPENCODE_USER='agent-x' OPENCODE_GROUP='')" &&
+    ! printf '%s\n' "$_f881_empty" | grep -qF 'warn: install.conf names OPENCODE_GROUP='; then
+    pass "update.sh identity notice: empty group renders '' truthfully (#887 a A1)"
+else
+    fail "update.sh identity notice: empty group render (#887 a A1)"
+    printf '        empty:[%s]\n' "$_f881_empty"
+fi
+if live_src "$UPDATE" | awk '/^if \[ "\$OPENCODE_USER" != "opencode" \] \|\|/{s=NR}
+    /^case "\$OPENCODE_USER" in$/{g=NR}
+    /^if ! confirm "\$_uc_msg"; then$/{c=NR}
+    END{exit !(g && s && c && g < s && s < c)}'; then
+    pass "update.sh identity notice seat: after shape gate, before confirm prompt (#881 WO-4, #887 a B1)"
+else
+    fail "update.sh identity notice seat: after shape gate, before confirm prompt (#881 WO-4, #887 a B1)"
+fi
+
 # pr-00263 a F7: both conservative re-deploy skips carry a terminal
 # line — log() alone is the no-op stub when log.sh is missing from
 # both roots, and the in-code contract says the skip must not be silent.

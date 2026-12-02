@@ -1273,6 +1273,37 @@ fi
 # The new sharing group: the opencode user's primary usergroup.
 NEW_OPENCODE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || echo "$OPENCODE_USER")"
 
+# Canonical-identity notice (#881 WO-4; the contract lives in
+# internal/records/agent-identity-canonical.md): the agent user and the
+# sharing group are always 'opencode' -- the wrapper exec, the sudoers
+# RunAs target and the ddev hook are pinned to that literal -- so a
+# hand-edited install.conf value leaves the kit split: the agent still
+# runs as 'opencode' while handover, heal and report surfaces act on the
+# named user. update.sh is the live path that sources a hand-edited conf
+# (install.sh pins the canonical default and never sources it), and its
+# phases act on the named user as root: install_binary stops that user's
+# service and processes, update_redeploy_git_safe writes that user's
+# global git config, update_finalize_opencode_home re-bases that user's
+# home. Hence the seat: the pre-flight, seen with the confirmation
+# prompt (the soft git floor's seat above). Advisory, not a refusal --
+# the operator decides at the prompt. Both values render sanitized:
+# OPENCODE_USER passed the shape gate above, OPENCODE_GROUP is sourced
+# ungated (the pr-00263 a F9 transcript-forgery class).
+if [ "$OPENCODE_USER" != "opencode" ] || [ "${OPENCODE_GROUP:-opencode}" != "opencode" ]; then
+    _ai_u="$(printf '%s' "$OPENCODE_USER" | tr -c 'A-Za-z0-9_.-' '?')"
+    _ai_g="$(printf '%s' "${OPENCODE_GROUP-absent}" | tr -c 'A-Za-z0-9_.-' '?')" # unset renders 'absent' (#887 a A1)
+    [ "$OPENCODE_USER" = "opencode" ] ||
+        ui_warn "install.conf names OPENCODE_USER='$_ai_u' — the agent user is always 'opencode'"
+    [ "${OPENCODE_GROUP:-opencode}" = "opencode" ] ||
+        ui_warn "install.conf names OPENCODE_GROUP='$_ai_g' — the sharing group is always 'opencode'"
+    ui_detail "the wrapper, the sudoers rules and the ddev hook are pinned to 'opencode' — a hand-edited value"
+    ui_detail "leaves the kit split: the agent still runs as 'opencode', other surfaces act on the named user"
+    ui_detail "root phases on the named user: service stop (binary updates), git config + home re-base (full updates)"
+    ui_detail "answer 'n' below unless this is intended; restore OPENCODE_USER=opencode and OPENCODE_GROUP=opencode"
+    ui_detail "in $INSTALL_CONF"
+    log "install.conf: non-canonical agent identity (OPENCODE_USER='$_ai_u' OPENCODE_GROUP='$_ai_g')"
+fi
+
 if [ "$ONLY_BINARY" = true ]; then
     _uc_msg="Only upgrade the opencode binary (kit files untouched)?"
 else

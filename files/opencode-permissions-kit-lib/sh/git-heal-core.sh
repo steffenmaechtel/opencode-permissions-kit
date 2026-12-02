@@ -82,8 +82,10 @@ _ghc_devuser() {
     printf '%s' "$_ghc_du"
 }
 
-# _ghc_agentuser: the agent username (OPENCODE_USER, canonical
-# fallback like every kit lib).
+# _ghc_agentuser: the agent username (OPENCODE_USER from install.conf,
+# canonical fallback on an EMPTY value only — no charset gate here, a
+# shape-invalid value is used verbatim; the identity taxonomy lives in
+# internal/records/agent-identity-canonical.md).
 _ghc_agentuser() {
     _ghc_au=$(_ghc_key OPENCODE_USER)
     printf '%s' "${_ghc_au:-opencode}"

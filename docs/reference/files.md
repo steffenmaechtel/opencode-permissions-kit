@@ -71,7 +71,7 @@ asks before removing the kit block; your own entries always stay.
 | Key | Meaning |
 |---|---|
 | `DEFAULT_USER` | The developer's user (kit admin) |
-| `OPENCODE_USER` | The agent user (always `opencode`) |
+| `OPENCODE_USER` | The agent user — always `opencode`; a stamp, not a setting (see the key notes) |
 | `CONTAINER_BACKEND` | `docker-rootless` \| `podman-rootless` |
 | `OPENCODE_DOCKER_HOST` | `docker-rootless` socket, e.g. `unix:///run/user/<opencode-uid>/docker.sock` |
 | `OPENCODE_PODMAN_SOCKET` | Optional podman docker-CLI-compat socket |
@@ -81,7 +81,7 @@ asks before removing the kit block; your own entries always stay.
 | `OPENCODE_MAJOR` | installed opencode binary's major (1 or 2); gates the wrapper's 2.x-only flags |
 | `OPENCHAMBER_POLICY` | `yes` = the OpenChamber policy pin is active |
 | `KIT_CHANNEL` | Ref installs/updates track (`stable`, `master`, a feature branch, or a pinned tag) |
-| `OPENCODE_GROUP` | Always the `opencode` usergroup (informational) |
+| `OPENCODE_GROUP` | The sharing group — always the `opencode` usergroup (informational; see the key notes) |
 | `GITDIR_STORAGE` | git-protection storage root for relocated `.git` dirs (`none` = declined) |
 | `VERSION` | Deployed kit version |
 
@@ -92,6 +92,15 @@ writing it at the 0.0.14 upgrade floor).
 
 Key notes:
 
+- `OPENCODE_USER` / `OPENCODE_GROUP` are stamps, not settings. The
+  installer writes both keys as the canonical agent identity
+  (`opencode`, its own usergroup — a re-run of `install.sh` rewrites
+  them), update re-stamps the group from the user's live primary
+  group, and the wrapper, the sudoers rules and the ddev hook are
+  pinned to that literal. A hand-edited value is unsupported: it
+  leaves the kit split (the agent still runs as `opencode` while
+  handover, heal and report surfaces act on the named user), and
+  `opk update` warns before its confirmation prompt.
 - `DDEV_VERSION` is a fallback — `status.sh` reports the live
   `ddev --version` (directly, or through the ddev-as-opencode helper when
   run as root, since ddev ≥ 1.25.4 refuses root).
