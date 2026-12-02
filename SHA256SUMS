@@ -10,7 +10,7 @@ c4e9519c341139b43037ff08cfb24537d7d8d0cedb7c708c57d1ea7b298bebb5  files/opencode
 c41e530f26ebd64f5cbc05b2395de667c259b6b82b99995d98cb718c60ff95d2  files/opencode-permissions-kit-lib/bin/setup-container-backend
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
-5d0cad940e388bd1b3670fd0694483ee7702241db5418828df956b249d98bc7c  files/opencode-permissions-kit-lib/git-heal/heal-index-head
+e9515a9251bdbe8e045fa06c590daeca3be62a292fd117290b9c4eb333e68b85  files/opencode-permissions-kit-lib/git-heal/heal-index-head
 a21b6f6ee642162ebbcc1602eef69649c128be87caa94239cb0cdcbfd4f83721  files/opencode-permissions-kit-lib/git-heal/hooks/post-checkout
 a21b6f6ee642162ebbcc1602eef69649c128be87caa94239cb0cdcbfd4f83721  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
 a21b6f6ee642162ebbcc1602eef69649c128be87caa94239cb0cdcbfd4f83721  files/opencode-permissions-kit-lib/git-heal/hooks/post-merge
@@ -33,7 +33,7 @@ c12921605a682f946e7e6cbf4d6d5dff5267426b152a17cfda85ec902b846ab7  files/opencode
 2c0894162f004fdea46b61c9a499aef334e0b393f3cefba87137a9fe8bcfca62  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
 3d5627cd85a09f9e510aabe51c6e2f4044a0182a77439b802178593d1cd2520f  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
-2086e5e084b0a843967525f3d5c365b1024da2ad7e273bfb51d62fab122699cc  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
+12213f5ca8d1666dd1a1d908397c3ecc0eb32e8aeecb25a863fb59cb1f5b99ea  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 56339cbda1583f6b1706ade8d56fa0dd45a260d8ef6425a8246194650e79693e  files/opencode-permissions-kit-lib/sh/handover-core.sh
 7d937a1c704e6eab452e916ee924257085bfbf11bb81f0a7645c097671c5c5c2  files/opencode-permissions-kit-lib/sh/install-core.sh
 506bd2d6dd2d28a98556c66ca2c8cc686ff82932b7410d253802edf2269e51ae  files/opencode-permissions-kit-lib/sh/log.sh

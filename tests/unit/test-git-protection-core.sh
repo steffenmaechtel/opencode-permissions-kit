@@ -171,7 +171,7 @@ _defs="_gp_libdir _gp_var _gp_devuser _gp_agentuser _gp_group _gp_root_ok
 _gp_conf_path _gp_storage _gp_storage_derive _gp_enabled _gp_nosym _gp_storage_init
 _gp_persist_storage
 _gp_drop_storage _gp_has_i _gp_devgit _gp_verify _gp_rollback _gp_worktrees
-_gp_heal_gitdir _gp_reheal_storage _gp_pform_ok _gp_storage_sane _gp_unnest _gp_conf_root_p
+_gp_perm_walk _gp_heal_gitdir _gp_reheal_storage _gp_pform_ok _gp_storage_sane _gp_unnest _gp_conf_root_p
 _gp_entry_name _gp_migrate_one _gp_nail_one _gp_revert_one _gp_projects _gp_rows
 _gp_disp _gp_q _gp_orphan_rows _gp_declined_rows _gp_revert_all
 _gp_submodules
@@ -781,10 +781,11 @@ _rc=0
 _out=$(_core_run '_gp_rollback "$WORK/roots/r1/rb" "$WORK/storage/rb.git"') || _rc=$?
 if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/rb/.git" ] &&
     [ -e "$WORK/roots/r1/rb/.git/HEAD" ] &&
+    [ "$(stat -c %A "$WORK/roots/r1/rb/.git/refs/heads")" = "drwxrwsr-x" ] &&
     git -C "$WORK/roots/r1/rb" status --porcelain >/dev/null 2>&1; then
-    pass "rollback: pointer out, gitdir back, git green"
+    pass "rollback: pointer out, gitdir back, perm walk re-granted, git green"
 else
-    fail "rollback: arm (rc=$_rc out=$_out)"
+    fail "rollback: leg (rc=$_rc heads=$(stat -c %A "$WORK/roots/r1/rb/.git/refs/heads" 2>/dev/null) out=$_out)"
 fi
 
 # nail failure degrades loud but the migration STAYS (warn-only).
@@ -1331,6 +1332,119 @@ if [ "$(id -u)" != 0 ]; then
     chmod 755 "$WORK/rhs/rhproj.git"
 else
     echo "  SKIP  resolve-failure arm needs a non-root suite user (root reads through 000) (#859)"
+fi
+
+# _gp_perm_walk (#852, the walk-window class closure): the perm walks'
+# worker re-resolves every operand at act time. Direct pins: a stale
+# enumerated string whose intermediate component is swapped to a
+# symlink after readdir cannot redirect the chmod outside the tree —
+# a PATH stub delivers the pre-swap enumeration to the worker while
+# the real tree carries the post-swap shape (the a-A2 stub idiom,
+# worker args $7-$10 line up: script, name, base, mode).
+mkdir -p "$WORK/cwbin" "$WORK/cw-out/leaf" "$WORK/cw-tree/sub/deep"
+chmod 750 "$WORK/cw-out/leaf"
+printf 'x' >"$WORK/cw-tree/sub/f1"
+{
+    printf '%s\n' "$WORK/cw-tree"
+    printf '%s\n' "$WORK/cw-tree/sub"
+    printf '%s\n' "$WORK/cw-tree/sub/deep"
+    printf '%s\n' "$WORK/cw-tree/sub/deep/leaf"
+} >"$WORK/cw-list"
+cat >"$WORK/cwbin/find" <<STUB_EOF
+#!/bin/sh
+# test stub: delivers STUB_CW_LIST to the _gp_perm_walk worker (the
+# -exec sh worker is the walk's only shape) instead of walking; every
+# other invocation passes through to the real find (the path is baked
+# at write time, the house stub idiom). STUB_CW_LIST holds one path
+# per line, enumerated pre-swap.
+if [ "\${STUB_CW_LIST:-}" = "" ]; then
+    exec $(command -v find) "\$@"
+fi
+_skip=1
+_hit=0
+for a do
+    [ "\$_skip" = 0 ] && [ "\$a" = "sh" ] && _hit=1
+    [ "\$a" = "-exec" ] && _skip=0
+done
+[ "\$_hit" = 1 ] || exec $(command -v find) "\$@"
+script=\$7
+name=\$8
+base=\$9
+mode=\${10}
+shift 10
+while [ "\${1:-}" = "{}" ] || [ "\${1:-}" = "+" ]; do
+    shift
+done
+while IFS= read -r p; do
+    [ -n "\$p" ] || continue
+    set -- "\$@" "\$p"
+done < "\$STUB_CW_LIST"
+exec sh -c "\$script" "\$name" "\$base" "\$mode" "\$@"
+STUB_EOF
+chmod +x "$WORK/cwbin/find"
+mv "$WORK/cw-tree/sub/deep" "$WORK/cw-tree/sub/deep-real"
+ln -s "$WORK/cw-out" "$WORK/cw-tree/sub/deep"
+_rc1=0
+_core_run 'STUB_CW_LIST="$WORK/cw-list" PATH="$WORK/cwbin:$PATH" _gp_perm_walk "$WORK/cw-tree" d g+rwxs' >/dev/null || _rc1=$?
+_rc2=0
+_core_run 'STUB_CW_LIST="$WORK/cw-list" PATH="$WORK/cwbin:$PATH" _gp_perm_walk "$WORK/cw-tree" f g+rw' >/dev/null || _rc2=$?
+if [ "$_rc1" = 0 ] && [ "$_rc2" = 0 ] &&
+    [ "$(stat -c %A "$WORK/cw-tree/sub")" = "drwxrwsr-x" ] &&
+    [ "$(stat -c %A "$WORK/cw-out/leaf")" = "drwxr-x---" ]; then
+    pass "perm-walk: a stale string skips at act time — both legs' chmod stays inside the tree (#852)"
+else
+    fail "perm-walk: containment leg (rc1=$_rc1 rc2=$_rc2 sub=$(stat -c %A "$WORK/cw-tree/sub" 2>/dev/null) leaf=$(stat -c %A "$WORK/cw-out/leaf" 2>/dev/null)) (#852)"
+fi
+
+# The resolve-failure arm (#852, the L1 duty on the new skip): an
+# unresolvable walk root fails the leg rc-loud instead of proceeding
+# on an empty base. The fixture is a BROKEN-SYMLINK root on purpose:
+# cd fails (ENOENT) while find selects nothing and exits 0 — the
+# non-zero observable can only come from the resolve arm itself (a
+# 000 root would fail find too and mask the guard, the L4
+# environment-luck shape). Root-hermetic (#859): the guard keeps the
+# root CI honest the same way.
+if [ "$(id -u)" != 0 ]; then
+    mv "$WORK/cw-tree" "$WORK/cw-tree-real"
+    ln -s "$WORK/cw-tree/nowhere" "$WORK/cw-tree"
+    _rc=0
+    _core_run '_gp_perm_walk "$WORK/cw-tree" d g+rwxs' >/dev/null || _rc=$?
+    if [ "$_rc" -ne 0 ]; then
+        pass "perm-walk: an unresolvable root fails the leg loud, nothing walks (#852)"
+    else
+        fail "perm-walk: resolve arm (rc=$_rc) (#852)"
+    fi
+else
+    echo "  SKIP  perm-walk resolve arm needs a non-root suite user (#859)"
+fi
+
+# The heal's perm legs ride the contained worker (#852 wiring): a
+# stripped nested dir and file are repaired, and the PATH stub records
+# the worker's chmod spelling (mode -- operand, per-entry) — a raw
+# batched find -exec chmod never spells the -- separator.
+_mkrepo "$WORK/pw-heal"
+chmod 755 "$WORK/pw-heal/.git/refs/heads"
+chmod 644 "$WORK/pw-heal/.git/description"
+mkdir -p "$WORK/pwbin"
+: >"$WORK/pw-chmod.log"
+cat >"$WORK/pwbin/chmod" <<STUB_EOF
+#!/bin/sh
+# test stub: records chmod invocations, then passes through (the
+# paths are baked at write time, the house stub idiom).
+printf '%s\n' "\$*" >>"\$CHMOD_LOG"
+exec $(command -v chmod) "\$@"
+STUB_EOF
+chmod +x "$WORK/pwbin/chmod"
+_rc=0
+_core_run 'CHMOD_LOG="$WORK/pw-chmod.log" PATH="$WORK/pwbin:$PATH" _gp_heal_gitdir "$WORK/pw-heal/.git"' >/dev/null || _rc=$?
+if [ "$_rc" = 0 ] &&
+    [ "$(stat -c %A "$WORK/pw-heal/.git/refs/heads")" = "drwxrwsr-x" ] &&
+    [ "$(stat -c %A "$WORK/pw-heal/.git/description")" = "-rw-rw-r--" ] &&
+    grep -qF "g+rwxs -- $WORK/pw-heal/.git/refs/heads" "$WORK/pw-chmod.log" &&
+    grep -qF "g+rw -- $WORK/pw-heal/.git/description" "$WORK/pw-chmod.log"; then
+    pass "heal: the perm legs repair a stripped dir/file through the contained worker (#852)"
+else
+    fail "heal: perm-leg wiring (rc=$_rc heads=$(stat -c %A "$WORK/pw-heal/.git/refs/heads" 2>/dev/null) desc=$(stat -c %A "$WORK/pw-heal/.git/description" 2>/dev/null) log=$(grep -c 'g+r' "$WORK/pw-chmod.log" 2>/dev/null)) (#852)"
 fi
 
 # L5: a symlinked storage child is never healed THROUGH — the target
@@ -2498,14 +2612,21 @@ else
 fi
 
 # happy revert: pointer + kit-owned target → classic layout back.
+# The revert's perm walk must re-grant a stripped dir (#852 wiring):
+# strip refs/heads in the storage gitdir before the move back — the
+# migrate heal had already armed it, so nothing but the revert's own
+# walk can restore the setgid shape.
+_gp1store=$(sed -n 's/^gitdir: //p' "$WORK/roots/r1/proj1/.git")
+chmod 755 "$_gp1store/refs/heads"
 _rc=0
 _out=$(_core_run '_gp_revert_one "$WORK/roots/r1/proj1"') || _rc=$?
 if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/proj1/.git" ] &&
     grep -qF 'chattr -i' "$GP_STUB_LOG" &&
+    [ "$(stat -c %A "$WORK/roots/r1/proj1/.git/refs/heads")" = "drwxrwsr-x" ] &&
     git -C "$WORK/roots/r1/proj1" status --porcelain >/dev/null 2>&1; then
-    pass "revert: happy path — chattr -i, pointer out, gitdir back"
+    pass "revert: happy path — chattr -i, pointer out, gitdir back, perm walk re-granted (#852)"
 else
-    fail "revert: happy arm (rc=$_rc out=$_out)"
+    fail "revert: happy leg (rc=$_rc heads=$(stat -c %A "$WORK/roots/r1/proj1/.git/refs/heads" 2>/dev/null) out=$_out)"
 fi
 
 # #820 G7 revert twin: the space-bearing worktree path follows the
