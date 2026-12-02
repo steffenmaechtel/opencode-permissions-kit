@@ -187,6 +187,23 @@ checkout): sabotage on the CHECKOUT must precede its start too — a
 scratch-worktree cycle (arm c above) stays sanctioned alongside a
 running suite (#524 §5).
 
+### Kill and signal attribution on a shared host
+
+Before any signal leaves a session, resolve the target: `ps -o
+pid,ppid,lstart,cmd` for parentage and start time, and attribute the
+process by its log path, not by pattern. `pkill -f` matches its own
+command line and every parallel session's matching runs: a
+2026-12-02 session stopped its own e2e runs with a pattern kill and
+took the neighbor session's runs with them, and the neighbor's
+143-without-output exit was indistinguishable from a shell-timeout
+kill — the victim misattributed its own loss until the cross-session
+report named the PIDs (issue #878; the 143 signature itself:
+opk-agent-feedback#133). Targeted PIDs only, never a pattern kill;
+on a shared host, foreign PIDs stay untouched. Exit 143 without
+output is attribution-ambiguous by construction — resolve it against
+the process table and the log paths before writing any conclusion
+about whose kill it was.
+
 ## Evidence probes (chain discipline)
 
 An evidence probe rides the same chain discipline — a probe whose
