@@ -59,7 +59,9 @@ would refuse it). The
 remaining row kinds are informational: `foreign-pointer` (a
 pointer to somewhere else — every linked worktree of a not-yet-migrated
 project shows this shape), `worktree-reg` (a `.git` directory
-without the gitdir payload — a worktree registration or similar) and
+without the gitdir payload — a worktree registration, a similar
+non-repo shape, or a pointer caught mid-swap by the enumeration's
+race guard, which re-classifies on the next run) and
 `submodule-reg` (a checked-out submodule's worktree side: a `.git`
 file targeting a `.git/modules/<name>` gitdir — never actionable,
 the main project's migration repairs it, issue

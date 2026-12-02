@@ -3456,8 +3456,8 @@ fi
 # raced project with the named cause; pre-fix, the sweep read a
 # missing file and handed an EMPTY target to _gp_nail_one (its
 # "not nailing" warn). The enumeration is stubbed to encode the race
-# deterministically: the rm fires when the sweep's input list is
-# already written, before the loop opens the name.
+# deterministically: the rm fires before the stub prints its row —
+# the removal is complete before the sweep loop opens the name.
 mkdir -p "$WORK/roots/r1/racesw"
 printf 'gitdir: %s\n' "$WORK/storage/racesw.git" >"$WORK/roots/r1/racesw/.git"
 _rc=0
@@ -3473,6 +3473,35 @@ if [ "$_rc" = 0 ] &&
     pass "#856: the nail sweep skips a raced-away pointer with the named cause, never an empty-target nail attempt"
 else
     fail "#856: nail-sweep race arm (rc=$_rc out=$_out)"
+fi
+
+# Review a A3 (#875): nail <path> refuses a symlink-shaped pointer —
+# statically reachable, unlike the race gates above: the [ -f ] gate
+# follows symlinks, so a symlink→regular-file pointer passes it, and
+# pre-fix the flow reached chattr acting on the NAME (the string gates
+# validated only the content-spelled target). The [ -L ] arm skips
+# like the revert twin's (#754). The chattr stub's log must not grow.
+if [ "$(live_src "$CORE" | grep -cF '[ -L "$_gpnp_p/.git" ] && {')" -ne 1 ]; then
+    fail "#875 a A3: _gp_nail_path carries the symlink refusal gate"
+else
+    pass "#875 a A3: _gp_nail_path carries the symlink refusal gate"
+fi
+_mkrepo "$WORK/roots/r1/symnail"
+rm -rf "${WORK:?}/roots/r1/symnail/.git"
+printf 'gitdir: %s\n' "$WORK/storage/symnail.git" >"$WORK/roots/r1/symnail-ptr-target"
+ln -s "$WORK/roots/r1/symnail-ptr-target" "$WORK/roots/r1/symnail/.git"
+_a3_stub_before=$(wc -l <"$GP_STUB_LOG" 2>/dev/null || echo 0)
+_rc=0
+_out=$(_core_run '_gp_nail_path "$WORK/roots/r1/symnail"') || _rc=$?
+_a3_stub_after=$(wc -l <"$GP_STUB_LOG" 2>/dev/null || echo 0)
+if [ "$_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF 'skip: .git is a symlink (not ours)' &&
+    ! printf '%s' "$_out" | grep -qF 'nailed:' &&
+    [ "$_a3_stub_after" -eq "$_a3_stub_before" ] &&
+    [ -L "$WORK/roots/r1/symnail/.git" ]; then
+    pass "#875 a A3: nail <path> skips a symlink-shaped pointer — no chattr through the link"
+else
+    fail "#875 a A3: nail symlink arm (rc=$_rc out=$_out)"
 fi
 
 suite_done "git-protection core tests"
