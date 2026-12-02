@@ -1168,8 +1168,10 @@ if [ -n "$_hk_block" ]; then
     mkdir -p "$WORK/hku-custom"
     # Plant BOTH spellings (R-a4): the removal arm matches LINE TEXT, not
     # file existence (update_redeploy_library prunes the retired top-level
-    # file earlier in the same update run — this sweep is rc-text hygiene;
-    # the install-side twin, which never prunes, owns the guard-true case).
+    # file earlier in the same update run — removing the LEGACY line is
+    # rc-text hygiene there, while the current-spelling deletion stays
+    # load-bearing; the install-side twin, which never prunes, owns the
+    # guard-true legacy case).
     printf '# plain rc\n' >"$WORK/hku-custom/.bashrc"
     printf "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . \
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)\n" >>"$WORK/hku-custom/.bashrc"

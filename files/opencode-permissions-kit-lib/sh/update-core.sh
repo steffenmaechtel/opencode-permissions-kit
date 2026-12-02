@@ -450,9 +450,12 @@ update_redeploy_shell_hooks() {
                     # On this path update_redeploy_library has already
                     # pruned the retired top-level file (update.sh runs it
                     # before this phase), so the legacy [ -f ] guard is
-                    # FALSE and the line is inert here — the removal is
-                    # text hygiene; the guard-true case is the install
-                    # side's twin (install-core.sh never prunes).
+                    # FALSE and the legacy line is inert here — removing it
+                    # is text hygiene (the CURRENT-spelling deletion in the
+                    # same arm stays load-bearing: that file is freshly
+                    # deployed, its guard is TRUE, the hook would load).
+                    # The guard-true legacy case is the install side's twin
+                    # (install-core.sh never prunes).
                     if sudo sed -i \
                         -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
                         -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
