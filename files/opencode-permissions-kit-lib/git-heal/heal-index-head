@@ -150,6 +150,25 @@ esac
 _gh_agent="${GH_AGENT_USER:-$(sed -n 's/^OPENCODE_USER=//p' \
     /etc/opencode-permissions-kit/install.conf 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")}"
 _gh_agent="${_gh_agent:-opencode}"
+# Shape-gate the conf/env value (#860 F20, the ddev-as-opencode
+# sibling idiom): an option-shaped value (`-n`) makes the `id -gn`
+# probe below parse the value as a FLAG and report the CALLER's
+# group, and the chown operand further down becomes flag-shaped
+# garbage that kills the owner-restore per-operand (stderr
+# discarded, hook context). Fall back to the canonical literal —
+# the WARN rides stderr (direct runs) AND the audit log, whose
+# append survives the hooks' stderr discard (#890 a C5), echoing a
+# sanitized form.
+case "$_gh_agent" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _gh_bad="$(printf '%s' "$_gh_agent" | tr -c 'A-Za-z0-9_.-' '?')"
+        say "WARN: invalid OPENCODE_USER value in install.conf ('$_gh_bad') — falling back to 'opencode'"
+        printf '%s WARN invalid OPENCODE_USER value — heal falls back to opencode\n' \
+            "$(date '+%F %T')" >>"$_gh_log" 2>/dev/null ||
+            say "WARN could not append $_gh_log"
+        _gh_agent=opencode
+        ;;
+esac
 
 # Agent group (#818 a G1): the chown spec below used to hardcode the
 # group to the agent USERNAME — wherever the agent's primary group is

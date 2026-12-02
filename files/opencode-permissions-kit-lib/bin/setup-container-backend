@@ -97,6 +97,26 @@ if [ -f "$INSTALL_CONF" ]; then
     . "$INSTALL_CONF"
 fi
 OPENCODE_USER="${OPENCODE_USER:-opencode}"
+# Shape-gate the conf/env value (#860 F18, the ddev-as-opencode
+# sibling idiom). Flag shapes split against the two probes below
+# (probed, #890 a C1): bare `id "-n"` fails rc 1 — pre-fix the
+# existence refusal fired loudly; `"-g"` passes probe 1 with the
+# caller's gid and fails rc 1 at probe 2 (the "Cannot resolve UID"
+# refusal); `id "--"` and `"-u"` SELF-PASS both probes with the
+# CALLER's identity — the resolution answers the wrong user, the
+# docker-arm chown over /run/user/<uid> dies against the flag
+# operand swallowed by `|| true`, and the podman arm's chown (no
+# `|| true`) aborts under set -e instead. The gate canonicalizes
+# every flag shape uniformly. Fall back to the canonical literal,
+# loudly (the WARN echoes a sanitized form — a raw corrupted value
+# can forge transcript lines).
+case "$OPENCODE_USER" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _scb_bad="$(printf '%s' "$OPENCODE_USER" | tr -c 'A-Za-z0-9_.-' '?')"
+        echo "WARN: invalid OPENCODE_USER value in install.conf ('$_scb_bad') — falling back to 'opencode'" >&2
+        OPENCODE_USER=opencode
+        ;;
+esac
 
 id "$OPENCODE_USER" >/dev/null 2>&1 ||
     {

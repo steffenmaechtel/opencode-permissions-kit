@@ -749,8 +749,19 @@ container_backend_status() {
         docker-rootless)
             if [ -n "${OPENCODE_DOCKER_HOST:-}" ]; then
                 local sock="$OPENCODE_DOCKER_HOST" sp="${OPENCODE_DOCKER_HOST#unix://}"
+                # The unknown arm (the status-core twin, #841): the
+                # socket's parent exists but is not traversable by the
+                # caller — the state is UNKNOWN, not broken (a red
+                # "NOT reachable" would claim a downed daemon the probe
+                # never observed). Via `opk config` the entry auto-sudos
+                # to root and traverses restricted parents (narrow
+                # residual); the header's documented direct non-root
+                # mode makes the arm load-bearing there (the 700
+                # runtime-parent case).
                 if [ -S "$sp" ]; then
                     ui_kv "socket" "reachable — $sock" "$UI_GREEN"
+                elif [ -d "$(dirname "$sp")" ] && [ ! -x "$(dirname "$sp")" ]; then
+                    ui_kv "socket" "unknown — parent dir not traversable"
                 else
                     ui_kv "socket" "NOT reachable — $sock" "$UI_RED"
                 fi
@@ -763,6 +774,8 @@ container_backend_status() {
                 local sp="${OPENCODE_PODMAN_SOCKET#unix://}"
                 if [ -S "$sp" ]; then
                     ui_kv "socket" "reachable — $OPENCODE_PODMAN_SOCKET" "$UI_GREEN"
+                elif [ -d "$(dirname "$sp")" ] && [ ! -x "$(dirname "$sp")" ]; then
+                    ui_kv "socket" "unknown — parent dir not traversable"
                 else
                     ui_kv "socket" "NOT reachable — $OPENCODE_PODMAN_SOCKET" "$UI_RED"
                 fi

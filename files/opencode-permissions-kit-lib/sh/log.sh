@@ -44,6 +44,16 @@ log_init() {
     if [ -f "$conf" ]; then
         default_user=$(sed -n 's/^DEFAULT_USER=//p' "$conf" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
     fi
+    # Shape-gate the conf value (#860 F19, the ddev-as-opencode
+    # sibling idiom): an option-shaped value (`-n`) makes the
+    # `id -u` probe below parse the value as a FLAG and pass with
+    # the CALLER's identity — LOG_GROUP then becomes the caller's
+    # group instead of the admin's. A shape-invalid value takes the
+    # same root fallback as an unresolvable one; silent, like every
+    # arm of this best-effort helper (log_init runs per log() call).
+    case "${default_user:-}" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.]) default_user="" ;;
+    esac
     if [ -n "${default_user:-}" ] && id -u "$default_user" >/dev/null 2>&1; then
         LOG_GROUP=$(id -gn "$default_user")
     fi

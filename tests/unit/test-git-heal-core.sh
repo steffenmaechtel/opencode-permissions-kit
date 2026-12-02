@@ -485,6 +485,45 @@ fi
 check_live "heal: the chown operand carries the resolved group, not the username (#818 a G1)" \
     "$HEAL" -qF 'chown -h "$_gh_agent:$_gh_group"'
 
+# Leg (c) (#860 F20): a flag-shaped agent user must not steer the id
+# probes — `id -gn -n` reports the CALLER's group and the chown spec
+# becomes caller-grouped (-h -n:<caller-group>). The shape gate at
+# the extraction bounces the value to the canonical literal — the
+# WARN rides stderr AND the audit log (the log row survives the
+# hooks' stderr discard, #890 a C5); the heal still completes.
+# Discriminates on every uid: post-fix the spec always carries
+# '-h opencode:', never '-h -n:'.
+check_live "heal: the agent value is shape-gated at extraction (#860 F20)" \
+    "$HEAL" -qF 'WARN: invalid OPENCODE_USER value in install.conf'
+: >"$WORK/g1-chown.log"
+_hr_rc=0
+_hr_out=$(env PATH="$WORK/g1bin:$PATH" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER=-n GH_AGENT_GROUP=zzz-flag-conf \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
+    "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    grep -qF -- '-h opencode:' "$WORK/g1-chown.log" &&
+    ! grep -qF -- '-h -n:' "$WORK/g1-chown.log" &&
+    printf '%s' "$_hr_out" | grep -qF "falling back to 'opencode'" &&
+    grep -qF 'heal falls back to opencode' "$LOG"; then
+    pass "heal: a flag-shaped agent user falls back to the canonical literal (#860 F20; audit row #890 a C5)"
+else
+    fail "heal: agent-user shape-gate leg (rc=$_hr_rc spec=$(cat "$WORK/g1-chown.log" 2>/dev/null | tr '\n' ' '))"
+fi
+
+# the WARN's audit append degrades loud when the log is unwritable
+# (the #820 G6 shape, #890 a C5): the say fallback is the observable
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER=-n GH_AGENT_GROUP=zzz-flag-conf \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$WORK/no-such-dir/x/heal.log" \
+    "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_hr_out" | grep -qF 'WARN could not append'; then
+    pass "heal: the shape-gate WARN's log append degrades loud (#890 a C5)"
+else
+    fail "heal: WARN log-append degrade arm (rc=$_hr_rc out=$_hr_out)"
+fi
+
 _hr_rc=0
 _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" GH_PROJECTS_CONF="$CONF" \
     GH_LOG="$WORK/no-such-dir/x/heal.log" "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
