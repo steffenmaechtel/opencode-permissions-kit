@@ -1151,15 +1151,18 @@ if [ -n "$_hk_block" ]; then
     # pre-WO-1 re-install shape), the legacy->current rewrite yielded TWO
     # identical current lines and nothing deduped. Exactly one current hook
     # line and zero legacy lines must survive. Production order is
-    # legacy-first (the fresh line is appended after the surviving legacy
-    # line) — the fixture mirrors it (pr-891 a F9).
+    # legacy-first and adjacent per spelling: the two legacy lines survive
+    # from the old install (shell-warn emitted before ddev, 4023b861), and
+    # the re-install appends both current lines in one pass (arm order
+    # shell-warn -> ddev) — the fixture mirrors those bytes
+    # (pr-891 a F9, b G5).
     mkdir -p "$WORK/hku-both"
     {
         printf '# plain rc\n'
-        printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh ] && . /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # opencode permissions kit (ddev always runs as opencode)'
-        printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)'
         printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # opencode permissions kit (wrapper bypass warning)'
+        printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh ] && . /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # opencode permissions kit (ddev always runs as opencode)'
         printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # opencode permissions kit (wrapper bypass warning)'
+        printf '%s\n' '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)'
     } >"$WORK/hku-both/.bashrc"
     _rc=0
     _out=$(_hk_run hku-dev 1000 "$WORK/hku-both") || _rc=$?
@@ -1197,8 +1200,9 @@ if [ -n "$_hk_block" ]; then
     # file existence (update_redeploy_library prunes the retired top-level
     # file earlier in the same update run — removing the LEGACY line is
     # rc-text hygiene there, while the current-spelling deletion stays
-    # load-bearing; the install-side twin, which never prunes, owns the
-    # guard-true legacy case).
+    # load-bearing; install_deploy_library runs the same prune during
+    # install, so both sides converge to inert legacy lines post-run and
+    # the guard-true case is the mid-run window only).
     printf '# plain rc\n' >"$WORK/hku-custom/.bashrc"
     printf "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . \
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit (ddev always runs as opencode)\n" >>"$WORK/hku-custom/.bashrc"

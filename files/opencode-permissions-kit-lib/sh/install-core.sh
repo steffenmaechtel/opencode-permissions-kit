@@ -1470,8 +1470,10 @@ install_deploy_library() {
             fi
         fi
     done
-    # The loop's last body can short-circuit rc 1 (an absent list entry) —
-    # a successful deploy is rc 0, never the loop's status.
+    # Every loop-body path ends rc 0 now (probe-false skip, rm-failure
+    # warn arm, success row) — the trailing return 0 stays as cheap
+    # defense tying the function to rc 0 on a successful deploy
+    # regardless (pr-891 b G1).
     return 0
 }
 
