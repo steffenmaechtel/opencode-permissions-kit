@@ -959,7 +959,15 @@ here.
   verification duty; every reviewer subagent runs the provider's
   cheaper fast tier (house instance: GLM-5.3 or GLM-5.4 as the
   strong main, GLM-5.3-Flash as the fast tier — substitute your
-  provider's strong/fast pair). (RM-0080)
+  provider's strong/fast pair). The pairing is a cost decision, not
+  a capability ranking: a strong-tier call costs ~20× a fast-tier
+  call (maintainer figure, 2026-12-02; per-token ratios vary by
+  pricing venue), so a 3–4-reviewer round staged on the strong main
+  consumes a day's budget — and rate-limit guidance that names the
+  strong model for large fan-outs describes non-review batches,
+  never reviewers (2026-12-02: a round-a fan-out was staged on the
+  strong main from exactly that reading, caught by the maintainer's
+  interjection before launch; issue #877). (RM-0080)
 - Reviewer subagents get ad-hoc axis prompts per session (mechanical
   sweep, security, quality); the durable spec any reviewer prompt
   implements is the subagent output contract (the final-chat-answers

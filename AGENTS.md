@@ -189,7 +189,11 @@ make e2e-rootless        # docker-rootless e2e (skips without systemd-in-contain
 **Default: at most 5 concurrent subagents.** Stage a larger fan-out in
 waves of ≤ 5 and backfill as seats free up — an over-wide launch hits
 provider rate limits (the 2026-10-22 meta run lost 1 of 8 seats that
-way). Exceptions, in order of precedence:
+way). Review-subagent passes always run the fast tier (house instance:
+GLM-5.3-Flash), regardless of batch size — model names in rate-limit
+guidance are about non-review fan-outs; the pair and its cost why:
+[review-concept.md](agent/review-concept.md#parallel-reviewer-agents).
+Exceptions, in order of precedence:
 
 1. The USER explicitly raises or lowers the limit for a task.
 2. A dedicated process defines its own cap for its fan-out — that cap
