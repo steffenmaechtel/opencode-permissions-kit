@@ -2204,20 +2204,25 @@ do_deploy_phase() {
                 # the operand skips, the walk stays best-effort (`|| true`
                 # kept from the raw-find shape; a batch act failure rides
                 # the same swallow). The resolve runs in the ACTS'
-                # privilege context (sudo): the caller is unprivileged
-                # (install.sh refuses a root run) while the walks run
-                # under sudo — an unprivileged cd would false-trip EACCES
-                # on a foreign/restricted DEV_HOME chain on every run
-                # while the sudo legs succeed (#885 b R1). Root resolves
-                # wherever root can traverse; the fail-safe skip now
-                # means the tree is unresolvable even for root (vanished
-                # mid-run). A resolve failure skips the walks fail-safe
-                # and warns its own cause — the baseline stays partial,
-                # the remedy is the same re-run the sibling warns name
-                # (update never re-runs the migration, #885 b R1). The
-                # documented residual is the instant between the
-                # containment check and the act (the #420 a A4 shape, the
-                # _gp_perm_walk twin's contract).
+                # privilege context (sudo) — deliberately, because the
+                # caller's identity is NOT fixed: the canonical install
+                # runs as root (curl | sudo env ... bash; the root-user
+                # gate refuses a root DEFAULT_USER, never the caller) and
+                # dev-uid invocations are a supported variant. An
+                # unprivileged resolve would false-trip EACCES on the
+                # agent home chain (/home/$OPENCODE_USER/... — mode 2750,
+                # no world bit, by design) for a dev-uid caller on every
+                # run while the sudo legs succeed (#885 b R1, corrected
+                # #885 c D1/D2). Root resolves wherever root can
+                # traverse; the fail-safe skip means the tree is
+                # unresolvable even for root (vanished mid-run). A
+                # resolve failure skips the walks fail-safe and warns its
+                # own cause — the baseline stays partial, the remedy is
+                # the same re-run the sibling warns name (update never
+                # re-runs the migration, #885 b R1). The documented
+                # residual is the instant between the containment check
+                # and the act (the #420 a A4 shape, the _gp_perm_walk
+                # twin's contract).
                 _opk_mg_base=$(sudo sh -c 'CDPATH= cd -- "$1" && pwd -P' sh "$_opk_dst" 2>/dev/null) || _opk_mg_base=""
                 if [ -n "$_opk_mg_base" ]; then
                     sudo find "$_opk_dst" -type d -exec sh -c '

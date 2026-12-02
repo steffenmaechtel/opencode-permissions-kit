@@ -955,6 +955,34 @@ fi
 # the echo-sudo stub captures a non-empty base and the walk statements
 # emit — the stub world observes the baseline legs directly again. The
 # pin asserts the source removal still waits for that phase.
+# The resolve-skip arm itself (#885 c C1): a sudo that refuses the
+# resolve (`sh` fails) while echoing every other call — the base comes
+# back empty, the walks skip fail-safe, the warn names the re-run
+# remedy, and the baseline phase continues (the chown leg still emits).
+_O372RS_OUT=$(
+    DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=c sh -c '
+        . "$1"
+        agent_home_sane() { return 0; }
+        sudo() {
+            [ "$1" = sh ] && return 1
+            echo "SUDO: $*"
+        }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        _opk_migrate_one .agents
+    ' _ "$_O372W/migrate-one.sh" 2>&1
+)
+if printf '%s\n' "$_O372RS_OUT" | grep -qF 'perm walk skipped on /home/oc/.agents (resolve)' &&
+    printf '%s\n' "$_O372RS_OUT" | grep -qF 're-run the install to normalize it' &&
+    printf '%s\n' "$_O372RS_OUT" | grep -qF 'SUDO: chown -R' &&
+    printf '%s\n' "$_O372RS_OUT" | grep -qF 'success: agent resources COPIED: '; then
+    pass "resolve-skip: an unresolvable root skips the walks fail-safe, the warn names the re-run remedy, the phase continues (#885 c C1)"
+else
+    fail "resolve-skip arm (out=$_O372RS_OUT) (#885 c C1)"
+fi
 # rm -rf census (#571): the move-mode source removal carries the `:?`
 # empty-variable guard — a deliberate strengthening of the shipped-code
 # standard in tests/AGENTS.md "Test sandbox" (the rm suffix guard,
@@ -985,9 +1013,17 @@ check_live "move-mode rm -rf carries the :? empty-variable guard (rm -rf census,
 _MGC_W="$(work_new)"
 mkdir -p "$_MGC_W/tree/sub" "$_MGC_W/out/leaf"
 chmod 750 "$_MGC_W/out/leaf"
-_mgc_a=$(grep -nF -- '-type d -exec sh -c' "$_MIG_CORE" | cut -d: -f1)
-_mgc_b=$(grep -nF -- "' _opk_mgc \"\$_opk_mg_base\" g+rwxs" "$_MIG_CORE" | cut -d: -f1)
-sed -n "${_mgc_a:-0},${_mgc_b:-0}p" "$_MIG_CORE" >"$_MGC_W/invocation.txt"
+_mgc_a=$(grep -nF -- '-type d -exec sh -c' "$_MIG_CORE" | head -1 | cut -d: -f1)
+_mgc_b=$(grep -nF -- "' _opk_mgc \"\$_opk_mg_base\" g+rwxs" "$_MIG_CORE" | head -1 | cut -d: -f1)
+# explicit missing-anchor fail BEFORE the sed: a `${:-0}` fallback would
+# feed GNU sed address 0 ("invalid usage of line address 0", rc 1) and
+# the suite's set -e aborts with sed's raw diagnostic instead of this
+# named failure (#885 c C2); head -1 pins a deterministic first match
+# against a multi-match drift (which would abort the same way).
+if [ -z "$_mgc_a" ] || [ -z "$_mgc_b" ]; then
+    fail "worker extraction anchors missing (a=$_mgc_a b=$_mgc_b) (#885 a A1)"
+fi
+sed -n "${_mgc_a},${_mgc_b}p" "$_MIG_CORE" >"$_MGC_W/invocation.txt"
 sed '1d;$d' "$_MGC_W/invocation.txt" >"$_MGC_W/worker.sh"
 if [ -s "$_MGC_W/worker.sh" ] &&
     grep -q 'readlink -f' "$_MGC_W/worker.sh" &&
