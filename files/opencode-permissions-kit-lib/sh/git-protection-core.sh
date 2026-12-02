@@ -141,8 +141,10 @@ _gp_devuser() {
     printf '%s' "$_gpd_du"
 }
 
-# _gp_agentuser: the agent username (OPENCODE_USER, canonical
-# fallback like every kit lib).
+# _gp_agentuser: the agent username (OPENCODE_USER from install.conf,
+# canonical fallback on an EMPTY value only — no charset gate here, a
+# shape-invalid value is used verbatim; the identity taxonomy lives in
+# internal/records/agent-identity-canonical.md).
 _gp_agentuser() {
     _gpa_au=$(_gp_var OPENCODE_USER)
     printf '%s' "${_gpa_au:-opencode}"

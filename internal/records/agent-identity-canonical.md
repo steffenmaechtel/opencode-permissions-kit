@@ -37,17 +37,31 @@ Two different origins (`git log -S` and `git grep <sha>`, measured
 
 ## State (measured 2026-12-02 at 7acc0da5)
 
-Enumerated by class; the grep derives each class:
+Enumerated by class; the raw sweep finds candidates, reading
+classifies them:
 
-- **Conf-reading surfaces** — resolve the identity from `install.conf`
-  through a charset gate with the canonical fallback
-  (`git grep -E 'OPENCODE_USER' <sha> -- files/`, comment lines
-  dropped: 296 references in 22 files; `OPENCODE_GROUP`: 82 in 12). The
-  fallback fires on an EMPTY or shape-invalid value only — a
-  shape-valid other name is USED. The ownership-deciding readers among
-  them read the conf directly: `sh/handover-core.sh` (`opk handover
-  opencode`), `sh/git-protection-core.sh`, `sh/git-heal-core.sh` and
-  `git-heal/heal-index-head`.
+- **Conf-reading surfaces** — resolve the identity from `install.conf`.
+  The sweep (`git grep -E 'OPENCODE_USER' <sha> -- files/`, comment
+  lines dropped: 296 references in 22 files; `OPENCODE_GROUP`: 82 in
+  12) is an upper bound — it counts stamp defaults beside true conf
+  reads — so the split below reads the sites, not the grep.
+  Resolution runs in three shapes:
+  - charset gate + canonical fallback on an EMPTY or shape-invalid
+    value: `management/update.sh` (the `OPENCODE_USER` case gate),
+    `sh/uninstall-core.sh` (`un_opencode_user_gate`), `bin/opk`
+    (ensure-shared);
+  - ungated read + canonical fallback on an EMPTY value only — a
+    shape-invalid value is USED verbatim: `sh/git-protection-core.sh`
+    (`_gp_agentuser`), `sh/git-heal-core.sh` (`_ghc_agentuser`),
+    `git-heal/heal-index-head`, `sh/status-core.sh` (the
+    ddev-as-opencode hop);
+  - no gate, no fallback — REFUSES on an empty value and existence
+    checks the name: `sh/handover-core.sh` (`opk handover opencode`).
+  The ownership-deciding readers span the last two shapes: the heal
+  and consent surfaces pass a shape-invalid value onward, handover
+  refuses. (Three-shape split measured at 7acc0da5 and re-verified at
+  HEAD in the PR #887 review-a fix wave; it replaces the earlier
+  "one shared charset-gate idiom" claim.)
 - **Pinned surfaces** — the literal `opencode`, no conf read
   (`/home/opencode`, `-u opencode`, `id -u opencode`,
   `ALL=(opencode)`; comment lines dropped: 63 code lines in 5 files).

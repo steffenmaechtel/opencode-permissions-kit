@@ -1291,14 +1291,14 @@ NEW_OPENCODE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || echo "$OPENCODE_USE
 # ungated (the pr-00263 a F9 transcript-forgery class).
 if [ "$OPENCODE_USER" != "opencode" ] || [ "${OPENCODE_GROUP:-opencode}" != "opencode" ]; then
     _ai_u="$(printf '%s' "$OPENCODE_USER" | tr -c 'A-Za-z0-9_.-' '?')"
-    _ai_g="$(printf '%s' "${OPENCODE_GROUP:-}" | tr -c 'A-Za-z0-9_.-' '?')"
+    _ai_g="$(printf '%s' "${OPENCODE_GROUP-absent}" | tr -c 'A-Za-z0-9_.-' '?')" # unset renders 'absent' (#887 a A1)
     [ "$OPENCODE_USER" = "opencode" ] ||
         ui_warn "install.conf names OPENCODE_USER='$_ai_u' — the agent user is always 'opencode'"
     [ "${OPENCODE_GROUP:-opencode}" = "opencode" ] ||
         ui_warn "install.conf names OPENCODE_GROUP='$_ai_g' — the sharing group is always 'opencode'"
     ui_detail "the wrapper, the sudoers rules and the ddev hook are pinned to 'opencode' — a hand-edited value"
     ui_detail "leaves the kit split: the agent still runs as 'opencode', other surfaces act on the named user"
-    ui_detail "phases of this update act on the named user as root (service stop, git config, home re-base)"
+    ui_detail "update phases act on the named user as root (service stop; git config and home re-base on full updates)"
     ui_detail "answer 'n' below unless this is intended; restore OPENCODE_USER=opencode and OPENCODE_GROUP=opencode"
     ui_detail "in $INSTALL_CONF"
     log "install.conf: non-canonical agent identity (OPENCODE_USER='$_ai_u' OPENCODE_GROUP='$_ai_g')"
