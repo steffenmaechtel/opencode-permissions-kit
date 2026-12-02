@@ -27,6 +27,9 @@
 #     symlink-alias migrate pin, the foreign-gitfile not-our-mess
 #     arm, the dangling-module verify diagnostics, the A8 newline
 #     refusal, the B2 off-honesty twin),
+#     the #856 race-window re-checks (four pointer reads re-gated
+#     regular-file immediately before their blocking opens, the nail
+#     sweep's behavioral race twin),
 #     the failure count, the on-pass wiring and its failure
 #     propagation (the #820 G9 aggregate remediation naming the
 #     folder fix), #820 G9: a form-refused path fails the pass while
@@ -3400,5 +3403,76 @@ fi
 # pinned behaviorally at the #765 a S3 paste-safety pin above (the
 # same else-branch renders for a whitespace-refused path; a bare-root
 # ROW itself cannot be planted — conf roots are root_ok-gated).
+
+# --- 10d. the #856 blocking-open re-checks (race windows) --------------------------
+#
+# The four pointer reads (_gp_revert_one, _gp_projects, _gp_nail_path,
+# the nail sweep) each carry a regular-file re-check immediately
+# before the blocking sed open: a pointer name swapped to a FIFO
+# inside the gate-to-open window would hang the open (no writer) and
+# with it the whole root pass. The re-checks are race-window gates —
+# any input failing one fails the adjacent first gate too, so they are
+# unreachable behaviorally without racing the pass (the residue race
+# is the class's named residual, same as every gate) — the pins are
+# counted presence pins over the live source, each count dropping when
+# its own gate is deleted. The sweep leg carries the one reachable
+# shape: its gate-to-open window spans the whole enumeration, so the
+# behavioral twin stubs _gp_projects to remove the pointer once the
+# list is written (the race, deterministically encoded) and pins the
+# named skip over the pre-fix empty-target nail attempt.
+
+if [ "$(live_src "$CORE" | grep -cF '[ -f "$_gpr_p/.git" ] || {')" -ne 2 ]; then
+    fail "#856: _gp_revert_one re-checks the pointer regular-file before the blocking sed (first gate + re-check)"
+else
+    pass "#856: _gp_revert_one re-checks the pointer regular-file before the blocking sed"
+fi
+
+if [ "$(live_src "$CORE" | grep -cF '[ ! -f "$_gpp_g" ]')" -ne 1 ]; then
+    fail "#856: _gp_projects re-checks the pointer regular-file before the blocking sed"
+else
+    pass "#856: _gp_projects re-checks the pointer regular-file before the blocking sed"
+fi
+
+if [ "$(live_src "$CORE" | grep -cF '[ -f "$_gpnp_p/.git" ] || {')" -ne 2 ]; then
+    fail "#856: _gp_nail_path re-checks the pointer regular-file before the blocking sed (first gate + re-check)"
+else
+    pass "#856: _gp_nail_path re-checks the pointer regular-file before the blocking sed"
+fi
+
+if [ "$(live_src "$CORE" | grep -cF '[ -f "$_gpnl_proj/.git" ] || {')" -ne 1 ]; then
+    fail "#856: the nail sweep re-checks the pointer regular-file before the blocking read"
+else
+    pass "#856: the nail sweep re-checks the pointer regular-file before the blocking read"
+fi
+
+if [ "$(live_src "$CORE" | grep -cF 'pointer swapped mid-pass')" -ne 3 ]; then
+    fail "#856: all three raced-swap skip arms name the cause (the failure is observed, not silent)"
+else
+    pass "#856: all three raced-swap skip arms name the cause"
+fi
+
+# Behavioral twin (the sweep's reachable race): the pointer vanishes
+# between enumeration and the sweep read — the re-check skips the
+# raced project with the named cause; pre-fix, the sweep read a
+# missing file and handed an EMPTY target to _gp_nail_one (its
+# "not nailing" warn). The enumeration is stubbed to encode the race
+# deterministically: the rm fires when the sweep's input list is
+# already written, before the loop opens the name.
+mkdir -p "$WORK/roots/r1/racesw"
+printf 'gitdir: %s\n' "$WORK/storage/racesw.git" >"$WORK/roots/r1/racesw/.git"
+_rc=0
+_out=$(_core_run '_gp_projects() {
+        rm -f "${WORK:?}/roots/r1/racesw/.git"
+        printf "unnailed %s\n" "$WORK/roots/r1/racesw"
+    }
+    _git_protection_nail') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF 'pointer swapped mid-pass' &&
+    ! printf '%s' "$_out" | grep -qF 'not nailing' &&
+    [ ! -e "$WORK/roots/r1/racesw/.git" ]; then
+    pass "#856: the nail sweep skips a raced-away pointer with the named cause, never an empty-target nail attempt"
+else
+    fail "#856: nail-sweep race arm (rc=$_rc out=$_out)"
+fi
 
 suite_done "git-protection core tests"

@@ -1505,6 +1505,14 @@ _gp_revert_one() {
         ui_detail "skip: .git is a symlink (not ours): $_gpr_p"
         return 0
     }
+    # S3 sweep (L5 re-check, #856): the gates above are stale at open
+    # time — a pointer name swapped to a FIFO in the window would hang
+    # the blocking sed below (no writer) and with it the whole root
+    # pass; the regular-file re-check skips the raced project instead.
+    [ -f "$_gpr_p/.git" ] || {
+        ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $_gpr_p"
+        return 0
+    }
     _gpr_tgt=$(sed -n 's/^gitdir: //p' "$_gpr_p/.git" 2>/dev/null | head -n 1)
     case "$_gpr_tgt" in
         /*) ;;
@@ -1794,6 +1802,16 @@ for path in paths:
     while IFS= read -r _gpp_g; do
         _gpp_proj=$(dirname "$_gpp_g")
         if [ -f "$_gpp_g" ]; then
+            # S3 sweep (L5 re-check, #856): the -type f gate above is
+            # stale at open time — a pointer name swapped to a FIFO in
+            # the window would hang the blocking sed below (no writer)
+            # and with it the whole enumeration; the raced name
+            # re-classifies as worktree-reg, exactly what the chain
+            # below prints for a non-file, non-classic .git.
+            if [ ! -f "$_gpp_g" ]; then
+                printf 'worktree-reg %s\n' "$_gpp_proj"
+                continue
+            fi
             _gpp_t=$(sed -n 's/^gitdir: //p' "$_gpp_g" 2>/dev/null | head -n 1)
             # referenced storage child, for the orphan pass (#764
             # topic 4) — recorded before any classification branches.
@@ -2269,6 +2287,14 @@ _gp_nail_path() {
         ui_detail "skip: no pointer file: $_gpnp_p"
         return 0
     }
+    # S3 sweep (L5 re-check, #856): the gate above is stale at open
+    # time — a pointer name swapped to a FIFO in the window would hang
+    # the blocking sed below (no writer); the regular-file re-check
+    # skips the raced project instead.
+    [ -f "$_gpnp_p/.git" ] || {
+        ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $_gpnp_p"
+        return 0
+    }
     _gpnp_t=$(sed -n 's/^gitdir: //p' "$_gpnp_p/.git" 2>/dev/null | head -n 1)
     if _gp_nail_one "$_gpnp_p" "$_gpnp_t"; then
         ui_detail "nailed: $_gpnp_p"
@@ -2310,6 +2336,15 @@ _git_protection_nail() {
     fi
     while IFS=' ' read -r _gpnl_state _gpnl_proj; do
         [ "$_gpnl_state" = unnailed ] || continue
+        # S3 sweep (L5 re-check, #856): the enumeration's gate is stale
+        # by the time this loop reads — the widest gate-to-open window
+        # in this file (the whole walk runs in between); a pointer name
+        # swapped to a FIFO there would hang the blocking sed below (no
+        # writer). The re-check leaves the raced project unnailed.
+        [ -f "$_gpnl_proj/.git" ] || {
+            ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $(_gp_rowkey "$_gpnl_proj")"
+            continue
+        }
         _gpnl_t=$(sed -n 's/^gitdir: //p' "$_gpnl_proj/.git" 2>/dev/null | head -n 1)
         if _gp_nail_one "$_gpnl_proj" "$_gpnl_t"; then
             ui_detail "nailed: $(_gp_rowkey "$_gpnl_proj")"
