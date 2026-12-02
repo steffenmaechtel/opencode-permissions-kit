@@ -160,5 +160,32 @@ else
     fail "log_init: quoted DEFAULT_USER left LOG_GROUP=${_qgrp:-empty} (want $(id -gn)) (#786 c A2)"
 fi
 
+# --- N2. flag-shaped conf: the shape gate degrades to root (#860 F19) ---
+# An option-shaped DEFAULT_USER (`-n`) must not steer the id probes:
+# `id -u -n` passes with the CALLER's identity and LOG_GROUP would
+# become the caller's group instead of the admin's. The gate bounces
+# the value to the root fallback — the same observable as an
+# unresolvable user. Root-hermetic: under a root runner the caller's
+# group IS root and the pre-fix behavior is indistinguishable, so the
+# leg is skipped with a disclosed row.
+if [ "$(id -u)" != 0 ]; then
+    printf 'DEFAULT_USER=-n\n' >"$WORK/flag.conf"
+    _fgrp=$(
+        OPK_INSTALL_CONF="$WORK/flag.conf" LOG_DIR="$WORK/log" \
+            LOG_FILE="$WORK/log/kit.log" sh -c '_d="$LOG_DIR"; _f="$LOG_FILE"
+            . "$1"
+            LOG_DIR="$_d"; LOG_FILE="$_f"
+            log_init >/dev/null 2>&1
+            printf "%s" "${LOG_GROUP:-}"' x "$LOG_SH"
+    )
+    if [ "$_fgrp" = "root" ]; then
+        pass "log_init: a flag-shaped DEFAULT_USER takes the root fallback (#860 F19)"
+    else
+        fail "log_init: flag-shaped DEFAULT_USER left LOG_GROUP=${_fgrp:-empty} (want root) (#860 F19)"
+    fi
+else
+    echo "  pin skipped: the F19 flag-shape leg needs a non-root uid (root's own group is root) (#860 F19)"
+fi
+
 # --- Summary ---------------------------------------------------------------------
 suite_done "log tests"

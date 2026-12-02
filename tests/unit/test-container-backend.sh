@@ -345,6 +345,43 @@ check_live "setup scrubs the /run/user listing for display" "$SETUP" \
 check_live "setup scrubs the systemctl --user status dump for display" "$SETUP" \
     -Fq 'systemctl --user status 2>&1 | head -10 | LC_ALL=C sed -e'
 
+# --- the OPENCODE_USER shape gate (#860 F18) ---------------------------------------
+# The gate is top-level script code between the conf read and the id
+# probes; the whole script needs root + apt, so the pin extracts the
+# case block (its unique opener span) and drives it under a
+# controlled PATH: a flag-shaped value falls back to the canonical
+# literal with a WARN on stderr (sanitized form), clean values pass
+# through untouched.
+check_live "setup shape-gates OPENCODE_USER after the conf read (#860 F18)" "$SETUP" \
+    -Fq 'WARN: invalid OPENCODE_USER value in install.conf'
+G18="$(work_new)"
+mkdir -p "$G18/bin"
+ln -s "$(command -v tr)" "$G18/bin/tr"
+ln -s "$(command -v cat)" "$G18/bin/cat"
+sed -n '/^case "\$OPENCODE_USER" in$/,/^esac$/p' "$SETUP" >"$G18/block.sh"
+_g18_sh="$(command -v sh)"
+_g18_run() {
+    PATH="$G18/bin" "$_g18_sh" -c '
+        OPENCODE_USER="$1"
+        block=$(cat "$2")
+        eval "$block"
+        printf "%s" "$OPENCODE_USER"
+    ' sh "$1" "$G18/block.sh" 2>"$G18/err.txt"
+}
+if [ -s "$G18/block.sh" ] &&
+    [ "$(_g18_run '-n')" = "opencode" ] &&
+    grep -qF "falling back to 'opencode'" "$G18/err.txt"; then
+    check "F18 gate: a flag-shaped OPENCODE_USER falls back to the canonical literal, loudly (#860 F18)" true
+else
+    check "F18 gate: flag-shaped value survived (got '$(_g18_run '-n')') (#860 F18)" false
+fi
+if [ "$(_g18_run 'opencode')" = "opencode" ] && [ ! -s "$G18/err.txt" ]; then
+    check "F18 gate: a clean value passes through silently (#860 F18)" true
+else
+    check "F18 gate: clean value altered or warned (#860 F18)" false
+fi
+rm -rf "$G18"
+
 echo ""
 echo "-- late pins (arg no-op, daemon-start rc) --"
 # --yes is an accepted no-op (0.0.44b W16/V28)
@@ -592,5 +629,66 @@ check_live "failed daemon start warns instead of ready (pr-00263 a F13)" "$SETUP
 _dcsrc_n="$(live_src "$SETUP" | grep -c "_dc_start_rc" || true)"
 check "daemon start rc observed at every site, exactly 5 (pr-00263 a F13 + d W4; observed: $_dcsrc_n)" \
     [ "$_dcsrc_n" = 5 ]
+
+# --- config.sh socket rows: the unknown arm (#860 F24) -----------------------------
+# container_backend_status runs inside config.sh (sourced ui.sh, root
+# caller); the pin extracts the REAL function and drives it with a
+# recording ui_kv family under a controlled PATH. A configured docker
+# socket whose parent dir is non-traversable reports UNKNOWN, never a
+# red "NOT reachable" (the status-core twin arm, #841). Root-hermetic
+# (#859 shape): root traverses 000 dirs, so the legs are skipped with
+# a disclosed row under a root runner.
+check_live "config.sh socket rows carry the unknown arm (#860 F24)" "$CONFIG" \
+    -Fq 'unknown — parent dir not traversable'
+_cbs_fn="$(extract_func "$CONFIG" container_backend_status)"
+if [ -n "$_cbs_fn" ] && [ "$(id -u)" != 0 ]; then
+    F24="$(work_new)"
+    mkdir -p "$F24/bin" "$F24/locked"
+    ln -s "$(command -v dirname)" "$F24/bin/dirname"
+    ln -s "$(command -v cat)" "$F24/bin/cat"
+    chmod 000 "$F24/locked"
+    printf '%s\n' "$_cbs_fn" >"$F24/fn.sh"
+    _cbs_sh="$(command -v sh)"
+    _cbs_run() {
+        ROWS="$1" SOCK="$2" FN="$F24/fn.sh" PATH="$F24/bin" "$_cbs_sh" -c '
+            ui_kv() { printf "%s|%s\n" "$1" "$2" >>"$ROWS"; }
+            ui_kv_ok() { ui_kv "$1" "$2"; }
+            ui_kv_bad() { ui_kv "$1" "$2"; }
+            ui_kv_warn() { ui_kv "$1" "$2"; }
+            ui_detail() { :; }
+            UI_GREEN=""; UI_RED=""; UI_YELLOW=""
+            CONTAINER_BACKEND=docker-rootless
+            OPENCODE_DOCKER_HOST="$SOCK"
+            OPENCODE_PODMAN_SOCKET=""
+            eval "$(cat "$FN")"
+            container_backend_status
+        ' sh
+    }
+    # unknown leg: parent exists, opaque for a non-root caller
+    : >"$F24/rows"
+    _cbs_run "$F24/rows" "unix://$F24/locked/docker.sock" >/dev/null 2>&1 || true
+    if grep -qF 'socket|unknown — parent dir not traversable' "$F24/rows" &&
+        ! grep -qF 'NOT reachable' "$F24/rows"; then
+        check "config.sh socket: non-traversable parent reports unknown, never red (#860 F24)" true
+    else
+        check "config.sh socket: non-traversable parent reports unknown, never red (#860 F24)" false
+    fi
+    # NOT-reachable leg: parent traversable, no socket inside
+    mkdir -p "$F24/open"
+    : >"$F24/rows2"
+    _cbs_run "$F24/rows2" "unix://$F24/open/docker.sock" >/dev/null 2>&1 || true
+    if grep -qF 'NOT reachable' "$F24/rows2" &&
+        ! grep -qF 'unknown' "$F24/rows2"; then
+        check "config.sh socket: traversable parent without socket stays red (#860 F24)" true
+    else
+        check "config.sh socket: traversable parent without a socket must stay red (#860 F24)" false
+    fi
+    chmod 755 "$F24/locked" 2>/dev/null || true
+    rm -rf "$F24"
+elif [ -z "$_cbs_fn" ]; then
+    check "container_backend_status extractable (#860 F24)" false
+else
+    echo "  pin skipped: the F24 unknown-arm legs need a non-root uid (root reads through 000) (#860 F24)"
+fi
 
 suite_done "container backend tests"
