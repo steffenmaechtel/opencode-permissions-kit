@@ -422,16 +422,49 @@ update_redeploy_shell_hooks() {
                 # ddev always runs as the opencode user: hook the `ddev()` shell
                 # function (sudoers helper). Only the DEFAULT user — the opencode
                 # session must never be wrapped (the function's id check is the guard).
-                if sudo grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh\|opencode-permissions-kit/ddev-as-opencode.sh' \
-                    "$cf" 2>/dev/null; then
-                    sudo sed -i "s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
+                # Canonical-user gate (#824 D7, the install-core twin): the
+                # hook's sudo/id probes hardcode 'opencode' (as does the
+                # sudoers RunAs target), so a hand-edited OPENCODE_USER install
+                # gets no hook — and a stale line is removed here too, or
+                # every update would reinstall the broken wrapper this gate
+                # refuses.
+                if [ "$OPENCODE_USER" = "opencode" ]; then
+                    if sudo grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh\|opencode-permissions-kit/ddev-as-opencode.sh' \
+                        "$cf" 2>/dev/null; then
+                        sudo sed -i "s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh|g" "$cf"
-                else
-                    echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
+                    else
+                        echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit""\
  (ddev always runs as opencode)" | sudo tee -a "$cf" >/dev/null
-                    ui_success "ddev terminal hook installed into $cf"
-                    log "ddev-terminal hook appended: $cf"
+                        ui_success "ddev terminal hook installed into $cf"
+                        log "ddev-terminal hook appended: $cf"
+                    fi
+                elif sudo grep -q \
+                    -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                    -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]' \
+                    "$cf" 2>/dev/null; then
+                    # The alternation covers the pre-0.0.29 legacy spelling
+                    # (R-a4): the removal arm matches LINE TEXT, not file
+                    # existence — a custom user's rc keeps neither spelling.
+                    # On this path update_redeploy_library has already
+                    # pruned the retired top-level file (update.sh runs it
+                    # before this phase), so the legacy [ -f ] guard is
+                    # FALSE and the legacy line is inert here — removing it
+                    # is text hygiene (the CURRENT-spelling deletion in the
+                    # same arm stays load-bearing: that file is freshly
+                    # deployed, its guard is TRUE, the hook would load).
+                    # The guard-true legacy case is the install side's twin
+                    # (install-core.sh never prunes).
+                    if sudo sed -i \
+                        -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
+                        -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
+                        "$cf" 2>/dev/null; then
+                        log "stale ddev-terminal hook removed from $cf (OPENCODE_USER is not opencode)"
+                    else
+                        ui_warn "could not remove the stale ddev-terminal hook from $cf — edit the file yourself"
+                        log "rc ddev-hook cleanup FAILED for $cf"
+                    fi
                 fi
             done
         else

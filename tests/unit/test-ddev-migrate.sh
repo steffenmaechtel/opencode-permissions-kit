@@ -125,6 +125,35 @@ assert_eq "outside filter with a / root lists every project (#728 M2)" \
 beta
 outside" "$RESULT"
 
+# (#824 D9) the missing twin: registry entries UNDER the roots whose
+# approot dir is gone — the dir filter (ddev_migrate_projects) drops
+# them silently and the outside filter does not cover them. Own fixture
+# home (one existing dir, one gone): the helper names only the gone
+# entry, with its approot (the export warning renders name — path).
+mkdir -p "$WORK/gonehome/.ddev" "$WORK/gonearea/real/.ddev"
+cat >"$WORK/gonehome/.ddev/global_config.yaml" <<YML
+project_info:
+  real:
+    approot: $WORK/gonearea/real
+  gone:
+    approot: $WORK/gonearea/vanished
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_missing \"\$2\" \"\$3\"" _ "$MIG" "$WORK/gonehome/.ddev" "$WORK/gonearea") || true
+assert_eq "missing filter names the gone-dir entry with its approot (#824 D9)" \
+    "gone|$WORK/gonearea/vanished" "$RESULT"
+# (R-a7) the "-d exists" negative leg, actually executed: a home whose
+# only under-roots entry EXISTS empties via the dir check — the former
+# pin drove a root with no registered entries at all, so the ROOT filter
+# emptied it and the named leg never ran.
+mkdir -p "$WORK/realhome/.ddev"
+cat >"$WORK/realhome/.ddev/global_config.yaml" <<YML
+project_info:
+  real:
+    approot: $WORK/gonearea/real
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_missing \"\$2\" \"\$3\"" _ "$MIG" "$WORK/realhome/.ddev" "$WORK/gonearea") || true
+assert_eq "missing filter empties via the dir-exists leg (R-a7)" "" "$RESULT"
+
 # --- 2b. ddev >= 1.23 registry: standalone project_list.yaml -----------------------
 # ddev >= 1.23.0 (commit 94d77509a) keeps the project list in its own
 # project_list.yaml — top-level name map, 4-space indent as written by
@@ -152,6 +181,20 @@ RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$W
 assert_eq "root filter applies to project_list.yaml projects too" \
     "client07-test-260605|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha
 beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta" "$RESULT"
+
+# (R-b5) the missing leg on the MODERN layout: a project_list.yaml
+# registry with one gone under-roots entry and one existing one names
+# exactly the gone entry — the layout twin of the global_config pins.
+mkdir -p "$WORK/modernmiss/.ddev" "$WORK/modernmiss-roots/realentry"
+cat >"$WORK/modernmiss/.ddev/project_list.yaml" <<YML
+goneentry:
+    approot: $WORK/modernmiss-roots/goneentry
+realentry:
+    approot: $WORK/modernmiss-roots/realentry
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_missing \"\$2\" \"\$3\"" _ "$MIG" "$WORK/modernmiss/.ddev" "$WORK/modernmiss-roots") || true
+assert_eq "missing filter names the gone entry on the project_list.yaml layout (R-b5)" \
+    "goneentry|$WORK/modernmiss-roots/goneentry" "$RESULT"
 
 # Both layouts side by side (mid-migration home): entries from both
 # files are emitted — duplicates are tolerated downstream (the export
@@ -327,6 +370,8 @@ project_info:
     approot: /var/tmp/opencode-ddev-mig-roots/vhosts/broken
   nodbrt:
     approot: /var/tmp/opencode-ddev-mig-roots/vhosts/nodbrt
+  gone:
+    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone
 YML
 printf 'name: alpha\ntype: typo3\n' >/var/tmp/opencode-ddev-mig-roots/vhosts/alpha/.ddev/config.yaml
 printf 'name: gamma\ntype: php\n' >/var/tmp/opencode-ddev-mig-roots/vhosts/gamma/.ddev/config.yaml
@@ -360,6 +405,96 @@ check "export produced a dump directory" test -n "$DUMP_DIR"
 check "dump for project alpha exists" test -s "$DUMP_DIR/alpha.sql.gz"
 check "dump for project gamma exists" test -s "$DUMP_DIR/gamma.sql.gz"
 check_fail "no dump for the db-less project nodb" test -e "$DUMP_DIR/nodb.sql.gz"
+
+# (#824 D9) the gone-approot registry entry is named in the export's
+# summary (neither dumped nor dumpable — the operator still gets the
+# name and the vanished path, scrubbed render: name — approot).
+if printf '%s' "$OUT" | grep -q 'have a MISSING approot' &&
+    printf '%s' "$OUT" | grep -qF 'gone — /var/tmp/opencode-ddev-mig-roots/vhosts/gone'; then
+    pass "export names registry projects with a missing approot (#824 D9)"
+else
+    fail "export must name registry projects with a missing approot (#824 D9, out=$(printf '%s' "$OUT" | grep -A1 'MISSING approot'))"
+fi
+
+# (R-a1) the placement leg, executed: a registry whose under-roots
+# entries are ALL gone empties dm_list, so the export takes the
+# "no ddev projects" early return — the missing-approot warning must
+# fire BEFORE it and name the entries (the round-a placement bug said
+# "no ddev projects" and never named them).
+mkdir -p "$WORK/allgone/.ddev"
+cat >"$WORK/allgone/.ddev/global_config.yaml" <<'YML'
+project_info:
+  vanished1:
+    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone1
+  vanished2:
+    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone2
+YML
+_agrc=0
+AG_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-ag" DDEV_LOG="$WORK/ag-ddev.log" \
+    DDEV_MIG_DEV_HOME="$WORK/allgone" \
+    PATH="$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _agrc=$?
+_ag_first=$(printf '%s' "$AG_OUT" | grep -n 'have a MISSING approot\|no ddev projects' | head -1)
+if printf '%s' "$AG_OUT" | grep -qF 'vanished1 — /var/tmp/opencode-ddev-mig-roots/vhosts/gone1' &&
+    printf '%s' "$AG_OUT" | grep -q 'no ddev projects under the registered roots' &&
+    case "$_ag_first" in *MISSING\ approot*) true ;; *) false ;; esac then
+    pass "export warns FIRST when every under-roots entry is gone (R-a1)"
+else
+    fail "export must name gone entries before the no-projects return (R-a1, rc=${_agrc:-0}, first=$_ag_first, out=$AG_OUT)"
+fi
+
+# (R-b4) the outside twin, placed the same way: entries OUTSIDE the roots
+# must be named BEFORE the "no ddev projects" early return — the placement
+# the R-a1 move gave the missing leg now covers both legs. The approots
+# exist but sit outside the roots operand ($WORK is scratch, never under
+# the fixed root).
+mkdir -p "$WORK/alloutside/.ddev" "$WORK/elsewhere/one" "$WORK/elsewhere/two"
+cat >"$WORK/alloutside/.ddev/global_config.yaml" <<YML
+project_info:
+  outside1:
+    approot: $WORK/elsewhere/one
+  outside2:
+    approot: $WORK/elsewhere/two
+YML
+_aorc=0
+AO_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-ao" DDEV_LOG="$WORK/ao-ddev.log" \
+    DDEV_MIG_DEV_HOME="$WORK/alloutside" \
+    PATH="$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _aorc=$?
+_ao_first=$(printf '%s' "$AO_OUT" | grep -n 'are OUTSIDE the given roots\|no ddev projects' | head -1)
+if printf '%s' "$AO_OUT" | grep -qF 'outside1' &&
+    printf '%s' "$AO_OUT" | grep -qF 'outside2' &&
+    printf '%s' "$AO_OUT" | grep -q 'no ddev projects under the registered roots' &&
+    case "$_ao_first" in *OUTSIDE\ the\ given\ roots*) true ;; *) false ;; esac then
+    pass "export names outside-roots entries BEFORE the no-projects return (R-b4)"
+else
+    fail "export must name outside entries before the no-projects return (R-b4, rc=${_aorc:-0}, first=$_ao_first, out=$AO_OUT)"
+fi
+
+# (R-b4/R-b6) mixed registry, order pinned: MISSING prints before OUTSIDE,
+# both before the no-projects return.
+mkdir -p "$WORK/mixedwo/.ddev" "$WORK/elsewhere/three"
+cat >"$WORK/mixedwo/.ddev/global_config.yaml" <<YML
+project_info:
+  goneproj:
+    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone3
+  farproj:
+    approot: $WORK/elsewhere/three
+YML
+_mwrc=0
+MW_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-mw" DDEV_LOG="$WORK/mw-ddev.log" \
+    DDEV_MIG_DEV_HOME="$WORK/mixedwo" \
+    PATH="$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _mwrc=$?
+_mw_missing=$(printf '%s' "$MW_OUT" | grep -n 'have a MISSING approot' | head -1 | cut -d: -f1)
+_mw_outside=$(printf '%s' "$MW_OUT" | grep -n 'are OUTSIDE the given roots' | head -1 | cut -d: -f1)
+_mw_return=$(printf '%s' "$MW_OUT" | grep -n 'no ddev projects' | head -1 | cut -d: -f1)
+if [ -n "$_mw_missing" ] && [ -n "$_mw_outside" ] && [ -n "$_mw_return" ] &&
+    [ "$_mw_missing" -lt "$_mw_outside" ] && [ "$_mw_outside" -lt "$_mw_return" ]; then
+    pass "export warns MISSING before OUTSIDE before the no-projects return (R-b4/R-b6)"
+else
+    fail "warning order wrong (R-b4/R-b6, missing=$_mw_missing outside=$_mw_outside return=$_mw_return, out=$MW_OUT)"
+fi
 
 # Per project: start -> export-db -> stop (one at a time); ONE poweroff at
 # the end. ddev is called with project NAMES, never paths.
@@ -883,10 +1018,10 @@ fi
 # --- 5. import loop (static wiring) ---------------------------------------------
 
 if live_src "$MIG" | grep -q 'ddev_migrate_import' &&
-    live_src "$MIG" | grep -q 'sudo -u "$dm_oc" env'; then
-    pass "import reads the manifest and runs as the opencode user"
+    live_src "$MIG" | grep -qF '_ddev_migrate_run_as "$dm_oc"'; then
+    pass "import reads the manifest and runs as the opencode user (guarded runner)"
 else
-    fail "import reads the manifest and runs as the opencode user"
+    fail "import reads the manifest and runs as the opencode user (guarded runner)"
 fi
 if live_src "$MIG" | grep -qF 'start "$dm_n"' &&
     live_src "$MIG" | grep -qF 'import-db "$dm_n"'; then
@@ -910,7 +1045,9 @@ check_live "standalone list mode exists (bin dispatcher)" "$BIN_MIG" -q 'list)'
 # stays. D4: the paste-me hint uses placeholders, never manifest-
 # derived values (the ddev-hosts 0.0.39a S5 house rule). Functional:
 # the import loop body plus the drop helper (_dmi_drop_publish) are
-# extracted and driven with a sudo stub that succeeds for projA only.
+# extracted and driven with a run-as stub that succeeds for projA only
+# (#824 D6: the hops route through _ddev_migrate_run_as — the stub
+# replaces the former sudo shim, same discrimination via "$*").
 # b Y1: root never opens a dump-dir path for reading or writing — the
 # drop runs on root-owned temps and publishes by rename only; b X2: an
 # empty remainder (the last OK line) publishes the EMPTY manifest
@@ -955,6 +1092,91 @@ if live_src "$MIG" | awk '/^    _dm_manifest_drop\(\)/,/^    }/' |
 else
     fail "c U1: export drop arm lost the dir guard (per-arm)"
 fi
+# (#824 D8) the export-side publish mvs carry the X3 warn arms like the
+# import twin — static per-arm presence pins (deleting an arm back to
+# silent fail-soft reds its own pin) plus the functional legs below that
+# drive the fixture-reachable arms (the 5c split: statics pin bytes,
+# functionals execute the failure path). The fix shape explicitly
+# prescribes mirroring the import side, whose pin family this is.
+if live_src "$MIG" | awk '/^    _dm_manifest_add\(\)/,/^    }/' |
+    grep -qF 'could not republish the export manifest'; then
+    pass "X3: export add arm publish-mv warns (per-arm, #824 D8)"
+else
+    fail "X3: export add arm lost the publish-mv warn (per-arm, #824 D8)"
+fi
+if live_src "$MIG" | awk '/^    _dm_manifest_drop\(\)/,/^    }/' |
+    grep -qF 'could not drop $_dmd_show from the export manifest'; then
+    pass "X3: export drop arm auth-mv warns (per-arm, #824 D8)"
+else
+    fail "X3: export drop arm lost the auth-mv warn (per-arm, #824 D8)"
+fi
+if live_src "$MIG" | awk '/^    _dm_manifest_drop\(\)/,/^    }/' |
+    grep -qF 'could not republish the export manifest after dropping $_dmd_show'; then
+    pass "X3: export drop arm publish-mv warns (per-arm, #824 D8)"
+else
+    fail "X3: export drop arm lost the publish-mv warn (per-arm, #824 D8)"
+fi
+# (#824 D8) executed: the publish mv against a READ-ONLY dump dir fails —
+# add and drop warn (stage stays authoritative, the next run re-exports)
+# and the drop's scrubbed name renders; with the STAGE read-only the auth
+# rewrite warns and KEEPS the project's lines. Extraction drives the
+# helpers directly (stage on writable scratch, the dump dir as the mv
+# destination — no privilege games beyond the suite's own modes).
+_w8="$(work_new)"
+mkdir -p "$_w8/dumps" "$_w8/stage" "$_w8/stage2" "$_w8/tmp"
+chmod 555 "$_w8/dumps"
+printf 'OK|projA|ar|a.sql.gz\n' >"$_w8/stage/manifest.auth"
+printf 'OK|projA|ar|a.sql.gz\n' >"$_w8/stage2/manifest.auth"
+{
+    printf '%s\n' 'DM_STAGE=$2' 'DD_MIG_DUMP_DIR=$1'
+    sed -n '/^_ddev_migrate_show()/,/^}/p' "$MIG"
+    sed -n '/^    _dm_manifest_add()/,/^    }/p' "$MIG"
+    sed -n '/^    _dm_manifest_drop()/,/^    }/p' "$MIG"
+    printf '%s\n' \
+        '_dm_manifest_add "OK|projC|ar|c.sql.gz"' \
+        '_dm_manifest_drop projA' \
+        '_dm_manifest_drop "evil$(printf '"'"'\033'"'"')[2Kcancel]"' \
+        'printf "AUTH:%s\n" "$(cat "$DM_STAGE/manifest.auth")"'
+} >"$_w8/run.sh"
+# (R-a3) the executed legs ride the family uid gate (the _w5v2 twin
+# shape): a root suite user's CAP_DAC_OVERRIDE writes through the 555
+# phases, so the pins would red spuriously — the fixture bytes and the
+# static per-arm pins above stay unconditional, only the executed legs
+# skip, loudly.
+if [ "$(id -u)" != 0 ]; then
+    _w8_out="$(sh "$_w8/run.sh" "$_w8/dumps" "$_w8/stage" 2>&1)" || true
+    chmod 755 "$_w8/dumps"
+    case "$_w8_out" in
+        *"$(printf '\033')"*)
+            fail "X8: export drop warn carries a raw escape byte (#824 D8)"
+            ;;
+        *) pass "X8: export drop warn output carries no raw escape byte (#824 D8)" ;;
+    esac
+    if printf '%s' "$_w8_out" | grep -qF 'could not republish the export manifest — the stage copy stays authoritative' &&
+        printf '%s' "$_w8_out" | grep -qF 'after dropping evil?[2Kcancel'; then
+        pass "X8: add + drop publish failures warn, drop name scrubbed (#824 D8)"
+    else
+        fail "X8: export publish warn arms silent or unscrubbed (out=$_w8_out)"
+    fi
+    if printf '%s' "$_w8_out" | grep -qF 'AUTH:OK|projC|ar|c.sql.gz' &&
+        ! printf '%s' "$_w8_out" | grep -qF 'OK|projA'; then
+        pass "X8: the drop still landed in the authoritative stage copy (#824 D8)"
+    else
+        fail "X8: stage copy wrong after the failed publishes (out=$_w8_out)"
+    fi
+    chmod 755 "$_w8/dumps"
+    chmod 555 "$_w8/stage2"
+    _w8_out2="$(sh "$_w8/run.sh" "$_w8/dumps" "$_w8/stage2" 2>&1)" || true
+    chmod 755 "$_w8/stage2"
+    if printf '%s' "$_w8_out2" | grep -qF 'could not drop projA from the export manifest' &&
+        printf '%s' "$_w8_out2" | grep -qF 'AUTH:OK|projA|ar|a.sql.gz'; then
+        pass "X8: stage-auth rewrite failure warns and KEEPS the lines (#824 D8)"
+    else
+        fail "X8: auth-mv warn arm silent or the drop kept wrong (out=$_w8_out2)"
+    fi
+else
+    echo "  SKIP  X8 executed warn-legs need a non-root suite user (555 phases vs CAP_DAC_OVERRIDE, R-a3)"
+fi
 check_live "D4: import hint is placeholder-shaped (0.0.39a S5 rule)" \
     "$MIG" -qF 'import manually: ddev start <project> && ddev import-db <project>'
 check_absent "D4: no interpolated paste-me hint left" "$MIG" -q 'import manually: ddev start \$'
@@ -978,9 +1200,9 @@ printf 'A\n' >"$_w5b/dumps/a.sql.gz"
 printf 'B\n' >"$_w5b/dumps/b.sql.gz"
 {
     printf '%s\n' \
-        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
+        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' '' \
         'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
-        'sudo() { case "$*" in *projA*) return 0 ;; *) return 1 ;; esac; }' \
+        '_ddev_migrate_run_as() { case "$*" in *projA*) return 0 ;; *) return 1 ;; esac; }' \
         'dm_manifest=$(mktemp)' \
         'dm_resid=$(mktemp)'
     printf 'cat "$1/manifest.conf" >"$dm_manifest" && cat "$dm_manifest" >"$dm_resid"\n'
@@ -1044,9 +1266,9 @@ printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w5x2/dumps/manifest.conf"
 printf 'A\n' >"$_w5x2/dumps/a.sql.gz"
 {
     printf '%s\n' \
-        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
+        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' '' \
         'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
-        'sudo() { return 0; }' \
+        '_ddev_migrate_run_as() { return 0; }' \
         'dm_manifest=$(mktemp)' \
         'dm_resid=$(mktemp)'
     printf 'cat "$1/manifest.conf" >"$dm_manifest" && cat "$dm_manifest" >"$dm_resid"\n'
@@ -1078,9 +1300,9 @@ printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w5v2/dumps/manifest.conf"
 printf 'A\n' >"$_w5v2/dumps/a.sql.gz"
 {
     printf '%s\n' \
-        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
+        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' '' \
         'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
-        'sudo() { return 0; }' \
+        '_ddev_migrate_run_as() { return 0; }' \
         'dm_manifest=$(mktemp)' \
         'dm_resid=$(mktemp)'
     printf 'cat "$1/manifest.conf" >"$dm_manifest" && cat "$dm_manifest" >"$dm_resid"\n'
@@ -1107,9 +1329,9 @@ printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w5u1/dumps/manifest.staged"
 printf 'A\n' >"$_w5u1/dumps/a.sql.gz"
 {
     printf '%s\n' \
-        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
+        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' '' \
         'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
-        'sudo() { return 0; }' \
+        '_ddev_migrate_run_as() { return 0; }' \
         'dm_manifest=$1/manifest.staged' \
         'dm_resid=$(mktemp)'
     printf 'cat "$dm_manifest" >"$dm_resid"\n'
@@ -1133,9 +1355,9 @@ printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w5v3/dumps/manifest.staged"
 printf 'A\n' >"$_w5v3/dumps/a.sql.gz"
 {
     printf '%s\n' \
-        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
+        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' '' \
         'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
-        'sudo() { return 0; }' \
+        '_ddev_migrate_run_as() { return 0; }' \
         'dm_manifest=$1/manifest.staged' \
         'dm_resid=$1/resid'
     printf 'cat "$dm_manifest" >"$dm_resid"\n'
@@ -1168,9 +1390,9 @@ if [ "$(id -u)" != 0 ]; then
     cp "$_w5c/dumps/manifest.conf" "$_w5c/dumps/manifest.staged"
     {
         printf '%s\n' \
-            'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
+            'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' '' \
             'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
-            'sudo() { return 0; }' \
+            '_ddev_migrate_run_as() { return 0; }' \
             'dm_manifest=$1/manifest.staged' \
             'dm_resid=$1/resid.unreadable'
         printf 'cat "$dm_manifest" >"$dm_resid" && chmod 000 "$dm_resid"\n'
@@ -1215,6 +1437,15 @@ check_live "install.sh gates the DDEV_EXPORTED stamp on zero failures" "$INSTALL
 check "install.sh uses the propagated DD_MIG_* counts, never a manifest re-grep (F1)" \
     sh -c "grep -qF '[ -n \"\${DD_MIG_OK:-}\${DD_MIG_FAIL:-}\" ]' \"\$1\" && ! grep -qF 'grep -c \"^OK|\"' \"\$1\"" _ "$INSTALL_CORE"
 check_live "install.sh lists failed projects before continuing" "$INSTALL_CORE" -q 'could NOT be exported'
+# (#824 D5) the FAIL list is registry/manifest-derived (the export name
+# gate refuses only slash/dash shapes — escape bytes pass) and renders at
+# a root-terminal abort question: the display scrubs like the export
+# summary's outside-warning list (the #642 a S1 class idiom; the raw
+# printf pipeline is pinned absent).
+check_live "install.sh scrubs the FAIL list display (#824 D5)" \
+    "$INSTALL_CORE" -qF 's/[^ -~][^ -~]*/?/g'
+check_absent "no raw FAILLIST display left (#824 D5)" \
+    "$INSTALL_CORE" -qF "sed '/^\$/d; s/^/     /'"
 if live_src "$INSTALL_CORE" | grep -q 'ui_confirm "Continue the install anyway?' &&
     live_src "$INSTALL_CORE" | grep -q '"n"'; then
     pass "install.sh asks before continuing with failed exports (default: abort)"
@@ -1561,6 +1792,8 @@ assert_eq "registry cmd: narrow root -> 1 export, 11 outside" "1 11" \
 
 # wiring: the outside warning + the install/status gap detectors exist
 check_live "export warns about registry projects outside the roots" "$MIG" -q 'OUTSIDE the given roots'
+check_live "export warns about registry projects with a missing approot (#824 D9)" \
+    "$MIG" -qF 'have a MISSING approot'
 _mig_gap_n="$(live_src "$INSTALL_CORE" | grep -c '_ddev_mig_gap_warn' || true)"
 if live_src "$INSTALL_CORE" | grep -q '_ddev_mig_gap_warn' && [ "$_mig_gap_n" -ge 3 ]; then
     pass "install.sh warns on skip branches when the registry outgrew the manifest (warn sites: $_mig_gap_n, need >=3)"
@@ -1590,7 +1823,13 @@ printf '#!/bin/sh\n' >"$WORK/spaced/ddev"
 # non-executable `ddev` on PATH: command -v must not find it
 cat >"$WORK/getent" <<EOF
 #!/bin/sh
-[ "\$1" = passwd ] && { printf '%s\n' "spaced:x:\$(id -u):\$(id -g)::$WORK/spaced home:/bin/sh"; exit 0; }
+[ "\$1" = passwd ] && [ "\$2" = spaced ] && {
+    # OPK_GETENT_MODE=empty (R-a2): answers with NO passwd line, so the
+    # runner's home resolution is empty — the fail-closed leg's driver.
+    [ "\$OPK_GETENT_MODE" = empty ] && exit 0
+    printf '%s\n' "spaced:x:\$(id -u):\$(id -g)::$WORK/spaced home:/bin/sh"
+    exit 0
+}
 exec $(command -v getent) "\$@"
 EOF
 chmod +x "$WORK/getent"
@@ -1631,6 +1870,43 @@ check "run-as still executes the caller's command after the env words" \
     sh -c "printf '%s\n' \"\$1\" | grep -qxF '/bin/true'" _ "$_runas_out"
 check "run-as never runs a command-less env" \
     sh -c "[ \"\$(printf '%s\n' \"\$1\" | tail -n +5)\" != \"\" ]" _ "$_runas_out"
+
+# (#824 D6) the runner's guard legs, executed: an id shim names "spaced"
+# a controlled uid — 42424242 has no /run/user dir on any host, so the
+# HOME-only fallback must fire (no XDG word in the argv shim); where the
+# CURRENT user's runtime dir exists, the same call must carry it (the
+# positive leg skips on hosts without the dir — the #322 skip shape).
+# The shim rides the fixture getent+sudo shims above (the spaced home).
+cat >"$WORK/id" <<EOF
+#!/bin/sh
+[ "\$1" = -u ] && [ "\$2" = spaced ] && { printf '%s\n' "\${OPK_FAKE_UID:-42424242}"; exit 0; }
+exec $(command -v id) "\$@"
+EOF
+chmod +x "$WORK/id"
+_guard_out="$(OPK_FAKE_UID=42424242 PATH="$WORK:$PATH" sh "$WORK/runas.sh" "$MIG" 2>/dev/null || true)"
+check "guard: no runtime dir — HOME rides as one word (fallback arm)" \
+    sh -c "printf '%s\n' \"\$2\" | grep -qxF \"HOME=\$1\"" _ "$WORK/spaced home" "$_guard_out"
+check_fail "guard: no runtime dir — XDG stays out of argv (fallback arm)" \
+    sh -c "printf '%s\n' \"\$1\" | grep -q 'XDG_RUNTIME_DIR'" _ "$_guard_out"
+if [ -d "/run/user/$(id -u)" ]; then
+    _guard_xdg="$(OPK_FAKE_UID="$(id -u)" PATH="$WORK:$PATH" sh "$WORK/runas.sh" "$MIG" 2>/dev/null || true)"
+    check "guard: existing runtime dir — XDG rides (guarded arm)" \
+        sh -c "printf '%s\n' \"\$1\" | grep -qxF \"XDG_RUNTIME_DIR=/run/user/\$(id -u)\"" _ "$_guard_xdg"
+else
+    echo "  SKIP  guard positive leg needs /run/user/<uid> (no lingering session here)"
+fi
+# (R-a2) the fail-closed leg, executed: a getent-empty home (no passwd
+# line for the user) makes the runner return 1 — the import hops count
+# the project FAILED instead of guessing /home/<user> (the inline-prefix
+# fallback the D6 routing deliberately dropped; pinning the wave's own
+# delta per the round-a disposition).
+_ercrem=0
+_empty_out="$(OPK_GETENT_MODE=empty OPK_FAKE_UID=42424242 PATH="$WORK:$PATH" sh "$WORK/runas.sh" "$MIG" 2>/dev/null)" || _ercrem=$?
+if [ "${_ercrem:-0}" -eq 1 ] && [ -z "$_empty_out" ]; then
+    pass "runner fails closed on a getent-empty home (R-a2)"
+else
+    fail "runner must return 1 (not guess /home/<user>) on an empty getent home (rc=${_ercrem:-0}, out=$_empty_out)"
+fi
 
 # --- 0.0.45d W5: import's failure paths report their real cause --------------------
 # The old conflation printed "no dump directory with a manifest found"
@@ -1847,9 +2123,9 @@ printf 'OK|%s|127.0.0.1|a.sql.gz\n' "evil$(printf '\033')[2Kcancel" >"$_w5s1/dum
 printf 'A\n' >"$_w5s1/dumps/a.sql.gz"
 {
     printf '%s\n' \
-        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' 'dm_oc_h=/h' 'dm_oc_i=1' '' \
+        'dm_dir=$1' 'dm_bin=ddev' 'dm_oc=x' '' \
         'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
-        'sudo() { return 0; }' \
+        '_ddev_migrate_run_as() { return 0; }' \
         'dm_manifest=$1/manifest.staged' \
         'dm_resid=$(mktemp)'
     printf 'cat "$dm_manifest" >"$dm_resid"\n'
@@ -1872,12 +2148,20 @@ else
 fi
 rm -rf "${_w5s1:?}"
 
-# static: the import loop builds HOME via getent and rides conditional
-# backend vars as single quoted arguments (0.0.43a F6/F12).
-check_live "import resolves the agent HOME via getent (not /home/<user>)" "$MIG" -qF 'dm_oc_h=$(getent passwd'
-check_live "import passes HOME/XDG as single quoted arguments" \
-    "$MIG" \
-    -qF 'env "HOME=$dm_oc_h" "XDG_RUNTIME_DIR=/run/user/$dm_oc_i"'
+# static (#824 D6): both import hops route through the GUARDED runner —
+# the runner owns the getent home (0.0.43a F12) and the conditional
+# /run/user/<uid> check; the loop itself carries no env prefix anymore
+# (the old unguarded inline XDG shape is pinned absent), and the
+# conditional backend vars still ride as single quoted arguments
+# (0.0.43a F6).
+check_live "import hops route through the guarded run-as runner (#824 D6)" \
+    "$MIG" -qF '_ddev_migrate_run_as "$dm_oc"'
+check_absent "import carries no inline unguarded XDG prefix (#824 D6)" \
+    "$MIG" -qF 'XDG_RUNTIME_DIR=/run/user/$dm_oc_i'
+check_live "run-as guard sets XDG only on an existing runtime dir" \
+    "$MIG" -qF '[ -d "/run/user/$dm_i" ]'
+check_live "run-as resolves the agent HOME via getent (not /home/<user>)" \
+    "$MIG" -qF 'dm_h=$(getent passwd'
 check_fail "import no longer word-splits an env string" \
     sh -c "grep -q 'env \$dm_env' \"\$1\"" _ "$MIG"
 

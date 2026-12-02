@@ -158,6 +158,27 @@ ddev_migrate_outside() {
     return 0
 }
 
+# ddev_migrate_missing <ddev-home> <root> [root ...]
+# Registry projects UNDER the given roots whose approot directory no
+# longer exists, as "name|approot" (#824 D9): ddev_migrate_projects
+# drops them silently and ddev_migrate_outside names only NOT-under-
+# roots entries — a deleted project the registry still carries got
+# neither dump nor mention in the export. The under-roots twin of the
+# outside filter; ddev-migrate's list arm already shows such rows
+# ("DIRECTORY MISSING"), the export summary now names them too.
+ddev_migrate_missing() {
+    dmm_ph="${1:-}"
+    shift
+    [ -n "$dmm_ph" ] || return 0
+    ddev_migrate_registry "$dmm_ph" | while IFS='|' read -r dmm_n dmm_ar; do
+        [ -n "$dmm_ar" ] || continue
+        if ddev_migrate_under_roots "$dmm_ar" "$@"; then
+            [ -d "$dmm_ar" ] || printf '%s|%s\n' "$dmm_n" "${dmm_ar%/}"
+        fi
+    done
+    return 0
+}
+
 # ddev_migrate_gap <dev-user> <root> [root ...]
 # Partial-export detector: prints "<recorded> <registered> <dump-dir>"
 # when the CURRENT registry under the roots lists MORE projects than
@@ -422,14 +443,29 @@ ddev_migrate_export() {
     # The dev user's ddev home (DDEV_MIG_DEV_HOME override keeps the
     # unit tests hermetic — never read a real user's registry there).
     dm_home=$(ddev_migrate_home "$dm_dev")
-    dm_list=$(ddev_migrate_projects "$dm_home/.ddev" "$@")
-    [ -n "$dm_list" ] || {
-        echo "  no ddev projects under the registered roots."
-        return 1
-    }
-    # Registry entries outside the given roots are legal by design (the
-    # kit only takes over registered roots) — but a silently shrinking
-    # dump set is the #1 migration surprise. Say it loudly, with names.
+    # Same silently-shrinking-dump-set duty for registry entries whose
+    # approot dir is GONE (#824 D9; placement R-a1): the dir filter drops
+    # them without a dump and the outside warning does not cover them —
+    # name them like the outside leg. BEFORE the dm_list empty-check
+    # below: when every under-roots entry's dir is gone, dm_list is empty
+    # and the early return would say "no ddev projects" without naming
+    # the registry's entries — the warning must fire first.
+    dm_missing=$(ddev_migrate_missing "$dm_home/.ddev" "$@")
+    if [ -n "$dm_missing" ]; then
+        echo "  WARNING: $(printf '%s\n' "$dm_missing" | grep -c .) registered ddev project(s)""\
+ have a MISSING approot — NOT exported:"
+        # Registry-derived names and paths: scrubbed for display (#642 a S1),
+        # run-collapsing like the helper (#642 b S2); the first | renders
+        # as the name/path separator (further pipes stay literal data).
+        printf '%s\n' "$dm_missing" |
+            LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/|/ — /' -e 's/^/    /'
+    fi
+    # Same placement duty for registry entries OUTSIDE the given roots
+    # (R-b4, the placement twin of R-a1): the early return below would
+    # say "no ddev projects under the registered roots." without naming
+    # them. These entries are legal by design (the kit only takes over
+    # registered roots) — but a silently shrinking dump set is the #1
+    # migration surprise. Say it loudly, with names.
     dm_outside=$(ddev_migrate_outside "$dm_home/.ddev" "$@")
     if [ -n "$dm_outside" ]; then
         echo "  WARNING: $(printf '%s\n' "$dm_outside" | grep -c .) registered ddev project(s)""\
@@ -438,6 +474,11 @@ ddev_migrate_export() {
         # run-collapsing like the helper (#642 b S2).
         printf '%s\n' "$dm_outside" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^/    /'
     fi
+    dm_list=$(ddev_migrate_projects "$dm_home/.ddev" "$@")
+    [ -n "$dm_list" ] || {
+        echo "  no ddev projects under the registered roots."
+        return 1
+    }
 
     dm_stamp=$(date +%Y%m%d-%H%M%S)
     # Resume: an interrupted install (Ctrl-C mid-export, or the
@@ -520,7 +561,16 @@ ddev_migrate_export() {
             echo "  warn: dump manifest path is a directory — could not republish""\
  the export manifest (the stage copy stays authoritative)" >&2
         else
-            mv -f "$_dma_pub" "$DD_MIG_DUMP_DIR/manifest.conf"
+            # Publish-mv warn arm (#824 D8, the #568 c X3 contract the
+            # import twin already carries): every arm warns, never
+            # silent fail-soft — a failed publish lags manifest.conf
+            # behind the stage (the run's own accounting still reads the
+            # stage), so the next run re-exports what this line covered.
+            mv -f "$_dma_pub" "$DD_MIG_DUMP_DIR/manifest.conf" 2>/dev/null || {
+                rm -f "$_dma_pub" 2>/dev/null || true
+                echo "  warn: could not republish the export manifest — the stage copy""\
+ stays authoritative, a re-run will re-export it" >&2
+            }
         fi
     }
     # _dm_manifest_drop <project>: remove this project's OK/FAIL/SKIP
@@ -532,9 +582,21 @@ ddev_migrate_export() {
     # would keep counting DD_MIG_OK over a project that no longer has a
     # dump.
     _dm_manifest_drop() {
+        # Display form scrubbed (#642 a S1) — registry-derived name at a
+        # root-terminal warn line (the import twin's _ddp_show shape).
+        _dmd_show=$(_ddev_migrate_show "$1")
         grep -v -F -e "OK|$1|" -e "FAIL|$1|" -e "SKIP|$1|" \
             "$DM_STAGE/manifest.auth" >"$DM_STAGE/manifest.next" || true
-        mv -f "$DM_STAGE/manifest.next" "$DM_STAGE/manifest.auth"
+        # Auth-rewrite warn arm (#824 D8): a failed stage rewrite keeps
+        # the project's lines — the run continues on the stale stage and
+        # the publish below carries the same stale set, so the next run
+        # re-exports the project. Never silent.
+        mv -f "$DM_STAGE/manifest.next" "$DM_STAGE/manifest.auth" 2>/dev/null || {
+            rm -f "$DM_STAGE/manifest.next" 2>/dev/null || true
+            echo "  warn: could not drop $_dmd_show from the export manifest —""\
+ a re-run will re-export it" >&2
+            return 0
+        }
         _dma_pub="$DM_STAGE/manifest.$$"
         cat "$DM_STAGE/manifest.auth" >"$_dma_pub"
         # Directory-destination guard (#568 c U1): same class as the
@@ -544,7 +606,13 @@ ddev_migrate_export() {
             echo "  warn: dump manifest path is a directory — could not republish""\
  the export manifest (the stage copy stays authoritative)" >&2
         else
-            mv -f "$_dma_pub" "$DD_MIG_DUMP_DIR/manifest.conf"
+            # Publish-mv warn arm (#824 D8, the #568 c X3 contract):
+            # every arm warns, never silent fail-soft.
+            mv -f "$_dma_pub" "$DD_MIG_DUMP_DIR/manifest.conf" 2>/dev/null || {
+                rm -f "$_dma_pub" 2>/dev/null || true
+                echo "  warn: could not republish the export manifest after dropping $_dmd_show —""\
+ a re-run will re-export it" >&2
+            }
         fi
     }
 
@@ -1007,13 +1075,12 @@ ddev_migrate_import() {
         return 1
     }
 
-    # Home via getent, not /home/<user> (0.0.43a F12); every env assignment
-    # is ONE quoted argument — a spaced HOME or DOCKER_HOST must not split
-    # (0.0.43a F6). The conditional backend assignment rides
-    # ${dm_extra:+"$dm_extra"} (empty when the backend needs none).
-    dm_oc_h=$(getent passwd "$dm_oc" 2>/dev/null | cut -d: -f6 || true)
-    [ -n "$dm_oc_h" ] || dm_oc_h="/home/$dm_oc"
-    dm_oc_i=$(id -u "$dm_oc")
+    # The conditional backend assignment rides ${dm_extra:+"$dm_extra"}
+    # (empty when the backend needs none) — passed to the import hops as
+    # ONE additional env argument (0.0.43a F6). HOME and XDG_RUNTIME_DIR
+    # resolution moved to _ddev_migrate_run_as (#824 D6): the getent
+    # home (0.0.43a F12) and the guarded /run/user check live there,
+    # shared with the export loop.
     dm_extra=""
     case "$dm_be" in
         docker-rootless) [ -n "$dm_dh" ] && dm_extra="DOCKER_HOST=$dm_dh" ;;
@@ -1090,10 +1157,18 @@ ddev_migrate_import() {
         # ($dm_manifest, the root temp — S6) — ddev reads stdin and
         # would consume it mid-iteration (same class as the
         # export-loop finding).
-        if sudo -u "$dm_oc" env "HOME=$dm_oc_h" "XDG_RUNTIME_DIR=/run/user/$dm_oc_i" \
-            ${dm_extra:+"$dm_extra"} sh -c 'cd / && exec "$@"' migrate-import "$dm_bin" start "$dm_n" </dev/null >/dev/null 2>&1 &&
-            sudo -u "$dm_oc" env "HOME=$dm_oc_h" "XDG_RUNTIME_DIR=/run/user/$dm_oc_i" \
-                ${dm_extra:+"$dm_extra"} sh -c 'cd / && exec "$@"' migrate-import "$dm_bin" import-db "$dm_n" --file="$dm_dir/$dm_f" \
+        # Both hops through the guarded runner (#824 D6): the inline env
+        # prefix set XDG_RUNTIME_DIR unconditionally, while the export
+        # side's _ddev_migrate_run_as sets it only when /run/user/<uid>
+        # exists (fresh boot, no lingering session) — import and export
+        # then resolved the rootless socket differently and the import
+        # failed where the export worked (consequence reasoned from env
+        # contracts at review, not live-run). The backend env rides
+        # through as one more env assignment (env takes many).
+        if _ddev_migrate_run_as "$dm_oc" ${dm_extra:+"$dm_extra"} \
+            sh -c 'cd / && exec "$@"' migrate-import "$dm_bin" start "$dm_n" </dev/null >/dev/null 2>&1 &&
+            _ddev_migrate_run_as "$dm_oc" ${dm_extra:+"$dm_extra"} \
+                sh -c 'cd / && exec "$@"' migrate-import "$dm_bin" import-db "$dm_n" --file="$dm_dir/$dm_f" \
                 </dev/null >/dev/null 2>&1; then
             echo "    imported: $dm_fshow"
             # Resume discipline (#568 a D3, reworked #568 b Y1/X2/X3):

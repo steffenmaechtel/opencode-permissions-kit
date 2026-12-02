@@ -51,8 +51,10 @@
 # the agent ran builds, like ddev's .gotmp cache): recursive chown
 # to <user> + the kit's SHARING group, then g+w — the same
 # semantics as the ddev handovers (ddev-handover.sh), applied to
-# any path. The group never changes, so both sides keep group
-# access; only the owner flips.
+# any path. Every entry is RE-GROUPED to the sharing group
+# (OPENCODE_GROUP — entries that carried a foreign group flip to it
+# too, #824 D10); both sides keep group access through g+w on that
+# group, and only the owner identity flips between the two users.
 #   handover me <path>...        -> DEFAULT_USER:OPENCODE_GROUP
 #   handover opencode <path>...  -> OPENCODE_USER:OPENCODE_GROUP
 # --dry-run prints the plan and changes nothing (no sudo needed).
