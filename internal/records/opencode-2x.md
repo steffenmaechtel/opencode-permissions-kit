@@ -224,11 +224,12 @@ trigger). Flip window measured from the lanes themselves: master's
 `e2e-1x` still green at 2026-12-03T05:28Z (run 47042821189, job-level
 success — the resolution then still returned 1.x), first red run
 21:26Z (PR #899's pull_request run). That window is also the
-corroboration basis for the cache-warmth claim below: the last green
+corroboration basis for the cache-warmth claim: the last green
 resolutions resolved `releases/latest` = the newest 1.x release =
-1.19.6. Per maintainer decision the lanes are **statically pinned to
-1.19.6** — instead of being dropped or re-sourced dynamically from the
-releases list; bump the literal when a new 1.x release warrants it.
+1.19.6, so the byte-identical post-pin cache keys stayed warm. Per
+maintainer decision the lanes are **statically pinned to 1.19.6** —
+instead of being dropped or re-sourced dynamically from the releases
+list; bump the literal when a new 1.x release warrants it.
 The releases/latest URL must stay absent from the workflows
 (test-workflows.sh pins both the pin and the absence).
 
