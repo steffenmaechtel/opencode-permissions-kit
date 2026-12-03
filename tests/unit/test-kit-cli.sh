@@ -234,17 +234,25 @@ check_live "openchamber: the unresolvable-home row prints the stripped conf name
 
 # #892 (site 3): the root arm's conf read refuses a flag-shaped
 # DEFAULT_USER before the policy write — pre-fix the write proceeded
-# and the leftover scan degraded silently behind the getent miss.
+# and the leftover scan degraded behind the getent miss (the F22 skip
+# row is where that degradation names itself).
 # Simulated root: the id stub answers the BARE caller probe with 0
 # (the D7STUB shape, test-ddev-as-opencode.sh) so the core takes its
 # root arm without a real elevation. Direct function call in a child:
 # through the dispatcher the fake sudo re-enters bin/opk and dies on
 # the loop guard before the conf is ever read. The green path never
-# reaches /etc (the gate sits before the policy staging).
+# reaches /etc (the gate sits before the policy staging), and the
+# write verbs are PATH-stubbed to fail (#894 a V2): even the pin's
+# gate-regression branch cannot stage against the real /etc — the
+# flow aborts loud on the first stubbed write, in scratch only.
 _OCSTUB="$WORK/ocstub"
 mkdir -p "$_OCSTUB"
 printf '#!/bin/sh\n[ "$1" = -u ] && [ "$#" -eq 1 ] && echo 0 && exit 0\nexit 1\n' >"$_OCSTUB/id"
 chmod +x "$_OCSTUB/id"
+for _ocv in mkdir chmod chown mv; do
+    printf '#!/bin/sh\necho "fence stub: %s must not run in this pin" >&2\nexit 1\n' "$_ocv" >"$_OCSTUB/$_ocv"
+    chmod +x "$_OCSTUB/$_ocv"
+done
 printf 'DEFAULT_USER=-n\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\nVERSION=9.9.9\n' \
     "$(id -un)" "$(id -gn)" >"$WORK/install-ocflag.conf"
 _ocr_rc=0
@@ -262,6 +270,14 @@ if [ "$_ocr_rc" -ne 0 ] &&
 else
     fail "openchamber-secure: flag-shaped DEFAULT_USER not refused (rc=$_ocr_rc got: $_ocr_out) (#892)"
 fi
+
+# (#894 a Q4): the three charset legs are one construct — a leg-only
+# deletion must flip a pin. Source half: the full pattern line at every
+# gated site (the opk site already carries one at test-ddev-hosts.sh).
+check_live "handover gate carries the full three-leg charset pattern (#894 a Q4)" "$HOCORE" \
+    -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
+check_live "openchamber gate carries the full three-leg charset pattern (#894 a Q4)" "$OCCORE" \
+    -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
 # 0.0.47a F3: the kit-symlink exemption helper exists and is used at the
 # detection, listing and removal sites
 # Comment-strip riders (#261, the #244 g W1 class): commented-out lines

@@ -378,10 +378,29 @@ if printf '%s' "$_out" | grep -qF 'not -n'; then
 elif printf '%s' "$_out" | grep -q 'git-heal.*unknown'; then
     pass "doctor git-heal: a flag-shaped DEFAULT_USER degrades to unknown, no drift rows (#892)"
 else
-    fail "doctor git-heal: flag-shaped DEFAULT_USER degraded silently (no unknown row) (#892)"
+    fail "doctor git-heal: flag-shaped DEFAULT_USER degraded silently (no unknown row) (out=$(printf '%s' "$_out" | head -3)) (#892, #894 a Q3)"
 fi
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
     "$(id -un)" "$WORK/dgh/ptstor" >"$WORK/dgh/install.conf"
+
+# (#894 a Q4): the gate's trailing-dot leg, behaviorally — a `dev.`
+# value degrades like an empty one (state unknown, no drift rows), the
+# same observable as the flag arm above. Conf rewritten and restored
+# like the flag arm; the source pin below covers the pattern line.
+printf 'DEFAULT_USER=dev.\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
+    "$WORK/dgh/ptstor" >"$WORK/dgh/install.conf"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -qF 'not dev.'; then
+    fail "doctor git-heal: a trailing-dot DEFAULT_USER fired drift rows (#894 a Q4)"
+elif printf '%s' "$_out" | grep -q 'git-heal.*unknown'; then
+    pass "doctor git-heal: a trailing-dot DEFAULT_USER degrades to unknown, no drift rows (#894 a Q4)"
+else
+    fail "doctor git-heal: trailing-dot DEFAULT_USER degraded silently (no unknown row) (out=$(printf '%s' "$_out" | head -3)) (#894 a Q4)"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
+    "$(id -un)" "$WORK/dgh/ptstor" >"$WORK/dgh/install.conf"
+check_live "doctor gate carries the full three-leg charset pattern (#894 a Q4)" \
+    "$LIB" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
 
 # #818 a G2, the doctor twin: the XDG-only home renders ON through the
 # XDG seam (a ~/.gitconfig-only reader said "unknown" while the hooks
