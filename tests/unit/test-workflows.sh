@@ -575,13 +575,12 @@ check_job_lane "$WF_DDEV_E2E" "test-e2e-ddev.yml: 'e2e-ddev-1x' pins opencode 1.
 # URL must stay absent from every e2e workflow file (the -1x
 # resolution steps were its only users; a resurfacing step would pin a
 # dead resolution class — releases/latest is 2.x since the flip).
-for _wf in "$WF_E2E" "$WF_DDEV_E2E"; do
-    if grep -q 'repos/anomalyco/opencode/releases/latest' "$_wf"; then
-        fail "dead 1.x source in $_wf (releases/latest is 2.x since the 2026-12-03 flip)"
-    else
-        pass "no releases/latest opencode resolution in $_wf"
-    fi
-done
+# check_absent, not a raw if-grep loop: grep rc >= 2 (missing file,
+# bad pattern) must fail loud, never count as absent (#901 round a B3).
+check_absent "no releases/latest opencode resolution in test-e2e.yml (dead since the 2026-12-03 flip)" "$WF_E2E" \
+    -q 'repos/anomalyco/opencode/releases/latest'
+check_absent "no releases/latest opencode resolution in test-e2e-ddev.yml (dead since the 2026-12-03 flip)" "$WF_DDEV_E2E" \
+    -q 'repos/anomalyco/opencode/releases/latest'
 
 # The implicit-default job names must stay GONE (lane-naming wave
 # 2026-10-23): the bare 'e2e'/'e2e-rootless'/'e2e-ddev' names silently

@@ -23,7 +23,7 @@ name: test-e2e
 # changes meaning at a flip. The e2e-2x-* / e2e-rootless-2x jobs run
 # the suites against the CURRENT opencode 2.x release (issue #197): all
 # real installations run 2.x, and 2.x ships via the npm registry, not
-# GitHub releases (releases/latest stays 1.x), so these jobs resolve
+# GitHub releases (no 2.x release assets), so these jobs resolve
 # the npm dist-tag 'latest' at run time and fail the job loudly when
 # that tag ever leaves 2.* — the upstream flip the kit must react to
 # (internal/records/opencode-2x.md). The e2e-1x / e2e-rootless-1x
@@ -152,7 +152,7 @@ jobs:
       - name: Resolve current opencode 2.x (npm dist-tag latest)
         id: version2x
         # Default lane = 2.x since the issue #197 flip (what the
-        # installations run; releases/latest stays 1.x). Anchored
+        # installations run). Anchored
         # validation before the value reaches GITHUB_OUTPUT or the cache
         # key — the packument is npm-registry-derived (untrusted); a bare
         # "2.*" prefix gate would let shell metacharacters through.
@@ -261,7 +261,7 @@ jobs:
       - name: Resolve current opencode 2.x (npm dist-tag latest)
         id: version2x
         # Default lane = 2.x since the issue #197 flip (what the
-        # installations run; releases/latest stays 1.x). Anchored
+        # installations run). Anchored
         # validation before the value reaches GITHUB_OUTPUT or the cache
         # key — the packument is npm-registry-derived (untrusted); a bare
         # "2.*" prefix gate would let shell metacharacters through.

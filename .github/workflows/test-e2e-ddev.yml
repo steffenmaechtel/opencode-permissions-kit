@@ -24,8 +24,8 @@ name: test-e2e-ddev
 #
 # The e2e-ddev-2x job runs the suite against the CURRENT opencode 2.x
 # release (issue #197): all real installations run 2.x, and
-# 2.x ships via the npm registry, not GitHub releases (releases/latest
-# stays 1.x), so the job resolves the npm dist-tag 'latest' at run time
+# 2.x ships via the npm registry, not GitHub releases (no 2.x release
+# assets), so the job resolves the npm dist-tag 'latest' at run time
 # and fails loudly when that tag ever leaves 2.* — the upstream flip
 # the kit must react to (internal/records/opencode-2x.md). The
 # e2e-ddev-1x twin keeps 1.x an explicit lane, statically pinned to
