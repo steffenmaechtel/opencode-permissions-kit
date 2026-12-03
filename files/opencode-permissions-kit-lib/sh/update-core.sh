@@ -474,7 +474,7 @@ s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
                     # the append arm — the hook is left untouched and named.
                     # Residual (#899 b D1): sudo itself exits 1 on auth or
                     # config failure and reads as a clean no-match here; that
-                    # append-arm class is deferred to the work-order issue.
+                    # append-arm class is deferred to issue #902.
                     ui_warn "could not probe $cf for the shell-warn hook (grep rc=$_sw_probe_rc) — hook left unchanged"
                     log "rc shell-warn probe FAILED for $cf (grep rc=$_sw_probe_rc)"
                 fi
@@ -537,8 +537,8 @@ s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
                         # rc >= 2 must not route into the append arm — the
                         # hook is left untouched and named. Residual
                         # (#899 b D1): sudo exits 1 on auth/config failure
-                        # and reads as a clean no-match here; deferred to the
-                        # work-order issue.
+                        # and reads as a clean no-match here; deferred to
+                        # issue #902.
                         ui_warn "could not probe $cf for the ddev hook (grep rc=$_ddev_probe_rc) — hook left unchanged"
                         log "rc ddev probe FAILED for $cf (grep rc=$_ddev_probe_rc)"
                     fi
