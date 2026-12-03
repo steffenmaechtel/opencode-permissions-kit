@@ -49,11 +49,16 @@ sudoers_deploy() {
             # NOPASSWD: …") that widens the grant to every local user —
             # no Unix account can carry that name, so reject it outright.
             # The [.-]*/[.] edge arms (#896 S5, the house idiom every
-            # sibling gate carries): the conf-source's own gate (S4)
-            # admits a leading '-'/'.' or trailing '.', and a value it
-            # lets through renders into /etc/sudoers.d as a dash-leading
-            # owner token — refuse here at the render, too.
-            echo "error: invalid DEFAULT_USER '$_sd_user' (allowed: letters, digits, '_', '.', '-'; not 'ALL')" >&2
+            # sibling gate carries) are defense in depth at the render:
+            # the conf sources gate or empty these shapes upstream
+            # (install-core's plan gate, the management trio's sourced
+            # gates), and this gate keeps the render honest against any
+            # future caller that bypasses them — a shape that reached
+            # the sed below would render a dash-leading owner token into
+            # /etc/sudoers.d (visudo accepts those tokens; the deployed
+            # grant would silently match no account, pr-00900 a X5).
+            echo "error: invalid DEFAULT_USER '$_sd_user' (allowed: letters, digits, '_', '.', '-';""\
+ no leading '-' or '.', no trailing '.'; not 'ALL')" >&2
             return 1
             ;;
     esac

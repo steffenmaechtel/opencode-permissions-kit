@@ -70,7 +70,7 @@ asks before removing the kit block; your own entries always stay.
 
 | Key | Meaning |
 |---|---|
-| `DEFAULT_USER` | The developer's user (kit admin) |
+| `DEFAULT_USER` | The developer's user (kit admin) — acceptance contract in the key notes below |
 | `OPENCODE_USER` | The agent user — always `opencode`; a stamp, not a setting (see the key notes) |
 | `CONTAINER_BACKEND` | `docker-rootless` \| `podman-rootless` |
 | `OPENCODE_DOCKER_HOST` | `docker-rootless` socket, e.g. `unix:///run/user/<opencode-uid>/docker.sock` |
@@ -92,6 +92,11 @@ writing it at the 0.0.14 upgrade floor).
 
 Key notes:
 
+- `DEFAULT_USER` acceptance contract: charset `A-Za-z0-9_.-`, no
+  leading `-` or `.`, no trailing `.`, never `ALL`. Hand-edited values
+  outside it are refused loud at install and at the sudoers render, and
+  degrade the developer-addressed `opk update` / `opk config` /
+  `opk status` steps to loud skips (each skip carries its own row).
 - `OPENCODE_USER` / `OPENCODE_GROUP` are stamps, not settings. The
   installer writes both keys as the canonical agent identity
   (`opencode`, its own usergroup — a re-run of `install.sh` rewrites

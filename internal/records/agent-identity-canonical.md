@@ -88,7 +88,19 @@ classifies them:
   consumers of already-gated values (`sh/update-core.sh`,
   `sh/path-sane.sh` — empty-only fallback at its own site, callers
   feed gated values). The `OPENCODE_GROUP` readers (82/12) are
-  unclassified — recorded for #886.
+  unclassified — recorded for #886. The #896 sweep (pr-00900 round a
+  S1/S2) enumerates them: `sh/handover-core.sh` `_ho_group`,
+  `sh/git-protection-core.sh` `_gp_group`,
+  `git-heal/heal-index-head` `_gh_group` (env seam
+  `GH_AGENT_GROUP` rides the same read), and the sourced fallbacks in
+  `management/config.sh` / `management/status.sh` /
+  `management/update.sh` / `sh/uninstall-core.sh`. All carry the
+  live-group-wins mitigation (the conf value survives only when
+  `id -gn` of the already-gated OPENCODE_USER fails) and mid-spec or
+  post-flag argv shapes (no flag steering); they share the same
+  pending-#886 disposition and need no per-site gates regardless of
+  that decision's outcome — they dissolve with (or are rebuilt by)
+  whatever #886 decides for the key.
 - **Pinned surfaces** — the literal `opencode`, no conf read
   (`/home/opencode`, `-u opencode`, `id -u opencode`,
   `ALL=(opencode)`; comment lines dropped: 63 code lines in 5 files).

@@ -204,11 +204,13 @@ case "$OPENCODE_USER" in
 esac
 # The DEFAULT_USER twin (#896 S3 sibling, the sourced-pipeline site —
 # the un_developer_user_gate contract): a shape-invalid developer name
-# has no canonical literal — it EMPTIES with a sanitized WARN and the
-# downstream consumers take their designed empty arms (the sudoers
-# re-deploy refuses the empty value, the handover arms skip loud). An
-# empty value (no conf line) matches none of the arms and falls
-# through untouched.
+# has no canonical literal — it EMPTIES with a sanitized WARN. The
+# downstream consumers then take their designed empty arms: the sudoers
+# re-deploy refuses the empty value loud; the ddev handover arms skip
+# WITHOUT their own row (ddev_handover_project_back's empty-dev arm is
+# a quiet rc 0 by design — the WARN here is the announcement,
+# pr-00900 a Q4). An empty value (no conf line) matches none of the
+# arms and falls through untouched.
 case "$DEFAULT_USER" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.])
         _du_bad="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"

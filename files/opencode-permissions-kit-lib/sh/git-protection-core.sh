@@ -144,11 +144,13 @@ _gp_devuser() {
     # — the chown arg becomes a dash-leading option-parse error, sudo
     # consumes the token as its -u VALUE ("sudo: unknown user -n").
     # No canonical developer literal — refuse, the sanitized form in
-    # the message (pr-00263 a F9 class).
+    # the message (pr-00263 a F9 class). The message names the seam the
+    # reader resolved (GP_INSTALL_CONF override honored, pr-00900 a X4).
     case "$_gpd_du" in
         *[!A-Za-z0-9_.-]* | [.-]* | *[.])
             _gpd_bad="$(printf '%s' "$_gpd_du" | tr -c 'A-Za-z0-9_.-' '?')"
-            ui_error "invalid DEFAULT_USER value in install.conf ('$_gpd_bad')"
+            _gpd_ic="${GP_INSTALL_CONF:-${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}}"
+            ui_error "invalid DEFAULT_USER value in $_gpd_ic ('$_gpd_bad')"
             exit 1
             ;;
     esac

@@ -217,7 +217,8 @@ do_plan_phase() {
     # identity); the two edge arms refuse them like the sibling gates.
     case "$DEFAULT_USER" in
         '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.])
-            echo "error: Invalid user name '$DEFAULT_USER' (allowed: letters, digits, '_', '.', '-')" >&2
+            echo "error: Invalid user name '$DEFAULT_USER' (allowed: letters, digits, '_', '.', '-';""\
+ no leading '-' or '.', no trailing '.')" >&2
             exit 1
             ;;
     esac

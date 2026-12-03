@@ -1777,4 +1777,93 @@ else
     fail "update has sed -i arms without --follow-symlinks ($_wob_fl of $_wob_all flagged) (#893 WO-B)"
 fi
 
+# --- pr-00900 a X1/X2: the designed empty arms for the conf-emptied
+# DEFAULT_USER. The sourced-pipeline gate in update.sh empties a
+# shape-invalid name; the downstream consumers must skip WITH a row
+# (the announced-never-silent doctrine). Pre-fix the theme/tui blocks
+# created root-owned kit files under /home/.config and the
+# shell-startup section skipped without a word.
+
+# a) update_finalize_tui_files: the guard skips loud and creates
+# nothing (pre-fix it sudo-created /home/.config/opencode/{themes,...}
+# with a group-only chown leaving the owner root).
+_tui966_rc=0
+_tui966_out="$(DEFAULT_USER="" DEFAULT_HOME="$WORK/nohome966" LIBDIR="$WORK/lib966" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        log() { echo "LOG: $*" >&2; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _tui966_rc=$?
+if [ "$_tui966_rc" -eq 0 ] &&
+    printf '%s' "$_tui966_out" | grep -qF 'tui theme files skipped' &&
+    [ ! -e "$WORK/nohome966/.config" ]; then
+    pass "tui theme block: an emptied DEFAULT_USER skips loud, creates nothing (pr-00900 a X1)"
+else
+    fail "tui theme block empty arm (rc=$_tui966_rc out=$_tui966_out) (pr-00900 a X1)"
+fi
+
+# b) sync_tui_registration: the empty-owner developer entry skips with
+# a row; the agent entry still drives the helper (stubbed — exactly one
+# call, the agent dir). Pre-fix entry two created a root-owned plugins
+# tree under /home/.config on the 2.x arm.
+_sync966_rc=0
+_sync966_out="$(OPENCODE_USER="agentfix966" DEFAULT_USER="" \
+    DEFAULT_HOME="$WORK/devhome966" NEW_OPENCODE_GROUP="agentfix966" \
+    LIBDIR="$WORK/lib966" \
+    sh -c '
+        log() { echo "LOG: $*" >&2; }
+        die() { echo "DIE: $*" >&2; exit 1; }
+        tui_plugin_sync_user() { printf "HELPER:%s\n" "$2"; }
+        . "$1"
+        sync_tui_registration 2
+    ' _ "$LIB" 2>&1)" || _sync966_rc=$?
+if [ "$_sync966_rc" -eq 0 ] &&
+    [ "$(printf '%s' "$_sync966_out" | grep -c '^HELPER:')" = 1 ] &&
+    printf '%s' "$_sync966_out" | grep -qF 'HELPER:/home/agentfix966/.config/opencode' &&
+    printf '%s' "$_sync966_out" | grep -qF 'tui mode registration skipped for' &&
+    printf '%s' "$_sync966_out" | grep -qF 'no valid DEFAULT_USER'; then
+    pass "tui registration: the empty-owner entry skips loud, the agent entry still runs (pr-00900 a X1)"
+else
+    fail "tui registration empty arm (rc=$_sync966_rc out=$_sync966_out) (pr-00900 a X1)"
+fi
+
+# c) update_redeploy_shell_hooks: the emptied DEFAULT_USER takes the
+# new else row (pre-fix the whole section skipped silently; the
+# update.sh gate comment claimed a loud missing-home arm that cannot
+# fire for the empty value).
+_sh966_rc=0
+_sh966_out="$(DEFAULT_USER="" DEFAULT_HOME="$WORK/nohome966" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        log() { echo "LOG: $*" >&2; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1)" || _sh966_rc=$?
+if [ "$_sh966_rc" -eq 0 ] &&
+    printf '%s' "$_sh966_out" | grep -qF 'shell-startup hooks skipped: install.conf has no valid DEFAULT_USER'; then
+    pass "shell-startup: an emptied DEFAULT_USER skips with a loud row (pr-00900 a X2)"
+else
+    fail "shell-startup empty arm (rc=$_sh966_rc out=$_sh966_out) (pr-00900 a X2)"
+fi
+
+# pr-00900 a Q4: the corrected config.sh gate comment states the
+# ddev-handover fact the fix wave recorded — the empty-dev arm of
+# ddev_handover_project_back is a QUIET rc 0. The fixture reaches the
+# dev arm only (.ddev + config.yaml present, so ONLY the dev guard
+# fires — the earlier arms must not manufacture the rc).
+mkdir -p "$WORK/proj966/.ddev"
+: >"$WORK/proj966/.ddev/config.yaml"
+_dhb966_out="$(sh -c '
+    . "$1"
+    ddev_handover_project_back "$2" u g "" scan
+' _ "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/ddev-handover.sh" \
+    "$WORK/proj966" 2>&1)"
+_dhb966_rc=$?
+if [ "$_dhb966_rc" -eq 0 ] && [ -z "$_dhb966_out" ]; then
+    pass "ddev-handover: the empty-dev arm is a quiet rc 0 (the config.sh comment states it) (pr-00900 a Q4)"
+else
+    fail "ddev-handover empty-dev arm (rc=$_dhb966_rc out=$_dhb966_out) (pr-00900 a Q4)"
+fi
+
 suite_done "update core tests"

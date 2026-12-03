@@ -574,6 +574,13 @@ s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
             ui_warn "shell-startup hooks skipped: home '$DEFAULT_HOME' of '$DEFAULT_USER' does not exist"
             log "shell-startup hooks skipped: missing developer home $DEFAULT_HOME"
         fi
+    else
+        # Designed empty arm (#900 a X2): the conf gate emptied
+        # DEFAULT_USER — the section skips WITH a row (the
+        # announced-never-silent doctrine; pre-diff flag junk reached
+        # the missing-home warn, the empty value must not be quieter).
+        ui_warn "shell-startup hooks skipped: install.conf has no valid DEFAULT_USER"
+        log "shell-startup hooks skipped: DEFAULT_USER empty (invalid conf value)"
     fi
 }
 
@@ -1333,6 +1340,15 @@ sync_tui_registration() {
         "$DEFAULT_HOME/.config/opencode:$DEFAULT_USER"; do
         _str_user_dir="${_str_dir_user%%:*}"
         _str_dir_owner="${_str_dir_user#*:}"
+        # Designed empty arm (#900 a X1): the developer entry's owner is
+        # empty when the conf gate in update.sh emptied DEFAULT_USER —
+        # skip the entry loud instead of creating a root-owned plugins
+        # tree under /home/.config. The agent entry's owner is the
+        # gated OPENCODE_USER (canonical fallback) and never empty.
+        if [ -z "$_str_dir_owner" ]; then
+            log "tui mode registration skipped for $_str_user_dir: no valid DEFAULT_USER"
+            continue
+        fi
         # Shared per-user sync (sh/tui-plugin.sh): chain gate, plugins
         # gate, plugin dir + symlink + chowns, inert-entry unregister.
         # Skips (rc 2/3) are logged by the helper; rc 1 dies (the old
@@ -1672,6 +1688,16 @@ update_finalize_install_conf() {
 }
 
 update_finalize_tui_files() {
+    # Designed empty arm (#900 a X1): a gate-emptied DEFAULT_USER (the
+    # sourced-pipeline conf gate in update.sh) or a missing developer
+    # home must not misdirect developer-addressed theme writes into
+    # /home/.config — skip loud, the same arm shape as
+    # update_finalize_default_config's home guard.
+    [ -n "$DEFAULT_USER" ] && [ -d "$DEFAULT_HOME" ] || {
+        ui_warn "tui theme files skipped: no valid DEFAULT_USER/DEFAULT_HOME (invalid install.conf DEFAULT_USER?)"
+        log "tui theme files skipped: DEFAULT_USER=[$DEFAULT_USER] DEFAULT_HOME=[$DEFAULT_HOME]"
+        return 0
+    }
     # --- TUI mode display user files (internal/records/_archive/design/plan-ui-tui-opencode.md) ---------
     # Same only-if-absent-or-kit-written policy as install.sh (marker key
     # _opencode_permissions_kit) — for the tui.json FILES: a file WITHOUT

@@ -504,11 +504,12 @@ if [ "$_gp966_rc" -ne 0 ] &&
 else
     fail "git-protection core: flag-shaped DEFAULT_USER not refused (rc=$_gp966_rc out=$_gp966_out) (#896 S2 twin)"
 fi
-# #896 (S2 twin), source pin: the message fragment is site-unique in
-# this file (one DEFAULT_USER gate), so the needle ties the behavioral
-# arm to the shipped bytes and reds on a leg-only deletion.
+# #896 (S2 twin), source pin: the needle ties the behavioral arm to the
+# shipped bytes and reds on a leg-only deletion. The message names the
+# RESOLVED seam (GP_INSTALL_CONF honored — pr-00900 a X4), so the
+# needle carries the seam expansion, not a hardcoded filename.
 check_live "git-protection core devuser gate carries the DEFAULT_USER charset refusal (#896 S2 twin)" \
-    "$CORE" -qF 'invalid DEFAULT_USER value in install.conf'
+    "$CORE" -qF 'invalid DEFAULT_USER value in $_gpd_ic'
 
 # --- 5. project classification -------------------------------------------------------
 
