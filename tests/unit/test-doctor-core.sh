@@ -399,8 +399,14 @@ else
 fi
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
     "$(id -un)" "$WORK/dgh/ptstor" >"$WORK/dgh/install.conf"
+# (#894 b B1): the needle is the FULL :678 shipped line (incl. the
+# `_dgh_dev=""` arm) — presence-anywhere over this file would survive a
+# leg-only deletion here, because the pre-existing DOCTOR_USER gate at
+# :1289 carries the bare pattern too. Site-tied: only the #892 site's
+# line satisfies it. The :1289 surface is outside this case's
+# inventory (deferred work order, round b's loop status).
 check_live "doctor gate carries the full three-leg charset pattern (#894 a Q4)" \
-    "$LIB" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
+    "$LIB" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) _dgh_dev="" ;;'
 
 # #818 a G2, the doctor twin: the XDG-only home renders ON through the
 # XDG seam (a ~/.gitconfig-only reader said "unknown" while the hooks

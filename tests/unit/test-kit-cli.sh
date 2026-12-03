@@ -242,9 +242,14 @@ check_live "openchamber: the unresolvable-home row prints the stripped conf name
 # through the dispatcher the fake sudo re-enters bin/opk and dies on
 # the loop guard before the conf is ever read. The green path never
 # reaches /etc (the gate sits before the policy staging), and the
-# write verbs are PATH-stubbed to fail (#894 a V2): even the pin's
-# gate-regression branch cannot stage against the real /etc — the
-# flow aborts loud on the first stubbed write, in scratch only.
+# write verbs are PATH-stubbed to fail (#894 a V2). Fence honesty
+# (#894 b B2): the stubs stop policy.json from ever flipping (mv is
+# stubbed), but mkdir's stub rc is unchecked — the regression branch
+# walks on, and as root with /etc/openchamber pre-existing the builtin
+# printf redirect creates a transient pid-suffixed temp there before
+# the stubbed chmod/mv abort (the flow's own rm -f cleans it; non-root
+# runners fail on permissions instead). The refusal assert is what
+# reds the pin; the fence bounds the blast radius.
 _OCSTUB="$WORK/ocstub"
 mkdir -p "$_OCSTUB"
 printf '#!/bin/sh\n[ "$1" = -u ] && [ "$#" -eq 1 ] && echo 0 && exit 0\nexit 1\n' >"$_OCSTUB/id"

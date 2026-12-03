@@ -372,10 +372,12 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
             # ("root" ≠ "0"), the designed refusal passes, and the
             # downstream consumers then fail past both designed arms:
             # getent silently empties (the code invents /home/<flag>)
-            # and sudo refuses with its own confusing flag error
-            # (#894 a Q2). A shape-invalid conf value takes the
-            # same SUDO_USER rescue route as an empty one (the log.sh
-            # F19 contract: silent, best-effort).
+            # and sudo refuses with "unknown user <flag>" — its -u
+            # consumes the flag-shaped token as a value, so the error
+            # names a user that cannot exist, not a flag-parse error
+            # (#894 a Q2, #894 b B3). A shape-invalid conf value takes
+            # the same SUDO_USER rescue route as an empty one (the
+            # log.sh F19 contract: silent, best-effort).
             case "$_kitsu" in
                 *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _kitsu="" ;;
             esac
