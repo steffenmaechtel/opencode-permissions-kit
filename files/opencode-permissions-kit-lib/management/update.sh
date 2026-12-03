@@ -955,9 +955,7 @@ esac
 # empty value loud; the shell-startup section and the tui theme block
 # warn on the console; the tui registration skip logs to the audit
 # file; the ddev handover leg and the deny-all block skip without
-# their own row — the WARN here is the announcement for those. An
-# empty value (no conf line) matches none of the arms and falls
-# through untouched.
+# their own row — the WARN here is the announcement for those.
 case "$DEFAULT_USER" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.])
         _du_bad="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"

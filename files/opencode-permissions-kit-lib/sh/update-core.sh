@@ -1342,12 +1342,18 @@ sync_tui_registration() {
         _str_dir_owner="${_str_dir_user#*:}"
         # Designed empty arm (#900 a X1, home leg added in pr-00900 b
         # B1): the developer entry skips when its owner is empty (the
-        # conf gate emptied DEFAULT_USER) OR when the developer home is
-        # missing (a valid user whose home was never provisioned) —
-        # either state would have the helper create a root-owned plugins
-        # tree under a nonexistent /home chain. The agent entry's owner
-        # is the gated OPENCODE_USER (canonical fallback) and never
-        # empty; its home is the agent's own and exists.
+        # conf gate emptied DEFAULT_USER — the helper's plugins tree
+        # would stay root-owned, its chown names no owner) or when the
+        # entry's own home directory is missing (a valid user whose
+        # home was never provisioned — the tree would be created under
+        # a nonexistent /home/<user> chain, the intermediate dirs
+        # root-owned; pr-00900 c E3 splits the two states' facts). The
+        # agent entry's owner is the gated OPENCODE_USER (canonical
+        # fallback) and never empty; when the identities coincide
+        # (DEFAULT_USER=opencode) both entries address the same dir and
+        # both skip on a missing shared home — the skip is the safe
+        # direction, it prevents exactly the misdirected write
+        # (pr-00900 c D1).
         if [ -z "$_str_dir_owner" ] || { [ "$_str_dir_owner" = "$DEFAULT_USER" ] && [ ! -d "$DEFAULT_HOME" ]; }; then
             log "tui mode registration skipped for $_str_user_dir: no valid DEFAULT_USER/DEFAULT_HOME"
             continue
@@ -1729,11 +1735,12 @@ update_finalize_tui_files() {
     # Designed empty arm (#900 a X1, narrowed to this DEV block in
     # pr-00900 b B1): the agent-addressed tui.json refresh above and the
     # registration below run regardless — only the developer-addressed
-    # theme writes are gated, so a conf-emptied DEFAULT_USER or a
-    # missing developer home can never redirect them into /home/.config
-    # (pre-narrowing the function-top guard skipped the agent work too).
-    # The two causes carry separate rows (pr-00900 b B2), the
-    # shell-startup sibling's pattern.
+    # theme writes are gated. A conf-emptied DEFAULT_USER can never
+    # redirect them into /home/.config (the emptied state's
+    # DEFAULT_HOME fallback is "/home"), a missing developer home never
+    # into a nonexistent /home/<user> chain (pr-00900 c E3 splits the
+    # two states' destinations). The two causes carry separate rows
+    # (pr-00900 b B2), the shell-startup sibling's pattern.
     if [ -z "$DEFAULT_USER" ]; then
         ui_warn "tui theme files skipped: install.conf has no valid DEFAULT_USER"
         log "tui theme files skipped: DEFAULT_USER empty (invalid conf value)"

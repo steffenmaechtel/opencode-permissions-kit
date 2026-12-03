@@ -101,7 +101,9 @@ classifies them:
   conf value survives only when `id -gn` of the already-gated
   OPENCODE_USER fails); `sh/handover-core.sh` `_ho_group` and
   `sh/git-protection-core.sh` `_gp_group` have NO live probe — the
-  conf value is used verbatim behind the empty/canonical fallback;
+  conf value is used verbatim; `_gp_group` falls back to the canonical
+  literal on empty, while `_ho_group` has no fallback at all (an empty
+  value refuses via `_ho_err`, exit 1 — pr-00900 c E4);
   `management/update.sh` has no sourced-group consumer at all (its
   NEW_OPENCODE_GROUP is live-derived from the gated user, the conf
   value feeds only the #881 WO-4 notice row). Argv shapes are

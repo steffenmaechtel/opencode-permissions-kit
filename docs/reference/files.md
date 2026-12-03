@@ -94,12 +94,14 @@ Key notes:
 
 - `DEFAULT_USER` acceptance contract: charset `A-Za-z0-9_.-`, no
   leading `-` or `.`, no trailing `.`, and never `ALL` (the `ALL` leg
-  is enforced at the sudoers render). Hand-edited values outside it
-  are refused loud at install and at the sudoers render. `opk update`
-  and `opk config` degrade the developer-addressed steps behind one
-  gate WARN: most skips carry their own console row, the tui
-  registration skip logs to the audit file, and the ddev handover step
-  skips quietly (the WARN is its announcement). `opk status` has no
+  is enforced at the sudoers render). The sudoers render gate validates
+  the conf value and refuses out-of-contract shapes loud; the install
+  plan gate validates the name install derives (`SUDO_USER`/`whoami` —
+  install never reads this key). `opk update` and `opk config` degrade
+  the developer-addressed steps behind one gate WARN: the shell-startup
+  and tui theme skips carry their own console row, the tui registration
+  skip logs to the audit file, and the ddev handover and deny-all steps
+  skip quietly (the WARN is their announcement). `opk status` has no
   skips — the affected rows degrade to unknown.
 - `OPENCODE_USER` / `OPENCODE_GROUP` are stamps, not settings. The
   installer writes both keys as the canonical agent identity

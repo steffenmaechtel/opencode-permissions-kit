@@ -209,8 +209,7 @@ esac
 # re-deploy refuses the empty value loud; the ddev handover arms skip
 # WITHOUT their own row (ddev_handover_project_back's empty-dev arm is
 # a quiet rc 0 by design — the WARN here is the announcement,
-# pr-00900 a Q4). An empty value (no conf line) matches none of the
-# arms and falls through untouched.
+# pr-00900 a Q4).
 case "$DEFAULT_USER" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.])
         _du_bad="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"
