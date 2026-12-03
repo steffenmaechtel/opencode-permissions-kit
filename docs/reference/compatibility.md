@@ -3,9 +3,10 @@
 Third-party tools that spawn or front opencode, how they invoke it, and
 whether they work on a machine where the kit owns the `opencode` command.
 The kit supports both opencode majors; CI exercises 2.x at run time and
-1.x at its pinned latest release (1.19.6 — upstream's releases endpoint
-answers 2.x since the 2026-12-03 flip), so the matrix tracks the newest
-2.x without a manual stamp.
+1.x at its statically pinned release (1.19.6 — the newest 1.x when the
+pin was set; upstream's releases endpoint answers 2.x since the
+2026-12-03 flip), so the matrix tracks the newest 2.x without a manual
+stamp.
 
 ## How the kit intercepts tools
 

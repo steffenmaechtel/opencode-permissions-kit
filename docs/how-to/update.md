@@ -162,9 +162,9 @@ opk update --only-binary
 
 Upgrades never cross majors silently: without `--major` / `--version` the
 latest release **of the installed major** is used (2.x resolves through
-npm; 1.x is statically pinned to its newest release, 1.19.6, since
-upstream's GitHub releases endpoint answers 2.x — a future 1.x drop is
-re-pinned by hand). Binary upgrades are best-effort: a
+npm; 1.x is statically pinned to 1.19.6 — the newest 1.x release when the
+pin was set, since upstream's GitHub releases endpoint answers 2.x; a
+future 1.x drop is re-pinned by hand). Binary upgrades are best-effort: a
 failure leaves the current binary in place, the previous one is kept in
 `/var/backups/opencode-permissions-kit/update-*/bin/`.
 

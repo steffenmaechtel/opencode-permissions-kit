@@ -220,7 +220,7 @@ Patterns already in this repo:
 | Context | Pattern | Code |
 |---|---|---|
 | GitHub advisory feed → `gh` argv/query | `scan_advisory_valid` — charset + vocabulary + anchored ranges | `scripts/advisory-watch.sh` |
-| version resolution | strict shape guard, loud abort outside (2.x npm resolve, 1.x static pin #903) | `management/update.sh` |
+| version resolution | strict shape guard, loud abort outside (2.x npm resolve, 1.x pin) | `sh/update-core.sh` (`resolve_latest_opencode_version`) |
 | version probes | strict `grep -oE` extract; empty means unknown, never a guess | wrapper, `management/status.sh` |
 | exact id comparison | `grep -qxF` (fixed string, whole line) | `sh/advisories.sh` callers, scan dedup |
 

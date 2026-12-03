@@ -192,9 +192,22 @@ _re=$(run_resolver "$WORK/bin" "$WORK/stub-v1" 'resolve_latest_opencode_version 
     fail "resolve: major 1 resolves the static 1.19.6 pin (rc=$_re_rc got: '$_re')"
 
 # 2b-2. the pinned arm keeps the #99 fail-loud contract: a junk major
-# (neither 1 nor 2 reaching the resolver) refuses with no output.
-_re=$(run_resolver "$WORK/bin" "$WORK/stub-v2" 'resolve_latest_opencode_version 9' >/dev/null 2>&1 && echo resolved || echo refused)
-[ "$_re" = "refused" ] && pass "resolve: junk major refused under the static pin (issue #99)" || fail "resolve: junk major refused under the static pin (got: '$_re')"
+# (neither 1 nor 2 reaching the resolver) refuses rc != 0 with no output
+# — the assert checks both shapes, not rc alone.
+_re_rc=0
+_re=$(run_resolver "$WORK/bin" "$WORK/stub-v2" 'resolve_latest_opencode_version 9') || _re_rc=$?
+[ "$_re_rc" -ne 0 ] && [ -z "$_re" ] && pass "resolve: junk major refused with no output (issue #99)" ||
+    fail "resolve: junk major refused with no output (rc=$_re_rc got: '$_re')"
+
+# 2b-3. the pin literal re-validates its channel shape at runtime: a
+# mis-edited literal resolving to a 2.x value refuses loud instead of
+# crossing majors (the caller trusts the resolved shape, issue #99).
+sed 's/"1\.19\.6"/"2.9.9"/' "$FUNCS" >"$WORK/funcs-badpin.sh"
+_badrc=0
+_bad=$(PATH="$WORK/bin:$PATH" SYSTEM_BIN="$WORK/stub-v2" CONFDIR="$WORK/conf" \
+    sh -c ". '$WORK/funcs-badpin.sh' && resolve_latest_opencode_version 1" 2>/dev/null) || _badrc=$?
+[ "$_badrc" -ne 0 ] && [ -z "$_bad" ] && pass "resolve: mis-edited pin literal refuses loud (issue #99)" ||
+    fail "resolve: mis-edited pin literal must refuse loud (rc=$_badrc got: '$_bad')"
 
 # 2c. a dist-tag outside the wanted major fails loudly (no silent crossing)
 mkdir -p "$WORK/bin3"
@@ -561,10 +574,10 @@ else
 fi
 # The requested-major guard moved with the static pin (issue #903): the
 # 2.x arm still echoes the live resolve, the 1.x arm guards the major
-# argument and echoes the pin literal.
+# argument and re-validates the pin literal's shape before echoing it.
 if live_src "$UPDATE_CORE" | grep -A1 -F '2.*)' | grep -qF 'echo "$_rlov_ver"' &&
     live_src "$UPDATE_CORE" | grep -A1 -F 'case "$_rlov_major" in' | grep -qF '1)' &&
-    live_src "$UPDATE_CORE" | grep -qF 'echo "1.19.6"'; then
+    live_src "$UPDATE_CORE" | grep -qF '_rlov_ver="1.19.6"'; then
     pass "resolve: latest-version resolution guards the requested major"
 else
     fail "resolve: latest-version resolution guards the requested major"

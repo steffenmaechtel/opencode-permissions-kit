@@ -3,7 +3,9 @@
 > Status: **CURRENT (work in progress).** What the kit does today to stay
 > compatible with opencode 1.x **and** 2.x (2.x ships through the npm
 > registry — `@opencode/cli-<target>`, dist-tag `latest`; GitHub
-> `releases/latest` stays on 1.x), what was verified, and what is
+> `releases/latest` answered 1.x until the 2026-12-03 flip, answers 2.x
+> since — the kit's 1.x resolve is statically pinned, §8 + §10 item 5),
+> what was verified, and what is
 > still open. Issue #80. The 2.x migration guide
 > (<https://opencode.ai/v2/docs/migrate-v1/>) is the upstream reference;
 > where wording differs from the code, the code wins. Claims verified
@@ -381,5 +383,7 @@ issues #80/#81:
    and keeps the fail-loud refusal for any non-1 major (the #99
    never-cross-majors contract). The releases-list re-anchor stays the
    recorded alternative: if another 1.x release lands, re-open the pin
-   by hand (the pin literal is the single edit point, flagged by the
-   update-core.sh comment and the test-update-flags.sh 2b pin).
+   by hand — the literal and its flags live in the update-core.sh pin
+   arm (value-shape tripwire), the test-update-flags.sh 2b/2b-3 pins,
+   and the three docs pages embedding the version (reference/cli.md,
+   how-to/update.md, reference/compatibility.md).
