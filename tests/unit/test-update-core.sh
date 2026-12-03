@@ -1013,7 +1013,12 @@ fi
 # coexist: the hook lines rewrite (both path occurrences on the line), the
 # mentions survive. The pre-#897 arms (unrestricted s|…|…|g) rewrote every
 # occurrence in the file — the comment and the variable below both carried a
-# retired path and were silently mutated by an update.
+# retired path and were silently mutated by an update. The #899 a C2 legs
+# close the line-count blind spot: a hook line must NEVER carry the retired
+# path beside its current head (the combined address+g regression shape the
+# bare grep -c legs could not see), and the mention lines must survive
+# verbatim — a rewritten comment line satisfies a bare path count without
+# the survival it exists to prove.
 _RCM="$(work_new)"
 mkdir -p "$_RCM/home"
 printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCM/home/.bashrc"
@@ -1036,11 +1041,118 @@ _rcm_swcur="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-wa
 _rcm_dvcur="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ]' "$_RCM/home/.bashrc" || true)"
 _rcm_swleg="$(grep -cF '/usr/local/lib/opencode-permissions-kit/shell-warn.sh' "$_RCM/home/.bashrc" || true)"
 _rcm_dvleg="$(grep -cF '/usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh' "$_RCM/home/.bashrc" || true)"
+_rcm_swcurleg="$(grep -F 'sh/shell-warn.sh ]' "$_RCM/home/.bashrc" | grep -cF '/usr/local/lib/opencode-permissions-kit/shell-warn.sh' || true)"
+_rcm_dvcurleg="$(grep -F 'sh/ddev-terminal.sh ]' "$_RCM/home/.bashrc" | grep -cF '/usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh' || true)"
+_rcm_comment="$(grep -cF '# /usr/local/lib/opencode-permissions-kit/shell-warn.sh was retired' "$_RCM/home/.bashrc" || true)"
 if [ "$_rcm_swcur" = 1 ] && [ "$_rcm_dvcur" = 1 ] &&
-    [ "$_rcm_swleg" = 1 ] && [ "$_rcm_dvleg" = 1 ]; then
-    pass "shell hooks: legacy hook lines rewrite, unrelated retired-path mentions survive (#897)"
+    [ "$_rcm_swleg" = 1 ] && [ "$_rcm_dvleg" = 1 ] &&
+    [ "$_rcm_swcurleg" = 0 ] && [ "$_rcm_dvcurleg" = 0 ] &&
+    [ "$_rcm_comment" = 1 ]; then
+    pass "shell hooks: legacy hook lines rewrite, unrelated retired-path mentions survive (#897, #899 a C2)"
 else
-    fail "rewrite arms must mutate only the kit hook line, never user mentions (sw=$_rcm_swcur/$_rcm_swleg ddev=$_rcm_dvcur/$_rcm_dvleg out=$_rcm_out) (#897)"
+    fail "rewrite arms must mutate only the kit hook line, never user mentions (sw=$_rcm_swcur/$_rcm_swleg ddev=$_rcm_dvcur/$_rcm_dvleg curleg=$_rcm_swcurleg/$_rcm_dvcurleg comment=$_rcm_comment out=$_rcm_out) (#897, #899 a C2)"
+fi
+
+# --- #899 a C3: a MIXED hook line heals fully, and the dedupe keeps it --------
+# Current head + legacy source tail: the pre-#897 unrestricted arm healed the
+# tail, the #897 legacy-head-only address stopped doing that (and in
+# mixed-first ordering the dedupe then kept the broken line and deleted the
+# genuine current one). The widened address matches BOTH kit heads, so the
+# mixed line rewrites to fully current BEFORE the dedupe — the surviving
+# first line carries no retired path.
+_RCX="$(work_new)"
+mkdir -p "$_RCX/home"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # mixed\n' >"$_RCX/home/.bashrc"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # genuine\n' >>"$_RCX/home/.bashrc"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # mixed ddev\n' >>"$_RCX/home/.bashrc"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh ] && . /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # legacy ddev\n' >>"$_RCX/home/.bashrc"
+_rcx_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCX/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCX/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+)
+_rcx_swfull="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh' "$_RCX/home/.bashrc" || true)"
+_rcx_swleg="$(grep -cF '/usr/local/lib/opencode-permissions-kit/shell-warn.sh' "$_RCX/home/.bashrc" || true)"
+_rcx_dvfull="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh' "$_RCX/home/.bashrc" || true)"
+_rcx_dvleg="$(grep -cF '/usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh' "$_RCX/home/.bashrc" || true)"
+if [ "$_rcx_swfull" = 1 ] && [ "$_rcx_swleg" = 0 ] &&
+    [ "$_rcx_dvfull" = 1 ] && [ "$_rcx_dvleg" = 0 ]; then
+    pass "shell hooks: mixed hook lines heal fully, dedupe keeps the healed first line (#899 a C3)"
+else
+    fail "mixed hook lines must rewrite to fully current before the dedupe (sw=$_rcx_swfull/$_rcx_swleg ddev=$_rcx_dvfull/$_rcx_dvleg out=$_rcx_out) (#899 a C3)"
+fi
+
+# --- #899 a C4: a failed rewrite/dedupe sed is observed, not fatal ------------
+# All four sed arms in the loop (rewrite + dedupe, both hooks) answer a
+# failing edit with the house warn+log pair and the run CONTINUES — the
+# pre-#899 bare statements died un-named under the caller's set -eu. The
+# fixture forces the sed -i temp creation to fail (unwritable rc directory —
+# the _RCT shape proves the writable-dir twin) and observes all four warn
+# texts; the legacy lines survive untouched.
+_RCF="$(work_new)"
+mkdir -p "$_RCF/home"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCF/home/.bashrc"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh ] && . /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # legacy ddev\n' >>"$_RCF/home/.bashrc"
+chmod u-w "$_RCF/home"
+_rcf_rc=0
+_rcf_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCF/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCF/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+) || _rcf_rc=$?
+chmod u+w "$_RCF/home"
+_rcf_fails="$(printf '%s\n' "$_rcf_out" | grep -o 'could not \(rewrite\|dedupe\) the \(shell-warn\|ddev\)' | wc -l)"
+_rcf_legacy="$(grep -cF '/usr/local/lib/opencode-permissions-kit/shell-warn.sh' "$_RCF/home/.bashrc" || true)"
+if [ "$_rcf_rc" -eq 0 ] && [ "$_rcf_fails" -ge 4 ] && [ "$_rcf_legacy" = 1 ]; then
+    pass "shell hooks: failed rewrite/dedupe edits warn and continue, file untouched (#899 a C4)"
+else
+    fail "failed sed arms must warn+continue, never die silent (rc=$_rcf_rc warns=$_rcf_fails legacy=$_rcf_legacy out=$_rcf_out) (#899 a C4)"
+fi
+
+# --- #899 a C5: a dead gate probe routes to a named skip, not the append ------
+# grep rc >= 2 (unreadable rc here) is distinct from rc 1 (no match): both
+# hook probes answer the dead-probe shape with the warn+log pair and leave
+# the hook untouched — the pre-#899 shape routed rc >= 2 into the append arm
+# like a clean no-match.
+_RCG="$(work_new)"
+mkdir -p "$_RCG/home"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # current\n' >"$_RCG/home/.bashrc"
+chmod 000 "$_RCG/home/.bashrc"
+_rcg_rc=0
+_rcg_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCG/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCG/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+) || _rcg_rc=$?
+chmod 644 "$_RCG/home/.bashrc"
+_rcg_skips="$(printf '%s\n' "$_rcg_out" | grep -o 'could not probe .* for the \(shell-warn\|ddev\) hook' | wc -l)"
+_rcg_appends="$(printf '%s\n' "$_rcg_out" | grep -o 'hooked into\|installed into' | wc -l)"
+_rcg_lines="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/' "$_RCG/home/.bashrc" || true)"
+if [ "$_rcg_rc" -eq 0 ] && [ "$_rcg_skips" -ge 2 ] && [ "$_rcg_appends" = 0 ] && [ "$_rcg_lines" = 1 ]; then
+    pass "shell hooks: dead probes skip named, no append fires on grep death (#899 a C5)"
+else
+    fail "dead probe must skip named, never append (rc=$_rcg_rc skips=$_rcg_skips appends=$_rcg_appends lines=$_rcg_lines out=$_rcg_out) (#899 a C5)"
 fi
 
 # --- timeout two-class probe (#248) ----------------------------------------------
