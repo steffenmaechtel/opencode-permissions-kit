@@ -436,14 +436,15 @@ update_redeploy_shell_hooks() {
                     # user comment, alias or variable mentioning the retired
                     # path survives the update (the pre-#897 unrestricted
                     # global substitution rewrote every occurrence in the
-                    # file). `g` still covers both path occurrences ON a
-                    # matched line: the [ -f ] head and the sourcing path.
+                    # file). `g` rewrites EVERY retired-path occurrence on a
+                    # matched line: the [ -f ] head, the sourcing path, and
+                    # any further mention that line carries.
                     if sudo sed -i --follow-symlinks \
                         "/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/""\
 \(sh\/\)\{0,1\}shell-warn\.sh \]/""\
 s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh|g" "$cf"; then
-                        log "shell-warn hook line rewritten in $cf"
+                        log "shell-warn hook line current in $cf"
                     else
                         ui_warn "could not rewrite the shell-warn hook line in $cf — edit the file yourself"
                         log "rc shell-warn rewrite FAILED for $cf"
@@ -456,7 +457,7 @@ s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
                     if sudo sed -i --follow-symlinks \
                         "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/!{""\
 /^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/d;}" "$cf"; then
-                        log "shell-warn hook duplicates deduped in $cf"
+                        log "shell-warn hook line deduplicated in $cf"
                     else
                         ui_warn "could not dedupe the shell-warn hook lines in $cf — edit the file yourself"
                         log "rc shell-warn dedupe FAILED for $cf"
@@ -468,9 +469,12 @@ s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
                     ui_success "wrapper-bypass warning hooked into $cf"
                     log "shell-startup warning hook appended: $cf"
                 else
-                    # Dead probe (#899 a C5): grep rc >= 2 (sudo failure, rc
-                    # vanished after the -f check) must not route into the
-                    # append arm — the hook is left untouched and named.
+                    # Dead probe (#899 a C5): grep rc >= 2 (an unreadable rc,
+                    # a vanished file after the -f check) must not route into
+                    # the append arm — the hook is left untouched and named.
+                    # Residual (#899 b D1): sudo itself exits 1 on auth or
+                    # config failure and reads as a clean no-match here; that
+                    # append-arm class is deferred to the work-order issue.
                     ui_warn "could not probe $cf for the shell-warn hook (grep rc=$_sw_probe_rc) — hook left unchanged"
                     log "rc shell-warn probe FAILED for $cf (grep rc=$_sw_probe_rc)"
                 fi
@@ -502,7 +506,7 @@ s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
 \(sh\/ddev-terminal\.sh\|ddev-as-opencode\.sh\) \]/""\
 s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh|g" "$cf"; then
-                            log "ddev-terminal hook line rewritten in $cf"
+                            log "ddev-terminal hook line current in $cf"
                         else
                             ui_warn "could not rewrite the ddev hook line in $cf — edit the file yourself"
                             log "rc ddev rewrite FAILED for $cf"
@@ -517,7 +521,7 @@ s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
                         if sudo sed -i --follow-symlinks \
                             "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/!{""\
 /^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/d;}" "$cf"; then
-                            log "ddev hook duplicates deduped in $cf"
+                            log "ddev-terminal hook line deduplicated in $cf"
                         else
                             ui_warn "could not dedupe the ddev hook lines in $cf — edit the file yourself"
                             log "rc ddev dedupe FAILED for $cf"
@@ -531,7 +535,10 @@ s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
                     else
                         # Dead probe (#899 a C5, the shell-warn twin): grep
                         # rc >= 2 must not route into the append arm — the
-                        # hook is left untouched and named.
+                        # hook is left untouched and named. Residual
+                        # (#899 b D1): sudo exits 1 on auth/config failure
+                        # and reads as a clean no-match here; deferred to the
+                        # work-order issue.
                         ui_warn "could not probe $cf for the ddev hook (grep rc=$_ddev_probe_rc) — hook left unchanged"
                         log "rc ddev probe FAILED for $cf (grep rc=$_ddev_probe_rc)"
                     fi

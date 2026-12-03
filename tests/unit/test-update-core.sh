@@ -1017,8 +1017,9 @@ fi
 # close the line-count blind spot: a hook line must NEVER carry the retired
 # path beside its current head (the combined address+g regression shape the
 # bare grep -c legs could not see), and the mention lines must survive
-# verbatim — a rewritten comment line satisfies a bare path count without
-# the survival it exists to prove.
+# verbatim — under the combined regression shape it is the mixed hook LINE
+# that satisfies the bare counts while the rewritten comment carries no
+# retired path at all; the curleg and comment legs are what close it.
 _RCM="$(work_new)"
 mkdir -p "$_RCM/home"
 printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCM/home/.bashrc"
@@ -1093,9 +1094,8 @@ fi
 # All four sed arms in the loop (rewrite + dedupe, both hooks) answer a
 # failing edit with the house warn+log pair and the run CONTINUES — the
 # pre-#899 bare statements died un-named under the caller's set -eu. The
-# fixture forces the sed -i temp creation to fail (unwritable rc directory —
-# the _RCT shape proves the writable-dir twin) and observes all four warn
-# texts; the legacy lines survive untouched.
+# fixture forces the sed -i temp creation to fail (unwritable rc directory)
+# and observes all four warn texts; both legacy lines survive untouched.
 _RCF="$(work_new)"
 mkdir -p "$_RCF/home"
 printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCF/home/.bashrc"
@@ -1117,10 +1117,11 @@ _rcf_out=$(
 chmod u+w "$_RCF/home"
 _rcf_fails="$(printf '%s\n' "$_rcf_out" | grep -o 'could not \(rewrite\|dedupe\) the \(shell-warn\|ddev\)' | wc -l)"
 _rcf_legacy="$(grep -cF '/usr/local/lib/opencode-permissions-kit/shell-warn.sh' "$_RCF/home/.bashrc" || true)"
-if [ "$_rcf_rc" -eq 0 ] && [ "$_rcf_fails" -ge 4 ] && [ "$_rcf_legacy" = 1 ]; then
+_rcf_dvlegacy="$(grep -cF '/usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh' "$_RCF/home/.bashrc" || true)"
+if [ "$_rcf_rc" -eq 0 ] && [ "$_rcf_fails" -ge 4 ] && [ "$_rcf_legacy" = 1 ] && [ "$_rcf_dvlegacy" = 1 ]; then
     pass "shell hooks: failed rewrite/dedupe edits warn and continue, file untouched (#899 a C4)"
 else
-    fail "failed sed arms must warn+continue, never die silent (rc=$_rcf_rc warns=$_rcf_fails legacy=$_rcf_legacy out=$_rcf_out) (#899 a C4)"
+    fail "failed sed arms must warn+continue, never die silent (rc=$_rcf_rc warns=$_rcf_fails legacy=$_rcf_legacy/$_rcf_dvlegacy out=$_rcf_out) (#899 a C4)"
 fi
 
 # --- #899 a C5: a dead gate probe routes to a named skip, not the append ------
