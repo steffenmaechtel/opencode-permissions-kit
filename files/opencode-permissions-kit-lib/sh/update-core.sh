@@ -426,7 +426,16 @@ update_redeploy_shell_hooks() {
                     -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh \]' \
                     -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh \]' \
                     "$cf" 2>/dev/null; then
-                    sudo sed -i --follow-symlinks "s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
+                    # Address-restricted rewrite (#897): only the kit-authored
+                    # LEGACY hook line mutates — a user comment, alias or
+                    # variable mentioning the retired path survives the update
+                    # (the old unrestricted global substitution rewrote every
+                    # occurrence in the file). `g` still covers both
+                    # occurrences ON that line: the [ -f ] head and the
+                    # sourcing path.
+                    sudo sed -i --follow-symlinks \
+                        "/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/shell-warn\.sh \]/""\
+s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh|g" "$cf"
                     # Coexisting-spellings dedupe (#881 WO-1, the ddev-hook
                     # twin): BOTH spellings present rewrote into TWO
@@ -458,7 +467,13 @@ update_redeploy_shell_hooks() {
                         -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
                         -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]' \
                         "$cf" 2>/dev/null; then
-                        sudo sed -i --follow-symlinks "s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
+                        # Address-restricted rewrite (#897, the shell-warn
+                        # twin): only the kit-authored LEGACY hook line
+                        # mutates; user lines mentioning the retired path
+                        # survive untouched.
+                        sudo sed -i --follow-symlinks \
+                            "/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/ddev-as-opencode\.sh \]/""\
+s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh|g" "$cf"
                         # When BOTH spellings coexisted (reachable via the
                         # install side's pre-#881-WO-1 re-install shape) the

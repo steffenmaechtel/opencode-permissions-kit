@@ -1008,6 +1008,41 @@ else
     fail "unguarded hook line must document the duplicate append (rc=$_rcu_rc n=$_rcu_n out=$_rcu_out) (#895 b B3)"
 fi
 
+# --- #897: the rewrite arms are address-restricted to the kit hook line ------
+# A rc whose LEGACY hook lines AND unrelated mentions of the retired paths
+# coexist: the hook lines rewrite (both path occurrences on the line), the
+# mentions survive. The pre-#897 arms (unrestricted s|…|…|g) rewrote every
+# occurrence in the file — the comment and the variable below both carried a
+# retired path and were silently mutated by an update.
+_RCM="$(work_new)"
+mkdir -p "$_RCM/home"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCM/home/.bashrc"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh ] && . /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh  # legacy ddev\n' >>"$_RCM/home/.bashrc"
+printf '# /usr/local/lib/opencode-permissions-kit/shell-warn.sh was retired\n' >>"$_RCM/home/.bashrc"
+printf 'OLD_DDEV_HOOK=/usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh\n' >>"$_RCM/home/.bashrc"
+_rcm_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCM/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCM/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+)
+_rcm_swcur="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCM/home/.bashrc" || true)"
+_rcm_dvcur="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ]' "$_RCM/home/.bashrc" || true)"
+_rcm_swleg="$(grep -cF '/usr/local/lib/opencode-permissions-kit/shell-warn.sh' "$_RCM/home/.bashrc" || true)"
+_rcm_dvleg="$(grep -cF '/usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh' "$_RCM/home/.bashrc" || true)"
+if [ "$_rcm_swcur" = 1 ] && [ "$_rcm_dvcur" = 1 ] &&
+    [ "$_rcm_swleg" = 1 ] && [ "$_rcm_dvleg" = 1 ]; then
+    pass "shell hooks: legacy hook lines rewrite, unrelated retired-path mentions survive (#897)"
+else
+    fail "rewrite arms must mutate only the kit hook line, never user mentions (sw=$_rcm_swcur/$_rcm_swleg ddev=$_rcm_dvcur/$_rcm_dvleg out=$_rcm_out) (#897)"
+fi
+
 # --- timeout two-class probe (#248) ----------------------------------------------
 # `command -v timeout` proves findability, not function: a broken-but-
 # findable timeout must degrade to the unguarded arm, not fail the
