@@ -281,6 +281,44 @@ check_live "kit CLI re-execs as the developer when called under sudo" "$KIT" -q 
 check_live "kit CLI refuses to run the bridge as root without a resolvable user" \
     "$KIT" \
     -q 'cannot resolve the developer user'
+check_live "kit CLI shape-gates the conf DEFAULT_USER before the id steer (#892)" \
+    "$KIT" \
+    -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) _kitsu="" ;;'
+
+# #892 (site 2), behavioral: a flag-shaped conf DEFAULT_USER as a
+# simulated root caller STEERED the guard — GNU `id -u -n` returns the
+# caller's NAME ("root" ≠ "0"), the refusal passed, and getent/sudo
+# failed with a confusing flag error past both designed arms. The id
+# stub mimics that flag parse; the gate empties the value, the
+# SUDO_USER rescue finds nothing, and the designed refusal fires
+# before sudo is ever exec'd. The conf reaches the root path through
+# the documented $INSTALL_CONF seam (#892 ride-along: the block read
+# the hardcoded /etc path before).
+_KSTUB="$WORK/rootstub"
+mkdir -p "$_KSTUB"
+printf '#!/bin/sh\n[ "$1" = -u ] && [ "$#" -eq 1 ] && echo 0 && exit 0\n[ "$1" = -u ] && [ "$#" -eq 2 ] && [ "$2" = -n ] && echo root && exit 0\nexit 1\n' \
+    >"$_KSTUB/id"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"$KSUDO_LOG"\nexit 0\n' >"$_KSTUB/sudo"
+chmod +x "$_KSTUB/id" "$_KSTUB/sudo"
+printf 'DEFAULT_USER=-n\nVERSION=9.9.9\n' >"$WORK/root-flag.conf"
+_krc=0
+# Both streams: the real ui.sh (sourced from the repo lib) writes the
+# error row to stdout — a stderr-only capture (2>&1 >/dev/null) would
+# grep empty against the designed refusal.
+_kout="$(SUDO_USER="" KSUDO_LOG="$_KSTUB/sudo-calls.log" PATH="$_KSTUB:$PATH" \
+    OPK_INSTALL_CONF="$WORK/root-flag.conf" \
+    "$KIT" ddev-hosts-check "$WORK/proj1" 2>&1)" || _krc=$?
+if [ -e "$_KSTUB/sudo-calls.log" ]; then
+    fail "ddev-hosts root path: a flag-shaped conf user reached sudo (want the designed refusal) (#892)"
+else
+    pass "ddev-hosts root path: a flag-shaped conf user never reaches sudo (#892)"
+fi
+if [ "$_krc" -ne 0 ] &&
+    printf '%s' "$_kout" | grep -qF 'cannot resolve the developer user'; then
+    pass "ddev-hosts root path: the designed refusal fires for the flag-shaped conf user (#892)"
+else
+    fail "ddev-hosts root path: designed refusal broken (rc=$_krc got: $_kout) (#892)"
+fi
 
 # --- 5. ddev() hook: hint after start/restart -----------------------------------
 

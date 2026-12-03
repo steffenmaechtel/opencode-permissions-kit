@@ -64,6 +64,21 @@ openchamber_core() {
         ui_error "DEFAULT_USER not found in $INSTALL_CONF — is the kit installed?"
         exit 1
     fi
+    # Shape-gate the conf value (#892, the #670 a M2 sibling idiom):
+    # a flag-shaped value (`-n`, `--`) would reach the getent operand
+    # and the sudo -u re-exec below as a FLAG — both refuse there with
+    # their own confusing errors past this command's designed conf
+    # refusal, and the leftover scan degrades behind them (its F22
+    # skip row is where the degradation is named). No canonical
+    # literal exists for the developer user — refuse, the sanitized
+    # form in the message (pr-00263 a F9 class).
+    case "$_oc_duser" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _oc_bad="$(printf '%s' "$_oc_duser" | tr -c 'A-Za-z0-9_.-' '?')"
+            ui_error "invalid DEFAULT_USER value in $INSTALL_CONF ('$_oc_bad')"
+            exit 1
+            ;;
+    esac
     ui_info "Writing the OpenChamber policy pin ..."
     # 0.0.47a F1: this explicit command DOES replace divergent content
     # (that is its job) — but never silently: announce the replacement.
