@@ -359,9 +359,28 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         }
         if [ "$(id -u)" -eq 0 ]; then
             _kitsu=""
-            [ -f /etc/opencode-permissions-kit/install.conf ] &&
-                _kitsu=$(sed -n 's/^DEFAULT_USER=//p' /etc/opencode-permissions-kit/install.conf |
+            # The documented conf seam ($INSTALL_CONF, the ensure-shared
+            # reader's source), not the hardcoded /etc path — same file,
+            # same variable (#892 ride-along: the gate pin below drives
+            # the root path through a scratch conf).
+            [ -f "$INSTALL_CONF" ] &&
+                _kitsu=$(sed -n 's/^DEFAULT_USER=//p' "$INSTALL_CONF" |
                     tail -1 | sed "s/^['\"]//;s/['\"]\$//")
+            # Shape-gate the conf value (#892, the #670 a M2 / #860 F19
+            # sibling idiom): an option-shaped value (`-n`) STEERS the
+            # guard below — `id -u -n` returns the caller's NAME
+            # ("root" ≠ "0"), the designed refusal passes, and the
+            # downstream consumers then fail past both designed arms:
+            # getent silently empties (the code invents /home/<flag>)
+            # and sudo refuses with "unknown user <flag>" — its -u
+            # consumes the flag-shaped token as a value, so the error
+            # names a user that cannot exist, not a flag-parse error
+            # (#894 a Q2, #894 b B3). A shape-invalid conf value takes
+            # the same SUDO_USER rescue route as an empty one (the
+            # log.sh F19 contract: silent, best-effort).
+            case "$_kitsu" in
+                *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _kitsu="" ;;
+            esac
             [ -n "$_kitsu" ] || _kitsu="${SUDO_USER:-}"
             if [ -z "$_kitsu" ] || [ "$(id -u "$_kitsu" 2>/dev/null || echo 0)" = "0" ]; then
                 ui_error "cannot resolve the developer user — run as your user, not as root"

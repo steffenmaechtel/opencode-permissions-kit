@@ -10,6 +10,10 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KIT="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/bin/opk"
 HOCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/handover-core.sh"
 OCCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/openchamber-core.sh"
+# The real ui lib: the openchamber #892 pin calls openchamber_core
+# directly (a dispatcher round-trip would die on the sudo loop guard
+# before the conf is ever read) and needs its ui_error.
+UISRC="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/ui.sh"
 # F23 class (the #846 sweep): the management entry scripts render the
 # sourced install.conf stamp (banner + report rows) — their sanitize
 # lines are pinned beside the dispatcher's.
@@ -227,6 +231,60 @@ check_live "openchamber-secure announces replacing divergent content (F1)" "$OCC
 # conf value).
 check_live "openchamber: the unresolvable-home row prints the stripped conf name (#846 F22)" "$OCCORE" \
     -qF "home of '\$_oc_du_show'"
+
+# #892 (site 3): the root arm's conf read refuses a flag-shaped
+# DEFAULT_USER before the policy write — pre-fix the write proceeded
+# and the leftover scan degraded behind the getent miss (the F22 skip
+# row is where that degradation names itself).
+# Simulated root: the id stub answers the BARE caller probe with 0
+# (the D7STUB shape, test-ddev-as-opencode.sh) so the core takes its
+# root arm without a real elevation. Direct function call in a child:
+# through the dispatcher the fake sudo re-enters bin/opk and dies on
+# the loop guard before the conf is ever read. The green path never
+# reaches /etc (the gate sits before the policy staging), and the
+# write verbs are PATH-stubbed to fail (#894 a V2). Fence honesty
+# (#894 b B2): the stubs stop policy.json from ever flipping (mv is
+# stubbed), but mkdir's stub rc is unchecked — the regression branch
+# walks on, and as root with /etc/openchamber pre-existing the builtin
+# printf redirect creates a transient pid-suffixed temp there before
+# the stubbed chmod/mv abort (the flow's own rm -f cleans it). On
+# non-root runners the redirect fails instead — EACCES with the dir
+# pre-existing, ENOENT without (#894 c C2) — same W7 arm, same rc.
+# The refusal assert is what reds the pin; the fence bounds the blast
+# radius.
+_OCSTUB="$WORK/ocstub"
+mkdir -p "$_OCSTUB"
+printf '#!/bin/sh\n[ "$1" = -u ] && [ "$#" -eq 1 ] && echo 0 && exit 0\nexit 1\n' >"$_OCSTUB/id"
+chmod +x "$_OCSTUB/id"
+for _ocv in mkdir chmod chown mv; do
+    printf '#!/bin/sh\necho "fence stub: %s must not run in this pin" >&2\nexit 1\n' "$_ocv" >"$_OCSTUB/$_ocv"
+    chmod +x "$_OCSTUB/$_ocv"
+done
+printf 'DEFAULT_USER=-n\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\nVERSION=9.9.9\n' \
+    "$(id -un)" "$(id -gn)" >"$WORK/install-ocflag.conf"
+_ocr_rc=0
+_ocr_out="$(PATH="$_OCSTUB:$PATH" NO_COLOR=1 sh -c '
+    . "$1"
+    . "$2"
+    INSTALL_CONF="$3"
+    LIBDIR=""
+    openchamber_core
+' _ "$UISRC" "$OCCORE" "$WORK/install-ocflag.conf" 2>&1)" || _ocr_rc=$?
+if [ "$_ocr_rc" -ne 0 ] &&
+    printf '%s' "$_ocr_out" | grep -qF "invalid DEFAULT_USER value in" &&
+    printf '%s' "$_ocr_out" | grep -qF "('-n')"; then
+    pass "openchamber-secure: a flag-shaped DEFAULT_USER refuses at the conf read (#892)"
+else
+    fail "openchamber-secure: flag-shaped DEFAULT_USER not refused (rc=$_ocr_rc got: $_ocr_out) (#892)"
+fi
+
+# (#894 a Q4): the three charset legs are one construct — a leg-only
+# deletion must flip a pin. Source half: the full pattern line at every
+# gated site (the opk site already carries one at test-ddev-hosts.sh).
+check_live "handover gate carries the full three-leg charset pattern (#894 a Q4)" "$HOCORE" \
+    -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
+check_live "openchamber gate carries the full three-leg charset pattern (#894 a Q4)" "$OCCORE" \
+    -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
 # 0.0.47a F3: the kit-symlink exemption helper exists and is used at the
 # detection, listing and removal sites
 # Comment-strip riders (#261, the #244 g W1 class): commented-out lines
@@ -488,6 +546,41 @@ if [ "$_qrc" -eq 0 ] && ! printf '%s' "$out" | grep -qF "user '"; then
     pass "handover: a quoted conf value reads back stripped (#785 b A1)"
 else
     fail "handover: quoted conf died at the id-gate (rc=$_qrc got: $out) (#785 b A1)"
+fi
+
+# #892 (site 1): a flag-shaped user value steers the id probe — GNU
+# `id -u -n` self-passes with the CALLER's identity, so the pre-fix
+# dry run exited 0 printing the plan. The shared gate is arm-aware,
+# per each key's sibling contract (the real host id discriminates:
+# no stub needed):
+# - the `me` arm (DEFAULT_USER, no canonical literal) refuses;
+# - the `opencode` arm (OPENCODE_USER) falls back to the canonical
+#   literal, loudly — the ddev-as-opencode / DOCTOR_USER contract.
+printf 'DEFAULT_USER=-n\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\nVERSION=9.9.9\n' \
+    "$(id -un)" "$(id -gn)" >"$WORK/install-flag.conf"
+mkdir -p "$WORK/ho-flag-tree"
+_frc=0
+out="$(OPK_INSTALL_CONF="$WORK/install-flag.conf" "$BIN/opk" handover me --dry-run "$WORK/ho-flag-tree" 2>&1)" || _frc=$?
+if [ "$_frc" -ne 0 ] &&
+    printf '%s' "$out" | grep -qF "invalid DEFAULT_USER value in install.conf ('-n')"; then
+    pass "handover me: a flag-shaped DEFAULT_USER refuses before the id probe (#892)"
+else
+    fail "handover me: flag-shaped DEFAULT_USER not refused (rc=$_frc got: $out) (#892)"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=-n\nOPENCODE_GROUP=%s\nVERSION=9.9.9\n' \
+    "$(id -un)" "$(id -gn)" >"$WORK/install-flag-oc.conf"
+_ofrc=0
+out="$(OPK_INSTALL_CONF="$WORK/install-flag-oc.conf" "$BIN/opk" handover opencode --dry-run "$WORK/ho-flag-tree" 2>&1)" || _ofrc=$?
+# Env-robust asserts only: whether the run then proceeds (opencode user
+# exists — kit dev hosts) or refuses ("does not exist" — bare runners)
+# depends on the host; the WARN fallback row and the never-steered plan
+# hold in BOTH environments.
+if printf '%s' "$out" | grep -qF "invalid OPENCODE_USER value in install.conf ('-n') — falling back to 'opencode'" &&
+    ! printf '%s' "$out" | grep -qF -- "-n:" &&
+    ! printf '%s' "$out" | grep -qF "invalid DEFAULT_USER value"; then
+    pass "handover opencode: a flag-shaped OPENCODE_USER falls back to the canonical literal, loudly (#892)"
+else
+    fail "handover opencode: flag-shaped OPENCODE_USER fallback broken (rc=$_ofrc got: $out) (#892)"
 fi
 
 # unknown target -> usage error naming the choices (hermetic: explicit

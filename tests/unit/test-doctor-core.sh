@@ -365,6 +365,49 @@ else
     fail "doctor git-heal: ON rows broken (out=$(printf '%s' "$_out" | head -4))"
 fi
 
+# #892 (site 4): a flag-shaped DEFAULT_USER degrades like an empty one —
+# the state row renders unknown and the owner-leg drift rows (pre-fix:
+# "not -n" for every staged entry, the owner compare never matches a
+# flag) never fire. The harness conf is rewritten for this arm and
+# restored right after (the conf must not leak into the later pins).
+printf 'DEFAULT_USER=-n\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
+    "$WORK/dgh/ptstor" >"$WORK/dgh/install.conf"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -qF 'not -n'; then
+    fail "doctor git-heal: a flag-shaped DEFAULT_USER fired drift rows (#892)"
+elif printf '%s' "$_out" | grep -q 'git-heal.*unknown'; then
+    pass "doctor git-heal: a flag-shaped DEFAULT_USER degrades to unknown, no drift rows (#892)"
+else
+    fail "doctor git-heal: flag-shaped DEFAULT_USER degraded silently (no unknown row) (out=$(printf '%s' "$_out" | head -3)) (#892, #894 a Q3)"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
+    "$(id -un)" "$WORK/dgh/ptstor" >"$WORK/dgh/install.conf"
+
+# (#894 a Q4): the gate's trailing-dot leg, behaviorally — a `dev.`
+# value degrades like an empty one (state unknown, no drift rows), the
+# same observable as the flag arm above. Conf rewritten and restored
+# like the flag arm; the source pin below covers the pattern line.
+printf 'DEFAULT_USER=dev.\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
+    "$WORK/dgh/ptstor" >"$WORK/dgh/install.conf"
+_out=$(_dgh_run || true)
+if printf '%s' "$_out" | grep -qF 'not dev.'; then
+    fail "doctor git-heal: a trailing-dot DEFAULT_USER fired drift rows (#894 a Q4)"
+elif printf '%s' "$_out" | grep -q 'git-heal.*unknown'; then
+    pass "doctor git-heal: a trailing-dot DEFAULT_USER degrades to unknown, no drift rows (#894 a Q4)"
+else
+    fail "doctor git-heal: trailing-dot DEFAULT_USER degraded silently (no unknown row) (out=$(printf '%s' "$_out" | head -3)) (#894 a Q4)"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
+    "$(id -un)" "$WORK/dgh/ptstor" >"$WORK/dgh/install.conf"
+# (#894 b B1): the needle is the FULL :678 shipped line (incl. the
+# `_dgh_dev=""` arm) — presence-anywhere over this file would survive a
+# leg-only deletion here, because the pre-existing DOCTOR_USER gate at
+# :1289 carries the bare pattern too. Site-tied: only the #892 site's
+# line satisfies it. The :1289 surface is outside this case's
+# inventory (deferred work order, round b's loop status).
+check_live "doctor gate carries the full three-leg charset pattern (#894 a Q4)" \
+    "$LIB" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) _dgh_dev="" ;;'
+
 # #818 a G2, the doctor twin: the XDG-only home renders ON through the
 # XDG seam (a ~/.gitconfig-only reader said "unknown" while the hooks
 # were active). Inline subshell mirroring _dgh_run with the two
@@ -801,10 +844,14 @@ if printf '%s' "$_out" | grep -q 'foreign value (/tmp/dy/hooks)' &&
 else
     fail "doctor git-heal: A4 foreign strip arm (out=$(printf '%s' "$_out" | grep -F 'foreign' | head -2)) (#870 a A4)"
 fi
-# A1 (#870 a): the drift why-texts print the conf-extracted developer
-# name STRIPPED — a junk DEFAULT_USER conf (the fixture conf carries
-# the real invoking user) reaches the value column only through the
-# show sibling; the mirror harness runs the junk conf.
+# A1 (#870 a), reshaped by #892: the drift why-texts used to render
+# the control-byte-stripped sibling of the RAW conf value — the #892
+# shape gate now empties every value outside A-Za-z0-9_.- BEFORE the
+# compares (devshow's strip stays as defense in depth for a charset
+# that can no longer carry control bytes), so a junk conf degrades
+# like an empty one: no drift rows, state unknown. The fixture keeps
+# the control-byte junk the A1 arm planted (a non-flag junk shape
+# beside the #892 flag arm above); the mirror harness runs it.
 _dgh_run_dujunk() {
     (
         PATH="$STUB:$PATH"
@@ -823,11 +870,12 @@ _dgh_run_dujunk() {
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' \
     "$(printf 'dev\tjunk')" "$WORK/dgh/ptstor" >"$WORK/dgh/install-junk.conf"
 _out=$(_dgh_run_dujunk || true)
-if printf '%s' "$_out" | grep -qF "(not devjunk)" &&
-    ! printf '%s' "$_out" | grep -qF "$(printf 'dev\tjunk')"; then
-    pass "doctor git-heal: drift why-texts print the control-byte-stripped conf name (#870 a A1)"
+if printf '%s' "$_out" | grep -qF "(not devjunk)"; then
+    fail "doctor git-heal: junk DEFAULT_USER still fired drift rows — #892 gate regressed (out=$(printf '%s' "$_out" | grep -F 'not dev' | head -2)) (#870 a A1 reshaped)"
+elif printf '%s' "$_out" | grep -q 'git-heal.*unknown'; then
+    pass "doctor git-heal: a junk DEFAULT_USER degrades to unknown through the #892 gate (#870 a A1 reshaped)"
 else
-    fail "doctor git-heal: A1 why-text strip arm (out=$(printf '%s' "$_out" | grep -F 'not dev' | head -2)) (#870 a A1)"
+    fail "doctor git-heal: junk DEFAULT_USER degraded silently (no unknown row) (out=$(printf '%s' "$_out" | head -3)) (#870 a A1 reshaped)"
 fi
 # Restore the ambient ON state the earlier arms trained (the #836/#840
 # arms below assert drift rows, state-independent, but the pointer

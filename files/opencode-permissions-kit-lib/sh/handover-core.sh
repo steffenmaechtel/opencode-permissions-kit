@@ -299,6 +299,29 @@ handover_core() {
         opencode) _ho_user=$(_ho_getconf OPENCODE_USER) ;;
     esac
     [ -n "$_ho_user" ] || _ho_err "handover: install.conf has no user for '$_ho_target'"
+    # Shape-gate the conf value (#892, the #670 a M2 sibling idiom):
+    # an option-shaped value (`-n`, `--`) steers the id probe below as
+    # a FLAG — `id -u -n` self-passes with the CALLER's identity, and
+    # the chown walk then fails per-operand loudly instead of this
+    # command's designed "user does not exist" refusal. The contract
+    # is arm-aware, per each key's sibling class: DEFAULT_USER (the
+    # developer) has no canonical literal — refuse, the sanitized form
+    # in the message (pr-00263 a F9 class); OPENCODE_USER falls back
+    # to the canonical literal, loudly (the ddev-as-opencode /
+    # doctor DOCTOR_USER contract) — the id probe below refuses if
+    # even that user does not exist.
+    case "$_ho_user" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _ho_bad="$(printf '%s' "$_ho_user" | tr -c 'A-Za-z0-9_.-' '?')"
+            case "$_ho_target" in
+                me) _ho_err "handover: invalid DEFAULT_USER value in install.conf ('$_ho_bad')" ;;
+                opencode)
+                    echo "WARN: invalid OPENCODE_USER value in install.conf ('$_ho_bad') — falling back to 'opencode'" >&2
+                    _ho_user=opencode
+                    ;;
+            esac
+            ;;
+    esac
     id -u "$_ho_user" >/dev/null 2>&1 || _ho_err "handover: user '$_ho_user' does not exist"
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue

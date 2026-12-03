@@ -666,6 +666,17 @@ doctor_git_heal() {
     # the owner-leg compare and fire a drift row for every owner (and
     # the state leg's getent lookup misses the name too).
     _dgh_dev=$(sed -n 's/^DEFAULT_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")
+    # Shape-gate the conf value (#892, the #860 F19 sibling idiom): a
+    # flag-shaped name (`-n`) would reach the getent operand and the
+    # ownership compares below as a FLAG — getent empties (state
+    # unknown, fine) but the owner compares would fire the drift row
+    # for EVERY owner. A shape-invalid name degrades like an empty one
+    # (the owner-leg's existing empty-name arm carries that class:
+    # state unknown, no drift rows). Read-only reporter — no literal
+    # to fall back to, no refusal to take.
+    case "$_dgh_dev" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _dgh_dev="" ;;
+    esac
     # The conf-derived name prints stripped inside the drift why-texts
     # below (#870 a A1 — the status-core twin's comment carries the
     # class); the ownership compares and the getent operand keep the
