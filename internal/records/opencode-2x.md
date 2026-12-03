@@ -217,6 +217,16 @@ cadence flipped the same day too: all three test workflows run
 **daily** now (05:07 / 05:17 / 05:27 UTC, verdict chain kept; issue
 #78's weekly cadence until then) — upstream drift on a quiet master
 is now bounded to one day, not seven.
+*Update 2026-12-03 (releases/latest flip):* the flip signal fired —
+GitHub `releases/latest` resolved **2.4.4** and the `-1x` lanes'
+anchored `1.*` guards failed their jobs exactly as designed (the §10.5
+trigger). Per maintainer decision the lanes are **statically pinned to
+1.19.6** — the newest 1.x release at flip time, and the release the
+last green resolutions resolved, so the v1-era cache keys stayed warm —
+instead of being dropped or re-sourced dynamically from the releases
+list; bump the literal when a new 1.x release warrants it. The
+releases/latest URL must stay absent from the workflows
+(test-workflows.sh pins both the pin and the absence).
 
 ### Build recipe (local, containerized)
 
@@ -351,3 +361,12 @@ issues #80/#81:
    watch: the v1 URL's retirement upstream (harmless to the kit) and
    `releases/latest` flipping to 2.x, which retires the `-1x` CI
    lanes' premise — they fail loudly when it happens.
+   *Update 2026-12-03:* the trigger fired — `releases/latest` resolved
+   2.4.4 and the `-1x` lanes' guards went red on schedule (§8). The
+   lanes were not dropped: statically pinned to 1.19.6 (maintainer
+   decision, 2026-12-03). OPEN (shipped code, separate wave):
+   `resolve_latest_opencode_version`'s major=1 arm in update-core.sh
+   still resolves `releases/latest` — since the flip, every 1.x
+   install's upgrade resolve fails loudly (its designed fail-loud
+   contract); it needs the same treatment (pin or releases-list
+   re-anchor) in a shipped-code wave.

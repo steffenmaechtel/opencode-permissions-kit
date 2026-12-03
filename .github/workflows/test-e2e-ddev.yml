@@ -28,8 +28,10 @@ name: test-e2e-ddev
 # stays 1.x), so the job resolves the npm dist-tag 'latest' at run time
 # and fails loudly when that tag ever leaves 2.* — the upstream flip
 # the kit must react to (internal/records/opencode-2x.md). The
-# e2e-ddev-1x twin keeps 1.x an explicit lane (GitHub releases/latest,
-# loud failure when that leaves 1.*). Same (heavy) triggers as the
+# e2e-ddev-1x twin keeps 1.x an explicit lane, statically pinned to
+# 1.19.6 since the 2026-12-03 upstream flip (releases/latest resolved
+# 2.4.4; the runtime resolution's anchored 1.* guard fired as
+# designed). Same (heavy) triggers as the
 # 2x job: master pushes, daily schedule, manual dispatch — not
 # PRs.
 #
@@ -225,13 +227,13 @@ jobs:
           echo "- site tier: ${E2E_DDEV_SITE:-none}" >> "$GITHUB_STEP_SUMMARY"
           echo "- ddev: ${DDEV_VERSION:-latest}" >> "$GITHUB_STEP_SUMMARY"
 
-  # opencode 1.x lane (issue #197): the same suite against the CURRENT
-  # 1.x release, resolved from GitHub releases/latest at run time — the
-  # explicit legacy-major lane while the kit still ships 1.x support
-  # (OPENCODE_MAJOR gating, v1 config shapes). A resolution outside 1.*
-  # fails the job loudly: when GitHub flips releases/latest to 2.x, this
-  # lane's premise is gone and the kit must drop it (the mirror image of
-  # the default lane's 2.x flip signal, internal/records/opencode-2x.md).
+  # opencode 1.x lane (issue #197): the same suite against the newest
+  # 1.x release — statically pinned since the 2026-12-03 upstream flip,
+  # when releases/latest resolved 2.4.4 and the runtime resolution's
+  # anchored 1.* guard fired exactly as designed (the lane's premise,
+  # internal/records/opencode-2x.md §10.5). The maintainer pinned the
+  # lane to 1.19.6 (the newest 1.x release at flip time, so the v1-era
+  # cache keys stay warm) instead of re-sourcing a dynamic resolution.
   # Same (heavy) triggers as the 2x job: master pushes, daily
   # schedule, manual dispatch — not PRs (the GB downloads are the point
   # there).
@@ -245,25 +247,14 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - name: Resolve opencode 1.x (GitHub releases/latest)
+      - name: Pin opencode 1.x (static 1.19.6)
         id: version
-        # 0.0.45c C8 contract kept through the issue #197 flip:
-        # authenticated + anchored-validated against the lane's expected
-        # major — a bad resolution fails the step, never a silently
-        # degraded cache key.
-        env:
-          OPK_GH_TOKEN: ${{ github.token }}
+        # Static since the 2026-12-03 upstream flip — see the job
+        # comment. The literal reaches the runner as the cache-key
+        # suffix and the E2E_OC_VERSION env pin below; bump it when a
+        # new 1.x release warrants it.
         run: |
-          OCV="$(curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors --max-time 30 \
-              -H "Authorization: Bearer $OPK_GH_TOKEN" \
-              https://api.github.com/repos/anomalyco/opencode/releases/latest \
-              | sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p')"
-          if printf '%s' "$OCV" | grep -qE '^1\.[0-9]+(\.[0-9]+)*$'; then
-            echo "OC_VERSION=$OCV" >> "$GITHUB_OUTPUT"
-          else
-            echo "::error::opencode releases/latest resolved '${OCV:-unresolved}', expected a 1.x semver \
-                (upstream flip? internal/records/opencode-2x.md)" && exit 1
-          fi
+          echo "OC_VERSION=1.19.6" >> "$GITHUB_OUTPUT"
       - name: Cache opencode binaries (per 1.x version, warm-start from the other e2e caches)
         uses: actions/cache@v6
         with:
@@ -301,8 +292,8 @@ jobs:
             ${{ (github.event_name != 'workflow_dispatch' || inputs.site_tier == true)
             && 'camino' || 'none' }}
           DDEV_VERSION: ${{ inputs.ddev_version }}
-          # Resolved 1.x version travels via env, never interpolated into
-          # the run: shell (S6: defense-in-depth on top of the anchored check).
+          # Pinned 1.x version travels via env, never interpolated into
+          # the run: shell (S6).
           E2E_OC_VERSION: ${{ steps.version.outputs.OC_VERSION }}
           # Base image via the Google Docker Hub mirror: auth.docker.io
           # 504s (2026-10) killed every suite at metadata resolve. (Inner

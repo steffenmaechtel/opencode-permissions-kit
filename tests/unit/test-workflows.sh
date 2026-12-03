@@ -376,8 +376,10 @@ fi
 #
 # Since the 2026-10 flip (issue #197) the 2x lanes run the CURRENT
 # opencode 2.x from the npm dist-tag latest (2.x ships no GitHub
-# release assets; releases/latest stays 1.x), and the -1x twins
-# keep 1.x an explicit lane from GitHub releases/latest. Job names
+# release assets), and the -1x twins keep 1.x an explicit lane —
+# statically pinned since the 2026-12-03 upstream flip, when
+# releases/latest resolved 2.4.4 and the runtime resolution's anchored
+# 1.* guard fired as designed. Job names
 # are major-explicit (lane-naming wave 2026-10-23): no bare default
 # name survives, and the core suite's git dimension is a pair of
 # explicit jobs (e2e-2x-git-distro / e2e-2x-git-latest) instead of a
@@ -551,29 +553,35 @@ else
     fail "strict dispatch input missing from test-e2e.yml / test-e2e-ddev.yml"
 fi
 
-# Explicit 1x lanes (renamed from the -2x twins, issue #197): GitHub
-# releases/latest, authenticated (0.0.45c C8 contract kept through the
-# flip — the ephemeral token, never an anonymous call from a shared
-# runner IP), anchored 1.x guard, the version as an env pin, the former
-# v1-era default cache keys.
+# Explicit 1x lanes (issue #197), statically pinned since the
+# 2026-12-03 upstream flip: releases/latest resolved 2.4.4 and the
+# runtime resolution's anchored 1.x guard fired as designed — the
+# maintainer pinned the lanes to 1.19.6 (the newest 1.x release at
+# flip time; the last green resolutions resolved the same release, so
+# the v1-era cache keys stayed warm) instead of re-sourcing a dynamic
+# resolution. The literal pin feeds the cache-key suffix and the env
+# pin below.
 for _job in e2e-1x e2e-rootless-1x; do
-    check_job_lane "$WF_E2E" "test-e2e.yml: '$_job' resolves GitHub 1.x (auth + guard + env pin + v1 cache key)" "$_job" \
-        'api\.github\.com/repos/anomalyco/opencode/releases/latest' \
-        '-H "Authorization: Bearer \$OPK_GH_TOKEN"' \
-        '\^1\\\.\[0' \
-        '::error::opencode releases/latest resolved' \
-        'OC_VERSION=\$OCV' \
+    check_job_lane "$WF_E2E" "test-e2e.yml: '$_job' pins opencode 1.x statically (1.19.6 + env pin + v1 cache key)" "$_job" \
+        'OC_VERSION=1\.19\.6' \
         'E2E_OC_VERSION: \$\{\{' \
         'key: opencode-e2e-old'
 done
-check_job_lane "$WF_DDEV_E2E" "test-e2e-ddev.yml: 'e2e-ddev-1x' resolves GitHub 1.x (auth + guard + env pin + v1 cache key)" e2e-ddev-1x \
-    'api\.github\.com/repos/anomalyco/opencode/releases/latest' \
-    '-H "Authorization: Bearer \$OPK_GH_TOKEN"' \
-    '\^1\\\.\[0' \
-    '::error::opencode releases/latest resolved' \
-    'OC_VERSION=\$OCV' \
+check_job_lane "$WF_DDEV_E2E" "test-e2e-ddev.yml: 'e2e-ddev-1x' pins opencode 1.x statically (1.19.6 + env pin + v1 cache key)" e2e-ddev-1x \
+    'OC_VERSION=1\.19\.6' \
     'E2E_OC_VERSION: \$\{\{' \
     'key: opencode-e2e-latest'
+# The flip retired releases/latest as an opencode source in CI: its
+# URL must stay absent from every e2e workflow file (the -1x
+# resolution steps were its only users; a resurfacing step would pin a
+# dead resolution class — releases/latest is 2.x since the flip).
+for _wf in "$WF_E2E" "$WF_DDEV_E2E"; do
+    if grep -q 'repos/anomalyco/opencode/releases/latest' "$_wf"; then
+        fail "dead 1.x source in $_wf (releases/latest is 2.x since the 2026-12-03 flip)"
+    else
+        pass "no releases/latest opencode resolution in $_wf"
+    fi
+done
 
 # The implicit-default job names must stay GONE (lane-naming wave
 # 2026-10-23): the bare 'e2e'/'e2e-rootless'/'e2e-ddev' names silently
