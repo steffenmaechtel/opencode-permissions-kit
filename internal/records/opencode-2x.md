@@ -9,7 +9,9 @@
 > still open. Issue #80. The 2.x migration guide
 > (<https://opencode.ai/v2/docs/migrate-v1/>) is the upstream reference;
 > where wording differs from the code, the code wins. Claims verified
-> against the code 2026-10-23 (issue #176).
+> against the code 2026-10-23 (issue #176); the 2026-12-03 flip/pin
+> claims in the header were re-verified against the shipped code and
+> the upstream releases API on 2026-12-04 (pr-905).
 
 ## 1. What changed in opencode 2.x (kit-relevant)
 
@@ -384,6 +386,7 @@ issues #80/#81:
    never-cross-majors contract). The releases-list re-anchor stays the
    recorded alternative: if another 1.x release lands, re-open the pin
    by hand — the literal and its flags live in the update-core.sh pin
-   arm (value-shape tripwire), the test-update-flags.sh 2b/2b-3 pins,
-   and the three docs pages embedding the version (reference/cli.md,
+   arm (value-shape tripwire), the test-update-flags.sh 2b/2b-3 pins and
+   the :580-line requested-major source pin in the same suite, and the
+   three docs pages embedding the version (reference/cli.md,
    how-to/update.md, reference/compatibility.md).
