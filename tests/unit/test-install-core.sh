@@ -710,14 +710,20 @@ fi
 # BOTH the guarded and the legacy unguarded spelling) stays pinned — a
 # re-install must never append a second line — and the old unguarded
 # writer literal is gone (absence pin, un-ridden by design).
+# The dedupe probe legs are the line-anchored spellings (#893 WO-A): the
+# bare legacy export leg and the opk-guarded append leg — a comment
+# mentioning the PATH must not match.
 if live_src "$LIB" |
     grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/bin/opk ] && export PATH=\"' &&
     live_src "$LIB" |
     grep -qF '/usr/local/bin:\$PATH\"  # opencode permissions kit (PATH export)' &&
-    live_src "$LIB" | grep -qF "sudo grep -q 'export PATH="; then
-    pass "rc PATH export line ships guarded (inert after uninstall), dedupe probe kept (#821 U4)"
+    live_src "$LIB" |
+    grep -qF 'space:]]*export PATH="/usr/local/bin:\$PATH"' &&
+    live_src "$LIB" |
+    grep -qF 'opk \] && export PATH="/usr/local/bin:\$PATH"'; then
+    pass "rc PATH export line ships guarded (inert after uninstall), dedupe probe kept line-anchored (#821 U4, #893 WO-A)"
 else
-    fail "rc PATH export guard line missing or malformed (#821 U4)"
+    fail "rc PATH export guard line missing or malformed (#821 U4, #893 WO-A)"
 fi
 check_absent "rc PATH export: the legacy unguarded writer literal is gone (#821 U4)" \
     "$LIB" -qF "echo 'export PATH="
@@ -1521,6 +1527,51 @@ if [ -n "$_w3_block" ]; then
     fi
 else
     fail "port-start block extractable (WO-3 restart pins; empty extraction)"
+fi
+
+# --- #893 WO-A: the bypass-warning append probe is line-anchored -------------
+# A comment mentioning the hook path must not suppress the append (the old
+# substring probe matched prose and silently skipped the hook on every
+# re-install). Extract the probe+append block (comment anchor -> 12-space fi)
+# and drive it hermetically, like the WO-1 arm extraction above.
+_wa_block="$(sed -n '/^            # Interactive-shell bypass warning/,/^            fi$/p' "$LIB")"
+if [ -n "$_wa_block" ]; then
+    pass "bypass-warning append block extractable (#893 WO-A)"
+    mkdir -p "$_F44W/w1home"
+    _wa_rcf="$_F44W/w1home/.zshrc"
+    printf '# hooks live in opencode-permissions-kit/sh/shell-warn.sh docs\n' >"$_wa_rcf"
+    (
+        cf="$_wa_rcf"
+        export cf
+        sudo() { "$@"; }
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        eval "$_wa_block"
+    ) >/dev/null 2>&1 || true
+    _wa_n="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_wa_rcf" || true)"
+    if [ "$_wa_n" = 1 ]; then
+        pass "append probe: comment mentioning the hook path does not suppress the append (#893 WO-A)"
+    else
+        fail "comment must not suppress the bypass-warning append (n=$_wa_n) (#893 WO-A)"
+    fi
+else
+    fail "bypass-warning append block extractable (#893 WO-A: empty extraction)"
+fi
+
+# --- #893 WO-B: every sed -i edit arm carries --follow-symlinks --------------
+# A dotfile-manager symlink must survive the edit (the flag edits the target
+# in place and is a no-op on regular files). Continuations are joined before
+# grepping — the house dq-splice puts payload on the next physical line, so
+# a raw line grep would miss a wrapped flag spelling. Occurrence counting
+# (grep -o | wc -l), not line counting: a second sed glued onto one line
+# must not hide behind a flagged sibling.
+_wob_join() { sed -e ':j' -e '/\\$/N' -e 's/\\\n//' -e 'tj'; }
+_wob_all="$(live_src "$LIB" | _wob_join | grep -o 'sed -i' | wc -l)"
+_wob_fl="$(live_src "$LIB" | _wob_join | grep -o 'sed -i --follow-symlinks' | wc -l)"
+if [ "${_wob_all:-0}" -gt 0 ] && [ "${_wob_all:-0}" = "${_wob_fl:-0}" ]; then
+    pass "install: every sed -i arm carries --follow-symlinks ($_wob_fl/$_wob_all) (#893 WO-B)"
+else
+    fail "install has sed -i arms without --follow-symlinks ($_wob_fl of $_wob_all flagged) (#893 WO-B)"
 fi
 
 echo ""

@@ -859,6 +859,64 @@ else
     fail "failed rc backup must degrade loudly without skipping the hook (out=$_rcb2_out) (#425)"
 fi
 
+# --- #893 WO-A: a comment mentioning the hook path must not suppress the
+# append. The old substring probes matched prose; the anchored probes match
+# the hook line only. Canonical user so the ddev hook arm runs too.
+_RCA="$(work_new)"
+mkdir -p "$_RCA/home"
+printf '# see docs for opencode-permissions-kit/sh/shell-warn.sh\n' >"$_RCA/home/.bashrc"
+_rca_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCA/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCA/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+)
+_rca_sw="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCA/home/.bashrc" || true)"
+if [ "$_rca_sw" = 1 ] &&
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ]' "$_RCA/home/.bashrc"; then
+    pass "shell hooks: path-mentioning comment does not suppress either append (#893 WO-A)"
+else
+    fail "anchored probes must append despite a path-mentioning comment (sw=$_rca_sw out=$_rca_out) (#893 WO-A)"
+fi
+
+# --- #893 WO-B: a symlinked rc survives the edit ------------------------------
+# Dotfile managers link rc files into a repo; the sed -i rename-over replaced
+# the link with a regular file. The fixture plants a LEGACY hook line so the
+# loop routes into the rewrite sed (the appends are tee -a and natively
+# link-safe — a clean rc would never exercise the flag): --follow-symlinks
+# edits the TARGET in place; the backup reads the same content through the
+# link.
+_RCS="$(work_new)"
+mkdir -p "$_RCS/home" "$_RCS/dotfiles"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # opencode permissions kit\n' >"$_RCS/dotfiles/bashrc"
+ln -s ../dotfiles/bashrc "$_RCS/home/.bashrc"
+_rcs_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCS/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCS/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+)
+_rcs_bdir=$(find "$_RCS/backups" -maxdepth 1 -name 'update-*' -type d 2>/dev/null | head -1)
+if [ -L "$_RCS/home/.bashrc" ] &&
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCS/dotfiles/bashrc" &&
+    [ -f "$_rcs_bdir/rc-.bashrc" ]; then
+    pass "shell hooks: symlinked rc stays a link, target edited through it (#893 WO-B)"
+else
+    fail "symlinked rc must survive the hook edit (link=$([ -L "$_RCS/home/.bashrc" ] && echo yes || echo no) out=$_rcs_out) (#893 WO-B)"
+fi
+
 # --- timeout two-class probe (#248) ----------------------------------------------
 # `command -v timeout` proves findability, not function: a broken-but-
 # findable timeout must degrade to the unguarded arm, not fail the
@@ -1465,6 +1523,19 @@ if printf '%s' "$_da_out" | grep -qF 'AUTOMATIC RESTORE INCOMPLETE' &&
     pass "deny-all heal: failed restore attempted + names the recovery material (#822 U10, #838 a B1)"
 else
     fail "deny-all heal: restore-failure arm must attempt the restore and name the backup (out=$_da_out)"
+fi
+
+# --- #893 WO-B: every sed -i edit arm carries --follow-symlinks --------------
+# Class pin over update-core (rc heal arms + conf stamp); continuation join
+# first (house dq-splice), occurrence counting (L4) — same shape as the
+# install-core twin pin.
+_wob_join() { sed -e ':j' -e '/\\$/N' -e 's/\\\n//' -e 'tj'; }
+_wob_all="$(live_src "$LIB" | _wob_join | grep -o 'sed -i' | wc -l)"
+_wob_fl="$(live_src "$LIB" | _wob_join | grep -o 'sed -i --follow-symlinks' | wc -l)"
+if [ "${_wob_all:-0}" -gt 0 ] && [ "${_wob_all:-0}" = "${_wob_fl:-0}" ]; then
+    pass "update: every sed -i arm carries --follow-symlinks ($_wob_fl/$_wob_all) (#893 WO-B)"
+else
+    fail "update has sed -i arms without --follow-symlinks ($_wob_fl of $_wob_all flagged) (#893 WO-B)"
 fi
 
 suite_done "update core tests"

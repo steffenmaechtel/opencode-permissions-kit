@@ -953,7 +953,11 @@ EOF
     # replacement — '#', '&' or '\' in a socket path must not corrupt the
     # rewrite (review 0.0.39b C4).
     _odh_esc=$(printf '%s' "$OPENCODE_DOCKER_HOST" | sed 's/[&\\#]/\\&/g')
-    sudo sed -i "s#^OPENCODE_DOCKER_HOST=.*#OPENCODE_DOCKER_HOST=$_odh_esc#" /etc/opencode-permissions-kit/install.conf
+    # --follow-symlinks is a no-op on the regular conf file (#893 WO-B conf
+    # sweep); the rc-edit arms carry it for the symlinked-rc case.
+    sudo sed -i --follow-symlinks \
+        "s#^OPENCODE_DOCKER_HOST=.*#OPENCODE_DOCKER_HOST=$_odh_esc#" \
+        /etc/opencode-permissions-kit/install.conf
     log "container backend provisioned: $CONTAINER_BACKEND"
 }
 
@@ -1791,7 +1795,9 @@ do_deploy_phase() {
     if [ -n "$_stamp_maj" ]; then
         OPENCODE_MAJOR="$_stamp_maj"
         if grep -q '^OPENCODE_MAJOR=' /etc/opencode-permissions-kit/install.conf 2>/dev/null; then
-            sudo sed -i "s/^OPENCODE_MAJOR=.*/OPENCODE_MAJOR=$OPENCODE_MAJOR/" /etc/opencode-permissions-kit/install.conf
+            sudo sed -i --follow-symlinks \
+                "s/^OPENCODE_MAJOR=.*/OPENCODE_MAJOR=$OPENCODE_MAJOR/" \
+                /etc/opencode-permissions-kit/install.conf
         else
             echo "OPENCODE_MAJOR=$OPENCODE_MAJOR" | sudo tee -a /etc/opencode-permissions-kit/install.conf >/dev/null
         fi
@@ -1834,7 +1840,12 @@ do_deploy_phase() {
                 _bk_fail "rc-$(basename "$cf")"
             fi
             if sudo grep -q '^[[:space:]]*export PATH=.*[.]opencode/bin' "$cf" 2>/dev/null; then
-                if sudo sed -i '\|^[[:space:]]*export PATH=.*[.]opencode/bin|d' "$cf" 2>/dev/null; then
+                # --follow-symlinks edits a dotfile-manager symlink's target in
+                # place (the link survives; the momentary sed temp lands next
+                # to the target, not in the dev home) and is a no-op on regular
+                # rc files (#893 WO-B; every rc-edit arm in this loop carries
+                # it, conf-stamp arms swept for class closure).
+                if sudo sed -i --follow-symlinks '\|^[[:space:]]*export PATH=.*[.]opencode/bin|d' "$cf" 2>/dev/null; then
                     _rc_cleaned=$((_rc_cleaned + 1))
                     log "stale .opencode/bin PATH export removed from $cf"
                 else
@@ -1842,7 +1853,13 @@ do_deploy_phase() {
                     log "rc PATH cleanup FAILED for $cf"
                 fi
             fi
-            if ! sudo grep -q 'export PATH="/usr/local/bin:$PATH"' "$cf" 2>/dev/null; then
+            # Line-anchored dedupe probe (#893 WO-A): matches the kit's bare
+            # legacy export line and the guarded append spelling, never a
+            # comment mentioning the PATH string.
+            if ! sudo grep -q \
+                -e '^[[:space:]]*export PATH="/usr/local/bin:\$PATH"' \
+                -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/bin/opk \] && export PATH="/usr/local/bin:\$PATH"' \
+                "$cf" 2>/dev/null; then
                 echo "" | sudo tee -a "$cf" >/dev/null
                 # The [ -f ... ] guard keeps the line harmless after uninstall
                 # (#821 U4 — the issue fold of PR #818 round a's finding; IDs
@@ -1850,10 +1867,10 @@ do_deploy_phase() {
                 # the documented neighbor pattern above: once the kit library
                 # is gone, a third-party /usr/local/bin/opencode must not keep
                 # shadowing the developer's own binary. The dedupe probe above
-                # matches BOTH spellings (substring), so a re-install never
-                # appends a second line; installs made before the guard keep
-                # their legacy unguarded line (docs-only — the uninstall
-                # summary names it).
+                # matches BOTH spellings line-anchored (#893 WO-A), so a
+                # re-install never appends a second line; installs made before
+                # the guard keep their legacy unguarded line (docs-only — the
+                # uninstall summary names it).
                 echo "[ -f /usr/local/lib/opencode-permissions-kit/bin/opk ] && export PATH=\"""\
 /usr/local/bin:\$PATH\"  # opencode permissions kit (PATH export)" | sudo tee -a "$cf" >/dev/null
             fi
@@ -1866,7 +1883,7 @@ do_deploy_phase() {
             if sudo grep -q \
                 '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh \]' \
                 "$cf" 2>/dev/null; then
-                if sudo sed -i \
+                if sudo sed -i --follow-symlinks \
                     '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh \]|d' \
                     "$cf" 2>/dev/null; then
                     log "legacy shell-warn hook line removed from $cf"
@@ -1878,7 +1895,12 @@ do_deploy_phase() {
             # Interactive-shell bypass warning: sources shell-warn.sh so a
             # self-installed opencode binary is reported in non-login shells too.
             # The [ -f ... ] guard keeps the line harmless after uninstall.
-            if ! sudo grep -q 'opencode-permissions-kit/sh/shell-warn.sh' "$cf" 2>/dev/null; then
+            # Line-anchored append probe (#893 WO-A): a comment mentioning the
+            # hook path must not suppress the append — the ddev probe below
+            # carries the same anchor, as do the update-side twins.
+            if ! sudo grep -q \
+                '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh \]' \
+                "$cf" 2>/dev/null; then
                 echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # opencode permissions kit""\
  (wrapper bypass warning)" | sudo tee -a "$cf" >/dev/null
@@ -1912,7 +1934,7 @@ do_deploy_phase() {
                 if sudo grep -q \
                     '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]' \
                     "$cf" 2>/dev/null; then
-                    if sudo sed -i \
+                    if sudo sed -i --follow-symlinks \
                         '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
                         "$cf" 2>/dev/null; then
                         log "legacy ddev-as-opencode hook line removed from $cf"
@@ -1921,7 +1943,10 @@ do_deploy_phase() {
                         log "rc legacy ddev-hook cleanup FAILED for $cf"
                     fi
                 fi
-                if ! sudo grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$cf" 2>/dev/null; then
+                # Line-anchored append probe (#893 WO-A, the shell-warn twin).
+                if ! sudo grep -q \
+                    '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                    "$cf" 2>/dev/null; then
                     echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit""\
  (ddev always runs as opencode)" | sudo tee -a "$cf" >/dev/null
@@ -1938,7 +1963,7 @@ do_deploy_phase() {
                 # the line is inert — the removal below is text hygiene
                 # plus belt for the mid-run window (the file still exists
                 # until the prune runs).
-                if sudo sed -i \
+                if sudo sed -i --follow-symlinks \
                     -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
                     -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
                     "$cf" 2>/dev/null; then

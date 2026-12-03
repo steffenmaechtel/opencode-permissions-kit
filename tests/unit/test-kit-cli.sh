@@ -213,6 +213,8 @@ assert_eq "uninstall passes flags" "uninstall:euid=$(id -u):args=--dry-run" "$ou
 check_live "openchamber-secure dispatch exists" "$KIT" -q '    openchamber-secure)'
 check_live "openchamber-secure auto-elevates with flags intact (#479 a F24 guard)" "$OCCORE" \
     -qF 'exec sudo env OPK_OPENCHAMBER_ROOT=1 sh "$LIBDIR/bin/opk" openchamber-secure "$@"'
+check_live "openchamber conf stamp edit carries --follow-symlinks (#893 WO-B)" "$OCCORE" \
+    -qF 'sed -i --follow-symlinks'
 # review a S1 (#468): this compound was doubly broken -- the leading
 # raw grep duplicated the first half and the trailing OPENCHAMBER grep
 # was dead operand bytes (`-q` exits before it), so "records the
