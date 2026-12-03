@@ -247,9 +247,11 @@ check_live "openchamber: the unresolvable-home row prints the stripped conf name
 # stubbed), but mkdir's stub rc is unchecked — the regression branch
 # walks on, and as root with /etc/openchamber pre-existing the builtin
 # printf redirect creates a transient pid-suffixed temp there before
-# the stubbed chmod/mv abort (the flow's own rm -f cleans it; non-root
-# runners fail on permissions instead). The refusal assert is what
-# reds the pin; the fence bounds the blast radius.
+# the stubbed chmod/mv abort (the flow's own rm -f cleans it). On
+# non-root runners the redirect fails instead — EACCES with the dir
+# pre-existing, ENOENT without (#894 c C2) — same W7 arm, same rc.
+# The refusal assert is what reds the pin; the fence bounds the blast
+# radius.
 _OCSTUB="$WORK/ocstub"
 mkdir -p "$_OCSTUB"
 printf '#!/bin/sh\n[ "$1" = -u ] && [ "$#" -eq 1 ] && echo 0 && exit 0\nexit 1\n' >"$_OCSTUB/id"

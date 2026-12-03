@@ -287,8 +287,12 @@ check_live "kit CLI shape-gates the conf DEFAULT_USER before the id steer (#892)
 
 # #892 (site 2), behavioral: a flag-shaped conf DEFAULT_USER as a
 # simulated root caller STEERED the guard — GNU `id -u -n` returns the
-# caller's NAME ("root" ≠ "0"), the refusal passed, and getent/sudo
-# failed with a confusing flag error past both designed arms. The id
+# caller's NAME ("root" ≠ "0"), the refusal passed, and the downstream
+# consumers then failed past both designed arms: getent silently
+# emptied (the code invented /home/<flag>) and sudo refused the
+# unknown user (its -u consumes the flag-shaped token as a value —
+# #894 c C3 aligns this narrative with the corrected bin/opk comment).
+# The id
 # stub mimics that flag parse; the gate empties the value, the
 # SUDO_USER rescue finds nothing, and the designed refusal fires
 # before sudo is ever exec'd. The conf reaches the root path through
