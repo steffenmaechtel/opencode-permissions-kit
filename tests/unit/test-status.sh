@@ -3904,6 +3904,43 @@ else
     fail "status.sh gate arms (pr-00263 a F2b)"
 fi
 
+# --- #896 (S3): the DEFAULT_USER twin gate (the sourced-pipeline site,
+# the un_developer_user_gate contract). Extract and drive REAL (the
+# same idiom as the OPENCODE_USER block above): a flag-shaped value
+# EMPTIES with a sanitized WARN (no canonical developer literal — the
+# report rows degrade on their existing empty arms), a valid custom
+# name and the empty value fall through untouched.
+_du966G="$(sed -n '/^case "$DEFAULT_USER" in$/,/^esac$/p' "$STATUS")"
+if [ -n "$_du966G" ] && printf '%s' "$_du966G" | grep -q 'developer rows degrade'; then
+    pass "status.sh DEFAULT_USER shape gate extractable (#896 S3)"
+else
+    fail "status.sh DEFAULT_USER shape gate extractable (#896 S3)"
+fi
+_du966_flag=$(
+    DEFAULT_USER="-n"
+    eval "$_du966G" 2>"$_f2bW/du966-flag.log"
+    printf '%s' "$DEFAULT_USER"
+)
+_du966_ok=$(
+    DEFAULT_USER="untest-agent"
+    eval "$_du966G" 2>"$_f2bW/du966-ok.log"
+    printf '%s' "$DEFAULT_USER"
+)
+_du966_empty=$(
+    DEFAULT_USER=""
+    eval "$_du966G" 2>"$_f2bW/du966-empty.log"
+    printf '%s' "$DEFAULT_USER"
+)
+if [ "$_du966_flag" = "" ] &&
+    grep -q 'WARN: invalid DEFAULT_USER value in install.conf' "$_f2bW/du966-flag.log" &&
+    grep -qF "('-n')" "$_f2bW/du966-flag.log" &&
+    [ "$_du966_ok" = "untest-agent" ] && [ ! -s "$_f2bW/du966-ok.log" ] &&
+    [ "$_du966_empty" = "" ] && [ ! -s "$_f2bW/du966-empty.log" ]; then
+    pass "status.sh DEFAULT_USER gate arms: flag empties loud, valid and empty passthrough silent (#896 S3)"
+else
+    fail "status.sh DEFAULT_USER gate arms (#896 S3; flag=$_du966_flag ok=$_du966_ok empty=$_du966_empty)"
+fi
+
 # --- pr-00263 a F11: a shape-invalid advisory feed is "unavailable", never a traceback
 # The embedded python is extracted and driven REAL both directions: a
 # dict envelope exits 1 SILENT (the old shape raised a raw traceback on

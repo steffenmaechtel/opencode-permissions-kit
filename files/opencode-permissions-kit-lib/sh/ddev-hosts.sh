@@ -229,12 +229,24 @@ ddev_hosts_add() {
     dha_arg="${1:-}"
     [ -n "$dha_arg" ] || dha_arg="$PWD"
 
-    dha_conf="/etc/opencode-permissions-kit/install.conf"
+    dha_conf="${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
     dha_dev="${DDEV_HOSTS_DEV_USER:-}"
     [ -n "$dha_dev" ] || {
         [ -f "$dha_conf" ] &&
             dha_dev=$(sed -n 's/^DEFAULT_USER=//p' "$dha_conf" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
     }
+    # Shape-gate the resolved value (#896 S1, the bin/opk root-arm
+    # sibling contract): a flag-shaped value (`-n`, `-nu`) STEERS the
+    # caller guard below — GNU id answers `id "-nu"` with rc 0 and
+    # `id -u "-nu"` with the CALLER's NAME (not the numeric uid), so
+    # the guard self-passes, getent misses and /home/<flag> is
+    # invented for a sudo that then refuses with "unknown user <flag>"
+    # past both designed arms. Silent-empty like the root arm (the
+    # log.sh F19 contract): the emptied value takes the same
+    # SUDO_USER rescue route below, best-effort.
+    case "$dha_dev" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.]) dha_dev="" ;;
+    esac
     # Resolve the caller: prefer the override/install.conf, fall back to
     # SUDO_USER; empty when already running as that user (or root without
     # either) — then run ddev directly.

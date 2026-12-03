@@ -44,10 +44,15 @@ sudoers_deploy() {
     _sd_template="$1"
     _sd_user="$2"
     case "$_sd_user" in
-        '' | *[!A-Za-z0-9_.-]* | ALL)
+        '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.] | ALL)
             # ALL (0.0.41f S3): renders VALID sudoers ("ALL ALL=(opencode)
             # NOPASSWD: …") that widens the grant to every local user —
             # no Unix account can carry that name, so reject it outright.
+            # The [.-]*/[.] edge arms (#896 S5, the house idiom every
+            # sibling gate carries): the conf-source's own gate (S4)
+            # admits a leading '-'/'.' or trailing '.', and a value it
+            # lets through renders into /etc/sudoers.d as a dash-leading
+            # owner token — refuse here at the render, too.
             echo "error: invalid DEFAULT_USER '$_sd_user' (allowed: letters, digits, '_', '.', '-'; not 'ALL')" >&2
             return 1
             ;;

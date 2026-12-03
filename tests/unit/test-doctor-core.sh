@@ -408,6 +408,43 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\nGITDIR_STORAGE=%s\n' 
 check_live "doctor gate carries the full three-leg charset pattern (#894 a Q4)" \
     "$LIB" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) _dgh_dev="" ;;'
 
+# #896 (B1 residual), behavioral: the DOCTOR_USER gate itself — the
+# pr-00894 pins exercised the :678 site only (the leg-coverage gap).
+# A flag-shaped OPENCODE_USER conf falls back to the canonical literal,
+# loudly (the WARN), and the id probe below never sees the flag (GNU
+# `id -u -n` answers with the caller's NAME — the self-pass shape).
+# Env-robust asserts only: whether the run then resolves (opencode
+# user exists — kit dev hosts) or refuses ("does not exist" — bare
+# runners) depends on the host; the WARN row and the never-steered
+# resolution hold in BOTH environments.
+_dau966_conf="$WORK/dau-flag966.conf"
+printf 'OPENCODE_USER=-n\n' >"$_dau966_conf"
+_dau966_rc=0
+_dau966_out="$(PATH="$STUB:$PATH" "$SH_BIN" -c '
+    . "$1"
+    . "$2"
+    INSTALL_CONF="$3"
+    doctor_daemon_user
+    printf "\nresolved=%s" "$DOCTOR_USER"
+' _ "$UI_LIB" "$LIB" "$_dau966_conf" 2>&1)" || _dau966_rc=$?
+if printf '%s' "$_dau966_out" | grep -qF "invalid OPENCODE_USER value in install.conf ('-n') — falling back to 'opencode'" &&
+    ! printf '%s' "$_dau966_out" | grep -qF 'resolved=-n' &&
+    ! printf '%s' "$_dau966_out" | grep -qF "user '-n'"; then
+    pass "doctor DOCTOR_USER gate: a flag-shaped conf value falls back loudly, the id probe never sees the flag (#896 B1)"
+else
+    fail "doctor DOCTOR_USER gate flag arm (rc=$_dau966_rc out=$_dau966_out) (#896 B1)"
+fi
+# #896 (B1 residual), source pin: site-tied via the arm's SECOND line —
+# the bare pattern line is ambiguous with the :678 gate (whose #894 b
+# B1 needle carries that site's arm body); the `_du_bad=` continuation
+# is what only the DOCTOR_USER arm carries. A leg-only deletion at
+# :1289 drops both lines and reds the needle.
+if live_src "$LIB" | grep -A1 -F '*[!A-Za-z0-9_.-]* | [.-]* | *[.])' | grep -qF '_du_bad='; then
+    pass "doctor DOCTOR_USER gate carries the full idiom (site-tied needle, #896 B1)"
+else
+    fail "doctor DOCTOR_USER gate needle (the gate arm lost or drifted, #896 B1)"
+fi
+
 # #818 a G2, the doctor twin: the XDG-only home renders ON through the
 # XDG seam (a ~/.gitconfig-only reader said "unknown" while the hooks
 # were active). Inline subshell mirroring _dgh_run with the two

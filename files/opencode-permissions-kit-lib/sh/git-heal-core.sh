@@ -79,6 +79,20 @@ _ghc_devuser() {
         ui_error "DEFAULT_USER not found in $INSTALL_CONF — is the kit installed?"
         exit 1
     fi
+    # Shape-gate the conf value (#896 S2, the openchamber #892 sibling
+    # contract): a flag-shaped value passes the empty refusal verbatim
+    # to the getent and sudo -u consumers — sudo's -u consumes the
+    # token as its VALUE ("sudo: unknown user -n"), the confusing flag
+    # error past this command's designed conf refusal. No canonical
+    # developer literal — refuse, the sanitized form in the message
+    # (pr-00263 a F9 class).
+    case "$_ghc_du" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _ghc_bad="$(printf '%s' "$_ghc_du" | tr -c 'A-Za-z0-9_.-' '?')"
+            ui_error "invalid DEFAULT_USER value in $INSTALL_CONF ('$_ghc_bad')"
+            exit 1
+            ;;
+    esac
     printf '%s' "$_ghc_du"
 }
 

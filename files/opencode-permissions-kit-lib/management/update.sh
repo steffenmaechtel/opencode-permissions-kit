@@ -947,6 +947,22 @@ case "$OPENCODE_USER" in
         OPENCODE_USER=opencode
         ;;
 esac
+# The DEFAULT_USER twin (#896 S3 sibling, the sourced-pipeline site —
+# the un_developer_user_gate contract): a shape-invalid developer name
+# has no canonical literal — it EMPTIES with a sanitized WARN and the
+# downstream consumers take their designed empty arms (the sudoers
+# re-deploy refuses the empty value, the developer-home getent misses
+# into the loud missing-home skips). This gate also covers the
+# update-core consumers (the shell-startup uid probe, the theme
+# chowns) that read the variable unguarded. An empty value (no conf
+# line) matches none of the arms and falls through untouched.
+case "$DEFAULT_USER" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _du_bad="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"
+        echo "WARN: invalid DEFAULT_USER value in install.conf ('$_du_bad') — developer-addressed steps will skip" >&2
+        DEFAULT_USER=""
+        ;;
+esac
 # Developer home via getent (issue #192, the 0.0.44a V14 class in the
 # sibling management scripts): /home/$DEFAULT_USER is a guess that misses
 # relocated homes — and on a root-shell install (DEFAULT_USER=root) it

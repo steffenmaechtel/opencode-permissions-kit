@@ -202,6 +202,20 @@ case "$OPENCODE_USER" in
         OPENCODE_USER=opencode
         ;;
 esac
+# The DEFAULT_USER twin (#896 S3 sibling, the sourced-pipeline site —
+# the un_developer_user_gate contract): a shape-invalid developer name
+# has no canonical literal — it EMPTIES with a sanitized WARN and the
+# downstream consumers take their designed empty arms (the sudoers
+# re-deploy refuses the empty value, the handover arms skip loud). An
+# empty value (no conf line) matches none of the arms and falls
+# through untouched.
+case "$DEFAULT_USER" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _du_bad="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"
+        echo "WARN: invalid DEFAULT_USER value in install.conf ('$_du_bad') — developer-addressed steps will skip" >&2
+        DEFAULT_USER=""
+        ;;
+esac
 # Sharing group: the opencode user's own usergroup; prefer the live value
 # over any stale conf entry.
 OPENCODE_GROUP="${OPENCODE_GROUP:-opencode}"

@@ -138,6 +138,20 @@ _gp_devuser() {
         ui_error "DEFAULT_USER not found — is the kit installed?"
         exit 1
     fi
+    # Shape-gate the conf value (#896 S2 twin, the _ghc_devuser /
+    # openchamber #892 sibling contract): a flag-shaped value passes
+    # the empty refusal verbatim to the chown/getent/sudo -u operands
+    # — the chown arg becomes a dash-leading option-parse error, sudo
+    # consumes the token as its -u VALUE ("sudo: unknown user -n").
+    # No canonical developer literal — refuse, the sanitized form in
+    # the message (pr-00263 a F9 class).
+    case "$_gpd_du" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _gpd_bad="$(printf '%s' "$_gpd_du" | tr -c 'A-Za-z0-9_.-' '?')"
+            ui_error "invalid DEFAULT_USER value in install.conf ('$_gpd_bad')"
+            exit 1
+            ;;
+    esac
     printf '%s' "$_gpd_du"
 }
 

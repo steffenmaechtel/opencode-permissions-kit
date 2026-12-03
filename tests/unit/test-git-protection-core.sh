@@ -485,6 +485,31 @@ else
     fail "persist: missing-conf arm (out=$_out)"
 fi
 
+# #896 (S2 twin), behavioral: _gp_devuser refuses a flag-shaped conf
+# DEFAULT_USER — the empty-only refusal passed such a value verbatim
+# to the chown/getent/sudo -u operands (the chown arg becomes a
+# dash-leading option-parse error, sudo consumes the token as its -u
+# VALUE). The gate refuses loud with the sanitized name in the
+# message. The conf seam is injected INSIDE the eval string (the
+# _core_run harness assigns GP_INSTALL_CONF unconditionally — the
+# outer-prefix discard shape).
+printf 'DEFAULT_USER=-n\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$WORK/install-flag966.conf"
+_gp966_rc=0
+_gp966_out="$(_core_run 'GP_INSTALL_CONF="$WORK/install-flag966.conf"; _gp_devuser')" || _gp966_rc=$?
+if [ "$_gp966_rc" -ne 0 ] &&
+    printf '%s' "$_gp966_out" | grep -qF 'invalid DEFAULT_USER value in' &&
+    printf '%s' "$_gp966_out" | grep -qF "('-n')"; then
+    pass "git-protection core: a flag-shaped DEFAULT_USER refuses at the conf read (#896 S2 twin)"
+else
+    fail "git-protection core: flag-shaped DEFAULT_USER not refused (rc=$_gp966_rc out=$_gp966_out) (#896 S2 twin)"
+fi
+# #896 (S2 twin), source pin: the message fragment is site-unique in
+# this file (one DEFAULT_USER gate), so the needle ties the behavioral
+# arm to the shipped bytes and reds on a leg-only deletion.
+check_live "git-protection core devuser gate carries the DEFAULT_USER charset refusal (#896 S2 twin)" \
+    "$CORE" -qF 'invalid DEFAULT_USER value in install.conf'
+
 # --- 5. project classification -------------------------------------------------------
 
 printf '%s\n' "$WORK/roots/r1" >"$CONF"

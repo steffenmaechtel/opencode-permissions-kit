@@ -324,6 +324,53 @@ else
     fail "ddev-hosts root path: designed refusal broken (rc=$_krc got: $_kout) (#892)"
 fi
 
+# #896 (S1), source pin: the dev leg's gate, site-tied to the FULL
+# shipped line (the pr-00894 b B1 needle discipline — presence-anywhere
+# over bin/opk would survive a leg-only deletion here, the #892 root
+# arm carries the same pattern with a different arm body).
+check_live "ddev-hosts dev leg shape-gates the conf DEFAULT_USER before the caller guard (#896 S1)" \
+    "$HOSTS" \
+    -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) dha_dev="" ;;'
+
+# #896 (S1), behavioral: the DEV leg of the same command. A COMBINED
+# short-flag conf value (`-nu`) steers the caller guard — GNU id
+# answers `id "-nu"` rc 0 and `id -u "-nu"` with the CALLER's NAME
+# (not the numeric uid), the guard self-passes, getent misses,
+# /home/-nu is invented and sudo runs `-u "-nu"` (its -u consumes the
+# token as a value). The gate empties the value; with the SUDO_USER
+# rescue empty too, ddev runs DIRECTLY (no sudo hop, no flag operand).
+# The id/getent stubs mimic the GNU flag parse so the sabotage cycle
+# reproduces the steering; the conf reaches the dev leg through the
+# same $INSTALL_CONF seam the root arm uses (the S1 ride-along: the
+# block read the hardcoded /etc path before).
+_DHSTUB="$WORK/devstub966"
+mkdir -p "$_DHSTUB"
+_DHD_ID="$(command -v id)"
+printf '#!/bin/sh\n[ "$1" = "-nu" ] && [ "$#" -eq 1 ] && exit 0\n[ "$1" = "-u" ] && [ "$#" -eq 2 ] && [ "$2" = "-nu" ] && exec %s -un\nexec %s "$@"\n' \
+    "$_DHD_ID" "$_DHD_ID" >"$_DHSTUB/id"
+printf '#!/bin/sh\nexit 2\n' >"$_DHSTUB/getent"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"$DHSTUB_SUDO_LOG"\nexit 0\n' >"$_DHSTUB/sudo"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"$DHSTUB_DDEV_LOG"\nexit 0\n' >"$_DHSTUB/ddev"
+chmod +x "$_DHSTUB/id" "$_DHSTUB/getent" "$_DHSTUB/sudo" "$_DHSTUB/ddev"
+printf 'DEFAULT_USER=-nu\nVERSION=9.9.9\n' >"$WORK/dev-flag.conf"
+_dh966_rc=0
+_dh966_out="$(SUDO_USER="" DHSTUB_SUDO_LOG="$_DHSTUB/sudo-calls.log" \
+    DHSTUB_DDEV_LOG="$_DHSTUB/ddev-calls.log" PATH="$_DHSTUB:$PATH" \
+    OPK_INSTALL_CONF="$WORK/dev-flag.conf" \
+    "$KIT" ddev-hosts-add myproject.example 2>&1)" || _dh966_rc=$?
+if [ -e "$_DHSTUB/sudo-calls.log" ]; then
+    fail "ddev-hosts dev leg: a flag-shaped conf user reached sudo (want the direct ddev run) (#896 S1)"
+else
+    pass "ddev-hosts dev leg: a flag-shaped conf user never reaches sudo (#896 S1)"
+fi
+if [ "$_dh966_rc" -eq 0 ] &&
+    [ -e "$_DHSTUB/ddev-calls.log" ] &&
+    grep -qF 'hostname myproject.example 127.0.0.1' "$_DHSTUB/ddev-calls.log"; then
+    pass "ddev-hosts dev leg: ddev runs directly when the conf user is flag-shaped (#896 S1)"
+else
+    fail "ddev-hosts dev leg: direct ddev run broken (rc=$_dh966_rc out=$_dh966_out) (#896 S1)"
+fi
+
 # --- 5. ddev() hook: hint after start/restart -----------------------------------
 
 check_live "hook prints the missing-hostnames hint after start/restart" "$FUNC" -qF 'start | restart) _opk_hosts_hint'

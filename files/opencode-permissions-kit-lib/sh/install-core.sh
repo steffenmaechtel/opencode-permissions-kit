@@ -211,8 +211,12 @@ do_plan_phase() {
     # The username is interpolated into sudoers (sed) and sourced from
     # install.conf — reject anything outside the conservative Unix name
     # charset (letters, digits, _, ., -) before it can corrupt either.
+    # The full house idiom (#896 S4): the writer's charset admits
+    # leading '-', leading/trailing '.' — the edge shapes that turn a
+    # later argv into a flag (`id -u -n` answers with the caller's
+    # identity); the two edge arms refuse them like the sibling gates.
     case "$DEFAULT_USER" in
-        '' | *[!A-Za-z0-9_.-]*)
+        '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.])
             echo "error: Invalid user name '$DEFAULT_USER' (allowed: letters, digits, '_', '.', '-')" >&2
             exit 1
             ;;
