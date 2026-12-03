@@ -950,11 +950,14 @@ esac
 # The DEFAULT_USER twin (#896 S3 sibling, the sourced-pipeline site —
 # the un_developer_user_gate contract): a shape-invalid developer name
 # has no canonical literal — it EMPTIES with a sanitized WARN. The
-# downstream consumers then take their designed empty arms, each with
-# its own row (pr-00900 a X1/X2): the sudoers re-deploy refuses the
-# empty value loud, the shell-startup section and the tui theme/
-# registration blocks skip with a loud row. An empty value (no conf
-# line) matches none of the arms and falls through untouched.
+# downstream consumers then take their designed empty arms (pr-00900
+# b C2 names the exact arm map): the sudoers re-deploy refuses the
+# empty value loud; the shell-startup section and the tui theme block
+# warn on the console; the tui registration skip logs to the audit
+# file; the ddev handover leg and the deny-all block skip without
+# their own row — the WARN here is the announcement for those. An
+# empty value (no conf line) matches none of the arms and falls
+# through untouched.
 case "$DEFAULT_USER" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.])
         _du_bad="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"

@@ -93,10 +93,14 @@ writing it at the 0.0.14 upgrade floor).
 Key notes:
 
 - `DEFAULT_USER` acceptance contract: charset `A-Za-z0-9_.-`, no
-  leading `-` or `.`, no trailing `.`, never `ALL`. Hand-edited values
-  outside it are refused loud at install and at the sudoers render, and
-  degrade the developer-addressed `opk update` / `opk config` /
-  `opk status` steps to loud skips (each skip carries its own row).
+  leading `-` or `.`, no trailing `.`, and never `ALL` (the `ALL` leg
+  is enforced at the sudoers render). Hand-edited values outside it
+  are refused loud at install and at the sudoers render. `opk update`
+  and `opk config` degrade the developer-addressed steps behind one
+  gate WARN: most skips carry their own console row, the tui
+  registration skip logs to the audit file, and the ddev handover step
+  skips quietly (the WARN is its announcement). `opk status` has no
+  skips — the affected rows degrade to unknown.
 - `OPENCODE_USER` / `OPENCODE_GROUP` are stamps, not settings. The
   installer writes both keys as the canonical agent identity
   (`opencode`, its own usergroup — a re-run of `install.sh` rewrites

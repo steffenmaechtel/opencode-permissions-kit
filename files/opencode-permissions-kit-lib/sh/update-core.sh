@@ -1340,13 +1340,16 @@ sync_tui_registration() {
         "$DEFAULT_HOME/.config/opencode:$DEFAULT_USER"; do
         _str_user_dir="${_str_dir_user%%:*}"
         _str_dir_owner="${_str_dir_user#*:}"
-        # Designed empty arm (#900 a X1): the developer entry's owner is
-        # empty when the conf gate in update.sh emptied DEFAULT_USER —
-        # skip the entry loud instead of creating a root-owned plugins
-        # tree under /home/.config. The agent entry's owner is the
-        # gated OPENCODE_USER (canonical fallback) and never empty.
-        if [ -z "$_str_dir_owner" ]; then
-            log "tui mode registration skipped for $_str_user_dir: no valid DEFAULT_USER"
+        # Designed empty arm (#900 a X1, home leg added in pr-00900 b
+        # B1): the developer entry skips when its owner is empty (the
+        # conf gate emptied DEFAULT_USER) OR when the developer home is
+        # missing (a valid user whose home was never provisioned) —
+        # either state would have the helper create a root-owned plugins
+        # tree under a nonexistent /home chain. The agent entry's owner
+        # is the gated OPENCODE_USER (canonical fallback) and never
+        # empty; its home is the agent's own and exists.
+        if [ -z "$_str_dir_owner" ] || { [ "$_str_dir_owner" = "$DEFAULT_USER" ] && [ ! -d "$DEFAULT_HOME" ]; }; then
+            log "tui mode registration skipped for $_str_user_dir: no valid DEFAULT_USER/DEFAULT_HOME"
             continue
         fi
         # Shared per-user sync (sh/tui-plugin.sh): chain gate, plugins
@@ -1688,16 +1691,6 @@ update_finalize_install_conf() {
 }
 
 update_finalize_tui_files() {
-    # Designed empty arm (#900 a X1): a gate-emptied DEFAULT_USER (the
-    # sourced-pipeline conf gate in update.sh) or a missing developer
-    # home must not misdirect developer-addressed theme writes into
-    # /home/.config — skip loud, the same arm shape as
-    # update_finalize_default_config's home guard.
-    [ -n "$DEFAULT_USER" ] && [ -d "$DEFAULT_HOME" ] || {
-        ui_warn "tui theme files skipped: no valid DEFAULT_USER/DEFAULT_HOME (invalid install.conf DEFAULT_USER?)"
-        log "tui theme files skipped: DEFAULT_USER=[$DEFAULT_USER] DEFAULT_HOME=[$DEFAULT_HOME]"
-        return 0
-    }
     # --- TUI mode display user files (internal/records/_archive/design/plan-ui-tui-opencode.md) ---------
     # Same only-if-absent-or-kit-written policy as install.sh (marker key
     # _opencode_permissions_kit) — for the tui.json FILES: a file WITHOUT
@@ -1733,7 +1726,21 @@ update_finalize_tui_files() {
     fi
     DEFAULT_TUI_CONF="$DEFAULT_HOME/.config/opencode/tui.json"
     DEFAULT_THEME_DIR="$DEFAULT_HOME/.config/opencode/themes"
-    if [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
+    # Designed empty arm (#900 a X1, narrowed to this DEV block in
+    # pr-00900 b B1): the agent-addressed tui.json refresh above and the
+    # registration below run regardless — only the developer-addressed
+    # theme writes are gated, so a conf-emptied DEFAULT_USER or a
+    # missing developer home can never redirect them into /home/.config
+    # (pre-narrowing the function-top guard skipped the agent work too).
+    # The two causes carry separate rows (pr-00900 b B2), the
+    # shell-startup sibling's pattern.
+    if [ -z "$DEFAULT_USER" ]; then
+        ui_warn "tui theme files skipped: install.conf has no valid DEFAULT_USER"
+        log "tui theme files skipped: DEFAULT_USER empty (invalid conf value)"
+    elif [ ! -d "$DEFAULT_HOME" ]; then
+        ui_warn "tui theme files skipped: home '$DEFAULT_HOME' of '$DEFAULT_USER' does not exist"
+        log "tui theme files skipped: missing developer home $DEFAULT_HOME"
+    elif [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
         sudo mkdir -p "$DEFAULT_THEME_DIR"
         sudo cp "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
         sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"

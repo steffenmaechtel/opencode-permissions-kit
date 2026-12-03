@@ -94,13 +94,21 @@ classifies them:
   `git-heal/heal-index-head` `_gh_group` (env seam
   `GH_AGENT_GROUP` rides the same read), and the sourced fallbacks in
   `management/config.sh` / `management/status.sh` /
-  `management/update.sh` / `sh/uninstall-core.sh`. All carry the
-  live-group-wins mitigation (the conf value survives only when
-  `id -gn` of the already-gated OPENCODE_USER fails) and mid-spec or
-  post-flag argv shapes (no flag steering); they share the same
-  pending-#886 disposition and need no per-site gates regardless of
-  that decision's outcome — they dissolve with (or are rebuilt by)
-  whatever #886 decides for the key.
+  `management/update.sh` / `sh/uninstall-core.sh`. Mitigation matrix,
+  per site (pr-00900 b C3): heal-index-head `_gh_group`,
+  `management/config.sh`, `management/status.sh` and
+  `sh/uninstall-core.sh` carry the live-group-wins mitigation (the
+  conf value survives only when `id -gn` of the already-gated
+  OPENCODE_USER fails); `sh/handover-core.sh` `_ho_group` and
+  `sh/git-protection-core.sh` `_gp_group` have NO live probe — the
+  conf value is used verbatim behind the empty/canonical fallback;
+  `management/update.sh` has no sourced-group consumer at all (its
+  NEW_OPENCODE_GROUP is live-derived from the gated user, the conf
+  value feeds only the #881 WO-4 notice row). Argv shapes are
+  mid-spec or post-flag at every site (no flag steering); the sites
+  share the same pending-#886 disposition and need no per-site gates
+  regardless of that decision's outcome — they dissolve with (or are
+  rebuilt by) whatever #886 decides for the key.
 - **Pinned surfaces** — the literal `opencode`, no conf read
   (`/home/opencode`, `-u opencode`, `id -u opencode`,
   `ALL=(opencode)`; comment lines dropped: 63 code lines in 5 files).
