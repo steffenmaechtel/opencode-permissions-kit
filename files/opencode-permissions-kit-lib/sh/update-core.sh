@@ -1087,8 +1087,9 @@ install_binary() {
         fi
         if [ -n "$_new_major" ]; then
             if [ -f "$CONFDIR/install.conf" ] && grep -q '^OPENCODE_MAJOR=' "$CONFDIR/install.conf" 2>/dev/null; then
-                # --follow-symlinks: conf-sweep rider, no-op on the regular file
-                # (#893 WO-B).
+                # --follow-symlinks: conf-sweep rider, no-op on the regular
+                # file (#893 WO-B); GNU sed required — busybox/BSD seds error
+                # on the flag (see install-core's hook-loop block, #895 b B2).
                 sudo sed -i --follow-symlinks "s/^OPENCODE_MAJOR=.*/OPENCODE_MAJOR=$_new_major/" "$CONFDIR/install.conf" ||
                     {
                         echo "  error: OPENCODE_MAJOR stamp write failed" >&2

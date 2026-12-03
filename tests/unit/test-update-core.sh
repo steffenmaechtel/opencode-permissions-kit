@@ -926,6 +926,7 @@ _RCD="$(work_new)"
 mkdir -p "$_RCD/home"
 printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCD/home/.bashrc"
 printf '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # current\n' >>"$_RCD/home/.bashrc"
+_rcd_rc=0
 _rcd_out=$(
     DEFAULT_USER=rcdev DEFAULT_HOME="$_RCD/home" OPENCODE_USER=opencode \
         UPD_BACKUP_ROOT="$_RCD/backups" sh -c '
@@ -937,13 +938,13 @@ _rcd_out=$(
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
-)
+) || _rcd_rc=$?
 _rcd_cur="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCD/home/.bashrc" || true)"
 _rcd_leg="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ]' "$_RCD/home/.bashrc" || true)"
-if [ "$_rcd_cur" = 1 ] && [ "$_rcd_leg" = 0 ]; then
+if [ "$_rcd_rc" -eq 0 ] && [ "$_rcd_cur" = 1 ] && [ "$_rcd_leg" = 0 ]; then
     pass "shell hooks: both-spellings rc converges to exactly one current line (#895 a A2)"
 else
-    fail "coexisting-spellings dedupe must keep the first current line only (cur=$_rcd_cur leg=$_rcd_leg out=$_rcd_out) (#895 a A2)"
+    fail "coexisting-spellings dedupe must keep the first current line only (rc=$_rcd_rc cur=$_rcd_cur leg=$_rcd_leg out=$_rcd_out) (#895 a A2)"
 fi
 
 # --- #895 a A9: the temp-file claim is observed, not asserted ------------------
@@ -978,6 +979,33 @@ if [ "$_rct_rc" -eq 0 ] &&
     pass "shell hooks: edit succeeds through an unwritable link dir — temp lands next to the target (#895 a A9)"
 else
     fail "sed temp must land next to the symlink target (rc=$_rct_rc link=$([ -L "$_RCT/home/.bashrc" ] && echo yes || echo no) out=$_rct_out) (#895 a A9)"
+fi
+
+# --- #895 b B3: the update-side narrowing-cost claim is pinned ----------------
+# update-core's A4 comment says a hand-written UNguarded hook line misses the
+# anchored probe and gets the guarded line appended BESIDE it — this fixture
+# drives exactly that input (the install-side twin is pinned by _wa_n2).
+_RCU="$(work_new)"
+mkdir -p "$_RCU/home"
+printf '. /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh\n' >"$_RCU/home/.bashrc"
+_rcu_rc=0
+_rcu_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCU/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCU/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+) || _rcu_rc=$?
+_rcu_n="$(grep -cF '. /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh' "$_RCU/home/.bashrc" || true)"
+if [ "$_rcu_rc" -eq 0 ] && [ "$_rcu_n" = 2 ]; then
+    pass "shell hooks: unguarded functional line gets the guarded line appended beside it (#895 b B3)"
+else
+    fail "unguarded hook line must document the duplicate append (rc=$_rcu_rc n=$_rcu_n out=$_rcu_out) (#895 b B3)"
 fi
 
 # --- timeout two-class probe (#248) ----------------------------------------------

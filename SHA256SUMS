@@ -37,7 +37,7 @@ eb4cc7464031ad664d243bcbd3a24f1b03abfaad7131ea3d1106522ec02c4b0d  files/opencode
 56339cbda1583f6b1706ade8d56fa0dd45a260d8ef6425a8246194650e79693e  files/opencode-permissions-kit-lib/sh/handover-core.sh
 582852e3637f7d56d69e331ad2e8769ecf3f774129d88b1543b07278d0751fa1  files/opencode-permissions-kit-lib/sh/install-core.sh
 fd0cd9c0722fc28a2e83ba85981e4c2c9cc973be5185fde9475db3d22fcca38c  files/opencode-permissions-kit-lib/sh/log.sh
-a63d9a63bad6447f4416d01e4c60433c780560aa96965883d48981cce82daf16  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
+e57e6a6b882ae9a20b8d1faf1c4c2b53f63d2fbb255c08ccaf97b3c3072e7b66  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
 78226ca355c7ee4e310c9e94861247750fcd640cf5f713b3829bd2eff2d8e45f  files/opencode-permissions-kit-lib/sh/path-sane.sh
 b2b21462d2352dfb1def2676c4d4946b17bf76b6957980876b9286d95a18a967  files/opencode-permissions-kit-lib/sh/render-agent-config.sh
 c555d74f4799dd63dbe6e4ea92086df68a5df83691d337a89ab59cfffe9ca123  files/opencode-permissions-kit-lib/sh/secure-binary.sh
@@ -49,7 +49,7 @@ b6e8c715cb2881c4c4193b8d8772b9076f0a5f304952eb6a0a9a78cb7f720c81  files/opencode
 8237e6217504101dde156d660519b2511767926fdce25148136c22c008d56235  files/opencode-permissions-kit-lib/sh/ui.sh
 618a32983fbc43fcd1a28821878f6f8445214988946a3aa575f000e8e3f71b0b  files/opencode-permissions-kit-lib/sh/uninstall-core.sh
 b84c5ae854e30e7286c258f7108e1bced15d9cba829e872e35e3197a9c869f2f  files/opencode-permissions-kit-lib/sh/update-check.sh
-9764af102fc07bf79dac73912eb15274cc19112b8b1f2d27e5cc67eeb0b962d6  files/opencode-permissions-kit-lib/sh/update-core.sh
+f708cca25a12370bd8d3434d519f1f4ae241c76a4c31ef2fab466f30d572c514  files/opencode-permissions-kit-lib/sh/update-core.sh
 49cf2952831b66edadf452762cad54d762477348cb0725ee1e11f9a199c8f8c5  files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh
 8c2234366bc575c6ca0c13dd82f7f2b19c48bbb19f83888c36df643bb58a7689  files/opencode-permissions-kit-lib/templates/AGENTS-HOST.md
 2fc5c12cfc89bfdb42bbf0b52f30a9432e9642a6383fe626ed4b87895d66218b  files/opencode-permissions-kit-lib/templates/opencode-deny-all.jsonc
