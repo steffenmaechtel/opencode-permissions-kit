@@ -1231,11 +1231,18 @@ current_opencode_major() {
 }
 
 # Latest version for a major (issue #99): upgrades never hop majors
-# silently. 1.x resolves through GitHub releases/latest (still the 1.x
-# channel), 2.x through the npm dist-tag `latest` of @opencode/cli-<target>
-# — the channel the official v2 installer resolves through; 2.x ships no
-# GitHub release assets (internal/records/opencode-2x.md §8). A resolution
-# outside the requested major fails loudly instead of crossing majors.
+# silently. 2.x resolves through the npm dist-tag `latest` of
+# @opencode/cli-<target> — the channel the official v2 installer resolves
+# through; 2.x ships no GitHub release assets
+# (internal/records/opencode-2x.md §8). 1.x is STATICALLY PINNED (issue
+# #903): since the 2026-12-03 upstream flip, GitHub releases/latest
+# answers 2.x, the old live resolve fell through its anchored 1.* case to
+# return 1 and blocked every real 1.x upgrade outright. The pin carries
+# the newest 1.x release at flip time (1.19.6, verified non-prerelease),
+# the same value the CI -1x lanes carry since pr-901; a future 1.x drop
+# re-opens it by hand (the releases-list re-anchor stays the recorded
+# alternative, opencode-2x.md §10.5). A resolution outside the requested
+# major still fails loudly instead of crossing majors.
 resolve_latest_opencode_version() {
     _rlov_major="$1"
     _rlov_target=$(detect_target) || return 1
@@ -1276,12 +1283,13 @@ except Exception:
             *) return 1 ;;
         esac
     else
-        _rlov_ver=$(curl -fsSL --max-time 10 \
-            https://api.github.com/repos/anomalyco/opencode/releases/latest 2>/dev/null |
-            sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' || true)
-        case "$_rlov_ver" in
-            1.*)
-                echo "$_rlov_ver"
+        # Static pin (issue #903): no resolve request at all — the flip
+        # made releases/latest lie about the 1.x channel. The case keeps
+        # the fail-loud contract: any major but 1 refuses, exactly as the
+        # old anchored resolve refused off-channel results.
+        case "$_rlov_major" in
+            1)
+                echo "1.19.6"
                 return 0
                 ;;
             *) return 1 ;;

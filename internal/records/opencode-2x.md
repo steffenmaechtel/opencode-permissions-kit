@@ -375,3 +375,11 @@ issues #80/#81:
    install's upgrade resolve fails loudly (its designed fail-loud
    contract); it needs the same treatment (pin or releases-list
    re-anchor) in a shipped-code wave.
+   *Update 2026-12-03 (issue #903, CLOSED):* the shipped-code wave took
+   the pin — the major=1 arm statically resolves 1.19.6 (maintainer
+   decision, CI parity with pr-901), asks no resolve request at all,
+   and keeps the fail-loud refusal for any non-1 major (the #99
+   never-cross-majors contract). The releases-list re-anchor stays the
+   recorded alternative: if another 1.x release lands, re-open the pin
+   by hand (the pin literal is the single edit point, flagged by the
+   update-core.sh comment and the test-update-flags.sh 2b pin).
