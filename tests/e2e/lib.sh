@@ -114,7 +114,8 @@ E2E_APT_ARCHIVE_MIRROR="${E2E_APT_ARCHIVE_MIRROR:-}"
 # https://opencode.ai/v2/install, resolves through). A pin is explicit
 # intent and is never major-gated. Default (empty): resolve the current
 # 2.x from the npm dist-tag 'latest' (the flip of issue #197 — 2.x is
-# what the installations run; GitHub releases/latest stays 1.x).
+# what the installations run; the -1x CI lanes pin 1.x explicitly,
+# statically 1.19.6 since the 2026-12-03 releases/latest flip).
 E2E_OC_VERSION="${E2E_OC_VERSION:-}"
 E2E_HOST_LAYOUT="unknown"
 
@@ -338,8 +339,8 @@ gh_latest_tag() {
 # Resolve the current 2.x release from the npm dist-tag 'latest' of the
 # per-target CLI package — the channel the official v2 installer and
 # update.sh's resolve_latest_opencode_version use (2.x ships no GitHub
-# release assets; releases/latest stays 1.x — the default-lane source
-# since the issue #197 flip). python3 is the kit's canonical JSON parser
+# release assets — the default-lane source since the issue #197 flip).
+# python3 is the kit's canonical JSON parser
 # (grep/sed on a packument can match a stray 'latest': occurrence
 # elsewhere). Prints the bare version, or nothing when the registry
 # refuses (the caller falls back to the binary cache).
@@ -389,9 +390,10 @@ e2e_resolve_cache() {
     # Resolve the opencode version under test. E2E_OC_VERSION pins it (any
     # major — a pin is explicit intent and never gated). The default
     # (empty) resolves the current 2.x from the npm dist-tag 'latest'
-    # (issue #197 flip: 2.x is what the installations run; GitHub
-    # releases/latest stays 1.x and is the E2E_OC_VERSION pin / -1x CI
-    # lane instead). A resolved value outside 2.x aborts loudly — that is
+    # (issue #197 flip: 2.x is what the installations run; the -1x CI
+    # lanes carry an explicit E2E_OC_VERSION pin — statically 1.19.6
+    # since the 2026-12-03 releases/latest flip). A resolved value
+    # outside 2.x aborts loudly — that is
     # the upstream flip signal, mirrored from the CI default jobs (the
     # packument is registry-derived, i.e. untrusted, so the value is
     # anchored-validated before use; same shape as update.sh's

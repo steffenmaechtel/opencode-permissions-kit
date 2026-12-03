@@ -45,8 +45,9 @@ check_live "1.x asset name keeps the target suffix" "$LIB" \
     -q 'opencode-\$target\.tar\.gz'
 
 # --- default lane = 2.x (issue #197): with E2E_OC_VERSION empty, lib.sh
-# resolves the npm dist-tag 'latest' (GitHub releases/latest stays 1.x
-# and is the E2E_OC_VERSION pin / -1x CI lane). The resolved value is
+# resolves the npm dist-tag 'latest' (the -1x CI lanes carry an explicit
+# E2E_OC_VERSION pin — statically 1.19.6 since the 2026-12-03
+# releases/latest flip). The resolved value is
 # anchored-validated against 2.x before use — registry output is
 # untrusted — and an unreachable registry falls back to the newest
 # cached binary (the offline chain must stay). ---
@@ -407,16 +408,20 @@ check_live "run-ddev.sh resolves ddev through gh_latest_tag" "$RUN_DDEV" \
     -q 'gh_latest_tag ddev/ddev'
 check_absent "run-ddev.sh makes no bare api.github.com ddev call" "$RUN_DDEV" \
     -qF 'https://api.github.com/repos/ddev'
-# Token backstop (#224 a W3: since the #197 flip only the GitHub-calling
-# steps need it — the -1x lane resolves and both ddev jobs' gh_latest_tag;
-# the per-job auth contract lives in test-workflows.sh's lane pins, this
-# file-level grep is the coarse "no workflow went fully tokenless" net).
-if live_src "$WF_E2E" | grep -q 'OPK_GH_TOKEN: ${{ github.token }}' &&
-    live_src "$WF_DDEV" | grep -q 'OPK_GH_TOKEN: ${{ github.token }}'; then
-    pass "workflows export the workflow token to the api.github.com-calling steps"
+# Token backstop (#224 a W3, reshaped 2026-12-03): the ddev workflow
+# still calls GitHub's API at run time (run-ddev.sh's gh_latest_tag
+# ddev/ddev resolution) and must export the ephemeral token to those
+# steps. test-e2e.yml went fully tokenless with the 2026-12-03
+# releases/latest flip — its -1x lanes pin 1.19.6 statically now, and
+# neither suite it runs calls api.github.com — so its leg inverts into
+# the coarse "no bare API call slipped back in" net.
+if live_src "$WF_DDEV" | grep -q 'OPK_GH_TOKEN: ${{ github.token }}'; then
+    pass "ddev workflow exports the workflow token to its api.github.com-calling steps"
 else
-    fail "workflows export the workflow token to the api.github.com-calling steps"
+    fail "ddev workflow exports the workflow token to its api.github.com-calling steps"
 fi
+check_absent "test-e2e.yml makes no api.github.com call (tokenless since the 2026-12-03 flip)" "$WF_E2E" \
+    -qF 'api.github.com'
 
 # --- tarball temps are mktemp-random (#511, the #509 a S2 remainder) ----------
 # e2e_fetch_opencode curled the release tarball to the FIXED cache name
