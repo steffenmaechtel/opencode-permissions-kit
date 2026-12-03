@@ -417,16 +417,24 @@ update_redeploy_shell_hooks() {
                     ui_warn "could not back up $cf before editing it — the rc edits below have no recovery copy"
                     log "rc backup FAILED for $cf (edited without recovery copy)"
                 fi
-                if sudo grep -q 'opencode-permissions-kit/sh/shell-warn.sh\|opencode-permissions-kit/shell-warn.sh' \
+                # Line-anchored probe (#893 WO-A, the install-loop twin): a
+                # comment mentioning the hook path must not route into the
+                # rewrite arm and suppress the append below. Narrowing cost
+                # (#895 a A4): a hand-written UNguarded hook line misses both
+                # legs and gets the guarded line appended beside it.
+                if sudo grep -q \
+                    -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh \]' \
+                    -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh \]' \
                     "$cf" 2>/dev/null; then
-                    sudo sed -i "s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
+                    sudo sed -i --follow-symlinks "s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh|g" "$cf"
                     # Coexisting-spellings dedupe (#881 WO-1, the ddev-hook
                     # twin): BOTH spellings present rewrote into TWO
                     # identical current lines. Keep the first kit hook line
                     # and drop later duplicates (GNU 0,/re/ first-match
                     # range; the line-text anchor never touches user lines).
-                    sudo sed -i "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/!{""\
+                    sudo sed -i --follow-symlinks \
+                        "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/!{""\
 /^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/shell-warn.sh \]/d;}" "$cf"
                 else
                     echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . ""\
@@ -445,9 +453,12 @@ update_redeploy_shell_hooks() {
                 # every update would reinstall the broken wrapper this gate
                 # refuses.
                 if [ "$OPENCODE_USER" = "opencode" ]; then
-                    if sudo grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh\|opencode-permissions-kit/ddev-as-opencode.sh' \
+                    # Line-anchored probe (#893 WO-A, the shell-warn twin).
+                    if sudo grep -q \
+                        -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                        -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]' \
                         "$cf" 2>/dev/null; then
-                        sudo sed -i "s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
+                        sudo sed -i --follow-symlinks "s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
 |/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh|g" "$cf"
                         # When BOTH spellings coexisted (reachable via the
                         # install side's pre-#881-WO-1 re-install shape) the
@@ -456,7 +467,8 @@ update_redeploy_shell_hooks() {
                         # drop later duplicates (GNU 0,/re/ first-match
                         # range; the line-text anchor never touches user
                         # lines).
-                        sudo sed -i "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/!{""\
+                        sudo sed -i --follow-symlinks \
+                            "0,/^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/!{""\
 /^[[:space:]]*\[ -f \/usr\/local\/lib\/opencode-permissions-kit\/sh\/ddev-terminal.sh \]/d;}" "$cf"
                     else
                         echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
@@ -482,7 +494,7 @@ update_redeploy_shell_hooks() {
                     # (install_deploy_library runs the same retired-path
                     # prune during install — both sides converge to the
                     # same inert-legacy-line state post-run.)
-                    if sudo sed -i \
+                    if sudo sed -i --follow-symlinks \
                         -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]|d' \
                         -e '\|^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/ddev-as-opencode.sh \]|d' \
                         "$cf" 2>/dev/null; then
@@ -1075,7 +1087,10 @@ install_binary() {
         fi
         if [ -n "$_new_major" ]; then
             if [ -f "$CONFDIR/install.conf" ] && grep -q '^OPENCODE_MAJOR=' "$CONFDIR/install.conf" 2>/dev/null; then
-                sudo sed -i "s/^OPENCODE_MAJOR=.*/OPENCODE_MAJOR=$_new_major/" "$CONFDIR/install.conf" ||
+                # --follow-symlinks: conf-sweep rider, no-op on the regular
+                # file (#893 WO-B); GNU sed required — busybox/BSD seds error
+                # on the flag (see install-core's hook-loop block, #895 b B2).
+                sudo sed -i --follow-symlinks "s/^OPENCODE_MAJOR=.*/OPENCODE_MAJOR=$_new_major/" "$CONFDIR/install.conf" ||
                     {
                         echo "  error: OPENCODE_MAJOR stamp write failed" >&2
                         return 2

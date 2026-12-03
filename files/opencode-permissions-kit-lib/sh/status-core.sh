@@ -1768,7 +1768,12 @@ _st_ddev_basic() {
         else
             hooked=""
             for cf in "$_st_home/.bashrc" "$_st_home/.zshrc" "$_st_home/.profile"; do
-                [ -f "$cf" ] && grep -q 'opencode-permissions-kit/sh/ddev-terminal.sh' "$cf" 2>/dev/null &&
+                # Line-anchored probe (#893 WO-A): matches the kit hook line,
+                # never a comment mentioning the path — the report must not
+                # call a comment-only rc "active".
+                [ -f "$cf" ] && grep -q \
+                    '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
+                    "$cf" 2>/dev/null &&
                     hooked="$cf" && break
             done
             if [ -n "$hooked" ]; then

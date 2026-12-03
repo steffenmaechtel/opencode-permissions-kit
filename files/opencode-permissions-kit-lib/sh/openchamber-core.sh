@@ -121,8 +121,10 @@ openchamber_core() {
     fi
     ui_success "policy pin active: /etc/openchamber/policy.json -> /usr/local/bin/opencode"
     # Record the opt-in so update.sh keeps re-applying the pin.
+    # --follow-symlinks: conf-sweep rider, no-op on the regular file (#893
+    # WO-B); GNU sed required — busybox/BSD seds error on the flag (#895 b B2).
     if grep -q '^OPENCHAMBER_POLICY=' "$INSTALL_CONF" 2>/dev/null; then
-        sed -i 's/^OPENCHAMBER_POLICY=.*/OPENCHAMBER_POLICY=yes/' "$INSTALL_CONF"
+        sed -i --follow-symlinks 's/^OPENCHAMBER_POLICY=.*/OPENCHAMBER_POLICY=yes/' "$INSTALL_CONF"
     else
         printf '\nOPENCHAMBER_POLICY=yes\n' >>"$INSTALL_CONF"
     fi

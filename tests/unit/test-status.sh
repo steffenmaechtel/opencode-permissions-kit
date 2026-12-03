@@ -2859,7 +2859,7 @@ _t165_run() {
 }
 _t165_dir=$(mktemp -d "$WORK/t165.XXXXXX")
 mkdir -p "$_t165_dir/hooked"
-printf '# kit hook line: opencode-permissions-kit/sh/ddev-terminal.sh\n' >"$_t165_dir/hooked/.bashrc"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh\n' >"$_t165_dir/hooked/.bashrc"
 if [ -n "$_t165" ]; then
     _t165_out=$(_t165_run dev "$_t165_dir" "" || true)
     if printf '%s' "$_t165_out" | grep -q '^WARN|ddev() hook|not checked — kit file sh/ddev-terminal.sh missing'; then
@@ -2882,6 +2882,18 @@ if [ -n "$_t165" ]; then
         pass "#165: present ddev-terminal lib renders the hook row (control)"
     else
         fail "#165: ddev-terminal control broken (got: $_t165_out)"
+    fi
+    # The anchored probe's own semantics (#893 WO-A): a comment-only rc is
+    # NOT "active" — the row must say not hooked (a comment never wired a
+    # hook, and the old substring probe reported exactly that falsely).
+    mkdir -p "$_t165_dir/comment"
+    printf '# kit hook line: opencode-permissions-kit/sh/ddev-terminal.sh\n' >"$_t165_dir/comment/.bashrc"
+    _t165_out=$(_t165_run dev "$_t165_dir" "$_t165_dir/comment" || true)
+    if printf '%s' "$_t165_out" | grep -qF 'WARN|ddev() hook|not hooked — run' &&
+        ! printf '%s' "$_t165_out" | grep -qF '|active|'; then
+        pass "#893 WO-A: comment-only rc reports not hooked, never active"
+    else
+        fail "#893 WO-A: comment-only rc must report not hooked (got: $_t165_out)"
     fi
 fi
 

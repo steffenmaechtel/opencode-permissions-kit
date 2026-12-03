@@ -859,6 +859,155 @@ else
     fail "failed rc backup must degrade loudly without skipping the hook (out=$_rcb2_out) (#425)"
 fi
 
+# --- #893 WO-A: a comment mentioning the hook path must not suppress the
+# append. The old substring probes matched prose; the anchored probes match
+# the hook line only. Canonical user so the ddev hook arm runs too.
+_RCA="$(work_new)"
+mkdir -p "$_RCA/home"
+printf '# see docs for opencode-permissions-kit/sh/shell-warn.sh\n' >"$_RCA/home/.bashrc"
+_rca_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCA/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCA/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+)
+_rca_sw="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCA/home/.bashrc" || true)"
+if [ "$_rca_sw" = 1 ] &&
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ]' "$_RCA/home/.bashrc"; then
+    pass "shell hooks: path-mentioning comment does not suppress either append (#893 WO-A)"
+else
+    fail "anchored probes must append despite a path-mentioning comment (sw=$_rca_sw out=$_rca_out) (#893 WO-A)"
+fi
+
+# --- #893 WO-B: a symlinked rc survives the edit ------------------------------
+# Dotfile managers link rc files into a repo; the sed -i rename-over replaced
+# the link with a regular file. The fixture plants a LEGACY hook line so the
+# loop routes into the rewrite sed (the appends are tee -a and natively
+# link-safe — a clean rc would never exercise the flag): --follow-symlinks
+# edits the TARGET in place; the backup reads the same content through the
+# link.
+_RCS="$(work_new)"
+mkdir -p "$_RCS/home" "$_RCS/dotfiles"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # opencode permissions kit\n' >"$_RCS/dotfiles/bashrc"
+ln -s ../dotfiles/bashrc "$_RCS/home/.bashrc"
+_rcs_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCS/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCS/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+)
+_rcs_bdir=$(find "$_RCS/backups" -maxdepth 1 -name 'update-*' -type d 2>/dev/null | head -1)
+if [ -L "$_RCS/home/.bashrc" ] &&
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCS/dotfiles/bashrc" &&
+    [ -f "$_rcs_bdir/rc-.bashrc" ]; then
+    pass "shell hooks: symlinked rc stays a link, target edited through it (#893 WO-B)"
+else
+    fail "symlinked rc must survive the hook edit (link=$([ -L "$_RCS/home/.bashrc" ] && echo yes || echo no) out=$_rcs_out) (#893 WO-B)"
+fi
+
+# --- #895 a A2: the coexisting-spellings dedupe converges to ONE line ---------
+# The #881 WO-1 claim on the reflowed arms: a rc carrying BOTH spellings
+# (reachable via the pre-0.0.29 re-install shape) rewrites into two identical
+# current lines, and the GNU 0,/re/ first-match range keeps the first and
+# drops the later duplicate. No pin drove that input; this fixture does.
+_RCD="$(work_new)"
+mkdir -p "$_RCD/home"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCD/home/.bashrc"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # current\n' >>"$_RCD/home/.bashrc"
+_rcd_rc=0
+_rcd_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCD/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCD/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+) || _rcd_rc=$?
+_rcd_cur="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCD/home/.bashrc" || true)"
+_rcd_leg="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ]' "$_RCD/home/.bashrc" || true)"
+if [ "$_rcd_rc" -eq 0 ] && [ "$_rcd_cur" = 1 ] && [ "$_rcd_leg" = 0 ]; then
+    pass "shell hooks: both-spellings rc converges to exactly one current line (#895 a A2)"
+else
+    fail "coexisting-spellings dedupe must keep the first current line only (rc=$_rcd_rc cur=$_rcd_cur leg=$_rcd_leg out=$_rcd_out) (#895 a A2)"
+fi
+
+# --- #895 a A9: the temp-file claim is observed, not asserted ------------------
+# install-core's comment says the momentary sed temp lands next to the
+# symlink TARGET, not in the dev home. Observation: make the symlink's
+# directory unwritable — the edit can only succeed if temp and rename live in
+# the target's directory; the ddev append below proves the loop ran past the
+# shell-warn sed instead of aborting.
+_RCT="$(work_new)"
+mkdir -p "$_RCT/home" "$_RCT/dotfiles"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCT/dotfiles/bashrc"
+ln -s ../dotfiles/bashrc "$_RCT/home/.bashrc"
+chmod u-w "$_RCT/home"
+_rct_rc=0
+_rct_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCT/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCT/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+) || _rct_rc=$?
+chmod u+w "$_RCT/home"
+if [ "$_rct_rc" -eq 0 ] &&
+    [ -L "$_RCT/home/.bashrc" ] &&
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCT/dotfiles/bashrc" &&
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ]' "$_RCT/dotfiles/bashrc"; then
+    pass "shell hooks: edit succeeds through an unwritable link dir — temp lands next to the target (#895 a A9)"
+else
+    fail "sed temp must land next to the symlink target (rc=$_rct_rc link=$([ -L "$_RCT/home/.bashrc" ] && echo yes || echo no) out=$_rct_out) (#895 a A9)"
+fi
+
+# --- #895 b B3: the update-side narrowing-cost claim is pinned ----------------
+# update-core's A4 comment says a hand-written UNguarded hook line misses the
+# anchored probe and gets the guarded line appended BESIDE it — this fixture
+# drives exactly that input (the install-side twin is pinned by _wa_n2).
+_RCU="$(work_new)"
+mkdir -p "$_RCU/home"
+printf '. /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh\n' >"$_RCU/home/.bashrc"
+_rcu_rc=0
+_rcu_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCU/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCU/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+) || _rcu_rc=$?
+_rcu_n="$(grep -cF '. /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh' "$_RCU/home/.bashrc" || true)"
+if [ "$_rcu_rc" -eq 0 ] && [ "$_rcu_n" = 2 ]; then
+    pass "shell hooks: unguarded functional line gets the guarded line appended beside it (#895 b B3)"
+else
+    fail "unguarded hook line must document the duplicate append (rc=$_rcu_rc n=$_rcu_n out=$_rcu_out) (#895 b B3)"
+fi
+
 # --- timeout two-class probe (#248) ----------------------------------------------
 # `command -v timeout` proves findability, not function: a broken-but-
 # findable timeout must degrade to the unguarded arm, not fail the
@@ -1465,6 +1614,19 @@ if printf '%s' "$_da_out" | grep -qF 'AUTOMATIC RESTORE INCOMPLETE' &&
     pass "deny-all heal: failed restore attempted + names the recovery material (#822 U10, #838 a B1)"
 else
     fail "deny-all heal: restore-failure arm must attempt the restore and name the backup (out=$_da_out)"
+fi
+
+# --- #893 WO-B: every sed -i edit arm carries --follow-symlinks --------------
+# Class pin over update-core (rc heal arms + conf stamp); continuation join
+# first (house dq-splice), occurrence counting (L4) — same shape as the
+# install-core twin pin.
+_wob_join() { sed -e ':j' -e '/\\$/N' -e 's/\\\n//' -e 'tj'; }
+_wob_all="$(live_src "$LIB" | _wob_join | grep -o 'sed -i' | wc -l)"
+_wob_fl="$(live_src "$LIB" | _wob_join | grep -o 'sed -i --follow-symlinks' | wc -l)"
+if [ "${_wob_all:-0}" -gt 0 ] && [ "${_wob_all:-0}" = "${_wob_fl:-0}" ]; then
+    pass "update: every sed -i arm carries --follow-symlinks ($_wob_fl/$_wob_all) (#893 WO-B)"
+else
+    fail "update has sed -i arms without --follow-symlinks ($_wob_fl of $_wob_all flagged) (#893 WO-B)"
 fi
 
 suite_done "update core tests"
