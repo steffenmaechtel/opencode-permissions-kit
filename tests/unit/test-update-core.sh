@@ -917,6 +917,69 @@ else
     fail "symlinked rc must survive the hook edit (link=$([ -L "$_RCS/home/.bashrc" ] && echo yes || echo no) out=$_rcs_out) (#893 WO-B)"
 fi
 
+# --- #895 a A2: the coexisting-spellings dedupe converges to ONE line ---------
+# The #881 WO-1 claim on the reflowed arms: a rc carrying BOTH spellings
+# (reachable via the pre-0.0.29 re-install shape) rewrites into two identical
+# current lines, and the GNU 0,/re/ first-match range keeps the first and
+# drops the later duplicate. No pin drove that input; this fixture does.
+_RCD="$(work_new)"
+mkdir -p "$_RCD/home"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCD/home/.bashrc"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # current\n' >>"$_RCD/home/.bashrc"
+_rcd_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCD/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCD/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+)
+_rcd_cur="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCD/home/.bashrc" || true)"
+_rcd_leg="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ]' "$_RCD/home/.bashrc" || true)"
+if [ "$_rcd_cur" = 1 ] && [ "$_rcd_leg" = 0 ]; then
+    pass "shell hooks: both-spellings rc converges to exactly one current line (#895 a A2)"
+else
+    fail "coexisting-spellings dedupe must keep the first current line only (cur=$_rcd_cur leg=$_rcd_leg out=$_rcd_out) (#895 a A2)"
+fi
+
+# --- #895 a A9: the temp-file claim is observed, not asserted ------------------
+# install-core's comment says the momentary sed temp lands next to the
+# symlink TARGET, not in the dev home. Observation: make the symlink's
+# directory unwritable — the edit can only succeed if temp and rename live in
+# the target's directory; the ddev append below proves the loop ran past the
+# shell-warn sed instead of aborting.
+_RCT="$(work_new)"
+mkdir -p "$_RCT/home" "$_RCT/dotfiles"
+printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCT/dotfiles/bashrc"
+ln -s ../dotfiles/bashrc "$_RCT/home/.bashrc"
+chmod u-w "$_RCT/home"
+_rct_rc=0
+_rct_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCT/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCT/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+) || _rct_rc=$?
+chmod u+w "$_RCT/home"
+if [ "$_rct_rc" -eq 0 ] &&
+    [ -L "$_RCT/home/.bashrc" ] &&
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCT/dotfiles/bashrc" &&
+    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ]' "$_RCT/dotfiles/bashrc"; then
+    pass "shell hooks: edit succeeds through an unwritable link dir — temp lands next to the target (#895 a A9)"
+else
+    fail "sed temp must land next to the symlink target (rc=$_rct_rc link=$([ -L "$_RCT/home/.bashrc" ] && echo yes || echo no) out=$_rct_out) (#895 a A9)"
+fi
+
 # --- timeout two-class probe (#248) ----------------------------------------------
 # `command -v timeout` proves findability, not function: a broken-but-
 # findable timeout must degrade to the unguarded arm, not fail the

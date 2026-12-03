@@ -1842,9 +1842,13 @@ do_deploy_phase() {
             if sudo grep -q '^[[:space:]]*export PATH=.*[.]opencode/bin' "$cf" 2>/dev/null; then
                 # --follow-symlinks edits a dotfile-manager symlink's target in
                 # place (the link survives; the momentary sed temp lands next
-                # to the target, not in the dev home) and is a no-op on regular
-                # rc files (#893 WO-B; every rc-edit arm in this loop carries
-                # it, conf-stamp arms swept for class closure).
+                # to the target, not in the dev home — pinned update-side,
+                # #895 a A9) and is a no-op on regular rc files (#893 WO-B;
+                # every rc-edit arm in this loop carries it, conf-stamp arms
+                # swept for class closure). GNU sed is required for the flag:
+                # busybox/BSD seds error on it and the warn arms fail loud
+                # (the update-side twins were already GNU-dependent via their
+                # 0,/re/ dedupe ranges — #895 a A7).
                 if sudo sed -i --follow-symlinks '\|^[[:space:]]*export PATH=.*[.]opencode/bin|d' "$cf" 2>/dev/null; then
                     _rc_cleaned=$((_rc_cleaned + 1))
                     log "stale .opencode/bin PATH export removed from $cf"
@@ -1897,7 +1901,10 @@ do_deploy_phase() {
             # The [ -f ... ] guard keeps the line harmless after uninstall.
             # Line-anchored append probe (#893 WO-A): a comment mentioning the
             # hook path must not suppress the append — the ddev probe below
-            # carries the same anchor, as do the update-side twins.
+            # carries the same anchor, as do the update-side twins. Narrowing
+            # cost (#895 a A4): a hand-written UNguarded hook line suppresses
+            # nothing either — the kit appends its guarded line beside it
+            # (duplicate sourcing; kit-written lines are always guarded).
             if ! sudo grep -q \
                 '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh \]' \
                 "$cf" 2>/dev/null; then

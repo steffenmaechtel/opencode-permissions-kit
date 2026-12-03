@@ -213,8 +213,18 @@ assert_eq "uninstall passes flags" "uninstall:euid=$(id -u):args=--dry-run" "$ou
 check_live "openchamber-secure dispatch exists" "$KIT" -q '    openchamber-secure)'
 check_live "openchamber-secure auto-elevates with flags intact (#479 a F24 guard)" "$OCCORE" \
     -qF 'exec sudo env OPK_OPENCHAMBER_ROOT=1 sh "$LIBDIR/bin/opk" openchamber-secure "$@"'
-check_live "openchamber conf stamp edit carries --follow-symlinks (#893 WO-B)" "$OCCORE" \
-    -qF 'sed -i --follow-symlinks'
+# #895 a A10: class-equality pin (the install/update twins' shape) — every
+# sed -i arm in openchamber-core carries --follow-symlinks; the former
+# presence-only pin would miss a future second flag-less arm. Continuation
+# join first (house dq-splice), occurrence counting.
+_ocp_join() { sed -e ':j' -e '/\\$/N' -e 's/\\\n//' -e 'tj'; }
+_ocp_all="$(live_src "$OCCORE" | _ocp_join | grep -o 'sed -i' | wc -l)"
+_ocp_fl="$(live_src "$OCCORE" | _ocp_join | grep -o 'sed -i --follow-symlinks' | wc -l)"
+if [ "${_ocp_all:-0}" -gt 0 ] && [ "${_ocp_all:-0}" = "${_ocp_fl:-0}" ]; then
+    pass "openchamber: every sed -i arm carries --follow-symlinks ($_ocp_fl/$_ocp_all) (#893 WO-B, #895 a A10)"
+else
+    fail "openchamber has sed -i arms without --follow-symlinks ($_ocp_fl of $_ocp_all flagged) (#893 WO-B, #895 a A10)"
+fi
 # review a S1 (#468): this compound was doubly broken -- the leading
 # raw grep duplicated the first half and the trailing OPENCHAMBER grep
 # was dead operand bytes (`-q` exits before it), so "records the

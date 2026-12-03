@@ -1554,6 +1554,25 @@ if [ -n "$_wa_block" ]; then
     else
         fail "comment must not suppress the bypass-warning append (n=$_wa_n) (#893 WO-A)"
     fi
+    # The narrowing's own cost, pinned (#895 a A4): a hand-written UNguarded
+    # hook line misses the anchored probe, and the kit appends its guarded
+    # line BESIDE it — two sourcing lines in one rc. The comment in
+    # install-core names this; the pin keeps the claim from drifting.
+    printf '. /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh\n' >"$_wa_rcf"
+    (
+        cf="$_wa_rcf"
+        export cf
+        sudo() { "$@"; }
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        eval "$_wa_block"
+    ) >/dev/null 2>&1 || true
+    _wa_n2="$(grep -cF '. /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh' "$_wa_rcf" || true)"
+    if [ "$_wa_n2" = 2 ]; then
+        pass "append probe: unguarded functional line gets the guarded line appended beside it (#895 a A4)"
+    else
+        fail "unguarded hook line must document the duplicate append (n=$_wa_n2) (#895 a A4)"
+    fi
 else
     fail "bypass-warning append block extractable (#893 WO-A: empty extraction)"
 fi

@@ -419,7 +419,9 @@ update_redeploy_shell_hooks() {
                 fi
                 # Line-anchored probe (#893 WO-A, the install-loop twin): a
                 # comment mentioning the hook path must not route into the
-                # rewrite arm and suppress the append below.
+                # rewrite arm and suppress the append below. Narrowing cost
+                # (#895 a A4): a hand-written UNguarded hook line misses both
+                # legs and gets the guarded line appended beside it.
                 if sudo grep -q \
                     -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh \]' \
                     -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh \]' \
