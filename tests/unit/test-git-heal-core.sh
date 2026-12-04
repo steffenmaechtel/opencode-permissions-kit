@@ -897,10 +897,10 @@ fi
 # <storage>/<repo>.git/modules/S/worktrees/w2/modules/T (probed #918
 # a S1) — the nearest decisive ancestor is the worktrees collection
 # under S (gitdir-shaped parent): the ancestral R.git/modules
-# container's whole-subtree scan does reach here, but the per-operand
-# _gphm_free filters (git-protection-core.sh) skip every operand —
-# the DEEP modules container under w2 is itself free ground. The
-# birth net rides.
+# container's whole-subtree scan does reach here, and its per-operand
+# _gphm_free filters (git-protection-core.sh) skip every operand
+# UNDER the deep free side (S itself stays pinned — its ancestry
+# never crosses a worktrees collection). The birth net rides.
 mkdir -p "$WORK/smod/store/R.git/modules/S/objects" \
     "$WORK/smod/store/R.git/modules/S/worktrees/w2/modules/T/objects" \
     "$WORK/smod/store/R.git/modules/S/worktrees/w2/modules/T/refs/heads/feature"
