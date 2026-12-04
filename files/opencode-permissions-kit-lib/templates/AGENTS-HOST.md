@@ -17,6 +17,17 @@ diagnose a git failure. Kit management (`sudo opk …`) is the
 developer's job: when a note below says so, report what you did and
 what failed instead of working around it.
 
+## Getting the opencode version
+
+`opencode --version` fails: `opencode is not in the sudoers file.`
+The `opencode` command is the kit's wrapper: it starts the real
+binary through `sudo` — a privilege your user does not have. Run the
+real binary directly:
+
+```sh
+/usr/local/lib/opencode-permissions-kit/bin/opencode --version
+```
+
 ## Git failures and what to do instead
 
 **A command reports `could not write config file … Operation not

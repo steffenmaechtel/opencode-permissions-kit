@@ -418,6 +418,16 @@ grep -q 'checked helper families' "$REPO_ROOT/docs/reference/cli.md" ||
 grep -q 'pre-install exception: full mode exits 0' "$REPO_ROOT/docs/reference/cli.md" ||
     echo "FAIL cli.md: pre-install exit-code exception missing (#273 c C11)" >>"$TMP"
 
+# --- #888 (from PR #885 rounds b/e, WO-1): the manual recipe's raw walk ----
+# The raw `find -exec chmod` spelling carries the #852 walk window;
+# the residual note (window + contained alternative) must stay beside
+# the command. Both literals are single-line fragments chosen against
+# the page's wrap (agent/conventions.md "Source-counting pins").
+grep -qF -- 'batches the paths it enumerated' "$REPO_ROOT/docs/how-to/manage-projects.md" ||
+    echo "FAIL manage-projects.md: raw-walk window disclosure missing (#888)" >>"$TMP"
+grep -qF -- 're-tested right before each command runs' "$REPO_ROOT/docs/how-to/manage-projects.md" ||
+    echo "FAIL manage-projects.md: contained-pass alternative missing beside the raw recipe (#888)" >>"$TMP"
+
 # --- #441 a B1: scratch-creation failure fails loud, not silent-green -----------
 # Hermetic self-re-execution: the suite as a child process under a
 # dead TMPDIR must abort rc 1 with the loud guard message above (the

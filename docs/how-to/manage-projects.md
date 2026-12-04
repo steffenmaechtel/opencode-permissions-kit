@@ -49,6 +49,19 @@ sudo find /var/www/vhosts/new-project -type f -exec chmod g+rw {} +
 sudo setfacl -R -d -m g:opencode:rwx /var/www/vhosts/new-project
 ```
 
+One residual the raw `find` lines carry (the #852 walk window):
+`find -exec chmod` batches the paths it enumerated, and a directory
+swapped for a symlink while the walk runs sends a batched `chmod`
+outside the tree — `chmod` follows the link. The impact is
+additive-only: group perms widen somewhere else, nothing is
+disclosed. The kit's own passes narrow the window to a
+microsecond-scale residual (every path component is
+re-tested right before each command runs), so prefer
+them when you can — `opk config projects add`, or `sudo opk config
+refresh` to re-apply the baseline on registered roots. If you run
+the raw recipe, keep the tree quiet (no agent session moving it
+mid-walk) and re-run it if anything moved.
+
 Two more things `projects add` does after those passes, in the same
 run: the **`.git` re-narrowing heal** (`.git/config` and
 `.git/hooks` pinned developer-owned `644`/`755`, no group write, no

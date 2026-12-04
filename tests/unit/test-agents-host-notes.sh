@@ -207,13 +207,16 @@ echo "-- 3. the notes carry every failure-mode -> workaround pair --"
 # greps over markdown, each literal a single-line fragment chosen
 # against the file's wrap. The list is the notes' content contract, in
 # file order: every symptom and each workaround sentence of the three
-# failure pairs, plus the safety line, the scope line, the first stop
-# and the fallback command. Other instruction sentences -- the report
+# failure pairs, plus the safety line, the scope line, the first stop,
+# the fallback command and the version note's symptom and workaround
+# (#904). Other instruction sentences -- the report
 # line, the push note -- are not pinned (#770 b F1, c G1 G3).
 for _lit in \
     'never reach for' \
     'whoami' \
     'opk status' \
+    'opencode is not in the sudoers file.' \
+    '/usr/local/lib/opencode-permissions-kit/bin/opencode --version' \
     'could not write config file' \
     'git push origin <branch>' \
     '--no-track' \
