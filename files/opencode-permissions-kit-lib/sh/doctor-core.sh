@@ -810,8 +810,8 @@ doctor_git_heal() {
         # registrations carry dev-owned 644 pointer files under a
         # sticky collection, the storage re-heal (#779) leaves the
         # subtree group-writable by design (the #906 modules pins
-        # carve one exception — modules subtrees outside the
-        # worktrees registration dirs pin developer-owned with no
+        # carve one exception — modules subtrees outside git's
+        # worktree registration collections pin developer-owned with no
         # group write). Same guarded, validated
         # read as the resolver's own storage leg, but from the
         # root-owned install.conf ONLY (#787 a B2: no env precedence

@@ -119,7 +119,7 @@ through a manual `revert` + `on` (issue
 The walk re-runs the full heal: large storages add walk time to the
 update, and an entry's size is agent-influenceable (healed subtrees
 stay group-writable — the #906 modules pins excepted, outside the
-worktrees registration dirs) — a latency residual, not a permissions
+worktree registration collections) — a latency residual, not a permissions
 one.
 That recurring pass is the point — the protection rides the update,
 no extra command.
@@ -173,10 +173,14 @@ the container, every gitdir beneath it (a module gitdir sits at
 arbitrary depth — git mirrors the submodule's worktree path) and
 each module's `config`/`hooks` land developer-owned with **no group
 write**, while the module gitdirs keep their birth-net default ACLs.
-Modules under `worktrees/` registration dirs are deliberately NOT
-pinned — git places linked-worktree submodule gitdirs there
+Modules on git's WORKTREE REGISTRATION ground are deliberately NOT
+pinned: a `worktrees` collection whose PARENT directory is a gitdir
+(the storage gitdir's own `worktrees/`, and each module gitdir's
+`worktrees/`) — git places linked-worktree submodule gitdirs there
 (`<storage>/<repo>.git/worktrees/<id>/modules/<sub>`), and the #779
-design keeps agent submodule writes in storage worktrees working.
+design keeps agent submodule writes in storage worktrees working. A
+submodule whose own PATH contains a `worktrees` component is a
+gitdir itself, not a collection — it pins like any other module.
 Before #906 no re-apply path could clear the module heal-drift rows
 `opk status` rendered, and the module `config`/`hooks` stayed
 agent-writable in the storage while the classic tree pinned them.
@@ -243,7 +247,7 @@ state without any hooks.
   as the agent was already impossible in the classic layout (the
   `modules` container takes no agent writes) — the two layouts
   match now. Agent WORKTREES are the exception: their module
-  gitdirs (under `worktrees/<id>/modules/`) stay unpinned, so the
+  gitdirs (on the registration ground) stay unpinned, so the
   agent's own submodule work there keeps working.
 - An unflagged developer `git status` can opportunistically rewrite
   `.git/index` and flip it developer-owned — the

@@ -799,7 +799,12 @@ _gp_mod_pin() {
 # modules/<sub>/worktrees/<id>/; both live inside collections, and
 # the design keeps agent submodule writes there working, same as the
 # registration trees (_gp_heal_gitdir pins no worktree arm either).
-# A name-based prune cannot deliver that scope: a submodule whose
+# The TOP-level collection is additionally PRUNED at the find level,
+# by exact path (`-path <gitdir>/worktrees` — collision-free: no
+# module can sit at <gitdir>/worktrees itself): the scans then never
+# descend the agent's highest-churn ground, so its ordinary churn
+# (find exits nonzero when a traversed dir vanishes mid-scan) cannot
+# fail a healthy pass (#907 c S1). A name-based prune cannot deliver that scope: a submodule whose
 # PATH component is `worktrees` (probed, #907 b M1) mirrors to
 # modules/worktrees/<name> — gitdir-shaped itself, never a
 # collection — and a name prune would leave it unpinned with the
@@ -847,9 +852,9 @@ _gp_heal_modules() {
         rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d" "$_gphm_f" "$_gphm_h"
         return 1
     }
-    find "$_gphm_gd" -type d -name modules -print >"$_gphm_ml" ||
+    find "$_gphm_gd" -path "$_gphm_gd/worktrees" -prune -o -type d -name modules -print >"$_gphm_ml" ||
         _gphm_fail=$((_gphm_fail + 1))
-    find "$_gphm_gd" -type l -name modules -print >"$_gphm_mls" 2>/dev/null &&
+    find "$_gphm_gd" -path "$_gphm_gd/worktrees" -prune -o -type l -name modules -print >"$_gphm_mls" 2>/dev/null &&
         while IFS= read -r _gphm_sl; do
             [ -n "$_gphm_sl" ] || continue
             _gphm_free "$_gphm_sl" && continue
@@ -1059,8 +1064,8 @@ _gp_heal_gitdir() {
 #     operator inspects and removes it). The gate bounds the entry
 #     SET, not a healed entry's SIZE — subtrees stay group-writable by
 #     the heal's own contract (the #906 modules pins excepted — they
-#     pin the modules subtrees outside the worktrees registration
-#     dirs), so the agent can grow one between
+#     pin the modules subtrees outside git's worktree registration
+#     collections), so the agent can grow one between
 #     passes and the next update walks it (latency/DoS only: chown -R
 #     over agent-created files REDUCES agent control, no symlink is
 #     traversed);

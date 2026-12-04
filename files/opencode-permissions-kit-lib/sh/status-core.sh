@@ -554,7 +554,7 @@ status_section_git_heal() {
     # the whole storage subtree group-writable so agent worktrees keep
     # working — a group-write row there would fire on every healthy
     # adopted host. (The #906 modules pins carve one exception:
-    # modules subtrees OUTSIDE the worktrees registration dirs pin
+    # modules subtrees OUTSIDE git's worktree registration collections pin
     # developer-owned with no group write; the worktrees subtrees
     # stay free either way.) Same reader-side validation as the resolver's own
     # storage leg (_ghc_root_ok, the #674 a A1 mirror). Read from the

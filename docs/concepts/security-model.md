@@ -342,7 +342,7 @@ Operational notes:
   off the healed contract (developer-owned; classic trees also a
   sticky collection with no group write — the storage layout keeps
   the whole subtree group-writable by design, #779, except the
-  `modules` subtrees outside the worktrees registration dirs, pinned
+  `modules` subtrees outside git's worktree registration collections, pinned
   developer-owned with no group write since #906) and a swapped
   worktree `.git` pointer caught by the back-reference cross-check
   against the registration's `gitdir` file (a stale registration
@@ -412,8 +412,8 @@ Operational notes:
     classic tree (issue
     [#906](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/906),
     closing the agent's repo-config/hook write surface on module
-    gitdirs the classic pins already closed; modules under the
-    worktrees registration dirs stay free — the #779 agent-worktree
+    gitdirs the classic pins already closed; modules on the worktree
+    registration collections stay free — the #779 agent-worktree
     design). Opt-in like the heal
     hooks; `opk status` reports the layout in its
     `Git protection` section; measured friction and the walk-back:

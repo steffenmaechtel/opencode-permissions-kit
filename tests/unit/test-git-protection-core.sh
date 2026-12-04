@@ -1492,6 +1492,12 @@ printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/worktrees/col
 printf '[core]\n' >"$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config"
 touch "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/hooks/pre-commit"
 printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1/HEAD"
+# #907 c M3/S5: a symlinked entry ON free ground stays SILENT — the
+# pre-b-wave scan warned on any symlinked modules dir; the shape
+# skip (and the anchored top prune) deliberately drop the tamper
+# signal on ground the heal never touches. The assert: no output row
+# names reg1 (a warn would).
+ln -s "$WORK/symtarget-git" "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1/linked"
 chmod 2775 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules" \
     "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906" \
     "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks" \
@@ -1524,7 +1530,8 @@ esac
 if [ "$_rc" = 0 ] && [ "$_wt906ok" = 1 ] && [ "$_wt906cfg" = 664 ] && [ "$_reg1ok" = 1 ] &&
     [ "$_m1bok" = 1 ] &&
     [ "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config")" = 644 ] &&
-    ! printf '%s' "$_out" | grep -qF 'wt906'; then
+    ! printf '%s' "$_out" | grep -qF 'wt906' &&
+    ! printf '%s' "$_out" | grep -qF 'reg1'; then
     pass "modules heal: registration ground stays free by shape; a worktrees-named module pins (#907 a Q1, b M1)"
 else
     fail "modules heal: free-ground leg (rc=$_rc cfg=$_wt906cfg reg1=$(stat -c %A "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1") m1b=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod") out=$_out)"
