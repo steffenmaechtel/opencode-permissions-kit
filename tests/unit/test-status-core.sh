@@ -78,11 +78,12 @@ status_section_management
 _st_progress_tee _st_ddev_scan _st_ancestor_grants_x _st_root_blocker
 _st_dbdump_gap _st_ddev_basic _st_ddev_share_scan _st_ddev_router_ports
 _st_ddev_mkcert_ca _st_ddev_db_dumps _st_ddev_version _st_ddev_win_hosts
+_st_gh_free
 status_groups_hits status_sock_agent_reachable _st_hookspath_read
 status_sudo_verdict status_win_interop_verdict"
 # (#590 b F1 residue) _opk_timeout_ok stays unlisted BY DESIGN: the #248
 # sibling block below pins it BEHAVIORALLY (sourcing + broken-vs-healthy
-# call) — a removal/rename reddens that pin, so the list stays 26.
+# call) — a removal/rename reddens that pin, so it stays off this list.
 _ndefs="$(printf '%s\n' $_defs | wc -w | tr -d ' ')"
 _missing=""
 for _fn in $_defs; do
@@ -351,6 +352,31 @@ if printf '%s' "$_out" | grep -qF "$WORK/ghs/ptstor/ptmain.git/modules/sub — s
     pass "git-heal section: a module-level registration pointer collapses onto its module gitdir (#907 c M1)"
 else
     fail "git-heal section: module-level collapse (out=$(printf '%s' "$_out" | grep -E 'modules/sub|ptmw' | head -2)) (#907 c M1)"
+fi
+# #908 WO3: the NESTED worktree-of-module-in-worktree pointer (a
+# worktree created inside a submodule checkout that itself lives in
+# an agent worktree) collapses onto the module common gitdir ON
+# FREE GROUND — <stor>/<repo>.git/worktrees/w1/modules/S — where
+# the pins deliberately never hold. The drift loop's _st_gh_free
+# ancestry test must exempt it: entering the drift list would
+# render the pins' drift rows on every pass (the gitdir's
+# sticky-missing row; classic layouts also the worktree-collection
+# row, which is strict-layout-only and never renders for storage
+# children — #918 a R1). Positive anchor: the pinned main gitdir's
+# rows still render (the section still enumerates — the exemption
+# is shape-scoped, never a blindness).
+mkdir -p "$WORK/ghs/scan/ptnested" \
+    "$WORK/ghs/ptstor/ptmain.git/worktrees/w1/modules/S/worktrees/wt2"
+printf 'gitdir: %s\n' \
+    "$WORK/ghs/ptstor/ptmain.git/worktrees/w1/modules/S/worktrees/wt2" \
+    >"$WORK/ghs/scan/ptnested/.git"
+_out=$(_ghs_run || true)
+if printf '%s' "$_out" | grep -q "lockout.*$WORK/ghs/ptstor/ptmain.git/index is $(id -un)-owned" &&
+    ! printf '%s' "$_out" | grep -qF "worktrees/w1/modules/S" &&
+    ! printf '%s' "$_out" | grep -qF "wt2"; then
+    pass "git-heal section: a pointer onto free-ground module ground renders no drift rows (#908 WO3)"
+else
+    fail "git-heal section: free-ground exemption (out=$(printf '%s' "$_out" | grep -E 'w1/modules/S|wt2|ptmain.git/index' | head -2)) (#908 WO3)"
 fi
 # The degrade arm: resolver unavailable (entry's sourcing failed) —
 # ONE counted warn row names it, the classic rows still render, and

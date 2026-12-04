@@ -408,6 +408,40 @@ status_section_core() {
     fi
 }
 
+# _st_gh_free <resolved-gitdir>: rc 0 when the gitdir sits on free
+# ground — under a worktrees collection whose parent is
+# gitdir-shaped (HEAD + objects/). This is the _gphm_free ancestry
+# test (git-protection-core.sh) generalized to the drift loop
+# (#908 WO3). Two grounds make the pins deliberately never hold
+# there: the #779 sweep keeps agent worktrees working in storage
+# registration collections, and the #906 carve leaves the classic
+# layout's worktrees subtrees free too — a classic nested shape
+# (<proj>/.git/worktrees/w1/modules/S) is free by the same walk. A
+# pointer collapsing onto such a common gitdir — a worktree created
+# inside a submodule checkout that itself lives in an agent worktree
+# (<stor>/R.git/worktrees/w1/modules/S, the #907 d Q1 shape) — must
+# not enter the drift list: the pins' per-pass drift rows (the
+# gitdir's sticky-missing row always; on classic layouts also the
+# worktree-collection row, which is strict-layout-only and never
+# renders for storage children) would fire on every pass,
+# permanently, on deliberately free ground.
+_st_gh_free() {
+    _st_gfr_p=$1
+    while :; do
+        if [ "${_st_gfr_p##*/}" = worktrees ]; then
+            _st_gfr_par=${_st_gfr_p%/*}
+            if [ -e "$_st_gfr_par/HEAD" ] && [ -d "$_st_gfr_par/objects" ]; then
+                return 0
+            fi
+        fi
+        case "$_st_gfr_p" in
+            */*) _st_gfr_p=${_st_gfr_p%/*} ;;
+            *) break ;;
+        esac
+    done
+    return 1
+}
+
 # === Git heal hooks (issue #671) ==================================================
 # The hook-heal state row + per-root lockout rows. The heal hooks
 # (activated by `opk git-heal on` through the developer's global
@@ -610,7 +644,18 @@ status_section_git_heal() {
             continue
         fi
         if [ "$_st_gh_pt" = 1 ]; then
-            if _ghc_pt_target "$_st_gh_e"; then
+            # Free-ground exemption (#908 WO3 — _st_gh_free): a
+            # pointer collapsing onto a free-ground common gitdir
+            # (<stor>/R.git/worktrees/w1/modules/S — the pins
+            # deliberately never hold there) never enters the drift
+            # list; entering it would render the pins' drift rows on
+            # every pass. The exemption is enumeration-wide by
+            # design: the pin-independent content rows (repo keys,
+            # planted hooks, lockout, birth-net ACL) go silent for
+            # that gitdir too — free ground is agent-writable by
+            # design and the signal there is noise-bounded (the
+            # designed trade, #918 a R2).
+            if _ghc_pt_target "$_st_gh_e" && ! _st_gh_free "$_ghc_pt_out"; then
                 printf '%s\n' "$_ghc_pt_out" >>"$_st_gh_list"
             fi
         elif [ "$_st_gh_ptwarned" = 0 ]; then

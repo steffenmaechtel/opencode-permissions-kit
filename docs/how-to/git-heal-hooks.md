@@ -151,7 +151,22 @@ group write — and the agent cannot commit to it until the next
 `sudo opk update`; the birth net makes every entry born inside the
 gitdir group-accessible regardless of the creating shell's umask, and
 the hook firing right after the creating operation closes the gap
-immediately. Its repair rows ride the same log —
+immediately. On a **pinned storage module gitdir**
+(`<storage>/<repo>.git/modules/<sub>`) the group-write repair is
+scoped off: the storage heal's modules pins hold every directory
+there developer-owned `1755` with no group write by design, and a
+birth-net repair would loosen it until the next update re-pins — a
+permanent flip-flop. Classic module gitdirs keep the repair: the
+classic heal pins a module container's direct children only, so a
+classic module gitdir's `refs/heads` tree is group-writable by the
+update's own design and the birth net is load-bearing there. The
+default-ACL leg keeps running on module gitdirs (the modules pins
+strip no ACLs in the subtree except the `config`/`hooks` pairs),
+while a module gitdir that sits on free ground — at any nesting
+depth (`<gitdir>/worktrees/<id>/modules/<sub>` and the doubly-nested
+`<...>/modules/S/worktrees/w2/modules/T` form git produces) — keeps
+the full birth net: the pins deliberately never hold there and the
+agent writes there. Its repair rows ride the same log —
 `healed refdir <path>`, `armed refdir <path>`, `refdir-failed <path>`
 (paths relative to the gitdir) — and `refdir-failed` names an act the
 heal could not complete (an unreachable group, ACL-less filesystem).
