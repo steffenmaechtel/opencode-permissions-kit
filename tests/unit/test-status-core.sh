@@ -359,10 +359,12 @@ fi
 # FREE GROUND — <stor>/<repo>.git/worktrees/w1/modules/S — where
 # the pins deliberately never hold. The drift loop's _st_gh_free
 # ancestry test must exempt it: entering the drift list would
-# render permanent sticky-missing and worktree-collection rows on
-# a healthy host. Positive anchor: the pinned main gitdir's rows
-# still render (the section still enumerates — the exemption is
-# shape-scoped, never a blindness).
+# render the pins' drift rows on every pass (the gitdir's
+# sticky-missing row; classic layouts also the worktree-collection
+# row, which is strict-layout-only and never renders for storage
+# children — #918 a R1). Positive anchor: the pinned main gitdir's
+# rows still render (the section still enumerates — the exemption
+# is shape-scoped, never a blindness).
 mkdir -p "$WORK/ghs/scan/ptnested" \
     "$WORK/ghs/ptstor/ptmain.git/worktrees/w1/modules/S/worktrees/wt2"
 printf 'gitdir: %s\n' \

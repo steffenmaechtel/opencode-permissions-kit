@@ -55,22 +55,31 @@
 # both legs conditional — steady state stays ACT-free and row-quiet
 # (unlike the operand rows, which ride every attempt).
 # The MODE leg is scoped off PINNED module gitdirs (#908 WO2, the
-# #907 d M1 flip-flop): the #906 modules contract pins every dir
-# under a modules container developer-owned 1755 — deliberately NO
-# group write — and a g+rwxs repair here would un-pin a module
-# gitdir's refs/heads dirs until the next update re-pins, on every
-# hook firing, on both layouts. The scoping is a shape test
-# (_gh_pinned_module): a modules component whose parent is
-# gitdir-shaped (HEAD + objects/). Free-ground module gitdirs
-# (<gitdir>/worktrees/<id>/modules/<sub>) do not match — their
-# container's parent is a per-worktree registration dir (HEAD but no
-# objects/, probed #908) — and keep the full birth net: the pins
-# deliberately never hold there and the agent writes there (#779
-# free ground). The default-ACL leg keeps running on module gitdirs:
-# the #906 contract strips no ACLs in the modules subtree (only the
-# config/hooks pairs) and treats default presence as the designed
-# norm; a default entry governs future children's modes, never the
-# pinned dir's own.
+# #907 d M1 flip-flop — STORAGE layout only, re-derived #918 a Q1):
+# the STORAGE heal's modules contract (git-protection-core.sh) pins
+# EVERY dir under a modules container developer-owned 1755 —
+# deliberately NO group write — and a g+rwxs repair there would
+# un-pin a module gitdir's refs/heads dirs until the next update
+# re-pins, on every hook firing. The CLASSIC heal pins a container's
+# DIRECT children only (fs-baseline.sh's -maxdepth 1 arm), so a
+# classic module gitdir's refs/heads dirs are group-writable by the
+# update's own design and the birth-net repair is load-bearing there
+# — the scoping must NOT reach classic. The scoping is a shape test
+# (_gh_pinned_module): the NEAREST decisive ancestor decides —
+# walking up, the closest worktrees component with a gitdir-shaped
+# parent (the #779 free ground) or modules component with a
+# gitdir-shaped parent (the pinned container), and the container only
+# pins under the storage root. git places linked-worktree module
+# gitdirs at <...>/modules/S/worktrees/w2/modules/T (probed #918 a
+# S1), so a deeper worktrees collection re-frees ground an ancestral
+# container would pin — the nearest-decisive walk keeps the whole
+# free-ground family (<gitdir>/worktrees/<id>/modules/<sub> and its
+# nested forms) on the full birth net: the pins deliberately never
+# hold there and the agent writes there. The default-ACL leg keeps
+# running on module gitdirs: the #906 contract strips no ACLs in the
+# modules subtree (only the config/hooks pairs) and treats default
+# presence as the designed norm; a default entry governs future
+# children's modes, never the pinned dir's own.
 # The class it
 # closes: a dev-laid slash-branch dir born under umask 022 is 2755
 # (setgid inherited, NO group write) — the agent cannot lock refs
@@ -92,7 +101,8 @@
 # trees): the gitdir argument is allowlisted literally, then again on
 # the realpath-resolved form (a symlinked gitdir must not smuggle an
 # outside path past the literal check); the gitdir SHAPE is verified
-# (HEAD + objects/ -- a worktree registration has neither and is
+# (HEAD + objects/ -- a worktree registration carries HEAD but no
+# objects/ and is
 # rejected by construction); every operand is [ -L ]-gated and
 # hardlinked operands are skipped (a hardlink planted at .git/index
 # would chown the shared inode -- protected_hardlinks is the kernel's
@@ -269,6 +279,22 @@ _gh_root_ok() {
     return 0
 }
 
+# The git-protection storage root (#704 O4), resolved ONCE through the
+# same reader gate every consumer uses: the GH_STORAGE seam (test
+# scope — it never survives sudo's env_reset), then GITDIR_STORAGE
+# from install.conf. Refused or empty -> _gh_storage stays EMPTY and
+# _gh_storage_ok 0: every storage-keyed arm disables itself (the
+# #787 a A1 discipline — an empty prefix must never degenerate a case
+# pattern into /*, the all-paths inversion).
+_gh_storage=""
+_gh_storage_ok=0
+_gh_stor_cand="${GH_STORAGE:-$(sed -n 's/^GITDIR_STORAGE=//p' \
+    /etc/opencode-permissions-kit/install.conf 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")}"
+if [ -n "$_gh_stor_cand" ] && _gh_root_ok "$_gh_stor_cand"; then
+    _gh_storage="$_gh_root_norm"
+    _gh_storage_ok=1
+fi
+
 # allowlisted <path>: rc 0 when <path> equals or sits under a root
 # listed in the projects config (one absolute root per line; # and
 # empty lines ignored — projects.conf format; every line runs the
@@ -277,10 +303,10 @@ _gh_root_ok() {
 # git-protection storage root (#704 O4): after adoption the common
 # gitdir lives OUTSIDE every projects.conf root, in the external
 # storage — it is honored like a conf root, through the SAME reader
-# gate, so a bogus install.conf line never authorizes a heal either
-# (the value "none" is the declined marker, not a path: the absolute
-# form arm refuses it). GH_STORAGE is the test seam (never survives
-# sudo's env_reset).
+# gate (resolved once at startup, the hoisted block above; a bogus
+# install.conf line never authorizes a heal either — the value "none"
+# is the declined marker, not a path: the absolute form arm refuses
+# it). GH_STORAGE is the test seam (never survives sudo's env_reset).
 _gh_allowlisted() {
     _gh_p="$1"
     [ -f "$_gh_conf" ] || return 1
@@ -291,15 +317,9 @@ _gh_allowlisted() {
             "$_gh_root_norm" | "$_gh_root_norm"/*) return 0 ;;
         esac
     done <"$_gh_conf"
-    _gh_storage="${GH_STORAGE:-$(sed -n 's/^GITDIR_STORAGE=//p' \
-        /etc/opencode-permissions-kit/install.conf 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")}"
-    case "$_gh_storage" in
-        /*) ;;
-        *) return 1 ;;
-    esac
-    _gh_root_ok "$_gh_storage" || return 1
+    [ "$_gh_storage_ok" = 1 ] || return 1
     case "$_gh_p" in
-        "$_gh_root_norm" | "$_gh_root_norm"/*) return 0 ;;
+        "$_gh_storage" | "$_gh_storage"/*) return 0 ;;
     esac
     return 1
 }
@@ -326,7 +346,8 @@ _gh_allowlisted "$gd" ||
     exit 1
 }
 # Gitdir shape: a COMMON gitdir carries HEAD and objects/. A worktree
-# registration dir has neither -> rejected here by construction (and
+# registration dir carries HEAD but no objects/ -> rejected here by
+# construction (and
 # it needs no healing: registration dirs are non-sticky by heal
 # design, #655 -- only the common gitdir's operand metadata matters).
 if [ ! -e "$gd/HEAD" ] || [ ! -d "$gd/objects" ]; then
@@ -377,29 +398,51 @@ for f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
     fi
 done
 
-# _gh_pinned_module <resolved-gitdir>: rc 0 when the gitdir sits under
-# a modules container whose parent is gitdir-shaped (HEAD + objects/)
-# — the #906 modules contract's pinned form, classic (.git/modules/)
-# and storage (<stor>/<repo>.git/modules/) alike, nested module
-# gitdirs (modules/<a>/modules/<b>) included via the walk-up. The
-# shape is _gphm_free mirrored (git-protection-core.sh): there a
-# worktrees collection under a gitdir-shaped parent marks the free
-# ground the pins never hold, here a modules container under a
-# gitdir-shaped parent marks the pinned ground. A per-worktree
-# registration dir carries HEAD but no objects/ (probed #908 WO2), so
-# a module gitdir inside a worktrees collection does NOT match — the
-# free ground keeps the full birth net.
+# _gh_pinned_module <resolved-gitdir>: rc 0 when the gitdir's
+# refs/heads subtree sits under the #906 modules contract's
+# WHOLE-SUBTREE pin — the STORAGE heal's contract only. Two gates,
+# re-derived #918 a S1 + Q1:
+#   nearest-decisive ancestor — walking up, the closest component
+#     named worktrees with a gitdir-shaped parent (the #779 free
+#     ground) or modules with a gitdir-shaped parent (the pinned
+#     container) decides; git places linked-worktree module gitdirs
+#     at <...>/modules/S/worktrees/w2/modules/T (probed #918 a S1 —
+#     git mirrors the submodule's worktree path), so a deeper
+#     worktrees collection re-frees ground an ancestral container
+#     would pin, and the whole free-ground family
+#     (<gitdir>/worktrees/<id>/modules/<sub> included) keeps the
+#     full birth net;
+#   storage-root gate — the classic heal pins a container's DIRECT
+#     children only (fs-baseline.sh's -maxdepth 1 arm), so a classic
+#     module gitdir's refs/heads dirs are group-writable by the
+#     update's own design and the birth-net repair is load-bearing
+#     there; only the storage root's subtree pins every dir. The
+#     emptiness re-gate (the #787 a A1 inversion): an empty storage
+#     would degenerate the case pattern to /* and match every gitdir,
+#     so no storage means no scoping at all.
 _gh_pinned_module() {
+    [ "$_gh_storage_ok" = 1 ] || return 1
     _gh_pm_p=$1
     while :; do
-        if [ "${_gh_pm_p##*/}" = modules ]; then
-            _gh_pm_par=${_gh_pm_p%/*}
-            if [ -e "$_gh_pm_par/HEAD" ] && [ -d "$_gh_pm_par/objects" ]; then
-                return 0
-            fi
-        fi
+        _gh_pm_par=${_gh_pm_p%/*}
+        [ -n "$_gh_pm_par" ] || break
+        case "${_gh_pm_p##*/}" in
+            worktrees)
+                if [ -e "$_gh_pm_par/HEAD" ] && [ -d "$_gh_pm_par/objects" ]; then
+                    return 1
+                fi
+                ;;
+            modules)
+                if [ -e "$_gh_pm_par/HEAD" ] && [ -d "$_gh_pm_par/objects" ]; then
+                    case "$_gh_pm_p" in
+                        "$_gh_storage" | "$_gh_storage"/*) return 0 ;;
+                        *) return 1 ;;
+                    esac
+                fi
+                ;;
+        esac
         case "$_gh_pm_p" in
-            */*) _gh_pm_p=${_gh_pm_p%/*} ;;
+            */*) _gh_pm_p=$_gh_pm_par ;;
             *) break ;;
         esac
     done
@@ -415,17 +458,18 @@ _gh_pinned_module() {
 # top, before its acts (L5, the header pairing note).
 _gh_rd="$gd/refs/heads"
 # The mode-leg scoping (#908 WO2 — the header block above): on a
-# pinned module gitdir only the defaults leg rides into the worker
-# (mleg=0); the g+rwxs repair would fight the #906 1755 pins until
-# the next update re-pins (the #907 d M1 flip-flop, both layouts,
-# hook path and on-sweep alike). The say is the skip-line idiom —
-# stderr only, which the hook context discards; no audit row: a
-# steady-state module workflow would flood the log the operand rows
-# already ride.
+# PINNED STORAGE module gitdir only the defaults leg rides into the
+# worker (mleg=0); the g+rwxs repair would fight the storage heal's
+# 1755 whole-subtree pins until the next update re-pins (the #907
+# d M1 flip-flop, storage layout, hook path and on-sweep alike).
+# Classic module gitdirs and every free-ground form keep the repair.
+# The say is the skip-line idiom — stderr only, which the hook
+# context discards; no audit row: a steady-state module workflow
+# would flood the log the operand rows already ride.
 _gh_rmode=1
 if _gh_pinned_module "$gd"; then
     _gh_rmode=0
-    say "module gitdir under the modules pins — refs/heads mode leg scoped off"
+    say "module gitdir under the storage modules pins — refs/heads mode leg scoped off"
 fi
 if [ -L "$gd/refs" ] || [ -L "$_gh_rd" ]; then
     say "skip (symlink): $_gh_rd"

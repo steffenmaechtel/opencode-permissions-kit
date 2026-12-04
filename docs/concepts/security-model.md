@@ -356,7 +356,11 @@ Operational notes:
   that split and skips a pointer collapsed onto a free-ground common
   gitdir (#908 WO3 — a worktree created inside a submodule checkout
   that itself lives in an agent worktree sits where the pins
-  deliberately never hold, so it renders no sticky or worktree rows))
+  deliberately never hold, so none of the git-heal rows render for
+  it: the pins' drift rows there are by-design noise, and the
+  pin-independent content rows (planted hooks, suspicious repo keys,
+  lockout, birth-net ACL) go silent with it — the designed trade,
+  free ground being agent-writable by design))
   (a missing `getfacl` degrades the ACL leg to one warn row; removal
   stays a human decision).
 - **Wholesale swap of `.git` or a whole project dir (W1/W2 — the

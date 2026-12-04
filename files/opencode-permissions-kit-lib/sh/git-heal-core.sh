@@ -461,10 +461,13 @@ _ghc_root_ok() {
 #     passes heal-index-head's gates and IS healed by the on-sweep —
 #     the operand re-pin matches the hook path's pre-existing
 #     behavior (--git-common-dir of a submodule worktree is the
-#     module gitdir); the birth-net MODE leg is scoped off pinned
-#     module gitdirs there (#908 WO2 — the #907 d M1 flip-flop
-#     closed), so the on-sweep no longer loosens what the #906 pins
-#     hold.
+#     module gitdir); the birth-net MODE leg is scoped off the
+#     STORAGE layout's pinned module gitdirs there (#908 WO2 — the
+#     storage-side #907 d M1 flip-flop closed; the classic heal pins
+#     a container's direct children only, so the classic refs/heads
+#     subtrees were never pinned and keep the full birth net —
+#     re-derived #918 a Q1), so the on-sweep no longer loosens what
+#     the storage pins hold.
 _ghc_pt_target() {
     _ghc_pt_file=$1
     [ -f "$_ghc_pt_file" ] || return 1

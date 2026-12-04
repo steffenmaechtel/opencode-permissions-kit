@@ -174,10 +174,13 @@ arbitrary depth — git mirrors the submodule's worktree path) and
 each module's `config`/`hooks` land developer-owned with **no group
 write**, while the module gitdirs keep their birth-net default ACLs
 and the git-heal hooks' `refs/heads` group-write repair is scoped off
-the pinned module gitdirs (only the default-ACL leg rides there — a
-group-write repair would loosen the pins until the next update
-re-pins; module gitdirs on worktree-registration free ground keep the
-full birth net).
+the pinned STORAGE module gitdirs (only the default-ACL leg rides
+there — a group-write repair would loosen the whole-subtree pins
+until the next update re-pins). Classic module gitdirs keep the
+repair — the classic heal pins a container's direct children only,
+so their refs/heads trees stay group-writable by design — and module
+gitdirs on worktree-registration free ground, at any nesting depth,
+keep the full birth net.
 Modules on git's WORKTREE REGISTRATION ground are deliberately NOT
 pinned: a `worktrees` collection whose PARENT directory is a gitdir
 (the storage gitdir's own `worktrees/`, and each module gitdir's
