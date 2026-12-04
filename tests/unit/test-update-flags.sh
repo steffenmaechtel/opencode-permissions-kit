@@ -72,8 +72,11 @@ fi
 
 # --- 2. functional: major-aware resolution + candidate survives (issue #99) ------
 # Fake curl on PATH: registry.npmjs.org answers the dist-tags doc (no -o)
-# or "downloads" an npm-layout tarball (-o); api.github.com answers the
-# releases/latest tag (no -o) or a GitHub-layout tarball (-o).
+# or "downloads" an npm-layout tarball (-o); the api.github.com/catch-all
+# arms answer the FLIPPED upstream (v2.4.4, 2026-12-03) — the shipped
+# major-1 resolver must never call them (it pins statically, issue #903);
+# a regression to the live resolve would surface 2.4.4 and red the 2b
+# pin. The -o arm still serves the GitHub-layout 1.x tarball fetch.
 mkdir -p "$WORK/bin" "$WORK/fixture" "$WORK/fixture-npm/package/bin"
 printf '#!/bin/sh\necho "opencode version 9.9.9"\n' >"$WORK/fixture/opencode"
 chmod +x "$WORK/fixture/opencode"
@@ -101,10 +104,10 @@ case " \$_args " in
         printf '{"_id":"cli","dist-tags":{"latest":"2.1.99","next":"2.2.0-beta.1"},"versions":{}}\n'
         ;;
     *api.github.com*)
-        printf '{"tag_name":"v1.18.99"}\n'
+        printf '{"tag_name":"v2.4.4"}\n'
         ;;
     *)
-        printf '{"tag_name":"v1.18.99"}\n'
+        printf '{"tag_name":"v2.4.4"}\n'
         ;;
 esac
 FAKE
@@ -178,15 +181,33 @@ else
     fail "update-core: post-copy failure message never names a backup that was never taken (W6)"
 fi
 
-# 2b. latest resolution per major (npm dist-tag vs GitHub releases/latest)
+# 2b. latest resolution per major (npm dist-tag for 2, static pin for 1)
 _re_rc=0
 _re=$(run_resolver "$WORK/bin" "$WORK/stub-v2" 'resolve_latest_opencode_version 2') || _re_rc=$?
 [ "$_re_rc" -eq 0 ] && [ "$_re" = "2.1.99" ] && pass "resolve: major 2 resolves through the npm dist-tag" ||
     fail "resolve: major 2 resolves through the npm dist-tag (rc=$_re_rc got: '$_re')"
 _re_rc=0
 _re=$(run_resolver "$WORK/bin" "$WORK/stub-v1" 'resolve_latest_opencode_version 1') || _re_rc=$?
-[ "$_re_rc" -eq 0 ] && [ "$_re" = "1.18.99" ] && pass "resolve: major 1 resolves through GitHub releases/latest" ||
-    fail "resolve: major 1 resolves through GitHub releases/latest (rc=$_re_rc got: '$_re')"
+[ "$_re_rc" -eq 0 ] && [ "$_re" = "1.19.6" ] && pass "resolve: major 1 resolves the static 1.19.6 pin (issue #903)" ||
+    fail "resolve: major 1 resolves the static 1.19.6 pin (rc=$_re_rc got: '$_re')"
+
+# 2b-2. the pinned arm keeps the #99 fail-loud contract: a junk major
+# (neither 1 nor 2 reaching the resolver) refuses rc != 0 with no output
+# — the assert checks both shapes, not rc alone.
+_re_rc=0
+_re=$(run_resolver "$WORK/bin" "$WORK/stub-v2" 'resolve_latest_opencode_version 9') || _re_rc=$?
+[ "$_re_rc" -ne 0 ] && [ -z "$_re" ] && pass "resolve: junk major refused with no output (issue #99)" ||
+    fail "resolve: junk major refused with no output (rc=$_re_rc got: '$_re')"
+
+# 2b-3. the pin literal re-validates its channel shape at runtime: a
+# mis-edited literal resolving to a 2.x value refuses loud instead of
+# crossing majors (the caller trusts the resolved shape, issue #99).
+sed 's/"1\.19\.6"/"2.9.9"/' "$FUNCS" >"$WORK/funcs-badpin.sh"
+_badrc=0
+_bad=$(PATH="$WORK/bin:$PATH" SYSTEM_BIN="$WORK/stub-v2" CONFDIR="$WORK/conf" \
+    sh -c ". '$WORK/funcs-badpin.sh' && resolve_latest_opencode_version 1" 2>/dev/null) || _badrc=$?
+[ "$_badrc" -ne 0 ] && [ -z "$_bad" ] && pass "resolve: mis-edited pin literal refuses loud (issue #99)" ||
+    fail "resolve: mis-edited pin literal must refuse loud (rc=$_badrc got: '$_bad')"
 
 # 2c. a dist-tag outside the wanted major fails loudly (no silent crossing)
 mkdir -p "$WORK/bin3"
@@ -551,8 +572,12 @@ if live_src "$UPDATE" | grep -q -- '--major 1|2' &&
 else
     fail "flag: help text documents --major and --version"
 fi
+# The requested-major guard moved with the static pin (issue #903): the
+# 2.x arm still echoes the live resolve, the 1.x arm guards the major
+# argument and re-validates the pin literal's shape before echoing it.
 if live_src "$UPDATE_CORE" | grep -A1 -F '2.*)' | grep -qF 'echo "$_rlov_ver"' &&
-    live_src "$UPDATE_CORE" | grep -A1 -F '1.*)' | grep -qF 'echo "$_rlov_ver"'; then
+    live_src "$UPDATE_CORE" | grep -A1 -F 'case "$_rlov_major" in' | grep -qF '1)' &&
+    live_src "$UPDATE_CORE" | grep -qF '_rlov_ver="1.19.6"'; then
     pass "resolve: latest-version resolution guards the requested major"
 else
     fail "resolve: latest-version resolution guards the requested major"

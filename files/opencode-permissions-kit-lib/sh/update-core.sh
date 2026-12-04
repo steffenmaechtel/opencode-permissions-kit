@@ -1087,10 +1087,13 @@ install_binary() {
     # upstream channels (npm registry / GitHub releases, fetch_opencode_
     # version) with TLS as the only trust anchor — no digest or signature
     # check, mirroring the official installer's model. Digest pinning was
-    # considered and declined: the kit resolves *latest* at runtime, and a
-    # pinned digest means a pinned version — that kills the resolution
+    # considered and declined: 2.x resolves *latest* at runtime, and a
+    # pinned digest means a pinned version — that kills the 2.x resolve
     # (the kit's own SHA256SUMS standard works because the kit controls
-    # its release artifacts; upstream's don't stand still). Fetched bytes
+    # its release artifacts; upstream's don't stand still). The 1.x
+    # channel is statically pinned since #903, where a digest of the
+    # pinned release would be design-compatible if a hardening need
+    # arises there. Fetched bytes
     # execute as ROOT at every probe of the opencode binary in the
     # update path — this run's fresh candidate below; the freshly
     # deployed $SYSTEM_BIN (opencode_version_line right after the
@@ -1231,11 +1234,19 @@ current_opencode_major() {
 }
 
 # Latest version for a major (issue #99): upgrades never hop majors
-# silently. 1.x resolves through GitHub releases/latest (still the 1.x
-# channel), 2.x through the npm dist-tag `latest` of @opencode/cli-<target>
-# — the channel the official v2 installer resolves through; 2.x ships no
-# GitHub release assets (internal/records/opencode-2x.md §8). A resolution
-# outside the requested major fails loudly instead of crossing majors.
+# silently. 2.x resolves through the npm dist-tag `latest` of
+# @opencode/cli-<target> — the channel the official v2 installer resolves
+# through; 2.x ships no GitHub release assets
+# (internal/records/opencode-2x.md §8). 1.x is STATICALLY PINNED (issue
+# #903): since the 2026-12-03 upstream flip, GitHub releases/latest
+# answers 2.x, the old live resolve fell through its anchored 1.* case to
+# return 1 and blocked the default latest-of-major upgrade resolve
+# outright (an explicit --version bypassed the resolver). The pin carries
+# the newest 1.x release at flip time (1.19.6, verified non-prerelease),
+# the same value the CI -1x lanes carry since pr-901; a future 1.x drop
+# re-opens it by hand (the releases-list re-anchor stays the recorded
+# alternative, opencode-2x.md §10.5). A resolution outside the requested
+# major still fails loudly instead of crossing majors.
 resolve_latest_opencode_version() {
     _rlov_major="$1"
     _rlov_target=$(detect_target) || return 1
@@ -1276,13 +1287,24 @@ except Exception:
             *) return 1 ;;
         esac
     else
-        _rlov_ver=$(curl -fsSL --max-time 10 \
-            https://api.github.com/repos/anomalyco/opencode/releases/latest 2>/dev/null |
-            sed -n 's/.*"tag_name": *"v\([^"]*\)".*/\1/p' || true)
-        case "$_rlov_ver" in
-            1.*)
-                echo "$_rlov_ver"
-                return 0
+        # Static pin (issue #903): no resolve request at all — the flip
+        # made releases/latest lie about the 1.x channel. The case guards
+        # the REQUEST: any major but 1 refuses. The old arm anchored the
+        # RESOLVED value instead; with a static pin no off-channel
+        # resolution can occur, so the guard moved from the result to the
+        # request — the shape re-check below keeps a value-side tripwire.
+        case "$_rlov_major" in
+            1)
+                _rlov_ver="1.19.6"
+                # A mis-edited pin literal refuses loud instead of
+                # crossing majors (the caller trusts the resolved shape).
+                case "$_rlov_ver" in
+                    1.*)
+                        echo "$_rlov_ver"
+                        return 0
+                        ;;
+                    *) return 1 ;;
+                esac
                 ;;
             *) return 1 ;;
         esac
@@ -1405,6 +1427,15 @@ update_binary_upgrade() {
                     ui_detail "to switch the opencode major run: opk upgrade-opencode --major 1|2"
                 fi
                 log "opencode binary upgrade skipped: no $_up_major.x release resolved"
+            else
+                case "$_up_major" in
+                    1)
+                        # Surface the pin where the user watches (issue
+                        # #905 round a S1): the 1.x "latest" is the
+                        # static pin, not a live resolve.
+                        ui_detail "opencode 1.x resolves through the static pin; --version overrides"
+                        ;;
+                esac
             fi
         fi
         if [ -n "$_up_ver" ]; then

@@ -3,11 +3,15 @@
 > Status: **CURRENT (work in progress).** What the kit does today to stay
 > compatible with opencode 1.x **and** 2.x (2.x ships through the npm
 > registry — `@opencode/cli-<target>`, dist-tag `latest`; GitHub
-> `releases/latest` stays on 1.x), what was verified, and what is
+> `releases/latest` answered 1.x until the 2026-12-03 flip, answers 2.x
+> since — the kit's 1.x resolve is statically pinned, §8 + §10 item 5),
+> what was verified, and what is
 > still open. Issue #80. The 2.x migration guide
 > (<https://opencode.ai/v2/docs/migrate-v1/>) is the upstream reference;
 > where wording differs from the code, the code wins. Claims verified
-> against the code 2026-10-23 (issue #176).
+> against the code 2026-10-23 (issue #176); the 2026-12-03 flip/pin
+> claims in the header were re-verified against the shipped code and
+> the upstream releases API on 2026-12-04 (pr-905).
 
 ## 1. What changed in opencode 2.x (kit-relevant)
 
@@ -375,3 +379,14 @@ issues #80/#81:
    install's upgrade resolve fails loudly (its designed fail-loud
    contract); it needs the same treatment (pin or releases-list
    re-anchor) in a shipped-code wave.
+   *Update 2026-12-03 (issue #903, CLOSED):* the shipped-code wave took
+   the pin — the major=1 arm statically resolves 1.19.6 (maintainer
+   decision, CI parity with pr-901), asks no resolve request at all,
+   and keeps the fail-loud refusal for any non-1 major (the #99
+   never-cross-majors contract). The releases-list re-anchor stays the
+   recorded alternative: if another 1.x release lands, re-open the pin
+   by hand — the literal and its flags live in the update-core.sh pin
+   arm (value-shape tripwire), the test-update-flags.sh 2b/2b-3 pins and
+   the :580-line requested-major source pin in the same suite, and the
+   three docs pages embedding the version (reference/cli.md,
+   how-to/update.md, reference/compatibility.md).

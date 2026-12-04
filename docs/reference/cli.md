@@ -672,9 +672,11 @@ error; `KIT_SHA_VERIFY=0` is the break-glass) — details in the
 | `-h`, `--help` | Print the usage block |
 
 Upgrades never cross majors silently: without `--major` / `--version` the
-latest release **of the installed major** is used (1.x resolves through
-GitHub releases, 2.x through npm). `opk upgrade-opencode` is the shorthand
-for `update --yes --only-binary` — extra flags pass through:
+latest release **of the installed major** is used (2.x resolves through
+npm; 1.x is statically pinned to 1.19.6 — the newest 1.x release when the
+pin was set, since upstream's GitHub releases endpoint answers 2.x; a
+future 1.x drop is re-pinned by hand). `opk upgrade-opencode` is the
+shorthand for `update --yes --only-binary` — extra flags pass through:
 
 ```bash
 sudo opk upgrade-opencode                 # latest of the current major
