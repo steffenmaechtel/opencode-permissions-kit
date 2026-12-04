@@ -402,10 +402,12 @@ esac
 # find failing ONLY the lane's own invocation shape (a vanished traversed
 # dir: GNU find exits 1, stderr discarded) counts into _FSB_ERRORS through
 # _fsb_heal_err — the counted warn row, never a silent swallow (the
-# storage twin's #908 WO4 shape, closed here too). Lane keying mirrors
-# the storage twin's stubs: the top-level lane is the only -type l find
-# WITHOUT -maxdepth here; the per-container lane carries -maxdepth (the
-# direct-children scan); the counted -type d scans pass both stubs. The
+# storage twin's #908 WO4 shape, closed here too). Lane keying: the
+# per-container lane carries -maxdepth (the direct-children scan) and
+# the counted -type d scans pass both stubs; the top-level lane AND
+# the driver's symlinked-.git scan (#909 b A3, also -type l without
+# -maxdepth) BOTH match stub 1 — run 1 counts two rows, and the
+# needle's uniqueness is what discriminates, not the keying. The
 # _rc=$? capture is ESCAPED — an unquoted heredoc expands it at write
 # time (the #908 WO4 C1 slip, not repeated here).
 mkdir -p "$WORK/heal-twin1/proj/.git/modules/vendor/pkg/hooks" "$WORK/heal-twin1-bin"
@@ -471,6 +473,36 @@ if printf '%s\n' "$F1TWIN2_OUT" | grep -qF 'the symlinked-entry scan (find) fail
     pass "heal: a vanished dir counts the per-container symlink lane loud (#909 a B1)"
 else
     fail "heal: per-container symlink lane tally (out=$(printf '%s\n' "$F1TWIN2_OUT" | grep 'failed on' | head -1))"
+fi
+
+# The driver-level symlinked-.git scan (#909 b A3 — the third lane
+# shape, armed by this wave): a stub keyed on -type l WITH a .git
+# token fails ONLY that scan (the -type d enumeration passes on -type,
+# lane 1 carries -name modules, the counted scans -type d).
+cat >"$WORK/heal-twin1-bin/find" <<STUB_EOF
+#!/bin/sh
+# test stub: find fails the DRIVER symlinked-.git scan's invocation
+# form (-type l with a .git token) — the vanished-dir injection; every
+# other invocation passes to the real binary (baked at write time).
+_tl=0
+_ng=0
+_prev=""
+for _a in "\$@"; do
+    [ "\$_prev" = -type ] && [ "\$_a" = l ] && _tl=1
+    [ "\$_a" = .git ] && _ng=1
+    _prev="\$_a"
+done
+$(command -v find) "\$@"
+_rc=\$?
+[ "\$_tl" = 1 ] && [ "\$_ng" = 1 ] && exit 1
+exit "\$_rc"
+STUB_EOF
+F1TWIN3_OUT="$(FS_SUDO="" PATH="$WORK/heal-twin1-bin" \
+    sh -c '. "$1" && _fsb_heal_git "$2/" "$3"' _ "$LIB" "$WORK/heal-twin1/proj" "$HGGRP" 2>&1)"
+if printf '%s\n' "$F1TWIN3_OUT" | grep -qF 'the symlinked-.git scan (find) failed on'; then
+    pass "heal: a vanished dir counts the driver symlinked-.git scan loud (#909 b A3)"
+else
+    fail "heal: driver symlinked-.git lane tally (out=$(printf '%s\n' "$F1TWIN3_OUT" | grep 'failed on' | head -1))"
 fi
 
 # d S2 + #818 a S1: the temp registrations — a RECORDING _tmp_track

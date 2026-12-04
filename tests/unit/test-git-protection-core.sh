@@ -1675,12 +1675,14 @@ fi
 # every other operand passes to the real binary (the house stub
 # idiom). The ACL strip stays perm class: a refusing setfacl warns
 # and the heal stays green (#754 a C1, the modules twin's shape).
-# Surgicality note (#909 a C2): the suffix key ALSO matches module
-# operands ending /config|/hooks (_gp_mod_pin, the modules ACL
-# strips) — the pins stay discriminative because the top-level arms
-# return BEFORE _gp_heal_modules runs and the rhproj.git fixture
-# carries no modules container; a future modules-bearing rhproj
-# fixture must re-key these stubs.
+# Surgicality note (#909 a C2, mechanism corrected #909 b C2): the
+# suffix key ALSO matches module operands ending /config|/hooks
+# (_gp_mod_pin, the modules ACL strips). For the chown/chmod stubs the
+# top-level ownership arms return BEFORE _gp_heal_modules runs; for
+# the setfacl stub the top-level ACL strips are warn-and-continue
+# (#754 a C1) — there the discrimination rests on the fixture shape
+# alone: rhproj.git carries no modules container. A future
+# modules-bearing rhproj fixture must re-key all three stubs.
 mkdir -p "$WORK/chnconf-bin"
 cat >"$WORK/chnconf-bin/chown" <<STUB_EOF
 #!/bin/sh
@@ -2225,8 +2227,9 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
     "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF 'storage reheal failed on' &&
-    printf '%s' "$_out" | grep -qF 'cannot set the sticky bit'; then
-    pass "reheal: a sticky-failure heal fails the pass too (A6, #783 a)"
+    printf '%s' "$_out" | grep -qF 'cannot set the sticky bit' &&
+    printf '%s' "$_out" | grep -qF 'no rollback; the earlier steps already applied'; then
+    pass "reheal: a sticky-failure heal fails the pass too (A6, #783 a; A1 tail needle #909 b D6)"
 else
     fail "reheal: sticky-failure arm (rc=$_rc out=$_out) (#783 a A6)"
 fi

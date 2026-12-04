@@ -619,6 +619,10 @@ for path in paths:
             _gpsu_failed=1
             continue
         }
+        # Deliberate residual (#909 a B3, re-reported #909 b D3): the
+        # temp is this run's own mktemp output, moments old — a failed
+        # chmod/strip here is exotic and lands wrong-mode LOUD at the
+        # consumer, never silently unprotected.
         chmod 664 "$_gpsu_tmp"
         setfacl -b "$_gpsu_tmp" 2>/dev/null
         mv -f "$_gpsu_tmp" "$_gpsu_g" || {
@@ -961,8 +965,9 @@ _gp_heal_modules() {
 # pass the moved tree is already group-shared, the chown pass then
 # flips ownership without re-opening a plant window). Failure
 # semantics (#754 a C1, closing the A9 trigger): the load-bearing
-# ownership/sticky steps and the config/hooks pins return 1 (the
-# caller's rollback arm is LIVE; the pins rc-loud since #908 WO1);
+# ownership/sticky steps and the config/hooks and COMMIT_EDITMSG
+# pins return 1 (the caller's rollback arm is LIVE; the pins
+# rc-loud since #908 WO1 / #909 a A3);
 # the perm-walk failures warn and continue (partial perms are
 # recoverable, an un-owned or un-sticky gitdir is not). The modules
 # arm (issue #906) extends the same contract below the gitdir —
@@ -1167,7 +1172,8 @@ _gp_reheal_storage() {
     done
     if [ "$_gprs_n" -gt 0 ]; then
         ui_detail "storage reheal: existing storage entries walked through the current"
-        ui_detail "gitdir heal contract (sticky, birth-net default ACLs, config/hooks pins, operand set): $_gprs_n"
+        ui_detail "gitdir heal contract (sticky, birth-net default ACLs, config/hooks,"
+        ui_detail "COMMIT_EDITMSG and modules pins, operand set): $_gprs_n"
     fi
     return 0
 }
@@ -1693,6 +1699,9 @@ _gp_migrate_one() {
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
+    # Deliberate residual (#909 a B3): twin of the module-pointer
+    # staging disposition at _gp_submodules — same mktemp temp, same
+    # exotic-failure shape.
     chmod 664 "$_gpm_tmp"
     setfacl -b "$_gpm_tmp" 2>/dev/null
     mv -f "$_gpm_tmp" "$_gpm_p/.git" || {
