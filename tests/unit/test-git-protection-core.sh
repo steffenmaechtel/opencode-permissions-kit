@@ -17,7 +17,17 @@
 #     reheal sweep (drift heal, the symlink/foreign/junk skip gates,
 #     the #840 birth-net arms: adopt arms the default-ACL template,
 #     hooks stays un-armed by pin ordering, strip -> update ->
-#     re-armed),
+#     re-armed), the #906 modules arms (the storage-side #655 a C3
+#     contract: container + module child gitdirs pinned dev-owned
+#     with no group write, module config/hooks like the top-level
+#     pair, the child's birth net kept armed, the adoption path's
+#     twin, the symlinked container/child skip gates, the
+#     free-ground shape gate (registration collections skipped by
+#     SHAPE, worktrees-named modules pinned, free-ground symlinks
+#     silent — the #779 design, #907 a Q1 + b M1 + c M3/S5), the
+#     mktemp and chown-failure loudness
+#     arms, the perm-class ACL-strip warn-and-continue arm
+#     (#907 a S1)),
 #     the #853 submodule arms (a checked-out submodule's .git FILE
 #     and its relative core.worktree follow the moved gitdir —
 #     migrate, the mixed nested-first state, the parent-first nested
@@ -171,7 +181,7 @@ _defs="_gp_libdir _gp_var _gp_devuser _gp_agentuser _gp_group _gp_root_ok
 _gp_conf_path _gp_storage _gp_storage_derive _gp_enabled _gp_nosym _gp_storage_init
 _gp_persist_storage
 _gp_drop_storage _gp_has_i _gp_devgit _gp_verify _gp_rollback _gp_worktrees
-_gp_perm_walk _gp_heal_gitdir _gp_reheal_storage _gp_pform_ok _gp_storage_sane _gp_unnest _gp_conf_root_p
+_gp_perm_walk _gp_mod_ok _gp_mod_pin _gphm_free _gp_heal_modules _gp_heal_gitdir _gp_reheal_storage _gp_pform_ok _gp_storage_sane _gp_unnest _gp_conf_root_p
 _gp_entry_name _gp_migrate_one _gp_nail_one _gp_revert_one _gp_projects _gp_rows
 _gp_disp _gp_q _gp_orphan_rows _gp_declined_rows _gp_revert_all
 _gp_submodules
@@ -1336,6 +1346,323 @@ STUB_EOF
     mv "$WORK/rhs/rhproj.git/refs/heads/deep-real" "$WORK/rhs/rhproj.git/refs/heads/deep"
 else
     echo "skip: acl tools unavailable — the #840 stale-arming arm did not run"
+fi
+
+# --- 6b-mod. the #906 modules arms (the storage-side #655 a C3 contract) ----------
+# A storage entry WITH a module gitdir (the adopted-submodule shape):
+# the sweep pins the container and the child gitdir developer-owned
+# with NO group write, module config/hooks like the top-level pair,
+# the child's birth net stays armed (the status birth-net row's
+# designed norm for resolver-fed gitdirs) while module hooks stays
+# un-armed (the #840 ordering shape). Mode classes are the
+# discriminator (the B11 note: ownership legs are vacuous when
+# dev==agent==runner); a numeric chmod keeps a dir's setgid
+# (measured), so sticky renders 1755 or 3755, hooks 755 or 2755.
+mkdir -p "$WORK/rhsmod"
+_mkrepo "$WORK/roots/r1/modproj"
+mv "$WORK/roots/r1/modproj/.git" "$WORK/rhsmod/modproj.git"
+# the deep module gitdir (git mirrors the submodule's worktree path:
+# modules/vendor/pkg — six levels on real hosts) and a flat twin
+# (modules/flatmod), both drifted to the pre-#906 steady state.
+mkdir -p "$WORK/rhsmod/modproj.git/modules/vendor/pkg/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/vendor/pkg/objects" \
+    "$WORK/rhsmod/modproj.git/modules/flatmod/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/flatmod/objects"
+printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/vendor/pkg/HEAD"
+printf '[core]\n' >"$WORK/rhsmod/modproj.git/modules/vendor/pkg/config"
+touch "$WORK/rhsmod/modproj.git/modules/vendor/pkg/hooks/pre-commit"
+printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/flatmod/HEAD"
+printf '[core]\n' >"$WORK/rhsmod/modproj.git/modules/flatmod/config"
+touch "$WORK/rhsmod/modproj.git/modules/flatmod/hooks/pre-commit"
+chmod 2775 "$WORK/rhsmod/modproj.git/modules" \
+    "$WORK/rhsmod/modproj.git/modules/vendor" \
+    "$WORK/rhsmod/modproj.git/modules/vendor/pkg" \
+    "$WORK/rhsmod/modproj.git/modules/vendor/pkg/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/flatmod" \
+    "$WORK/rhsmod/modproj.git/modules/flatmod/hooks"
+chmod 664 "$WORK/rhsmod/modproj.git/modules/vendor/pkg/config" \
+    "$WORK/rhsmod/modproj.git/modules/flatmod/config"
+
+_rc=0
+_out=$(_core_run '_gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+_cont906=$(stat -c %a "$WORK/rhsmod/modproj.git/modules")
+_vnd906=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/vendor")
+_chgd906=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/vendor/pkg")
+_cfg906=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/vendor/pkg/config")
+_hks906=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/vendor/pkg/hooks")
+_flt906=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/flatmod")
+_fcfg906=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/flatmod/config")
+_fhks906=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/flatmod/hooks")
+_mod906=1
+case "$_cont906" in
+    1755 | 3755) ;;
+    *) _mod906=0 ;;
+esac
+case "$_vnd906" in
+    1755 | 3755) ;;
+    *) _mod906=0 ;;
+esac
+case "$_chgd906" in
+    1755 | 3755) ;;
+    *) _mod906=0 ;;
+esac
+case "$_flt906" in
+    1755 | 3755) ;;
+    *) _mod906=0 ;;
+esac
+_hks906ok=1
+case "$_hks906" in
+    755 | 2755) ;;
+    *) _hks906ok=0 ;;
+esac
+case "$_fhks906" in
+    755 | 2755) ;;
+    *) _hks906ok=0 ;;
+esac
+if [ "$_rc" = 0 ] && [ "$_mod906" = 1 ] && [ "$_cfg906" = 644 ] && [ "$_fcfg906" = 644 ] &&
+    [ "$_hks906ok" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'storage reheal: existing storage entries' &&
+    printf '%s' "$_out" | grep -qF 'operand set): 1'; then
+    pass "reheal: container, deep intermediates and module gitdirs walk back through the contract (#906)"
+else
+    fail "reheal: modules arm (rc=$_rc cont=$_cont906 vnd=$_vnd906 gd=$_chgd906 cfg=$_cfg906 hks=$_hks906 flt=$_flt906 fcfg=$_fcfg906 fhks=$_fhks906 out=$_out)"
+fi
+
+# The gitdirs' birth nets stay armed; module hooks stays un-armed;
+# module config carries no extended ACLs (the strip arms).
+if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; then
+    _bn906=0
+    if getfacl -d --omit-header -p "$WORK/rhsmod/modproj.git/modules/vendor/pkg" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        getfacl -d --omit-header -p "$WORK/rhsmod/modproj.git/modules/flatmod" 2>/dev/null |
+        grep -q "group:$(id -gn):rwx" &&
+        [ -z "$(getfacl -d --omit-header -p "$WORK/rhsmod/modproj.git/modules/vendor/pkg/hooks" 2>/dev/null)" ] &&
+        [ -z "$(getfacl -d --omit-header -p "$WORK/rhsmod/modproj.git/modules/flatmod/hooks" 2>/dev/null)" ] &&
+        ! getfacl --omit-header -p "$WORK/rhsmod/modproj.git/modules/vendor/pkg/config" 2>/dev/null |
+        grep -qE '^(user|group):[^:]|^mask::|^default:' &&
+        ! getfacl --omit-header -p "$WORK/rhsmod/modproj.git/modules/flatmod/config" 2>/dev/null |
+        grep -qE '^(user|group):[^:]|^mask::|^default:'; then
+        _bn906=1
+    fi
+    if [ "$_bn906" = 1 ]; then
+        pass "reheal: the module gitdirs' birth nets stay armed, hooks and config stripped (#906)"
+    else
+        fail "reheal: modules birth-net leg (gd=$(getfacl -d --omit-header -p "$WORK/rhsmod/modproj.git/modules/vendor/pkg" 2>/dev/null | tr '\n' ' ') flt=$(getfacl -d --omit-header -p "$WORK/rhsmod/modproj.git/modules/flatmod" 2>/dev/null | tr '\n' ' ') hooks=$(getfacl -d --omit-header -p "$WORK/rhsmod/modproj.git/modules/vendor/pkg/hooks" 2>/dev/null | tr '\n' ' ') cfg=$(getfacl --omit-header -p "$WORK/rhsmod/modproj.git/modules/vendor/pkg/config" 2>/dev/null | tr '\n' ' ')) (#906)"
+    fi
+else
+    echo "skip: acl tools unavailable — the #906 modules birth-net arm did not run"
+fi
+
+# Idempotent: a second sweep keeps the contract and stays green.
+_rc=0
+_out=$(_core_run '_gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+_gwa906=$(stat -c %A "$WORK/rhsmod/modproj.git/modules/vendor/pkg")
+_gwa906ok=0
+case "$_gwa906" in
+    ?????w*) ;;
+    *) _gwa906ok=1 ;;
+esac
+if [ "$_rc" = 0 ] && [ "$_gwa906ok" = 1 ] &&
+    [ "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/vendor/pkg/config")" = 644 ] &&
+    [ -k "$WORK/rhsmod/modproj.git/modules/vendor/pkg" ]; then
+    pass "reheal: the modules pin is idempotent (#906)"
+else
+    fail "reheal: modules idempotence arm (rc=$_rc gwa=$_gwa906 out=$_out)"
+fi
+
+# #907 a Q1 + b M1: worktree registration ground is skipped by SHAPE,
+# not by name. (a) A modules dir under a REGISTRATION collection
+# (git places linked-worktree submodule gitdirs at
+# <gitdir>/worktrees/<id>/modules/<sub> — probed) stays free: the
+# #779 design keeps agent submodule writes in storage worktrees
+# working. (b) A module gitdir whose PATH component is `worktrees`
+# (git submodule add <url> worktrees/foo mirrors to
+# modules/worktrees/<name> — probed) is gitdir-shaped itself, NOT a
+# collection: it pins like any other module — a name-based prune
+# would leave it unpinned with permanent drift rows. The fixtures
+# cover both: the wt906 collection (main-gitdir registration) and
+# a module-level registration under modules/vendor/pkg stay
+# untouched; the modules/worktrees/collide/foomod gitdir pins tight.
+mkdir -p "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/objects"
+printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/HEAD"
+printf '[core]\n' >"$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config"
+printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/HEAD"
+printf '[core]\n' >"$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config"
+touch "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/hooks/pre-commit"
+printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1/HEAD"
+# #907 c M3/S5: a symlinked entry ON free ground stays SILENT — the
+# pre-b-wave scan warned on any symlinked modules dir; the shape
+# skip (and the anchored top prune) deliberately drop the tamper
+# signal on ground the heal never touches. The assert: no output row
+# names reg1 (a warn would). The link points at $WORK (existing at
+# fixture time — the skip is string-ancestry only, but a dangling
+# link would silently flip under any future target-resolving
+# refactor, #907 d Q4).
+ln -s "$WORK" "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1/linked"
+chmod 2775 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules" \
+    "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906" \
+    "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/hooks"
+chmod 664 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config"
+_rc=0
+_out=$(_core_run '_gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+_wt906cfg=$(stat -c %a "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config")
+_wt906ok=0
+case "$(stat -c %A "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906")" in
+    drwxrwsr-x) _wt906ok=1 ;;
+esac
+_reg1ok=0
+case "$(stat -c %A "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1")" in
+    drwxrwsr-x) _reg1ok=1 ;;
+esac
+_m1bok=1
+case "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide")" in
+    1755 | 3755) ;;
+    *) _m1bok=0 ;;
+esac
+case "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod")" in
+    1755 | 3755) ;;
+    *) _m1bok=0 ;;
+esac
+if [ "$_rc" = 0 ] && [ "$_wt906ok" = 1 ] && [ "$_wt906cfg" = 664 ] && [ "$_reg1ok" = 1 ] &&
+    [ "$_m1bok" = 1 ] &&
+    [ "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config")" = 644 ] &&
+    ! printf '%s' "$_out" | grep -qF 'wt906' &&
+    ! printf '%s' "$_out" | grep -qF 'reg1'; then
+    pass "modules heal: registration ground stays free by shape; a worktrees-named module pins; free-ground symlinks stay silent (#907 a Q1, b M1, c M3/S5)"
+else
+    fail "modules heal: free-ground leg (rc=$_rc cfg=$_wt906cfg reg1=$(stat -c %A "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1") m1b=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod") out=$_out)"
+fi
+
+# A symlinked modules DIR is warned, never followed: the target keeps
+# its drift and gains no sticky bit (the L5 class, #655 b C3 twin).
+# The project dir name is unique on purpose — an earlier arm already
+# owns roots/r1/symproj with a symlinked .git (the #793 refusal
+# fixture), and reusing the name would move THAT link into the
+# storage instead of a real gitdir.
+_mkrepo "$WORK/roots/r1/symtarget"
+mv "$WORK/roots/r1/symtarget/.git" "$WORK/symtarget-git"
+chmod 666 "$WORK/symtarget-git/config"
+_mkrepo "$WORK/roots/r1/modsymA"
+mv "$WORK/roots/r1/modsymA/.git" "$WORK/rhsmod/modsymA.git"
+ln -s "$WORK/symtarget-git" "$WORK/rhsmod/modsymA.git/modules"
+_rc=0
+_out=$(_core_run '_gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF 'symlinked modules dir not followed' &&
+    [ "$(stat -c %a "$WORK/symtarget-git/config")" = 666 ] &&
+    [ ! -k "$WORK/symtarget-git" ]; then
+    pass "reheal: a symlinked modules dir is warned, never followed (#906)"
+else
+    fail "reheal: symlinked-modules arm (rc=$_rc out=$_out)"
+fi
+
+# A symlinked module ENTRY inside a real container is warned, never
+# followed — same discipline, the child side.
+_mkrepo "$WORK/roots/r1/modsymB"
+mv "$WORK/roots/r1/modsymB/.git" "$WORK/rhsmod/modsymB.git"
+mkdir -p "$WORK/rhsmod/modsymB.git/modules"
+ln -s "$WORK/symtarget-git" "$WORK/rhsmod/modsymB.git/modules/linked-child"
+_rc=0
+_out=$(_core_run '_gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF 'symlinked module entry not followed' &&
+    [ "$(stat -c %a "$WORK/symtarget-git/config")" = 666 ] &&
+    [ ! -k "$WORK/symtarget-git" ]; then
+    pass "reheal: a symlinked module entry is warned, never followed (#906)"
+else
+    fail "reheal: symlinked-module arm (rc=$_rc out=$_out)"
+fi
+
+# The mktemp guard (L1): a TMPDIR that cannot host the scan files
+# fails the modules scan loud — the named cause + rc 1 — never a
+# silent skip. A NONEXISTENT dir keeps the arm root-hermetic: root
+# bypasses mode bits and would create inside a 555 dir anyway (the
+# #859 class; sibling shape at the #859 arm's SKIP).
+_rc=0
+_out=$(_core_run 'TMPDIR="$WORK/906-no-such-tmp" _gp_heal_modules "$WORK/rhsmod/modproj.git"') || _rc=$?
+if [ "$_rc" != 0 ] &&
+    printf '%s' "$_out" | grep -qF 'mktemp failed'; then
+    pass "modules heal: a failing mktemp fails loud (L1, #906)"
+else
+    fail "modules heal: mktemp arm (rc=$_rc out=$_out)"
+fi
+
+# ACL-strip failure class (#907 a S1): setfacl failing ONLY on
+# modules operands is PERM class — warn-and-continue per the
+# #754 a C1 contract, never a fatal heal: the strip rows warn, the
+# entry still heals green, nothing rolls back. (The birth-net walk's
+# arming failures warn the same way.)
+if command -v setfacl >/dev/null 2>&1; then
+    mkdir -p "$WORK/sfacl-bin"
+    cat >"$WORK/sfacl-bin/setfacl" <<STUB_EOF
+#!/bin/sh
+# test stub: setfacl refuses modules operands (perm-failure
+# injection); every other call passes to the real binary (the path
+# is baked at write time, the house stub idiom).
+for a in "\$@"; do
+    case "\$a" in
+    *modules*)
+        echo "stub: refusing modules operand" >&2
+        exit 1
+        ;;
+    esac
+done
+exec $(command -v setfacl) "\$@"
+STUB_EOF
+    chmod 755 "$WORK/sfacl-bin/setfacl"
+    _rc=0
+    _out=$(_core_run 'PATH="$WORK/sfacl-bin:$PATH" _gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+    if printf '%s' "$_out" | grep -qF 'ACL strip incomplete' &&
+        ! printf '%s' "$_out" | grep -qF 'storage reheal failed' &&
+        printf '%s' "$_out" | grep -qF 'storage reheal: existing storage entries' &&
+        [ -k "$WORK/rhsmod/modproj.git/modules/vendor/pkg" ]; then
+        pass "modules heal: a failing ACL strip warns and continues — perm class, no rollback (#907 a S1)"
+    else
+        fail "modules heal: ACL-strip arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'ACL|reheal' | head -2))"
+    fi
+else
+    echo "skip: setfacl unavailable — the #907 a S1 ACL-strip arm did not run"
+fi
+
+# Pin-failure propagation (#907 a S1, the fatal arm): chown failing
+# ONLY on modules operands is the ownership/mode class — count, fail
+# the heal rc 1, the sweep warns its failed-entry row. chown is the
+# injection point because the recursive walks chown nothing per
+# operand and the top-level pins' chowns sit on non-modules operands.
+# The stub reads the OPERAND from the last argument (chown owner path
+# — the storage heal's own chown -R form puts the path last too).
+mkdir -p "$WORK/chn-bin"
+cat >"$WORK/chn-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown refuses modules operands (ownership-failure
+# injection); every other call passes to the real binary (the path
+# is baked at write time, the house stub idiom).
+_last=""
+for _last in "\$@"; do :; done
+case "\$_last" in
+*modules*)
+    echo "stub: refusing modules operand" >&2
+    exit 1
+    ;;
+esac
+exec $(command -v chown) "\$@"
+STUB_EOF
+chmod 755 "$WORK/chn-bin/chown"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/chn-bin:$PATH" _gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+if printf '%s' "$_out" | grep -qF 'modules pin incomplete' &&
+    printf '%s' "$_out" | grep -qF 'storage reheal failed'; then
+    pass "modules heal: a failing chown counts and fails the entry loud (#907 a S1)"
+else
+    fail "modules heal: chown-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'modules|reheal' | head -3))"
 fi
 
 # The resolve-failure arm (#851 a A1 class, the L1 duty): a storage
@@ -3245,10 +3572,13 @@ else
     fail "#853: submodule update leg (rc=$_rc out=$_out)"
 fi
 
-# round-a Q1: the docs claim "commits inside a submodule keep working"
-# needs a pin that COMMITS inside the module — the module gitdir's
-# refs/index legs (dev-dropped git, group-writable refs) that
-# parent-level status never exercises.
+# round-a Q1: the docs claim "developer-side commits inside a
+# submodule keep working" carries its pin: the commit runs AS THE
+# OWNER — the module gitdir's refs/index legs (dev-dropped git,
+# group-writable refs) that parent-level status never exercises.
+# Agent-side module commits fail by design since #906 (the module
+# gitdir is pinned with no group write — classic-layout parity, the
+# docs' friction list names the cost).
 printf 'module-change\n' >>"$WORK/roots/r8/sp/vendor/pkg/file.txt"
 _rc=0
 _out=$(_core_run 'git -C "$WORK/roots/r8/sp/vendor/pkg" -c user.email=t@e.st -c user.name=t commit -qam c2') || _rc=$?
@@ -3258,6 +3588,39 @@ if [ "$_rc" = 0 ] &&
     pass "#853 a Q1: a commit inside the submodule works (module gitdir legs)"
 else
     fail "#853 a Q1 leg (rc=$_rc out=$_out)"
+fi
+
+# #906: the ADOPTION path delivers the same modules contract as the
+# reheal sweep — the heal inside _gp_migrate_one pinned the module
+# subtree tight (the Q1 commit above ran as the OWNER, so the git legs
+# stay green; agent-side module commits carry the classic layout's
+# accepted cost — the docs delta names it).
+_ado906c=$(stat -c %a "$WORK/storage/sp.git/modules")
+_ado906v=$(stat -c %a "$WORK/storage/sp.git/modules/vendor")
+_ado906g=$(stat -c %a "$WORK/storage/sp.git/modules/vendor/pkg")
+_ado906cfg=$(stat -c %a "$WORK/storage/sp.git/modules/vendor/pkg/config")
+_ado906h=$(stat -c %a "$WORK/storage/sp.git/modules/vendor/pkg/hooks")
+_ado906ok=1
+case "$_ado906c" in
+    1755 | 3755) ;;
+    *) _ado906ok=0 ;;
+esac
+case "$_ado906v" in
+    1755 | 3755) ;;
+    *) _ado906ok=0 ;;
+esac
+case "$_ado906g" in
+    1755 | 3755) ;;
+    *) _ado906ok=0 ;;
+esac
+_ado906hok=0
+case "$_ado906h" in
+    755 | 2755) _ado906hok=1 ;;
+esac
+if [ "$_ado906ok" = 1 ] && [ "$_ado906cfg" = 644 ] && [ "$_ado906hok" = 1 ]; then
+    pass "#906: adopt pins the module subtree tight (container + intermediates + gitdir + config/hooks)"
+else
+    fail "#906: adopt modules arm (cont=$_ado906c vnd=$_ado906v gd=$_ado906g cfg=$_ado906cfg hks=$_ado906h)"
 fi
 
 # round-a Q4: migrate through a symlink ALIAS (the operator's

@@ -17,6 +17,13 @@
 #     LIBDIR (hit list, unscannable config, no config)
 #   - the Advisories section's missing-binary gate and healthy-binary
 #     verdict against a scratch LIBDIR with the real shipped database
+#   - the Git heal section (#653 wave 1/#777): the lockout rows'
+#     gitdir population (classic dirs, pointer-resolved targets incl.
+#     the worktree registration collapse — top-level and the
+#     module-level arm #907 c M1 — and their dedup), the drift rows
+#     (sticky, group-access, birth-net, config/hooks write legs,
+#     symlinked entries), the planted repo-config keys, and the
+#     worktree arms (layout split, swapped pointer)
 #   - the Git protection section (#764): the cross-lib call-site
 #     guard (missing and partially skewed core), the not-enabled
 #     counted warning, the enabled rows (state, deviations with their
@@ -302,6 +309,16 @@ git --git-dir="$WORK/ghs/ptstor/ptmain.git" worktree add -q "$WORK/ghs/scan/ptwt
 git -C "$WORK/ghs/scan" init -q -b main clsmain
 git -C "$WORK/ghs/scan/clsmain" -c user.email=t@e -c user.name=t commit -q --allow-empty -m x
 git -C "$WORK/ghs/scan/clsmain" worktree add -q "$WORK/ghs/scan/clswt" -b cwb 2>/dev/null
+# #907 c M1: a worktree-of-a-submodule registration pointer — the
+# on-disk shape of `git worktree add` inside a checked-out submodule
+# (probed): gitdir: <stor>/<repo>.git/modules/<sub>/worktrees/<id>.
+# It must collapse onto its module gitdir like the top-level form;
+# the registration dir itself is free ground (group-writable,
+# non-sticky by design) and would render a permanent sticky-missing
+# drift row on a healthy host without the arm.
+mkdir -p "$WORK/ghs/scan/ptmodwt" "$WORK/ghs/ptstor/ptmain.git/modules/sub"
+printf 'gitdir: %s\n' "$WORK/ghs/ptstor/ptmain.git/modules/sub/worktrees/ptmw" \
+    >"$WORK/ghs/scan/ptmodwt/.git"
 printf '%s\n' "$WORK/ghs/scan" >"$WORK/ghs/projects.conf"
 _out=$(_ghs_run || true)
 if printf '%s' "$_out" | grep -q "lockout.*$WORK/ghs/ptstor/ptmain.git/index is $(id -un)-owned — agent git" &&
@@ -323,6 +340,17 @@ if [ "$_deep_n" = 1 ]; then
     pass "git-heal section: a classic worktree pointer dedups onto the main .git dir (review a)"
 else
     fail "git-heal section: .git-named leg (rows=$_deep_n for one operand — 1 expected) (review a)"
+fi
+# #907 c M1: the module-level registration pointer collapses onto its
+# module gitdir — the drift row names the MODULE gitdir (unpinned
+# fixture dir, so the sticky row fires there and proves the
+# enumeration took the collapsed path), and the registration dir
+# itself never appears as a checked gitdir.
+if printf '%s' "$_out" | grep -qF "$WORK/ghs/ptstor/ptmain.git/modules/sub — sticky bit missing" &&
+    ! printf '%s' "$_out" | grep -qF "worktrees/ptmw"; then
+    pass "git-heal section: a module-level registration pointer collapses onto its module gitdir (#907 c M1)"
+else
+    fail "git-heal section: module-level collapse (out=$(printf '%s' "$_out" | grep -E 'modules/sub|ptmw' | head -2)) (#907 c M1)"
 fi
 # The degrade arm: resolver unavailable (entry's sourcing failed) —
 # ONE counted warn row names it, the classic rows still render, and

@@ -447,10 +447,24 @@ _ghc_root_ok() {
 #     first (the hooks' --git-common-dir parity); a registration whose
 #     common dir the pattern cannot recognize (a bare repo not named
 #     *.git) is a foreign nomination and refused here, not by the
-#     downstream shape gate;
+#     downstream shape gate; the module-level form collapses the same
+#     way — `*.git/modules/<sub>/worktrees/<id>` (a worktree of a
+#     checked-out submodule — probed, #907 c M1) maps to the module
+#     gitdir, which the #906 pins hold: without the arm the
+#     registration dir itself would be enumerated and drift-flagged
+#     (sticky missing) on deliberately free ground;
 #   - everything downstream (allowlist, realpath, shape) stays
-#     heal-index-head's own gate: this is enumeration hygiene only --
-#     nothing here authorizes a heal.
+#     heal-index-head's own gate: this is enumeration hygiene — the
+#     resolver never heals anything itself. It DOES steer which
+#     gitdir the downstream surfaces enumerate and act on: the
+#     module-level form's collapsed target (the module gitdir)
+#     passes heal-index-head's gates and IS healed by the on-sweep —
+#     the operand re-pin matches the hook path's pre-existing
+#     behavior (--git-common-dir of a submodule worktree is the
+#     module gitdir), while its refs/heads birth-net leg (g+rwxs)
+#     fights the #906 1755 pins until the next update re-pins (a
+#     pre-existing flip-flop on both layouts — the deferred work
+#     order #907 d M1 carries the scoping).
 _ghc_pt_target() {
     _ghc_pt_file=$1
     [ -f "$_ghc_pt_file" ] || return 1
@@ -498,6 +512,7 @@ _ghc_pt_target() {
     esac
     case "$_ghc_pt_t" in
         *.git/worktrees/*) _ghc_pt_t="${_ghc_pt_t%/worktrees/*}" ;;
+        *.git/modules/*/worktrees/*) _ghc_pt_t="${_ghc_pt_t%/worktrees/*}" ;;
     esac
     # nomination gate (review a C1): storage child or `.git`-named.
     case "${_ghc_pt_t##*/}" in
