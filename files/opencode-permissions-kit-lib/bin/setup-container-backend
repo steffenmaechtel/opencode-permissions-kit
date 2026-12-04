@@ -224,7 +224,13 @@ allocate_range() {
         fi
         start=$((start + count))
     done
-    echo "${user}:${start}:${count}" >>"$file"
+    # Observed append (#902 sweep): a failing write (read-only /etc, ENOSPC)
+    # died un-named under set -e before the "Allocated" row — abort named,
+    # the provisioning caller reports the failure.
+    echo "${user}:${start}:${count}" >>"$file" || {
+        echo "  WARN: could not record the subuid/subgid range for ${user} — ddev userMapping stays broken." >&2
+        exit 1
+    }
     echo "  Allocated ${user} subuid/subgid range: ${start}-$((start + count - 1))"
     log "allocated subuid/subgid for ${user}: ${start}:${count}"
 }

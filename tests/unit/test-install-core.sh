@@ -1619,5 +1619,288 @@ else
     fail "install has sed -i arms without --follow-symlinks ($_wob_fl of $_wob_all flagged) (#893 WO-B)"
 fi
 
+# --- #902: install.conf / rc write arms answer failure observed ----------------
+# The #899 round-b class sweep beyond the hook loop: a dead conf probe
+# (grep rc >= 2) used to route like a clean no-match into an append arm
+# (duplicate stamps), and bare write arms died un-named or lied with a
+# success row. The extracts are content-anchored (awk substring needles —
+# robust to re-nesting), path-rewritten to scratch where they hardcode
+# /etc (the #164 OC164_FIXED precedent) and driven with sudo passed
+# through. Content cuts that land inside an if owe their closing fi —
+# appended explicitly; a future reshaping that changes the open-if count
+# at the cut fails the eval loud, not silent.
+_s902="$(work_new)"
+mkdir -p "$_s902"
+_s902_conf="$_s902/install.conf"
+_s902_cut() { # $1 = start needle, $2 = stop needle (exclusive) over $LIB
+    awk -v s="$1" -v t="$2" 'f == 0 && index($0, s) { f = 1; next } f == 1 && index($0, t) { exit } f == 1 { print }' "$LIB"
+}
+_s902_eval() { # $1 = fragment; sets _s902_out / _s902_rc
+    _s902_rc=0
+    _s902_out=$(sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { :; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        eval "$1"
+    ' sh "$1" 2>&1) || _s902_rc=$?
+}
+
+# D6 twin: the OPENCODE_MAJOR stamp gate (update-side D5 twin). Legs: a
+# mode-000 conf (grep rc 2) skips named with NO duplicate stamp, a failing
+# append warns without the stamp log, and the readable conf still rewrites.
+_s902_frag="$(_s902_cut 'Three-way stamp gate (#902 D6' 'rc OPENCODE_MAJOR stamp probe FAILED (grep rc=$_stamp_probe_rc)')
+fi"
+printf 'OPENCODE_MAJOR=1\nVERSION=9.9.9\n' >"$_s902_conf"
+chmod 000 "$_s902_conf"
+_s902_eval "OPENCODE_MAJOR=2
+$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
+chmod 644 "$_s902_conf"
+_s902_cnt="$(grep -cF 'OPENCODE_MAJOR=' "$_s902_conf" || true)"
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'warn: could not probe install.conf for the OPENCODE_MAJOR stamp (grep rc=2)' &&
+    [ "$_s902_cnt" = 1 ] &&
+    ! printf '%s\n' "$_s902_out" | grep -qF 'install.conf stamped'; then
+    pass "major stamp (install): a dead gate probe skips named, no duplicate stamp (#902 D6)"
+else
+    fail "install stamp dead probe must skip named (rc=$_s902_rc cnt=$_s902_cnt out=$_s902_out) (#902 D6)"
+fi
+printf 'VERSION=9.9.9\n' >"$_s902_conf"
+chmod 444 "$_s902_conf"
+_s902_eval "OPENCODE_MAJOR=2
+$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
+chmod 644 "$_s902_conf"
+_s902_cnt="$(grep -cF 'OPENCODE_MAJOR=' "$_s902_conf" || true)"
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'warn: could not append the OPENCODE_MAJOR stamp' &&
+    [ "$_s902_cnt" = 0 ] &&
+    ! printf '%s\n' "$_s902_out" | grep -qF 'install.conf stamped'; then
+    pass "major stamp (install): a failing append warns, no false stamp claim (#902 D6)"
+else
+    fail "install stamp append failure must warn (rc=$_s902_rc cnt=$_s902_cnt out=$_s902_out) (#902 D6)"
+fi
+printf 'OPENCODE_MAJOR=1\nVERSION=9.9.9\n' >"$_s902_conf"
+_s902_eval "OPENCODE_MAJOR=2
+$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
+if [ "$_s902_rc" -eq 0 ] &&
+    [ "$(grep -F 'OPENCODE_MAJOR=' "$_s902_conf")" = "OPENCODE_MAJOR=2" ]; then
+    pass "major stamp (install): the readable conf still rewrites through the captured-rc gate (#902 D6)"
+else
+    fail "install stamp rewrite leg broken (rc=$_s902_rc out=$_s902_out) (#902 D6)"
+fi
+
+# DDEV_EXPORTED stamps (export-decision gate + re-install carry): both
+# three-way gates skip a dead probe named and append observed.
+_s902_frag="$(_s902_cut 'Three-way stamp gate (#902 sweep, the D5 twin)' 'rc DDEV_EXPORTED stamp probe FAILED (grep rc=$_ddev_stamp_rc)')
+fi"
+_s902_frag="$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
+printf 'VERSION=9.9.9\n' >"$_s902_conf"
+chmod 000 "$_s902_conf"
+_s902_eval "$_s902_frag"
+chmod 644 "$_s902_conf"
+_s902_cnt="$(grep -cF 'DDEV_EXPORTED=' "$_s902_conf" || true)"
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'warn: could not probe install.conf for the DDEV_EXPORTED stamp (grep rc=2)' &&
+    [ "$_s902_cnt" = 0 ]; then
+    pass "DDEV_EXPORTED stamp: a dead gate probe skips named, no append fires (#902 sweep)"
+else
+    fail "DDEV stamp dead probe must skip named (rc=$_s902_rc cnt=$_s902_cnt out=$_s902_out) (#902 sweep)"
+fi
+chmod 644 "$_s902_conf"
+printf 'VERSION=9.9.9\n' >"$_s902_conf"
+_s902_eval "$_s902_frag"
+_s902_cnt="$(grep -cx 'DDEV_EXPORTED=1' "$_s902_conf" || true)"
+if [ "$_s902_rc" -eq 0 ] && [ "$_s902_cnt" = 1 ]; then
+    pass "DDEV_EXPORTED stamp: the rc 1 arm appends the stamp (#902 sweep)"
+else
+    fail "DDEV stamp append leg broken (rc=$_s902_rc cnt=$_s902_cnt out=$_s902_out) (#902 sweep)"
+fi
+_s902_frag="$(_s902_cut 'Carry a pre-existing stamp over the install.conf rewrite' 'rc DDEV_EXPORTED stamp probe FAILED (grep rc=$_ddev_carry_rc)')
+fi"
+_s902_frag="$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
+printf 'VERSION=9.9.9\n' >"$_s902_conf"
+chmod 000 "$_s902_conf"
+_s902_eval "$_s902_frag"
+chmod 644 "$_s902_conf"
+_s902_cnt="$(grep -cF 'DDEV_EXPORTED=' "$_s902_conf" || true)"
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'warn: could not probe install.conf for the DDEV_EXPORTED stamp (grep rc=2)' &&
+    [ "$_s902_cnt" = 0 ]; then
+    pass "DDEV_EXPORTED carry: a dead gate probe skips named, no append fires (#902 sweep)"
+else
+    fail "DDEV carry dead probe must skip named (rc=$_s902_rc cnt=$_s902_cnt out=$_s902_out) (#902 sweep)"
+fi
+chmod 644 "$_s902_conf"
+printf 'VERSION=9.9.9\n' >"$_s902_conf"
+_s902_eval "DDEV_EXPORTED_PRE=1
+$_s902_frag"
+_s902_cnt="$(grep -cx 'DDEV_EXPORTED=1' "$_s902_conf" || true)"
+if [ "$_s902_rc" -eq 0 ] && [ "$_s902_cnt" = 1 ]; then
+    pass "DDEV_EXPORTED carry: the rc 1 arm appends the stamp (#902 sweep)"
+else
+    fail "DDEV carry append leg broken (rc=$_s902_rc cnt=$_s902_cnt out=$_s902_out) (#902 sweep)"
+fi
+
+# D6: the OPENCODE_DOCKER_HOST re-stamp answers a failing sed observed.
+_s902_frag="$(_s902_cut 'Observed re-stamp (#902 D6)' 'rc OPENCODE_DOCKER_HOST re-stamp FAILED')
+fi"
+_s902_frag="$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
+_s902_drv() { # $1 = extra driver prelude; drives the re-stamp fragment
+    _s902_eval "$1
+_odh_esc=scratch-host
+$_s902_frag"
+}
+printf 'OPENCODE_DOCKER_HOST=oldhost\nVERSION=9.9.9\n' >"$_s902_conf"
+_s902_drv ""
+if [ "$_s902_rc" -eq 0 ] &&
+    [ "$(grep -F 'OPENCODE_DOCKER_HOST=' "$_s902_conf")" = "OPENCODE_DOCKER_HOST=scratch-host" ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'log: OPENCODE_DOCKER_HOST re-stamped in install.conf'; then
+    pass "docker host re-stamp: the green arm rewrites and logs the state (#902 D6)"
+else
+    fail "docker host re-stamp green leg broken (rc=$_s902_rc out=$_s902_out) (#902 D6)"
+fi
+chmod u-w "$_s902"
+printf 'OPENCODE_DOCKER_HOST=oldhost\n' >"$_s902_conf"
+chmod 644 "$_s902_conf"
+_s902_drv ""
+chmod u+w "$_s902"
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'warn: could not re-stamp OPENCODE_DOCKER_HOST in install.conf' &&
+    [ "$(grep -F 'OPENCODE_DOCKER_HOST=' "$_s902_conf")" = "OPENCODE_DOCKER_HOST=oldhost" ]; then
+    pass "docker host re-stamp: a failing sed warns and continues, host unchanged (#902 D6)"
+else
+    fail "docker host re-stamp failure must warn (rc=$_s902_rc out=$_s902_out) (#902 D6)"
+fi
+
+# Install-side hook loop (the update-side C4/C5 twins): three-way probes
+# plus observed appends over the developer rc file.
+_s902_rcf="$_s902/.bashrc"
+_s902_frag="$(_s902_cut 'Three-way probe + observed appends (#902 sweep, the update-side' 'rc PATH probe FAILED for $cf (grep rc=$_path_probe_rc)')
+fi"
+printf '# developer rc\n' >"$_s902_rcf"
+chmod 444 "$_s902_rcf"
+_s902_eval "cf=\"$_s902_rcf\"
+$_s902_frag"
+chmod 644 "$_s902_rcf"
+if [ "$_s902_rc" -eq 0 ] &&
+    [ "$(printf '%s\n' "$_s902_out" | grep -c 'could not append')" -ge 2 ] &&
+    [ "$(wc -c <"$_s902_rcf")" -lt 20 ]; then
+    pass "PATH hook (install): failing appends warn, the rc file stays untouched (#902 sweep)"
+else
+    fail "PATH hook append failure must warn (rc=$_s902_rc bytes=$(wc -c <"$_s902_rcf") out=$_s902_out) (#902 sweep)"
+fi
+chmod 000 "$_s902_rcf"
+_s902_eval "cf=\"$_s902_rcf\"
+$_s902_frag"
+chmod 644 "$_s902_rcf"
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'warn: could not probe ' &&
+    printf '%s\n' "$_s902_out" | grep -qF 'for the opk PATH export (grep rc=2)' &&
+    [ "$(wc -c <"$_s902_rcf")" -lt 20 ]; then
+    pass "PATH hook (install): a dead probe skips named, nothing appended (#902 sweep)"
+else
+    fail "PATH hook dead probe must skip named (rc=$_s902_rc out=$_s902_out) (#902 sweep)"
+fi
+: >"$_s902_rcf"
+_s902_eval "cf=\"$_s902_rcf\"
+$_s902_frag"
+if [ "$_s902_rc" -eq 0 ] &&
+    grep -qF 'export PATH="/usr/local/bin:$PATH"' "$_s902_rcf" &&
+    [ "$(grep -cF 'export PATH=' "$_s902_rcf")" = 1 ]; then
+    pass "PATH hook (install): the green arm appends exactly one guarded export (#902 sweep)"
+else
+    fail "PATH hook green leg broken (rc=$_s902_rc out=$_s902_out) (#902 sweep)"
+fi
+_s902_frag="$(_s902_cut 'Three-way probe + observed append (#902' 'rc shell-warn probe FAILED for $cf (grep rc=$_sw_probe_rc)')
+fi"
+printf '# developer rc\n' >"$_s902_rcf"
+chmod 444 "$_s902_rcf"
+_s902_eval "cf=\"$_s902_rcf\"
+$_s902_frag"
+chmod 644 "$_s902_rcf"
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'warn: could not append the shell-warn hook line' &&
+    ! grep -qF 'shell-warn.sh' "$_s902_rcf"; then
+    pass "shell-warn hook (install): a failing append warns, no hook line lands (#902 sweep)"
+else
+    fail "shell-warn hook append failure must warn (rc=$_s902_rc out=$_s902_out) (#902 sweep)"
+fi
+: >"$_s902_rcf"
+_s902_eval "cf=\"$_s902_rcf\"
+$_s902_frag"
+if [ "$_s902_rc" -eq 0 ] && grep -qF '. /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh' "$_s902_rcf"; then
+    pass "shell-warn hook (install): the green arm appends the guarded hook (#902 sweep)"
+else
+    fail "shell-warn hook green leg broken (rc=$_s902_rc out=$_s902_out) (#902 sweep)"
+fi
+_s902_frag="$(_s902_cut '_dv_probe_rc=0' 'rc ddev probe FAILED for $cf (grep rc=$_dv_probe_rc)')
+fi"
+printf '# developer rc\n' >"$_s902_rcf"
+chmod 444 "$_s902_rcf"
+_s902_eval "cf=\"$_s902_rcf\"
+$_s902_frag"
+chmod 644 "$_s902_rcf"
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'warn: could not append the ddev hook line' &&
+    ! grep -qF 'ddev-terminal.sh' "$_s902_rcf"; then
+    pass "ddev hook (install): a failing append warns, no hook line lands (#902 sweep)"
+else
+    fail "ddev hook append failure must warn (rc=$_s902_rc out=$_s902_out) (#902 sweep)"
+fi
+: >"$_s902_rcf"
+_s902_eval "cf=\"$_s902_rcf\"
+$_s902_frag"
+if [ "$_s902_rc" -eq 0 ] && grep -qF '. /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh' "$_s902_rcf"; then
+    pass "ddev hook (install): the green arm appends the guarded hook (#902 sweep)"
+else
+    fail "ddev hook green leg broken (rc=$_s902_rc out=$_s902_out) (#902 sweep)"
+fi
+
+# Projects.conf staging chain (the C-group behavioral exemplar for
+# install-core): a failing tee/mv aborts NAMED, the live file untouched;
+# the green chain stages exactly the root lines.
+_s902_frag="$(_s902_cut 'Observed staging chain (#902 sweep)' 'Project roots: ')"
+_s902_frag="$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/projects.conf|$_s902/live.conf|g")"
+printf 'prior-content\n' >"$_s902/live.conf"
+_s902_eval "PROJECTS_ROOTS='rootA rootB'
+_PRJ_CONF_TMP=\"$_s902/tmp.$$\"  # tmp-tracking stub: the extracted chain skips the assignment
+$_s902_frag"
+if [ "$_s902_rc" -eq 0 ] &&
+    [ "$(cat "$_s902/live.conf")" = "$(printf 'rootA\nrootB')" ]; then
+    pass "projects.conf staging (install): the green chain stages the roots, live file flips (#902 sweep)"
+else
+    fail "projects.conf staging green leg broken (rc=$_s902_rc got=$(cat "$_s902/live.conf" | tr '\n' '/')) (#902 sweep)"
+fi
+printf 'prior-content\n' >"$_s902/live.conf"
+chmod u-w "$_s902"
+_s902_eval "PROJECTS_ROOTS='rootA rootB'
+$_s902_frag"
+chmod u+w "$_s902"
+if [ "$_s902_rc" -ne 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'error: projects.conf staging failed' &&
+    [ "$(cat "$_s902/live.conf")" = "prior-content" ]; then
+    pass "projects.conf staging (install): a failing tee aborts named, live file untouched (#902 sweep)"
+else
+    fail "projects.conf staging failure must abort named (rc=$_s902_rc out=$_s902_out) (#902 sweep)"
+fi
+
+# Structural riders for the arms whose behavioral legs live on sibling
+# shapes: the heredoc staging guard, the DDEV warn arms and the install-side
+# probe-skip arms each redden on deletion (L6: every construct owes a pin
+# that reddens when exactly it is removed).
+check_live "install.conf heredoc staging guard present (#902 sweep)" "$LIB" -qF '<<EOF || {'
+check_live "install.conf heredoc flip guard present (#902 sweep)" "$LIB" -qF 'install.conf flip failed'
+check_live "DDEV_EXPORTED stamp warn arm present (#902 sweep)" "$LIB" \
+    -qF 'could not stamp DDEV_EXPORTED=1 into install.conf'
+check_live "DDEV_EXPORTED carry warn arm present (#902 sweep)" "$LIB" \
+    -qF 'could not carry DDEV_EXPORTED=1 into install.conf'
+check_live "shell-warn hook probe-skip arm present (#902 sweep)" "$LIB" \
+    -qF 'could not probe $cf for the shell-warn hook (grep rc=$_sw_probe_rc)'
+check_live "ddev hook probe-skip arm present (#902 sweep)" "$LIB" \
+    -qF 'could not probe $cf for the ddev hook (grep rc=$_dv_probe_rc)'
+check_live "PATH probe-skip arm present (#902 sweep)" "$LIB" \
+    -qF 'could not probe $cf for the opk PATH export (grep rc=$_path_probe_rc)'
+
 echo ""
 suite_done "install core tests"

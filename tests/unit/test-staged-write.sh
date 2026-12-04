@@ -1066,8 +1066,12 @@ fi
 # through, _tmp_track records.
 _F19P="$WORK/f19p"
 mkdir -p "$_F19P/etc"
-_f19p_block="$(sed -n '/#482 F19 sweep, config.sh/,/sudo mv -f/p' "$INSTALL_CORE" |
+_f19p_block="$(sed -n '/#482 F19 sweep, config.sh/,/Project roots: /p' "$INSTALL_CORE" |
     sed "s|/etc/opencode-permissions-kit|$_F19P/etc|g")"
+# (#902 sweep re-anchor: the staging chain's tee/mv arms are observed now —
+# each carries a shfmt-multiline `|| { … }` failure arm, so the cut runs to
+# the echo line AFTER the chain to keep the fragment balanced. The pre-#902
+# /sudo mv -f/ anchor stranded the trailing `||` and failed the eval loud.)
 # Sandbox guard (#497 b B1; widened to ALL absolute-path operands by
 # #497 c M2 — the quoted-only grep could not see the block's own
 # unquoted mv-target style). The pass below claims "sandboxed" — pin

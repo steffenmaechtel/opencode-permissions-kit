@@ -123,10 +123,21 @@ openchamber_core() {
     # Record the opt-in so update.sh keeps re-applying the pin.
     # --follow-symlinks: conf-sweep rider, no-op on the regular file (#893
     # WO-B); GNU sed required — busybox/BSD seds error on the flag (#895 b B2).
-    if grep -q '^OPENCHAMBER_POLICY=' "$INSTALL_CONF" 2>/dev/null; then
-        sed -i --follow-symlinks 's/^OPENCHAMBER_POLICY=.*/OPENCHAMBER_POLICY=yes/' "$INSTALL_CONF"
+    # Three-way gate + observed writes (#902 D7): a dead probe (rc >= 2)
+    # must not route like a clean no-match into the append arm (a duplicate
+    # policy line), and a failed write is named — opk runs without set -e,
+    # so the bare arms used to flow through silently past the success row
+    # above.
+    _ocp_probe_rc=0
+    grep -q '^OPENCHAMBER_POLICY=' "$INSTALL_CONF" 2>/dev/null || _ocp_probe_rc=$?
+    if [ "$_ocp_probe_rc" -eq 0 ]; then
+        sed -i --follow-symlinks 's/^OPENCHAMBER_POLICY=.*/OPENCHAMBER_POLICY=yes/' "$INSTALL_CONF" ||
+            ui_warn "could not re-stamp the openchamber policy opt-in in $INSTALL_CONF — updates will not re-apply the pin"
+    elif [ "$_ocp_probe_rc" -eq 1 ]; then
+        printf '\nOPENCHAMBER_POLICY=yes\n' >>"$INSTALL_CONF" ||
+            ui_warn "could not record the openchamber policy opt-in in $INSTALL_CONF — updates will not re-apply the pin"
     else
-        printf '\nOPENCHAMBER_POLICY=yes\n' >>"$INSTALL_CONF"
+        ui_warn "could not probe $INSTALL_CONF for the openchamber policy opt-in (grep rc=$_ocp_probe_rc) — opt-in not recorded"
     fi
     # Leftover bypass files: inert under the policy, but removing them
     # now avoids the startup hang if the policy ever disappears.

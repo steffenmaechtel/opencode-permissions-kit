@@ -708,4 +708,41 @@ else
     echo "  pin skipped: the F24 unknown-arm legs need a non-root uid (root reads through 000) (#860 F24)"
 fi
 
+# --- #902 sweep: the subuid append aborts NAMED ---------------------------------
+# The allocate_range tail appended the recorded range unobserved under the
+# script's set -e — a failing write died un-named before the "Allocated" row.
+# Content-anchored extract, $file pointed at scratch.
+_cb902="$(work_new)"
+mkdir -p "$_cb902"
+_cb902_conf="$_cb902/subuid"
+_cb902_frag="$(awk -v s='Observed append (#902 sweep): a failing write' -v t='log "allocated subuid/subgid for ${user}' 'f == 0 && index($0, s) { f = 1; next } f == 1 && index($0, t) { exit } f == 1 { print }' "$SETUP")"
+_cb902_run() { # sets _cb902_out / _cb902_rc
+    _cb902_rc=0
+    _cb902_out=$(sh -c '
+        log() { :; }
+        user=demouser start=100000 count=65534
+        file="$1"
+        eval "$2"
+    ' sh "$_cb902_conf" "$_cb902_frag" 2>&1) || _cb902_rc=$?
+}
+_cb902_run
+if [ "$_cb902_rc" -eq 0 ] &&
+    grep -qx 'demouser:100000:65534' "$_cb902_conf" &&
+    printf '%s\n' "$_cb902_out" | grep -qF 'Allocated demouser subuid/subgid range'; then
+    pass "subuid append: the green arm records the range and reports it (#902 sweep)"
+else
+    fail "subuid append green leg broken (rc=$_cb902_rc out=$_cb902_out) (#902 sweep)"
+fi
+printf '' >"$_cb902_conf"
+chmod 444 "$_cb902_conf"
+_cb902_run
+chmod 644 "$_cb902_conf"
+if [ "$_cb902_rc" -ne 0 ] &&
+    printf '%s\n' "$_cb902_out" | grep -qF 'WARN: could not record the subuid/subgid range for demouser' &&
+    ! printf '%s\n' "$_cb902_out" | grep -qF 'Allocated'; then
+    pass "subuid append: a failing write aborts named before the Allocated row (#902 sweep)"
+else
+    fail "subuid append failure must abort named (rc=$_cb902_rc out=$_cb902_out) (#902 sweep)"
+fi
+
 suite_done "container backend tests"

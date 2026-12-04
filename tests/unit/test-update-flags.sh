@@ -732,7 +732,7 @@ if [ -s "$_f1_dir/stampblock" ]; then
     check_absent "stamp block scoping: no preflight tokens inside (G1)" \
         "$_f1_dir/stampblock" -q '_pf_oc'
     check "stamp block scoping: block stays compact, no EOF over-run (G1)" \
-        sh -c "[ \"\$(wc -l < \"\$1\")\" -le 40 ]" _ "$_f1_dir/stampblock"
+        sh -c "[ \"\$(wc -l < \"\$1\")\" -le 58 ]" _ "$_f1_dir/stampblock"
     check "install-time stamp anchors the sed major arm (F1)" \
         sh -c 'grep -qF "s/^opencode v\\([0-9][0-9]*\\).*" "$1"' _ "$_f1_dir/stampblock"
     check "install-time stamp anchors the bare-version arm (F1)" \
@@ -948,11 +948,12 @@ fi
 OC164_BLOCK="$(sed -n '/^        _oc_expected=/,/^        fi$/p' "$UPDATE_CORE")"
 # #198 a W5: a drifted end anchor over-captures to EOF — bound the block
 # so anchor drift fails HERE, loudly, instead of surfacing later as a
-# confusing S1/S2 'got:' dump (the block is 29 lines: 21 after #211 a
+# confusing S1/S2 'got:' dump (the block is 41 lines: 21 after #211 a
 # F17's atomic stage+mv, +7 from #211 b W8's trap registration and mv
-# -semantics comments, +1 from the #346 wave-2 area comment shape).
+# -semantics comments, +1 from the #346 wave-2 area comment shape, +12
+# from #902's observed staging if/else — the tee/chmod/mv arms branch).
 if [ -n "$OC164_BLOCK" ] &&
-    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 30 ] &&
+    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 45 ] &&
     printf '%s' "$OC164_BLOCK" | grep -qF 'sudo test -f /etc/openchamber/policy.json'; then
     pass "openchamber gate block extractable from update-core.sh (issue #164)"
 else
@@ -1709,11 +1710,21 @@ fi
 # wave's unswept siblings). Mechanism pins: recording stubs prove the
 # content lands on a pid-suffixed temp and the live file flips via mv
 # only; no write may target the final path directly.
-_f17_block="$(sed -n '/#211 a F17, opk twin/,/sudo mv -f/p' "$UPDATE_CORE")"
+_f17_block="$(sed -n '/_ocp_tmp="\/etc\/openchamber\/policy.json.opk-new.\$\$"/,/rc openchamber policy staging FAILED/p' "$UPDATE_CORE")"
+# (#902 sweep re-anchor: the staging chain grew an observed if/else — the
+# tee sits inside the if — so the content cut lands INSIDE the outer if
+# and the fragment owes one closing fi, appended explicitly below. A
+# future reshaping that changes the open-if count at the cut fails the
+# eval loud, not silent.)
+_f17_block="$_f17_block
+fi"
 if [ -n "$_f17_block" ]; then
     pass "openchamber stage+mv block extractable (#211 a F17)"
     _out=$(sh -c '
         _tmp_track() { echo "TRACK $1" >&2; }
+        ui_success() { :; }
+        ui_warn() { :; }
+        log() { :; }
         sudo() {
             case "$1" in
                 mkdir|chown|chmod) return 0 ;;
@@ -2392,6 +2403,51 @@ check "update.sh re-stamps install.conf right after the library deploy (#822 U5)
         [ -n "$_p4" ] && [ -n "$_p5" ] && [ -n "$_p6" ] &&
         [ "$_p1" -lt "$_p2" ] && [ "$_p2" -lt "$_p3" ] && [ "$_p3" -lt "$_p4" ] &&
         [ "$_p3" -lt "$_p5" ] && [ "$_p5" -lt "$_p6" ]' _ "$UPDATE"
+
+# --- #902 sweep: the openchamber re-apply staging chain answers failure observed --
+# The atomic stage+mv chain (tee/chmod/mv) was bare under update.sh's set -eu —
+# a failing stage died un-named mid-update. The restructured chain answers with
+# the #164 "NOT re-applied" row family; the success row only fires on rc 0.
+# Content-anchored extract, /etc/openchamber rewritten to scratch, one closing
+# fi appended (the cut lands inside the outer if). Scratch follows the suite's
+# own mktemp idiom under $WORK (the suite carries a local trap — no work_new
+# mixing, #395).
+_uf902="$WORK/uf902"
+mkdir -p "$_uf902"
+_uf902_frag="$(awk -v s='Observed staging chain (#902 sweep): a failing tee/chmod/mv' -v t='rc openchamber policy staging FAILED' 'f == 0 && index($0, s) { f = 1; next } f == 1 && index($0, t) { exit } f == 1 { print }' "$UPDATE_CORE")
+fi"
+_uf902_frag="$(printf '%s' "$_uf902_frag" | sed "s|/etc/openchamber|$_uf902|g")"
+_uf902_run() { # sets _uf902_out / _uf902_rc
+    _uf902_rc=0
+    _uf902_out=$(sh -c '
+        ui_warn() { echo "WARN|$1"; }
+        ui_success() { echo "OK|$1"; }
+        ui_detail() { :; }
+        log() { :; }
+        _tmp_track() { :; }
+        sudo() { "$@"; }
+        _ocp_tmp="$2/policy.json.opk-new.$$"
+        eval "$1"
+    ' sh "$_uf902_frag" "$_uf902" 2>&1) || _uf902_rc=$?
+}
+chmod u-w "$_uf902"
+_uf902_run
+chmod u+w "$_uf902"
+if [ "$_uf902_rc" -eq 0 ] &&
+    printf '%s\n' "$_uf902_out" | grep -qF 'WARN|openchamber policy pin NOT re-applied: staging failed' &&
+    ! printf '%s\n' "$_uf902_out" | grep -qF 'OK|openchamber policy pin re-applied'; then
+    pass "openchamber re-apply: a failing staging warns named, no success row (#902 sweep)"
+else
+    fail "openchamber staging failure must warn named (rc=$_uf902_rc out=$_uf902_out) (#902 sweep)"
+fi
+_uf902_run
+if [ "$_uf902_rc" -eq 0 ] &&
+    printf '%s\n' "$_uf902_out" | grep -qF 'OK|openchamber policy pin re-applied' &&
+    [ "$(cat "$_uf902/policy.json")" = '{ "opencodeBinary": "/usr/local/bin/opencode" }' ]; then
+    pass "openchamber re-apply: the green chain flips the pin via mv (#902 sweep)"
+else
+    fail "openchamber staging green leg broken (rc=$_uf902_rc out=$_uf902_out) (#902 sweep)"
+fi
 
 # --- Summary ----------------------------------------------------------------------
 suite_done "update-flags tests"
