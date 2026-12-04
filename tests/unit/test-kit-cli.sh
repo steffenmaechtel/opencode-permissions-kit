@@ -2371,10 +2371,11 @@ _k902_out=$(sh -c '
 ' sh "$_k902_absent" "$_k902_frag" 2>&1) || _k902_rc=$?
 if [ "$_k902_rc" -eq 0 ] &&
     printf '%s\n' "$_k902_out" | grep -qF 'warn: could not probe ' &&
-    printf '%s\n' "$_k902_out" | grep -qF 'for the openchamber policy opt-in (grep rc=2)'; then
-    pass "openchamber opt-in: a dead gate probe skips named, no append fires (#902 D7)"
+    printf '%s\n' "$_k902_out" | grep -qF 'for the openchamber policy opt-in (grep rc=2)' &&
+    [ ! -e "$_k902_absent" ]; then
+    pass "openchamber opt-in: a dead gate probe skips named, nothing appended (#902 D7, b B2)"
 else
-    fail "openchamber dead probe must skip named (rc=$_k902_rc out=$_k902_out) (#902 D7)"
+    fail "openchamber dead probe must skip named (rc=$_k902_rc out=$_k902_out) (#902 D7, b B2)"
 fi
 # Legs 2+3 - failure injection via file modes: root reads/writes through
 # modes, so these two legs run only for a non-root uid (the #860 F24 guard
@@ -2405,6 +2406,8 @@ if [ "$(id -u)" != 0 ]; then
     else
         fail "openchamber rewrite failure must warn (rc=$_k902_rc out=$_k902_out) (#902 D7)"
     fi
+else
+    echo "  pin skipped: the openchamber opt-in failure legs need a non-root uid (root reads/writes through modes) (#902 a A7, b B1)"
 fi
 printf 'DEFAULT_USER=dev\n' >"$_k902_conf"
 _k902_eval "$_k902_frag"
@@ -2477,12 +2480,15 @@ if [ "$(id -u)" != 0 ]; then
     else
         fail "config add append failure must warn+skip (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 sweep)"
     fi
+else
+    echo "  pin skipped: the config-add failure legs need a non-root uid (root reads/writes through modes) (#902 a A7, b B1)"
 fi
 # A1 bootstrap leg: an ABSENT conf is CREATED and the root registered (the
 # pre-#902 semantic the three-way gate accidentally killed; root-safe).
 rm -f "${_k902_cfg:?}"
 _k902_eval_cfg "$_k902_frag"
-_k902_cnt="$(grep -cxF "$_k902_root" "$_k902_cfg" 2>/dev/null || printf 0)"
+_k902_cnt="$(grep -cxF "$_k902_root" "$_k902_cfg" 2>/dev/null || true)"
+_k902_cnt="${_k902_cnt:-0}"
 if [ "$_k902_rc" -eq 0 ] &&
     [ "$_k902_cnt" = 1 ] &&
     [ -f "$_k902_root.mark-baseline" ] &&

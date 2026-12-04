@@ -162,7 +162,7 @@ allocate_range() {
     if [ "$_ar_probe_rc" -eq 0 ]; then
         return 0
     elif [ "$_ar_probe_rc" -ge 2 ]; then
-        echo "  WARN: could not read $file — cannot check ${user}'s existing range; allocation skipped." >&2
+        echo "  WARN: could not read $file — cannot check ${user}'s existing range; provisioning aborted." >&2
         exit 1
     fi
     while true; do

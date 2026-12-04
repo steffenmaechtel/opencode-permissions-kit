@@ -751,21 +751,29 @@ fi
 # must skip NAMED, never allocate a duplicate; a present entry returns 0
 # silent.
 _cb902_gate="$(awk -v s='If the user already has an entry' -v t='while true; do' 'f == 0 && index($0, s) { f = 1; next } f == 1 && index($0, t) { exit } f == 1 { print }' "$SETUP")"
-_cb902_gate_run() { # sets _cb902_out / _cb902_rc
+_cb902_gate_run() { # sets _cb902_out / _cb902_rc; evals INSIDE a function —
+    # the fragment carries the shipped `return 0`, and a top-level return
+    # exits rc 0 under dash but errors rc 2 under bash-as-sh (round b B3)
     _cb902_rc=0
     _cb902_out=$(sh -c '
         log() { :; }
         user=demouser
         file="$1"
-        eval "$2"
+        GATE_FRAG="$2"
+        gate_under_test() { eval "$GATE_FRAG"; }
+        gate_under_test
     ' sh "$_cb902_conf" "$_cb902_gate" 2>&1) || _cb902_rc=$?
 }
 printf 'demouser:100000:65534\n' >"$_cb902_conf"
 _cb902_gate_run
-if [ "$_cb902_rc" -eq 0 ] && [ -z "$_cb902_out" ]; then
-    pass "subuid gate: a present entry returns silent-keep (#902 a A4)"
+# B6 companion: the extract must CARRY the return-0 arm — the behavioral
+# silent-keep observable alone cannot distinguish the arm from its deletion
+# (both yield rc 0, empty out).
+_cb902_has_ret="$(printf '%s' "$_cb902_gate" | grep -cF 'return 0' || true)"
+if [ "$_cb902_rc" -eq 0 ] && [ -z "$_cb902_out" ] && [ "$_cb902_has_ret" = 1 ]; then
+    pass "subuid gate: a present entry returns silent-keep (return-0 arm present) (#902 a A4, b B6)"
 else
-    fail "subuid gate present leg broken (rc=$_cb902_rc out=$_cb902_out) (#902 a A4)"
+    fail "subuid gate present leg broken (rc=$_cb902_rc out=$_cb902_out ret=$_cb902_has_ret) (#902 a A4, b B6)"
 fi
 rm -rf "${_cb902_conf:?}"
 mkdir "$_cb902_conf"
@@ -773,10 +781,10 @@ _cb902_gate_run
 rmdir "$_cb902_conf" 2>/dev/null || true
 if [ "$_cb902_rc" -ne 0 ] &&
     printf '%s\n' "$_cb902_out" | grep -qF 'WARN: could not read' &&
-    printf '%s\n' "$_cb902_out" | grep -qF 'allocation skipped'; then
-    pass "subuid gate: an unreadable file skips NAMED, no allocation fires (#902 a A4)"
+    printf '%s\n' "$_cb902_out" | grep -qF 'provisioning aborted'; then
+    pass "subuid gate: an unreadable file aborts NAMED, no allocation fires (#902 a A4, b B7)"
 else
-    fail "subuid gate dead probe must skip named (rc=$_cb902_rc out=$_cb902_out) (#902 a A4)"
+    fail "subuid gate dead probe must abort named (rc=$_cb902_rc out=$_cb902_out) (#902 a A4, b B7)"
 fi
 
 suite_done "container backend tests"

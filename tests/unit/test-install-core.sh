@@ -1163,6 +1163,9 @@ if [ -n "$_f17i_block" ]; then
         sh -c '
             _tmp_track() { echo "TRACK $1" >&2; }
             ui_success() { :; }
+            ui_info() { :; }
+            ui_warn() { :; }
+            ui_detail() { :; }
             log() { :; }
             sudo() {
                 case "$1" in
@@ -1173,6 +1176,7 @@ if [ -n "$_f17i_block" ]; then
                     tee) shift; printf "TEE %s\n" "$1" >&2 ;;
                     mv) shift; case "$1" in -*) shift ;; esac
                         printf "MV %s -> %s\n" "$1" "$2" ;;
+                    *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
                 esac
             }
             eval "$1"
@@ -1192,12 +1196,16 @@ if [ -n "$_f17i_block" ]; then
         sh -c '
             _tmp_track() { :; }
             ui_success() { :; }
+            ui_info() { :; }
+            ui_warn() { :; }
+            ui_detail() { :; }
             log() { :; }
             sudo() {
                 case "$1" in
                     mkdir | chown | chmod | mv | cat) return 0 ;;
                     test) return 1 ;;
                     tee) return 1 ;;
+                    *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
                 esac
             }
             eval "$1"
@@ -1225,6 +1233,9 @@ if [ -n "$_f17i_block" ]; then
         sh -c '
             _tmp_track() { echo "TRACK $1" >&2; }
             ui_success() { :; }
+            ui_info() { :; }
+            ui_warn() { :; }
+            ui_detail() { :; }
             log() { :; }
             sudo() {
                 case "$1" in
@@ -1236,6 +1247,7 @@ if [ -n "$_f17i_block" ]; then
                     tee) shift; printf "TEE %s\n" "$1" >&2 ;;
                     mv) shift; case "$1" in -*) shift ;; esac
                         printf "MV %s -> %s\n" "$1" "$2" ;;
+                    *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
                 esac
             }
             eval "$1"
@@ -1702,7 +1714,8 @@ fi"
 rm -f "${_s902_conf:?}"
 _s902_eval "OPENCODE_MAJOR=2
 $(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
-_s902_cnt="$(grep -cF 'OPENCODE_MAJOR=' "$_s902_conf" 2>/dev/null || printf 0)"
+_s902_cnt="$(grep -cF 'OPENCODE_MAJOR=' "$_s902_conf" 2>/dev/null || true)"
+_s902_cnt="${_s902_cnt:-0}"
 if [ "$_s902_rc" -eq 0 ] &&
     printf '%s\n' "$_s902_out" | grep -qF 'warn: could not probe install.conf for the OPENCODE_MAJOR stamp (grep rc=2)' &&
     [ "$_s902_cnt" = 0 ] &&
@@ -1741,7 +1754,8 @@ fi"
 _s902_frag="$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
 rm -f "${_s902_conf:?}"
 _s902_eval "$_s902_frag"
-_s902_cnt="$(grep -cF 'DDEV_EXPORTED=' "$_s902_conf" 2>/dev/null || printf 0)"
+_s902_cnt="$(grep -cF 'DDEV_EXPORTED=' "$_s902_conf" 2>/dev/null || true)"
+_s902_cnt="${_s902_cnt:-0}"
 if [ "$_s902_rc" -eq 0 ] &&
     printf '%s\n' "$_s902_out" | grep -qF 'warn: could not probe install.conf for the DDEV_EXPORTED stamp (grep rc=2)' &&
     [ "$_s902_cnt" = 0 ]; then
@@ -1763,7 +1777,8 @@ _s902_frag="$(printf '%s' "$_s902_frag" | sed "s|/etc/opencode-permissions-kit/i
 rm -f "${_s902_conf:?}"
 _s902_eval "DDEV_EXPORTED_PRE=1
 $_s902_frag"
-_s902_cnt="$(grep -cF 'DDEV_EXPORTED=' "$_s902_conf" 2>/dev/null || printf 0)"
+_s902_cnt="$(grep -cF 'DDEV_EXPORTED=' "$_s902_conf" 2>/dev/null || true)"
+_s902_cnt="${_s902_cnt:-0}"
 if [ "$_s902_rc" -eq 0 ] &&
     printf '%s\n' "$_s902_out" | grep -qF 'warn: could not probe install.conf for the DDEV_EXPORTED stamp (grep rc=2)' &&
     [ "$_s902_cnt" = 0 ]; then
@@ -1779,6 +1794,19 @@ if [ "$_s902_rc" -eq 0 ] && [ "$_s902_cnt" = 1 ]; then
     pass "DDEV_EXPORTED carry: the rc 1 arm appends the stamp (#902 sweep)"
 else
     fail "DDEV carry append leg broken (rc=$_s902_rc cnt=$_s902_cnt out=$_s902_out) (#902 sweep)"
+fi
+# B10: A3's negative leg — rc >= 2 WITHOUT DDEV_EXPORTED_PRE=1 stays SILENT
+# (the warn arm is PRE-gated; deleting the shipped condition reds this leg).
+rm -f "${_s902_conf:?}"
+_s902_eval "$_s902_frag"
+_s902_cnt="$(grep -cF 'DDEV_EXPORTED=' "$_s902_conf" 2>/dev/null || true)"
+_s902_cnt="${_s902_cnt:-0}"
+if [ "$_s902_rc" -eq 0 ] &&
+    [ "$_s902_cnt" = 0 ] &&
+    ! printf '%s\n' "$_s902_out" | grep -qF 'DDEV_EXPORTED'; then
+    pass "DDEV_EXPORTED carry: without the opt-in a dead probe stays silent (#902 a A3, b B10)"
+else
+    fail "carry without PRE must stay silent (rc=$_s902_rc cnt=$_s902_cnt out=$_s902_out) (#902 a A3, b B10)"
 fi
 
 # D6: the OPENCODE_DOCKER_HOST re-stamp answers a failing sed observed.
