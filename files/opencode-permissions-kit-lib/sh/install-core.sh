@@ -1352,16 +1352,19 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
                         # observed.
                         _ddev_stamp_rc=0
                         grep -q '^DDEV_EXPORTED=' /etc/opencode-permissions-kit/install.conf 2>/dev/null || _ddev_stamp_rc=$?
-                        if [ -f /etc/opencode-permissions-kit/install.conf ] && [ "$_ddev_stamp_rc" -eq 0 ]; then
+                        if [ "$_ddev_stamp_rc" -eq 0 ]; then
                             : # stamp present
-                        elif [ -f /etc/opencode-permissions-kit/install.conf ] && [ "$_ddev_stamp_rc" -eq 1 ]; then
+                        elif [ "$_ddev_stamp_rc" -eq 1 ]; then
                             if echo "DDEV_EXPORTED=1" | sudo tee -a /etc/opencode-permissions-kit/install.conf >/dev/null; then
                                 log "DDEV_EXPORTED=1 stamped into install.conf"
                             else
                                 ui_warn "could not stamp DDEV_EXPORTED=1 into install.conf — a re-install re-attempts the export"
                                 log "rc DDEV_EXPORTED stamp append FAILED"
                             fi
-                        elif [ -f /etc/opencode-permissions-kit/install.conf ]; then
+                        else
+                            # Missing OR unreadable — both must not append
+                            # blind (#902 a A9 unified the shape with the
+                            # OPENCODE_MAJOR gate: the degradation is named).
                             ui_warn "could not probe install.conf for the DDEV_EXPORTED stamp (grep rc=$_ddev_stamp_rc) — stamp left unchanged"
                             log "rc DDEV_EXPORTED stamp probe FAILED (grep rc=$_ddev_stamp_rc)"
                         fi
@@ -1445,7 +1448,9 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
             ui_warn "could not carry DDEV_EXPORTED=1 into install.conf — a re-install re-attempts the export"
             log "rc DDEV_EXPORTED stamp append FAILED"
         fi
-    elif [ -f /etc/opencode-permissions-kit/install.conf ] && [ "$_ddev_carry_rc" -ge 2 ]; then
+    elif [ "$DDEV_EXPORTED_PRE" = "1" ] && [ "$_ddev_carry_rc" -ge 2 ]; then
+        # Missing OR unreadable — named either way (#902 a A9 unified the
+        # shape; PRE=1 stays the arm's precondition, #902 a A3).
         ui_warn "could not probe install.conf for the DDEV_EXPORTED stamp (grep rc=$_ddev_carry_rc) — stamp left unchanged"
         log "rc DDEV_EXPORTED stamp probe FAILED (grep rc=$_ddev_carry_rc)"
     fi
@@ -1859,8 +1864,9 @@ do_deploy_phase() {
         # probe's rc is captured — grep rc >= 2 must not route like a clean
         # no-match into the append arm (a DUPLICATE OPENCODE_MAJOR line),
         # and both write arms are observed (a bare failure died un-named
-        # under the caller's set -eu). On any failure the key stays unset
-        # and the wrapper detects the major at runtime (see above).
+        # under the caller's set -eu). On any failure the key keeps its
+        # previous value (stays unset on a fresh conf) and the wrapper
+        # detects the major at runtime (see above).
         _stamp_probe_rc=0
         grep -q '^OPENCODE_MAJOR=' /etc/opencode-permissions-kit/install.conf 2>/dev/null || _stamp_probe_rc=$?
         if [ "$_stamp_probe_rc" -eq 0 ]; then
@@ -2174,16 +2180,27 @@ do_deploy_phase() {
             # the tee (temp created, write fails — ENOSPC under set -e) is
             # covered too, not just aborts between staging and the flip.
             _tmp_track "$_ocp_tmp"
-            printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' |
-                sudo tee "$_ocp_tmp" >/dev/null
-            sudo chown root:root "$_ocp_tmp" 2>/dev/null || true
-            sudo chmod 644 "$_ocp_tmp"
-            # mv replaces a symlink at policy.json rather than writing
-            # through it (#211 b W19) — replaces are this arm's job, the
-            # divergent-content case never reaches here.
-            sudo mv -f "$_ocp_tmp" /etc/openchamber/policy.json
-            ui_success "openchamber policy pin: /etc/openchamber/policy.json"
-            log "openchamber policy pin written: /etc/openchamber/policy.json"
+            # Observed staging chain (#902 a A2, the update-side twin): a
+            # failing tee/chmod/mv died un-named under set -eu — abort
+            # named instead; the success rows only fire on rc 0.
+            if printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' |
+                sudo tee "$_ocp_tmp" >/dev/null; then
+                sudo chown root:root "$_ocp_tmp" 2>/dev/null || true
+                if sudo chmod 644 "$_ocp_tmp" &&
+                    sudo mv -f "$_ocp_tmp" /etc/openchamber/policy.json; then
+                    # mv replaces a symlink at policy.json rather than writing
+                    # through it (#211 b W19) — replaces are this arm's job, the
+                    # divergent-content case never reaches here.
+                    ui_success "openchamber policy pin: /etc/openchamber/policy.json"
+                    log "openchamber policy pin written: /etc/openchamber/policy.json"
+                else
+                    echo "  error: openchamber policy pin flip failed — live pin left unchanged" >&2
+                    exit 1
+                fi
+            else
+                echo "  error: openchamber policy pin staging failed — live pin left unchanged" >&2
+                exit 1
+            fi
         fi
     fi
 

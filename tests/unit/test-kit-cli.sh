@@ -2354,43 +2354,57 @@ _k902_eval() { # $1 = fragment; sets _k902_out / _k902_rc
     ' sh "$_k902_conf" "$1" 2>&1) || _k902_rc=$?
 }
 _k902_frag="$(_k902_cut 'Three-way gate + observed writes (#902 D7)' '# Leftover bypass files:')"
-printf 'DEFAULT_USER=dev\n' >"$_k902_conf"
-chmod 000 "$_k902_conf"
-_k902_eval "$_k902_frag"
-chmod 644 "$_k902_conf"
-_k902_cnt="$(grep -cF 'OPENCHAMBER_POLICY=' "$_k902_conf" || true)"
+# Leg 1 - dead probe: INSTALL_CONF ABSENT (grep rc 2, root-safe injection,
+# #902 a A7 - the probe is unsudoed, so an absent path injects rc 2 for
+# every uid).
+_k902_absent="$_k902/absent.conf"
+rm -f "${_k902_absent:?}"
+_k902_rc=0
+_k902_out=$(sh -c '
+    ui_warn() { echo "warn: $*"; }
+    ui_error() { echo "error: $*"; }
+    ui_success() { :; }
+    ui_info() { :; }
+    ui_detail() { :; }
+    INSTALL_CONF="$1"
+    eval "$2"
+' sh "$_k902_absent" "$_k902_frag" 2>&1) || _k902_rc=$?
 if [ "$_k902_rc" -eq 0 ] &&
     printf '%s\n' "$_k902_out" | grep -qF 'warn: could not probe ' &&
-    printf '%s\n' "$_k902_out" | grep -qF 'for the openchamber policy opt-in (grep rc=2)' &&
-    [ "$_k902_cnt" = 0 ]; then
+    printf '%s\n' "$_k902_out" | grep -qF 'for the openchamber policy opt-in (grep rc=2)'; then
     pass "openchamber opt-in: a dead gate probe skips named, no append fires (#902 D7)"
 else
-    fail "openchamber dead probe must skip named (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 D7)"
+    fail "openchamber dead probe must skip named (rc=$_k902_rc out=$_k902_out) (#902 D7)"
 fi
-printf 'DEFAULT_USER=dev\n' >"$_k902_conf"
-chmod 444 "$_k902_conf"
-_k902_eval "$_k902_frag"
-chmod 644 "$_k902_conf"
-_k902_cnt="$(grep -cF 'OPENCHAMBER_POLICY=' "$_k902_conf" || true)"
-if [ "$_k902_rc" -eq 0 ] &&
-    printf '%s\n' "$_k902_out" | grep -qF 'warn: could not record the openchamber policy opt-in' &&
-    [ "$_k902_cnt" = 0 ]; then
-    pass "openchamber opt-in: a failing append warns, no policy line lands (#902 D7)"
-else
-    fail "openchamber append failure must warn (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 D7)"
-fi
-printf 'DEFAULT_USER=dev\nOPENCHAMBER_POLICY=yes\n' >"$_k902_conf"
-chmod 444 "$_k902_conf"
-chmod u-w "$_k902"
-_k902_eval "$_k902_frag"
-chmod u+w "$_k902"
-chmod 644 "$_k902_conf"
-if [ "$_k902_rc" -eq 0 ] &&
-    printf '%s\n' "$_k902_out" | grep -qF 'warn: could not re-stamp the openchamber policy opt-in' &&
-    [ "$(grep -cF 'OPENCHAMBER_POLICY=yes' "$_k902_conf")" = 1 ]; then
-    pass "openchamber opt-in: a failing rewrite warns, the line stays single (#902 D7)"
-else
-    fail "openchamber rewrite failure must warn (rc=$_k902_rc out=$_k902_out) (#902 D7)"
+# Legs 2+3 - failure injection via file modes: root reads/writes through
+# modes, so these two legs run only for a non-root uid (the #860 F24 guard
+# shape, #902 a A7). The green leg below is root-safe and unguarded.
+if [ "$(id -u)" != 0 ]; then
+    printf 'DEFAULT_USER=dev\n' >"$_k902_conf"
+    chmod 444 "$_k902_conf"
+    _k902_eval "$_k902_frag"
+    chmod 644 "$_k902_conf"
+    _k902_cnt="$(grep -cF 'OPENCHAMBER_POLICY=' "$_k902_conf" || true)"
+    if [ "$_k902_rc" -eq 0 ] &&
+        printf '%s\n' "$_k902_out" | grep -qF 'warn: could not record the openchamber policy opt-in' &&
+        [ "$_k902_cnt" = 0 ]; then
+        pass "openchamber opt-in: a failing append warns, no policy line lands (#902 D7)"
+    else
+        fail "openchamber append failure must warn (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 D7)"
+    fi
+    printf 'DEFAULT_USER=dev\nOPENCHAMBER_POLICY=yes\n' >"$_k902_conf"
+    chmod 444 "$_k902_conf"
+    chmod u-w "$_k902"
+    _k902_eval "$_k902_frag"
+    chmod u+w "$_k902"
+    chmod 644 "$_k902_conf"
+    if [ "$_k902_rc" -eq 0 ] &&
+        printf '%s\n' "$_k902_out" | grep -qF 'warn: could not re-stamp the openchamber policy opt-in' &&
+        [ "$(grep -cF 'OPENCHAMBER_POLICY=yes' "$_k902_conf")" = 1 ]; then
+        pass "openchamber opt-in: a failing rewrite warns, the line stays single (#902 D7)"
+    else
+        fail "openchamber rewrite failure must warn (rc=$_k902_rc out=$_k902_out) (#902 D7)"
+    fi
 fi
 printf 'DEFAULT_USER=dev\n' >"$_k902_conf"
 _k902_eval "$_k902_frag"
@@ -2431,32 +2445,52 @@ _k902_eval_cfg() { # $1 = fragment; sets _k902_out / _k902_rc
 _k902_frag="$(_k902_cut_cfg 'Three-way gate + observed append (#902 sweep' 'log "project added: $p')"
 _k902_root="$_k902/root"
 mkdir -p "$_k902_root"
-printf 'DEFAULT_USER=dev\n' >"$_k902_cfg"
-chmod 000 "$_k902_cfg"
-_k902_eval_cfg "$_k902_frag"
-chmod 644 "$_k902_cfg"
-_k902_cnt="$(grep -cF "$_k902_root" "$_k902_cfg" || true)"
-if [ "$_k902_rc" -eq 0 ] &&
-    printf '%s\n' "$_k902_out" | grep -qF "warn: could not probe projects.conf for $_k902_root (grep rc=2)" &&
-    [ "$_k902_cnt" = 0 ] &&
-    ! printf '%s\n' "$_k902_out" | grep -qF 'success: added'; then
-    pass "config add: a dead gate probe skips named, the root stays unregistered (#902 sweep)"
-else
-    fail "config add dead probe must skip named (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 sweep)"
+# The unreadable-conf and append-failure legs inject via file modes: root
+# reads/writes through modes, so they run only for a non-root uid (the #860
+# F24 guard shape, #902 a A7). The missing-conf and green legs below are
+# root-safe and unguarded.
+if [ "$(id -u)" != 0 ]; then
+    printf 'DEFAULT_USER=dev\n' >"$_k902_cfg"
+    chmod 000 "$_k902_cfg"
+    _k902_eval_cfg "$_k902_frag"
+    chmod 644 "$_k902_cfg"
+    _k902_cnt="$(grep -cF "$_k902_root" "$_k902_cfg" || true)"
+    if [ "$_k902_rc" -eq 0 ] &&
+        printf '%s\n' "$_k902_out" | grep -qF "warn: could not probe projects.conf for $_k902_root (grep rc=2)" &&
+        [ "$_k902_cnt" = 0 ] &&
+        ! printf '%s\n' "$_k902_out" | grep -qF 'success: added'; then
+        pass "config add: an unreadable conf skips named, the root stays unregistered (#902 a A1)"
+    else
+        fail "config add unreadable probe must skip named (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 a A1)"
+    fi
+    printf 'DEFAULT_USER=dev\n' >"$_k902_cfg"
+    chmod 444 "$_k902_cfg"
+    _k902_eval_cfg "$_k902_frag"
+    chmod 644 "$_k902_cfg"
+    _k902_cnt="$(grep -cF "$_k902_root" "$_k902_cfg" || true)"
+    if [ "$_k902_rc" -eq 0 ] &&
+        printf '%s\n' "$_k902_out" | grep -qF "warn: could not register $_k902_root in projects.conf" &&
+        [ "$_k902_cnt" = 0 ] &&
+        [ ! -e "$_k902_root.mark-baseline" ] &&
+        ! printf '%s\n' "$_k902_out" | grep -qF 'success: added'; then
+        pass "config add: a failing append warns and skips baseline/handover/success (#902 sweep)"
+    else
+        fail "config add append failure must warn+skip (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 sweep)"
+    fi
 fi
-printf 'DEFAULT_USER=dev\n' >"$_k902_cfg"
-chmod 444 "$_k902_cfg"
+# A1 bootstrap leg: an ABSENT conf is CREATED and the root registered (the
+# pre-#902 semantic the three-way gate accidentally killed; root-safe).
+rm -f "${_k902_cfg:?}"
 _k902_eval_cfg "$_k902_frag"
-chmod 644 "$_k902_cfg"
-_k902_cnt="$(grep -cF "$_k902_root" "$_k902_cfg" || true)"
+_k902_cnt="$(grep -cxF "$_k902_root" "$_k902_cfg" 2>/dev/null || printf 0)"
 if [ "$_k902_rc" -eq 0 ] &&
-    printf '%s\n' "$_k902_out" | grep -qF "warn: could not register $_k902_root in projects.conf" &&
-    [ "$_k902_cnt" = 0 ] &&
-    [ ! -e "$_k902_root.mark-baseline" ] &&
-    ! printf '%s\n' "$_k902_out" | grep -qF 'success: added'; then
-    pass "config add: a failing append warns and skips baseline/handover/success (#902 sweep)"
+    [ "$_k902_cnt" = 1 ] &&
+    [ -f "$_k902_root.mark-baseline" ] &&
+    [ -f "$_k902_root.mark-handover" ] &&
+    printf '%s\n' "$_k902_out" | grep -qF 'success: added'; then
+    pass "config add: an absent conf is bootstrapped and the root registered (#902 a A1)"
 else
-    fail "config add append failure must warn+skip (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 sweep)"
+    fail "config add missing-conf bootstrap broken (rc=$_k902_rc cnt=$_k902_cnt out=$_k902_out) (#902 a A1)"
 fi
 printf 'DEFAULT_USER=dev\n' >"$_k902_cfg"
 _k902_eval_cfg "$_k902_frag"
@@ -2506,7 +2540,6 @@ else
     fail "config stage chain green leg broken (rc=$_k902_uc out=$_k902_uout) (#902 sweep)"
 fi
 printf 'DEFAULT_USER=dev\n' >"$_k902_udev"
-chmod u-w "$_k902"
 _k902_uc=0
 _k902_uout=$(sh -c '
     log() { :; }
@@ -2515,10 +2548,9 @@ _k902_uout=$(sh -c '
     _udd_keep="DEFAULT_USER=dev"
     value=true
     INSTALL_CONF="$1"
-    sudo() { "$@"; }
+    sudo() { [ "${1:-}" = tee ] && return 1; "$@"; }
     eval "$2"
 ' sh "$_k902_udev" "$_k902_chain" 2>&1) || _k902_uc=$?
-chmod u+w "$_k902"
 if [ "$_k902_uc" -ne 0 ] &&
     printf '%s\n' "$_k902_uout" | grep -qF 'die: cannot stage the install.conf rewrite' &&
     [ "$(cat "$_k902_udev")" = "DEFAULT_USER=dev" ]; then

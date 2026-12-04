@@ -2417,22 +2417,24 @@ mkdir -p "$_uf902"
 _uf902_frag="$(awk -v s='Observed staging chain (#902 sweep): a failing tee/chmod/mv' -v t='rc openchamber policy staging FAILED' 'f == 0 && index($0, s) { f = 1; next } f == 1 && index($0, t) { exit } f == 1 { print }' "$UPDATE_CORE")
 fi"
 _uf902_frag="$(printf '%s' "$_uf902_frag" | sed "s|/etc/openchamber|$_uf902|g")"
-_uf902_run() { # sets _uf902_out / _uf902_rc
+_uf902_run() { # $1 = optional sudo override; sets _uf902_out / _uf902_rc
     _uf902_rc=0
-    _uf902_out=$(sh -c '
+    _uf902_script='
         ui_warn() { echo "WARN|$1"; }
         ui_success() { echo "OK|$1"; }
         ui_detail() { :; }
         log() { :; }
         _tmp_track() { :; }
         sudo() { "$@"; }
+        '"$1"'
         _ocp_tmp="$2/policy.json.opk-new.$$"
         eval "$1"
-    ' sh "$_uf902_frag" "$_uf902" 2>&1) || _uf902_rc=$?
+    '
+    _uf902_out=$(sh -c "$_uf902_script" sh "$_uf902_frag" "$_uf902" 2>&1) || _uf902_rc=$?
 }
-chmod u-w "$_uf902"
-_uf902_run
-chmod u+w "$_uf902"
+# Failing-stage injection via a sudo stub failing ONLY the tee (root-safe,
+# #902 a A7 — the pre-wave u-w dir injection reds spuriously under root).
+_uf902_run 'sudo() { [ "${1:-}" = tee ] && return 1; "$@"; }'
 if [ "$_uf902_rc" -eq 0 ] &&
     printf '%s\n' "$_uf902_out" | grep -qF 'WARN|openchamber policy pin NOT re-applied: staging failed' &&
     ! printf '%s\n' "$_uf902_out" | grep -qF 'OK|openchamber policy pin re-applied'; then

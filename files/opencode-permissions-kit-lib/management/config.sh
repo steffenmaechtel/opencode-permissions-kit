@@ -546,11 +546,14 @@ projects_add() {
         if [ -f "$PROJECTS_CONF" ] && [ "$_pa_probe_rc" -eq 0 ]; then
             ui_detail "exists: $p"
             continue
-        elif [ "$_pa_probe_rc" -eq 1 ]; then
+        elif [ "$_pa_probe_rc" -eq 1 ] ||
+            { [ "$_pa_probe_rc" -eq 2 ] && [ ! -f "$PROJECTS_CONF" ]; }; then
             # Mode contract (#501, #508 a A3): same umask-dependent shape
-            # as the other projects.conf writes — a missing file is
-            # CREATED by tee -a at 0666&~umask (0644 under root's usual
-            # 022), fail-closed; no explicit chmod by design.
+            # as the other projects.conf writes — a MISSING file is
+            # CREATED here by tee -a at 0666&~umask (0644 under root's
+            # usual 022), fail-closed; no explicit chmod by design.
+            # (#902 a A1 restored the bootstrap: rc 2 with no file is the
+            # first-registration path, not a dead probe.)
             if echo "$p" | sudo tee -a "$PROJECTS_CONF" >/dev/null; then
                 log "project registered in projects.conf: $p"
             else
@@ -559,6 +562,9 @@ projects_add() {
                 continue
             fi
         else
+            # rc 2 on an EXISTING conf = unreadable (ownership-skewed) —
+            # appending blind could duplicate an entry beside an unread
+            # one; skip named (#902 a A1 split the two rc-2 shapes).
             ui_warn "could not probe projects.conf for $p (grep rc=$_pa_probe_rc) — root NOT registered"
             log "rc projects.conf probe FAILED (grep rc=$_pa_probe_rc)"
             continue
@@ -628,22 +634,13 @@ projects_remove() {
         # under set -eu — abort named, the live file left untouched.
         if [ -n "$_pr_out" ]; then
             printf '%s\n' "$_pr_out" | sudo tee "$_pr_tmp" >/dev/null ||
-                {
-                    echo "  error: projects.conf staging failed — file left unchanged" >&2
-                    exit 1
-                }
+                die "projects.conf staging failed — file left unchanged"
         else
             sudo tee "$_pr_tmp" >/dev/null </dev/null ||
-                {
-                    echo "  error: projects.conf staging failed — file left unchanged" >&2
-                    exit 1
-                }
+                die "projects.conf staging failed — file left unchanged"
         fi
         sudo mv "$_pr_tmp" "$PROJECTS_CONF" ||
-            {
-                echo "  error: projects.conf flip failed — file left unchanged" >&2
-                exit 1
-            }
+            die "projects.conf flip failed — file left unchanged"
         ui_success "removed $p"
         log "project removed: $p"
     done

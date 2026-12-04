@@ -733,16 +733,50 @@ if [ "$_cb902_rc" -eq 0 ] &&
 else
     fail "subuid append green leg broken (rc=$_cb902_rc out=$_cb902_out) (#902 sweep)"
 fi
-printf '' >"$_cb902_conf"
-chmod 444 "$_cb902_conf"
+# A failing append injects via a DIRECTORY operand (>> on a dir fails
+# EISDIR for every uid — root-safe injection, #902 a A7).
+rm -rf "${_cb902_conf:?}"
+mkdir "$_cb902_conf"
 _cb902_run
-chmod 644 "$_cb902_conf"
+rmdir "$_cb902_conf" 2>/dev/null || true
 if [ "$_cb902_rc" -ne 0 ] &&
     printf '%s\n' "$_cb902_out" | grep -qF 'WARN: could not record the subuid/subgid range for demouser' &&
     ! printf '%s\n' "$_cb902_out" | grep -qF 'Allocated'; then
     pass "subuid append: a failing write aborts named before the Allocated row (#902 sweep)"
 else
     fail "subuid append failure must abort named (rc=$_cb902_rc out=$_cb902_out) (#902 sweep)"
+fi
+# A4: the present-gate three-way — an unreadable subuid file (grep rc 2,
+# injected as a DIRECTORY: grep on a dir dies rc 2 for every uid, #902 a A7)
+# must skip NAMED, never allocate a duplicate; a present entry returns 0
+# silent.
+_cb902_gate="$(awk -v s='If the user already has an entry' -v t='while true; do' 'f == 0 && index($0, s) { f = 1; next } f == 1 && index($0, t) { exit } f == 1 { print }' "$SETUP")"
+_cb902_gate_run() { # sets _cb902_out / _cb902_rc
+    _cb902_rc=0
+    _cb902_out=$(sh -c '
+        log() { :; }
+        user=demouser
+        file="$1"
+        eval "$2"
+    ' sh "$_cb902_conf" "$_cb902_gate" 2>&1) || _cb902_rc=$?
+}
+printf 'demouser:100000:65534\n' >"$_cb902_conf"
+_cb902_gate_run
+if [ "$_cb902_rc" -eq 0 ] && [ -z "$_cb902_out" ]; then
+    pass "subuid gate: a present entry returns silent-keep (#902 a A4)"
+else
+    fail "subuid gate present leg broken (rc=$_cb902_rc out=$_cb902_out) (#902 a A4)"
+fi
+rm -rf "${_cb902_conf:?}"
+mkdir "$_cb902_conf"
+_cb902_gate_run
+rmdir "$_cb902_conf" 2>/dev/null || true
+if [ "$_cb902_rc" -ne 0 ] &&
+    printf '%s\n' "$_cb902_out" | grep -qF 'WARN: could not read' &&
+    printf '%s\n' "$_cb902_out" | grep -qF 'allocation skipped'; then
+    pass "subuid gate: an unreadable file skips NAMED, no allocation fires (#902 a A4)"
+else
+    fail "subuid gate dead probe must skip named (rc=$_cb902_rc out=$_cb902_out) (#902 a A4)"
 fi
 
 suite_done "container backend tests"

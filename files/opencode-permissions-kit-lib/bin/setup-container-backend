@@ -153,9 +153,17 @@ allocate_range() {
     local file="$1" user="$2" start count
     start=100000
     count=65536
-    # If the user already has an entry, keep it.
-    if grep -q "^${user}:" "$file" 2>/dev/null; then
+    # If the user already has an entry, keep it. Three-way probe (#902
+    # a A4): grep rc >= 2 (unreadable subuid/subgid file) must not route
+    # like a clean no-match into a fresh allocation — a duplicate line
+    # beside the existing entry would result.
+    _ar_probe_rc=0
+    grep -q "^${user}:" "$file" 2>/dev/null || _ar_probe_rc=$?
+    if [ "$_ar_probe_rc" -eq 0 ]; then
         return 0
+    elif [ "$_ar_probe_rc" -ge 2 ]; then
+        echo "  WARN: could not read $file — cannot check ${user}'s existing range; allocation skipped." >&2
+        exit 1
     fi
     while true; do
         local overlap=false _bad=0

@@ -1161,13 +1161,14 @@ fi
 # failed tee printed "hooked into"/"installed into" over a hook that never
 # landed (demonstrated live in the round-a C5 sabotage: "tee: Permission
 # denied" followed by "success: wrapper-bypass warning hooked into"). The
-# fixture: a readable-but-unwritable rc file with NO kit hook — both probes
-# answer rc 1 (a genuine no-match), both append arms fire, both tees fail on
-# the open(); the run warns and continues, the file stays hook-free.
+# fixture: a readable rc file with NO kit hook and a sudo stub that fails
+# ONLY the tee — both probes answer rc 1 (a genuine no-match), both append
+# arms fire, both tees fail in the stub; the run warns and continues, the
+# file stays hook-free. Stub injection (not file modes) keeps the leg
+# root-safe (#902 a A7: root reads/writes through modes).
 _D4="$(work_new)"
 mkdir -p "$_D4/home"
 printf '# developer rc\n' >"$_D4/home/.bashrc"
-chmod 444 "$_D4/home/.bashrc"
 _d4_rc=0
 _d4_out=$(
     DEFAULT_USER=rcdev DEFAULT_HOME="$_D4/home" OPENCODE_USER=opencode \
@@ -1176,12 +1177,11 @@ _d4_out=$(
         ui_warn() { echo "warn: $*"; }
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
-        sudo() { "$@"; }
+        sudo() { [ "${1:-}" = tee ] && return 1; "$@"; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
 ) || _d4_rc=$?
-chmod 644 "$_D4/home/.bashrc"
 _d4_warns="$(printf '%s\n' "$_d4_out" | grep -o 'could not append the \(shell-warn\|ddev\) hook' | wc -l)"
 _d4_success="$(printf '%s\n' "$_d4_out" | grep -o 'hooked into\|installed into' | wc -l)"
 _d4_lines="$(grep -cF '[ -f /usr/local/lib/opencode-permissions-kit/' "$_D4/home/.bashrc" || true)"
@@ -1203,37 +1203,67 @@ _d5conf="$(work_new)"
 _d5src="$_d5conf/candidate"
 printf '#!/bin/sh\nexit 0\n' >"$_d5src"
 chmod +x "$_d5src"
-_d5_run() { # $1 = conf mode; sets _d5_out / _d5_rc
-    chmod "$1" "$_d5conf/install.conf" 2>/dev/null
+_d5_run() { # $1 = extra driver prelude (optional); sets _d5_out / _d5_rc
     _d5_rc=0
-    _d5_out=$(OPENCODE_USER="$(id -un)" sh -c '
+    _d5_script='
         CONFDIR="$2"
+        SYSTEM_BIN="$2/candidate"
         log() { echo "log: $*"; }
         ui_warn() { echo "warn: $*"; }
         ui_success() { :; }
         ui_detail() { :; }
-        sudo() { "$@"; }
+        sudo() { [ "${1:-}" = pkill ] && return 0; "$@"; }
+        '"$1"'
         . "$1"
         copy_binary_atomic() { return 0; }
         secure_binary() { return 0; }
         opencode_version_line() { echo "opencode v2.9.9"; }
         install_binary "$2/candidate"
-    ' _ "$LIB" "$_d5conf" 2>&1) || _d5_rc=$?
-    chmod 644 "$_d5conf/install.conf" 2>/dev/null || true
+    '
+    _d5_out=$(OPENCODE_USER="$(id -un)" sh -c "$_d5_script" _ "$LIB" "$_d5conf" 2>&1) || _d5_rc=$?
 }
+# Leg 1 — dead probe: an EXISTING but unreadable conf (grep rc 2, `-f`
+# still true — all three gate arms carry the -f guard, so a missing conf
+# would skip SILENTLY, the preserved pre-wave semantics). Mode-based
+# injection: root reads through modes, so the leg needs a non-root uid
+# (the #860 F24 guard shape; #902 a A7).
+rm -f "${_d5conf:?}/install.conf"
 printf 'OPENCODE_MAJOR=1\nVERSION=9.9.9\n' >"$_d5conf/install.conf"
-_d5_run 000
-_d5_stamp="$(grep -cF 'OPENCODE_MAJOR=' "$_d5conf/install.conf" || true)"
-if [ "$_d5_rc" -eq 0 ] &&
-    printf '%s\n' "$_d5_out" | grep -qF 'warn: OPENCODE_MAJOR stamp probe failed (grep rc=2)' &&
-    [ "$_d5_stamp" = 1 ] &&
-    ! printf '%s\n' "$_d5_out" | grep -qF 'stamp write failed'; then
-    pass "binary stamp: a dead gate probe skips named, no duplicate stamp appended (#902 D5)"
+if [ "$(id -u)" = 0 ]; then
+    echo "  pin skipped: the stamp dead-probe leg needs a non-root uid (root reads through 000) (#902 a A7)"
 else
-    fail "dead stamp probe must skip named (rc=$_d5_rc stamp=$_d5_stamp out=$_d5_out) (#902 D5)"
+    chmod 000 "$_d5conf/install.conf"
+    _d5_run ""
+    chmod 644 "$_d5conf/install.conf"
+    _d5_stamp="$(grep -cF 'OPENCODE_MAJOR=' "$_d5conf/install.conf" || true)"
+    if [ "$_d5_rc" -eq 0 ] &&
+        printf '%s\n' "$_d5_out" | grep -qF 'warn: OPENCODE_MAJOR stamp probe failed (grep rc=2)' &&
+        [ "$_d5_stamp" = 1 ] &&
+        ! printf '%s\n' "$_d5_out" | grep -qF 'stamp write failed'; then
+        pass "binary stamp: a dead gate probe skips named, no duplicate stamp appended (#902 D5)"
+    else
+        fail "dead stamp probe must skip named (rc=$_d5_rc stamp=$_d5_stamp out=$_d5_out) (#902 D5)"
+    fi
 fi
-# The readable conf still re-stamps through the captured-rc gate (rc 0 arm).
-_d5_run 644
+# Leg 2 — append-fail: a readable conf without the stamp, sudo stub failing
+# ONLY the tee (root-safe injection, #902 a A7). The append arm's contract
+# is the pre-existing `|| { error; return 2 }` — the pin proves the guard
+# still observes the failure (rc 2, named error, no stamp claim).
+printf 'VERSION=9.9.9\n' >"$_d5conf/install.conf"
+_d5_run 'sudo() { [ "${1:-}" = tee ] && return 1; [ "${1:-}" = pkill ] && return 0; "$@"; }'
+_d5_stamp="$(grep -cF 'OPENCODE_MAJOR=' "$_d5conf/install.conf" || true)"
+if [ "$_d5_rc" -eq 2 ] &&
+    printf '%s\n' "$_d5_out" | grep -qF 'error: OPENCODE_MAJOR stamp write failed' &&
+    [ "$_d5_stamp" = 0 ] &&
+    ! printf '%s\n' "$_d5_out" | grep -qF 'install.conf stamped'; then
+    pass "binary stamp: a failing append returns 2 named, no false stamp claim (#902 D5)"
+else
+    fail "stamp append failure must return 2 named (rc=$_d5_rc stamp=$_d5_stamp out=$_d5_out) (#902 D5)"
+fi
+# Leg 3 — the readable conf still re-stamps through the captured-rc gate
+# (rc 0 arm).
+printf 'OPENCODE_MAJOR=1\nVERSION=9.9.9\n' >"$_d5conf/install.conf"
+_d5_run ""
 _d5_major="$(grep -F 'OPENCODE_MAJOR=' "$_d5conf/install.conf")"
 if [ "$_d5_rc" -eq 0 ] && [ "$_d5_major" = "OPENCODE_MAJOR=2" ]; then
     pass "binary stamp: the rc 0 arm still rewrites the major (#902 D5)"
@@ -1244,10 +1274,9 @@ fi
 # The finalize stage chain (tee/chmod/mv, the C-group shape in update-core)
 # aborts NAMED: a failing tee hits the die with the consequence named and the
 # live conf untouched. Driven through the real update_finalize_install_conf
-# with an unwritable conf dir (the stage temp cannot be created). die() is
-# entry-owned (update.sh), so the pre-source stub survives sourcing.
+# with a sudo stub failing ONLY the tee (root-safe injection, #902 a A7).
+# die() is entry-owned (update.sh), so the pre-source stub survives sourcing.
 printf 'DEFAULT_USER=dev\nOPENCODE_MAJOR=2\nVERSION=0.0.1\nKIT_CHANNEL=stable\nOPENCODE_GROUP=oldgrp\nDDEV_VERSION=0.1.0\n' >"$WORK/conf/install.conf"
-chmod u-w "$WORK/conf"
 _d5f_rc=0
 _d5f_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
     NEW_OPENCODE_GROUP=ocgrp KIT_BRANCH=stable VERSION=9.9.9 NEW_DDEV_VERSION=1.2.3
@@ -1256,11 +1285,10 @@ _d5f_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
     _tmp_track() { :; }
     ui_success() { :; }
     log() { echo "log: $*"; }
-    sudo() { "$@"; }
+    sudo() { [ "${1:-}" = tee ] && return 1; "$@"; }
     . "$1"
     update_finalize_install_conf
 ' _ "$LIB" 2>&1) || _d5f_rc=$?
-chmod u+w "$WORK/conf"
 if [ "$_d5f_rc" -ne 0 ] &&
     printf '%s\n' "$_d5f_out" | grep -qF 'die: cannot stage the install.conf rewrite' &&
     [ "$(grep -cx 'OPENCODE_MAJOR=2' "$WORK/conf/install.conf" || true)" = 1 ]; then
