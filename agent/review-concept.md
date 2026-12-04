@@ -117,7 +117,21 @@ back):
   change the very tree the remaining findings are verified against.
   The seam is MECHANICAL, not remembered: before the first fix commit
   of a wave, the case scratch `posted.log` must contain the current
-  round's comment URL — no entry, no fix. (RM-0059)
+  round's comment URL — no entry, no fix. The mechanical form rides
+  the chain itself: the fix wave's gate chain OPENS with the re-read
+  as its first member —
+  `grep -qF "<this round's comment URL>" /tmp/opencode/<case>/posted.log`
+  as the chain's first link, so a missing entry reds the chain before
+  any gate runs; the checksums duty's `make sums` stays first among
+  the gates (agent/gates.md, "Checksums and generated indexes") —
+  the seam check precedes it, the two duties compose. A remembered
+  re-read between verification and the
+  fix has no structural force — prose the session carries drops
+  exactly at the verification→fix transition: four sessions skipped
+  the seam while carrying the rule text in context, long sessions and
+  short alike, each discovering the missing round comment only after
+  the fix push (opk-agent-feedback#93); the chain member is what
+  makes the safe path the cheap one. (RM-0059)
 - Lettering: one letter per round, and the review and its fix wave
   SHARE it (round a's review is comment "Review a", its fixes are
   dispositioned in round a's wake). Letters run sequentially from a,
@@ -463,8 +477,9 @@ works.
   starts, whatever the change kind — reading "may be fixed in the
   same round" as license to fix immediately (comment after commit)
   is the pr-00605 round-b deviation, disclosed and recovered per the
-  loop rules; the seam's mechanical form (posted.log before the
-  first fix commit) holds for docs-only fixes too. (RM-0176)
+  loop rules; the seam — the posted.log entry before the first fix
+  commit, enforced as the fix chain's first member — holds for
+  docs-only fixes too. (RM-0176)
 - The docs-only close is a default, not a ban on re-review: a
   session MAY run one more low-tier (one-axis) re-review over a
   docs-only fix wave at its own judgment, on either track — the
@@ -1046,7 +1061,20 @@ here.
   approximated (PR #726 round a — reviewer-return and verification
   windows posted as elapsed-time estimates were all falsified by the
   round-b fan-out clock, and the correction had to ride round b's
-  provenance, append-only). (RM-0202)
+  provenance, append-only). The composition step is mechanical, not
+  remembered: at draft time the boundary records are read FIRST and
+  timestamps are transcribed from them — a timestamp never comes from
+  checkpoint material. The reviewer checkpoints carry sandbox stamps
+  (the checkpoint-timestamp rule in this section), and a sandbox stamp
+  quoted as a host stamp — or an estimated window whose host record
+  exists — is the recorded stumble: a sandbox return value posted as
+  a host stamp with a fabricated skew note, an invented future
+  window — three sessions: one quoted a sandbox stamp over host
+  records that sat in the case scratch, one filled an unmeasured
+  boundary with the sandbox value, one quoted a sandbox pair as a
+  window the host records contradicted (opk-agent-feedback#45).
+  Checkpoint stamps are normalization input for the sandbox-clock
+  rule, never provenance sources. (RM-0202)
 - Med-tier diff-scope rounds: ~8 minutes per agent; low-tier rounds
   (one axis — shipped ≤ ~50 lines, standard non-shipped, fix-wave
   re-reviews of comments/docs/test-only waves) run ~5 — batched greps, targeted

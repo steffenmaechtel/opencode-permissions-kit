@@ -175,16 +175,20 @@ round comment contract" (one comment per round, format v2). The
 posting mechanics:
 
 1. Compose from the session's own records — checkpoint files,
-   verdict files, the curation accounting. Write-through: the loop
-   never reads the PR back.
+   verdict files, the curation accounting. Provenance timestamps
+   transcribe from the boundary records, read FIRST — never from
+   checkpoint stamps (review-concept, "Parallel reviewer agents").
+   Write-through: the loop never reads the PR back.
 2. Post to the PR timeline; append the comment URL to the case
    scratch `posted.log` — the URL is `gh pr comment`'s own stdout,
    captured directly, never reconstructed from follow-up api calls
    (the rule lives in review-concept, "The PR-native loop"). The
    comment posts BEFORE any fix starts —
-   the hard seam. MECHANICAL FORM: before the first fix commit of
-   the wave, re-read `posted.log` and confirm it contains THIS
-   round's URL — no entry, no fix; post first. Long sessions lose
+   the hard seam. MECHANICAL FORM: the wave's gate chain OPENS with
+   the re-read — `grep -qF "<this round's comment URL>"
+   /tmp/opencode/<case>/posted.log` as the chain's first member — so
+   a missing entry reds the chain before any gate runs; no entry, no
+   fix; post first. Long sessions lose
    prose, not logs (#407: rounds b–e posted as a batch after the
    fixes, disclosed as a deviation).
 3. Nothing here fixes anything: dispositions for THIS round's
@@ -230,9 +234,11 @@ session's NEXT phase, and without this section it enters with no step
 list — both #407 and #412 dropped the loop exactly here. Checklist at
 the phase's entry:
 
-1. SEAM first: re-read the case scratch `posted.log` — it must
-   contain THIS round's comment URL before the first fix commit of
-   the wave; no entry, no fix (review-concept, "The PR-native loop").
+1. SEAM first, as a chain member: the fix wave's gate chain OPENS
+   with the posted.log check — `grep -qF "<this round's comment URL>"
+   /tmp/opencode/<case>/posted.log` before the first gate — so a
+   missing entry reds the chain before any gate runs; no entry, no
+   fix (review-concept, "The PR-native loop").
 2. CITATIONS: fix commits qualify every finding they resolve
    (`(#<PR> <round> <ID>)` — review-concept, "Who records what").
 3. GATE SCOPE: the wave's gate chain runs the FULL suite
