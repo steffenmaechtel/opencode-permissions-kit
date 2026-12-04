@@ -159,9 +159,21 @@ project's `.git/modules/<name>` — the move takes the modules with
 it, so the kit rewrites every module gitfile to the stored gitdir
 and absolutizes the module's relative `core.worktree` anchor in the
 same breath (git status would otherwise die on the dangling gitfile,
-and the migration would roll back; `git submodule status`, commits
-inside a submodule and `git submodule update` keep working). Revert
-walks both back. That heal is not one-shot: every `on` / `opk update` pass
+and the migration would roll back; `git submodule status`, `git
+submodule update` and developer-side commits inside a submodule keep
+working — agent-side commits in a module worktree now carry the
+classic layout's cost, see the friction list below). The stored
+`modules` subtree is pinned by the same heal like a classic tree's
+(issue
+[#906](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/906)):
+the container, every gitdir beneath it (a module gitdir sits at
+arbitrary depth — git mirrors the submodule's worktree path) and
+each module's `config`/`hooks` land developer-owned with **no group
+write**, while the module gitdirs keep their birth-net default ACLs.
+Before #906 no re-apply path could clear the module heal-drift rows
+`opk status` rendered, and the module `config`/`hooks` stayed
+agent-writable in the storage while the classic tree pinned them.
+Revert walks both back. That heal is not one-shot: every `on` / `opk update` pass
 re-applies it over every existing storage entry (contract-idempotent,
 issue
 [#779](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/779)).
@@ -211,6 +223,17 @@ state without any hooks.
   migration heal deletes `FETCH_HEAD`, whoever fetches first
   recreates it). Same class as the classic layout — documented
   residual, self-healing after one heal or removal.
+- Inside a submodule worktree the agent cannot commit or stage:
+  index/lockfile writes need directory write on the module gitdir,
+  which the heal pins developer-owned with no group write (issue
+  [#906](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/906)
+  — the same cost the classic layout has carried since its `modules`
+  pins; the storage layout used to leave the subtree
+  group-writable). The developer commits there instead, or the agent
+  works the module from an agent-owned clone. `git submodule add`
+  as the agent was already impossible in the classic layout (the
+  `modules` container takes no agent writes) — the two layouts
+  match now.
 - An unflagged developer `git status` can opportunistically rewrite
   `.git/index` and flip it developer-owned — the
   [#671 lockout](git-heal-hooks.md) over a read path. Run read-only
