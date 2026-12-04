@@ -692,9 +692,11 @@ Review-relevant code touched this round: yes/no → …
   directly below). (RM-0154)
 - The preferred CI watch is the NATIVE watch — `gh pr checks <PR>
   --watch` (gh 2.106.0): it blocks until every check finishes and
-  exits 0 only when all passed, the completed-AND-success conjunction
-  these CI lines gate on, keyed on the PR's current head with no
-  hand-rolled counting. `--fail-fast` bounds the wait on red,
+  exits 0 when no check failed or still pends — a skipped lane counts
+  as green (the e2e path filter's designed skip shape on docs-only
+  diffs), so the completed-AND-success conjunction these CI lines
+  gate on holds over the lanes that ran — keyed on the PR's current
+  head with no hand-rolled counting. `--fail-fast` bounds the wait on red,
   `--interval <seconds>` bounds the poll rate (house shape: 30),
   `--required` narrows to merge-required checks; rc=0 is the green
   assertion for the CI line, rc=1 is interpreted, never read bare —
@@ -743,14 +745,17 @@ Review-relevant code touched this round: yes/no → …
   `watch-rc-$TS.txt` file (parallel e2e logs share the TS scheme and
   never mix). Non-tty output appends the FULL lane table per
   refresh — a 7-lane log holds the table ~8 times over a ~7-minute
-  watch — so the log is read from the TAIL, never whole; `tail -7`
-  is the whole verdict. The retry leg never fired across the pilot
+  watch — so the log is read from the TAIL, never whole; the lane
+  table is one row per lane, so `tail -<lane-count>` is the whole
+  verdict (7 rows for today's 7 lanes — the count grows with the
+  lane set). The retry leg never fired across the pilot
   series (PRs #890, #891, #905, #915, #916 — every watch exited
   rc=0 on attempt 1). Canonical invocation, session scratch,
   background shell:
 
   ```sh
   TS=$(date +%Y%m%d-%H%M%S)
+  mkdir -p "/tmp/opencode/<case>"
   log="/tmp/opencode/<case>/watch-$TS.log"
   rcfile="/tmp/opencode/<case>/watch-rc-$TS.txt"
   sleep 90
@@ -763,7 +768,7 @@ Review-relevant code touched this round: yes/no → …
       grep -q 'no checks reported' "$log" && { sleep 90; continue; }
       break  # real red lane or conflict — interpret, never retry
   done
-  tail -7 "$log"  # the whole verdict
+  tail -7 "$log"  # whole verdict — one row per lane, widen on growth
   ```
 
   The rc capture rides `|| rc=$?` with rc zeroed first — the
@@ -777,7 +782,8 @@ Review-relevant code touched this round: yes/no → …
   reviews pending and coexisted with clean rc=0 watches); a
   conflicting PR runs no workflows at all, the diagnosis stops, the
   rebase lands with its manifest commit BEFORE `make test` (the
-  post-rebase sequence in agent/gates.md), and the watch re-runs on
+  post-commit sequence in agent/gates.md — post-rebase is its
+  classic case), and the watch re-runs on
   the pushed head. A `CONFLICTING`/`DIRTY` read in the first ~90 s
   after ANY push — plain or forced — is a lag candidate, not a
   verdict: the PR view can still serve the PRE-push snapshot with
@@ -796,7 +802,8 @@ Review-relevant code touched this round: yes/no → …
   session owning the fix — is watched on the LANE SET, never on the
   bare rc, and the wrapper's `--fail-fast` leg is dropped: the
   tolerated lanes fail within seconds (9–14 s) and would end the
-  watch before any deciding lane finishes (3–6.5 min). Shapes that
+  watch before any deciding lane finishes (minutes — the cited
+  comments' e2e tables span 2 m 21 s to 6 m 36 s). Shapes that
   hold: pair `--fail-fast` with `--required` where the tolerated
   lanes are non-required checks (the suggested, not yet live-run
   shape), or run the watch WITHOUT `--fail-fast` to completion and
