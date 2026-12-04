@@ -1973,9 +1973,12 @@ check "12q: the submodule gitfile renders as a submodule registration row, never
 # carry NO heal-drift rows for the module gitdir (sticky, config/hooks
 # write legs) and no birth-net-off row, and the storage holds the
 # contract on disk: container, intermediate and gitdir pinned tight
-# (no group write, sticky), config 644, hooks 755-in-practice.
+# (no group write, sticky), config 644, hooks 755-in-practice. The
+# FIRST leg is the positive anchor (the round-a M1 shape): the status
+# log must actually carry the module gitdir's rows — without it the
+# negative legs would pass vacuously over an empty log.
 check "12q: the adopted module gitdir holds the heal contract — no drift rows, pinned tight (#906)" \
-    E 'sudo opk status >/tmp/gp-status-906.log 2>&1; ! grep "gp-submod.git/modules" /tmp/gp-status-906.log | grep -q "heal drift" && ! grep "gp-submod.git/modules" /tmp/gp-status-906.log | grep -q "MISSING" && stat -c %A /var/www/gitdirs/gp-submod.git/modules | grep -q "r-t$" && stat -c %A /var/www/gitdirs/gp-submod.git/modules/vendor | grep -q "r-t$" && stat -c %A /var/www/gitdirs/gp-submod.git/modules/vendor/pkg | grep -q "r-t$" && [ "$(stat -c %a /var/www/gitdirs/gp-submod.git/modules/vendor/pkg/config)" = 644 ] && { [ "$(stat -c %a /var/www/gitdirs/gp-submod.git/modules/vendor/pkg/hooks)" = 755 ] || [ "$(stat -c %a /var/www/gitdirs/gp-submod.git/modules/vendor/pkg/hooks)" = 2755 ]; }'
+    E 'sudo opk status >/tmp/gp-status-906.log 2>&1; grep -q "gp-submod.git/modules" /tmp/gp-status-906.log && ! grep "gp-submod.git/modules" /tmp/gp-status-906.log | grep -q "heal drift" && ! grep "gp-submod.git/modules" /tmp/gp-status-906.log | grep -q "MISSING" && stat -c %A /var/www/gitdirs/gp-submod.git/modules | grep -q "r-t$" && stat -c %A /var/www/gitdirs/gp-submod.git/modules/vendor | grep -q "r-t$" && stat -c %A /var/www/gitdirs/gp-submod.git/modules/vendor/pkg | grep -q "r-t$" && [ "$(stat -c %a /var/www/gitdirs/gp-submod.git/modules/vendor/pkg/config)" = 644 ] && { [ "$(stat -c %a /var/www/gitdirs/gp-submod.git/modules/vendor/pkg/hooks)" = 755 ] || [ "$(stat -c %a /var/www/gitdirs/gp-submod.git/modules/vendor/pkg/hooks)" = 2755 ]; }'
 E 'sudo opk git-protection revert /var/www/vhosts/gp-submod >/tmp/gp-revert-submod.log 2>&1' &&
     echo "  ${GREEN}OK${NC}  opk git-protection revert (submodule project) completed"
 check "12q: revert walks the module gitfile back to the classic path (#853)" \

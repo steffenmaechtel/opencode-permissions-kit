@@ -714,27 +714,19 @@ _gp_mod_ok() {
     _gp_nosym "$1"
 }
 
-# _gp_mod_pin <path> <mode> <strip|keep>: pin ONE modules operand
-# developer-owned — chown -> chmod -> setfacl -b when <strip> (the
-# pilot-verified sequence; fs-baseline's _fsb_heal_pin is the classic
-# twin). <keep> leaves extended ACLs alone and is the DIR spelling:
-# a module gitdir sits at ARBITRARY depth under its container (git
-# mirrors the submodule's worktree path — modules/vendor/pkg, six
-# levels on real hosts), and the gitdir the #777 pointer resolver
-# feeds into the status drift list must carry its birth-net DEFAULT
-# ACLs (the status birth-net row treats presence as the designed
-# norm), while setfacl -b strips defaults too (measured, #836) — so
-# every dir in the subtree pins with <keep> and only the config/hooks
-# entries strip. The L5 gates are the CALLER's (_gp_mod_ok); this
-# helper acts, never checks. rc 1 on a failed op — the caller's
-# warn-and-count arm names the operand.
+# _gp_mod_pin <path> <mode>: pin ONE modules operand
+# developer-owned — chown -> chmod (the pilot-verified sequence;
+# fs-baseline's _fsb_heal_pin is the classic twin). Ownership/mode
+# class: rc 1 on a failed op is FATAL by the #754 a C1 contract (an
+# un-owned gitdir must not read as protected) — the caller's
+# warn-and-count arm names the operand. The ACL strip is deliberately
+# NOT this helper's: it is perm class (warn-and-continue, #754 a C1:
+# partial perms are recoverable), and only the config/hooks loops
+# strip — see _gp_heal_modules.
 _gp_mod_pin() {
     _gpmpp_p=$1
     chown "$(_gp_devuser):$(_gp_group)" "$_gpmpp_p" || return 1
     chmod "$2" "$_gpmpp_p" || return 1
-    if [ "$3" = strip ]; then
-        setfacl -b "$_gpmpp_p" 2>/dev/null || return 1
-    fi
     return 0
 }
 
@@ -744,8 +736,16 @@ _gp_mod_pin() {
 # gitdir is a container (nested modules modules/<a>/modules/<b> ride
 # the same find); the container, EVERY dir beneath it, and every
 # config/hooks pair wherever they sit are pinned developer-owned
-# with NO group write — dir 1755 (birth-net default ACLs kept, see
-# _gp_mod_pin), config 644, hooks 755, ACLs stripped on the pair.
+# with NO group write — dir 1755 (the #754 a C1 ownership/mode
+# class, fatal on failure), config 644, hooks 755, with the pair's
+# extended ACLs stripped in the loops (perm class: warn-and-continue
+# — a host without working setfacl vacuously "fails" the strip while
+# the mode pins hold, and the #754 a C1 contract keeps partial perms
+# recoverable). The module gitdirs KEEP their birth-net default
+# ACLs: the status birth-net row treats presence as the designed
+# norm for gitdirs the #777 pointer resolver feeds into the drift
+# list, and setfacl -b strips defaults too (measured, #836) — so no
+# dir in the subtree is ever ACL-stripped, only config/hooks.
 # The whole-subtree shape goes one step past the classic arms (they
 # pin a container's DIRECT children): a module gitdir sits at
 # arbitrary depth — git mirrors the submodule's worktree path under
@@ -761,20 +761,23 @@ _gp_mod_pin() {
 # exactly this gap and no re-apply path could clear them — the
 # recursive g+rwxs/g+rw walks re-produce the flagged state on every
 # pass, so the call site runs this AFTER them). worktrees subtrees
-# are PRUNED from every scan: the storage heal deliberately leaves
-# them alone (agent worktrees under the storage keep working, the
-# #779 design — same divergence at the top level, where _gp_heal_gitdir
-# pins no worktree arm either); there is no hookwarn here for the
-# same reason (the report surfaces carry the planted-content rows).
-# A SYMLINKED container or anything under one is never followed —
-# surfaced as a warn (#655 b C3). Pin failures warn, count, and fail
-# the heal loud (rc 1 into _gp_heal_gitdir's live caller arms: the
-# migration rolls back, the #779 sweep warns) — an entry that cannot
-# hold the contract must not read as protected. Loop discipline:
-# find output goes through mktemp files and redirect-whiles, never
-# pipeline whiles — the failure counter would die with the pipe's
-# subshell (the pipeline-tally class, agent/conventions.md "Script
-# output style").
+# are PRUNED from every scan, the outer container scan included:
+# git places LINKED-WORKTREE submodule gitdirs at <gitdir>/worktrees/
+# <id>/modules/<sub> (probed, #907 a Q1 — and the reporting host
+# carries exactly that shape), so an unpruned outer scan would pin
+# the agent's submodule writes in storage worktrees — the #779
+# design keeps those working, same as the registration trees
+# (_gp_heal_gitdir pins no worktree arm either); there is no
+# hookwarn here for the same reason (the report surfaces carry the
+# planted-content rows). A SYMLINKED container or anything under
+# one is never followed — surfaced as a warn (#655 b C3). Pin
+# failures warn, count, and fail the heal loud (rc 1 into
+# _gp_heal_gitdir's live caller arms: the migration rolls back, the
+# #779 sweep warns) — an entry that cannot hold the contract must
+# not read as protected. Loop discipline: find output goes through
+# mktemp files and redirect-whiles, never pipeline whiles — the
+# failure counter would die with the pipe's subshell (the
+# pipeline-tally class, agent/conventions.md "Script output style").
 _gp_heal_modules() {
     _gphm_gd=$1
     _gphm_fail=0
@@ -807,7 +810,7 @@ _gp_heal_modules() {
         rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d" "$_gphm_f" "$_gphm_h"
         return 1
     }
-    find "$_gphm_gd" -type d -name modules -print >"$_gphm_ml" ||
+    find "$_gphm_gd" -name worktrees -prune -o -type d -name modules -print >"$_gphm_ml" ||
         _gphm_fail=$((_gphm_fail + 1))
     find "$_gphm_gd" -type l -name modules -print >"$_gphm_mls" 2>/dev/null &&
         while IFS= read -r _gphm_sl; do
@@ -826,7 +829,7 @@ _gp_heal_modules() {
             ui_warn "modules heal skipped $(_gp_rowkey "$_gphm_m") (symlinked path — not followed)"
             continue
         fi
-        _gp_mod_pin "$_gphm_m" 1755 keep || {
+        _gp_mod_pin "$_gphm_m" 1755 || {
             ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_m")"
             _gphm_fail=$((_gphm_fail + 1))
         }
@@ -853,7 +856,7 @@ _gp_heal_modules() {
                 ui_warn "modules heal skipped $(_gp_rowkey "$_gphm_c") (symlinked path — not followed)"
                 continue
             fi
-            _gp_mod_pin "$_gphm_c" 1755 keep || {
+            _gp_mod_pin "$_gphm_c" 1755 || {
                 ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_c")"
                 _gphm_fail=$((_gphm_fail + 1))
             }
@@ -861,23 +864,30 @@ _gp_heal_modules() {
         while IFS= read -r _gphm_c; do
             [ -n "$_gphm_c" ] || continue
             if [ -e "$_gphm_c" ] && _gp_mod_ok "$_gphm_c"; then
-                _gp_mod_pin "$_gphm_c" 644 strip || {
+                _gp_mod_pin "$_gphm_c" 644 || {
                     ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_c")"
                     _gphm_fail=$((_gphm_fail + 1))
                 }
+                # Perm class, warn-and-continue (#754 a C1): a
+                # vacuous strip on an ACL-less host must not roll a
+                # migration back.
+                setfacl -b "$_gphm_c" 2>/dev/null ||
+                    ui_warn "modules heal: ACL strip incomplete on $(_gp_rowkey "$_gphm_c")"
             fi
         done <"$_gphm_f"
         while IFS= read -r _gphm_c; do
             [ -n "$_gphm_c" ] || continue
             if [ -d "$_gphm_c" ] && _gp_mod_ok "$_gphm_c"; then
-                _gp_mod_pin "$_gphm_c" 755 strip || {
+                _gp_mod_pin "$_gphm_c" 755 || {
                     ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_c")"
                     _gphm_fail=$((_gphm_fail + 1))
                 }
+                setfacl -b "$_gphm_c" 2>/dev/null ||
+                    ui_warn "modules heal: ACL strip incomplete on $(_gp_rowkey "$_gphm_c")"
             fi
         done <"$_gphm_h"
     done <"$_gphm_ml"
-    rm -f "$_gphm_ml" "$_gphm_d" "$_gphm_f" "$_gphm_h"
+    rm -f "$_gphm_ml" "$_gphm_d" "$_gphm_f" "$_gphm_h" "$_gphm_l"
     [ "$_gphm_fail" -eq 0 ] || return 1
     return 0
 }
@@ -1005,7 +1015,9 @@ _gp_heal_gitdir() {
 #     agent-planted entry stays the status orphan rows' business (the
 #     operator inspects and removes it). The gate bounds the entry
 #     SET, not a healed entry's SIZE — subtrees stay group-writable by
-#     the heal's own contract, so the agent can grow one between
+#     the heal's own contract (the #906 modules pins excepted — they
+#     pin the modules subtrees outside the worktrees registration
+#     dirs), so the agent can grow one between
 #     passes and the next update walks it (latency/DoS only: chown -R
 #     over agent-created files REDUCES agent control, no symlink is
 #     traversed);

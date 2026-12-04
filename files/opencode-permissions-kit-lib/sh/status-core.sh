@@ -553,7 +553,10 @@ status_section_git_heal() {
     # the storage re-heal (_gp_heal_gitdir, #779) deliberately leaves
     # the whole storage subtree group-writable so agent worktrees keep
     # working — a group-write row there would fire on every healthy
-    # adopted host. Same reader-side validation as the resolver's own
+    # adopted host. (The #906 modules pins carve one exception:
+    # modules subtrees OUTSIDE the worktrees registration dirs pin
+    # developer-owned with no group write; the worktrees subtrees
+    # stay free either way.) Same reader-side validation as the resolver's own
     # storage leg (_ghc_root_ok, the #674 a A1 mirror). Read from the
     # root-owned install.conf ONLY (#787 a B2): this is a report-only
     # surface — an env value taking precedence over the conf would let

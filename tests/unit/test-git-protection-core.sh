@@ -21,8 +21,10 @@
 #     contract: container + module child gitdirs pinned dev-owned
 #     with no group write, module config/hooks like the top-level
 #     pair, the child's birth net kept armed, the adoption path's
-#     twin, the symlinked container/child skip gates, the mktemp and
-#     pin-failure loudness arms),
+#     twin, the symlinked container/child skip gates, the
+#     worktrees-prune gate (the #779 design, #907 a Q1), the
+#     mktemp and chown-failure loudness arms, the perm-class
+#     ACL-strip warn-and-continue arm (#907 a S1)),
 #     the #853 submodule arms (a checked-out submodule's .git FILE
 #     and its relative core.worktree follow the moved gitdir —
 #     migrate, the mixed nested-first state, the parent-first nested
@@ -1465,6 +1467,33 @@ else
     fail "reheal: modules idempotence arm (rc=$_rc gwa=$_gwa906 out=$_out)"
 fi
 
+# #907 a Q1: a modules dir under a worktrees registration dir is
+# NEVER a pin target — git places linked-worktree submodule gitdirs
+# at <gitdir>/worktrees/<id>/modules/<sub> (probed), and the #779
+# design keeps agent submodule writes in storage worktrees working:
+# the OUTER container scan prunes worktrees exactly like the four
+# inner scans. The drifted modes must survive the sweep untouched.
+mkdir -p "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks"
+printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/HEAD"
+printf '[core]\n' >"$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config"
+chmod 2775 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules" \
+    "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906" \
+    "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks"
+chmod 664 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config"
+_rc=0
+_out=$(_core_run '_gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+_wt906cfg=$(stat -c %a "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config")
+_wt906ok=0
+case "$(stat -c %A "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906")" in
+    drwxrwsr-x) _wt906ok=1 ;;
+esac
+if [ "$_rc" = 0 ] && [ "$_wt906ok" = 1 ] && [ "$_wt906cfg" = 664 ] &&
+    ! printf '%s' "$_out" | grep -qF 'wt906'; then
+    pass "modules heal: a modules dir under worktrees is never pinned (the #779 design, #907 a Q1)"
+else
+    fail "modules heal: worktrees-prune leg (rc=$_rc cfg=$_wt906cfg mode=$(stat -c %A "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906") out=$_out)"
+fi
+
 # A symlinked modules DIR is warned, never followed: the target keeps
 # its drift and gains no sticky bit (the L5 class, #655 b C3 twin).
 # The project dir name is unique on purpose — an earlier arm already
@@ -1505,12 +1534,13 @@ else
     fail "reheal: symlinked-module arm (rc=$_rc out=$_out)"
 fi
 
-# The mktemp guard (L1): a read-only TMPDIR fails the modules scan
-# loud — the named cause + rc 1 — never a silent skip.
-mkdir -p "$WORK/ro-tmp"
-chmod 555 "$WORK/ro-tmp"
+# The mktemp guard (L1): a TMPDIR that cannot host the scan files
+# fails the modules scan loud — the named cause + rc 1 — never a
+# silent skip. A NONEXISTENT dir keeps the arm root-hermetic: root
+# bypasses mode bits and would create inside a 555 dir anyway (the
+# #859 class; sibling shape at the #859 arm's SKIP).
 _rc=0
-_out=$(_core_run 'TMPDIR="$WORK/ro-tmp" _gp_heal_modules "$WORK/rhsmod/modproj.git"') || _rc=$?
+_out=$(_core_run 'TMPDIR="$WORK/906-no-such-tmp" _gp_heal_modules "$WORK/rhsmod/modproj.git"') || _rc=$?
 if [ "$_rc" != 0 ] &&
     printf '%s' "$_out" | grep -qF 'mktemp failed'; then
     pass "modules heal: a failing mktemp fails loud (L1, #906)"
@@ -1518,19 +1548,18 @@ else
     fail "modules heal: mktemp arm (rc=$_rc out=$_out)"
 fi
 
-# Pin-failure propagation (L1): a setfacl that fails ONLY on modules
-# operands makes the module pins fail, the heal fail rc 1, and the
-# sweep warn its failed-entry row — the failure class is loud, and
-# the warn-and-count shape (not abort-mid-pass) keeps the sweep
-# walking the other entries. The chown/chmod legs before the failing
-# setfacl still applied (the modes below stay pinned).
+# ACL-strip failure class (#907 a S1): setfacl failing ONLY on
+# modules operands is PERM class — warn-and-continue per the
+# #754 a C1 contract, never a fatal heal: the strip rows warn, the
+# entry still heals green, nothing rolls back. (The birth-net walk's
+# arming failures warn the same way.)
 if command -v setfacl >/dev/null 2>&1; then
     mkdir -p "$WORK/sfacl-bin"
     cat >"$WORK/sfacl-bin/setfacl" <<STUB_EOF
 #!/bin/sh
-# test stub: setfacl refuses modules operands (pin-failure injection);
-# every other call passes to the real binary (the path is baked at
-# write time, the house stub idiom).
+# test stub: setfacl refuses modules operands (perm-failure
+# injection); every other call passes to the real binary (the path
+# is baked at write time, the house stub idiom).
 for a in "\$@"; do
     case "\$a" in
     *modules*)
@@ -1544,15 +1573,49 @@ STUB_EOF
     chmod 755 "$WORK/sfacl-bin/setfacl"
     _rc=0
     _out=$(_core_run 'PATH="$WORK/sfacl-bin:$PATH" _gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
-    if printf '%s' "$_out" | grep -qF 'modules pin incomplete' &&
-        printf '%s' "$_out" | grep -qF 'storage reheal failed' &&
+    if printf '%s' "$_out" | grep -qF 'ACL strip incomplete' &&
+        ! printf '%s' "$_out" | grep -qF 'storage reheal failed' &&
+        printf '%s' "$_out" | grep -qF 'storage reheal: existing storage entries' &&
         [ -k "$WORK/rhsmod/modproj.git/modules/vendor/pkg" ]; then
-        pass "modules heal: a failing pin warns, counts, and fails the entry loud (#906)"
+        pass "modules heal: a failing ACL strip warns and continues — perm class, no rollback (#907 a S1)"
     else
-        fail "modules heal: pin-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules' | head -2))"
+        fail "modules heal: ACL-strip arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'ACL|reheal' | head -2))"
     fi
 else
-    echo "skip: setfacl unavailable — the #906 pin-failure arm did not run"
+    echo "skip: setfacl unavailable — the #907 a S1 ACL-strip arm did not run"
+fi
+
+# Pin-failure propagation (#907 a S1, the fatal arm): chown failing
+# ONLY on modules operands is the ownership/mode class — count, fail
+# the heal rc 1, the sweep warns its failed-entry row. chown is the
+# injection point because the recursive walks chown nothing per
+# operand and the top-level pins' chowns sit on non-modules operands.
+# The stub reads the OPERAND from the last argument (chown owner path
+# — the storage heal's own chown -R form puts the path last too).
+mkdir -p "$WORK/chn-bin"
+cat >"$WORK/chn-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown refuses modules operands (ownership-failure
+# injection); every other call passes to the real binary (the path
+# is baked at write time, the house stub idiom).
+_last=""
+for _last in "\$@"; do :; done
+case "\$_last" in
+*modules*)
+    echo "stub: refusing modules operand" >&2
+    exit 1
+    ;;
+esac
+exec $(command -v chown) "\$@"
+STUB_EOF
+chmod 755 "$WORK/chn-bin/chown"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/chn-bin:$PATH" _gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+if printf '%s' "$_out" | grep -qF 'modules pin incomplete' &&
+    printf '%s' "$_out" | grep -qF 'storage reheal failed'; then
+    pass "modules heal: a failing chown counts and fails the entry loud (#907 a S1)"
+else
+    fail "modules heal: chown-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'modules|reheal' | head -3))"
 fi
 
 # The resolve-failure arm (#851 a A1 class, the L1 duty): a storage

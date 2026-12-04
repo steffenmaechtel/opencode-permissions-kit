@@ -342,8 +342,8 @@ Operational notes:
   off the healed contract (developer-owned; classic trees also a
   sticky collection with no group write — the storage layout keeps
   the whole subtree group-writable by design, #779, except the
-  `modules` subtrees, pinned developer-owned with no group write
-  since #906) and a swapped
+  `modules` subtrees outside the worktrees registration dirs, pinned
+  developer-owned with no group write since #906) and a swapped
   worktree `.git` pointer caught by the back-reference cross-check
   against the registration's `gitdir` file (a stale registration
   renders a prunable hint instead; a consistently rewritten
@@ -351,8 +351,8 @@ Operational notes:
   dir keeps group write by design, the recreated file surfaces only
   through the owner row, which is gated on a readable developer name;
   the storage layout's registration trees staying group-writable,
-  #779, is that trade's broad form — the `modules` subtrees excepted,
-  #906)
+  #779, is that trade's broad form — the `modules` subtrees outside
+  them are pinned tight since #906)
   (a missing `getfacl` degrades the ACL leg to one warn row; removal
   stays a human decision).
 - **Wholesale swap of `.git` or a whole project dir (W1/W2 — the
@@ -412,7 +412,9 @@ Operational notes:
     classic tree (issue
     [#906](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/906),
     closing the agent's repo-config/hook write surface on module
-    gitdirs the classic pins already closed). Opt-in like the heal
+    gitdirs the classic pins already closed; modules under the
+    worktrees registration dirs stay free — the #779 agent-worktree
+    design). Opt-in like the heal
     hooks; `opk status` reports the layout in its
     `Git protection` section; measured friction and the walk-back:
     [the how-to](../how-to/git-protection.md).
