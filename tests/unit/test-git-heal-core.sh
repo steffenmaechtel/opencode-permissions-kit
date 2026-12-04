@@ -770,7 +770,8 @@ g=\$9
 lg=\${10}
 base=\${11}
 acl=\${12}
-shift 12
+mleg=\${13}
+shift 13
 while [ "\${1:-}" = "{}" ] || [ "\${1:-}" = "+" ]; do
     shift
 done
@@ -779,7 +780,7 @@ while IFS= read -r p; do
     set -- "\$@" "\$p"
 done < "\$STUB_BN_LIST"
 printf 'delivered\n' >> "\${STUB_BN_LIST}.seen"
-exec sh -c "\$script" "\$name" "\$g" "\$lg" "\$base" "\$acl" "\$@"
+exec sh -c "\$script" "\$name" "\$g" "\$lg" "\$base" "\$acl" "\$mleg" "\$@"
 STUB_EOF
     chmod +x "$WORK/a1bin/find"
     mv "$WORK/repo3/.git/refs/heads/sub" "$WORK/repo3/.git/refs/heads/sub-real"
@@ -806,7 +807,7 @@ STUB_EOF
     # argv tail the stub parses — a reorder reds here instead of
     # silently garbling the worker's base.
     check_live "heal: the hook's find argv tail matches the stub's parse shape (#840)" \
-        "$HEAL" -qF '_gh_refdirs "$_gh_group" "$_gh_log" "$gd" "$_gh_rdacl" {} +'
+        "$HEAL" -qF '_gh_refdirs "$_gh_group" "$_gh_log" "$gd" "$_gh_rdacl" "$_gh_rmode" {} +'
 
     # Walk failure (the L1 duty): an unreadable refs/heads makes find
     # die mid-walk — the leg degrades to the walk-incomplete say and
@@ -826,6 +827,62 @@ STUB_EOF
         chmod 2775 "$WORK/repo3/.git/refs/heads"
     else
         echo "  pin skipped: walk-fail arm needs a non-root uid (root reads through 000) (#818 a T4)"
+    fi
+
+    # The #908 WO2 mode-leg scoping: a PINNED module gitdir keeps the
+    # tight #906 pins — the g+rwxs repair is scoped off there, only the
+    # defaults leg rides. Fixture shape: <gitdir>/modules/sub with a
+    # gitdir-shaped parent (HEAD + objects/), the _gh_pinned_module
+    # walk-up match; the free-ground leg below proves the shape test
+    # discriminates (deleting the scoping reds THIS leg, not the
+    # classic arms — the scoping is invisible to them).
+    mkdir -p "$WORK/modg/.git/objects" \
+        "$WORK/modg/.git/modules/sub/objects" \
+        "$WORK/modg/.git/modules/sub/refs/heads/feature"
+    : >"$WORK/modg/.git/HEAD"
+    : >"$WORK/modg/.git/modules/sub/HEAD"
+    chmod 2755 "$WORK/modg/.git/modules/sub/refs/heads/feature"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
+        "$HEAL" "$WORK/modg/.git/modules/sub" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        printf '%s' "$_hr_out" | grep -qF 'refs/heads mode leg scoped off' &&
+        [ "$(stat -c %A "$WORK/modg/.git/modules/sub/refs/heads/feature")" = 'drwxr-sr-x' ] &&
+        grep -qF 'armed refdir refs/heads/feature' "$LOG" &&
+        ! grep -qF 'healed refdir' "$LOG"; then
+        pass "heal: a pinned module gitdir keeps the no-group-write shape — only the defaults leg rides (#908 WO2)"
+    else
+        fail "heal: module-scoping leg (rc=$_hr_rc mode=$(stat -c %A "$WORK/modg/.git/modules/sub/refs/heads/feature") log=$(grep refdir "$LOG" | tr '\n' ' ')) (#908 WO2)"
+    fi
+
+    # The free-ground twin: a module gitdir under a worktrees
+    # collection does NOT match the pinned shape — its modules
+    # container sits under a per-worktree registration dir (HEAD but
+    # no objects/, the probed #908 shape), so the full birth net rides
+    # (the agent writes on the #779 free ground). Without this leg a
+    # scoping written too wide would silently take the agent's
+    # submodule-write ground out of the birth net.
+    mkdir -p "$WORK/fgmod/store/R.git/objects" \
+        "$WORK/fgmod/store/R.git/worktrees/w1/modules/S/objects" \
+        "$WORK/fgmod/store/R.git/worktrees/w1/modules/S/refs/heads/feature"
+    : >"$WORK/fgmod/store/R.git/HEAD"
+    : >"$WORK/fgmod/store/R.git/worktrees/w1/HEAD"
+    : >"$WORK/fgmod/store/R.git/worktrees/w1/modules/S/HEAD"
+    chmod 2755 "$WORK/fgmod/store/R.git/worktrees/w1/modules/S/refs/heads/feature"
+    : >"$LOG"
+    _hr_rc=0
+    _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+        GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
+        "$HEAL" "$WORK/fgmod/store/R.git/worktrees/w1/modules/S" 2>&1) || _hr_rc=$?
+    if [ "$_hr_rc" -eq 0 ] &&
+        ! printf '%s' "$_hr_out" | grep -qF 'refs/heads mode leg scoped off' &&
+        [ "$(stat -c %A "$WORK/fgmod/store/R.git/worktrees/w1/modules/S/refs/heads/feature")" = 'drwxrwsr-x' ] &&
+        grep -qF 'healed refdir refs/heads/feature' "$LOG"; then
+        pass "heal: a free-ground module gitdir keeps the full birth net (#908 WO2)"
+    else
+        fail "heal: free-ground leg (rc=$_hr_rc mode=$(stat -c %A "$WORK/fgmod/store/R.git/worktrees/w1/modules/S/refs/heads/feature")) (#908 WO2)"
     fi
 else
     echo "skip: acl tools unavailable — the #840 ref-dir birth-net arms did not run"

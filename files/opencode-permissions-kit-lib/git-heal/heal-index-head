@@ -53,7 +53,25 @@
 # g:<group>:rwx, a per-directory umask override; the shape the
 # gitdir heal arms and the fs-baseline pass materializes), per dir,
 # both legs conditional — steady state stays ACT-free and row-quiet
-# (unlike the operand rows, which ride every attempt). The class it
+# (unlike the operand rows, which ride every attempt).
+# The MODE leg is scoped off PINNED module gitdirs (#908 WO2, the
+# #907 d M1 flip-flop): the #906 modules contract pins every dir
+# under a modules container developer-owned 1755 — deliberately NO
+# group write — and a g+rwxs repair here would un-pin a module
+# gitdir's refs/heads dirs until the next update re-pins, on every
+# hook firing, on both layouts. The scoping is a shape test
+# (_gh_pinned_module): a modules component whose parent is
+# gitdir-shaped (HEAD + objects/). Free-ground module gitdirs
+# (<gitdir>/worktrees/<id>/modules/<sub>) do not match — their
+# container's parent is a per-worktree registration dir (HEAD but no
+# objects/, probed #908) — and keep the full birth net: the pins
+# deliberately never hold there and the agent writes there (#779
+# free ground). The default-ACL leg keeps running on module gitdirs:
+# the #906 contract strips no ACLs in the modules subtree (only the
+# config/hooks pairs) and treats default presence as the designed
+# norm; a default entry governs future children's modes, never the
+# pinned dir's own.
+# The class it
 # closes: a dev-laid slash-branch dir born under umask 022 is 2755
 # (setgid inherited, NO group write) — the agent cannot lock refs
 # under it until the next update's chmod walk; a gitdir stripped of
@@ -359,6 +377,35 @@ for f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
     fi
 done
 
+# _gh_pinned_module <resolved-gitdir>: rc 0 when the gitdir sits under
+# a modules container whose parent is gitdir-shaped (HEAD + objects/)
+# — the #906 modules contract's pinned form, classic (.git/modules/)
+# and storage (<stor>/<repo>.git/modules/) alike, nested module
+# gitdirs (modules/<a>/modules/<b>) included via the walk-up. The
+# shape is _gphm_free mirrored (git-protection-core.sh): there a
+# worktrees collection under a gitdir-shaped parent marks the free
+# ground the pins never hold, here a modules container under a
+# gitdir-shaped parent marks the pinned ground. A per-worktree
+# registration dir carries HEAD but no objects/ (probed #908 WO2), so
+# a module gitdir inside a worktrees collection does NOT match — the
+# free ground keeps the full birth net.
+_gh_pinned_module() {
+    _gh_pm_p=$1
+    while :; do
+        if [ "${_gh_pm_p##*/}" = modules ]; then
+            _gh_pm_par=${_gh_pm_p%/*}
+            if [ -e "$_gh_pm_par/HEAD" ] && [ -d "$_gh_pm_par/objects" ]; then
+                return 0
+            fi
+        fi
+        case "$_gh_pm_p" in
+            */*) _gh_pm_p=${_gh_pm_p%/*} ;;
+            *) break ;;
+        esac
+    done
+    return 1
+}
+
 # --- birth-net leg for ref dirs (#840) — see the header -----------------------
 # The operand loop above is the fixed-name set; this leg walks the
 # refs/heads tree (the measured lockout scope; refs/remotes and
@@ -367,6 +414,19 @@ done
 # dir is [ -L ]-re-checked and containment-resolved once at its loop
 # top, before its acts (L5, the header pairing note).
 _gh_rd="$gd/refs/heads"
+# The mode-leg scoping (#908 WO2 — the header block above): on a
+# pinned module gitdir only the defaults leg rides into the worker
+# (mleg=0); the g+rwxs repair would fight the #906 1755 pins until
+# the next update re-pins (the #907 d M1 flip-flop, both layouts,
+# hook path and on-sweep alike). The say is the skip-line idiom —
+# stderr only, which the hook context discards; no audit row: a
+# steady-state module workflow would flood the log the operand rows
+# already ride.
+_gh_rmode=1
+if _gh_pinned_module "$gd"; then
+    _gh_rmode=0
+    say "module gitdir under the modules pins — refs/heads mode leg scoped off"
+fi
 if [ -L "$gd/refs" ] || [ -L "$_gh_rd" ]; then
     say "skip (symlink): $_gh_rd"
 elif [ -d "$_gh_rd" ]; then
@@ -397,7 +457,8 @@ elif [ -d "$_gh_rd" ]; then
         lg=$2
         base=$3
         acl=$4
-        shift 4
+        mleg=$5
+        shift 5
         for d do
             [ -L "$d" ] && continue
             case $(readlink -f -- "$d") in
@@ -408,7 +469,10 @@ elif [ -d "$_gh_rd" ]; then
             rel=$(printf "%s\n" "$rel" | tr -d "\000-\037\177")
             mode=$(stat -c %A -- "$d" 2>/dev/null) || continue
             # mode leg: dirs lacking group write (the 2755 birth
-            # class) get g+rwxs — the update chmod walk shape
+            # class) get g+rwxs — the update chmod walk shape. The
+            # leg rides only where the pins do not hold: mleg=0 on
+            # pinned module gitdirs, the defaults leg below still runs
+            if [ "$mleg" = 1 ]; then
             case "$mode" in
                 ?????w*) ;;
                 *)
@@ -426,6 +490,7 @@ elif [ -d "$_gh_rd" ]; then
                     fi
                     ;;
             esac
+            fi
             [ "$acl" = 1 ] || continue
             # defaults leg: re-arm the template where no default
             # entries exist (getfacl prints none)
@@ -443,7 +508,7 @@ elif [ -d "$_gh_rd" ]; then
                     _wr_say "refdir failure on $rel and could not append $lg"
             fi
         done
-    ' _gh_refdirs "$_gh_group" "$_gh_log" "$gd" "$_gh_rdacl" {} + ||
+    ' _gh_refdirs "$_gh_group" "$_gh_log" "$gd" "$_gh_rdacl" "$_gh_rmode" {} + ||
         say "ref-dir birth-net walk incomplete on $_gh_rd"
 fi
 exit 0

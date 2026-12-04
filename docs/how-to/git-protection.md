@@ -172,7 +172,12 @@ the friction list below). The stored
 the container, every gitdir beneath it (a module gitdir sits at
 arbitrary depth — git mirrors the submodule's worktree path) and
 each module's `config`/`hooks` land developer-owned with **no group
-write**, while the module gitdirs keep their birth-net default ACLs.
+write**, while the module gitdirs keep their birth-net default ACLs
+and the git-heal hooks' `refs/heads` group-write repair is scoped off
+the pinned module gitdirs (only the default-ACL leg rides there — a
+group-write repair would loosen the pins until the next update
+re-pins; module gitdirs on worktree-registration free ground keep the
+full birth net).
 Modules on git's WORKTREE REGISTRATION ground are deliberately NOT
 pinned: a `worktrees` collection whose PARENT directory is a gitdir
 (the storage gitdir's own `worktrees/`, and each module gitdir's

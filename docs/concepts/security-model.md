@@ -352,7 +352,11 @@ Operational notes:
   through the owner row, which is gated on a readable developer name;
   the storage layout's registration trees staying group-writable,
   #779, is that trade's broad form — the `modules` subtrees outside
-  them are pinned tight since #906)
+  them are pinned tight since #906; the drift enumeration mirrors
+  that split and skips a pointer collapsed onto a free-ground common
+  gitdir (#908 WO3 — a worktree created inside a submodule checkout
+  that itself lives in an agent worktree sits where the pins
+  deliberately never hold, so it renders no sticky or worktree rows))
   (a missing `getfacl` degrades the ACL leg to one warn row; removal
   stays a human decision).
 - **Wholesale swap of `.git` or a whole project dir (W1/W2 — the

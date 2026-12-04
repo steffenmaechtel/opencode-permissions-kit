@@ -280,7 +280,7 @@ status_pairing_guard() {
         _opk_timeout_ok _st_ancestor_grants_x _st_dbdump_gap \
         _st_ddev_basic _st_ddev_db_dumps _st_ddev_mkcert_ca \
         _st_ddev_router_ports _st_ddev_scan _st_ddev_share_scan \
-        _st_ddev_version _st_ddev_win_hosts _st_progress_tee \
+        _st_ddev_version _st_ddev_win_hosts _st_gh_free _st_progress_tee \
         _st_root_blocker status_groups_hits status_sock_agent_reachable \
         status_sudo_verdict status_win_interop_verdict _st_hookspath_read; do
         command -v "$_spg" >/dev/null 2>&1 || {
