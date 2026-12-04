@@ -621,8 +621,9 @@ for path in paths:
         }
         # Deliberate residual (#909 a B3, re-reported #909 b D3): the
         # temp is this run's own mktemp output, moments old — a failed
-        # chmod/strip here is exotic and lands wrong-mode LOUD at the
-        # consumer, never silently unprotected.
+        # chmod here is exotic and lands wrong-mode LOUD at the
+        # consumer; a failed strip is silent but access-equivalent
+        # (the ACL mask follows the mode) — #909 c A1.
         chmod 664 "$_gpsu_tmp"
         setfacl -b "$_gpsu_tmp" 2>/dev/null
         mv -f "$_gpsu_tmp" "$_gpsu_g" || {
