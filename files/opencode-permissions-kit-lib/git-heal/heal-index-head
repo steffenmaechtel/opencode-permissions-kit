@@ -67,7 +67,8 @@
 # — the scoping must NOT reach classic. The scoping is a shape test
 # (_gh_pinned_module): the NEAREST decisive ancestor decides —
 # walking up, the closest worktrees component with a gitdir-shaped
-# parent (the #779 free ground) or modules component with a
+# parent (free ground: the #779 registration collections and the
+# classic #655/#906 design alike) or modules component with a
 # gitdir-shaped parent (the pinned container), and the container only
 # pins under the storage root. git places linked-worktree module
 # gitdirs at <...>/modules/S/worktrees/w2/modules/T (probed #918 a
@@ -403,8 +404,9 @@ done
 # WHOLE-SUBTREE pin — the STORAGE heal's contract only. Two gates,
 # re-derived #918 a S1 + Q1:
 #   nearest-decisive ancestor — walking up, the closest component
-#     named worktrees with a gitdir-shaped parent (the #779 free
-#     ground) or modules with a gitdir-shaped parent (the pinned
+#     named worktrees with a gitdir-shaped parent (free ground: the
+#     #779 registration collections and the classic #655/#906 design
+#     alike) or modules with a gitdir-shaped parent (the pinned
 #     container) decides; git places linked-worktree module gitdirs
 #     at <...>/modules/S/worktrees/w2/modules/T (probed #918 a S1 —
 #     git mirrors the submodule's worktree path), so a deeper

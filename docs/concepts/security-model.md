@@ -352,15 +352,18 @@ Operational notes:
   through the owner row, which is gated on a readable developer name;
   the storage layout's registration trees staying group-writable,
   #779, is that trade's broad form — the `modules` subtrees outside
-  them are pinned tight since #906; the drift enumeration mirrors
-  that split and skips a pointer collapsed onto a free-ground common
-  gitdir (#908 WO3 — a worktree created inside a submodule checkout
-  that itself lives in an agent worktree sits where the pins
-  deliberately never hold, so none of the git-heal rows render for
-  it: the pins' drift rows there are by-design noise, and the
+  them are pinned tight since #906; the STATUS drift enumeration
+  mirrors that split and skips a pointer collapsed onto a free-ground
+  common gitdir (#908 WO3 — a worktree created inside a submodule
+  checkout that itself lives in an agent worktree sits where the pins
+  deliberately never hold, so none of the status git-heal rows render
+  for it: the pins' drift rows there are by-design noise, and the
   pin-independent content rows (planted hooks, suspicious repo keys,
   lockout, birth-net ACL) go silent with it — the designed trade,
-  free ground being agent-writable by design))
+  free ground being agent-writable by design; the doctor names its
+  subject's rows as-is — pointed at such a checkout it still renders
+  the never-sticky gitdir rows on every run, the subject-selected
+  residual of the same disposition))
   (a missing `getfacl` degrades the ACL leg to one warn row; removal
   stays a human decision).
 - **Wholesale swap of `.git` or a whole project dir (W1/W2 — the

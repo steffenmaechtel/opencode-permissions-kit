@@ -10,7 +10,7 @@ c4e9519c341139b43037ff08cfb24537d7d8d0cedb7c708c57d1ea7b298bebb5  files/opencode
 ac9918bc395f654443894da605f93e0e9a6916cd3b45e3f1e2b5f21b5355c1fb  files/opencode-permissions-kit-lib/bin/setup-container-backend
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
-425dfebe67a5a8ad24e764f30158d6e412860380941ce6fb66ded632529ab9bb  files/opencode-permissions-kit-lib/git-heal/heal-index-head
+005daf8e2f1c34a379197cdfdca21dec936bb5b81964f2173226d78bb08ed60e  files/opencode-permissions-kit-lib/git-heal/heal-index-head
 a21b6f6ee642162ebbcc1602eef69649c128be87caa94239cb0cdcbfd4f83721  files/opencode-permissions-kit-lib/git-heal/hooks/post-checkout
 a21b6f6ee642162ebbcc1602eef69649c128be87caa94239cb0cdcbfd4f83721  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
 a21b6f6ee642162ebbcc1602eef69649c128be87caa94239cb0cdcbfd4f83721  files/opencode-permissions-kit-lib/git-heal/hooks/post-merge

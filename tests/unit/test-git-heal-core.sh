@@ -896,9 +896,11 @@ fi
 # so a submodule T inside a linked worktree w2 of submodule S sits at
 # <storage>/<repo>.git/modules/S/worktrees/w2/modules/T (probed #918
 # a S1) — the nearest decisive ancestor is the worktrees collection
-# under S (gitdir-shaped parent), NOT the ancestral R.git/modules
-# container the pins' reach never crosses (the storage heal's own
-# _gphm_free filter skips this container). The birth net rides.
+# under S (gitdir-shaped parent): the ancestral R.git/modules
+# container's whole-subtree scan does reach here, but the per-operand
+# _gphm_free filters (git-protection-core.sh) skip every operand —
+# the DEEP modules container under w2 is itself free ground. The
+# birth net rides.
 mkdir -p "$WORK/smod/store/R.git/modules/S/objects" \
     "$WORK/smod/store/R.git/modules/S/worktrees/w2/modules/T/objects" \
     "$WORK/smod/store/R.git/modules/S/worktrees/w2/modules/T/refs/heads/feature"
@@ -926,12 +928,14 @@ fi
 # disable entirely; an unguarded prefix would degenerate the case
 # pattern to /* and scope every gitdir. The single-level shape with
 # the seam refused must therefore keep the full repair.
+: >"$LOG"
 _hr_rc=0
 _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
     GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_STORAGE=none \
     "$HEAL" "$WORK/smod/store/R.git/modules/sub" 2>&1) || _hr_rc=$?
 if [ "$_hr_rc" -eq 0 ] &&
     ! printf '%s' "$_hr_out" | grep -qF 'refs/heads mode leg scoped off' &&
+    [ "$(stat -c %A "$WORK/smod/store/R.git/modules/sub/refs/heads/feature")" = 'drwxrwsr-x' ] &&
     grep -qF 'healed refdir refs/heads/feature' "$LOG"; then
     pass "heal: no valid storage, no scoping — the emptiness gate disables the shape test (#918 a Q1, the #787 a A1 shape)"
 else
