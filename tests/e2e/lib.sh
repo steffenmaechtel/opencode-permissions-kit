@@ -62,6 +62,16 @@
 #                    (2026-11, resolver-side — bridge AND host networking,
 #                    while Azure-owned names resolved fine); the Azure
 #                    mirror lives in the same datacenters as the runners.
+#   E2E_BUILD_RETRIES  retry count for the e2e image build after the
+#                    first failed attempt (default: 3, 0 disables). Both
+#                    builder paths retry through e2e_docker_build with a
+#                    growing delay (15 s, 30 s, 45 s). The base image's
+#                    metadata HEAD is the suites' registry flake point:
+#                    mirror.gcr.io 429 rate-limit flakes (2026-12,
+#                    shared CI egress) killed whole suites at "load
+#                    metadata" before a single check ran, and the manual
+#                    restart this loop automates fixed them every time.
+#                    CI needs no setting — the default covers it.
 #
 # Daemon quirk (setuid): a docker daemon unpacking images through the
 # containerd snapshotter — the kit's own rootless docker does this — can strip
@@ -107,6 +117,17 @@ E2E_BUILD_NETWORK="${E2E_BUILD_NETWORK:-}"
 # Apt archive knob — see the header block. Forwarded as a build arg on both
 # builder paths; empty = the base image's own apt sources.
 E2E_APT_ARCHIVE_MIRROR="${E2E_APT_ARCHIVE_MIRROR:-}"
+# Build retry knob — see the header block. Count of RETRIES after the
+# first attempt (0 = one attempt, no retry). A non-integer is a config
+# error and refuses loud at source: the runners source this lib, so the
+# refusal lands before any suite starts on a broken setting.
+E2E_BUILD_RETRIES="${E2E_BUILD_RETRIES:-3}"
+case "$E2E_BUILD_RETRIES" in
+    *[!0-9]* | "")
+        echo "  ${RED}FAIL${NC} E2E_BUILD_RETRIES must be a non-negative integer (got: '$E2E_BUILD_RETRIES')"
+        exit 1
+        ;;
+esac
 # Pin the opencode version under test (e.g. E2E_OC_VERSION=1.18.15 for an
 # explicit 1.x lane run, issue #197). Pinned versions are fetched on demand:
 # 1.x from GitHub release assets, 2.x from the npm registry (2.x ships no
@@ -563,17 +584,53 @@ e2e_detect_host_layout() {
     echo "  Host docker layout: ${E2E_HOST_LAYOUT} (container uid_map: ${umap:-unreadable})"
 }
 
+# e2e_docker_build: `docker build` with retry/backoff (see the
+# E2E_BUILD_RETRIES header block). $1 is the DOCKER_BUILDKIT value
+# ("0" = classic builder, empty = daemon default); the remaining args
+# are forwarded to `docker build` verbatim on EVERY attempt, so both
+# builder paths in e2e_start_container route through this wrapper. The
+# retry target is the base image's metadata resolution — the one
+# registry flake point a manual restart always fixed. Externals: docker
+# and sleep (both stubbed on a controlled PATH by the unit probes).
+e2e_docker_build() {
+    local buildkit="$1" attempt=1 max_attempts delay
+    shift
+    max_attempts=$((E2E_BUILD_RETRIES + 1))
+    while :; do
+        if [ -n "$buildkit" ]; then
+            if DOCKER_BUILDKIT="$buildkit" docker build "$@"; then
+                return 0
+            fi
+        else
+            if docker build "$@"; then
+                return 0
+            fi
+        fi
+        if [ "$attempt" -ge "$max_attempts" ]; then
+            return 1
+        fi
+        delay=$((attempt * 15))
+        echo "  ${YELLOW}NOTE${NC} docker build failed (attempt $attempt/$max_attempts) — retrying in ${delay}s"
+        sleep "$delay"
+        attempt=$((attempt + 1))
+    done
+}
+
 e2e_start_container() {
     if [ "$E2E_SKIP_BUILD" != "1" ]; then
         echo ""
         echo "--- Building Docker image ($E2E_DOCKERFILE, git channel: $E2E_GIT_CHANNEL, base: $E2E_BASE_IMAGE) ---"
         echo "    build network: ${E2E_BUILD_NETWORK:-docker default bridge}"
         echo "    apt archive: ${E2E_APT_ARCHIVE_MIRROR:-ubuntu defaults}"
-        docker build ${E2E_BUILD_NETWORK:+--network "$E2E_BUILD_NETWORK"} \
+        if ! e2e_docker_build "" \
+            ${E2E_BUILD_NETWORK:+--network "$E2E_BUILD_NETWORK"} \
             --build-arg GIT_CHANNEL="$E2E_GIT_CHANNEL" \
             --build-arg BASE_IMAGE="$E2E_BASE_IMAGE" \
             --build-arg APT_ARCHIVE_MIRROR="$E2E_APT_ARCHIVE_MIRROR" \
-            -t "$E2E_IMAGE" -f "$SCRIPT_DIR/$E2E_DOCKERFILE" "$SCRIPT_DIR"
+            -t "$E2E_IMAGE" -f "$SCRIPT_DIR/$E2E_DOCKERFILE" "$SCRIPT_DIR"; then
+            echo "  ${RED}FAIL${NC} docker build failed after $E2E_BUILD_RETRIES retries — see the docker output above."
+            exit 1
+        fi
 
         # Setuid guard: daemons that unpack images through the containerd
         # snapshotter (the rootless docker the kit provisions does this by
@@ -588,7 +645,8 @@ e2e_start_container() {
         if ! docker run --rm --entrypoint sh "$E2E_IMAGE" -c 'test -u /usr/bin/sudo' >/dev/null 2>&1; then
             echo "  ${YELLOW}NOTE${NC} this daemon's BuildKit unpack strips setuid bits (containerd snapshotter) —"
             echo "  rebuilding with the classic builder (DOCKER_BUILDKIT=0) so sudo works in the container..."
-            if ! DOCKER_BUILDKIT=0 docker build ${E2E_BUILD_NETWORK:+--network "$E2E_BUILD_NETWORK"} \
+            if ! e2e_docker_build "0" \
+                ${E2E_BUILD_NETWORK:+--network "$E2E_BUILD_NETWORK"} \
                 --build-arg GIT_CHANNEL="$E2E_GIT_CHANNEL" \
                 --build-arg BASE_IMAGE="$E2E_BASE_IMAGE" \
                 --build-arg APT_ARCHIVE_MIRROR="$E2E_APT_ARCHIVE_MIRROR" \
