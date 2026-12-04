@@ -825,8 +825,10 @@ check "double-count pattern still matches live increments (vacuous-pass control,
 # always fixed them. The e2e_docker_build wrapper automates exactly that
 # restart; both builder paths route through it. Pins: construct presence
 # rides check_live, the retry mechanics ride a behavioral drive over a
-# fake docker + fake sleep (the wrapper's only externals, controlled
-# PATH per tests/AGENTS.md). ---
+# fake docker + fake sleep — the WRAPPER's only externals; the whole-lib
+# sourcing reaches further host-tail tools (readlink/dirname/tr/sed at
+# source, teardown externals at the EXIT trap), all resolving on the
+# controlled PATH's host tail per tests/AGENTS.md. ---
 
 check_live "build retry knob defaults to 3 retries" "$LIB" \
     -qF 'E2E_BUILD_RETRIES="${E2E_BUILD_RETRIES:-3}"'
@@ -851,8 +853,10 @@ cat >"$RETRYWORK/bin/docker" <<'RETRYDOCKER'
 # fake docker: only the `build` subcommand is instrumented — it fails
 # while the DOCKER_FAILS_LEFT file holds a count > 0 (decrementing per
 # call), then succeeds, and every build invocation appends to the calls
-# log. Everything else passes through as success: sourcing lib.sh runs
-# a source-time `docker rm -f` cleanup the drive must not count.
+# log. Everything else passes through as success: sourcing lib.sh
+# installs an EXIT trap whose cleanup fires `docker rm -f` — and, on
+# failing arms, the best-effort `docker cp` dump — inside this drive
+# child; neither is a build, and the drive must not count either.
 [ "$1" = "build" ] || exit 0
 echo call >>"$DOCKER_CALLS"
 _left="$(cat "$DOCKER_FAILS_LEFT")"
