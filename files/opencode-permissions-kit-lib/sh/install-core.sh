@@ -881,8 +881,18 @@ do_plan_phase() {
         # projects_remove twin shares the contract (#508 a A6).
         _PRJ_CONF_TMP="/etc/opencode-permissions-kit/projects.conf.opk-new.$$"
         _tmp_track "$_PRJ_CONF_TMP"
-        echo "$PROJECTS_ROOTS" | tr ' ' '\n' | sudo tee "$_PRJ_CONF_TMP" >/dev/null
-        sudo mv -f "$_PRJ_CONF_TMP" /etc/opencode-permissions-kit/projects.conf
+        # Observed staging chain (#902 sweep): a failing tee/mv died un-named
+        # under set -eu — abort named, the live file left untouched.
+        echo "$PROJECTS_ROOTS" | tr ' ' '\n' | sudo tee "$_PRJ_CONF_TMP" >/dev/null ||
+            {
+                echo "  error: projects.conf staging failed — file left unchanged" >&2
+                exit 1
+            }
+        sudo mv -f "$_PRJ_CONF_TMP" /etc/opencode-permissions-kit/projects.conf ||
+            {
+                echo "  error: projects.conf flip failed — file left unchanged" >&2
+                exit 1
+            }
         echo "Project roots: $PROJECTS_ROOTS"
         log "projects.conf written: $PROJECTS_ROOTS"
     else
@@ -912,7 +922,7 @@ do_plan_phase() {
     # mktemp cannot create in the root-only conf dir).
     _INSTALL_CONF_TMP="/etc/opencode-permissions-kit/install.conf.opk-new.$$"
     _tmp_track "$_INSTALL_CONF_TMP"
-    sudo tee "$_INSTALL_CONF_TMP" >/dev/null <<EOF
+    sudo tee "$_INSTALL_CONF_TMP" >/dev/null <<EOF || {
 DEFAULT_USER=$DEFAULT_USER
 OPENCODE_USER=$OPENCODE_USER
 OPENCODE_GROUP=$OPENCODE_GROUP
@@ -925,7 +935,16 @@ OPENCHAMBER_POLICY=$OPENCHAMBER_POLICY
 KIT_CHANNEL=$KIT_BRANCH
 VERSION=$VERSION
 EOF
-    sudo mv -f "$_INSTALL_CONF_TMP" /etc/opencode-permissions-kit/install.conf
+        # Observed staging (#902 sweep): a failing tee died un-named under
+        # set -eu — abort named, the live conf left untouched.
+        echo "  error: install.conf staging failed — file left unchanged" >&2
+        exit 1
+    }
+    sudo mv -f "$_INSTALL_CONF_TMP" /etc/opencode-permissions-kit/install.conf ||
+        {
+            echo "  error: install.conf flip failed — file left unchanged" >&2
+            exit 1
+        }
     log "install.conf written (version $VERSION, channel $KIT_BRANCH)"
 
     # === Step 3: Provision the rootless container backend (mandatory) ===
@@ -960,9 +979,17 @@ EOF
     _odh_esc=$(printf '%s' "$OPENCODE_DOCKER_HOST" | sed 's/[&\\#]/\\&/g')
     # --follow-symlinks is a no-op on the regular conf file (#893 WO-B conf
     # sweep); the rc-edit arms carry it for the symlinked-rc case.
-    sudo sed -i --follow-symlinks \
+    # Observed re-stamp (#902 D6): a failing edit died un-named under the
+    # caller's set -eu mid-install — branch and name instead. The
+    # in-process host value is already set; a later update re-stamps it.
+    if sudo sed -i --follow-symlinks \
         "s#^OPENCODE_DOCKER_HOST=.*#OPENCODE_DOCKER_HOST=$_odh_esc#" \
-        /etc/opencode-permissions-kit/install.conf
+        /etc/opencode-permissions-kit/install.conf; then
+        log "OPENCODE_DOCKER_HOST re-stamped in install.conf: $OPENCODE_DOCKER_HOST"
+    else
+        ui_warn "could not re-stamp OPENCODE_DOCKER_HOST in install.conf — edit the file yourself"
+        log "rc OPENCODE_DOCKER_HOST re-stamp FAILED"
+    fi
     log "container backend provisioned: $CONTAINER_BACKEND"
 }
 
@@ -1318,8 +1345,28 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
                         ui_warn "ddev database export produced NO dumps ($DD_MIG_FAIL failed)"
                     fi
                     if [ "$DD_MIG_FAIL" -eq 0 ]; then
-                        if ! grep -q '^DDEV_EXPORTED=' /etc/opencode-permissions-kit/install.conf 2>/dev/null; then
-                            echo "DDEV_EXPORTED=1" | sudo tee -a /etc/opencode-permissions-kit/install.conf >/dev/null
+                        # Three-way stamp gate (#902 sweep, the D5 twin): the
+                        # probe's rc is captured — grep rc >= 2 (unreadable
+                        # conf) must not route like a clean no-match into the
+                        # append (a DUPLICATE stamp line); rc 1 appends,
+                        # observed.
+                        _ddev_stamp_rc=0
+                        grep -q '^DDEV_EXPORTED=' /etc/opencode-permissions-kit/install.conf 2>/dev/null || _ddev_stamp_rc=$?
+                        if [ "$_ddev_stamp_rc" -eq 0 ]; then
+                            : # stamp present
+                        elif [ "$_ddev_stamp_rc" -eq 1 ]; then
+                            if echo "DDEV_EXPORTED=1" | sudo tee -a /etc/opencode-permissions-kit/install.conf >/dev/null; then
+                                log "DDEV_EXPORTED=1 stamped into install.conf"
+                            else
+                                ui_warn "could not stamp DDEV_EXPORTED=1 into install.conf — a re-install re-attempts the export"
+                                log "rc DDEV_EXPORTED stamp append FAILED"
+                            fi
+                        else
+                            # Missing OR unreadable — both must not append
+                            # blind (#902 a A9 unified the shape with the
+                            # OPENCODE_MAJOR gate: the degradation is named).
+                            ui_warn "could not probe install.conf for the DDEV_EXPORTED stamp (grep rc=$_ddev_stamp_rc) — stamp left unchanged"
+                            log "rc DDEV_EXPORTED stamp probe FAILED (grep rc=$_ddev_stamp_rc)"
                         fi
                         log "ddev databases exported: ok=$DD_MIG_OK fail=0 dir=$DD_MIG_DUMP_DIR"
                     else
@@ -1388,10 +1435,24 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
     fi
     # Carry a pre-existing stamp over the install.conf rewrite in Step 2 —
     # without this, every second re-install would re-attempt (and fail) the
-    # dev-side export.
+    # dev-side export. Three-way stamp gate (#902 sweep, the D5 twin): the
+    # probe's rc is captured, the append is observed.
+    _ddev_carry_rc=0
+    grep -q '^DDEV_EXPORTED=' /etc/opencode-permissions-kit/install.conf 2>/dev/null || _ddev_carry_rc=$?
     if [ "$DDEV_EXPORTED_PRE" = "1" ] &&
-        ! grep -q '^DDEV_EXPORTED=' /etc/opencode-permissions-kit/install.conf 2>/dev/null; then
-        echo "DDEV_EXPORTED=1" | sudo tee -a /etc/opencode-permissions-kit/install.conf >/dev/null
+        [ -f /etc/opencode-permissions-kit/install.conf ] &&
+        [ "$_ddev_carry_rc" -eq 1 ]; then
+        if echo "DDEV_EXPORTED=1" | sudo tee -a /etc/opencode-permissions-kit/install.conf >/dev/null; then
+            log "DDEV_EXPORTED=1 carried into install.conf"
+        else
+            ui_warn "could not carry DDEV_EXPORTED=1 into install.conf — a re-install re-attempts the export"
+            log "rc DDEV_EXPORTED stamp append FAILED"
+        fi
+    elif [ "$DDEV_EXPORTED_PRE" = "1" ] && [ "$_ddev_carry_rc" -ge 2 ]; then
+        # Missing OR unreadable — named either way (#902 a A9 unified the
+        # shape; PRE=1 stays the arm's precondition, #902 a A3).
+        ui_warn "could not probe install.conf for the DDEV_EXPORTED stamp (grep rc=$_ddev_carry_rc) — stamp left unchanged"
+        log "rc DDEV_EXPORTED stamp probe FAILED (grep rc=$_ddev_carry_rc)"
     fi
 }
 
@@ -1799,14 +1860,36 @@ do_deploy_phase() {
     fi
     if [ -n "$_stamp_maj" ]; then
         OPENCODE_MAJOR="$_stamp_maj"
-        if grep -q '^OPENCODE_MAJOR=' /etc/opencode-permissions-kit/install.conf 2>/dev/null; then
-            sudo sed -i --follow-symlinks \
+        # Three-way stamp gate (#902 D6, the update-side D5 twin): the
+        # probe's rc is captured — grep rc >= 2 must not route like a clean
+        # no-match into the append arm (a DUPLICATE OPENCODE_MAJOR line),
+        # and both write arms are observed (a bare failure died un-named
+        # under the caller's set -eu). On any failure the key keeps its
+        # previous value (stays unset on a fresh conf) and the wrapper
+        # detects the major at runtime (see above).
+        _stamp_probe_rc=0
+        grep -q '^OPENCODE_MAJOR=' /etc/opencode-permissions-kit/install.conf 2>/dev/null || _stamp_probe_rc=$?
+        if [ "$_stamp_probe_rc" -eq 0 ]; then
+            if sudo sed -i --follow-symlinks \
                 "s/^OPENCODE_MAJOR=.*/OPENCODE_MAJOR=$OPENCODE_MAJOR/" \
-                /etc/opencode-permissions-kit/install.conf
+                /etc/opencode-permissions-kit/install.conf; then
+                log "install.conf stamped: OPENCODE_MAJOR=$OPENCODE_MAJOR"
+            else
+                ui_warn "could not rewrite the OPENCODE_MAJOR stamp — the wrapper detects the major at runtime"
+                log "rc OPENCODE_MAJOR stamp rewrite FAILED"
+            fi
+        elif [ "$_stamp_probe_rc" -eq 1 ]; then
+            if echo "OPENCODE_MAJOR=$OPENCODE_MAJOR" |
+                sudo tee -a /etc/opencode-permissions-kit/install.conf >/dev/null; then
+                log "install.conf stamped: OPENCODE_MAJOR=$OPENCODE_MAJOR"
+            else
+                ui_warn "could not append the OPENCODE_MAJOR stamp — the wrapper detects the major at runtime"
+                log "rc OPENCODE_MAJOR stamp append FAILED"
+            fi
         else
-            echo "OPENCODE_MAJOR=$OPENCODE_MAJOR" | sudo tee -a /etc/opencode-permissions-kit/install.conf >/dev/null
+            ui_warn "could not probe install.conf for the OPENCODE_MAJOR stamp (grep rc=$_stamp_probe_rc) — stamp left unchanged"
+            log "rc OPENCODE_MAJOR stamp probe FAILED (grep rc=$_stamp_probe_rc)"
         fi
-        log "install.conf stamped: OPENCODE_MAJOR=$OPENCODE_MAJOR"
     else
         # The FILE keeps its previous value (or stays unset — the wrapper
         # detects at runtime); the in-process gate below follows the same
@@ -1865,11 +1948,22 @@ do_deploy_phase() {
             # Line-anchored dedupe probe (#893 WO-A): matches the kit's bare
             # legacy export line and the guarded append spelling, never a
             # comment mentioning the PATH string.
-            if ! sudo grep -q \
+            # Three-way probe + observed appends (#902 sweep, the update-side
+            # C4/C5 twin): the probe's rc is captured — rc 1 appends (each
+            # tee observed, success silent as before), rc >= 2 skips named,
+            # rc 0 (an export is already present) skips silent.
+            _path_probe_rc=0
+            sudo grep -q \
                 -e '^[[:space:]]*export PATH="/usr/local/bin:\$PATH"' \
                 -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/bin/opk \] && export PATH="/usr/local/bin:\$PATH"' \
-                "$cf" 2>/dev/null; then
-                echo "" | sudo tee -a "$cf" >/dev/null
+                "$cf" 2>/dev/null || _path_probe_rc=$?
+            if [ "$_path_probe_rc" -eq 1 ]; then
+                if echo "" | sudo tee -a "$cf" >/dev/null; then
+                    log "separator line appended to $cf"
+                else
+                    ui_warn "could not append a separator line to $cf — edit the file yourself"
+                    log "rc PATH separator append FAILED for $cf"
+                fi
                 # The [ -f ... ] guard keeps the line harmless after uninstall
                 # (#821 U4 — the issue fold of PR #818 round a's finding; IDs
                 # cited as #821 <ID> are that issue's own, unique within it),
@@ -1880,8 +1974,16 @@ do_deploy_phase() {
                 # re-install never appends a second line; installs made before
                 # the guard keep their legacy unguarded line (docs-only — the
                 # uninstall summary names it).
-                echo "[ -f /usr/local/lib/opencode-permissions-kit/bin/opk ] && export PATH=\"""\
-/usr/local/bin:\$PATH\"  # opencode permissions kit (PATH export)" | sudo tee -a "$cf" >/dev/null
+                if echo "[ -f /usr/local/lib/opencode-permissions-kit/bin/opk ] && export PATH=\"""\
+/usr/local/bin:\$PATH\"  # opencode permissions kit (PATH export)" | sudo tee -a "$cf" >/dev/null; then
+                    log "opk PATH export appended to $cf"
+                else
+                    ui_warn "could not append the opk PATH export to $cf — edit the file yourself"
+                    log "rc PATH export append FAILED for $cf"
+                fi
+            elif [ "$_path_probe_rc" -ne 0 ]; then
+                ui_warn "could not probe $cf for the opk PATH export (grep rc=$_path_probe_rc) — rc file left unchanged"
+                log "rc PATH probe FAILED for $cf (grep rc=$_path_probe_rc)"
             fi
             # Legacy-spelling hygiene (#881 WO-1, the ddev-hook twin): the
             # append probe below matches only the current /sh/ spelling, so
@@ -1902,20 +2004,33 @@ do_deploy_phase() {
                 fi
             fi
             # Interactive-shell bypass warning: sources shell-warn.sh so a
-            # self-installed opencode binary is reported in non-login shells too.
-            # The [ -f ... ] guard keeps the line harmless after uninstall.
-            # Line-anchored append probe (#893 WO-A): a comment mentioning the
-            # hook path must not suppress the append — the ddev probe below
-            # carries the same anchor, as do the update-side twins. Narrowing
-            # cost (#895 a A4): a hand-written UNguarded hook line suppresses
-            # nothing either — the kit appends its guarded line beside it
-            # (duplicate sourcing; kit-written lines are always guarded).
-            if ! sudo grep -q \
+            # self-installed opencode binary is reported in non-login shells
+            # too. The [ -f ... ] guard keeps the line harmless after
+            # uninstall. Line-anchored append probe (#893 WO-A): a comment
+            # mentioning the hook path must not suppress the append — the
+            # ddev probe below carries the same anchor, as do the update-side
+            # twins. Narrowing cost (#895 a A4): a hand-written UNguarded
+            # hook line suppresses nothing either — the kit appends its
+            # guarded line beside it (duplicate sourcing; kit-written lines
+            # are always guarded). Three-way probe + observed append (#902
+            # sweep, the C4/C5 twin): rc 1 appends observed, rc >= 2 skips
+            # named.
+            _sw_probe_rc=0
+            sudo grep -q \
                 '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh \]' \
-                "$cf" 2>/dev/null; then
-                echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . ""\
+                "$cf" 2>/dev/null || _sw_probe_rc=$?
+            if [ "$_sw_probe_rc" -eq 1 ]; then
+                if echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # opencode permissions kit""\
- (wrapper bypass warning)" | sudo tee -a "$cf" >/dev/null
+ (wrapper bypass warning)" | sudo tee -a "$cf" >/dev/null; then
+                    log "shell-warn hook appended: $cf"
+                else
+                    ui_warn "could not append the shell-warn hook line to $cf — edit the file yourself"
+                    log "rc shell-warn append FAILED for $cf"
+                fi
+            elif [ "$_sw_probe_rc" -ne 0 ]; then
+                ui_warn "could not probe $cf for the shell-warn hook (grep rc=$_sw_probe_rc) — rc file left unchanged"
+                log "rc shell-warn probe FAILED for $cf (grep rc=$_sw_probe_rc)"
             fi
             # Interactive-shell ddev function: `ddev` always runs as the opencode
             # user (sudoers helper), so the developer terminal and the agent share
@@ -1956,12 +2071,24 @@ do_deploy_phase() {
                     fi
                 fi
                 # Line-anchored append probe (#893 WO-A, the shell-warn twin).
-                if ! sudo grep -q \
+                # Three-way probe + observed append (#902 sweep, the C4/C5
+                # twin): rc 1 appends observed, rc >= 2 skips named.
+                _dv_probe_rc=0
+                sudo grep -q \
                     '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
-                    "$cf" 2>/dev/null; then
-                    echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
+                    "$cf" 2>/dev/null || _dv_probe_rc=$?
+                if [ "$_dv_probe_rc" -eq 1 ]; then
+                    if echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit""\
- (ddev always runs as opencode)" | sudo tee -a "$cf" >/dev/null
+ (ddev always runs as opencode)" | sudo tee -a "$cf" >/dev/null; then
+                        log "ddev-terminal hook appended: $cf"
+                    else
+                        ui_warn "could not append the ddev hook line to $cf — edit the file yourself"
+                        log "rc ddev append FAILED for $cf"
+                    fi
+                elif [ "$_dv_probe_rc" -ne 0 ]; then
+                    ui_warn "could not probe $cf for the ddev hook (grep rc=$_dv_probe_rc) — rc file left unchanged"
+                    log "rc ddev probe FAILED for $cf (grep rc=$_dv_probe_rc)"
                 fi
             elif sudo grep -q \
                 -e '^[[:space:]]*\[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh \]' \
@@ -2053,16 +2180,27 @@ do_deploy_phase() {
             # the tee (temp created, write fails — ENOSPC under set -e) is
             # covered too, not just aborts between staging and the flip.
             _tmp_track "$_ocp_tmp"
-            printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' |
-                sudo tee "$_ocp_tmp" >/dev/null
-            sudo chown root:root "$_ocp_tmp" 2>/dev/null || true
-            sudo chmod 644 "$_ocp_tmp"
-            # mv replaces a symlink at policy.json rather than writing
-            # through it (#211 b W19) — replaces are this arm's job, the
-            # divergent-content case never reaches here.
-            sudo mv -f "$_ocp_tmp" /etc/openchamber/policy.json
-            ui_success "openchamber policy pin: /etc/openchamber/policy.json"
-            log "openchamber policy pin written: /etc/openchamber/policy.json"
+            # Observed staging chain (#902 a A2, the update-side twin): a
+            # failing tee/chmod/mv died un-named under set -eu — abort
+            # named instead; the success rows only fire on rc 0.
+            if printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' |
+                sudo tee "$_ocp_tmp" >/dev/null; then
+                sudo chown root:root "$_ocp_tmp" 2>/dev/null || true
+                if sudo chmod 644 "$_ocp_tmp" &&
+                    sudo mv -f "$_ocp_tmp" /etc/openchamber/policy.json; then
+                    # mv replaces a symlink at policy.json rather than writing
+                    # through it (#211 b W19) — replaces are this arm's job, the
+                    # divergent-content case never reaches here.
+                    ui_success "openchamber policy pin: /etc/openchamber/policy.json"
+                    log "openchamber policy pin written: /etc/openchamber/policy.json"
+                else
+                    echo "  error: openchamber policy pin flip failed — live pin left unchanged" >&2
+                    exit 1
+                fi
+            else
+                echo "  error: openchamber policy pin staging failed — live pin left unchanged" >&2
+                exit 1
+            fi
         fi
     fi
 

@@ -361,16 +361,28 @@ update_redeploy_openchamber() {
             # the tee (temp created, write fails — ENOSPC under set -e) is
             # covered too, not just aborts between staging and the flip.
             _tmp_track "$_ocp_tmp"
-            printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' |
-                sudo tee "$_ocp_tmp" >/dev/null
-            sudo chown root:root "$_ocp_tmp" 2>/dev/null || true
-            sudo chmod 644 "$_ocp_tmp"
-            # mv replaces a symlink at policy.json rather than writing
-            # through it (#211 b W19) — the announced replace is this
-            # block's documented job.
-            sudo mv -f "$_ocp_tmp" /etc/openchamber/policy.json
-            ui_success "openchamber policy pin re-applied: /etc/openchamber/policy.json"
-            log "openchamber policy pin re-applied: /etc/openchamber/policy.json"
+            # Observed staging chain (#902 sweep): a failing tee/chmod/mv
+            # (ENOSPC/EIO) used to die un-named under set -eu — the run now
+            # answers with the #164 "NOT re-applied" row family and leaves
+            # the live pin untouched; the success row only fires on rc 0.
+            if printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' |
+                sudo tee "$_ocp_tmp" >/dev/null; then
+                sudo chown root:root "$_ocp_tmp" 2>/dev/null || true
+                if sudo chmod 644 "$_ocp_tmp" &&
+                    sudo mv -f "$_ocp_tmp" /etc/openchamber/policy.json; then
+                    # mv replaces a symlink at policy.json rather than writing
+                    # through it (#211 b W19) — the announced replace is this
+                    # block's documented job.
+                    ui_success "openchamber policy pin re-applied: /etc/openchamber/policy.json"
+                    log "openchamber policy pin re-applied: /etc/openchamber/policy.json"
+                else
+                    ui_warn "openchamber policy pin NOT re-applied: flipping the staged pin failed — live pin left unchanged"
+                    log "rc openchamber policy flip FAILED — live pin untouched"
+                fi
+            else
+                ui_warn "openchamber policy pin NOT re-applied: staging failed — live pin left unchanged"
+                log "rc openchamber policy staging FAILED — live pin untouched"
+            fi
         fi
     fi
 }
@@ -463,18 +475,28 @@ s|/usr/local/lib/opencode-permissions-kit/shell-warn\.sh""\
                         log "rc shell-warn dedupe FAILED for $cf"
                     fi
                 elif [ "$_sw_probe_rc" -eq 1 ]; then
-                    echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . ""\
+                    # Observed append (#902 D4, the C4 sibling shape): a
+                    # failing tee (ENOSPC/EIO, or the sudo-denied chain —
+                    # the #899 b D1 residual) warns and continues; the
+                    # success row only fires on rc 0.
+                    if echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh  # opencode permissions kit""\
- (wrapper bypass warning)" | sudo tee -a "$cf" >/dev/null
-                    ui_success "wrapper-bypass warning hooked into $cf"
-                    log "shell-startup warning hook appended: $cf"
+ (wrapper bypass warning)" | sudo tee -a "$cf" >/dev/null; then
+                        ui_success "wrapper-bypass warning hooked into $cf"
+                        log "shell-startup warning hook appended: $cf"
+                    else
+                        ui_warn "could not append the shell-warn hook line to $cf — edit the file yourself"
+                        log "rc shell-warn append FAILED for $cf"
+                    fi
                 else
                     # Dead probe (#899 a C5): grep rc >= 2 (an unreadable rc,
                     # a vanished file after the -f check) must not route into
                     # the append arm — the hook is left untouched and named.
-                    # Residual (#899 b D1): sudo itself exits 1 on auth or
-                    # config failure and reads as a clean no-match here; that
-                    # append-arm class is deferred to issue #902.
+                    # Residual (#899 b D1, closed by #902): sudo exits 1 on
+                    # auth or config failure and still reads as a clean
+                    # no-match here — the append arm then fires, but its tee
+                    # fails observed since #902, so a sudo-denied chain ends
+                    # in a named warn, never a false success.
                     ui_warn "could not probe $cf for the shell-warn hook (grep rc=$_sw_probe_rc) — hook left unchanged"
                     log "rc shell-warn probe FAILED for $cf (grep rc=$_sw_probe_rc)"
                 fi
@@ -527,18 +549,27 @@ s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
                             log "rc ddev dedupe FAILED for $cf"
                         fi
                     elif [ "$_ddev_probe_rc" -eq 1 ]; then
-                        echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
+                        # Observed append (#902 D4, the C4 sibling shape): a
+                        # failing tee (ENOSPC/EIO, or the sudo-denied chain —
+                        # the #899 b D1 residual) warns and continues; the
+                        # success row only fires on rc 0.
+                        if echo "[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ] && . ""\
 /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh  # opencode permissions kit""\
- (ddev always runs as opencode)" | sudo tee -a "$cf" >/dev/null
-                        ui_success "ddev terminal hook installed into $cf"
-                        log "ddev-terminal hook appended: $cf"
+ (ddev always runs as opencode)" | sudo tee -a "$cf" >/dev/null; then
+                            ui_success "ddev terminal hook installed into $cf"
+                            log "ddev-terminal hook appended: $cf"
+                        else
+                            ui_warn "could not append the ddev hook line to $cf — edit the file yourself"
+                            log "rc ddev append FAILED for $cf"
+                        fi
                     else
                         # Dead probe (#899 a C5, the shell-warn twin): grep
                         # rc >= 2 must not route into the append arm — the
                         # hook is left untouched and named. Residual
-                        # (#899 b D1): sudo exits 1 on auth/config failure
-                        # and reads as a clean no-match here; deferred to
-                        # issue #902.
+                        # (#899 b D1, closed by #902): sudo exits 1 on
+                        # auth/config failure and reads as a clean no-match
+                        # here — the append arm then fires, but its tee fails
+                        # observed since #902, so the chain ends named.
                         ui_warn "could not probe $cf for the ddev hook (grep rc=$_ddev_probe_rc) — hook left unchanged"
                         log "rc ddev probe FAILED for $cf (grep rc=$_ddev_probe_rc)"
                     fi
@@ -1161,7 +1192,15 @@ install_binary() {
             _new_major=""
         fi
         if [ -n "$_new_major" ]; then
-            if [ -f "$CONFDIR/install.conf" ] && grep -q '^OPENCODE_MAJOR=' "$CONFDIR/install.conf" 2>/dev/null; then
+            # Three-way stamp gate (#902 D5): the probe's rc is captured —
+            # grep rc >= 2 (an ownership-skewed, unreadable conf) must not
+            # route like a clean no-match into the append arm, which would
+            # plant a DUPLICATE OPENCODE_MAJOR line beside the existing
+            # stamp (sourcing readers take the last stamp, grep readers
+            # see two).
+            _maj_probe_rc=0
+            grep -q '^OPENCODE_MAJOR=' "$CONFDIR/install.conf" 2>/dev/null || _maj_probe_rc=$?
+            if [ -f "$CONFDIR/install.conf" ] && [ "$_maj_probe_rc" -eq 0 ]; then
                 # --follow-symlinks: conf-sweep rider, no-op on the regular
                 # file (#893 WO-B); GNU sed required — busybox/BSD seds error
                 # on the flag (see install-core's hook-loop block, #895 b B2).
@@ -1170,12 +1209,17 @@ install_binary() {
                         echo "  error: OPENCODE_MAJOR stamp write failed" >&2
                         return 2
                     }
-            elif [ -f "$CONFDIR/install.conf" ]; then
+            elif [ -f "$CONFDIR/install.conf" ] && [ "$_maj_probe_rc" -eq 1 ]; then
                 echo "OPENCODE_MAJOR=$_new_major" | sudo tee -a "$CONFDIR/install.conf" >/dev/null ||
                     {
                         echo "  error: OPENCODE_MAJOR stamp write failed" >&2
                         return 2
                     }
+            elif [ -f "$CONFDIR/install.conf" ]; then
+                # Dead probe: the stamp is conservative state — left
+                # unchanged and named, like the unparseable-version arms.
+                echo "  warn: OPENCODE_MAJOR stamp probe failed (grep rc=$_maj_probe_rc) — stamp left unchanged" >&2
+                log "rc OPENCODE_MAJOR stamp probe FAILED (grep rc=$_maj_probe_rc)"
             fi
         else
             echo "  warn: new binary's version line is unparseable — OPENCODE_MAJOR stamp left unchanged" >&2
@@ -1718,9 +1762,12 @@ update_finalize_install_conf() {
         echo "KIT_CHANNEL=$KIT_BRANCH"
         echo "VERSION=$VERSION"
         echo "DDEV_VERSION=$NEW_DDEV_VERSION"
-    } | sort -u | sudo tee "$_INSTALL_CONF_TMP" >/dev/null
-    sudo chmod 644 "$_INSTALL_CONF_TMP"
-    sudo mv -f "$_INSTALL_CONF_TMP" "$CONFDIR/install.conf"
+    } | sort -u | sudo tee "$_INSTALL_CONF_TMP" >/dev/null ||
+        die "cannot stage the install.conf rewrite — $CONFDIR/install.conf left unchanged"
+    sudo chmod 644 "$_INSTALL_CONF_TMP" ||
+        die "cannot harden the staged install.conf — $CONFDIR/install.conf left unchanged"
+    sudo mv -f "$_INSTALL_CONF_TMP" "$CONFDIR/install.conf" ||
+        die "cannot flip the staged install.conf into place — $CONFDIR/install.conf left unchanged"
     ui_success "install.conf updated: VERSION=$VERSION CHANNEL=$KIT_BRANCH""\
  OPENCODE_GROUP=$NEW_OPENCODE_GROUP DDEV_VERSION=$NEW_DDEV_VERSION"
     log "install.conf updated: VERSION=$VERSION CHANNEL=$KIT_BRANCH""\

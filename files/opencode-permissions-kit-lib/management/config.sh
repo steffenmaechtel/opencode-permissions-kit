@@ -536,15 +536,39 @@ projects_add() {
             ui_warn "skip $p (symlink — register the target directory instead)"
             continue
         fi
-        if [ -f "$PROJECTS_CONF" ] && grep -qxF "$p" "$PROJECTS_CONF"; then
+        # Three-way gate + observed append (#902 sweep, the D5/D4 shapes):
+        # grep rc >= 2 must not route like a clean no-match into the append
+        # (a duplicate registration), and a failing tee is named instead of
+        # dying un-named under set -eu — the root is NOT registered then,
+        # so baseline/handover/success are skipped for it.
+        _pa_probe_rc=0
+        grep -qxF "$p" "$PROJECTS_CONF" 2>/dev/null || _pa_probe_rc=$?
+        if [ -f "$PROJECTS_CONF" ] && [ "$_pa_probe_rc" -eq 0 ]; then
             ui_detail "exists: $p"
             continue
+        elif [ "$_pa_probe_rc" -eq 1 ] ||
+            { [ "$_pa_probe_rc" -eq 2 ] && [ ! -f "$PROJECTS_CONF" ]; }; then
+            # Mode contract (#501, #508 a A3): same umask-dependent shape
+            # as the other projects.conf writes — a MISSING file is
+            # CREATED here by tee -a at 0666&~umask (0644 under root's
+            # usual 022), fail-closed; no explicit chmod by design.
+            # (#902 a A1 restored the bootstrap: rc 2 with no file is the
+            # first-registration path, not a dead probe.)
+            if echo "$p" | sudo tee -a "$PROJECTS_CONF" >/dev/null; then
+                log "project registered in projects.conf: $p"
+            else
+                ui_warn "could not register $p in projects.conf (write failed) — baseline and handover skipped"
+                log "rc projects.conf append FAILED for $p"
+                continue
+            fi
+        else
+            # rc 2 on an EXISTING conf = unreadable (ownership-skewed) —
+            # appending blind could duplicate an entry beside an unread
+            # one; skip named (#902 a A1 split the two rc-2 shapes).
+            ui_warn "could not probe projects.conf for $p (grep rc=$_pa_probe_rc) — root NOT registered"
+            log "rc projects.conf probe FAILED (grep rc=$_pa_probe_rc)"
+            continue
         fi
-        # Mode contract (#501, #508 a A3): same umask-dependent shape
-        # as the other projects.conf writes — a missing file is
-        # CREATED by tee -a at 0666&~umask (0644 under root's usual
-        # 022), fail-closed; no explicit chmod by design.
-        echo "$p" | sudo tee -a "$PROJECTS_CONF" >/dev/null
         # Apply the group baseline so the developer/agent share files
         # immediately — shared helper with live per-pass progress
         # (issue #14), .git included (issue #17). The agent user enables
@@ -606,12 +630,17 @@ projects_remove() {
         [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$p' NOT removed"
         _pr_tmp="$PROJECTS_CONF.opk-new.$$"
         _tmp_track "$_pr_tmp"
+        # Observed staging (#902 sweep): a failing tee/mv died un-named
+        # under set -eu — abort named, the live file left untouched.
         if [ -n "$_pr_out" ]; then
-            printf '%s\n' "$_pr_out" | sudo tee "$_pr_tmp" >/dev/null
+            printf '%s\n' "$_pr_out" | sudo tee "$_pr_tmp" >/dev/null ||
+                die "projects.conf staging failed — file left unchanged"
         else
-            sudo tee "$_pr_tmp" >/dev/null </dev/null
+            sudo tee "$_pr_tmp" >/dev/null </dev/null ||
+                die "projects.conf staging failed — file left unchanged"
         fi
-        sudo mv "$_pr_tmp" "$PROJECTS_CONF"
+        sudo mv "$_pr_tmp" "$PROJECTS_CONF" ||
+            die "projects.conf flip failed — file left unchanged"
         ui_success "removed $p"
         log "project removed: $p"
     done
@@ -854,9 +883,12 @@ update_install_conf_backend() {
         # the script mid-rewrite (docker_host is empty on podman backends)
         if [ -n "$docker_host" ]; then echo "OPENCODE_DOCKER_HOST=$docker_host"; fi
         if [ -n "$podman_socket" ]; then echo "OPENCODE_PODMAN_SOCKET=$podman_socket"; fi
-    } | sort -u | sudo tee "$_ucb_tmp" >/dev/null
-    sudo chmod 644 "$_ucb_tmp"
-    sudo mv -f "$_ucb_tmp" "$INSTALL_CONF"
+    } | sort -u | sudo tee "$_ucb_tmp" >/dev/null ||
+        die "cannot stage the install.conf rewrite — $INSTALL_CONF left unchanged"
+    sudo chmod 644 "$_ucb_tmp" ||
+        die "cannot harden the staged install.conf — $INSTALL_CONF left unchanged"
+    sudo mv -f "$_ucb_tmp" "$INSTALL_CONF" ||
+        die "cannot flip the staged install.conf into place — $INSTALL_CONF left unchanged"
 }
 
 container_backend_apply() {
@@ -1187,9 +1219,12 @@ update_install_conf_ddev_owned() {
     {
         if [ -n "$_udd_keep" ]; then printf '%s\n' "$_udd_keep"; fi
         echo "DDEV_DEV_OWNED=$value"
-    } | sort -u | sudo tee "$_udd_tmp" >/dev/null
-    sudo chmod 644 "$_udd_tmp"
-    sudo mv -f "$_udd_tmp" "$INSTALL_CONF"
+    } | sort -u | sudo tee "$_udd_tmp" >/dev/null ||
+        die "cannot stage the install.conf rewrite — $INSTALL_CONF left unchanged"
+    sudo chmod 644 "$_udd_tmp" ||
+        die "cannot harden the staged install.conf — $INSTALL_CONF left unchanged"
+    sudo mv -f "$_udd_tmp" "$INSTALL_CONF" ||
+        die "cannot flip the staged install.conf into place — $INSTALL_CONF left unchanged"
 }
 
 ddev_settings_apply() {
