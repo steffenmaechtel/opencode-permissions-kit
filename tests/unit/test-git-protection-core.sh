@@ -1675,6 +1675,12 @@ fi
 # every other operand passes to the real binary (the house stub
 # idiom). The ACL strip stays perm class: a refusing setfacl warns
 # and the heal stays green (#754 a C1, the modules twin's shape).
+# Surgicality note (#909 a C2): the suffix key ALSO matches module
+# operands ending /config|/hooks (_gp_mod_pin, the modules ACL
+# strips) — the pins stay discriminative because the top-level arms
+# return BEFORE _gp_heal_modules runs and the rhproj.git fixture
+# carries no modules container; a future modules-bearing rhproj
+# fixture must re-key these stubs.
 mkdir -p "$WORK/chnconf-bin"
 cat >"$WORK/chnconf-bin/chown" <<STUB_EOF
 #!/bin/sh
@@ -1755,6 +1761,38 @@ else
     fail "heal: hooks-pin arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'pin incomplete' | head -2))"
 fi
 
+# COMMIT_EDITMSG pin (the WO1 sweep's third dev-owned pin, #909 a A3):
+# chown refusing ONLY the COMMIT_EDITMSG operand fails the heal with
+# the pin's own warn — the config-pin tally shape, one class member
+# further. The stub reads the OPERAND from the last argument; every
+# other operand passes to the real binary (the house stub idiom).
+mkdir -p "$WORK/chnCEM-bin"
+cat >"$WORK/chnCEM-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown refuses the COMMIT_EDITMSG operand (ownership-
+# failure injection); every other call passes to the real binary.
+_last=""
+for _last in "\$@"; do :; done
+case "\$_last" in
+*/COMMIT_EDITMSG)
+    echo "stub: refusing COMMIT_EDITMSG operand" >&2
+    exit 1
+    ;;
+esac
+exec $(command -v chown) "\$@"
+STUB_EOF
+chmod 755 "$WORK/chnCEM-bin/chown"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/chnCEM-bin:$PATH" _gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'COMMIT_EDITMSG pin incomplete' &&
+    ! printf '%s' "$_out" | grep -qF 'config pin incomplete' &&
+    ! printf '%s' "$_out" | grep -qF 'hooks pin incomplete'; then
+    pass "heal: a failing COMMIT_EDITMSG chown warns and fails the heal loud (#909 a A3)"
+else
+    fail "heal: COMMIT_EDITMSG-pin arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'pin incomplete' | head -2))"
+fi
+
 if command -v setfacl >/dev/null 2>&1; then
     mkdir -p "$WORK/faclconf-bin"
     cat >"$WORK/faclconf-bin/setfacl" <<STUB_EOF
@@ -1819,7 +1857,7 @@ for _a in "\$@"; do
     _prev="\$_a"
 done
 $(command -v find) "\$@"
-_rc=$?
+_rc=\$?
 if [ "\$_tl" = 1 ] && [ "\$_md" = 0 ]; then
     [ -n "\$STUB_SL" ] && printf '%s\n' "\$STUB_SL"
     exit 1
@@ -1854,7 +1892,7 @@ for _a in "\$@"; do
     _prev="\$_a"
 done
 $(command -v find) "\$@"
-_rc=$?
+_rc=\$?
 if [ "\$_tl" = 1 ] && [ "\$_md" = 1 ]; then
     [ -n "\$STUB_SL" ] && printf '%s\n' "\$STUB_SL"
     exit 1

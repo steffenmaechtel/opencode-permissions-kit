@@ -793,12 +793,16 @@ _fsb_heal_gitdir() {
     fi
     _fsb_sudo find "$_fshg_gd" -type d -name modules -print >"$_fshg_ml" ||
         _fsb_heal_err "$_fshg_gd" "the modules scan (find)"
-    _fsb_sudo find "$_fshg_gd" -type l -name modules -print 2>/dev/null >"$_fshg_mls" &&
-        while IFS= read -r _fshg_sl; do
-            [ -n "$_fshg_sl" ] || continue
-            printf '  warn: git heal: symlinked modules dir not followed — %s (its gitdirs are outside this heal)\n' \
-                "$_fshg_sl" >&2
-        done <"$_fshg_mls"
+    # The symlink lane counts a mid-scan vanish like the counted scans
+    # (#909 a B1 — the storage twin's #908 WO4 shape); partial output
+    # still warns below.
+    _fsb_sudo find "$_fshg_gd" -type l -name modules -print 2>/dev/null >"$_fshg_mls" ||
+        _fsb_heal_err "$_fshg_gd" "the symlinked-modules scan (find)"
+    while IFS= read -r _fshg_sl; do
+        [ -n "$_fshg_sl" ] || continue
+        printf '  warn: git heal: symlinked modules dir not followed — %s (its gitdirs are outside this heal)\n' \
+            "$_fshg_sl" >&2
+    done <"$_fshg_mls"
     rm -f "$_fshg_mls"
     while IFS= read -r _fshg_m; do
         [ -n "$_fshg_m" ] || continue
@@ -824,11 +828,12 @@ _fsb_heal_gitdir() {
         fi
         _fsb_sudo find "$_fshg_m" -mindepth 1 -maxdepth 1 -type d -print >"$_fshg_cl" ||
             _fsb_heal_err "$_fshg_m" "the module-gitdir scan (find)"
-        _fsb_sudo find "$_fshg_m" -mindepth 1 -maxdepth 1 -type l -print 2>/dev/null >"$_fshg_cls" &&
-            while IFS= read -r _fshg_sl; do
-                [ -n "$_fshg_sl" ] || continue
-                printf '  warn: git heal: symlinked module entry not followed — %s\n' "$_fshg_sl" >&2
-            done <"$_fshg_cls"
+        _fsb_sudo find "$_fshg_m" -mindepth 1 -maxdepth 1 -type l -print 2>/dev/null >"$_fshg_cls" ||
+            _fsb_heal_err "$_fshg_m" "the symlinked-entry scan (find)"
+        while IFS= read -r _fshg_sl; do
+            [ -n "$_fshg_sl" ] || continue
+            printf '  warn: git heal: symlinked module entry not followed — %s\n' "$_fshg_sl" >&2
+        done <"$_fshg_cls"
         rm -f "$_fshg_cls"
         while IFS= read -r _fshg_c; do
             [ -n "$_fshg_c" ] || continue

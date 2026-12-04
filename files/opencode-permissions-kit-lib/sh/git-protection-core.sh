@@ -1073,10 +1073,18 @@ _gp_heal_gitdir() {
         chmod 664 "$_gph_gd/$_gph_f"
     done
     # COMMIT_EDITMSG pins DEV (Phase A finding 2: config class — an
-    # agent-owned one locks the dev commit out under =2)
+    # agent-owned one locks the dev commit out under =2) — rc-loud like
+    # the config/hooks pair above: the third dev-owned pin of the same
+    # class, and the transient rationale does NOT describe it (#909 a A3).
     if [ -e "$_gph_gd/COMMIT_EDITMSG" ] && [ ! -L "$_gph_gd/COMMIT_EDITMSG" ]; then
-        chown "$(_gp_devuser)" "$_gph_gd/COMMIT_EDITMSG"
-        chmod 664 "$_gph_gd/COMMIT_EDITMSG"
+        chown "$(_gp_devuser)" "$_gph_gd/COMMIT_EDITMSG" || {
+            ui_warn "COMMIT_EDITMSG pin incomplete on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
+            return 1
+        }
+        chmod 664 "$_gph_gd/COMMIT_EDITMSG" || {
+            ui_warn "COMMIT_EDITMSG pin incomplete on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
+            return 1
+        }
     fi
     rm -f "$_gph_gd/FETCH_HEAD"
     return 0
@@ -1112,7 +1120,8 @@ _gp_heal_gitdir() {
 #     the glob->heal window spans the whole loop, so the operand is
 #     re-tested right before the root ops act on it).
 # Failure semantics: _gp_heal_gitdir's load-bearing failures (chown,
-# sticky bit, the config/hooks pins since #908 WO1) return 1 and count
+# sticky bit, the config/hooks and COMMIT_EDITMSG pins since
+# #908 WO1 / #909 a A3, the modules arm since #906) return 1 and count
 # into _gprs_failed — the caller fails
 # its pass like a failed migration: an entry that cannot hold the
 # contract must not read as protected. Every other child (a file, a
@@ -1146,8 +1155,13 @@ _gp_reheal_storage() {
                 _gprs_n=$((_gprs_n + 1))
             else
                 _gprs_failed=$((_gprs_failed + 1))
-                ui_warn "storage reheal failed on $(_gp_rowkey "$_gprs_e") — the entry keeps its ownership/sticky"
-                ui_warn "drift (the perm walks already applied; see above)"
+                # #909 a A1: the row must be true for EVERY failure
+                # class — the old text claimed an ownership/sticky drift
+                # that the pin failures' post-chown/-sticky state does
+                # not have.
+                ui_warn "storage reheal failed on $(_gp_rowkey "$_gprs_e") — the entry is left in its PARTIAL"
+                ui_warn "healed state (no rollback; the earlier steps already applied —"
+                ui_warn "re-heal: sudo opk update --refresh)"
             fi
         fi
     done
