@@ -746,7 +746,30 @@ Review-relevant code touched this round: yes/no → …
   watch — so the log is read from the TAIL, never whole; `tail -7`
   is the whole verdict. The retry leg never fired across the pilot
   series (PRs #890, #891, #905, #915, #916 — every watch exited
-  rc=0 on attempt 1). (RM-0232)
+  rc=0 on attempt 1). Canonical invocation, session scratch,
+  background shell:
+
+  ```sh
+  TS=$(date +%Y%m%d-%H%M%S)
+  log="/tmp/opencode/<case>/watch-$TS.log"
+  rcfile="/tmp/opencode/<case>/watch-rc-$TS.txt"
+  sleep 90
+  for i in 1 2 3; do
+      rc=0
+      gh pr checks <PR> --watch --fail-fast --interval 30 \
+          >"$log" 2>&1 || rc=$?
+      printf 'attempt %s: rc=%s\n' "$i" "$rc" >>"$rcfile"
+      [ "$rc" = 0 ] && break
+      grep -q 'no checks reported' "$log" && { sleep 90; continue; }
+      break  # real red lane or conflict — interpret, never retry
+  done
+  tail -7 "$log"  # the whole verdict
+  ```
+
+  The rc capture rides `|| rc=$?` with rc zeroed first — the
+  `cmd; rc=$?` spelling aborts under a `set -e` script before the
+  loop can branch on the failure (the rc-capture rule in
+  conventions.md, "Fail-loud detector sweeps"). (RM-0232)
 - The MIDDLE phase interprets the watch exit — rc=1 is never read
   bare: an empty check list and a failed check need different fixes.
   (1) `gh pr view <PR> --json mergeable,mergeStateStatus` — only
