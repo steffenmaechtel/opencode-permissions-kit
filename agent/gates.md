@@ -282,21 +282,11 @@ iteration), stage explicitly by path — `git add -A` is for solo phases
 with a verified-clean tree (a `git add -A` chain once swept the
 maintainer's template file into a commit, #528 §2).
 
-## The wave tail: push, PR, the CI watch
+## The wave tail: PR, CI watch
 
-The gate chain ends in the commit; the wave then pushes and opens
-the PR — that step is owned by the always-on Rules (AGENTS.md, the
-never-commit-on-master rule's push/PR arm), not by this file. The
-step AFTER the PR exists is a duty of every wave, review loop or
-not: any CI claim about the push — a completion report, a round
-comment's CI field, the green assertion before the merge ask — is
-watched, never guessed or hand-rolled. The native watch, its
-wrapper (the start phase's registration lag) and its rc
-interpreter are pinned in
+If a session wants to watch CI after the PR exists, it can do so
+with the native watch, its wrapper (the start phase's registration
+lag) and its rc interpreter — pinned in
 [review-concept.md](review-concept.md#the-round-comment-contract)
 ("The round comment contract", the CI-watch rules); load that
-section before the first CI wait. The audience this routing exists
-for is the implementing session that never runs a review loop and
-so never opens review-concept.md on its own — without the pointer
-its next CI check is a fresh hand-rolled polling loop, the exact
-failure class the CI-watch rules retired (#889).
+section before the first CI wait.
