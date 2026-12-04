@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**231 metas · 226 active · 5 retired · 38 review-pending · next due 2026-11-28**
+**231 metas · 226 active · 5 retired · 41 review-pending · next due 2026-11-28**
 
 ## Actionable
 
 - **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225, RM-0226, RM-0227, RM-0228, RM-0230, RM-0231
-- **Amended — pending:** RM-0028 (2026-10-15), RM-0007 (2026-10-16), RM-0004 (2026-10-17), RM-0116 (2026-10-24), RM-0018 (2026-10-28), RM-0061 (2026-10-28), RM-0071 (2026-10-28), RM-0115 (2026-10-28), RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0006 (2026-12-01), RM-0200 (2026-12-01), RM-0206 (2026-12-01), RM-0207 (2026-12-01), RM-0217 (2026-12-01), RM-0229 (2026-12-01), RM-0080 (2026-12-02)
+- **Amended — pending:** RM-0028 (2026-10-15), RM-0007 (2026-10-16), RM-0004 (2026-10-17), RM-0116 (2026-10-24), RM-0018 (2026-10-28), RM-0061 (2026-10-28), RM-0071 (2026-10-28), RM-0115 (2026-10-28), RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0006 (2026-12-01), RM-0200 (2026-12-01), RM-0206 (2026-12-01), RM-0207 (2026-12-01), RM-0217 (2026-12-01), RM-0229 (2026-12-01), RM-0080 (2026-12-02), RM-0044 (2026-12-04), RM-0059 (2026-12-04), RM-0202 (2026-12-04)
 
 ## AGENTS.md
 
@@ -228,7 +228,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0058](0/0/5/RM-0058.md) | Before the first review round | active | approved | 1m | 2026-11-28 |
-| [RM-0059](0/0/5/RM-0059.md) | The round comment is posted | active | approved | 1m | 2026-11-28 |
+| [RM-0059](0/0/5/RM-0059.md) | The round comment is posted | active | **amended — pending** | 1m | 2026-11-28 |
 | [RM-0119](0/1/1/RM-0119.md) | Lettering: one letter per | active | approved | 1m | 2026-11-28 |
 | [RM-0120](0/1/2/RM-0120.md) | The loop cap (default 6) | active | approved | 1m | 2026-11-28 |
 | [RM-0121](0/1/2/RM-0121.md) | Write-through: the loop never | active | approved | 1m | 2026-11-28 |
@@ -380,7 +380,7 @@
 | [RM-0114](0/1/1/RM-0114.md) | Agents stamp with their own | active | approved | 6m | 2027-05-26 |
 | [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 1m | 2026-12-17 |
 | [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
-| [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | approved | 1m | 2026-12-22 |
+| [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | **amended — pending** | 1m | 2026-12-22 |
 
 ### The pre-release review cycle
 
@@ -516,7 +516,7 @@
 | [RM-0017](0/0/1/RM-0017.md) | Code extracted from shipped scripts and eval'd… | active | approved | 6m | 2027-05-17 |
 | [RM-0042](0/0/4/RM-0042.md) | Mutation check — a mutating verb | active | approved | 6m | 2027-05-20 |
 | [RM-0043](0/0/4/RM-0043.md) | Real-tree ratchet — any path-shaped | active | approved | 6m | 2027-05-20 |
-| [RM-0044](0/0/4/RM-0044.md) | rm suffix guard — any rm invocation | active | approved | 1m | 2026-12-20 |
+| [RM-0044](0/0/4/RM-0044.md) | rm suffix guard — any rm invocation | active | **amended — pending** | 1m | 2026-12-20 |
 | [RM-0137](0/1/3/RM-0137.md) | Scratch receivers in harness-sourcing suites… | active | approved | 1m | 2026-12-06 |
 | [RM-0151](0/1/5/RM-0151.md) | The decision rule for writing NEW | active | approved | 1m | 2026-12-15 |
 | [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 1m | 2026-12-17 |

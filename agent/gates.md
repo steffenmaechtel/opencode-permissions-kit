@@ -94,17 +94,26 @@ the chain regenerates the file, which the path list does not know
 (twice amended in one session, pr-00599 commits 8f7cae87 and c09f13f2;
 issue #602).
 
-The POST-REBASE shape inverts that order duty: after rebasing a branch
-whose per-commit `SHA256SUMS` conflicted (any rebase onto a master that
-touched `files/` — resolve the conflicts `--theirs` per commit), the
-final regenerated manifest needs its OWN commit BEFORE `make test`
-runs. The fetch-integrity committed-manifest leg compares the manifest
-at HEAD against HEAD's tree, and the post-rebase state is exactly
-inputs-clean-plus-manifest-stale — the documented
-`sums && test && add && commit` order cannot complete there, because
-the check that must gate the commit reads a commit that has not
-happened yet. Working sequence (probed 2026-11-20; one red cycle paid
-for it in the #687 session): `make sums && git add SHA256SUMS && git
+The POST-COMMIT shape (post-rebase is its classic case) inverts that
+order duty: its precondition is inputs-clean-plus-manifest-stale —
+every `files/` + VERSION input clean vs HEAD while HEAD's committed
+manifest still describes the pre-change tree. A rebase onto a master
+that touched `files/` (resolve the per-commit `SHA256SUMS` conflicts
+`--theirs` per commit) creates the state; so does EVERY flow whose
+commit precedes the gate chain — most commonly the
+sabotage-verification securing commit: a `git add -A && git commit`
+over the fix's `files/` changes bakes the not-yet-regenerated
+manifest into HEAD, and the moment `make sums` refreshes the disk the
+committed-manifest leg drifts. The documented
+`sums && test && add && commit` order cannot complete there in
+either spelling, because the check that must gate the commit reads
+a commit that has not happened yet — and it reads `HEAD:SHA256SUMS`,
+never the index, so staging the fresh manifest first changes nothing.
+Working sequence (rebase shape probed 2026-11-20, one red cycle paid
+in the #687 session; securing-commit shape re-probed 2026-12-04 —
+the drift state itself is discriminated by test-fetch-integrity's
+own ok/skip/drift arms — after three sessions paid the same reds,
+opk-agent-feedback#95): `make sums && git add SHA256SUMS && git
 commit -m "…" && make test` — from there the normal chain order
 applies again.
 
@@ -132,7 +141,11 @@ prove a pin fails (mutation verification), commit the finished work or
 `git restore`) resets the file to its INDEX state and silently wipes
 every edit since the last commit or stage (learned the hard way,
 2026-10; recurred 2026-11 in PR #441 round b D1 — that wave pushed a
-pin whose recursion-break marker had been silently wiped). The securing
+pin whose recursion-break marker had been silently wiped). A securing
+commit over a `files/`-touching wave is itself a POST-COMMIT trigger:
+it freezes the pre-fix manifest at HEAD, and the gate chain after the
+cycles needs the post-commit sequence above ("Checksums and generated
+indexes") — opk-agent-feedback#95. The securing
 check is a PER-CYCLE invariant, not one-time phase preparation: every
 single sabotage cycle starts from a verified-clean tree (`git status
 --porcelain` empty for the target file) — the PR-#441 loss happened in
