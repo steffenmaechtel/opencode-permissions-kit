@@ -1845,6 +1845,44 @@ else
     fail "update.sh gate arms (pr-00263 a F2b)"
 fi
 
+# --- #896 (S3 sibling): the DEFAULT_USER twin gate in update.sh (the
+# sourced-pipeline sweep find — the un_developer_user_gate contract).
+# Extract and drive REAL (the same idiom): a flag-shaped value EMPTIES
+# with the sanitized WARN (no canonical developer literal — the
+# developer-home getent and the update-core consumers take their
+# designed empty arms); a valid custom name and the empty value fall
+# through untouched.
+_du966G="$(sed -n '/^case "$DEFAULT_USER" in$/,/^esac$/p' "$UPDATE")"
+if [ -n "$_du966G" ] && printf '%s' "$_du966G" | grep -q 'developer-addressed steps'; then
+    pass "update.sh DEFAULT_USER shape gate extractable (#896 S3 sibling)"
+else
+    fail "update.sh DEFAULT_USER shape gate extractable (#896 S3 sibling)"
+fi
+_du966_flag=$(
+    DEFAULT_USER="-n"
+    eval "$_du966G" 2>"$_f2bW/du966-flag.log"
+    printf '%s' "$DEFAULT_USER"
+)
+_du966_ok=$(
+    DEFAULT_USER="untest-agent"
+    eval "$_du966G" 2>"$_f2bW/du966-ok.log"
+    printf '%s' "$DEFAULT_USER"
+)
+_du966_empty=$(
+    DEFAULT_USER=""
+    eval "$_du966G" 2>"$_f2bW/du966-empty.log"
+    printf '%s' "$DEFAULT_USER"
+)
+if [ "$_du966_flag" = "" ] &&
+    grep -q 'WARN: invalid DEFAULT_USER value in install.conf' "$_f2bW/du966-flag.log" &&
+    grep -qF "('-n')" "$_f2bW/du966-flag.log" &&
+    [ "$_du966_ok" = "untest-agent" ] && [ ! -s "$_f2bW/du966-ok.log" ] &&
+    [ "$_du966_empty" = "" ] && [ ! -s "$_f2bW/du966-empty.log" ]; then
+    pass "update.sh DEFAULT_USER gate arms: flag empties loud, valid and empty passthrough silent (#896 S3 sibling)"
+else
+    fail "update.sh DEFAULT_USER gate arms (#896 S3 sibling; flag=$_du966_flag ok=$_du966_ok empty=$_du966_empty)"
+fi
+
 # --- #881 WO-4: canonical-identity notice in the update pre-flight ----------------
 # Extract and drive REAL (the _f2bG idiom above): a conf user or group
 # other than 'opencode' renders its warn row plus the remediation rows;

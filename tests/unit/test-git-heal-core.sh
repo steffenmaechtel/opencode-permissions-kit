@@ -1339,6 +1339,29 @@ else
     fail "core: state unknown (got $_out)"
 fi
 
+# #896 (S2), behavioral: _ghc_devuser refuses a flag-shaped conf
+# DEFAULT_USER — the empty-only refusal passed such a value verbatim
+# to the getent and sudo -u consumers ("sudo: unknown user -n", its -u
+# consumes the token as a VALUE — the #894 a Q2 probe shape). The gate
+# refuses loud with the sanitized name in the message. The conf seam
+# is injected INSIDE the eval string (the _core_run harness assigns
+# INSTALL_CONF unconditionally — the outer-prefix discard shape).
+printf 'DEFAULT_USER=-n\nOPENCODE_USER=%s\n' "$(id -un)" >"$WORK/install-flag966.conf"
+_ghc966_rc=0
+_ghc966_out="$(_core_run 'INSTALL_CONF="$WORK/install-flag966.conf"; _ghc_devuser')" || _ghc966_rc=$?
+if [ "$_ghc966_rc" -ne 0 ] &&
+    printf '%s' "$_ghc966_out" | grep -qF 'invalid DEFAULT_USER value in' &&
+    printf '%s' "$_ghc966_out" | grep -qF "('-n')"; then
+    pass "git-heal core: a flag-shaped DEFAULT_USER refuses at the conf read (#896 S2)"
+else
+    fail "git-heal core: flag-shaped DEFAULT_USER not refused (rc=$_ghc966_rc out=$_ghc966_out) (#896 S2)"
+fi
+# #896 (S2), source pin: the message fragment is site-unique in this
+# file (one DEFAULT_USER gate), so the needle ties the behavioral arm
+# to the shipped bytes and reds on a leg-only deletion.
+check_live "git-heal core devuser gate carries the DEFAULT_USER charset refusal (#896 S2)" \
+    "$CORE" -qF 'invalid DEFAULT_USER value in $INSTALL_CONF'
+
 # #818 a G2: XDG-only homes. The write legs are native --global, which
 # lands in ~/.config/git/config whenever that file exists and
 # ~/.gitconfig does not (probed on git 2.56.1 — no ~/.gitconfig is

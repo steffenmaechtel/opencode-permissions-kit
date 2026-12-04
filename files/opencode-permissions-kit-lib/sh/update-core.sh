@@ -574,6 +574,13 @@ s|/usr/local/lib/opencode-permissions-kit/ddev-as-opencode\.sh""\
             ui_warn "shell-startup hooks skipped: home '$DEFAULT_HOME' of '$DEFAULT_USER' does not exist"
             log "shell-startup hooks skipped: missing developer home $DEFAULT_HOME"
         fi
+    else
+        # Designed empty arm (#900 a X2): the conf gate emptied
+        # DEFAULT_USER — the section skips WITH a row (the
+        # announced-never-silent doctrine; pre-diff flag junk reached
+        # the missing-home warn, the empty value must not be quieter).
+        ui_warn "shell-startup hooks skipped: install.conf has no valid DEFAULT_USER"
+        log "shell-startup hooks skipped: DEFAULT_USER empty (invalid conf value)"
     fi
 }
 
@@ -1333,6 +1340,24 @@ sync_tui_registration() {
         "$DEFAULT_HOME/.config/opencode:$DEFAULT_USER"; do
         _str_user_dir="${_str_dir_user%%:*}"
         _str_dir_owner="${_str_dir_user#*:}"
+        # Designed empty arm (#900 a X1, home leg added in pr-00900 b
+        # B1): the developer entry skips when its owner is empty (the
+        # conf gate emptied DEFAULT_USER — the helper's plugins tree
+        # would stay root-owned, its chown names no owner) or when the
+        # entry's own home directory is missing (a valid user whose
+        # home was never provisioned — the tree would be created under
+        # a nonexistent /home/<user> chain, the intermediate dirs
+        # root-owned; pr-00900 c E3 splits the two states' facts). The
+        # agent entry's owner is the gated OPENCODE_USER (canonical
+        # fallback) and never empty; when the identities coincide
+        # (DEFAULT_USER=opencode) both entries address the same dir and
+        # both skip on a missing shared home — the skip is the safe
+        # direction, it prevents exactly the misdirected write
+        # (pr-00900 c D1).
+        if [ -z "$_str_dir_owner" ] || { [ "$_str_dir_owner" = "$DEFAULT_USER" ] && [ ! -d "$DEFAULT_HOME" ]; }; then
+            log "tui mode registration skipped for $_str_user_dir: no valid DEFAULT_USER/DEFAULT_HOME"
+            continue
+        fi
         # Shared per-user sync (sh/tui-plugin.sh): chain gate, plugins
         # gate, plugin dir + symlink + chowns, inert-entry unregister.
         # Skips (rc 2/3) are logged by the helper; rc 1 dies (the old
@@ -1707,7 +1732,22 @@ update_finalize_tui_files() {
     fi
     DEFAULT_TUI_CONF="$DEFAULT_HOME/.config/opencode/tui.json"
     DEFAULT_THEME_DIR="$DEFAULT_HOME/.config/opencode/themes"
-    if [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
+    # Designed empty arm (#900 a X1, narrowed to this DEV block in
+    # pr-00900 b B1): the agent-addressed tui.json refresh above and the
+    # registration below run regardless — only the developer-addressed
+    # theme writes are gated. A conf-emptied DEFAULT_USER can never
+    # redirect them into /home/.config (the emptied state's
+    # DEFAULT_HOME fallback is "/home"), a missing developer home never
+    # into a nonexistent /home/<user> chain (pr-00900 c E3 splits the
+    # two states' destinations). The two causes carry separate rows
+    # (pr-00900 b B2), the shell-startup sibling's pattern.
+    if [ -z "$DEFAULT_USER" ]; then
+        ui_warn "tui theme files skipped: install.conf has no valid DEFAULT_USER"
+        log "tui theme files skipped: DEFAULT_USER empty (invalid conf value)"
+    elif [ ! -d "$DEFAULT_HOME" ]; then
+        ui_warn "tui theme files skipped: home '$DEFAULT_HOME' of '$DEFAULT_USER' does not exist"
+        log "tui theme files skipped: missing developer home $DEFAULT_HOME"
+    elif [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
         sudo mkdir -p "$DEFAULT_THEME_DIR"
         sudo cp "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
         sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"

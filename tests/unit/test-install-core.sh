@@ -369,6 +369,32 @@ if [ -n "$_rug_call_ln" ] && [ -n "$_rug_charset_ln" ] && [ -n "$_dg_call_ln" ] 
 else
     fail "root gate order (charset=$_rug_charset_ln gate=$_rug_call_ln distro=$_dg_call_ln)"
 fi
+# #896 (S4), behavioral: the completed idiom refuses the writer-charset
+# edge shapes the bare pattern admitted — a leading-dash name (`-n`)
+# passes `*[!A-Za-z0-9_.-]*` (dash IS in the charset) and only the
+# `[.-]*` arm catches it; pre-fix it steered the root gate's id probe
+# (GNU `id -u -n` answers with the caller's identity). The refusal is
+# the site's own loud exit before the root gate; the root gate is
+# stubbed to bound the post-gate flow (its order is the pin above).
+_s4966_rc=0
+_s4966_out="$(SUDO_USER="-n" sh -c '
+    banner() { :; }
+    _root_user_gate() { exit 42; }
+    . "$1"
+    do_plan_phase
+' _ "$LIB" </dev/null 2>&1)" || _s4966_rc=$?
+if [ "$_s4966_rc" -eq 1 ] &&
+    printf '%s' "$_s4966_out" | grep -qF "Invalid user name '-n'"; then
+    pass "install charset gate refuses a leading-dash name before the root gate (#896 S4)"
+else
+    fail "install charset gate dash arm (rc=$_s4966_rc out=$_s4966_out) (#896 S4)"
+fi
+# #896 (S4), source pin: the full pattern line is site-unique in this
+# file (count 1) — the needle ties the behavioral arm to the shipped
+# bytes and reds on a leg-only deletion (the Q4 lesson: a bare-pattern
+# needle cannot discriminate in a multi-gate file).
+check_live "install charset gate carries the full three-leg pattern (#896 S4)" \
+    "$LIB" -qF "'' | *[!A-Za-z0-9_.-]* | [.-]* | *[.])"
 # the pre-flight wires the python3 health gate (verbatim call pin,
 # #244; the gate function itself stays in install.sh and is matrix-
 # pinned in test-install-args.sh). Comment-stripped (#407 a P4).

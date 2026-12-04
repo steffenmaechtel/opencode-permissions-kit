@@ -286,6 +286,42 @@ _sd_out=$(
 )
 case "$_sd_out" in *rc=1*) pass "charset: ALL rejected (0.0.41f S3 — renders valid sudoers)" ;; *) fail "charset: ALL (got [$_sd_out])" ;; esac
 check "charset: ALL deploys nothing" test ! -e "$CONF/sudoers"
+# #896 (S5), behavioral: the completed idiom refuses the edge shapes
+# the bare pattern admitted — a leading dash (`-n`, the flag shape the
+# conf's own gate S4 may let through from its pre-fix vintage) and a
+# trailing dot render a dash-leading owner token into /etc/sudoers.d;
+# the `[.-]`-leading arm catches the dash/dot edge at the render.
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" '-n'
+    echo "rc=$?"
+)
+case "$_sd_out" in
+    *rc=1*) pass "charset: leading-dash user rejected (#896 S5)" ;;
+    *) fail "charset: leading-dash user (got [$_sd_out]) (#896 S5)" ;;
+esac
+check "charset: leading-dash deploys nothing (#896 S5)" test ! -e "$CONF/sudoers"
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" 'dev.'
+    echo "rc=$?"
+)
+case "$_sd_out" in
+    *rc=1*) pass "charset: trailing-dot user rejected (#896 S5)" ;;
+    *) fail "charset: trailing-dot user (got [$_sd_out]) (#896 S5)" ;;
+esac
+check "charset: trailing-dot deploys nothing (#896 S5)" test ! -e "$CONF/sudoers"
+# #896 (S5), source pin: the full pattern line (with the deliberate ALL
+# arm) is site-unique — the needle ties the behavioral arms to the
+# shipped bytes and reds on a leg-only deletion.
+check_live "sudoers render gate carries the full idiom with the ALL arm (#896 S5)" \
+    "$LIB" -qF "'' | *[!A-Za-z0-9_.-]* | [.-]* | *[.] | ALL)"
 
 # --- 4. missing template ---------------------------------------------------
 

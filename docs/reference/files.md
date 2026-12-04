@@ -70,7 +70,7 @@ asks before removing the kit block; your own entries always stay.
 
 | Key | Meaning |
 |---|---|
-| `DEFAULT_USER` | The developer's user (kit admin) |
+| `DEFAULT_USER` | The developer's user (kit admin) — acceptance contract in the key notes below |
 | `OPENCODE_USER` | The agent user — always `opencode`; a stamp, not a setting (see the key notes) |
 | `CONTAINER_BACKEND` | `docker-rootless` \| `podman-rootless` |
 | `OPENCODE_DOCKER_HOST` | `docker-rootless` socket, e.g. `unix:///run/user/<opencode-uid>/docker.sock` |
@@ -92,6 +92,17 @@ writing it at the 0.0.14 upgrade floor).
 
 Key notes:
 
+- `DEFAULT_USER` acceptance contract: charset `A-Za-z0-9_.-`, no
+  leading `-` or `.`, no trailing `.`, and never `ALL` (the `ALL` leg
+  is enforced at the sudoers render). The sudoers render gate validates
+  the conf value and refuses out-of-contract shapes loud; the install
+  plan gate validates the name install derives (`SUDO_USER`/`whoami` —
+  install never reads this key). `opk update` and `opk config` degrade
+  the developer-addressed steps behind one gate WARN: the shell-startup
+  and tui theme skips carry their own console row, the tui registration
+  skip logs to the audit file, and the ddev handover and deny-all steps
+  skip quietly (the WARN is their announcement). `opk status` has no
+  skips — the affected rows degrade to unknown.
 - `OPENCODE_USER` / `OPENCODE_GROUP` are stamps, not settings. The
   installer writes both keys as the canonical agent identity
   (`opencode`, its own usergroup — a re-run of `install.sh` rewrites

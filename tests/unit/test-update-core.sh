@@ -1777,4 +1777,194 @@ else
     fail "update has sed -i arms without --follow-symlinks ($_wob_fl of $_wob_all flagged) (#893 WO-B)"
 fi
 
+# --- pr-00900 a X1/X2: the designed empty arms for the conf-emptied
+# DEFAULT_USER. The sourced-pipeline gate in update.sh empties a
+# shape-invalid name; the downstream consumers must skip WITH a row
+# (the announced-never-silent doctrine). Pre-fix the theme/tui blocks
+# created root-owned kit files under /home/.config and the
+# shell-startup section skipped without a word.
+
+# a) update_finalize_tui_files: an emptied DEFAULT_USER skips loud and
+# creates nothing (pre-fix it sudo-created /home/.config/opencode/{themes,...}
+# with a group-only chown leaving the owner root). The stubs keep the
+# drive hermetic (the narrowed guard runs the AGENT block regardless —
+# b B1 — so nothing real may execute).
+_tui966_rc=0
+_tui966_out="$(DEFAULT_USER="" DEFAULT_HOME="$WORK/nohome966" OPENCODE_USER="agentfix966" \
+    NEW_OPENCODE_GROUP="agentfix966" LIBDIR="$WORK/lib966" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { :; }
+        log() { echo "LOG: $*" >&2; }
+        agent_home_sane() { return 1; }
+        sudo() { :; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { :; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _tui966_rc=$?
+if [ "$_tui966_rc" -eq 0 ] &&
+    printf '%s' "$_tui966_out" | grep -qF 'tui theme files skipped' &&
+    [ ! -e "$WORK/nohome966/.config" ]; then
+    pass "tui theme block: an emptied DEFAULT_USER skips loud, creates nothing (pr-00900 a X1)"
+else
+    fail "tui theme block empty arm (rc=$_tui966_rc out=$_tui966_out) (pr-00900 a X1)"
+fi
+
+# a2) pr-00900 b B4 positive control: a VALID developer with an existing
+# home passes the narrowed guard — no skip row, the danger theme block
+# RUNS (its row fires; sudo/staged_write stubbed, nothing real written).
+# Without this drive an inverted or over-broad guard ships green (the
+# faithful invalid-state fixture cannot see it — the round-b probe).
+mkdir -p "$WORK/realhome966"
+_a2966_rc=0
+_a2966_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/realhome966" \
+OPENCODE_USER="agentfix966" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib966" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { :; }
+        log() { echo "LOG: $*" >&2; }
+        agent_home_sane() { return 0; }
+        sudo() { :; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { :; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _a2966_rc=$?
+if [ "$_a2966_rc" -eq 0 ] &&
+    printf '%s' "$_a2966_out" | grep -qF 'tui danger theme refreshed' &&
+    ! printf '%s' "$_a2966_out" | grep -qF 'tui theme files skipped'; then
+    pass "tui theme block: a valid developer passes the guard, the theme block runs (pr-00900 b B4)"
+else
+    fail "tui theme block valid-state control (rc=$_a2966_rc out=$_a2966_out) (pr-00900 b B4)"
+fi
+
+# a3) pr-00900 b B1 regression: a valid developer whose HOME is missing
+# skips the DEV theme work (the missing-home row) while the AGENT
+# work still runs (the helper stub fires for the agent entry; the dev
+# registration entry skips via its home leg). The function-top guard
+# this wave narrowed would skip BOTH — this pin reds on that shape.
+_a3966_rc=0
+_a3966_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/missinghome966" \
+OPENCODE_USER="agentfix966" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib966" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { :; }
+        log() { echo "LOG: $*" >&2; }
+        agent_home_sane() { return 0; }
+        sudo() { :; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { printf "HELPER:%s\n" "$2"; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _a3966_rc=$?
+if [ "$_a3966_rc" -eq 0 ] &&
+    printf '%s' "$_a3966_out" | grep -qF "home '$WORK/missinghome966' of '$(id -un)' does not exist" &&
+    printf '%s' "$_a3966_out" | grep -qF 'HELPER:/home/agentfix966/.config/opencode' &&
+    ! printf '%s' "$_a3966_out" | grep -qF 'tui danger theme refreshed'; then
+    pass "tui theme block: missing dev home skips the dev work, the agent work still runs (pr-00900 b B1)"
+else
+    fail "tui theme block missing-home split (rc=$_a3966_rc out=$_a3966_out) (pr-00900 b B1)"
+fi
+
+# b) sync_tui_registration: the empty-owner developer entry skips with
+# a row; the agent entry still drives the helper (stubbed — exactly one
+# call, the agent dir). Pre-fix entry two created a root-owned plugins
+# tree under /home/.config on the 2.x arm.
+_sync966_rc=0
+_sync966_out="$(OPENCODE_USER="agentfix966" DEFAULT_USER="" \
+    DEFAULT_HOME="$WORK/devhome966" NEW_OPENCODE_GROUP="agentfix966" \
+    LIBDIR="$WORK/lib966" \
+    sh -c '
+        log() { echo "LOG: $*" >&2; }
+        die() { echo "DIE: $*" >&2; exit 1; }
+        tui_plugin_sync_user() { printf "HELPER:%s\n" "$2"; }
+        . "$1"
+        sync_tui_registration 2
+    ' _ "$LIB" 2>&1)" || _sync966_rc=$?
+if [ "$_sync966_rc" -eq 0 ] &&
+    [ "$(printf '%s' "$_sync966_out" | grep -c '^HELPER:')" = 1 ] &&
+    printf '%s' "$_sync966_out" | grep -qF 'HELPER:/home/agentfix966/.config/opencode' &&
+    printf '%s' "$_sync966_out" | grep -qF 'tui mode registration skipped for' &&
+    printf '%s' "$_sync966_out" | grep -qF 'no valid DEFAULT_USER'; then
+    pass "tui registration: the empty-owner entry skips loud, the agent entry still runs (pr-00900 a X1)"
+else
+    fail "tui registration empty arm (rc=$_sync966_rc out=$_sync966_out) (pr-00900 a X1)"
+fi
+
+# b2) pr-00900 b B1: the loop's home leg — a VALID developer whose home
+# is missing skips the developer entry too (the helper fires for the
+# agent entry only); pre-leg it would have created the plugins tree
+# under the nonexistent home chain.
+_syncb966_rc=0
+_syncb966_out="$(OPENCODE_USER="agentfix966" DEFAULT_USER="$(id -un)" \
+DEFAULT_HOME="$WORK/missinghome966b" NEW_OPENCODE_GROUP="$(id -gn)" \
+LIBDIR="$WORK/lib966" \
+    sh -c '
+        log() { echo "LOG: $*" >&2; }
+        die() { echo "DIE: $*" >&2; exit 1; }
+        tui_plugin_sync_user() { printf "HELPER:%s\n" "$2"; }
+        . "$1"
+        sync_tui_registration 2
+    ' _ "$LIB" 2>&1)" || _syncb966_rc=$?
+if [ "$_syncb966_rc" -eq 0 ] &&
+    [ "$(printf '%s' "$_syncb966_out" | grep -c '^HELPER:')" = 1 ] &&
+    printf '%s' "$_syncb966_out" | grep -qF 'tui mode registration skipped for' &&
+    printf '%s' "$_syncb966_out" | grep -qF 'no valid DEFAULT_USER/DEFAULT_HOME'; then
+    pass "tui registration: the missing-home developer entry skips, the agent entry still runs (pr-00900 b B1)"
+else
+    fail "tui registration home leg (rc=$_syncb966_rc out=$_syncb966_out) (pr-00900 b B1)"
+fi
+
+# c) update_redeploy_shell_hooks: the emptied DEFAULT_USER takes the
+# new else row (pre-fix the whole section skipped silently; the
+# update.sh gate comment claimed a loud missing-home arm that cannot
+# fire for the empty value).
+_sh966_rc=0
+_sh966_out="$(DEFAULT_USER="" DEFAULT_HOME="$WORK/nohome966" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        log() { echo "LOG: $*" >&2; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1)" || _sh966_rc=$?
+if [ "$_sh966_rc" -eq 0 ] &&
+    printf '%s' "$_sh966_out" | grep -qF 'shell-startup hooks skipped: install.conf has no valid DEFAULT_USER'; then
+    pass "shell-startup: an emptied DEFAULT_USER skips with a loud row (pr-00900 a X2)"
+else
+    fail "shell-startup empty arm (rc=$_sh966_rc out=$_sh966_out) (pr-00900 a X2)"
+fi
+
+# pr-00900 a Q4, rebuilt per pr-00900 b B3: the original fixture's
+# downstream arms no-op'd silently, so the pin stayed green under
+# DELETION of the very arm it pins (the round-b mutation probe). The
+# rebuilt fixture reaches the handback WORK: config.yaml names a type
+# whose settings dir exists and is NOT group-writable (non-conforming →
+# the recursive pair runs), so
+#   - drive 1 (dev="") exercises the empty-dev arm: QUIET rc 0, empty
+#     output — the pinned contract; and
+#   - drive 2 (dev = the real user) proves the fixture is LIVE: the
+#     handback row appears (a no-op fixture would make drive 1 vacuous).
+# Sabotage (arm deleted): drive 1's loop now runs with the empty dev —
+# the handback row appears — and the pin reds.
+mkdir -p "$WORK/proj966/.ddev" "$WORK/proj966/config/system"
+printf 'type: typo3\n' >"$WORK/proj966/.ddev/config.yaml"
+chmod g-w "$WORK/proj966/config/system"
+_DHB="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/ddev-handover.sh"
+_dhb966_out="$(sh -c '
+    . "$1"
+    ddev_handover_project_back "$2" "$(id -un)" "$(id -gn)" "" scan
+' _ "$_DHB" "$WORK/proj966" 2>&1)"
+_dhb966_rc=$?
+_dhb966_live="$(sh -c '
+    . "$1"
+    ddev_handover_project_back "$2" "$(id -un)" "$(id -gn)" "$(id -un)" scan
+' _ "$_DHB" "$WORK/proj966" 2>&1)"
+if [ "$_dhb966_rc" -eq 0 ] && [ -z "$_dhb966_out" ] &&
+    printf '%s' "$_dhb966_live" | grep -qF 'dev-owned handback'; then
+    pass "ddev-handover: the empty-dev arm is a quiet rc 0 on a LIVE fixture (pr-00900 a Q4, b B3)"
+else
+    fail "ddev-handover empty-dev arm (rc=$_dhb966_rc out=[$_dhb966_out] live=[$_dhb966_live]) (pr-00900 a Q4, b B3)"
+fi
+
 suite_done "update core tests"

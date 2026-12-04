@@ -184,6 +184,20 @@ case "$OPENCODE_USER" in
         OPENCODE_USER=opencode
         ;;
 esac
+# The DEFAULT_USER twin (#896 S3, the sourced-pipeline site — the
+# un_developer_user_gate contract): a shape-invalid developer name has
+# no canonical literal — it EMPTIES with a sanitized WARN and the
+# report rows below degrade on their existing empty arms (the getent
+# lookups render unknown, the owner compares skip on the empty name).
+# An empty value (no conf line) matches none of the arms and falls
+# through untouched — the normal shape.
+case "$DEFAULT_USER" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _du_bad="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"
+        echo "WARN: invalid DEFAULT_USER value in install.conf ('$_du_bad') — developer rows degrade to unknown" >&2
+        DEFAULT_USER=""
+        ;;
+esac
 # The stamp prints SANITIZED (hand-edited conf bytes — the #842 class;
 # the bin/opk banner sibling, #846 sweep / F23): every byte outside
 # A-Za-z0-9_.- becomes '?' before ui_banner and the report rows render
