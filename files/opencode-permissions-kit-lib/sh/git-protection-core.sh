@@ -804,7 +804,13 @@ _gp_mod_pin() {
 # module can sit at <gitdir>/worktrees itself): the scans then never
 # descend the agent's highest-churn ground, so its ordinary churn
 # (find exits nonzero when a traversed dir vanishes mid-scan) cannot
-# fail a healthy pass (#907 c S1). A name-based prune cannot deliver that scope: a submodule whose
+# fail a healthy pass (#907 c S1). The churn-failure class SURVIVES,
+# deliberately, at module level: the per-container scans still
+# descend module-level registration collections — a find-level
+# shape prune cannot exist (the #907 b M1 collision), so a dir
+# vanishing there mid-scan still counts into the fatal tally; that
+# ground is rare and agent-worktree-bound, the recorded residual
+# (#907 d M3). A name-based prune cannot deliver that scope: a submodule whose
 # PATH component is `worktrees` (probed, #907 b M1) mirrors to
 # modules/worktrees/<name> — gitdir-shaped itself, never a
 # collection — and a name prune would leave it unpinned with the

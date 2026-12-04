@@ -23,8 +23,9 @@
 #     pair, the child's birth net kept armed, the adoption path's
 #     twin, the symlinked container/child skip gates, the
 #     free-ground shape gate (registration collections skipped by
-#     SHAPE, worktrees-named modules pinned — the #779 design,
-#     #907 a Q1 + b M1), the mktemp and chown-failure loudness
+#     SHAPE, worktrees-named modules pinned, free-ground symlinks
+#     silent — the #779 design, #907 a Q1 + b M1 + c M3/S5), the
+#     mktemp and chown-failure loudness
 #     arms, the perm-class ACL-strip warn-and-continue arm
 #     (#907 a S1)),
 #     the #853 submodule arms (a checked-out submodule's .git FILE
@@ -1496,8 +1497,11 @@ printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/vendor/pkg/wo
 # pre-b-wave scan warned on any symlinked modules dir; the shape
 # skip (and the anchored top prune) deliberately drop the tamper
 # signal on ground the heal never touches. The assert: no output row
-# names reg1 (a warn would).
-ln -s "$WORK/symtarget-git" "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1/linked"
+# names reg1 (a warn would). The link points at $WORK (existing at
+# fixture time — the skip is string-ancestry only, but a dangling
+# link would silently flip under any future target-resolving
+# refactor, #907 d Q4).
+ln -s "$WORK" "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1/linked"
 chmod 2775 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules" \
     "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906" \
     "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks" \
@@ -1532,7 +1536,7 @@ if [ "$_rc" = 0 ] && [ "$_wt906ok" = 1 ] && [ "$_wt906cfg" = 664 ] && [ "$_reg1o
     [ "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config")" = 644 ] &&
     ! printf '%s' "$_out" | grep -qF 'wt906' &&
     ! printf '%s' "$_out" | grep -qF 'reg1'; then
-    pass "modules heal: registration ground stays free by shape; a worktrees-named module pins (#907 a Q1, b M1)"
+    pass "modules heal: registration ground stays free by shape; a worktrees-named module pins; free-ground symlinks stay silent (#907 a Q1, b M1, c M3/S5)"
 else
     fail "modules heal: free-ground leg (rc=$_rc cfg=$_wt906cfg reg1=$(stat -c %A "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1") m1b=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod") out=$_out)"
 fi

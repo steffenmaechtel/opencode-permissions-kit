@@ -892,7 +892,8 @@ status_section_git_heal() {
         # and grow its own registrations but never repoint a
         # developer-pinned one; the storage layout leaves the subtree
         # group-writable by design (#779; the #906 modules pins
-        # excepted — modules outside the registration dirs) — the
+        # excepted — modules outside git's worktree registration
+        # collections) — the
         # contract is keyed per
         # gitdir through _st_gh_stor above, and the storage case only
         # matches on a NON-EMPTY root (#787 a A1, probe P1: an empty

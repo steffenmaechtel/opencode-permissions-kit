@@ -17,6 +17,13 @@
 #     LIBDIR (hit list, unscannable config, no config)
 #   - the Advisories section's missing-binary gate and healthy-binary
 #     verdict against a scratch LIBDIR with the real shipped database
+#   - the Git heal section (#653 wave 1/#777): the lockout rows'
+#     gitdir population (classic dirs, pointer-resolved targets incl.
+#     the worktree registration collapse — top-level and the
+#     module-level arm #907 c M1 — and their dedup), the drift rows
+#     (sticky, group-access, birth-net, config/hooks write legs,
+#     symlinked entries), the planted repo-config keys, and the
+#     worktree arms (layout split, swapped pointer)
 #   - the Git protection section (#764): the cross-lib call-site
 #     guard (missing and partially skewed core), the not-enabled
 #     counted warning, the enabled rows (state, deviations with their

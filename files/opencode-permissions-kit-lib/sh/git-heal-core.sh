@@ -454,8 +454,17 @@ _ghc_root_ok() {
 #     registration dir itself would be enumerated and drift-flagged
 #     (sticky missing) on deliberately free ground;
 #   - everything downstream (allowlist, realpath, shape) stays
-#     heal-index-head's own gate: this is enumeration hygiene only --
-#     nothing here authorizes a heal.
+#     heal-index-head's own gate: this is enumeration hygiene — the
+#     resolver never heals anything itself. It DOES steer which
+#     gitdir the downstream surfaces enumerate and act on: the
+#     module-level form's collapsed target (the module gitdir)
+#     passes heal-index-head's gates and IS healed by the on-sweep —
+#     the operand re-pin matches the hook path's pre-existing
+#     behavior (--git-common-dir of a submodule worktree is the
+#     module gitdir), while its refs/heads birth-net leg (g+rwxs)
+#     fights the #906 1755 pins until the next update re-pins (a
+#     pre-existing flip-flop on both layouts — the deferred work
+#     order #907 d M1 carries the scoping).
 _ghc_pt_target() {
     _ghc_pt_file=$1
     [ -f "$_ghc_pt_file" ] || return 1
