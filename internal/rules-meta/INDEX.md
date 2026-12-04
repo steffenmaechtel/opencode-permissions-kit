@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**231 metas · 226 active · 5 retired · 41 review-pending · next due 2026-11-28**
+**234 metas · 229 active · 5 retired · 45 review-pending · next due 2026-11-28**
 
 ## Actionable
 
-- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225, RM-0226, RM-0227, RM-0228, RM-0230, RM-0231
-- **Amended — pending:** RM-0028 (2026-10-15), RM-0007 (2026-10-16), RM-0004 (2026-10-17), RM-0116 (2026-10-24), RM-0018 (2026-10-28), RM-0061 (2026-10-28), RM-0071 (2026-10-28), RM-0115 (2026-10-28), RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0006 (2026-12-01), RM-0200 (2026-12-01), RM-0206 (2026-12-01), RM-0207 (2026-12-01), RM-0217 (2026-12-01), RM-0229 (2026-12-01), RM-0080 (2026-12-02), RM-0044 (2026-12-04), RM-0059 (2026-12-04), RM-0202 (2026-12-04)
+- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225, RM-0226, RM-0227, RM-0228, RM-0230, RM-0231, RM-0232, RM-0233, RM-0234
+- **Amended — pending:** RM-0028 (2026-10-15), RM-0007 (2026-10-16), RM-0004 (2026-10-17), RM-0116 (2026-10-24), RM-0018 (2026-10-28), RM-0061 (2026-10-28), RM-0071 (2026-10-28), RM-0115 (2026-10-28), RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0006 (2026-12-01), RM-0200 (2026-12-01), RM-0207 (2026-12-01), RM-0217 (2026-12-01), RM-0229 (2026-12-01), RM-0080 (2026-12-02), RM-0044 (2026-12-04), RM-0059 (2026-12-04), RM-0154 (2026-12-04), RM-0202 (2026-12-04), RM-0206 (2026-12-04)
 
 ## AGENTS.md
 
@@ -300,12 +300,15 @@
 | [RM-0128](0/1/2/RM-0128.md) | One comment per review | active | approved | 1m | 2026-11-28 |
 | [RM-0129](0/1/2/RM-0129.md) | Size guard: GitHub caps | active | approved | 1m | 2026-11-28 |
 | [RM-0153](0/1/5/RM-0153.md) | PR-body edits for wave-authored | active | approved | 1m | 2026-12-15 |
-| [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | approved | 1m | 2026-12-20 |
+| [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | **amended — pending** | 1m | 2026-12-20 |
 | [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 1m | 2026-12-16 |
 | [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 1m | 2026-12-17 |
 | [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | approved | 1m | 2026-12-17 |
-| [RM-0206](0/2/0/RM-0206.md) | A polling CI watch | active | **amended — pending** | 1m | 2026-12-22 |
+| [RM-0206](0/2/0/RM-0206.md) | The preferred CI watch is | active | **amended — pending** | 1m | 2026-12-22 |
 | [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | **amended — pending** | 1m | 2026-12-22 |
+| [RM-0232](0/2/3/RM-0232.md) | The native watch runs inside | active | **pending** | 1m | 2027-01-04 |
+| [RM-0233](0/2/3/RM-0233.md) | The MIDDLE phase interprets the | active | **pending** | 1m | 2027-01-04 |
+| [RM-0234](0/2/3/RM-0234.md) | A PR carrying TOLERATED-RED lanes | active | **pending** | 1m | 2027-01-04 |
 
 ### Fixes close classes, not sites
 

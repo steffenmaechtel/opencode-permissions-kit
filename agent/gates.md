@@ -281,3 +281,12 @@ While the maintainer co-edits the working tree (interactive
 iteration), stage explicitly by path — `git add -A` is for solo phases
 with a verified-clean tree (a `git add -A` chain once swept the
 maintainer's template file into a commit, #528 §2).
+
+## The wave tail: PR, CI watch
+
+If a session wants to watch CI after the PR exists, it can do so
+with the native watch, its wrapper (the start phase's registration
+lag) and its rc interpreter — pinned in
+[review-concept.md](review-concept.md#the-round-comment-contract)
+("The round comment contract", the CI-watch rules); load that
+section before the first CI wait.

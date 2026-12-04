@@ -9,9 +9,9 @@ its audience and is loaded on demand:
   for shipped code: interactive prompts, output style, shell security,
   review-finding citations
 - [agent/gates.md](agent/gates.md) — **BINDING** wave mechanics: gate
-  chains, sabotage cycles, checksum/index ordering, e2e duties,
-  exec-bit and staging rules. Load it before running gates for a wave
-  or sabotaging a pin
+  chains, sabotage cycles, checksum/index ordering, evidence probes,
+  e2e duties, exec-bit and staging rules, the PR/CI-watch tail. Load
+  it before running gates for a wave or sabotaging a pin
 - [agent/learnings.md](agent/learnings.md) — the L1–L7 checklist of
   recurring review error classes; run it before committing and again
   before declaring work done
