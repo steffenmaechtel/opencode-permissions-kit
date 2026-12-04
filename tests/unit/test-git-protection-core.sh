@@ -27,7 +27,9 @@
 #     silent — the #779 design, #907 a Q1 + b M1 + c M3/S5), the
 #     mktemp and chown-failure loudness
 #     arms, the perm-class ACL-strip warn-and-continue arm
-#     (#907 a S1)),
+#     (#907 a S1), the #908 WO1 top-level config/hooks pin-failure
+#     arms (rc-loud pins, perm-class ACL strip) and the #908 WO4
+#     symlink-lane tally arms),
 #     the #853 submodule arms (a checked-out submodule's .git FILE
 #     and its relative core.worktree follow the moved gitdir —
 #     migrate, the mixed nested-first state, the parent-first nested
@@ -1665,6 +1667,251 @@ else
     fail "modules heal: chown-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'modules|reheal' | head -3))"
 fi
 
+# --- #908 WO1: the top-level config/hooks pins are rc-loud --------------------
+# chown or chmod failing ONLY on the top-level config/hooks operands
+# fails the heal with the pin's own warn — the modules-pin tally
+# shape, one level up. The stubs read the OPERAND from the last
+# argument (chown owner path / chmod mode path put the path last);
+# every other operand passes to the real binary (the house stub
+# idiom). The ACL strip stays perm class: a refusing setfacl warns
+# and the heal stays green (#754 a C1, the modules twin's shape).
+# Surgicality note (#909 a C2, mechanism corrected #909 b C2): the
+# suffix key ALSO matches module operands ending /config|/hooks
+# (_gp_mod_pin, the modules ACL strips). For the chown/chmod stubs the
+# top-level ownership arms return BEFORE _gp_heal_modules runs; for
+# the setfacl stub the top-level ACL strips are warn-and-continue
+# (#754 a C1) — there the discrimination rests on the fixture shape
+# alone: rhproj.git carries no modules container. A future
+# modules-bearing rhproj fixture must re-key all three stubs.
+mkdir -p "$WORK/chnconf-bin"
+cat >"$WORK/chnconf-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown refuses the top-level config operand (ownership-
+# failure injection); every other call passes to the real binary (the
+# path is baked at write time, the house stub idiom).
+_last=""
+for _last in "\$@"; do :; done
+case "\$_last" in
+*/config)
+    echo "stub: refusing top-level config operand" >&2
+    exit 1
+    ;;
+esac
+exec $(command -v chown) "\$@"
+STUB_EOF
+chmod 755 "$WORK/chnconf-bin/chown"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/chnconf-bin:$PATH" _gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'config pin incomplete' &&
+    ! printf '%s' "$_out" | grep -qF 'hooks pin incomplete'; then
+    pass "heal: a failing top-level config chown warns and fails the heal loud (#908 WO1)"
+else
+    fail "heal: config-pin chown arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'pin incomplete' | head -2))"
+fi
+
+mkdir -p "$WORK/chmconf-bin"
+cat >"$WORK/chmconf-bin/chmod" <<STUB_EOF
+#!/bin/sh
+# test stub: chmod refuses the top-level config pin's 644 form (mode-
+# failure injection); every other call passes to the real binary.
+_last=""
+for _last in "\$@"; do :; done
+_is_cfg=0
+case "\$_last" in
+*/config) _is_cfg=1 ;;
+esac
+if [ "\$1" = 644 ] && [ "\$_is_cfg" = 1 ]; then
+    echo "stub: refusing top-level config chmod" >&2
+    exit 1
+fi
+exec $(command -v chmod) "\$@"
+STUB_EOF
+chmod 755 "$WORK/chmconf-bin/chmod"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/chmconf-bin:$PATH" _gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'config pin incomplete'; then
+    pass "heal: a failing top-level config chmod warns and fails the heal loud (#908 WO1)"
+else
+    fail "heal: config-pin chmod arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'pin incomplete' | head -2))"
+fi
+
+mkdir -p "$WORK/chnhooks-bin"
+cat >"$WORK/chnhooks-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown refuses the top-level hooks operand (ownership-
+# failure injection); every other call passes to the real binary.
+_last=""
+for _last in "\$@"; do :; done
+case "\$_last" in
+*/hooks)
+    echo "stub: refusing top-level hooks operand" >&2
+    exit 1
+    ;;
+esac
+exec $(command -v chown) "\$@"
+STUB_EOF
+chmod 755 "$WORK/chnhooks-bin/chown"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/chnhooks-bin:$PATH" _gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'hooks pin incomplete' &&
+    ! printf '%s' "$_out" | grep -qF 'config pin incomplete'; then
+    pass "heal: a failing top-level hooks chown warns and fails the heal loud (#908 WO1)"
+else
+    fail "heal: hooks-pin arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'pin incomplete' | head -2))"
+fi
+
+# COMMIT_EDITMSG pin (the WO1 sweep's third dev-owned pin, #909 a A3):
+# chown refusing ONLY the COMMIT_EDITMSG operand fails the heal with
+# the pin's own warn — the config-pin tally shape, one class member
+# further. The stub reads the OPERAND from the last argument; every
+# other operand passes to the real binary (the house stub idiom).
+mkdir -p "$WORK/chnCEM-bin"
+cat >"$WORK/chnCEM-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown refuses the COMMIT_EDITMSG operand (ownership-
+# failure injection); every other call passes to the real binary.
+_last=""
+for _last in "\$@"; do :; done
+case "\$_last" in
+*/COMMIT_EDITMSG)
+    echo "stub: refusing COMMIT_EDITMSG operand" >&2
+    exit 1
+    ;;
+esac
+exec $(command -v chown) "\$@"
+STUB_EOF
+chmod 755 "$WORK/chnCEM-bin/chown"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/chnCEM-bin:$PATH" _gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'COMMIT_EDITMSG pin incomplete' &&
+    ! printf '%s' "$_out" | grep -qF 'config pin incomplete' &&
+    ! printf '%s' "$_out" | grep -qF 'hooks pin incomplete'; then
+    pass "heal: a failing COMMIT_EDITMSG chown warns and fails the heal loud (#909 a A3)"
+else
+    fail "heal: COMMIT_EDITMSG-pin arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'pin incomplete' | head -2))"
+fi
+
+if command -v setfacl >/dev/null 2>&1; then
+    mkdir -p "$WORK/faclconf-bin"
+    cat >"$WORK/faclconf-bin/setfacl" <<STUB_EOF
+#!/bin/sh
+# test stub: setfacl refuses the top-level config/hooks operands
+# (perm-failure injection); every other call passes to the real
+# binary (the path is baked at write time, the house stub idiom).
+for a in "\$@"; do
+    case "\$a" in
+    */config | */hooks)
+        echo "stub: refusing top-level ACL strip" >&2
+        exit 1
+        ;;
+    esac
+done
+exec $(command -v setfacl) "\$@"
+STUB_EOF
+    chmod 755 "$WORK/faclconf-bin/setfacl"
+    _rc=0
+    _out=$(_core_run 'PATH="$WORK/faclconf-bin:$PATH" _gp_heal_gitdir "$WORK/rhs/rhproj.git"') || _rc=$?
+    if [ "$_rc" -eq 0 ] &&
+        printf '%s' "$_out" | grep -qF 'ACL strip incomplete'; then
+        pass "heal: a failing top-level ACL strip warns and continues — perm class (#908 WO1)"
+    else
+        fail "heal: top-level ACL-strip arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'ACL strip' | head -2))"
+    fi
+else
+    echo "skip: setfacl unavailable — the #908 WO1 top-level ACL-strip arm did not run"
+fi
+
+# --- #908 WO4: the two symlink lanes count a mid-scan vanish ------------------
+# find failing ONLY the lane's own invocation shape (a vanished
+# traversed dir: GNU find exits 1, stderr discarded) counts into the
+# fatal tally — HEAL-RED where the pre-WO4 lanes returned HEAL-GREEN.
+# The pins call the function through an IF exactly like the shipped
+# callers (`if _gp_heal_gitdir` in the reheal sweep, `||` in the
+# migration): the if-context suppresses the suite's errexit for the
+# whole body, so the red comes from the TALLY ARM — a bare failing
+# find under the suite's own set -e would instead kill the subshell
+# and the pin would stay green through that death (probed, vacuous).
+# The top-level lane is the only -type l find WITHOUT -mindepth; the
+# per-container lane is the only -mindepth -type l form — each stub
+# keys its own lane, and the counted scans' shapes pass through
+# untouched (a pin whose failure the old counted arms could manufacture
+# is vacuous). On the fail branch the stub plants one partial-output
+# row: the redirect file holds what find printed before the vanish,
+# and the pin asserts the planted row still warns (L1: the vanish
+# must not swallow the lane's warn surface either).
+mkdir -p "$WORK/fndtop-bin"
+cat >"$WORK/fndtop-bin/find" <<STUB_EOF
+#!/bin/sh
+# test stub: find fails the TOP-LEVEL symlink lane's invocation form
+# (-type l, no -mindepth — the vanished-dir injection); every other
+# invocation passes to the real binary (baked at write time). The
+# fail branch plants one partial-output row first (STUB_SL).
+_tl=0
+_md=0
+_prev=""
+for _a in "\$@"; do
+    [ "\$_prev" = -type ] && [ "\$_a" = l ] && _tl=1
+    [ "\$_a" = -mindepth ] && _md=1
+    _prev="\$_a"
+done
+$(command -v find) "\$@"
+_rc=\$?
+if [ "\$_tl" = 1 ] && [ "\$_md" = 0 ]; then
+    [ -n "\$STUB_SL" ] && printf '%s\n' "\$STUB_SL"
+    exit 1
+fi
+exit "\$_rc"
+STUB_EOF
+chmod 755 "$WORK/fndtop-bin/find"
+_rc=0
+_out=$(_core_run 'STUB_SL="$WORK/fndtop-bin/planted-sl"; export STUB_SL; PATH="$WORK/fndtop-bin:$PATH"; export PATH; if _gp_heal_modules "$WORK/rhs/rhproj.git"; then echo HEAL-GREEN; else echo HEAL-RED; fi; echo SURVIVED') || _rc=$?
+if printf '%s' "$_out" | grep -qF 'HEAL-RED' &&
+    printf '%s' "$_out" | grep -qF 'SURVIVED' &&
+    printf '%s' "$_out" | grep -qF 'symlinked modules dir not followed' &&
+    printf '%s' "$_out" | grep -qF 'planted-sl'; then
+    pass "modules heal: a vanished dir fails the top-level symlink lane loud, partial output warns (#908 WO4)"
+else
+    fail "modules heal: top-level lane tally arm (rc=$_rc out=$_out)"
+fi
+
+mkdir -p "$WORK/fndmod-bin"
+cat >"$WORK/fndmod-bin/find" <<STUB_EOF
+#!/bin/sh
+# test stub: find fails the PER-CONTAINER symlink lane's invocation
+# form (the only -mindepth -type l find) — the vanished-dir injection;
+# every other invocation passes to the real binary (baked at write
+# time). The fail branch plants one partial-output row first (STUB_SL).
+_tl=0
+_md=0
+_prev=""
+for _a in "\$@"; do
+    [ "\$_prev" = -type ] && [ "\$_a" = l ] && _tl=1
+    [ "\$_a" = -mindepth ] && _md=1
+    _prev="\$_a"
+done
+$(command -v find) "\$@"
+_rc=\$?
+if [ "\$_tl" = 1 ] && [ "\$_md" = 1 ]; then
+    [ -n "\$STUB_SL" ] && printf '%s\n' "\$STUB_SL"
+    exit 1
+fi
+exit "\$_rc"
+STUB_EOF
+chmod 755 "$WORK/fndmod-bin/find"
+_rc=0
+_out=$(_core_run 'STUB_SL="$WORK/fndmod-bin/planted-sl"; export STUB_SL; PATH="$WORK/fndmod-bin:$PATH"; export PATH; if _gp_heal_modules "$WORK/rhsmod/modproj.git"; then echo HEAL-GREEN; else echo HEAL-RED; fi; echo SURVIVED') || _rc=$?
+if printf '%s' "$_out" | grep -qF 'HEAL-RED' &&
+    printf '%s' "$_out" | grep -qF 'SURVIVED' &&
+    printf '%s' "$_out" | grep -qF 'planted-sl'; then
+    pass "modules heal: a vanished dir fails the per-container symlink lane loud, partial output warns (#908 WO4)"
+else
+    fail "modules heal: per-container lane tally arm (rc=$_rc out=$_out)"
+fi
+
 # The resolve-failure arm (#851 a A1 class, the L1 duty): a storage
 # entry the heal cannot cd into warns its own cause — and the
 # load-bearing ownership steps still fail the heal loud (the
@@ -1980,8 +2227,9 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
     "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF 'storage reheal failed on' &&
-    printf '%s' "$_out" | grep -qF 'cannot set the sticky bit'; then
-    pass "reheal: a sticky-failure heal fails the pass too (A6, #783 a)"
+    printf '%s' "$_out" | grep -qF 'cannot set the sticky bit' &&
+    printf '%s' "$_out" | grep -qF 'no rollback; the earlier steps already applied'; then
+    pass "reheal: a sticky-failure heal fails the pass too (A6, #783 a; A1 tail needle #909 b D6)"
 else
     fail "reheal: sticky-failure arm (rc=$_rc out=$_out) (#783 a A6)"
 fi

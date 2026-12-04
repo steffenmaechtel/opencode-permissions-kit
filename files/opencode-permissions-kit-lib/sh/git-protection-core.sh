@@ -619,6 +619,11 @@ for path in paths:
             _gpsu_failed=1
             continue
         }
+        # Deliberate residual (#909 a B3, re-reported #909 b D3): the
+        # temp is this run's own mktemp output, moments old — a failed
+        # chmod here is exotic and lands wrong-mode LOUD at the
+        # consumer; a failed strip is silent but access-equivalent
+        # (the ACL mask follows the mode) — #909 c A1.
         chmod 664 "$_gpsu_tmp"
         setfacl -b "$_gpsu_tmp" 2>/dev/null
         mv -f "$_gpsu_tmp" "$_gpsu_g" || {
@@ -805,16 +810,16 @@ _gp_mod_pin() {
 # descend the agent's highest-churn ground, so its ordinary churn
 # (find exits nonzero when a traversed dir vanishes mid-scan) cannot
 # fail a healthy pass (#907 c S1). The churn-failure class SURVIVES,
-# deliberately, at module level: the three counted per-container
-# scans (the dir, config and hooks inventories) still descend
+# deliberately, at module level: the counted per-container scans
+# (the dir, config and hooks inventories) still descend
 # module-level registration collections — a find-level shape prune
 # cannot exist (the #907 b M1 collision), so a dir vanishing there
-# mid-scan still counts into the fatal tally. The two symlink lanes
-# (top-level and per-container, stderr-discarded with no tally arm)
-# swallow such a vanish silently — no warn, no count; that
-# quietness is the lanes' own pre-existing shape, recorded with the
-# residual (#907 d M3, #907 e Q1). That ground is rare and
-# agent-worktree-bound. A name-based prune cannot deliver that
+# mid-scan counts into the fatal tally — and since #908 WO4 the two
+# symlink lanes (top-level and per-container, stderr-discarded) do
+# too: they carry the counted scans' `|| _gphm_fail` arm, the
+# #907 d M3 / #907 e Q1 no-tally quietness residual is closed. That
+# ground is rare and agent-worktree-bound. A name-based prune cannot
+# deliver that
 # scope: a submodule whose
 # PATH component is `worktrees` (probed, #907 b M1) mirrors to
 # modules/worktrees/<name> — gitdir-shaped itself, never a
@@ -865,12 +870,15 @@ _gp_heal_modules() {
     }
     find "$_gphm_gd" -path "$_gphm_gd/worktrees" -prune -o -type d -name modules -print >"$_gphm_ml" ||
         _gphm_fail=$((_gphm_fail + 1))
-    find "$_gphm_gd" -path "$_gphm_gd/worktrees" -prune -o -type l -name modules -print >"$_gphm_mls" 2>/dev/null &&
-        while IFS= read -r _gphm_sl; do
-            [ -n "$_gphm_sl" ] || continue
-            _gphm_free "$_gphm_sl" && continue
-            ui_warn "modules heal: symlinked modules dir not followed — $(_gp_rowkey "$_gphm_sl")"
-        done <"$_gphm_mls"
+    # The symlink lane tallies a mid-scan vanish like the counted
+    # scans (#908 WO4); partial output still warns below.
+    find "$_gphm_gd" -path "$_gphm_gd/worktrees" -prune -o -type l -name modules -print >"$_gphm_mls" 2>/dev/null ||
+        _gphm_fail=$((_gphm_fail + 1))
+    while IFS= read -r _gphm_sl; do
+        [ -n "$_gphm_sl" ] || continue
+        _gphm_free "$_gphm_sl" && continue
+        ui_warn "modules heal: symlinked modules dir not followed — $(_gp_rowkey "$_gphm_sl")"
+    done <"$_gphm_mls"
     rm -f "$_gphm_mls"
     while IFS= read -r _gphm_m; do
         [ -n "$_gphm_m" ] || continue
@@ -898,12 +906,13 @@ _gp_heal_modules() {
             _gphm_fail=$((_gphm_fail + 1))
         find "$_gphm_m" -mindepth 1 -type d -name hooks -print >"$_gphm_h" ||
             _gphm_fail=$((_gphm_fail + 1))
-        find "$_gphm_m" -mindepth 1 -type l -print >"$_gphm_l" 2>/dev/null &&
-            while IFS= read -r _gphm_sl; do
-                [ -n "$_gphm_sl" ] || continue
-                _gphm_free "$_gphm_sl" && continue
-                ui_warn "modules heal: symlinked module entry not followed — $(_gp_rowkey "$_gphm_sl")"
-            done <"$_gphm_l"
+        find "$_gphm_m" -mindepth 1 -type l -print >"$_gphm_l" 2>/dev/null ||
+            _gphm_fail=$((_gphm_fail + 1))
+        while IFS= read -r _gphm_sl; do
+            [ -n "$_gphm_sl" ] || continue
+            _gphm_free "$_gphm_sl" && continue
+            ui_warn "modules heal: symlinked module entry not followed — $(_gp_rowkey "$_gphm_sl")"
+        done <"$_gphm_l"
         rm -f "$_gphm_l"
         while IFS= read -r _gphm_c; do
             [ -n "$_gphm_c" ] || continue
@@ -957,7 +966,9 @@ _gp_heal_modules() {
 # pass the moved tree is already group-shared, the chown pass then
 # flips ownership without re-opening a plant window). Failure
 # semantics (#754 a C1, closing the A9 trigger): the load-bearing
-# ownership/sticky steps return 1 (the caller's rollback arm is LIVE);
+# ownership/sticky steps and the config/hooks and COMMIT_EDITMSG
+# pins return 1 (the caller's rollback arm is LIVE; the pins
+# rc-loud since #908 WO1 / #909 a A3);
 # the perm-walk failures warn and continue (partial perms are
 # recoverable, an un-owned or un-sticky gitdir is not). The modules
 # arm (issue #906) extends the same contract below the gitdir —
@@ -1019,23 +1030,46 @@ _gp_heal_gitdir() {
         ui_error "cannot set the sticky bit on $_gph_gd"
         return 1
     }
-    # config-class pins (dev, no group write, no ACLs)
+    # config-class pins (dev, no group write, no ACLs) — rc-loud
+    # (#908 WO1, the modules pin's tally shape): a failing chown or
+    # chmod must not read as a healed gitdir — the caller's rollback
+    # and sweep arms are live. The ACL strip stays perm class,
+    # warn-only per the #754 a C1 vacuous-strip rule (an ACL-less
+    # host must not fail the heal), the modules twin's shape.
     if [ -e "$_gph_gd/config" ] && [ ! -L "$_gph_gd/config" ]; then
-        chown "$(_gp_devuser)" "$_gph_gd/config"
-        chmod 644 "$_gph_gd/config"
-        setfacl -b "$_gph_gd/config" 2>/dev/null
+        chown "$(_gp_devuser)" "$_gph_gd/config" || {
+            ui_warn "config pin incomplete on $(_gp_rowkey "$_gph_gd/config")"
+            return 1
+        }
+        chmod 644 "$_gph_gd/config" || {
+            ui_warn "config pin incomplete on $(_gp_rowkey "$_gph_gd/config")"
+            return 1
+        }
+        setfacl -b "$_gph_gd/config" 2>/dev/null ||
+            ui_warn "config pin: ACL strip incomplete on $(_gp_rowkey "$_gph_gd/config")"
     fi
     if [ -d "$_gph_gd/hooks" ] && [ ! -L "$_gph_gd/hooks" ]; then
-        chown "$(_gp_devuser)" "$_gph_gd/hooks"
-        chmod 755 "$_gph_gd/hooks"
-        setfacl -b "$_gph_gd/hooks" 2>/dev/null
+        chown "$(_gp_devuser)" "$_gph_gd/hooks" || {
+            ui_warn "hooks pin incomplete on $(_gp_rowkey "$_gph_gd/hooks")"
+            return 1
+        }
+        chmod 755 "$_gph_gd/hooks" || {
+            ui_warn "hooks pin incomplete on $(_gp_rowkey "$_gph_gd/hooks")"
+            return 1
+        }
+        setfacl -b "$_gph_gd/hooks" 2>/dev/null ||
+            ui_warn "hooks pin: ACL strip incomplete on $(_gp_rowkey "$_gph_gd/hooks")"
     fi
     # Modules containers + child gitdirs (issue #906): the classic
     # #655 a C3 contract, storage-side. Runs AFTER the recursive walks
     # above on purpose — they loosen every dir under the gitdir, and a
     # pin placed before them would be undone by them.
     _gp_heal_modules "$_gph_gd" || return 1
-    # operand set (heal-index-head's measured list) -> agent
+    # operand set (heal-index-head's measured list) -> agent. The pins
+    # here stay untallied deliberately (#908 WO1 scope edge): agent-owned
+    # TRANSIENT operands — the status lockout rows class, re-healed on
+    # the next developer op — not the load-bearing dev contract the
+    # config/hooks pins above hold.
     for _gph_f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
         MERGE_HEAD MERGE_MSG MERGE_MODE AUTO_MERGE \
         CHERRY_PICK_HEAD REVERT_HEAD; do
@@ -1045,10 +1079,18 @@ _gp_heal_gitdir() {
         chmod 664 "$_gph_gd/$_gph_f"
     done
     # COMMIT_EDITMSG pins DEV (Phase A finding 2: config class — an
-    # agent-owned one locks the dev commit out under =2)
+    # agent-owned one locks the dev commit out under =2) — rc-loud like
+    # the config/hooks pair above: the third dev-owned pin of the same
+    # class, and the transient rationale does NOT describe it (#909 a A3).
     if [ -e "$_gph_gd/COMMIT_EDITMSG" ] && [ ! -L "$_gph_gd/COMMIT_EDITMSG" ]; then
-        chown "$(_gp_devuser)" "$_gph_gd/COMMIT_EDITMSG"
-        chmod 664 "$_gph_gd/COMMIT_EDITMSG"
+        chown "$(_gp_devuser)" "$_gph_gd/COMMIT_EDITMSG" || {
+            ui_warn "COMMIT_EDITMSG pin incomplete on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
+            return 1
+        }
+        chmod 664 "$_gph_gd/COMMIT_EDITMSG" || {
+            ui_warn "COMMIT_EDITMSG pin incomplete on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
+            return 1
+        }
     fi
     rm -f "$_gph_gd/FETCH_HEAD"
     return 0
@@ -1084,7 +1126,9 @@ _gp_heal_gitdir() {
 #     the glob->heal window spans the whole loop, so the operand is
 #     re-tested right before the root ops act on it).
 # Failure semantics: _gp_heal_gitdir's load-bearing failures (chown,
-# sticky bit) return 1 and count into _gprs_failed — the caller fails
+# sticky bit, the config/hooks and COMMIT_EDITMSG pins since
+# #908 WO1 / #909 a A3, the modules arm since #906) return 1 and count
+# into _gprs_failed — the caller fails
 # its pass like a failed migration: an entry that cannot hold the
 # contract must not read as protected. Every other child (a file, a
 # symlink, a foreign-owned or non-gitdir shape) is a silent skip:
@@ -1117,14 +1161,20 @@ _gp_reheal_storage() {
                 _gprs_n=$((_gprs_n + 1))
             else
                 _gprs_failed=$((_gprs_failed + 1))
-                ui_warn "storage reheal failed on $(_gp_rowkey "$_gprs_e") — the entry keeps its ownership/sticky"
-                ui_warn "drift (the perm walks already applied; see above)"
+                # #909 a A1: the row must be true for EVERY failure
+                # class — the old text claimed an ownership/sticky drift
+                # that the pin failures' post-chown/-sticky state does
+                # not have.
+                ui_warn "storage reheal failed on $(_gp_rowkey "$_gprs_e") — the entry is left in its PARTIAL"
+                ui_warn "healed state (no rollback; the earlier steps already applied —"
+                ui_warn "re-heal: sudo opk update --refresh)"
             fi
         fi
     done
     if [ "$_gprs_n" -gt 0 ]; then
         ui_detail "storage reheal: existing storage entries walked through the current"
-        ui_detail "gitdir heal contract (sticky, birth-net default ACLs, config/hooks pins, operand set): $_gprs_n"
+        ui_detail "gitdir heal contract (sticky, birth-net default ACLs, config/hooks,"
+        ui_detail "COMMIT_EDITMSG and modules pins, operand set): $_gprs_n"
     fi
     return 0
 }
@@ -1650,6 +1700,9 @@ _gp_migrate_one() {
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
+    # Deliberate residual (#909 a B3): twin of the module-pointer
+    # staging disposition at _gp_submodules — same mktemp temp, same
+    # exotic-failure shape.
     chmod 664 "$_gpm_tmp"
     setfacl -b "$_gpm_tmp" 2>/dev/null
     mv -f "$_gpm_tmp" "$_gpm_p/.git" || {

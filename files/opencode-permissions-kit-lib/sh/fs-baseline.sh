@@ -610,11 +610,18 @@ _fsb_heal_skip() {
     printf '  warn: git heal skipped %s (symlinked path — not followed)\n' "$1" >&2
 }
 
-# _fsb_heal_err <path> <what>: a failed op counts into _FSB_ERRORS and
-# fails the baseline loud through the summary gate in fs_baseline_root —
-# "agent cannot commit" weeks later is the worse failure mode.
+# _fsb_heal_err <path> <what> [cause]: a failed op counts into
+# _FSB_ERRORS and fails the baseline loud through the summary gate in
+# fs_baseline_root — "agent cannot commit" weeks later is the worse
+# failure mode. The optional CAUSE replaces the "see the message
+# above" pointer for call sites whose op discards its own stderr (the
+# symlink lanes) — a pointer at nothing is worse than none (#909 b B1).
 _fsb_heal_err() {
-    printf '  warn: git heal: %s failed on %s — see the message above\n' "$2" "$1" >&2
+    if [ "$#" -ge 3 ]; then
+        printf '  warn: git heal: %s failed on %s — %s\n' "$2" "$1" "$3" >&2
+    else
+        printf '  warn: git heal: %s failed on %s — see the message above\n' "$2" "$1" >&2
+    fi
     _FSB_ERRORS=$((_FSB_ERRORS + 1))
 }
 
@@ -793,12 +800,17 @@ _fsb_heal_gitdir() {
     fi
     _fsb_sudo find "$_fshg_gd" -type d -name modules -print >"$_fshg_ml" ||
         _fsb_heal_err "$_fshg_gd" "the modules scan (find)"
-    _fsb_sudo find "$_fshg_gd" -type l -name modules -print 2>/dev/null >"$_fshg_mls" &&
-        while IFS= read -r _fshg_sl; do
-            [ -n "$_fshg_sl" ] || continue
-            printf '  warn: git heal: symlinked modules dir not followed — %s (its gitdirs are outside this heal)\n' \
-                "$_fshg_sl" >&2
-        done <"$_fshg_mls"
+    # The symlink lane counts a mid-scan vanish like the counted scans
+    # (#909 a B1 — the storage twin's #908 WO4 shape); partial output
+    # still warns below.
+    _fsb_sudo find "$_fshg_gd" -type l -name modules -print 2>/dev/null >"$_fshg_mls" ||
+        _fsb_heal_err "$_fshg_gd" "the symlinked-modules scan (find)" \
+            "the scan's own diagnostic is suppressed (vanished mid-scan — churn or an unreadable subtree)"
+    while IFS= read -r _fshg_sl; do
+        [ -n "$_fshg_sl" ] || continue
+        printf '  warn: git heal: symlinked modules dir not followed — %s (its gitdirs are outside this heal)\n' \
+            "$_fshg_sl" >&2
+    done <"$_fshg_mls"
     rm -f "$_fshg_mls"
     while IFS= read -r _fshg_m; do
         [ -n "$_fshg_m" ] || continue
@@ -824,11 +836,13 @@ _fsb_heal_gitdir() {
         fi
         _fsb_sudo find "$_fshg_m" -mindepth 1 -maxdepth 1 -type d -print >"$_fshg_cl" ||
             _fsb_heal_err "$_fshg_m" "the module-gitdir scan (find)"
-        _fsb_sudo find "$_fshg_m" -mindepth 1 -maxdepth 1 -type l -print 2>/dev/null >"$_fshg_cls" &&
-            while IFS= read -r _fshg_sl; do
-                [ -n "$_fshg_sl" ] || continue
-                printf '  warn: git heal: symlinked module entry not followed — %s\n' "$_fshg_sl" >&2
-            done <"$_fshg_cls"
+        _fsb_sudo find "$_fshg_m" -mindepth 1 -maxdepth 1 -type l -print 2>/dev/null >"$_fshg_cls" ||
+            _fsb_heal_err "$_fshg_m" "the symlinked-entry scan (find)" \
+                "the scan's own diagnostic is suppressed (vanished mid-scan — churn or an unreadable subtree)"
+        while IFS= read -r _fshg_sl; do
+            [ -n "$_fshg_sl" ] || continue
+            printf '  warn: git heal: symlinked module entry not followed — %s\n' "$_fshg_sl" >&2
+        done <"$_fshg_cls"
         rm -f "$_fshg_cls"
         while IFS= read -r _fshg_c; do
             [ -n "$_fshg_c" ] || continue
@@ -972,13 +986,14 @@ _fsb_heal_git() {
     if command -v _tmp_track >/dev/null 2>&1; then
         _tmp_track "$_fsh_lists"
     fi
-    if _fsb_sudo find "$_fsh_root" -type l -name .git -print 2>/dev/null >"$_fsh_lists"; then
-        while IFS= read -r _fsh_sl; do
-            [ -n "$_fsh_sl" ] || continue
-            printf '  warn: git heal: symlinked .git not followed — %s (its hooks/config are outside this heal)\n' \
-                "$_fsh_sl" >&2
-        done <"$_fsh_lists"
-    fi
+    _fsb_sudo find "$_fsh_root" -type l -name .git -print 2>/dev/null >"$_fsh_lists" ||
+        _fsb_heal_err "$_fsh_root" "the symlinked-.git scan (find)" \
+            "the scan's own diagnostic is suppressed (vanished mid-scan — churn or an unreadable subtree)"
+    while IFS= read -r _fsh_sl; do
+        [ -n "$_fsh_sl" ] || continue
+        printf '  warn: git heal: symlinked .git not followed — %s (its hooks/config are outside this heal)\n' \
+            "$_fsh_sl" >&2
+    done <"$_fsh_lists"
     rm -f "$_fsh_lists"
     return 0
 }
