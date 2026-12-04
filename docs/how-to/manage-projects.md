@@ -54,8 +54,9 @@ One residual the raw `find` lines carry (the #852 walk window):
 swapped for a symlink while the walk runs sends a batched `chmod`
 outside the tree — `chmod` follows the link. The impact is
 additive-only: group perms widen somewhere else, nothing is
-disclosed. The kit's own passes close this window (every path
-component is re-tested right before each command runs), so prefer
+disclosed. The kit's own passes narrow the window to a
+microsecond-scale residual (every path component is
+re-tested right before each command runs), so prefer
 them when you can — `opk config projects add`, or `sudo opk config
 refresh` to re-apply the baseline on registered roots. If you run
 the raw recipe, keep the tree quiet (no agent session moving it
