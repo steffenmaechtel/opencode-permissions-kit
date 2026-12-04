@@ -818,6 +818,120 @@ fi
 check "double-count pattern still matches live increments (vacuous-pass control, #494 a F3)" \
     awk '/failures=\$\(\(failures \+ 1\)\)/ { n++ } END { exit !(n >= 1) }' "$RUN_DDEV"
 
+# --- base-image build retry (mirror.gcr.io 429 rate-limit flakes,
+# 2026-12): the e2e image build is the suites' registry flake point — a
+# 429 on the base image's metadata HEAD killed whole CI suites at
+# "load metadata" before a single check ran, and the manual restart
+# always fixed them. The e2e_docker_build wrapper automates exactly that
+# restart; both builder paths route through it. Pins: construct presence
+# rides check_live, the retry mechanics ride a behavioral drive over a
+# fake docker + fake sleep (the wrapper's only externals, controlled
+# PATH per tests/AGENTS.md). ---
+
+check_live "build retry knob defaults to 3 retries" "$LIB" \
+    -qF 'E2E_BUILD_RETRIES="${E2E_BUILD_RETRIES:-3}"'
+check_live "a non-integer E2E_BUILD_RETRIES refuses loud at source" "$LIB" \
+    -qF 'E2E_BUILD_RETRIES must be a non-negative integer'
+check_live "e2e_docker_build helper exists" "$LIB" \
+    -q '^e2e_docker_build() {'
+check_live "default builder path routes through the retry wrapper" "$LIB" \
+    -qF 'e2e_docker_build ""'
+check_live "classic-builder rebuild routes through the retry wrapper" "$LIB" \
+    -qF 'e2e_docker_build "0"'
+check_live "exhausted retries fail loud with the retry count named" "$LIB" \
+    -qF 'docker build failed after'
+
+RETRYWORK="$(work_new)" || {
+    echo "e2e-sources tests: retry-drive scratch creation failed" >&2
+    exit 1
+}
+mkdir -p "$RETRYWORK/bin"
+cat >"$RETRYWORK/bin/docker" <<'RETRYDOCKER'
+#!/bin/sh
+# fake docker: only the `build` subcommand is instrumented — it fails
+# while the DOCKER_FAILS_LEFT file holds a count > 0 (decrementing per
+# call), then succeeds, and every build invocation appends to the calls
+# log. Everything else passes through as success: sourcing lib.sh runs
+# a source-time `docker rm -f` cleanup the drive must not count.
+[ "$1" = "build" ] || exit 0
+echo call >>"$DOCKER_CALLS"
+_left="$(cat "$DOCKER_FAILS_LEFT")"
+if [ "$_left" -gt 0 ]; then
+    printf '%s\n' "$((_left - 1))" >"$DOCKER_FAILS_LEFT"
+    echo "toomanyrequests: 429 (fake)" >&2
+    exit 1
+fi
+exit 0
+RETRYDOCKER
+cat >"$RETRYWORK/bin/sleep" <<'RETRYSTAT'
+#!/bin/sh
+# fake sleep: records the requested delay instead of waiting — the
+# wrapper's backoff schedule is the assertion, not the wait.
+echo "$1" >>"$SLEEPS"
+RETRYSTAT
+chmod +x "$RETRYWORK/bin/docker" "$RETRYWORK/bin/sleep"
+
+_retry_drive() { # $1 = initial docker failures, $2 = E2E_BUILD_RETRIES
+    (
+        cd "$RETRYWORK" || exit 99
+        : >calls
+        : >sleeps
+        echo "$1" >fails
+        DOCKER_FAILS_LEFT="$RETRYWORK/fails" DOCKER_CALLS="$RETRYWORK/calls" \
+            SLEEPS="$RETRYWORK/sleeps" E2E_BUILD_RETRIES="$2" \
+            PATH="$RETRYWORK/bin:$PATH" \
+            sh -c '. "$1"; e2e_docker_build "" build -t retryprobe .' _ "$LIB"
+    )
+}
+
+# Recover arm: two flakes then success recovers — exactly 3 attempts,
+# backoff grew 15s -> 30s, and the retries are visible on stdout (a
+# silent hammer would hide a broken build from the log reader).
+_rc=0
+_retry_drive 2 3 >"$RETRYWORK/recover.out" 2>/dev/null || _rc=$?
+_calls="$(grep -c call "$RETRYWORK/calls")"
+_sleeps="$(tr '\n' ',' <"$RETRYWORK/sleeps")"
+if [ "$_rc" -eq 0 ] &&
+    [ "$_calls" -eq 3 ] &&
+    [ "$_sleeps" = "15,30," ] &&
+    grep -qF 'retrying in 15s' "$RETRYWORK/recover.out" &&
+    grep -qF 'retrying in 30s' "$RETRYWORK/recover.out"; then
+    pass "build retry: 2 flakes then success recovers (3 attempts, backoff 15s/30s, retries visible)"
+else
+    fail "build retry: recover leg wrong (rc=$_rc calls=$_calls sleeps=$_sleeps)"
+fi
+
+# Exhaust arm: retries are spent loud — rc != 0 after exactly max
+# attempts (2 retries -> 3 attempts), backoff before attempts 2 and 3
+# only (no sleep, no promise after the final failure), and the note
+# denominator carries the computed max.
+_rc=0
+_retry_drive 99 2 >"$RETRYWORK/exhaust.out" 2>/dev/null || _rc=$?
+_calls="$(grep -c call "$RETRYWORK/calls")"
+_sleeps="$(tr '\n' ',' <"$RETRYWORK/sleeps")"
+if [ "$_rc" -ne 0 ] &&
+    [ "$_calls" -eq 3 ] &&
+    [ "$_sleeps" = "15,30," ] &&
+    grep -qF 'attempt 2/3' "$RETRYWORK/exhaust.out" &&
+    ! grep -qF 'attempt 3/3' "$RETRYWORK/exhaust.out"; then
+    pass "build retry: exhausted retries fail loud after exactly max attempts"
+else
+    fail "build retry: exhaust leg wrong (rc=$_rc calls=$_calls sleeps=$_sleeps)"
+fi
+
+# Disable arm: E2E_BUILD_RETRIES=0 is one attempt, no backoff — the
+# pre-wrapper behavior stays reachable.
+_rc=0
+_retry_drive 99 0 >"$RETRYWORK/off.out" 2>/dev/null || _rc=$?
+_calls="$(grep -c call "$RETRYWORK/calls")"
+if [ "$_rc" -ne 0 ] &&
+    [ "$_calls" -eq 1 ] &&
+    [ ! -s "$RETRYWORK/sleeps" ]; then
+    pass "build retry: E2E_BUILD_RETRIES=0 disables the loop (one attempt, no backoff)"
+else
+    fail "build retry: disable leg wrong (rc=$_rc calls=$_calls)"
+fi
+
 echo ""
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
