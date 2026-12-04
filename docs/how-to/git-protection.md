@@ -118,7 +118,9 @@ through a manual `revert` + `on` (issue
 [#779](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/779)).
 The walk re-runs the full heal: large storages add walk time to the
 update, and an entry's size is agent-influenceable (healed subtrees
-stay group-writable) — a latency residual, not a permissions one.
+stay group-writable — the #906 modules pins excepted, outside the
+worktrees registration dirs) — a latency residual, not a permissions
+one.
 That recurring pass is the point — the protection rides the update,
 no extra command.
 

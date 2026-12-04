@@ -714,6 +714,36 @@ _gp_mod_ok() {
     _gp_nosym "$1"
 }
 
+# _gphm_free <path>: rc 0 when the path sits on git's WORKTREE
+# REGISTRATION ground — a dir named `worktrees` whose PARENT is
+# gitdir-shaped (a HEAD file plus an objects dir, the
+# _gp_reheal_storage discriminator) — the #779 free ground the heal
+# deliberately leaves alone. The walk checks the path itself and
+# every ancestor: git places linked-worktree submodule gitdirs at
+# <gitdir>/worktrees/<id>/modules/<sub> (probed, #907 a Q1) and
+# module worktrees at modules/<sub>/worktrees/<id>/, both inside
+# collections. A submodule whose PATH component is `worktrees`
+# (git submodule add <url> worktrees/foo -> modules/worktrees/foo,
+# probed, #907 b M1) is itself gitdir-shaped, NOT a collection: it
+# pins like any other module — a name-based prune cannot tell the
+# two apart, this check can.
+_gphm_free() {
+    _gphfr_p=$1
+    while :; do
+        if [ "${_gphfr_p##*/}" = worktrees ]; then
+            _gphfr_par=${_gphfr_p%/*}
+            if [ -e "$_gphfr_par/HEAD" ] && [ -d "$_gphfr_par/objects" ]; then
+                return 0
+            fi
+        fi
+        case "$_gphfr_p" in
+            */*) _gphfr_p=${_gphfr_p%/*} ;;
+            *) break ;;
+        esac
+    done
+    return 1
+}
+
 # _gp_mod_pin <path> <mode>: pin ONE modules operand
 # developer-owned — chown -> chmod (the pilot-verified sequence;
 # fs-baseline's _fsb_heal_pin is the classic twin). Ownership/mode
@@ -760,18 +790,25 @@ _gp_mod_pin() {
 # the reference shape; before these arms the status drift rows named
 # exactly this gap and no re-apply path could clear them — the
 # recursive g+rwxs/g+rw walks re-produce the flagged state on every
-# pass, so the call site runs this AFTER them). worktrees subtrees
-# are PRUNED from every scan, the outer container scan included:
-# git places LINKED-WORKTREE submodule gitdirs at <gitdir>/worktrees/
-# <id>/modules/<sub> (probed, #907 a Q1 — and the reporting host
-# carries exactly that shape), so an unpruned outer scan would pin
-# the agent's submodule writes in storage worktrees — the #779
-# design keeps those working, same as the registration trees
-# (_gp_heal_gitdir pins no worktree arm either); there is no
-# hookwarn here for the same reason (the report surfaces carry the
-# planted-content rows). A SYMLINKED container or anything under
-# one is never followed — surfaced as a warn (#655 b C3). Pin
-# failures warn, count, and fail the heal loud (rc 1 into
+# pass, so the call site runs this AFTER them). WORKTREE REGISTRATION
+# ground is skipped everywhere via _gphm_free — a dir named
+# `worktrees` whose parent is gitdir-shaped — the #779 free ground:
+# git places linked-worktree submodule gitdirs at <gitdir>/worktrees/
+# <id>/modules/<sub> (probed, #907 a Q1 — the reporting host carries
+# exactly that shape) and module worktrees at
+# modules/<sub>/worktrees/<id>/; both live inside collections, and
+# the design keeps agent submodule writes there working, same as the
+# registration trees (_gp_heal_gitdir pins no worktree arm either).
+# A name-based prune cannot deliver that scope: a submodule whose
+# PATH component is `worktrees` (probed, #907 b M1) mirrors to
+# modules/worktrees/<name> — gitdir-shaped itself, never a
+# collection — and a name prune would leave it unpinned with the
+# drift rows the whole contract exists to clear. The shape check
+# tells the two apart; there is no hookwarn here (the report
+# surfaces carry the planted-content rows). A SYMLINKED container
+# or anything under one is never followed — surfaced as a warn
+# (#655 b C3). Pin failures warn, count, and fail the heal loud
+# (rc 1 into
 # _gp_heal_gitdir's live caller arms: the migration rolls back, the
 # #779 sweep warns) — an entry that cannot hold the contract must
 # not read as protected. Loop discipline: find output goes through
@@ -810,16 +847,20 @@ _gp_heal_modules() {
         rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d" "$_gphm_f" "$_gphm_h"
         return 1
     }
-    find "$_gphm_gd" -name worktrees -prune -o -type d -name modules -print >"$_gphm_ml" ||
+    find "$_gphm_gd" -type d -name modules -print >"$_gphm_ml" ||
         _gphm_fail=$((_gphm_fail + 1))
     find "$_gphm_gd" -type l -name modules -print >"$_gphm_mls" 2>/dev/null &&
         while IFS= read -r _gphm_sl; do
             [ -n "$_gphm_sl" ] || continue
+            _gphm_free "$_gphm_sl" && continue
             ui_warn "modules heal: symlinked modules dir not followed — $(_gp_rowkey "$_gphm_sl")"
         done <"$_gphm_mls"
     rm -f "$_gphm_mls"
     while IFS= read -r _gphm_m; do
         [ -n "$_gphm_m" ] || continue
+        # The #779 free ground first (silent — deliberately out of
+        # scope, not a skip-worthy anomaly).
+        _gphm_free "$_gphm_m" && continue
         # L5: the container came from a -type d find over an
         # agent-writable tree — leaf and component recheck
         # immediately before the root ops act on it. A refused
@@ -833,24 +874,24 @@ _gp_heal_modules() {
             ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_m")"
             _gphm_fail=$((_gphm_fail + 1))
         }
-        # The four scans, worktrees pruned from each (the agent
-        # worktree design named above). Symlinked entries under the
-        # container — a swapped child, a planted config or hooks
-        # link — surface as ONE warn class and are never followed.
-        find "$_gphm_m" -mindepth 1 -name worktrees -prune -o -type d -print >"$_gphm_d" ||
+        # The four scans; free-ground and symlinked operands are
+        # filtered at the loops (one warn class, never followed).
+        find "$_gphm_m" -mindepth 1 -type d -print >"$_gphm_d" ||
             _gphm_fail=$((_gphm_fail + 1))
-        find "$_gphm_m" -mindepth 1 -name worktrees -prune -o -type f -name config -print >"$_gphm_f" ||
+        find "$_gphm_m" -mindepth 1 -type f -name config -print >"$_gphm_f" ||
             _gphm_fail=$((_gphm_fail + 1))
-        find "$_gphm_m" -mindepth 1 -name worktrees -prune -o -type d -name hooks -print >"$_gphm_h" ||
+        find "$_gphm_m" -mindepth 1 -type d -name hooks -print >"$_gphm_h" ||
             _gphm_fail=$((_gphm_fail + 1))
-        find "$_gphm_m" -mindepth 1 -name worktrees -prune -o -type l -print >"$_gphm_l" 2>/dev/null &&
+        find "$_gphm_m" -mindepth 1 -type l -print >"$_gphm_l" 2>/dev/null &&
             while IFS= read -r _gphm_sl; do
                 [ -n "$_gphm_sl" ] || continue
+                _gphm_free "$_gphm_sl" && continue
                 ui_warn "modules heal: symlinked module entry not followed — $(_gp_rowkey "$_gphm_sl")"
             done <"$_gphm_l"
         rm -f "$_gphm_l"
         while IFS= read -r _gphm_c; do
             [ -n "$_gphm_c" ] || continue
+            _gphm_free "$_gphm_c" && continue
             # L5 twin of the container gate, per operand.
             if ! _gp_mod_ok "$_gphm_c"; then
                 ui_warn "modules heal skipped $(_gp_rowkey "$_gphm_c") (symlinked path — not followed)"
@@ -863,6 +904,7 @@ _gp_heal_modules() {
         done <"$_gphm_d"
         while IFS= read -r _gphm_c; do
             [ -n "$_gphm_c" ] || continue
+            _gphm_free "$_gphm_c" && continue
             if [ -e "$_gphm_c" ] && _gp_mod_ok "$_gphm_c"; then
                 _gp_mod_pin "$_gphm_c" 644 || {
                     ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_c")"
@@ -877,6 +919,7 @@ _gp_heal_modules() {
         done <"$_gphm_f"
         while IFS= read -r _gphm_c; do
             [ -n "$_gphm_c" ] || continue
+            _gphm_free "$_gphm_c" && continue
             if [ -d "$_gphm_c" ] && _gp_mod_ok "$_gphm_c"; then
                 _gp_mod_pin "$_gphm_c" 755 || {
                     ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_c")"

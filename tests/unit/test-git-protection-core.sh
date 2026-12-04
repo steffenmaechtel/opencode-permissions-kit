@@ -22,9 +22,11 @@
 #     with no group write, module config/hooks like the top-level
 #     pair, the child's birth net kept armed, the adoption path's
 #     twin, the symlinked container/child skip gates, the
-#     worktrees-prune gate (the #779 design, #907 a Q1), the
-#     mktemp and chown-failure loudness arms, the perm-class
-#     ACL-strip warn-and-continue arm (#907 a S1)),
+#     free-ground shape gate (registration collections skipped by
+#     SHAPE, worktrees-named modules pinned — the #779 design,
+#     #907 a Q1 + b M1), the mktemp and chown-failure loudness
+#     arms, the perm-class ACL-strip warn-and-continue arm
+#     (#907 a S1)),
 #     the #853 submodule arms (a checked-out submodule's .git FILE
 #     and its relative core.worktree follow the moved gitdir —
 #     migrate, the mixed nested-first state, the parent-first nested
@@ -178,7 +180,7 @@ _defs="_gp_libdir _gp_var _gp_devuser _gp_agentuser _gp_group _gp_root_ok
 _gp_conf_path _gp_storage _gp_storage_derive _gp_enabled _gp_nosym _gp_storage_init
 _gp_persist_storage
 _gp_drop_storage _gp_has_i _gp_devgit _gp_verify _gp_rollback _gp_worktrees
-_gp_perm_walk _gp_mod_ok _gp_mod_pin _gp_heal_modules _gp_heal_gitdir _gp_reheal_storage _gp_pform_ok _gp_storage_sane _gp_unnest _gp_conf_root_p
+_gp_perm_walk _gp_mod_ok _gp_mod_pin _gphm_free _gp_heal_modules _gp_heal_gitdir _gp_reheal_storage _gp_pform_ok _gp_storage_sane _gp_unnest _gp_conf_root_p
 _gp_entry_name _gp_migrate_one _gp_nail_one _gp_revert_one _gp_projects _gp_rows
 _gp_disp _gp_q _gp_orphan_rows _gp_declined_rows _gp_revert_all
 _gp_submodules
@@ -1467,19 +1469,38 @@ else
     fail "reheal: modules idempotence arm (rc=$_rc gwa=$_gwa906 out=$_out)"
 fi
 
-# #907 a Q1: a modules dir under a worktrees registration dir is
-# NEVER a pin target — git places linked-worktree submodule gitdirs
-# at <gitdir>/worktrees/<id>/modules/<sub> (probed), and the #779
-# design keeps agent submodule writes in storage worktrees working:
-# the OUTER container scan prunes worktrees exactly like the four
-# inner scans. The drifted modes must survive the sweep untouched.
-mkdir -p "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks"
+# #907 a Q1 + b M1: worktree registration ground is skipped by SHAPE,
+# not by name. (a) A modules dir under a REGISTRATION collection
+# (git places linked-worktree submodule gitdirs at
+# <gitdir>/worktrees/<id>/modules/<sub> — probed) stays free: the
+# #779 design keeps agent submodule writes in storage worktrees
+# working. (b) A module gitdir whose PATH component is `worktrees`
+# (git submodule add <url> worktrees/foo mirrors to
+# modules/worktrees/<name> — probed) is gitdir-shaped itself, NOT a
+# collection: it pins like any other module — a name-based prune
+# would leave it unpinned with permanent drift rows. The fixtures
+# cover both: the wt906 collection (main-gitdir registration) and
+# a module-level registration under modules/vendor/pkg stay
+# untouched; the modules/worktrees/collide/foomod gitdir pins tight.
+mkdir -p "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/objects"
 printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/HEAD"
 printf '[core]\n' >"$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config"
+printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/HEAD"
+printf '[core]\n' >"$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config"
+touch "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/hooks/pre-commit"
+printf 'ref: refs/heads/main\n' >"$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1/HEAD"
 chmod 2775 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules" \
     "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906" \
-    "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks"
-chmod 664 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config"
+    "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/hooks" \
+    "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/hooks"
+chmod 664 "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config" \
+    "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config"
 _rc=0
 _out=$(_core_run '_gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
 _wt906cfg=$(stat -c %a "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906/config")
@@ -1487,11 +1508,26 @@ _wt906ok=0
 case "$(stat -c %A "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906")" in
     drwxrwsr-x) _wt906ok=1 ;;
 esac
-if [ "$_rc" = 0 ] && [ "$_wt906ok" = 1 ] && [ "$_wt906cfg" = 664 ] &&
+_reg1ok=0
+case "$(stat -c %A "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1")" in
+    drwxrwsr-x) _reg1ok=1 ;;
+esac
+_m1bok=1
+case "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide")" in
+    1755 | 3755) ;;
+    *) _m1bok=0 ;;
+esac
+case "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod")" in
+    1755 | 3755) ;;
+    *) _m1bok=0 ;;
+esac
+if [ "$_rc" = 0 ] && [ "$_wt906ok" = 1 ] && [ "$_wt906cfg" = 664 ] && [ "$_reg1ok" = 1 ] &&
+    [ "$_m1bok" = 1 ] &&
+    [ "$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod/config")" = 644 ] &&
     ! printf '%s' "$_out" | grep -qF 'wt906'; then
-    pass "modules heal: a modules dir under worktrees is never pinned (the #779 design, #907 a Q1)"
+    pass "modules heal: registration ground stays free by shape; a worktrees-named module pins (#907 a Q1, b M1)"
 else
-    fail "modules heal: worktrees-prune leg (rc=$_rc cfg=$_wt906cfg mode=$(stat -c %A "$WORK/rhsmod/modproj.git/worktrees/wt906/modules/sub906") out=$_out)"
+    fail "modules heal: free-ground leg (rc=$_rc cfg=$_wt906cfg reg1=$(stat -c %A "$WORK/rhsmod/modproj.git/modules/vendor/pkg/worktrees/reg1") m1b=$(stat -c %a "$WORK/rhsmod/modproj.git/modules/worktrees/collide/foomod") out=$_out)"
 fi
 
 # A symlinked modules DIR is warned, never followed: the target keeps
