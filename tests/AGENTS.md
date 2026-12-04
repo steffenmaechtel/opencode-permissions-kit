@@ -243,17 +243,21 @@ the e2e helper scripts as well:
    tail (the #601 chmod arm's fail message tripped it, one red cycle,
    PR #628 — say `remove` in prose near quoted path literals, #630).
    The `rm` token carries NO left word boundary — SUBSTRINGS match
-   the same way: a prose word containing `rm` ("arm", "re-arming") or
-   a helper NAME ending in `rm` (`form_arm`) starts the receiver
-   walk, chains through single-space-separated tokens — command
-   substitutions included, their quoted operands included — into the
+   the same way, but only where `rm` ENDS the word: every
+   continuation and tail alternative starts with a space, so the
+   receiver walk starts at an `rm` followed by whitespace — a prose
+   word ending in `rm` ("arm", "re-arm", "warm") or a helper NAME
+   ending in `rm` (`form_arm`); a mid-word `rm` ("re-arming") never
+   fires. From there the walk chains through single-space-separated
+   tokens — command substitutions included, their quoted operands
+   included — into the
    quoted `"$VAR/suffix"` literal, and reds the gate with no
    standalone `rm` token anywhere on the line (prose "arm" and
    rm-suffixed helper names tripping check 3 in real waves,
    opk-agent-feedback#43 and opk-agent-feedback#109;
    "remove", the documented safe word, contains no `rm` — which is
    why the substring trap stays invisible next to it). Keep quoted
-   var+suffix literals out of fail/pass prose carrying rm-substring
+   var+suffix literals out of fail/pass prose carrying rm-ending
    words — rename the word (`arm` → `leg`) — and keep helper names
    rm-free wherever a one-line call shape carries a quoted scratch
    literal; a backslash-continued call breaks the chain and stays
