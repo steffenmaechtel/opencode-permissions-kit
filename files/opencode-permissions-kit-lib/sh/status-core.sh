@@ -1931,8 +1931,15 @@ _st_ddev_share_scan() {
                     ui_kv_warn "ddev share" "$_st_dkey: group-write missing (a ddev run without the following heal)"
                     ui_detail "fix: any ddev command in this project (your hook heals), or:"
                     # Short form since issue #159 — the dispatcher's ensure-shared
-                    # subcommand wraps the sudo -u ddev-as-opencode heal.
-                    ui_detail "      opk ensure-shared \"$_st_dkey\""
+                    # subcommand wraps the sudo -u ddev-as-opencode heal. The
+                    # path part stays the "<project>/.ddev" PLACEHOLDER, never
+                    # the interpolated $_st_dkey (#942 — the #824/#925 D4
+                    # placeholder rule): the scan-derived name is only
+                    # control-byte-stripped, so a planted quote/backtick/$
+                    # byte survives the strip and breaks the printed quotes —
+                    # and the pasted ensure-shared command does the sudo hop
+                    # itself. The actual path is on the warn row above.
+                    ui_detail "      opk ensure-shared \"<project>/.ddev\""
                 done <"$_st_share_list"
                 rm -f "$_st_share_list"
             done <"$PROJECTS_CONF"

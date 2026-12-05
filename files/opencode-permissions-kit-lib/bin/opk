@@ -685,7 +685,17 @@ OPENCODE_USER is empty or missing (fell back to 'opencode')"
             ui_detail "deliberately not healed; 'opk config handover <project-root>' re-runs the full handover"
         else
             ui_error "the heal could not run (exit $_es_rc); the underlying call, for direct use:"
-            ui_detail "      sudo -u $_es_user $_es_helper --opk-ensure-shared \"$_es_dir\""
+            # Paste-me hint: the path part stays the "<project>/.ddev"
+            # PLACEHOLDER, never the interpolated $_es_dir (#942 — the
+            # #824/#925 D4 placeholder rule). The ${1:-$PWD/.ddev}
+            # default makes the value DERIVED (the caller's cwd), and a
+            # quote/backtick/$ byte in a planted cwd or project name
+            # breaks the printed quotes — the pasted line then executes
+            # the planted fragment inside the sudo shell. $_es_user is
+            # charset-gated above and $_es_helper is LIBDIR-derived
+            # (kit-controlled): both stay safe by construction. The
+            # actual path is on the info row above.
+            ui_detail "      sudo -u $_es_user $_es_helper --opk-ensure-shared \"<project>/.ddev\""
             exit "$_es_rc"
         fi
         ;;

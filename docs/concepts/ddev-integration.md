@@ -192,7 +192,11 @@ opk ensure-shared <project>/.ddev
 
 `opk status` detects the state per project (a `ddev share … group-write
 missing` line) so a failing `git pull` on `.ddev/` content does not stay
-unexplained.
+unexplained. Its fix hint — and the fallback `opk ensure-shared` prints
+when the heal could not run — carry a `<project>/.ddev` placeholder
+instead of the real path, for the same reason as the retry hints above:
+hostile directory names must never land inside a pasted command. Copy
+the path from the warning row next to the hint.
 
 ### Multiple checkouts of one repo (git worktrees)
 
