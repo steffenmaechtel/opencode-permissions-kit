@@ -1022,7 +1022,7 @@ E 'rm -rf /tmp/update-test && mkdir -p /tmp/update-test/files && cp -r /home/dev
 # mount — a `git show <sha>` history lookup broke every CI lane
 # deterministically (depth-1 checkout, round b S1). Old BAKs cleared so
 # the backup check below cannot pass vacuously.
-E 'cp /home/dev/repo/tests/fixtures/opencode-deny-all-pre570.jsonc /home/dev/.config/opencode/opencode.jsonc'
+E 'cp /home/dev/repo/tests/e2e/fixtures/opencode-deny-all-pre570.jsonc /home/dev/.config/opencode/opencode.jsonc'
 E 'rm -f /home/dev/.config/opencode/opencode.jsonc_BAK_*'
 E 'sudo bash /tmp/update-test/files/opencode-permissions-kit-lib/management/update.sh --yes' &&
     echo "  ${GREEN}OK${NC}  update.sh completed without prompts"

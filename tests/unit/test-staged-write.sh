@@ -986,7 +986,7 @@ if [ -n "$_f19_iblock" ] && [ -n "$_f19_ublock" ]; then
     # historical pre-#570 template blob, sha256 3023ff29…), not a
     # `git show <sha>` history lookup — CI checkouts are depth-1 and the
     # lookup broke every CI lane deterministically (round b S1).
-    _f19_stale="$REPO/tests/fixtures/opencode-deny-all-pre570.jsonc"
+    _f19_stale="$REPO/tests/e2e/fixtures/opencode-deny-all-pre570.jsonc"
     if [ -s "$_f19_stale" ]; then
         mkdir -p "$_F19W/h-home/.config/opencode"
         cp "$_f19_stale" "$_F19W/h-home/.config/opencode/opencode.jsonc"
@@ -1043,7 +1043,7 @@ if [ -n "$_f19_iblock" ] && [ -n "$_f19_ublock" ]; then
             fail "update heal touched a user-edited config (#570 a C1)"
         fi
     else
-        fail "stale-shape fixture unavailable (tests/fixtures/opencode-deny-all-pre570.jsonc) — heal arms not driven (#570 a C1 / b S1)"
+        fail "stale-shape fixture unavailable (tests/e2e/fixtures/opencode-deny-all-pre570.jsonc) — heal arms not driven (#570 a C1 / b S1)"
     fi
 else
     fail "deny-all blocks extractable, install + update twin (#482 F19)"
