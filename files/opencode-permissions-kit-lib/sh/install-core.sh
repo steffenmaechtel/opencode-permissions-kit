@@ -207,9 +207,22 @@ do_plan_phase() {
     banner
 
     DEFAULT_USER="${SUDO_USER:-$(whoami)}"
+    # The name renders SANITIZED (#872, the bin/opk F23 idiom): every byte
+    # outside A-Za-z0-9_.- becomes '?' — spaces and UTF-8 bytes included —
+    # so a charset-clean value shows as written and a corrupted one (ESC/
+    # CR/newline from a hand-set SUDO_USER) shows the '?' in its place
+    # before the refusal row below or any later transcript row renders it.
+    # Provenance: this is the INSTALLER's own input (${SUDO_USER:-whoami}),
+    # never install.conf — install.sh does not source the conf. The shape
+    # gate below is the load-bearing defense; this line arms the one
+    # render that sees the value before the gate refuses it (the gate's
+    # verdict is unchanged: the '?' byte is as foreign to the charset as
+    # the bytes it replaces, so a corrupted name still refuses loud).
+    DEFAULT_USER="$(printf '%s' "$DEFAULT_USER" | tr -c 'A-Za-z0-9_.-' '?')"
 
-    # The username is interpolated into sudoers (sed) and sourced from
-    # install.conf — reject anything outside the conservative Unix name
+    # The username is interpolated into the sudoers render (sed) and
+    # stamped into install.conf (which the management surfaces source) —
+    # reject anything outside the conservative Unix name
     # charset (letters, digits, _, ., -) before it can corrupt either.
     # The full house idiom (#896 S4): the writer's charset admits
     # leading '-', leading/trailing '.' — the edge shapes that turn a
@@ -830,11 +843,26 @@ do_plan_phase() {
     # The sharing group is the opencode user's PRIMARY usergroup (auto-created by
     # useradd -m). No www-data, no extra group to create or remove.
     OPENCODE_GROUP=$(id -gn "$OPENCODE_USER" 2>/dev/null || echo "$OPENCODE_USER")
+    # The group renders SANITIZED (#872, the update.sh audit-row idiom):
+    # _oc_grp_disp is the display copy every transcript row uses that
+    # names the sharing group (the step-1 error/success/log rows, the
+    # project-roots menu prompt, the agents-migration success rows and
+    # the move/copy menu label). Provenance: this is the LIVE `id -gn`
+    # result over the just-created user, or the canonical OPENCODE_USER
+    # literal when that probe fails (never install.conf — the
+    # installer does not source it); the group database is root-owned and
+    # hand-editable, and no shape gate covers this probe. Every byte
+    # outside A-Za-z0-9_.- becomes '?' — spaces and UTF-8 bytes included
+    # — so a charset-clean value shows as written. The raw value stays in
+    # OPENCODE_GROUP for the argv operands below (usermod/id/chown — the
+    # argv-gate class routes to #886, not this render arm), so the
+    # display copies instead of sanitizing in place.
+    _oc_grp_disp="$(printf '%s' "$OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
     # The developer's membership is the kit's core sharing mechanism — a silent
     # failure here would leave the whole model without its foundation, so this
     # fails loud (and verifies membership instead of trusting the exit code).
     if ! sudo usermod -aG "$OPENCODE_GROUP" "$DEFAULT_USER"; then
-        ui_error "failed to add '$DEFAULT_USER' to the sharing group '$OPENCODE_GROUP'."
+        ui_error "failed to add '$DEFAULT_USER' to the sharing group '$_oc_grp_disp'."
         log "sharing group: usermod FAILED for $DEFAULT_USER — install aborted"
         exit 1
     fi
@@ -843,8 +871,8 @@ do_plan_phase() {
         # instead of reporting unqualified success.
         ui_warn "membership not yet visible via id(1) — verify with 'id -nG $DEFAULT_USER' after the install"
     fi
-    ui_success "sharing group '$OPENCODE_GROUP' (developer '$DEFAULT_USER' added)"
-    log "sharing group: $OPENCODE_GROUP (developer $DEFAULT_USER added)"
+    ui_success "sharing group '$_oc_grp_disp' (developer '$DEFAULT_USER' added)"
+    log "sharing group: $_oc_grp_disp (developer $DEFAULT_USER added)"
 
     # === Step 2: Project roots ===
 
@@ -1559,7 +1587,7 @@ do_deploy_phase() {
 
     if [ -n "$PROJECTS_ROOTS" ]; then
         ui_section "Filesystem (group baseline)"
-        ans=$(_yes_no_backup_menu "Apply group-$OPENCODE_GROUP, setgid, and default ACLs to project roots?""\
+        ans=$(_yes_no_backup_menu "Apply group-$_oc_grp_disp, setgid, and default ACLs to project roots?""\
  (changes metadata on ALL files)")
         case "$ans" in
             n) ui_detail "skipping filesystem setup." ;;
@@ -2554,10 +2582,10 @@ do_deploy_phase() {
                 # compliant; the census tightens it anyway (#606 a Q5).
                 [ "$_opk_ag" = m ] && sudo rm -rf "${_opk_src:?}"
                 if [ "$_opk_ag" = m ]; then
-                    ui_success "agent resources MOVED: $_opk_src -> $_opk_dst (group $OPENCODE_GROUP: both sides read/write)"
+                    ui_success "agent resources MOVED: $_opk_src -> $_opk_dst (group $_oc_grp_disp: both sides read/write)"
                     log "agents migration: moved $_opk_src -> $_opk_dst"
                 else
-                    ui_success "agent resources COPIED: $_opk_src -> $_opk_dst (group $OPENCODE_GROUP: both sides read/write)"
+                    ui_success "agent resources COPIED: $_opk_src -> $_opk_dst (group $_oc_grp_disp: both sides read/write)"
                     log "agents migration: copied $_opk_src -> $_opk_dst"
                 fi
             fi
@@ -2591,7 +2619,7 @@ do_deploy_phase() {
                 echo "    (~/.agents moves whole; from ~/.claude only skills/" >&2
                 echo "     — credentials like .credentials.json stay in your home)" >&2
                 _opk_ag=$(ui_menu "Bring the developer's agent resources over?" "s" \
-                    "m|Move — recommended: one canonical copy; you keep read/write via the $OPENCODE_GROUP group" \
+                    "m|Move — recommended: one canonical copy; you keep read/write via the $_oc_grp_disp group" \
                     "c|Copy — duplicate; both sides keep their own copy (may drift)" \
                     "s|Skip — leave them in your home (the agent cannot use them)")
             else

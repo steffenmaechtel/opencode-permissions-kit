@@ -1877,6 +1877,81 @@ else
     fail "group removal block extractable (#211 a F28)"
 fi
 
+# --- #872: the group rows render the SANITIZED display copy ----------
+# The rows in un_group_membership_remove use _un_grp_disp, never the raw
+# OPENCODE_GROUP: the value is the install.conf default (no shape gate
+# covers this key), overridden by the live `id -gn` probe only when the
+# agent user resolves — the raw conf value reaches this function exactly
+# when it does not. A control-byte group (ESC) must reach the rows as
+# the '?' mapping, never as raw bytes. The membership grep still
+# compares the RAW value (the stub prints the raw payload form), so the
+# success row proves the RENDER arm, not the probe.
+_f872_run() {
+    (
+        DEFAULT_USER=dev
+        OPENCODE_GROUP="$(printf 'oc\033grp')"
+        DRY_RUN=false
+        id() {
+            printf '%s\n' "uid=1(dev) gid=1(dev) groups=1(dev),$F872GRPS"
+            return 0
+        }
+        sudo() { return "$F872GP"; }
+        log() { echo "log: $*"; }
+        un_group_membership_remove
+    )
+}
+_out=$(F872GP=0 F872GRPS="$(printf '50(oc\033grp)')" _f872_run 2>&1) || true
+if printf '%s' "$_out" | grep -qF "Removed dev from group oc?grp." &&
+    printf '%s' "$_out" | grep -qF "log: removed dev from group oc?grp" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "group rows render the sanitized display copy (#872)"
+else
+    fail "group row sanitize arm (out=$_out) (#872)"
+fi
+# #872, behavioral: the [DRY] chown hint in un_projects_revert renders
+# the SANITIZED display copy for UN_DEV_GROUP (the live `id -gn` result
+# over DEFAULT_USER — probe output, no shape gate). Modeled on the
+# whitespace-form harness above: real conf fixture, stubbed sudo, the
+# [DRY] arms print instead of executing.
+_f872_dry_out=$(
+    DRY_RUN=true
+    DEFAULT_USER=devuser
+    UN_OC_UID=60000
+    UN_OC_GID=60002
+    UN_DEV_GROUP="$(printf 'dev\033grp')"
+    UN_DEV_GID=60001
+    OPENCODE_USER=untest-agent
+    un_opencode_user_gate
+    sudo() { return 0; }
+    log() { echo "log: $*"; }
+    mkdir -p "$WORK/f872-proj"
+    UNINSTALL_PROJECTS_CONF="$WORK/f872-roots.conf"
+    printf '%s\n' "$WORK/f872-proj" >"$UNINSTALL_PROJECTS_CONF"
+    un_projects_revert 2>&1
+) || true
+if printf '%s' "$_f872_dry_out" | grep -qF "chown devuser:dev?grp" &&
+    ! printf '%s' "$_f872_dry_out" | grep -q "$(printf '\033')"; then
+    pass "[DRY] chown hint renders UN_DEV_GROUP sanitized (#872)"
+else
+    fail "[DRY] chown hint sanitize arm (out=$_f872_dry_out) (#872)"
+fi
+# #872, source pins: the display-copy assignments are site-unique in
+# this file (count 1 each), and the wiring is exact-counted — the
+# assignment TARGETS carry no `$`, so the counts are the render uses
+# alone (4 group rows + 1 [DRY] chown hint); a reverted render drops
+# the count and reds.
+check_live "uninstall arms the group rows with a display copy (#872)" \
+    "$LIB" -Fq '_un_grp_disp="$(printf'
+check_live "uninstall arms the [DRY] chown hint with a display copy (#872)" \
+    "$LIB" -Fq '_un_devgrp_disp="$(printf'
+_ud872_n="$(live_src "$LIB" | grep -cF '$_un_grp_disp')"
+_udg872_n="$(live_src "$LIB" | grep -cF '$_un_devgrp_disp')"
+if [ "$_ud872_n" -eq 4 ] && [ "$_udg872_n" -eq 1 ]; then
+    pass "all 5 name-render sites use the display copies (#872)"
+else
+    fail "display-copy wiring drifted: group=$_ud872_n of 4, devgrp=$_udg872_n of 1 (#872)"
+fi
+
 # --- c W1: userdel + audit-log arms honest (#211 c W1) ------------------------------
 # The b W1 sweep claim called the remaining run_q uses "bare best-effort
 # cleanup" — userdel (the primary destructive op) and the audit-log rm

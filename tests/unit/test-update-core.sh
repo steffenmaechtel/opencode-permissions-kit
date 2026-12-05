@@ -354,14 +354,15 @@ fi
 # the tui staging / the install flow; the construct line is the pinned
 # surface, comment-strip ridden). update-core carries exactly TWO tr
 # idiom sites (current_opencode_major + the sync_tui_registration twin),
-# install-core exactly one — a deleted or commented-out sanitize line
-# drops its count and reds.
+# install-core exactly three (the OPENCODE_MAJOR stamp + the #872
+# DEFAULT_USER extraction sanitize + the #872 _oc_grp_disp display copy)
+# — a deleted or commented-out sanitize line drops its count and reds.
 _tr_uc=$(live_src "$LIB" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
 _tr_ic=$(live_src "$INSTALL_CORE" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
-if [ "$_tr_uc" = "2" ] && [ "$_tr_ic" = "1" ]; then
-    pass "major stamp: all three sanitize sites live (update-core x2, install-core x1) (#842, #857 a F5)"
+if [ "$_tr_uc" = "2" ] && [ "$_tr_ic" = "3" ]; then
+    pass "major stamp: all five sanitize sites live (update-core x2, install-core x3) (#842, #857 a F5, #872)"
 else
-    fail "major stamp: sanitize site drift (update-core=$_tr_uc/2 install-core=$_tr_ic/1) (#842, #857 a F5)"
+    fail "major stamp: sanitize site drift (update-core=$_tr_uc/2 install-core=$_tr_ic/3) (#842, #857 a F5, #872)"
 fi
 
 # --- 9. ddev stamp probe: the old stamp survives when nothing answers --------------
