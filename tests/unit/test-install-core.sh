@@ -395,6 +395,59 @@ fi
 # needle cannot discriminate in a multi-gate file).
 check_live "install charset gate carries the full three-leg pattern (#896 S4)" \
     "$LIB" -qF "'' | *[!A-Za-z0-9_.-]* | [.-]* | *[.])"
+# #872, behavioral: the extraction sanitize arms the gate's own refusal
+# row — the one render that sees the value BEFORE the gate refuses it.
+# A control-byte SUDO_USER (ESC) must reach the refusal as the '?'
+# mapping, never as raw bytes (the transcript-forgery class: raw ESC
+# could forge rows after it); a newline-bearing SUDO_USER must keep the
+# refusal's first line contiguous (a raw newline would split the counted
+# error row). Charset-clean-but-edge names still show as written (the
+# '-n' arm above stays byte-identical) and the verdict is unchanged:
+# refuse loud, rc 1 — the '?' byte is as foreign to the charset as the
+# bytes it replaces.
+_ig872_rc=0
+_ig872_out="$(SUDO_USER="$(printf 'dev\033[31mX')" sh -c '
+    banner() { :; }
+    _root_user_gate() { exit 42; }
+    . "$1"
+    do_plan_phase
+' _ "$LIB" </dev/null 2>&1)" || _ig872_rc=$?
+if [ "$_ig872_rc" -eq 1 ] &&
+    printf '%s' "$_ig872_out" | grep -qF "Invalid user name 'dev??31mX'" &&
+    ! printf '%s' "$_ig872_out" | grep -q "$(printf '\033')"; then
+    pass "install charset gate renders a control-byte name sanitized (#872)"
+else
+    fail "install charset gate sanitize arm (rc=$_ig872_rc out=$_ig872_out) (#872)"
+fi
+_ig872nl_rc=0
+_ig872nl_out="$(SUDO_USER="$(printf 'dev\nX')" sh -c '
+    banner() { :; }
+    _root_user_gate() { exit 42; }
+    . "$1"
+    do_plan_phase
+' _ "$LIB" </dev/null 2>&1)" || _ig872nl_rc=$?
+if [ "$_ig872nl_rc" -eq 1 ] &&
+    printf '%s' "$_ig872nl_out" | grep -qF "Invalid user name 'dev?X' (allowed:"; then
+    pass "install charset gate: a newline-bearing name keeps the refusal row contiguous (#872)"
+else
+    fail "install charset gate newline arm (rc=$_ig872nl_rc out=$_ig872nl_out) (#872)"
+fi
+# #872, source pins: the sanitize line is the file's only
+# `"$DEFAULT_USER" | tr -c` site (the OPENCODE_MAJOR twin pipes a
+# different variable), and the display-copy wiring is exact-counted —
+# one assignment line targets `_oc_grp_disp` without a `$`, so the
+# count is the seven render uses alone; a reverted render drops the
+# count and reds.
+check_live "install arms DEFAULT_USER with the extraction sanitize (#872)" \
+    "$LIB" -Fq '"$DEFAULT_USER" | tr -c'
+check_live "install arms the sharing group with a display copy (#872)" \
+    "$LIB" -Fq '_oc_grp_disp="$(printf'
+_og872_n="$(live_src "$LIB" | grep -cF '$_oc_grp_disp')"
+if [ "$_og872_n" -eq 7 ]; then
+    pass "all 7 sharing-group render sites use the display copy (#872)"
+else
+    fail "sharing-group display-copy wiring drifted: $_og872_n of 7 sites (#872)"
+fi
 # the pre-flight wires the python3 health gate (verbatim call pin,
 # #244; the gate function itself stays in install.sh and is matrix-
 # pinned in test-install-args.sh). Comment-stripped (#407 a P4).

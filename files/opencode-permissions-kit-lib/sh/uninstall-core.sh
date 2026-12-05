@@ -903,6 +903,19 @@ un_umask_remove() {
 # match (#211 a F28): a bare substring grep matched opencode2 too, and the
 # success echo printed over a silenced gpasswd failure.
 un_group_membership_remove() {
+    # The group renders SANITIZED (#872, the update.sh audit-row idiom):
+    # the display copy feeds the [DRY]/success/WARN rows and their log
+    # twins below. Provenance: OPENCODE_GROUP is the install.conf value
+    # (no shape gate covers this key), overridden by the live `id -gn`
+    # probe in un_context_load whenever the agent user resolves — the raw
+    # conf value reaches this function exactly when it does not (already
+    # removed, foreign host). Every byte outside A-Za-z0-9_.- becomes '?'
+    # — spaces and UTF-8 bytes included — so a charset-clean value shows
+    # as written. The raw value stays in OPENCODE_GROUP for the
+    # membership grep and the gpasswd argv below (the argv-gate class
+    # routes to #886, not this render arm), so the display copies instead
+    # of sanitizing in place.
+    _un_grp_disp="$(printf '%s' "${OPENCODE_GROUP:-}" | tr -c 'A-Za-z0-9_.-' '?')"
     if id "$DEFAULT_USER" >/dev/null 2>&1 &&
         id "$DEFAULT_USER" | grep -qF "($OPENCODE_GROUP)"; then
         # The rc must reach the arms (#211 b W1): run_q ends in `|| true`
@@ -912,15 +925,15 @@ un_group_membership_remove() {
         # run_q convention: dry-run reports the intended outcome).
         _grp_rc=0
         if [ "$DRY_RUN" = true ]; then
-            echo "  [DRY] sudo gpasswd -d $DEFAULT_USER $OPENCODE_GROUP"
+            echo "  [DRY] sudo gpasswd -d $DEFAULT_USER $_un_grp_disp"
         else
             sudo gpasswd -d "$DEFAULT_USER" "$OPENCODE_GROUP" >/dev/null 2>&1 || _grp_rc=$?
         fi
         if [ "$_grp_rc" -eq 0 ]; then
-            echo "Removed $DEFAULT_USER from group $OPENCODE_GROUP."
-            log "removed $DEFAULT_USER from group $OPENCODE_GROUP"
+            echo "Removed $DEFAULT_USER from group $_un_grp_disp."
+            log "removed $DEFAULT_USER from group $_un_grp_disp"
         else
-            echo "WARN: could not remove $DEFAULT_USER from group $OPENCODE_GROUP (gpasswd failed)" >&2
+            echo "WARN: could not remove $DEFAULT_USER from group $_un_grp_disp (gpasswd failed)" >&2
             log "group removal FAILED for $DEFAULT_USER (gpasswd)"
         fi
     else
@@ -1200,6 +1213,15 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
 # (same source of truth as the ACL cleanup). File CONTENTS are never
 # touched — only owner and group.
 un_projects_revert() {
+    # UN_DEV_GROUP renders SANITIZED (#872, the update.sh audit-row idiom)
+    # in the [DRY] chown hint below. Provenance: it is the live `id -gn`
+    # result over DEFAULT_USER (un_context_load) — probe output, and no
+    # shape gate covers it. Every byte outside A-Za-z0-9_.- becomes '?'
+    # — spaces and UTF-8 bytes included — so a charset-clean value shows
+    # as written. The raw value stays in UN_DEV_GROUP for the chown
+    # revert argv (the argv-gate class routes to #886, not this render
+    # arm), so the display copies instead of sanitizing in place.
+    _un_devgrp_disp="$(printf '%s' "${UN_DEV_GROUP:-}" | tr -c 'A-Za-z0-9_.-' '?')"
     while IFS= read -r root; do
         [ -z "$root" ] && continue
         # The agent user's own home is never a project root — the
@@ -1371,7 +1393,7 @@ un_projects_revert() {
             # un_rc_q [DRY] echo would print "_un_revert_chown <root>").
             if [ "$DRY_RUN" = true ]; then
                 echo "  [DRY] sudo find $root ! -type l \( -uid $UN_OC_UID -o -gid $UN_OC_GID \)""\
- -print0 | exec-time recheck + chown $DEFAULT_USER:$UN_DEV_GROUP"
+ -print0 | exec-time recheck + chown $DEFAULT_USER:$_un_devgrp_disp"
             else
                 un_rc_q "find-chown" _un_revert_chown "$root"
             fi
