@@ -547,6 +547,23 @@ else
     fail "heal: failure-row log-degrade arm (rc=$_hr_rc out=$_hr_out)"
 fi
 
+# The storage-module fixture is built OUTSIDE the acl gate below
+# (#929 T3): its creation needs no acl tools — the 2755 chmod is not
+# acl — and legs on BOTH sides consume it. The #908 WO2 pin inside the
+# gate rides its `armed refdir` row from the defaults leg (acl-gated),
+# while the repair-side legs after the gate (#918 a S1 + the #787 a A1
+# emptiness inversion) must run on every host — inside the gate, an
+# acl-less host never saw the fixture and the emptiness leg red with
+# a realpath failure reading as product drift. Building it here also
+# gives the S1 leg's ancestral R.git its gitdir shape (objects+HEAD)
+# on every host.
+mkdir -p "$WORK/smod/store/R.git/objects" \
+    "$WORK/smod/store/R.git/modules/sub/objects" \
+    "$WORK/smod/store/R.git/modules/sub/refs/heads/feature"
+: >"$WORK/smod/store/R.git/HEAD"
+: >"$WORK/smod/store/R.git/modules/sub/HEAD"
+chmod 2755 "$WORK/smod/store/R.git/modules/sub/refs/heads/feature"
+
 # --- 3d. heal-index-head: the #840 ref-dir birth-net leg ---------------------------
 # The measured lockout class end-to-end on the scratch repo3: a dev-laid
 # slash-branch dir born 2755 (umask-022 VS Code shape) and a gitdir
@@ -836,12 +853,8 @@ STUB_EOF
     # assertion needs the acl tools; the repair-side legs live in the
     # acl-independent section below, #918 a M1). GH_STORAGE is the
     # documented seam — the scoping is storage-gated (#918 a Q1).
-    mkdir -p "$WORK/smod/store/R.git/objects" \
-        "$WORK/smod/store/R.git/modules/sub/objects" \
-        "$WORK/smod/store/R.git/modules/sub/refs/heads/feature"
-    : >"$WORK/smod/store/R.git/HEAD"
-    : >"$WORK/smod/store/R.git/modules/sub/HEAD"
-    chmod 2755 "$WORK/smod/store/R.git/modules/sub/refs/heads/feature"
+    # The fixture was built before the gate — its creation needs no
+    # acl tools and the post-gate legs consume it too (#929 T3).
     : >"$LOG"
     _hr_rc=0
     _hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
@@ -857,7 +870,7 @@ STUB_EOF
         fail "heal: module-scoping leg (rc=$_hr_rc mode=$(stat -c %A "$WORK/smod/store/R.git/modules/sub/refs/heads/feature") log=$(grep refdir "$LOG" | tr '\n' ' ')) (#908 WO2)"
     fi
 else
-    echo "skip: acl tools unavailable — the #840 ref-dir birth-net arms did not run"
+    echo "skip: acl tools unavailable — the #840 ref-dir birth-net arms and the #908 WO2 scoping pin did not run"
 fi
 
 # --- 3e. the #908 WO2 scoping, repair-side legs (acl-independent) -------------------
@@ -940,6 +953,40 @@ if [ "$_hr_rc" -eq 0 ] &&
     pass "heal: no valid storage, no scoping — the emptiness gate disables the shape test (#918 a Q1, the #787 a A1 shape)"
 else
     fail "heal: storage-emptiness leg (rc=$_hr_rc out=$(printf '%s' "$_hr_out" | grep -F 'scoped off' | head -1)) (#918 a Q1)"
+fi
+
+# The acl-less host shape (#929 T3): the emptiness leg must green
+# WITHOUT the acl tools — the fixture rides outside the acl gate, and
+# on such a host the defaults leg degrades to its say while the mode
+# leg still repairs. An acl-equipped host reproduces the absence via
+# the stub PATH (the gate's noacl leg pattern); a genuinely acl-less
+# host renders the same say from the real absence — either way the
+# say proves the absence took effect (never a vacuous green).
+mkdir -p "$WORK/empt-noacl-bin"
+for _t in sh id sed tail getent cut realpath readlink stat chown chmod find date grep tr; do
+    ln -s "$(command -v "$_t")" "$WORK/empt-noacl-bin/$_t"
+done
+# The fixture reset rides the house rc idiom (assertion-gated): if the
+# fixture is missing — the T3 regression shape on an acl-less host —
+# the leg renders its own named FAIL row instead of dying raw in the
+# setup under set -e.
+_hr_reset_rc=0
+chmod 2755 "$WORK/smod/store/R.git/modules/sub/refs/heads/feature" 2>/dev/null || _hr_reset_rc=$?
+: >"$LOG"
+_hr_rc=0
+_hr_out=$(env PATH="$WORK/empt-noacl-bin" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_STORAGE=none \
+    "$HEAL" "$WORK/smod/store/R.git/modules/sub" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] && [ "$_hr_reset_rc" -eq 0 ] &&
+    printf '%s' "$_hr_out" | grep -qF 'ref-dir default-ACL leg skipped (getfacl/setfacl unavailable)' &&
+    ! printf '%s' "$_hr_out" | grep -qF 'refs/heads mode leg scoped off' &&
+    [ "$(stat -c %A "$WORK/smod/store/R.git/modules/sub/refs/heads/feature")" = 'drwxrwsr-x' ] &&
+    grep -qF 'healed refdir refs/heads/feature' "$LOG"; then
+    pass "heal: the storage-emptiness leg greens on an acl-less host — say + mode repair ride (#929 T3)"
+else
+    _hr_mode=$(stat -c %A "$WORK/smod/store/R.git/modules/sub/refs/heads/feature" 2>/dev/null || true)
+    _hr_row=$(printf '%s' "$_hr_out" | grep -F 'ref-dir' | head -1)
+    fail "heal: emptiness-noacl leg (rc=$_hr_rc reset=$_hr_reset_rc mode=$_hr_mode row=$_hr_row) (#929 T3)"
 fi
 
 # Single-level free ground (the #907 d Q1 shape): a module gitdir
