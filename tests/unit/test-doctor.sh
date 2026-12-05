@@ -1706,33 +1706,51 @@ mkdir -p "$HOSBIN"
 # of the host is reachable from the pasted line. sh must be IN the stub
 # PATH: an assignment-prefix PATH applies to the lookup of the command
 # itself (measured: sh not found, rc 127, no marker).
-ln -s "$(command -v touch)" "$HOSBIN/touch"
-ln -s "$(command -v sh)" "$HOSBIN/sh"
-_row="$(printf '%s\n' "$_rd_out" | sed -n 's/^[[:space:]]*would run: //p' | head -n 1)"
-if [ -n "$_row" ]; then
-    pass "paste drive: the would-run row was extracted"
+# The lookups are guarded loud (hostile_stdio_python precedent,
+# lib/harness.sh): an empty command -v substitution would make ln fail
+# rc!=0 and set -e would abort the suite mid-run with no counted FAIL
+# row. touch/sh are POSIX-essential -- the skip arm is the L4-b mark,
+# never a silent degradation (#956 a A2).
+_hos_touch="$(command -v touch)" || _hos_touch=""
+_hos_sh="$(command -v sh)" || _hos_sh=""
+if [ -n "$_hos_touch" ] && [ -n "$_hos_sh" ]; then
+    ln -s "$_hos_touch" "$HOSBIN/touch"
+    ln -s "$_hos_sh" "$HOSBIN/sh"
+    HOS_DRIVE_OK=1
 else
-    fail "paste drive: the would-run row was not found in the output"
+    HOS_DRIVE_OK=0
+    fail "paste drive legs skipped: touch/sh not resolvable on PATH (environment-dependent, L4-b mark)"
 fi
-printf '%s\n' "$_row" >"$WORK/newrow954"
-printf '%s\n' "opk handover opencode '$HOS_PROJ' --dry-run" >"$WORK/oldrow954"
-# rc capture before branching (#520 a A1): `opk` itself is not on the
-# stub PATH and dies 127 -- under set -e the raw run would abort the
-# suite before the marker assertions render (#676 class). The MARKER
-# is the assertion, the rc is not. Each paste asserts IMMEDIATELY
-# after its own run -- the old-shape leg's marker must never bleed
-# into the placeholder leg's verdict.
-_nprc=0
-PATH="$HOSBIN" sh "$WORK/newrow954" >/dev/null 2>&1 || _nprc=$?
-[ ! -e "$WORK/mark954" ] &&
-    pass "paste drive: the placeholder row runs no payload (no marker, paste rc $_nprc)" ||
-    fail "paste drive: the placeholder row must run no payload (paste rc $_nprc, marker exists)"
-_oprc=0
-PATH="$HOSBIN" sh "$WORK/oldrow954" >/dev/null 2>&1 || _oprc=$?
-[ -e "$WORK/mark954" ] &&
-    pass "paste drive: the old interpolation shape WOULD run the payload (marker leg, paste rc $_oprc)" ||
-    fail "paste drive: the old-shape leg failed to create the marker (drive does not discriminate, paste rc $_oprc)"
-rm -rf "${HOSBIN:?}"
+if [ "$HOS_DRIVE_OK" = 1 ]; then
+    _row="$(printf '%s\n' "$_rd_out" | sed -n 's/^[[:space:]]*would run: //p' | head -n 1)"
+    if [ -n "$_row" ]; then
+        pass "paste drive: the would-run row was extracted"
+    else
+        fail "paste drive: the would-run row was not found in the output"
+    fi
+    printf '%s\n' "$_row" >"$WORK/newrow954"
+    # Byte-faithful control: the historical row interpolated $_fx_abs, the
+    # TREE abs path (doctor-core.sh DOCTOR_TREE = root + "/" + rel), so the
+    # replay embeds "$HOS_PROJ/tree", not the bare root (#956 a A1).
+    printf '%s\n' "opk handover opencode '$HOS_PROJ/tree' --dry-run" >"$WORK/oldrow954"
+    # rc capture before branching (#520 a A1): `opk` itself is not on the
+    # stub PATH and dies 127 -- under set -e the raw run would abort the
+    # suite before the marker assertions render (#676 class). The MARKER
+    # is the assertion, the rc is not. Each paste asserts IMMEDIATELY
+    # after its own run -- the old-shape leg's marker must never bleed
+    # into the placeholder leg's verdict.
+    _nprc=0
+    PATH="$HOSBIN" sh "$WORK/newrow954" >/dev/null 2>&1 || _nprc=$?
+    [ ! -e "$WORK/mark954" ] &&
+        pass "paste drive: the placeholder row runs no payload (no marker, paste rc $_nprc)" ||
+        fail "paste drive: the placeholder row must run no payload (paste rc $_nprc, marker exists)"
+    _oprc=0
+    PATH="$HOSBIN" sh "$WORK/oldrow954" >/dev/null 2>&1 || _oprc=$?
+    [ -e "$WORK/mark954" ] &&
+        pass "paste drive: the old interpolation shape WOULD run the payload (marker leg, paste rc $_oprc)" ||
+        fail "paste drive: the old-shape leg failed to create the marker (drive does not discriminate, paste rc $_oprc)"
+    rm -rf "${HOSBIN:?}"
+fi
 # Source pins (#954, the #942 discipline): both paste-me rows carry the
 # placeholder (exact count 2), and the interpolated spelling is GONE
 # (check_absent fails loud on grep death, not silently absent).
