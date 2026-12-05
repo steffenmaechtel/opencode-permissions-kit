@@ -715,9 +715,10 @@ if command -v setfacl >/dev/null 2>&1 && command -v getfacl >/dev/null 2>&1; the
     # still repairs — the two legs are independent.
     mkdir -p "$WORK/noacl-bin"
     # Same pre-check as the emptiness-noacl stub below (#951 b B2):
-    # the in-file getent uses are rc-blind (cut-terminated at :130,
-    # `|| true` in the heal), so reaching this line proves nothing
-    # about getent presence — guard instead of rationalizing.
+    # the in-file getent uses are rc-blind (cut-terminated at this
+    # suite's :130; `|| true` in heal-index-head:257), so reaching
+    # this line proves nothing about getent presence — guard instead
+    # of rationalizing.
     for _t in sh id sed tail getent cut realpath readlink stat chown chmod find date grep tr; do
         command -v "$_t" >/dev/null 2>&1 || continue
         ln -s "$(command -v "$_t")" "$WORK/noacl-bin/$_t"
