@@ -99,12 +99,13 @@ else
     # class), the #821 U3 git-heal hooksPath READ probes (sudo git
     # config -f <carrier> core.hooksPath — read-only at the same
     # authority; the anchored shape cannot match an --unset line), and
-    # the #924 U1 safe.directory READ probes (sudo -u <agent> -H test -f
-    # <carrier> + sudo -u <agent> -H git -C / config -f <carrier>
-    # --get-all safe.directory — read-only at the AGENT's authority; the
+    # the #924 U1 safe.directory READ probes (sudo -u <agent> -H test
+    # -f/-e/-x over the carrier path and every component on it — the
+    # #941 a A1 classification walk — plus the git --get-all read,
+    # read-only at the AGENT's authority; the
     # anchored shapes cannot match an --unset-all line); any OTHER sudo
     # command in dry-run mode is a bug.
-    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo (test -f|test -e|cat) /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+( --get-all)? core\.hooksPath$|^sudo -u [^ ]+ -H test -f [^ ]+/\.(gitconfig|config/git/config)$|^sudo -u [^ ]+ -H git -C / config -f [^ ]+ --get-all safe\.directory$' "$WORK/log" 2>/dev/null || true)"
+    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo (test -f|test -e|cat) /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+( --get-all)? core\.hooksPath$|^sudo -u [^ ]+ -H test -[efx] [^ ]+$|^sudo -u [^ ]+ -H git -C / config -f [^ ]+ --get-all safe\.directory$' "$WORK/log" 2>/dev/null || true)"
     if [ -z "$_destructive" ]; then
         pass "--dry-run executes no destructive sudo command (only read-only probes)"
     else
@@ -270,14 +271,17 @@ else
 fi
 # The backup path hint must match the durable backup root (#370 a I1):
 # the entry names /var/backups/opencode-permissions-kit (since #924 U6
-# with the WHOLE root enumerated — install-*, update-* and the
-# uninstall's own agent-home backup leaves, not install-* alone), and
-# neither file carries the retired /tmp mktemp shape. The positive legs
-# strip comments first (the source-counting rider).
+# with the WHOLE root enumerated, and since #941 a A4 split — kit
+# leaves install-*/update-* are safe to delete, the agent-home copies
+# are recovery material to check), and neither file carries the retired
+# /tmp mktemp shape. The positive legs strip comments first (the
+# source-counting rider).
 if live_src "$UNINSTALL" |
-    grep -qF '/var/backups/opencode-permissions-kit (safe to delete)' &&
+    grep -qF '/var/backups/opencode-permissions-kit:' &&
+    live_src "$UNINSTALL" | grep -qF 'install-* snapshots' &&
     live_src "$UNINSTALL" | grep -qF 'update-* update backups' &&
     live_src "$UNINSTALL" | grep -qF '.agents-backup-* / .claude-backup-*' &&
+    live_src "$UNINSTALL" | grep -qF 'check them before deleting' &&
     live_src "$INSTALL_CORE" |
     grep -qF 'BACKUP_DIR="$_bk_root/install-' &&
     ! grep -qF '/tmp/opencode-install-backup' "$UNINSTALL" &&

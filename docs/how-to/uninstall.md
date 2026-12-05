@@ -25,11 +25,13 @@ Run it as your default user (it asks for `sudo` where needed). Options:
   the **opencode user's** global git config — removed while the agent
   account still exists (the user-removal prompt below runs after it),
   from both gitconfig carriers (`~opencode/.gitconfig` and
-  `~opencode/.config/git/config`); `safe.directory` entries you added
-  yourself survive, and the removal is moot when you let `userdel -r`
+  `~opencode/.config/git/config`); your own path entries survive, a
+  wildcard `*` you added yourself cannot be told apart from the kit's
+  and goes with it, and the removal is moot when you let `userdel -r`
   delete the home
 - the OpenChamber policy pin (`/etc/openchamber/policy.json`) — removed
-  only when the file is still byte-identical to the pin the kit wrote;
+  only when the file still matches the pin the kit wrote exactly
+  (apart from trailing blank lines);
   a file you extended or replaced is detected and left untouched
 - legacy kit artifacts, if present (the old `/etc/opencode/` conf dir, the
   `/usr/local/lib/opencode/` library, legacy sudoers and helper symlinks) —

@@ -1690,6 +1690,18 @@ if printf '%s' "$COUT" | grep -qF '/etc/openchamber/policy.json is not kit-owned
 else
     fail "openchamber gate foreign arms (out=$(_unarm_show "$COUT")) (#924 U5)"
 fi
+# Absent policy.json — the most common real state, hermetically driven
+# since #941 a B2: quiet — no rm, no not-kit-owned line, no partial
+# noise, the section closing stays green.
+COUT=$(_un_cfg_out "" false kit absent) || true
+if ! printf '%s' "$COUT" | grep -qF 'sudo rm -f /etc/openchamber/policy.json' &&
+    ! printf '%s' "$COUT" | grep -qF 'not kit-owned' &&
+    ! printf '%s' "$COUT" | grep -qF 'PARTIALLY' &&
+    printf '%s' "$COUT" | grep -qF 'Removed.'; then
+    pass "openchamber gate: absent file is a quiet no-op (#941 a B2)"
+else
+    fail "openchamber gate absent arms (out=$(_unarm_show "$COUT")) (#941 a B2)"
+fi
 # Extended + DRY: no [DRY] rm line for the kept pin — a dry run must not
 # announce a removal the gate refuses.
 COUT=$(_un_cfg_out "" true kit extended) || true
@@ -2969,6 +2981,69 @@ else
     fail "safe.directory removal: failed-unset leg failed (out=$_out)"
 fi
 rm -rf "${WORK:?}/sd8"
+# Arm 9 (#941 a A1): an unsearchable HOME — the classification walk
+# cannot LOOK, both carriers dead-list, the WARN names them and NO
+# clean claim fires (the false-clean the finding caught). The mode is
+# restored immediately so the scratch registry can delete the tree.
+mkdir -p "$WORK/sd9/home/.config/git"
+git config --file "$WORK/sd9/home/.gitconfig" --add safe.directory '*'
+chmod 000 "$WORK/sd9/home"
+_out=$(_sd_run "$WORK/sd9/home") || true
+chmod 755 "$WORK/sd9/home"
+if printf '%s' "$_out" | grep -qF 'WARN: could not read the agent gitconfig:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd9/home/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF 'state there is unproven' &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from:'; then
+    pass "safe.directory removal: an unsearchable home dead-lists both carriers, no clean claim (#941 a A1)"
+else
+    fail "safe.directory removal: unsearchable-home leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/sd9"
+# Arm 10 (#941 a A1 intermediate + #941 a A2): an existing but
+# unsearchable INTERMEDIATE component (.config 000) dead-lists only the
+# XDG carrier while the readable sibling classifies fine — and the dead
+# carrier SUPPRESSES the "not set" claim (A2: the clean line must not
+# ride alongside the unproven WARN).
+mkdir -p "$WORK/sd10/home/.config/git"
+git config --file "$WORK/sd10/home/.gitconfig" --add safe.directory "$WORK/sd10/own"
+git config --file "$WORK/sd10/home/.config/git/config" --add safe.directory '*'
+chmod 000 "$WORK/sd10/home/.config"
+_out=$(_sd_run "$WORK/sd10/home") || true
+chmod 755 "$WORK/sd10/home/.config"
+if printf '%s' "$_out" | grep -qF 'WARN: could not read the agent gitconfig:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd10/home/.config/git/config" &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from:'; then
+    pass "safe.directory removal: unsearchable intermediate dead-lists the XDG carrier, claim suppressed (#941 a A1, A2)"
+else
+    fail "safe.directory removal: unsearchable-intermediate leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/sd10"
+# Arm 11 (#941 a A3): no resolvable home (getent fails for the name; the
+# home seam unset) — the loud recorded skip, never a /home fallback
+# sweep, no claims, no probes.
+_out=$(
+    (
+        UN_SD_SUDO=""
+        OPENCODE_USER="sd-nohome-924"
+        DRY_RUN=false
+        unset UN_SD_AGENT_HOME
+        export UN_SD_SUDO OPENCODE_USER DRY_RUN
+        id() { return 0; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF 'WARN: no home for sd-nohome-924 — cannot address their gitconfig.' &&
+    printf '%s' "$_out" | grep -qF 'log: git safe.directory: no home for sd-nohome-924' &&
+    ! printf '%s' "$_out" | grep -qF 'not set' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from'; then
+    pass "safe.directory removal: unresolvable home is a loud recorded skip, never a fallback sweep (#941 a A3)"
+else
+    fail "safe.directory removal: no-home leg failed (out=$_out)"
+fi
 # Static pins over the load-bearing shapes (comment-stripped,
 # conventions "Source-counting pins").
 check_live "safe.directory removal: BOTH agent carriers swept (#924 U1, the #818 a G2 class)" \
@@ -3005,9 +3080,9 @@ check_live "manual cleanup: the backup hint enumerates the agent-home backup lea
 # U8: the pointer-revert prompt defaults n — a mass tree mutation (chattr
 # -i + pointer swap over EVERY registered project) is not entered by an
 # unkeyed Enter (agent/conventions.md "Interactive prompts", the
-# "Default choice" rule; --yes still consents). The
-# behavioral accept/decline arms above run through the GPU_ANSWER stub;
-# the DEFAULT itself is pinned here.
+# "Default choice" rule; --yes still consents). The behavioral
+# accept/decline arms run through the GPU_ANSWER stub in the #704
+# section below; the DEFAULT itself is pinned here.
 check_live "git-protection revert prompt defaults n (#924 U8)" \
     "$LIB" -qF '"Revert the git-protection pointer layout (gitdirs move back)?" "n"'
 

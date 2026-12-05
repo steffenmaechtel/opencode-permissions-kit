@@ -442,6 +442,12 @@ if live_src "$OCCORE" | grep -qF 'ui_confirm "Remove them now?" "n"'; then
 else
     fail "bypass-removal prompt defaults to n (#370 a E3)"
 fi
+# #941 a C2: the n-default rationale's old mechanism claim ("the fallback
+# confirm follows the caller's default") must stay swept — since #924 U3
+# the fallback declines a FAILED read under any default; the comment now
+# carries the past-tense form. Absence pin (un-ridden by design).
+check_absent "openchamber-core: no pre-#924 EOF-mechanism claim survives (#941 a C2)" \
+    "$OCCORE" -qF "follows the caller's default"
 # wrap-robust (round a A5): join the extracted lines first -- the old
 # single-line grep passed only because the phrase happened to wrap
 # mid-comment in bin/opk; a benign reflow would have flipped the pin

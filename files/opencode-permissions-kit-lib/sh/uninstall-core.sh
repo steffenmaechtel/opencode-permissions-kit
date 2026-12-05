@@ -802,30 +802,69 @@ un_safe_directory_remove() {
         _un_sd_home="$UN_SD_AGENT_HOME"
     else
         _un_sd_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
-        [ -n "$_un_sd_home" ] || _un_sd_home="/home/$OPENCODE_USER"
+    fi
+    if [ -z "$_un_sd_home" ]; then
+        # No resolvable home: nothing is addressable — loud recorded
+        # skip (the un_git_heal_remove shape; #941 a A3 — the former
+        # /home fallback swept a possibly-wrong tree to a clean claim).
+        echo "WARN: no home for $OPENCODE_USER — cannot address their gitconfig." >&2
+        printf "      as %s, if 'git config --global --get-all safe.directory' still\n" "$OPENCODE_USER" >&2
+        printf "      prints '*', remove it: git config --global --unset-all safe.directory '%s'\n" '^\*$' >&2
+        log "git safe.directory: no home for $OPENCODE_USER — gitconfig untouched"
+        return 0
     fi
     _un_partial=""
     _un_revert_failed=0
     _un_sd_done=0
-    _un_sd_seen=0
     _un_sd_hit=0
     _un_sd_dead=""
     _un_sd_files=""
     for _un_sd_f in "$_un_sd_home/.gitconfig" "$_un_sd_home/.config/git/config"; do
-        # Carrier existence at the agent's authority, BEFORE the config
-        # read: a MISSING carrier file proves "nothing kit-owned here"
-        # (git's rc 1 cannot distinguish it from an unreadable file —
-        # probed git 2.56.1, both rc 1), while an existing carrier whose
-        # read dies is an unproven state that must WARN, never read as
-        # "not set" (the L1 false-clean shape the smoke probe caught).
-        if ! _un_sd_as test -f "$_un_sd_f" 2>/dev/null; then
-            continue
-        fi
+        # Carrier classification at the agent's authority (#941 a A1):
+        # a FAILED test -f is "proven not here" ONLY when every
+        # component on the path is missing-or-searchable. An existing
+        # but unsearchable component (home mode/owner churn — the
+        # #821/#438 broken-state classes) means the probe could not
+        # LOOK: the grant state there is UNPROVEN — dead-list, never a
+        # clean claim (#198 a W1). Walk: a missing component proves
+        # everything below absent; an existing unsearchable one is
+        # dead; a searchable one descends; the leaf classifies by
+        # test -f itself.
+        _un_sd_st=ok
+        _un_sd_c=""
+        _un_sd_rest="${_un_sd_f#/}"
+        while [ -n "$_un_sd_rest" ]; do
+            case "$_un_sd_rest" in
+                */*)
+                    _un_sd_c="$_un_sd_c/${_un_sd_rest%%/*}"
+                    _un_sd_rest="${_un_sd_rest#*/}"
+                    if ! _un_sd_as test -e "$_un_sd_c" 2>/dev/null; then
+                        _un_sd_st=missing
+                    elif ! _un_sd_as test -x "$_un_sd_c" 2>/dev/null; then
+                        _un_sd_st=dead
+                    fi
+                    ;;
+                *)
+                    _un_sd_c="$_un_sd_f"
+                    _un_sd_rest=""
+                    if ! _un_sd_as test -f "$_un_sd_f" 2>/dev/null; then
+                        _un_sd_st=missing
+                    fi
+                    ;;
+            esac
+            [ "$_un_sd_st" = ok ] || break
+        done
+        case "$_un_sd_st" in
+            missing) continue ;;
+            dead)
+                _un_sd_dead="$_un_sd_dead $_un_sd_f"
+                continue
+                ;;
+        esac
         _un_sd_v="$(_un_sd_as git -C / config -f "$_un_sd_f" --get-all safe.directory 2>/dev/null)" || {
             _un_sd_dead="$_un_sd_dead $_un_sd_f"
             continue
         }
-        _un_sd_seen=1
         printf '%s\n' "$_un_sd_v" | grep -qFx '*' || continue
         _un_sd_hit=1
         if [ "$DRY_RUN" = true ]; then
@@ -852,12 +891,14 @@ un_safe_directory_remove() {
     if [ "$_un_sd_done" = 1 ]; then
         echo "git safe.directory '*' removed from:${_un_sd_files# }"
         log "git safe.directory '*' removed for $OPENCODE_USER:${_un_sd_files# }"
-    elif [ "$_un_sd_hit" = 0 ] && { [ "$_un_sd_seen" = 1 ] || [ -z "$_un_sd_dead" ]; }; then
-        # Proven not-set: no carrier held the grant, and at least one
-        # carrier was readable (the masked-carrier sweep above covered
-        # the other) — or no carrier file exists at all. A carrier that
-        # HELD the grant but whose unset failed takes the WARN arm
-        # below, never this claim.
+    elif [ "$_un_sd_hit" = 0 ] && [ -z "$_un_sd_dead" ]; then
+        # Proven not-set: no carrier held the grant AND no carrier is
+        # unproven — every carrier was either readable without a '*'
+        # value or proven absent by the classification walk. A dead
+        # carrier suppresses this claim entirely (the #941 a A2 fix —
+        # the clean line must not ride alongside the unproven WARN; a
+        # carrier that HELD the grant but whose unset failed takes the
+        # WARN arm below, never this claim).
         echo "git safe.directory not set for $OPENCODE_USER (nothing to remove)."
         log "git safe.directory: not set for $OPENCODE_USER"
     fi

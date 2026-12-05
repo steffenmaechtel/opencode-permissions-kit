@@ -181,9 +181,11 @@ openchamber_core() {
     if [ "$OC_YES" != true ]; then
         # (#370 a E3): default n (the conventions' system-change
         # direction, agent/conventions.md "Interactive prompts" —
-        # removal changes the system). Under the old y default an unattended EOF (the
-        # fallback confirm follows the caller's default) REMOVED
-        # the bypass files; scripted callers use --yes.
+        # removal changes the system; under the OLD y default an
+        # unattended EOF — which then followed the caller's default —
+        # REMOVED the bypass files). Since #924 U3 every ui_confirm
+        # declines a failed read under any default, so n now guards
+        # Enter/garbage resolution; scripted callers use --yes.
         if ! ui_confirm "Remove them now?" "n"; then
             ui_detail "kept — 'sudo opk openchamber-secure' removes them later"
             ui_detail "restart OpenChamber if it is running (full stop + start)"

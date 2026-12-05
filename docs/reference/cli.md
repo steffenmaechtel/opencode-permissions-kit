@@ -21,7 +21,8 @@ settings pin (asks first; `--yes` skips the question) and records the opt-in
 so `opk update` re-applies the pin. Idempotent. A pre-existing policy file
 with other content is announced and replaced by this command; `opk update`
 and the install opt-in never overwrite such a file. `opk uninstall` removes
-the file only when it is still byte-identical to the pin the kit wrote.
+the file only when it is still byte-identical to the pin the kit wrote
+(apart from trailing blank lines).
 Manual steps: [the how-to](../how-to/openchamber.md#prevent-the-bypass-the-policy-pin).
 
 ## wsl-add-opencode-1-fix

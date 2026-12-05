@@ -2451,5 +2451,27 @@ else
     fail "openchamber staging green leg broken (rc=$_uf902_rc out=$_uf902_out) (#902 sweep)"
 fi
 
+# --- #941 a C1/C3/C4: the docs claim sweep (openchamber + safe.directory) ----------
+# The byte-equality wording lives on four pages (files.md row + sentence,
+# cli.md, openchamber.md, uninstall.md) with the trailing-blank-lines
+# nuance named, and the stale pre-#924 claims stay swept. Docs pins are
+# the raw un-ridden shape (agent/conventions.md "Source-counting pins");
+# counts verified 1 per file at pin time.
+FILES_MD="$SCRIPT_DIR/../../docs/reference/files.md"
+UNINSTALL_MD="$SCRIPT_DIR/../../docs/how-to/uninstall.md"
+OPENCHAMBER_MD="$SCRIPT_DIR/../../docs/how-to/openchamber.md"
+check_absent "files.md: the stale 'pins the kit wrapper' uninstall claim stays swept (#941 a C1)" \
+    "$FILES_MD" -qF 'pins the kit wrapper'
+check "files.md: the uninstall removal claim carries the trailing-blank-lines nuance (#941 a C3)" \
+    grep -qF -- 'apart from trailing blank lines' "$FILES_MD"
+check "cli.md: the uninstall removal claim carries the trailing-blank-lines nuance (#941 a C3)" \
+    grep -qF -- 'apart from trailing blank lines' "$CLI_MD"
+check "openchamber.md: the uninstall removal claim carries the trailing-blank-lines nuance (#941 a C3)" \
+    grep -qF -- 'apart from trailing blank lines' "$OPENCHAMBER_MD"
+check "uninstall.md: the uninstall removal claim carries the trailing-blank-lines nuance (#941 a C3)" \
+    grep -qF -- 'apart from trailing blank lines' "$UNINSTALL_MD"
+check "uninstall.md: the safe.directory survival claim distinguishes wildcard from path entries (#941 a C4)" \
+    grep -qF 'cannot be told apart from the kit' "$UNINSTALL_MD"
+
 # --- Summary ----------------------------------------------------------------------
 suite_done "update-flags tests"
