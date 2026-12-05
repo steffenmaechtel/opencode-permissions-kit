@@ -176,7 +176,11 @@ After `ddev config` the same hook also writes the dev-owned flag into the
 fresh `.ddev/config.yaml` when dev-owned mode is on — new projects are
 dev-owned from birth. When the write fails (a clone whose config arrived
 without group write), the hook prints a WARNING naming the retry commands;
-the `ddev` command itself still succeeds.
+the `ddev` command itself still succeeds. The retry hint carries a
+`<project-path>` placeholder instead of the project's real path — hostile
+directory names must never land inside a command the operator is invited
+to paste into a root shell (#925). Copy the project path from the same
+row's display, which names it scrubbed (weird bytes render as `?`).
 
 Edge case: content written by the *agent's* ddev session (running as
 `opencode` directly) lacks the automatic heal — run any `ddev` command in
