@@ -425,6 +425,35 @@ fi
 check_live "ddev-hosts root exec child guards its own sourcing (#866 a B1)" "$KIT" \
     -qF 'command -v "$2" >/dev/null 2>&1 || {'
 
+# --- #927: the status/doctor exec arms carry the not-found guard -----------
+# The two arms exec'd their management scripts unguarded: on a damaged
+# library (the script missing) dash died with its raw "cannot open"
+# failure and rc 2 -- which the documented verdict contract (0 green,
+# 1 alerts, 2 warnings) reads as the tolerable "warnings" verdict on
+# automation consumers like `opk status --short`. The guard every
+# sibling exec arm carries refuses with the ui_error line and exit 1.
+# The rc assert is EXACTLY 1: rc 2 is the unguarded regression this
+# pin exists to catch, rc 0 would be a silent fall-through.
+SD_NOLIB="$WORK/sd-nolib"
+mkdir -p "$SD_NOLIB/bin" "$SD_NOLIB/management"
+cp "$KIT" "$SD_NOLIB/bin/opk"
+_st_rc=0
+_st_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOLIB/bin/opk" status --short 2>&1 >/dev/null)" || _st_rc=$?
+if [ "$_st_rc" -eq 1 ] &&
+    printf '%s' "$_st_out" | grep -qF "status.sh not found"; then
+    pass "not-found guard: a missing status.sh refuses with exit 1, not rc 2 (#927)"
+else
+    fail "not-found guard: a missing status.sh must refuse exit 1 (rc=$_st_rc got: $_st_out) (#927)"
+fi
+_do_rc=0
+_do_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOLIB/bin/opk" doctor "$WORK" 2>&1 >/dev/null)" || _do_rc=$?
+if [ "$_do_rc" -eq 1 ] &&
+    printf '%s' "$_do_out" | grep -qF "doctor.sh not found"; then
+    pass "not-found guard: a missing doctor.sh refuses with exit 1, not rc 2 (#927)"
+else
+    fail "not-found guard: a missing doctor.sh must refuse exit 1 (rc=$_do_rc got: $_do_out) (#927)"
+fi
+
 # (#370 a E3): the bypass-removal prompt defaults to n (the
 # conventions' system-change default, agent/conventions.md
 # "Interactive prompts"; under the old y default an unattended EOF

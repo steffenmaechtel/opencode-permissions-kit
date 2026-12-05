@@ -245,6 +245,17 @@ cmd="${1:-}"
 
 case "$cmd" in
     status)
+        # Not-found guard (the config|update/uninstall sibling shape,
+        # issue #927): a damaged library -- the management script
+        # missing -- must refuse loud. Unguarded, dash's raw failure
+        # exits 2, which the documented verdict contract (0 green,
+        # 1 alerts, 2 warnings) reads as the tolerable "warnings"
+        # verdict; the guard hands the operator the ui_error line and
+        # exit 1 instead.
+        if [ ! -f "$LIBDIR/management/status.sh" ]; then
+            ui_error "$LIBDIR/management/status.sh not found — is the kit installed?"
+            exit 1
+        fi
         exec sh "$LIBDIR/management/status.sh" "$@"
         ;;
     doctor)
@@ -258,6 +269,14 @@ case "$cmd" in
         # project at once -- one fresh doctor process per discovered
         # opk.json-marker project (the deduped list spawns the children);
         # no sudo here either -- the elevation happens inside handover.
+        # Not-found guard (the status arm's shape, issue #927): a
+        # missing doctor.sh refuses loud -- the exit-code contract
+        # mirrors status's, so dash's raw rc-2 failure would collide
+        # with the warnings verdict the same way.
+        if [ ! -f "$LIBDIR/management/doctor.sh" ]; then
+            ui_error "$LIBDIR/management/doctor.sh not found — is the kit installed?"
+            exit 1
+        fi
         exec sh "$LIBDIR/management/doctor.sh" "$@"
         ;;
     config | update)
