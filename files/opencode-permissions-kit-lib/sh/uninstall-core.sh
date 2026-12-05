@@ -904,12 +904,15 @@ un_umask_remove() {
 # success echo printed over a silenced gpasswd failure.
 un_group_membership_remove() {
     # The group renders SANITIZED (#872, the update.sh audit-row idiom):
-    # the display copy feeds the [DRY]/success/WARN rows and their log
-    # twins below. Provenance: OPENCODE_GROUP is the install.conf value
-    # (no shape gate covers this key), overridden by the live `id -gn`
-    # probe in un_context_load whenever the agent user resolves — the raw
-    # conf value reaches this function exactly when it does not (already
-    # removed, foreign host). Every byte outside A-Za-z0-9_.- becomes '?'
+    # the display copy feeds exactly four rows below — the [DRY] echo,
+    # the success echo, the success log twin and the WARN echo (the WARN
+    # row's own log twin names no group). Provenance: OPENCODE_GROUP is
+    # the install.conf value (no shape gate covers this key), overridden
+    # by the live `id -gn` probe in un_context_load whenever that probe
+    # succeeds — the raw conf value reaches this function when it does
+    # not (already removed, foreign host) or when the probe errors while
+    # the name still resolves (mid-run resolution loss). Every byte
+    # outside A-Za-z0-9_.- becomes '?'
     # — spaces and UTF-8 bytes included — so a charset-clean value shows
     # as written. The raw value stays in OPENCODE_GROUP for the
     # membership grep and the gpasswd argv below (the argv-gate class

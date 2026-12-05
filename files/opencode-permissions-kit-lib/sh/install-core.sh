@@ -848,7 +848,8 @@ do_plan_phase() {
     # names the sharing group (the step-1 error/success/log rows, the
     # project-roots menu prompt, the agents-migration success rows and
     # the move/copy menu label). Provenance: this is the LIVE `id -gn`
-    # result over the just-created user (never install.conf — the
+    # result over the just-created user, or the canonical OPENCODE_USER
+    # literal when that probe fails (never install.conf — the
     # installer does not source it); the group database is root-owned and
     # hand-editable, and no shape gate covers this probe. Every byte
     # outside A-Za-z0-9_.- becomes '?' — spaces and UTF-8 bytes included
