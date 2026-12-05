@@ -1787,6 +1787,49 @@ case "$errout" in
         fail "ensure-shared prints the long-form fallback (got: $errout)"
         ;;
 esac
+
+# (#942) the failure hint is a paste-me sudo command: the
+# ${1:-$PWD/.ddev} default makes the interpolated path DERIVED (the
+# caller's cwd), so a quote/backtick/$ byte in a planted cwd breaks the
+# printed quotes and the pasted line executes the planted fragment in
+# the sudo shell (the #824/#925 D4 placeholder class). Hostile-cwd
+# drive through the failure arm (bare ensure-shared from the planted
+# cwd, direct branch, failing helper stub): the hint carries the
+# "<project>/.ddev" placeholder, none of the hostile bytes reach the
+# pasted command, and the planted fragment never executes (marker
+# proof). The assertion scope is the extracted hint ROW — the info row
+# above legitimately renders the raw cwd (display, not a paste-me
+# command).
+_es942_name='p"`;$(touch PWNED942); #'
+mkdir -p "${WORK:?}/es-942/$_es942_name/.ddev"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/es-helper-fail"
+cp "$WORK/es-helper-fail" "$LIB/bin/ddev-as-opencode"
+chmod +x "$LIB/bin/ddev-as-opencode"
+_es942_rc=0
+_es942_out="$(cd "${WORK:?}/es-942/$_es942_name" &&
+    OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" ensure-shared 2>&1)" || _es942_rc=$?
+_es942_hint="$(printf '%s\n' "$_es942_out" | grep -- '--opk-ensure-shared' || true)"
+if [ "$_es942_rc" -ne 0 ] &&
+    printf '%s' "$_es942_hint" | grep -qF -- '--opk-ensure-shared "<project>/.ddev"' &&
+    ! printf '%s' "$_es942_hint" | grep -qF 'PWNED942' &&
+    ! printf '%s' "$_es942_hint" | grep -qF 'p"`' &&
+    [ ! -e "${WORK:?}/es-942/$_es942_name/PWNED942" ]; then
+    pass "ensure-shared failure hint: placeholder, no hostile bytes, nothing executed (#942)"
+else
+    fail "ensure-shared failure hint: placeholder, no hostile bytes, nothing executed (#942) (rc=$_es942_rc hint=$_es942_hint)"
+fi
+cp "$WORK/es-helper-master" "$LIB/bin/ddev-as-opencode"
+chmod +x "$LIB/bin/ddev-as-opencode"
+
+# Source pins (the #925 D4 discipline): the placeholder spelled exactly
+# once, and no interpolated-hint spelling anywhere in the dispatcher.
+_es942_n="$(live_src "$KIT" | grep -cF -- '--opk-ensure-shared \"<project>/.ddev\"' || true)"
+[ "$_es942_n" -eq 1 ] &&
+    pass "ensure-shared placeholder hint count is 1 (#942)" ||
+    fail "ensure-shared placeholder hint drifted (got $_es942_n of 1) (#942)"
+check_absent "no ensure-shared hint interpolates the derived dir anymore (#942)" \
+    "$KIT" -qF -- '--opk-ensure-shared \"$_es_dir\"'
+
 unset ES_MARKER
 
 # List drift guard: install.sh's fetch_kit() list and update.sh's KIT_FILES

@@ -1418,7 +1418,18 @@ else
 fi
 check_live "reshare detect: status.sh prints the opk ensure-shared one-command fix (issue #159)" \
     "$STATUS_CORE" \
-    -qF 'opk ensure-shared \"$_st_dkey\"'
+    -qF 'opk ensure-shared \"<project>/.ddev\"'
+# (#942) the share fix hint is a paste-me command: the path part is the
+# "<project>/.ddev" placeholder — the scan-derived name is only
+# control-byte-stripped, so a planted quote/backtick/$ byte breaks the
+# printed quotes, and the pasted ensure-shared command does the sudo
+# hop itself. Count + absence mirror the #925 D4 source discipline.
+_n_942="$(live_src "$STATUS_CORE" | grep -cF 'opk ensure-shared \"<project>/.ddev\"' || true)"
+[ "$_n_942" -eq 1 ] &&
+    pass "share fix hint placeholder count is 1 (#942)" ||
+    fail "share fix hint placeholder drifted (got $_n_942 of 1) (#942)"
+check_absent "no share fix hint interpolates the scan-derived path anymore (#942)" \
+    "$STATUS_CORE" -qF 'opk ensure-shared \"$_st_dkey\"'
 check "reshare detect: status.sh fix line is the short form only (no raw helper call)" \
     sh -c "! grep -q -- '--opk-ensure-shared' \"\$1\" && ! grep -q -- '--opk-ensure-shared' \"\$2\"" _ "$STATUS" "$STATUS_CORE"
 if live_src "$STATUS_CORE" |

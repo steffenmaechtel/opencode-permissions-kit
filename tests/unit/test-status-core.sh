@@ -1838,6 +1838,45 @@ else
     fail "share-scan gate must fire on a truncated ddev-handover.sh (out=$_gate_share_out) (#456)"
 fi
 
+# (#942) executed hostile drive through the share scan's fix hint: the
+# hint row is a paste-me command, and the scan-derived project name is
+# only control-byte-stripped — a planted quote/backtick/$ byte survives
+# the strip and would break the printed quotes of the pasted line, which
+# does the sudo hop itself (the #824/#925 D4 placeholder class). The
+# detection lib is a scratch stub here: the drive's subject is the
+# RENDER row, not the detector (that one is driven in
+# test-ddev-as-opencode.sh), so the drive needs no user-owned fixture
+# and stays host-shape-free. The sh -c sources ui.sh (the real render
+# helpers) and status-core.sh (the extracted function's scan helper
+# _st_ddev_scan) beside the extracted function itself. The assertion
+# scope is the extracted hint
+# ROW — the warn row above legitimately renders the (tr-stripped) path
+# for the operator to copy.
+_942_work="$(work_new)"
+_942_name='q"`;$(touch PWNED942); #'
+mkdir -p "${_942_work:?}/roots/r/$_942_name/.ddev" "${_942_work:?}/lib/sh"
+printf 'ddev_reshare_needed() { return 0; }\n' >"${_942_work:?}/lib/sh/ddev-handover.sh"
+printf '%s\n' "$_942_work/roots/r" >"${_942_work:?}/projects.conf"
+_942_out="$(PATH='/usr/bin:/bin' sh -c '
+    . "$1"
+    . "$4"
+    OPENCODE_USER=nosuchopkuser456
+    ST_CALL_DIR="$2/call/management"
+    LIBDIR="$2/lib"
+    PROJECTS_CONF="$2/projects.conf"
+    eval "$3"
+    _st_ddev_share_scan
+' x "$_gate_ui" "$_942_work" "$(extract_func "$LIB" _st_ddev_share_scan)" "$LIB" 2>&1)"
+_942_hint="$(printf '%s\n' "$_942_out" | grep -- 'opk ensure-shared' || true)"
+if printf '%s' "$_942_hint" | grep -qF 'opk ensure-shared "<project>/.ddev"' &&
+    ! printf '%s' "$_942_hint" | grep -qF 'PWNED942' &&
+    ! printf '%s' "$_942_hint" | grep -qF 'q"`' &&
+    [ ! -e "${_942_work:?}/roots/r/$_942_name/PWNED942" ]; then
+    pass "hostile project name through the share-scan fix hint: placeholder, no hostile bytes (#942)"
+else
+    fail "hostile project name through the share-scan fix hint: placeholder, no hostile bytes (#942) (out=$_942_out)"
+fi
+
 # --- 8. Git protection section (issue #764 topic 2) ---------------------------------
 # status_section_git_protection at function level: the real status-core
 # plus the real git-protection core, the ui helpers stubbed to tagged
