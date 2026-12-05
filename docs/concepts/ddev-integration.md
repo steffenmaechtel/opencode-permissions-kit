@@ -195,8 +195,14 @@ missing` line) so a failing `git pull` on `.ddev/` content does not stay
 unexplained. Its fix hint — and the fallback `opk ensure-shared` prints
 when the heal could not run — carry a `<project>/.ddev` placeholder
 instead of the real path, for the same reason as the retry hints above:
-hostile directory names must never land inside a pasted command. Copy
-the path from the warning row next to the hint.
+hostile directory names must never land inside a pasted command. The
+real path sits on the report row beside each hint (the `ddev share`
+warning, respectively the heal's info row). A copied path stays
+paste-safe only while its name carries no quotes or shell
+metacharacters — a hostile directory name holds exactly those bytes, so
+complete the placeholder by tab-completion instead of pasting a copied
+hostile name, or take the row's first remedy (any ddev command in the
+project).
 
 ### Multiple checkouts of one repo (git worktrees)
 

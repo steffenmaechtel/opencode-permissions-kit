@@ -691,9 +691,11 @@ OPENCODE_USER is empty or missing (fell back to 'opencode')"
             # default makes the value DERIVED (the caller's cwd), and a
             # quote/backtick/$ byte in a planted cwd or project name
             # breaks the printed quotes — the pasted line then executes
-            # the planted fragment inside the sudo shell. $_es_user is
-            # charset-gated above and $_es_helper is LIBDIR-derived
-            # (kit-controlled): both stay safe by construction. The
+            # the planted fragment in the pasting operator's shell,
+            # before sudo even starts. $_es_user is charset-gated
+            # above; $_es_helper is LIBDIR-derived (the install or
+            # checkout's own path — developer-controlled, no
+            # hostile-cwd input, but not quote-free by contract). The
             # actual path is on the info row above.
             ui_detail "      sudo -u $_es_user $_es_helper --opk-ensure-shared \"<project>/.ddev\""
             exit "$_es_rc"
