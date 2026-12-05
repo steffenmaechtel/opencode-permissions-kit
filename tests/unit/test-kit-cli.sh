@@ -9,6 +9,7 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KIT="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/bin/opk"
 HOCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/handover-core.sh"
+CLI_MD="$SCRIPT_DIR/../../docs/reference/cli.md"
 OCCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/openchamber-core.sh"
 # The real ui lib: the openchamber #892 pin calls openchamber_core
 # directly (a dispatcher round-trip would die on the sudo loop guard
@@ -1136,6 +1137,55 @@ if [ ! -e "$_ho_pin_dir/log" ] &&
 else
     fail "executor loop: a symlinked parent must refuse loud without running the executors (#422)"
 fi
+
+# --- #926: leading-dotdot operands are refused at the form gate ---------------------
+# ".." and "../x" match none of the mid/trailing patterns and slip past
+# validation into the executors — under a symlinked logical cwd the
+# exec-time walk then checks a phantom chain (it joins the logical $PWD
+# and normalizes lexically: realpath -s consumes the ".." against the
+# link's parent) while find/chown resolve the raw operand from the
+# kernel cwd. Probed 2026-12-05: from a symlinked cwd the pre-fix walk
+# ADMITTED ../real/tree while the kernel-resolved chain carried a
+# symlink. Driven through the real wrapper from INSIDE the link, on an
+# operand that resolves to a real tree — the refusal must name the FORM
+# gate ("slash/dotdot path form", leg-specific: the walk's refuse says
+# "crosses a symlinked path component"), never the walk's verdict.
+for _leaddot in ".." "../real/tree"; do
+    _ld_rc=0
+    _ld_err="$(cd "$HO_WALK/link-parent" &&
+        OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_leaddot" --dry-run 2>&1 >/dev/null)" || _ld_rc=$?
+    case "$_ld_err" in
+        *"slash/dotdot path form"*)
+            pass "handover refuses leading-dotdot form '$_leaddot' from a symlinked cwd (#926)"
+            ;;
+        *)
+            fail "handover refuses leading-dotdot form '$_leaddot' from a symlinked cwd (#926, rc=$_ld_rc got: $_ld_err)"
+            ;;
+    esac
+done
+# the dot-LEADING forms stay admitted (#926 commission edge): the new
+# gate arm must not swallow "." / "./x" — they carry no ".." to consume
+# and the lexical join keeps any symlink inside the walked chain, so a
+# symlinked cwd over-refuses there (never under). Both dry-run clean
+# from a PHYSICAL cwd and hand the plan back (rc 0, "would hand over").
+for _plaindot in "." "./tree"; do
+    _pd_rc=0
+    _pd_out="$(cd "$HO_WALK/real" && run_kit handover me "$_plaindot" --dry-run)" || _pd_rc=$?
+    case "$_pd_out" in
+        *"would hand over: $_plaindot ->"*)
+            pass "handover --dry-run keeps admitting '$_plaindot' (#926 edge)"
+            ;;
+        *)
+            fail "handover --dry-run must keep admitting '$_plaindot' (#926 edge, rc=$_pd_rc got: $_pd_out)"
+            ;;
+    esac
+    [ "$_pd_rc" = 0 ] ||
+        fail "handover --dry-run of '$_plaindot' must exit 0 (#926 edge, got: $_pd_out)"
+done
+# the documented invariant matches the gate (docs pin, raw shape —
+# markdown stays rider-exempt per conventions.md "Source-counting pins")
+check "docs: cli.md handover guardrail names the .. refusal invariant (#926)" \
+    grep -qF -- 'a `..` component anywhere' "$CLI_MD"
 
 # --- #415 extraction wiring: resolver loud abort + pairing guard --------------------
 # A damaged library (handover-core.sh missing) must refuse loud, never

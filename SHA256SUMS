@@ -34,7 +34,7 @@ de5c77fd35dc899a27eda168f87c514d559eadb2a4d3a85985e944a4d165e986  files/opencode
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
 87473b55d33b46b0eab3915f77e3d88df2972cd7c2e8e4d9d9abd90c79c82cdf  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 99220933fe07c720fd618e09112af52b1862142d90ca5089ab90b79a21a248d5  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
-9ef1fe1a4850a58b74a2e2be8944a0dd2466bb5edc2daf31cded0a23c3ea3aa3  files/opencode-permissions-kit-lib/sh/handover-core.sh
+44521e08507fe83aca528dc9f2112b84daa46597ad98456c2407f79deaebb99b  files/opencode-permissions-kit-lib/sh/handover-core.sh
 67d0b88402726ef10c11a89f59b4740eda71fcb86bd96044fc5dacbce63b763b  files/opencode-permissions-kit-lib/sh/install-core.sh
 fd0cd9c0722fc28a2e83ba85981e4c2c9cc973be5185fde9475db3d22fcca38c  files/opencode-permissions-kit-lib/sh/log.sh
 317f66256507b507bb419cf8b1eaf0a5e45ac11c0fdd1c1cf10db42be333b622  files/opencode-permissions-kit-lib/sh/openchamber-core.sh

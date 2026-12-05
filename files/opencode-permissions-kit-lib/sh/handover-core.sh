@@ -72,8 +72,11 @@
 # operand's absolute lexical chain — realpath -s normalizes without
 # ever resolving symlinks, so the walk sees the ORIGINAL names the
 # executors act on; a relative operand is prefixed with $PWD first
-# (validation refuses the dot/dotdot/slash forms, the normalizer only
-# cleans the spelling). String ops only: spaced paths survive.
+# (validation refuses the dot/dotdot/slash forms — leading dotdot
+# included, see the form gate: a ".." consumed lexically against a
+# symlinked logical $PWD would anchor the walk on a chain the
+# kernel-resolving executors never touch). String ops only: spaced
+# paths survive.
 # Returns 1 on the FIRST link component.
 _ho_chain_sane() {
     _hcs_path="$1"
@@ -365,8 +368,23 @@ handover_core() {
         # (which sees the resolved form): "/" is a system root, not
         # a form error, but "x/", "x/..", "a/../b" and "x/./y" into
         # a project tree are exactly the bypasses.
+        # LEADING dotdot forms join the refusal (#926): ".." and
+        # "../x" matched none of the mid/trailing patterns — and the
+        # exec-time walk cannot inspect them faithfully either. The walk joins the
+        # logical $PWD and normalizes lexically (realpath -s), so
+        # under a symlinked logical cwd "../x" checks a phantom chain
+        # (the ".." consumes the link's parent on paper) while
+        # find/chown/chmod resolve the raw operand from the kernel
+        # cwd (the physical parent) — the re-walk would inspect a
+        # chain the executors never touch. Refusing the spelling
+        # outright is resolution-shape-independent. The dot-LEADING
+        # forms stay admitted: "." and "./x" carry no ".." to
+        # consume, the lexical join keeps any symlink inside the
+        # walked chain (realpath -s strips the dot lexically — for
+        # these forms that is only the leading "./"), so a symlinked
+        # cwd over-refuses there, never under.
         case "$_ho_a" in
-            */ | */. | *//* | */./* | */.. | */../*)
+            */ | */. | *//* | */./* | */.. | */../* | .. | ../*)
                 _ho_err "handover: '$_ho_a' carries a slash/dotdot path form — pass the path itself""\
  (symlink gates cannot see through trailing slashes or .. components)"
                 ;;
@@ -591,9 +609,10 @@ PYEOF
         [ "$_ho_a" = "--dry-run" ] && continue
         # [ -L ] refuse + race-aware executors (review 0.0.39h F10;
         # TOCTOU window closed 0.0.43a F16; slash-form bypass closed
-        # 0.0.44a V2, mid-dot 0.0.45c S7 — validation refuses x/,
-        # x//, x/., x/./y before this loop, so both executors below
-        # only ever see slash-free operands). ORDER is DIRECTION-
+        # 0.0.44a V2, mid-dot 0.0.45c S7, leading-dotdot #926 —
+        # validation refuses x/, x//, x/., x/./y, .. and ../x
+        # before this loop, so both executors below only ever see
+        # form-clean operands). ORDER is DIRECTION-
         # DEPENDENT (0.0.45c S4 dev->agent; 0.0.45d W1 restored the
         # reverse for agent->dev — the S4 reorder had closed the
         # dev->agent window but re-opened scan-then-act for `me`):
