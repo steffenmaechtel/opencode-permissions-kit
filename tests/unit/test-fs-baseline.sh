@@ -344,7 +344,12 @@ mkdir -p "$HG9/proj/.git/hooks" "$HG9BIN"
 printf 'c\n' >"$HG9/proj/.git/config"
 printf '#!/bin/sh\n' >"$HG9/proj/.git/hooks/planted-x"
 chmod 755 "$HG9/proj/.git/hooks/planted-x"
+# setfacl/getfacl are not POSIX-baseline (hosts without the acl
+# package ship without them): a missing tool shrinks the stub instead
+# of a set -e setup abort (#955) — the ACL legs keep their named fail
+# rows.
 for _t in sh find cat chgrp chmod setfacl chown mktemp dirname stat rm xargs; do
+    command -v "$_t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_t")" "$HG9BIN/$_t"
 done
 HG9RC=0
@@ -418,7 +423,10 @@ printf 'sm\n' >"$WORK/heal-twin1/proj/.git/modules/vendor/pkg/config"
 # link would write THROUGH the link at the real binary (probed: the
 # redirect follows, permission denied at /usr/bin only because the
 # suite user is not root).
+# Same #955 pre-check as the HG9 stub above (setfacl not POSIX-baseline):
+# absence shrinks the stub, never a set -e setup abort.
 for _t in sh cat chgrp chmod setfacl chown mktemp dirname stat rm xargs wc; do
+    command -v "$_t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_t")" "$WORK/heal-twin1-bin/$_t"
 done
 cat >"$WORK/heal-twin1-bin/find" <<STUB_EOF
@@ -804,7 +812,11 @@ V9ROOT=$(mktemp -d)
 mkdir -p "$V9ROOT/d1" "$V9ROOT/d2" "$V9ROOT/d3"
 chmod 700 "$V9ROOT" "$V9ROOT/d1" "$V9ROOT/d2" "$V9ROOT/d3"
 STUBBIN=$(mktemp -d)
-REAL_SETFACL="$(command -v setfacl)"
+# setfacl is not POSIX-baseline (hosts without the acl package): on
+# such a host the empty exec target dies at exec time inside the stub
+# (rc 127 via the leg's rc idiom) — never a set -e abort at this
+# assignment (#955).
+REAL_SETFACL="$(command -v setfacl 2>/dev/null || true)"
 cat >"$STUBBIN/setfacl" <<EOF
 #!/bin/sh
 case "\$*" in *"/d2"*) exit 1 ;; esac
@@ -1450,7 +1462,10 @@ mkdir -p "$W23NPBIN" "$W23NP/proj"
 chmod 700 "$W23NP/proj"
 printf 'nopy\n' >"$W23NP/proj/f"
 chmod 600 "$W23NP/proj/f"
+# Same #955 pre-check as the HG9 stub above (setfacl/getfacl not
+# POSIX-baseline): absence shrinks the stub, never a set -e setup abort.
 for _t in sh find cat chgrp chmod setfacl chown mktemp dirname stat getfacl grep rm xargs wc; do
+    command -v "$_t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_t")" "$W23NPBIN/$_t"
 done
 W23NPRC=0
@@ -1471,7 +1486,10 @@ mkdir -p "$W23NPBIN2"
 # reset the fixture the 11b run already baselined: the loud abort must
 # leave the file at 600, proving no pass ran at all
 chmod 600 "$W23NP/proj/f"
+# Same #955 pre-check as the W23NP stub above (setfacl/getfacl not
+# POSIX-baseline): absence shrinks the stub, never a set -e setup abort.
 for _t in sh find chgrp chmod setfacl chown mktemp dirname stat getfacl grep rm xargs wc; do
+    command -v "$_t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_t")" "$W23NPBIN2/$_t"
 done
 W23CATRC=0

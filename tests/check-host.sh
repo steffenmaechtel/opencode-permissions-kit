@@ -11,7 +11,8 @@
 # missing — reported as info only), 1 = required tools missing.
 #
 # Required for the unit suite (make test):
-#   git, make, python3, shellcheck
+#   git, make, python3, shellcheck, bash, setfacl + getfacl (the acl
+#   package — the ACL fixtures fail named rows without them, #955)
 #   shfmt — EXACT version v3.14.1 (format gate; formatting output
 #           drifts between shfmt versions, so the pin is hard:
 #           make install-shfmt installs it, downloading only when
@@ -106,6 +107,17 @@ check setsid "hermetic ui tests (detach the controlling tty)" "$APT util-linux"
 check script "pty capture for prompt pins — test-ui, test-kit-cli, test-uninstall, test-uninstall-core, test-browser-bridge (util-linux -qec)" "$APT util-linux"
 check seq "probes in test-skills-lint + test-line-length (pr-00263 a F26 — load-bearing counters)" "$APT coreutils"
 check timeout "no-hang discriminators in test-doctor + test-project-paths (#357 a A1 pins — rc 124 vs rc 1)" "$APT coreutils"
+check bash "shell-family pins: stdin-anchor 1d fails, ddev-as-opencode Y2/bash skips without it (#955)" "$APT bash"
+check setfacl "ACL fixtures in test-fs-baseline — the acl package; without it the stubs shrink and the legs fail named (#955)" "$APT acl"
+check getfacl "ACL fixtures in test-fs-baseline — same acl package as setfacl (#955)" "$APT acl"
+
+# getent — the unit suite TOLERATES its absence (#955: the stub
+# builds shrink and the product's getent | cut pipelines degrade to
+# empty homes, rc-blind): informational, never blocking. Absence is
+# rare (probed 2026-12-06: Alpine 3.12/3.20 and debian-slim all
+# carry it), so no install hint — no single distro command fits the
+# hosts that trim the applet away.
+check_opt getent "getent-gated arms in status/doctor render skip rows without it (musl shape, tolerated)" ""
 
 # shfmt — the canonical format gate (make lint, issue #255 stage 0a).
 # The version pin is EXACT on purpose: 3.7.0 and 3.12.0 each reformat
