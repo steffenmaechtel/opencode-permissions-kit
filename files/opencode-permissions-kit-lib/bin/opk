@@ -245,9 +245,9 @@ cmd="${1:-}"
 
 case "$cmd" in
     status)
-        # Not-found guard (the config|update/uninstall sibling shape,
-        # issue #927): a damaged library -- the management script
-        # missing -- must refuse loud. Unguarded, dash's raw failure
+        # Not-found guard (the config|update/upgrade-opencode/uninstall
+        # sibling shape, issue #927): a damaged library -- the management
+        # script missing -- must refuse loud. Unguarded, dash's raw failure
         # exits 2, which the documented verdict contract (0 green,
         # 1 alerts, 2 warnings) reads as the tolerable "warnings"
         # verdict; the guard hands the operator the ui_error line and
