@@ -292,9 +292,10 @@ loudly and keeps the config as the locator. Linked worktrees of a
 migrated project are repaired by their MAIN project's revert — a
 worktree registration is never moved itself. The storage directory
 itself stays — remove it manually once empty. `opk uninstall` offers
-the same revert before the library goes; a declined revert lands in
-its manual-cleanup list (the pointer layout keeps working without
-the kit — it is plain git).
+the same revert before the library goes (default: no — a mass tree
+change is not entered by an unkeyed Enter; `--yes` or an explicit `y`
+consents), and a declined revert lands in its manual-cleanup list
+(the pointer layout keeps working without the kit — it is plain git).
 
 ## Limits
 

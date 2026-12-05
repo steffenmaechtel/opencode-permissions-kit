@@ -428,10 +428,12 @@ check_live "ddev-hosts root exec child guards its own sourcing (#866 a B1)" "$KI
 # (#370 a E3): the bypass-removal prompt defaults to n (the
 # conventions' system-change default, agent/conventions.md
 # "Interactive prompts"; under the old y default an unattended EOF
-# followed the caller's default and REMOVED the files), and the
-# fallback ui_confirm header no longer claims "fails closed" (EOF
-# follows the caller's default — sh/ui.sh documents the true
-# semantics). Comment-strip ridden: a commented-out call must not count.
+# followed the caller's default and REMOVED the files). Since #924 U3
+# the fallback ui_confirm resolves a FAILED read (EOF) to the decline
+# like its ui.sh twin (the prompt_yn #822 U8 rule) — the header below
+# states the TRUE semantics and must not drift back to a claim that an
+# unattended EOF follows the default. Comment-strip ridden: a
+# commented-out call must not count.
 # The prompt call moved to openchamber-core.sh with the #415 wave-1
 # extraction; the fallback ui_confirm header pin below stays on $KIT
 # (the fallback helper is dispatcher-level).
@@ -440,6 +442,12 @@ if live_src "$OCCORE" | grep -qF 'ui_confirm "Remove them now?" "n"'; then
 else
     fail "bypass-removal prompt defaults to n (#370 a E3)"
 fi
+# #941 a C2: the n-default rationale's old mechanism claim ("the fallback
+# confirm follows the caller's default") must stay swept — since #924 U3
+# the fallback declines a FAILED read under any default; the comment now
+# carries the past-tense form. Absence pin (un-ridden by design).
+check_absent "openchamber-core: no pre-#924 EOF-mechanism claim survives (#941 a C2)" \
+    "$OCCORE" -qF "follows the caller's default"
 # wrap-robust (round a A5): join the extracted lines first -- the old
 # single-line grep passed only because the phrase happened to wrap
 # mid-comment in bin/opk; a benign reflow would have flipped the pin
@@ -1754,8 +1762,9 @@ fi
 # --- damaged-library fallback ui_confirm (issue #187 C) -------------------------
 # The fallback definition in bin/opk exists only for a damaged library
 # (sh/ui.sh missing) — extract it and run it standalone under a real
-# pty (script(1)): it reads /dev/tty ONLY (no stdin fallback; EOF or
-# unrecognized input follows the CALLER'S default, #370 a E3). Mixed-
+# pty (script(1)): it reads /dev/tty ONLY (no stdin fallback;
+# unrecognized input follows the CALLER'S default, #370 a E3; a FAILED
+# read — EOF — declines since #924 U3, pinned below). Mixed-
 # case answers must be honored — the old arms y|Y|yes|YES mapped
 # Yes/No/yEs to the DEFAULT, silently declining an explicit yes and
 # accepting an explicit no under a y default. Unknown input falls
@@ -1798,6 +1807,34 @@ oc_pin "opk fallback: unknown input falls back to a y default (issue #187 A clas
 oc_pin "opk fallback: unknown input falls back to an n default (issue #187 A class)" garbage n no
 oc_pin "opk fallback: padded ' y' accepted under an n default (#189 a W2)" " y" n yes
 oc_pin "opk fallback: trailing-space 'no ' declines under a y default (#189 a W2)" "no " y no
+# #924 U3: EOF is never consent — a FAILED read declines under a y
+# default too (the ui.sh twin's alignment with prompt_yn's #822 U8
+# rule). The fallback reads /dev/tty ONLY, so the leg runs under a real
+# pty (script(1)) with one ^D byte; the driver forces canonical mode
+# first (the #838 a D1 note: script copies the invoking terminal's
+# termios, a raw-mode parent would deliver \004 as a literal byte and
+# false-red the pin through the unknown-input arm).
+cat >"$WORK/opk-uc-eof-driver.sh" <<'OCEOF'
+#!/bin/sh
+stty icanon 2>/dev/null || :
+eval "$(cat "${OPK_UC_SRC:?}")"
+if ui_confirm "Remove them now?" "${1:?}"; then
+    echo "RESULT=yes"
+else
+    echo "RESULT=no"
+fi
+OCEOF
+oc_eof_pin() { # <desc> <default> <expected result yes|no>
+    _oceol=$(printf '\004' | OPK_UC_SRC="$WORK/opk-uc-fn.sh" \
+        script -qec "sh '$WORK/opk-uc-eof-driver.sh' '$2'" /dev/null 2>/dev/null |
+        tr -d '\r' | grep -a RESULT | tail -1)
+    case "$_oceol" in
+        "RESULT=$3") pass "$1" ;;
+        *) fail "$1 (got: $_oceol)" ;;
+    esac
+}
+oc_eof_pin "opk fallback: EOF declines under a y default — never consent (#924 U3)" y no
+oc_eof_pin "opk fallback: EOF declines under an n default (control, #924 U3)" n no
 oc_pin "opk fallback: empty input follows the caller's default (#370 a E3)" "" n no
 _ocline=$(opk_uc "" y)
 if printf '%s' "$_ocline" | grep -qF '  Remove them now? [Y/n] ' &&

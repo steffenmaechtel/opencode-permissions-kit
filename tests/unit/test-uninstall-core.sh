@@ -72,7 +72,7 @@ fi
 _defs="prompt_yn run_q un_rc_q un_opencode_user_gate un_developer_user_gate un_context_load
 un_sudoers_remove un_wrapper_remove un_cli_remove un_xdg_open_remove
 un_tui_plugins_remove un_wsl_bridge_remove un_git_heal_remove
-_un_gh_cfgread _un_gh_cfgunset
+_un_gh_cfgread _un_gh_cfgunset _un_sd_as un_safe_directory_remove
 un_git_protection_remove un_library_remove
 un_umask_remove
 un_group_membership_remove un_projects_revert un_config_dirs_remove
@@ -1483,6 +1483,12 @@ _un_cfg_out() {
     # the shipped 2>/dev/null failure path: empty capture must gate the
     # rm OFF, never crash or partial).
     _unc_sysctl="${3:-kit}"
+    # #924 U5 openchamber gate mode: kit (default — the exact one-liner
+    # the kit writes, byte-equality holds), extended (the kit substring
+    # PLUS admin keys — the U5 discriminator: the old substring grep
+    # deleted this whole file), foreign (a wholly different pin),
+    # absent (no file at all).
+    _unc_oc="${4:-kit}"
     : >"$WORK/uncfg-sudo.log"
     : >"$WORK/uncfg-out.log"
     : >"$WORK/uncfg-err.log"
@@ -1513,6 +1519,22 @@ _un_cfg_out() {
                     elif [ "$_unc_sysctl" = unreadable ]; then
                         return 1
                     fi
+                    ;;
+                # #924 U5 openchamber probes: same hermetic discipline —
+                # the byte-equality compare must read the MODE's content,
+                # never the host's live /etc/openchamber.
+                'test -f /etc/openchamber/policy.json' | 'test -e /etc/openchamber/policy.json')
+                    if [ "$_unc_oc" = absent ]; then
+                        return 1
+                    fi
+                    ;;
+                'cat /etc/openchamber/policy.json')
+                    case "$_unc_oc" in
+                        kit) printf '%s\n' '{ "opencodeBinary": "/usr/local/bin/opencode" }' ;;
+                        extended) printf '%s\n' '{ "opencodeBinary": "/usr/local/bin/opencode", "adminExtra": true }' ;;
+                        foreign) printf '%s\n' '{ "opencodeBinary": "/usr/bin/foreign-oc" }' ;;
+                        absent) return 1 ;;
+                    esac
                     ;;
             esac
             for _unc_s in $_unc_fail; do
@@ -1640,6 +1662,55 @@ if printf '%s' "$COUT" | grep -qF '/etc/sysctl.d/99-ddev-rootless.conf is not ki
     pass "sysctl gate: unreadable file fails safe — no rm, no crash (#681 site 3, #746 a A2/A4)"
 else
     fail "sysctl gate unreadable arms (out=$(_unarm_show "$COUT")) (#681 site 3, #746 a A2/A4)"
+fi
+# #924 U5: the openchamber removal gate is byte-equality (the update
+# twin's update_redeploy_openchamber gate) — the former substring grep
+# matched an admin-EXTENDED policy (kit substring + admin keys) and
+# deleted the admin's additions whole, contradicting the section's own
+# "any other content is admin-owned and stays" comment. Extended mode is
+# THE discriminator: the content contains the kit substring, so the old
+# gate removed it; byte-equality keeps it.
+COUT=$(_un_cfg_out "" false kit extended) || true
+if printf '%s' "$COUT" | grep -qF '/etc/openchamber/policy.json is not kit-owned — left untouched.' &&
+    ! printf '%s' "$COUT" | grep -qF 'sudo rm -f /etc/openchamber/policy.json' &&
+    printf '%s' "$COUT" | grep -qF 'log: openchamber policy pin kept: not kit-owned at /etc/openchamber/policy.json' &&
+    ! printf '%s' "$COUT" | grep -qF 'log: openchamber policy pin removed' &&
+    printf '%s' "$COUT" | grep -qF 'Removed.'; then
+    pass "openchamber gate: an admin-EXTENDED policy is kept whole — byte-equality, not substring (#924 U5)"
+else
+    fail "openchamber gate extended arms (out=$(_unarm_show "$COUT")) (#924 U5)"
+fi
+# A wholly foreign pin (a different binary pinned): kept, named, no rm.
+COUT=$(_un_cfg_out "" false kit foreign) || true
+if printf '%s' "$COUT" | grep -qF '/etc/openchamber/policy.json is not kit-owned — left untouched.' &&
+    ! printf '%s' "$COUT" | grep -qF 'sudo rm -f /etc/openchamber/policy.json' &&
+    printf '%s' "$COUT" | grep -qF 'log: openchamber policy pin kept: not kit-owned at /etc/openchamber/policy.json' &&
+    printf '%s' "$COUT" | grep -qF 'Removed.'; then
+    pass "openchamber gate: foreign pin kept, no rm (#924 U5)"
+else
+    fail "openchamber gate foreign arms (out=$(_unarm_show "$COUT")) (#924 U5)"
+fi
+# Absent policy.json — the most common real state, hermetically driven
+# since #941 a B2: quiet — no rm, no not-kit-owned line, no partial
+# noise, the section closing stays green.
+COUT=$(_un_cfg_out "" false kit absent) || true
+if ! printf '%s' "$COUT" | grep -qF 'sudo rm -f /etc/openchamber/policy.json' &&
+    ! printf '%s' "$COUT" | grep -qF 'not kit-owned' &&
+    ! printf '%s' "$COUT" | grep -qF 'PARTIALLY' &&
+    printf '%s' "$COUT" | grep -qF 'Removed.'; then
+    pass "openchamber gate: absent file is a quiet no-op (#941 a B2)"
+else
+    fail "openchamber gate absent arms (out=$(_unarm_show "$COUT")) (#941 a B2)"
+fi
+# Extended + DRY: no [DRY] rm line for the kept pin — a dry run must not
+# announce a removal the gate refuses.
+COUT=$(_un_cfg_out "" true kit extended) || true
+if ! printf '%s' "$COUT" | grep -qF '[DRY] sudo rm -f /etc/openchamber/policy.json' &&
+    printf '%s' "$COUT" | grep -qF '/etc/openchamber/policy.json is not kit-owned — left untouched.' &&
+    printf '%s' "$COUT" | grep -qF '[DRY] sudo rm -rf /run/opencode-permissions-kit'; then
+    pass "openchamber gate: extended policy is not dry-announced for removal either (#924 U5)"
+else
+    fail "openchamber gate extended-dry arms (out=$(_unarm_show "$COUT")) (#924 U5)"
 fi
 
 # --- prompt_yn: answer semantics + shape (issue #187 A/B) -----------------------
@@ -2725,6 +2796,333 @@ check_live "the DEFAULT_USER shape gate diagnostic exists — behavior pinned by
 # behavioral drive out of the sandbox; #857 a F17).
 check_live "tui plugins: the gate-emptied developer skips recorded, never the junk-home walk (#857 a F17)" \
     "$LIB" -qF 'developer config cleanup skipped'
+
+# --- un_safe_directory_remove (#924 U1): the agent gitconfig grant ---------------
+# install/update ensure `safe.directory '*'` in the AGENT's global gitconfig
+# (issue #17); uninstall never removed it — on the kept-user arms (the
+# user-removal prompt declined, userdel failed) the account survives with a
+# trust-every-repo grant the kit installed. The section sweeps BOTH carriers
+# with explicit -f (the #818 a G2 discipline), kit-owned values only:
+# `--unset-all safe.directory '^\*$'` takes exactly the `*` values (probed
+# git 2.56.1: a bare '*' is an invalid pattern rc 6; an unanchored '[*]'
+# would also take foreign values that merely CONTAIN an asterisk), foreign
+# entries survive.
+# Harness: UN_SD_AGENT_HOME points at a scratch home, UN_SD_SUDO
+# set-and-empty runs the command in place (the UN_GH_SUDO shape). id is
+# stubbed — the section gates on the agent account existing, and the
+# sandbox must not depend on the host carrying one.
+_sd_run() { # <home> — the UN_SD_* seams set inside
+    (
+        UN_SD_AGENT_HOME="$1"
+        UN_SD_SUDO=""
+        OPENCODE_USER="opencode"
+        DRY_RUN=false
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN
+        id() { return 0; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+}
+mkdir -p "$WORK/sd1/.config/git" "$WORK/sd2/.config/git" "$WORK/sd3" \
+    "$WORK/sd5" "$WORK/sd7"
+# Arm 1: kit '*' (added twice — unset-all must take BOTH) plus foreign
+# entries and an unrelated key in ~/.gitconfig, kit '*' in the XDG
+# carrier: every '*' gone from both carriers, the foreign entries (an
+# asterisk-bearing `a*b` value included — the anchored regex must not
+# take it, an unanchored '[*]' would) and the other key byte-intact.
+git config --file "$WORK/sd1/.gitconfig" --add safe.directory '*'
+git config --file "$WORK/sd1/.gitconfig" --add safe.directory '*'
+git config --file "$WORK/sd1/.gitconfig" --add safe.directory "$WORK/sd1/trusted"
+git config --file "$WORK/sd1/.gitconfig" --add safe.directory 'a*b'
+git config --file "$WORK/sd1/.gitconfig" init.defaultBranch main
+git config --file "$WORK/sd1/.config/git/config" --add safe.directory '*'
+_out=$(_sd_run "$WORK/sd1") || true
+if printf '%s' "$_out" | grep -qF 'git safe.directory '"'"'*'"'"' removed from:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd1/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd1/.config/git/config" &&
+    [ "$(git config --file "$WORK/sd1/.gitconfig" --get-all safe.directory 2>/dev/null)" = "$(printf '%s\n%s' "$WORK/sd1/trusted" 'a*b')" ] &&
+    [ "$(git config --file "$WORK/sd1/.gitconfig" init.defaultBranch)" = "main" ] &&
+    ! grep -q 'safe' "$WORK/sd1/.config/git/config" &&
+    printf '%s' "$_out" | grep -qF 'log: git safe.directory '"'"'*'"'"' removed for opencode'; then
+    pass "safe.directory removal: every kit '*' unset from both carriers, foreign entries + other keys survive (#924 U1)"
+else
+    fail "safe.directory removal: both-carrier sweep broken (out=$_out gc=$(cat "$WORK/sd1/.gitconfig" 2>/dev/null))"
+fi
+# Arm 2: kit value ONLY in the XDG carrier (no ~/.gitconfig) — the
+# version-dependent --global write landed there; explicit -f still unsets.
+git config --file "$WORK/sd2/.config/git/config" --add safe.directory '*'
+git config --file "$WORK/sd2/.config/git/config" --add safe.directory "$WORK/sd2/own"
+_out=$(_sd_run "$WORK/sd2") || true
+if printf '%s' "$_out" | grep -qF 'removed from:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd2/.config/git/config" &&
+    [ "$(git config --file "$WORK/sd2/.config/git/config" --get-all safe.directory 2>/dev/null)" = "$WORK/sd2/own" ]; then
+    pass "safe.directory removal: XDG-carried kit value unset via explicit -f (#924 U1, the #821 G3 class)"
+else
+    fail "safe.directory removal: XDG-carrier leg failed (out=$_out xdg=$(cat "$WORK/sd2/.config/git/config" 2>/dev/null))"
+fi
+# Arm 3: foreign entries only — clean "not set", the file byte-untouched
+# (the probe-first guard must not run an unset that git would answer rc 5).
+git config --file "$WORK/sd3/.gitconfig" --add safe.directory "$WORK/sd3/own"
+cp "$WORK/sd3/.gitconfig" "$WORK/sd3/before"
+_out=$(_sd_run "$WORK/sd3") || true
+if printf '%s' "$_out" | grep -qF 'git safe.directory not set for opencode (nothing to remove)' &&
+    cmp -s "$WORK/sd3/before" "$WORK/sd3/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF 'log: git safe.directory: not set for opencode'; then
+    pass "safe.directory removal: foreign-only carrier is a clean byte-untouched no-op (#924 U1)"
+else
+    fail "safe.directory removal: not-set leg broken (out=$_out gc=$(cat "$WORK/sd3/.gitconfig" 2>/dev/null))"
+fi
+# Arm 4: the agent account does not exist (real id, a name no host
+# carries) — the quiet gate, no gitconfig touched.
+_out=$(
+    (
+        UN_SD_AGENT_HOME="$WORK/sd5"
+        UN_SD_SUDO=""
+        OPENCODE_USER="sd-no-such-user-924"
+        DRY_RUN=false
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF "User 'sd-no-such-user-924' does not exist — no agent gitconfig to clean" &&
+    printf '%s' "$_out" | grep -qF 'log: git safe.directory: agent user missing'; then
+    pass "safe.directory removal: missing agent account is a recorded quiet gate (#924 U1)"
+else
+    fail "safe.directory removal: missing-user gate broken (out=$_out)"
+fi
+# Arm 5: DRY_RUN — the [DRY] echo names the REAL command shape (the
+# un_projects_revert house rule), the carrier stays byte-identical.
+mkdir -p "$WORK/sd6"
+git config --file "$WORK/sd6/.gitconfig" --add safe.directory '*'
+cp "$WORK/sd6/.gitconfig" "$WORK/sd6/before"
+_out=$(
+    (
+        UN_SD_AGENT_HOME="$WORK/sd6"
+        UN_SD_SUDO=""
+        OPENCODE_USER="opencode"
+        DRY_RUN=true
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN
+        id() { return 0; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF "  [DRY] sudo -u opencode -H git -C / config -f $WORK/sd6/.gitconfig --unset-all safe.directory" &&
+    cmp -s "$WORK/sd6/before" "$WORK/sd6/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF 'removed from:'; then
+    pass "safe.directory removal: dry run names the real command shape, carrier byte-untouched (#924 U1)"
+else
+    fail "safe.directory removal: dry leg failed (out=$_out gc=$(cat "$WORK/sd6/.gitconfig" 2>/dev/null))"
+fi
+# Arm 6 (the L1 false-clean the smoke probe caught): an EXISTING carrier
+# whose read dies is an UNPROVEN state — WARN, never "not set" (#198 a W1:
+# a blinded read must not turn an active grant into a false clean).
+mkdir -p "$WORK/sd7/bin"
+git config --file "$WORK/sd7/.gitconfig" --add safe.directory '*'
+printf '#!/bin/sh\ncase " $* " in *" --get-all "*) exit 3 ;; esac\nexec /usr/bin/git "$@"\n' \
+    >"$WORK/sd7/bin/git"
+chmod 755 "$WORK/sd7/bin/git"
+_out=$(
+    (
+        UN_SD_AGENT_HOME="$WORK/sd7"
+        UN_SD_SUDO=""
+        OPENCODE_USER="opencode"
+        DRY_RUN=false
+        PATH="$WORK/sd7/bin:/usr/bin:/bin"
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN PATH
+        id() { return 0; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF 'WARN: could not read the agent gitconfig:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd7/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF 'state there is unproven' &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    grep -q 'safe' "$WORK/sd7/.gitconfig"; then
+    pass "safe.directory removal: a dead carrier read WARNs unproven, no false not-set (#924 U1)"
+else
+    fail "safe.directory removal: dead-carrier leg failed (out=$_out gc=$(cat "$WORK/sd7/.gitconfig" 2>/dev/null))"
+fi
+rm -rf "${WORK:?}/sd7"
+# Arm 7: a refused unset — the WARN carries the manual exact-value form
+# per carrier and the not-set claim stays silent (the grant WAS there).
+mkdir -p "$WORK/sd8/bin"
+git config --file "$WORK/sd8/.gitconfig" --add safe.directory '*'
+printf '#!/bin/sh\ncase " $* " in *" --unset-all "*) exit 4 ;; esac\nexec /usr/bin/git "$@"\n' \
+    >"$WORK/sd8/bin/git"
+chmod 755 "$WORK/sd8/bin/git"
+_out=$(
+    (
+        UN_SD_AGENT_HOME="$WORK/sd8"
+        UN_SD_SUDO=""
+        OPENCODE_USER="opencode"
+        DRY_RUN=false
+        PATH="$WORK/sd8/bin:/usr/bin:/bin"
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN PATH
+        id() { return 0; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF 'WARN: could not remove git safe.directory' &&
+    printf '%s' "$_out" | grep -qF "git config -f $WORK/sd8/.gitconfig --unset-all safe.directory" &&
+    printf '%s' "$_out" | grep -qF "git config -f $WORK/sd8/.config/git/config --unset-all safe.directory" &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    printf '%s' "$_out" | grep -qF 'log: git safe.directory removal FAILED'; then
+    pass "safe.directory removal: refused unset warns with the exact-value manual form, no not-set claim (#924 U1)"
+else
+    fail "safe.directory removal: failed-unset leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/sd8"
+# Arm 9 (#941 a A1): an unsearchable HOME — the classification walk
+# cannot LOOK, both carriers dead-list, the WARN names them and NO
+# clean claim fires (the false-clean the finding caught). The mode is
+# restored immediately so the scratch registry can delete the tree.
+mkdir -p "$WORK/sd9/home/.config/git"
+git config --file "$WORK/sd9/home/.gitconfig" --add safe.directory '*'
+chmod 000 "$WORK/sd9/home"
+_out=$(_sd_run "$WORK/sd9/home") || true
+chmod 755 "$WORK/sd9/home"
+if printf '%s' "$_out" | grep -qF 'WARN: could not read the agent gitconfig:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd9/home/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF 'state there is unproven' &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from:'; then
+    pass "safe.directory removal: an unsearchable home dead-lists both carriers, no clean claim (#941 a A1)"
+else
+    fail "safe.directory removal: unsearchable-home leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/sd9"
+# Arm 10 (#941 a A1 intermediate + #941 a A2): an existing but
+# unsearchable INTERMEDIATE component (.config 000) dead-lists only the
+# XDG carrier while the readable sibling classifies fine — and the dead
+# carrier SUPPRESSES the "not set" claim (A2: the clean line must not
+# ride alongside the unproven WARN).
+mkdir -p "$WORK/sd10/home/.config/git"
+git config --file "$WORK/sd10/home/.gitconfig" --add safe.directory "$WORK/sd10/own"
+git config --file "$WORK/sd10/home/.config/git/config" --add safe.directory '*'
+chmod 000 "$WORK/sd10/home/.config"
+_out=$(_sd_run "$WORK/sd10/home") || true
+chmod 755 "$WORK/sd10/home/.config"
+if printf '%s' "$_out" | grep -qF 'WARN: could not read the agent gitconfig:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd10/home/.config/git/config" &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from:'; then
+    pass "safe.directory removal: unsearchable intermediate dead-lists the XDG carrier, claim suppressed (#941 a A1, A2)"
+else
+    fail "safe.directory removal: unsearchable-intermediate leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/sd10"
+# Arm 11 (#941 a A3): no resolvable home (getent fails for the name; the
+# home seam unset) — the loud recorded skip, never a /home fallback
+# sweep, no claims, no probes.
+_out=$(
+    (
+        UN_SD_SUDO=""
+        OPENCODE_USER="sd-nohome-924"
+        DRY_RUN=false
+        unset UN_SD_AGENT_HOME
+        export UN_SD_SUDO OPENCODE_USER DRY_RUN
+        id() { return 0; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF 'WARN: no home for sd-nohome-924 — cannot address their gitconfig.' &&
+    printf '%s' "$_out" | grep -qF 'log: git safe.directory: no home for sd-nohome-924' &&
+    ! printf '%s' "$_out" | grep -qF 'not set' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from'; then
+    pass "safe.directory removal: unresolvable home is a loud recorded skip, never a fallback sweep (#941 a A3)"
+else
+    fail "safe.directory removal: no-home leg failed (out=$_out)"
+fi
+# Arm 12 (#941 b D3): a probe that DIES (rc >= 2 — stat error, infra
+# failure) is UNPROVEN — dead-listed, never folded into "missing". The
+# classification probes run as the COMMAND `test`, so a subshell
+# `test()` function shadows the builtin (PATH stubs cannot — the
+# builtin wins over PATH) and answers rc 2 on everything: both
+# carriers dead-listed, WARN, no claims. The section's own `[ ... ]`
+# uses are a different builtin and stay live.
+_out=$(
+    (
+        UN_SD_AGENT_HOME="$WORK/sd11/home"
+        UN_SD_SUDO=""
+        OPENCODE_USER="opencode"
+        DRY_RUN=false
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN
+        id() { return 0; }
+        test() { return 2; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF 'WARN: could not read the agent gitconfig:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd11/home/.gitconfig" &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from:'; then
+    pass "safe.directory removal: probe death (rc>=2) is unproven, never missing (#941 b D3)"
+else
+    fail "safe.directory removal: probe-death leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/sd11"
+# Static pins over the load-bearing shapes (comment-stripped,
+# conventions "Source-counting pins").
+check_live "safe.directory removal: BOTH agent carriers swept (#924 U1, the #818 a G2 class)" \
+    "$LIB" -qF 'for _un_sd_f in "$_un_sd_home/.gitconfig" "$_un_sd_home/.config/git/config"; do'
+check_live "safe.directory removal: probe and unset run as the agent (developer-blind home, #198 a W1)" \
+    "$LIB" -qF 'sudo -u "$OPENCODE_USER" -H "$@"'
+# The unset regex sits on its own continuation line (house wrap) — grep
+# the fragment, not a contiguous phrase (agent/conventions.md
+# "Formatting"); the leading-dash pattern needs the explicit -- guard.
+check_live "safe.directory removal: the unset is the exact-value anchored regex (#924 U1; bare '*' rc 6, unanchored '[*]' takes a*b)" \
+    "$LIB" -qF -- "--unset-all safe.directory '^\\*\$'"
+check_live "safe.directory removal: probe-first guard — rc 5 unreachable (#924 U1)" \
+    "$LIB" -qF "grep -qFx '*' || continue"
+# #941 b E3: the A3 loud-skip contract holds statically — no /home
+# fallback assignment may re-enter the section (arm 11 proves the WARN
+# direction; this pins the invisible skip-then-sweep direction). The
+# absence literal is the ASSIGNMENT shape, not prose: the skip arm's
+# comment legitimately names the former fallback.
+_un_sd_fn="$(extract_func "$LIB" un_safe_directory_remove)"
+check "safe.directory removal: no /home fallback assignment in the section (#941 b E3, a A3)" \
+    sh -c '[ -n "$1" ] && ! printf "%s" "$1" | grep -qF "_un_sd_home=\"/home/"' _ "$_un_sd_fn"
+check_live "safe.directory removal: entry calls the section BEFORE the user section (#924 U1 — kept-user arms covered)" \
+    "$UNINSTALL" -qF 'un_safe_directory_remove'
+# The order discriminator as a real check: the section call must sit on an
+# EARLIER line than un_user_remove in the entry (both extractions probed
+# non-empty — #455 a C2).
+_sd_call_ln=$(grep -n '^un_safe_directory_remove$' "$UNINSTALL" | head -1 | cut -d: -f1)
+_sd_user_ln=$(grep -n '^un_user_remove$' "$UNINSTALL" | head -1 | cut -d: -f1)
+if [ -n "${_sd_call_ln:-}" ] && [ -n "${_sd_user_ln:-}" ] &&
+    [ "${_sd_call_ln:-0}" -lt "${_sd_user_ln:-1}" ]; then
+    pass "safe.directory removal: section order precedes un_user_remove (#924 U1)"
+else
+    fail "safe.directory removal: section order precedes un_user_remove (#924 U1; call=$_sd_call_ln user=$_sd_user_ln)"
+fi
+# U6: the closing manual-cleanup hint enumerates the whole backup root it
+# keeps (install-*, update-*, the uninstall's own agent-home leaves) —
+# the former hint named install-* only (#924 U6).
+check_live "manual cleanup: the backup hint enumerates the update-* leaves too (#924 U6)" \
+    "$UNINSTALL" -qF 'update-* update backups'
+check_live "manual cleanup: the backup hint enumerates the agent-home backup leaves (#924 U6)" \
+    "$UNINSTALL" -qF '.agents-backup-* / .claude-backup-*'
+# U8: the pointer-revert prompt defaults n — a mass tree mutation (chattr
+# -i + pointer swap over EVERY registered project) is not entered by an
+# unkeyed Enter (agent/conventions.md "Interactive prompts", the
+# "Default choice" rule; --yes still consents). The behavioral
+# accept/decline arms run through the GPU_ANSWER stub in the #704
+# section below; the DEFAULT itself is pinned here.
+check_live "git-protection revert prompt defaults n (#924 U8)" \
+    "$LIB" -qF '"Revert the git-protection pointer layout (gitdirs move back)?" "n"'
 
 # --- un_git_protection_remove (#704): revert offer before the library goes --------
 # Four arms at function level, on the documented UN_GP_* seams (the

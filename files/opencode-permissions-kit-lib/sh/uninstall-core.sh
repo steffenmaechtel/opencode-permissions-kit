@@ -743,6 +743,211 @@ un_git_heal_remove() {
     fi
 }
 
+# _un_sd_as <cmd...>: run one command AS THE AGENT (sudo -u -H). Probe
+# and unset share it — both must run at the op's authority: the invoking
+# developer may be blind to the agent home (0700), and a blinded read
+# must not turn an active grant into a false "not set" (#198 a W1 class,
+# _un_gh_cfgread's rule). The write runs as the agent too: git config
+# rewrites the file via lock+rename, so root authority would leave the
+# carrier root-owned (_un_gh_cfgunset's rule, #821 U3). UN_SD_SUDO
+# set-and-empty (unit seam, the UN_GH_SUDO shape, never set in
+# production) runs the command in place.
+_un_sd_as() {
+    if [ -n "${UN_SD_SUDO+x}" ] && [ -z "${UN_SD_SUDO:-}" ]; then
+        "$@"
+    else
+        sudo -u "$OPENCODE_USER" -H "$@"
+    fi
+}
+
+# Agent git safe.directory removal (#924 U1): install.sh and update-core
+# ensure `safe.directory '*'` in the AGENT's global gitconfig
+# (sh/install-core.sh and sh/update-core.sh — the dubious-ownership
+# exception the agent's git needs on developer-owned project trees,
+# issue #17). Uninstall never removed it: on the kept-user arms (the
+# user-removal prompt declined, or userdel failed with a WARN) the
+# account and its home survive, and with them a trust-every-repo grant
+# the kit installed — git in that account treats any foreign-owned repo
+# as safe. The ENTRY calls this section right BEFORE un_user_remove, on
+# every arm: while the account still exists, so the kept arms are
+# covered; when userdel -r then deletes the home, the removal is simply
+# moot.
+# Carrier sweep (the un_git_heal_remove discipline, #818 a G2): the kit
+# wrote via `git config --global`, which is version-dependent about the
+# carrier (~/.gitconfig vs ~/.config/git/config) — both are swept with
+# explicit -f, and a copy in the other carrier cannot resurface.
+# Kit-owned values only: the write side's idempotence guard probes
+# `--get-all safe.directory | grep -qFx '*'`, so the kit's own entry is
+# exactly the `*` value. The unset is `--unset-all safe.directory '^\*$'`
+# — an EXACT-value anchored regex (probed git 2.56.1): a bare '*' is
+# rejected as an invalid pattern (rc 6), and an unanchored '[*]' would
+# also take foreign values that merely CONTAIN an asterisk (`a*b`).
+# Foreign safe.directory entries (paths an admin gave the agent)
+# survive; rc 5 (nothing matches) cannot fire behind the probe-first
+# guard. Agent-home resolution is getent-only: an unresolvable home is
+# a loud recorded skip — deliberately DIVERGED from un_tui_plugins_remove,
+# whose /home fallback would sweep a possibly-wrong tree to a clean
+# claim (the #941 a A3 fix; see the skip arm below). Test override
+# (unit suite only, never set in production): UN_SD_AGENT_HOME — the
+# agent home to sweep (default getent passwd $OPENCODE_USER; no
+# fallback).
+un_safe_directory_remove() {
+    echo ""
+    echo "--- Removing agent git safe.directory ---"
+    if ! id "$OPENCODE_USER" >/dev/null 2>&1; then
+        echo "User '$OPENCODE_USER' does not exist — no agent gitconfig to clean."
+        log "git safe.directory: agent user missing, nothing to clean"
+        return 0
+    fi
+    if [ -n "${UN_SD_AGENT_HOME:-}" ]; then
+        # UN_SD_AGENT_HOME: the unit-suite home override (sandbox: never
+        # touch /home) — the UN_GH_DEV_HOME shape (#834 a S3).
+        _un_sd_home="$UN_SD_AGENT_HOME"
+    else
+        _un_sd_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
+    fi
+    if [ -z "$_un_sd_home" ]; then
+        # No resolvable home: nothing is addressable — loud recorded
+        # skip (the un_git_heal_remove shape; #941 a A3 — the former
+        # /home fallback swept a possibly-wrong tree to a clean claim).
+        echo "WARN: no home for $OPENCODE_USER — cannot address their gitconfig." >&2
+        printf "      as %s, if 'git config --global --get-all safe.directory' still\n" "$OPENCODE_USER" >&2
+        printf "      prints '*', remove it: git config --global --unset-all safe.directory '%s'\n" '^\*$' >&2
+        log "git safe.directory: no home for $OPENCODE_USER — gitconfig untouched"
+        return 0
+    fi
+    _un_partial=""
+    _un_revert_failed=0
+    _un_sd_done=0
+    _un_sd_hit=0
+    _un_sd_dead=""
+    _un_sd_files=""
+    for _un_sd_f in "$_un_sd_home/.gitconfig" "$_un_sd_home/.config/git/config"; do
+        # Carrier classification at the agent's authority (#941 a A1):
+        # a FAILED test -f is "proven not here" ONLY when every
+        # component on the path is missing-or-searchable. An existing
+        # but unsearchable component (home mode/owner churn — the
+        # #821/#438 broken-state classes) means the probe could not
+        # LOOK: the grant state there is UNPROVEN — dead-list, never a
+        # clean claim (#198 a W1). Walk: a missing component proves
+        # everything below absent; an existing unsearchable one is
+        # dead; a searchable one descends; the leaf classifies by
+        # test -f itself.
+        # Probe rc discipline (#941 b D3, corrected #941 c F1): rc 0 =
+        # true, rc 1 = the test's FALSE — absent / unsearchable, but
+        # ALSO the whole stat-error class (EACCES/EIO/ESTALE: probed
+        # dash builtin, bash builtin and GNU coreutils test — all
+        # answer rc 1) — those fold into the per-arm classification
+        # below, so a dying mount can read a carrier as "missing":
+        # accepted residual, indistinguishable from the false without
+        # exit-code plumbing through sudo (a wholesale `sudo -u`
+        # failure answers rc 1 too). rc >= 2 is engine-specific error
+        # semantics — belt only, the fixed-arity probes cannot trigger
+        # the misuse that yields it — dead-listed as UNPROVEN.
+        _un_sd_st=ok
+        _un_sd_c=""
+        _un_sd_rest="${_un_sd_f#/}"
+        while [ -n "$_un_sd_rest" ]; do
+            case "$_un_sd_rest" in
+                */*)
+                    _un_sd_c="$_un_sd_c/${_un_sd_rest%%/*}"
+                    _un_sd_rest="${_un_sd_rest#*/}"
+                    _un_sd_rc=0
+                    _un_sd_as test -e "$_un_sd_c" 2>/dev/null || _un_sd_rc=$?
+                    if [ "$_un_sd_rc" -ge 2 ]; then
+                        _un_sd_st=dead
+                    elif [ "$_un_sd_rc" -eq 1 ]; then
+                        _un_sd_st=missing
+                    else
+                        _un_sd_rc=0
+                        _un_sd_as test -x "$_un_sd_c" 2>/dev/null || _un_sd_rc=$?
+                        [ "$_un_sd_rc" -eq 0 ] || _un_sd_st=dead
+                    fi
+                    ;;
+                *)
+                    _un_sd_c="$_un_sd_f"
+                    _un_sd_rest=""
+                    _un_sd_rc=0
+                    _un_sd_as test -f "$_un_sd_f" 2>/dev/null || _un_sd_rc=$?
+                    if [ "$_un_sd_rc" -ge 2 ]; then
+                        _un_sd_st=dead
+                    elif [ "$_un_sd_rc" -eq 1 ]; then
+                        _un_sd_st=missing
+                    fi
+                    ;;
+            esac
+            [ "$_un_sd_st" = ok ] || break
+        done
+        case "$_un_sd_st" in
+            missing) continue ;;
+            dead)
+                _un_sd_dead="$_un_sd_dead $_un_sd_f"
+                continue
+                ;;
+        esac
+        _un_sd_v="$(_un_sd_as git -C / config -f "$_un_sd_f" --get-all safe.directory 2>/dev/null)" || {
+            _un_sd_dead="$_un_sd_dead $_un_sd_f"
+            continue
+        }
+        printf '%s\n' "$_un_sd_v" | grep -qFx '*' || continue
+        _un_sd_hit=1
+        if [ "$DRY_RUN" = true ]; then
+            # DRY names the real command shape, not the helper (the
+            # un_rc_q [DRY] echo would print "_un_sd_as git …", the
+            # un_projects_revert house rule).
+            printf "  [DRY] sudo -u %s -H git -C / config -f %s --unset-all safe.directory '%s'\n" \
+                "$OPENCODE_USER" "$_un_sd_f" '^\*$'
+            _un_sd_done=1
+            _un_sd_files="$_un_sd_files $_un_sd_f"
+        else
+            _un_sd_pre=$_un_partial
+            # rc-observed like the un_git_heal_remove sweep (#211 c W1
+            # class): a failed unset lands in the partial list with its
+            # carrier named, the closing WARN carries the manual form.
+            un_rc_q "unset $_un_sd_f" _un_sd_as git -C / config -f "$_un_sd_f" \
+                --unset-all safe.directory '^\*$'
+            if [ "$_un_partial" = "$_un_sd_pre" ]; then
+                _un_sd_done=1
+                _un_sd_files="$_un_sd_files $_un_sd_f"
+            fi
+        fi
+    done
+    if [ "$_un_sd_done" = 1 ]; then
+        echo "git safe.directory '*' removed from:${_un_sd_files# }"
+        log "git safe.directory '*' removed for $OPENCODE_USER:${_un_sd_files# }"
+    elif [ "$_un_sd_hit" = 0 ] && [ -z "$_un_sd_dead" ]; then
+        # Proven not-set: no carrier held the grant AND no carrier is
+        # unproven — every carrier was either readable without a '*'
+        # value or proven absent by the classification walk. A dead
+        # carrier suppresses this claim entirely (the #941 a A2 fix —
+        # the clean line must not ride alongside the unproven WARN; a
+        # carrier that HELD the grant but whose unset failed takes the
+        # WARN arm below, never this claim).
+        echo "git safe.directory not set for $OPENCODE_USER (nothing to remove)."
+        log "git safe.directory: not set for $OPENCODE_USER"
+    fi
+    if [ -n "$_un_sd_dead" ]; then
+        # An existing carrier whose read failed: the grant state there is
+        # UNPROVEN — the section never claims "not set" over a read that
+        # never succeeded (#198 a W1). Non-fatal (uninstall stays
+        # fail-soft); the WARN rides alongside a done or not-set closing.
+        echo "WARN: could not read the agent gitconfig:${_un_sd_dead# } —" >&2
+        echo "      the safe.directory state there is unproven. As $OPENCODE_USER, check:" >&2
+        echo "      git config -f <carrier> --get-all safe.directory" >&2
+        log "git safe.directory: carrier reads FAILED:${_un_sd_dead# } — state unproven"
+    fi
+    if [ -n "$_un_partial" ]; then
+        # The hint is the SAME exact-value form the sweep used.
+        echo "WARN: could not remove git safe.directory '*' ($_un_partial) —" >&2
+        echo "      as $OPENCODE_USER, remove manually:" >&2
+        printf "       git config -f %s/.gitconfig --unset-all safe.directory '%s'\n" \
+            "$_un_sd_home" '^\*$' >&2
+        printf "       git config -f %s/.config/git/config --unset-all safe.directory '%s'\n" \
+            "$_un_sd_home" '^\*$' >&2
+        log "git safe.directory removal FAILED ($_un_partial)"
+    fi
+}
+
 # Git-protection pointer layout removal (#704): BEFORE un_library_remove
 # deletes the core lib, offer the walk-back — `sudo opk git-protection
 # off` reverts every kit-managed project to the classic .git layout
@@ -750,10 +955,13 @@ un_git_heal_remove() {
 # The pointer layout itself keeps working without the kit ("gitdir:"
 # pointer files are git-native), but the REVERT needs the kit's core:
 # after the library is gone it is a manual per-project dance (chattr -i
-# + mv), so the offer defaults to yes — uninstall's contract is "ALL
-# changes made by install.sh are removed", the same class
-# un_projects_revert automates. A declined revert lands in the closing
-# manual-cleanup list.
+# + mv). Default NO since #924 U8 (agent/conventions.md "Interactive
+# prompts": n for anything that changes the system): answering yes runs
+# chattr -i + a pointer swap over EVERY registered project tree — a
+# mass mutation is not entered by an unkeyed Enter. Declining is a
+# supported arm, not a dead end: the layout keeps working, the decline
+# arm prints the per-project manual dance, and `--yes` still consents
+# for scripted full removals.
 # Test override (unit suite only, never set in production):
 #   UN_GP_INSTALL_CONF  install.conf to read GITDIR_STORAGE from
 #                      (default /etc/opencode-permissions-kit/
@@ -795,7 +1003,7 @@ un_git_protection_remove() {
         log "git-protection: configured but CLI missing"
         return 0
     fi
-    if [ "$(prompt_yn "Revert the git-protection pointer layout (gitdirs move back)?" "y")" = "y" ]; then
+    if [ "$(prompt_yn "Revert the git-protection pointer layout (gitdirs move back)?" "n")" = "y" ]; then
         _un_partial=""
         _un_revert_failed=0
         un_rc_q "git-protection off" sudo sh "$_un_gpr_opk" git-protection off
@@ -1509,20 +1717,28 @@ un_config_dirs_remove() {
         echo "/etc/sysctl.d/99-ddev-rootless.conf is not kit-owned — left untouched."
         log "sysctl drop-in kept: not kit-owned at /etc/sysctl.d/99-ddev-rootless.conf"
     fi
-    # OpenChamber policy pin (issue #154): remove only what the kit wrote — a
-    # policy.json pinning OUR wrapper. Any other content is admin-owned and
-    # stays; /etc/openchamber itself only goes when empty (OpenChamber may own
-    # more files in it). The non-namespaced path is deliberate (#681 site 3):
-    # /etc/openchamber/policy.json is OpenChamber's canonical config path —
-    # the kit cannot rename it, so content (not name) is the ownership proof.
+    # OpenChamber policy pin (issue #154): remove only what the kit wrote —
+    # a policy.json byte-identical to the kit's one-liner. Any other content
+    # is admin-owned and stays; /etc/openchamber itself only goes when empty
+    # (OpenChamber may own more files in it). The non-namespaced path is
+    # deliberate (#681 site 3): /etc/openchamber/policy.json is OpenChamber's
+    # canonical config path — the kit cannot rename it, so content (not name)
+    # is the ownership proof. Byte-equality since #924 U5, the update twin's
+    # gate (update_redeploy_openchamber): the former substring grep also
+    # matched an admin-EXTENDED policy (kit substring + admin keys) and
+    # deleted the admin's additions whole — the section's own "any other
+    # content is admin-owned and stays" comment notwithstanding. The exact
+    # bytes are the write shape (install's opt-in / openchamber-secure /
+    # update re-apply all write the same one-liner; $(cat) folds the
+    # trailing newline away on both sides of the compare).
     # Issue #164: uninstall.sh runs as the developer (root is refused), so the
-    # presence probe and the content grep run at the write's authority (sudo) —
+    # presence probe and the content read run at the write's authority (sudo) —
     # an admin 0700 /etc/openchamber must not hide a kit pin from removal.
     # Pin removal observes its rc too (#243 a S2): the success log fires only
     # when the rm actually succeeded — audit-log arm pattern (#211 c W1).
+    _un_oc_expected='{ "opencodeBinary": "/usr/local/bin/opencode" }'
     if sudo test -f /etc/openchamber/policy.json &&
-        sudo grep -q '"opencodeBinary"[[:space:]]*:[[:space:]]*"/usr/local/bin/opencode"' \
-            /etc/openchamber/policy.json 2>/dev/null; then
+        [ "$(sudo cat /etc/openchamber/policy.json 2>/dev/null)" = "$_un_oc_expected" ]; then
         if [ "$DRY_RUN" = true ]; then
             echo "  [DRY] sudo rm -f /etc/openchamber/policy.json"
             echo "  [DRY] sudo rmdir /etc/openchamber"
@@ -1536,6 +1752,13 @@ un_config_dirs_remove() {
             echo "WARN: could not remove the openchamber policy pin (rm failed)" >&2
             log "openchamber policy pin removal FAILED (rm)"
         fi
+    elif sudo test -e /etc/openchamber/policy.json; then
+        # The #746 a A4 wording: no parenthetical reason — this arm also
+        # fires for content the probe could not read (hardened perms) and
+        # for non-regular entries, where "content differs" would assert a
+        # comparison that never ran.
+        echo "/etc/openchamber/policy.json is not kit-owned — left untouched."
+        log "openchamber policy pin kept: not kit-owned at /etc/openchamber/policy.json"
     fi
     un_rc_q "rm /etc/opencode-permissions-kit" sudo rm -rf /etc/opencode-permissions-kit
     if [ -z "$_un_partial" ]; then

@@ -23,13 +23,19 @@ Every yes/no question in shipped scripts follows one pattern:
   ` y` is an explicit answer, #189 a W2). Unknown input falls back
   to the default. A failed read (EOF — Ctrl-D, closed input end) is
   never consent where the prompt guards a destructive action:
-  destructive prompts default `n` (so EOF falls back to the decline),
-  and every y-default prompt hardens EOF in place — install prompts
+  destructive prompts default `n` — and EOF is hardened to the decline
+  at every destructive prompt, so the outcome coincides with the
+  default — and every y-default prompt hardens EOF in place — install
+  prompts
   exit 1 under `UI_NO_STDIN_FALLBACK=1` (unconditional on install.sh
   since #818 b U2), the
   update deploy gate refuses loudly, uninstall's audit-log deletion
-  declines via `prompt_yn`. The per-surface EOF behavior is named at
-  each helper. (RM-0006)
+  declines via `prompt_yn`, and both `ui_confirm` implementations
+  (sh/ui.sh and bin/opk's fallback) resolve a failed read to the
+  decline regardless of the default since #924 (an empty Enter still
+  takes the default; ui_ask/ui_menu keep EOF→default — free text and
+  menu keys are not consent gates). The per-surface EOF behavior is
+  named at each helper. (RM-0006)
 - **Default choice:** `n` for anything that changes the system (remove,
   provision, proceed with destructive steps), `y` only where "no" is the
   surprising/riskier answer (e.g. the recommended audit-log deletion during

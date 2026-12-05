@@ -21,6 +21,18 @@ Run it as your default user (it asks for `sudo` where needed). Options:
   ownership-gated: a foreign file that replaced one of those names is
   detected and left untouched
 - sudoers rules, profile scripts, project ACLs/setgid
+- the `safe.directory '*'` trust-all-repositories grant the kit set in
+  the **opencode user's** global git config — removed while the agent
+  account still exists (the user-removal prompt below runs after it),
+  from both gitconfig carriers (`~opencode/.gitconfig` and
+  `~opencode/.config/git/config`); your own path entries survive, a
+  wildcard `*` you added yourself cannot be told apart from the kit's
+  and goes with it, and the removal is moot when you let `userdel -r`
+  delete the home
+- the OpenChamber policy pin (`/etc/openchamber/policy.json`) — removed
+  only when the file still matches the pin the kit wrote exactly
+  (apart from trailing blank lines);
+  a file you extended or replaced is detected and left untouched
 - legacy kit artifacts, if present (the old `/etc/opencode/` conf dir, the
   `/usr/local/lib/opencode/` library, legacy sudoers and helper symlinks) —
   foreign content living under those names is detected and left untouched
@@ -32,8 +44,9 @@ Run it as your default user (it asks for `sudo` where needed). Options:
   removal
 - `/run/opencode-permissions-kit` and the router-port sysctl file
   (`/etc/sysctl.d/99-ddev-rootless.conf` — removed only when it still
-  holds the kit's exact one-line content; a file you maintain yourself
-  at that name is detected and left untouched)
+  holds the kit's exact one-line content, apart from trailing blank
+  lines; a file you maintain yourself at that name is detected and
+  left untouched)
 
 **Project file contents are untouched** — only owner and group revert. If
 one of the revert operations cannot complete, the terminal prints a **WARN**
@@ -48,15 +61,17 @@ present; default: no). Decline and it prints the exact line range to
 delete by hand.
 
 Since #704 the uninstaller also asks whether to **revert the
-[git-protection pointer layout](git-protection.md)** (default: yes —
-the uninstall's contract is "all changes gone"): the revert moves
-every stored gitdir back into its project (`chattr -i`, pointer out,
-verify) and drops the storage config, before the library that performs
-it is removed. Decline and the layout simply stays — pointer files
-are plain git and keep working without the kit; the closing list then
-names the per-project manual dance (`sudo chattr -i <project>/.git &&
-sudo rm <project>/.git && sudo mv <storage>/<name>.git
-<project>/.git`).
+[git-protection pointer layout](git-protection.md)** (default: no —
+answering yes runs `chattr -i` plus a pointer swap over every
+registered project tree, a mass change that is not entered by an
+unkeyed Enter): the revert moves every stored gitdir back into its
+project (`chattr -i`, pointer out, verify) and drops the storage
+config, before the library that performs it is removed. Decline and
+the layout simply stays — pointer files are plain git and keep
+working without the kit; the decline arm prints the per-project
+manual dance (`sudo chattr -i <project>/.git && sudo rm
+<project>/.git && sudo mv <storage>/<name>.git <project>/.git`).
+`--yes` (or answering `y` at the prompt) still consents.
 
 ## What stays behind (harmless)
 
@@ -69,6 +84,11 @@ sudo rm <project>/.git && sudo mv <storage>/<name>.git
   e.g. `/var/www/gitdirs`) stays even after a successful revert —
   empty once every project was reverted; remove it manually if you no
   longer want it.
+- Backups under `/var/backups/opencode-permissions-kit/` — `install-*`
+  snapshots, `update-*` update backups, and the `.agents-backup-*` /
+  `.claude-backup-*` copies of the agent home (kept so the resources
+  survive `userdel -r`). All safe to delete once you no longer need
+  them.
 - Shell RC hook lines (`~/.bashrc` / `~/.zshrc` / `~/.profile`, tagged
   `# opencode permissions kit`) — remove the tagged lines manually.
 - Entries `opk ddev-hosts-add` wrote into the **Windows hosts file**

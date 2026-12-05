@@ -142,7 +142,7 @@ Key notes:
 
 | Path | Purpose |
 |---|---|
-| `policy.json` | OpenChamber system policy — kit-owned while it pins the kit wrapper |
+| `policy.json` | OpenChamber system policy — kit-owned while it is byte-identical to the kit pin |
 
 Kit-owned when it pins `opencodeBinary` to `/usr/local/bin/opencode`
 (`root:root` 0644): makes OpenChamber spawn the kit wrapper machine-wide
@@ -152,7 +152,9 @@ Written by the install opt-in or `opk openchamber-secure`, re-applied by
 `opk update` only while the file still matches the kit one-liner — a file
 with other content is admin-owned and never overwritten by install or
 update (`opk openchamber-secure` announces and replaces it). `opk uninstall`
-removes it only when it pins the kit wrapper.
+removes it only when it is byte-identical to the pin the kit wrote
+(apart from trailing blank lines — a file you extended is admin-owned
+and stays).
 
 ## /etc/sudoers.d/
 
