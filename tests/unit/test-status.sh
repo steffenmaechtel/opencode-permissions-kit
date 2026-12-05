@@ -3822,7 +3822,14 @@ fi
 T210_SIGBIN="$WORK/t210-sigbin"
 T210_SIGPID="$WORK/t210-sigpid"
 mkdir -p "$T210_SIGBIN"
-_t210_realpy="$(command -v python3)"
+# python3 is not POSIX-baseline: the assignment normalizes rc so a
+# missing interpreter cannot abort HERE (#955); the empty exec target
+# then dies at exec time inside the stub (non-zero rc — 126 under
+# dash, 127 under bash — captured by the legs' rc idiom). This
+# suite's earlier bare python3 fixture drivers still gate a
+# python3-less host long before this leg; the guard keeps the
+# stub-build class clean, it does not lift that earlier gate (#957 a A2, A3).
+_t210_realpy="$(command -v python3 2>/dev/null || true)"
 printf '#!/bin/sh\necho $$ > "%s"\nexec "%s" "$@"\n' \
     "$T210_SIGPID" "$_t210_realpy" >"$T210_SIGBIN/python3"
 chmod +x "$T210_SIGBIN/python3"
@@ -3978,7 +3985,14 @@ if [ -n "$_lk_block" ] && printf '%s' "$_lk_block" | grep -q 'agent config unsca
     pass "leak-scan outer block extractable from status.sh (issue #217)"
     _lk_work=$(mktemp -d)
     mkdir -p "$_lk_work/bin" "$_lk_work/bin-nopy3"
+    # python3 in the list is not POSIX-baseline: the guard shrinks the
+    # with-parser bin on a python3-less host (#955). Narrow claim — a
+    # python3-less host already dies at this suite's earlier bare
+    # python3 fixture drivers, so the "pin fails named" benefit is
+    # unreachable here; the guard keeps the stub-build class clean,
+    # nothing more (#957 a A2).
     for _lk_t in python3 grep find sort head sed; do
+        command -v "$_lk_t" >/dev/null 2>&1 || continue
         ln -s "$(command -v "$_lk_t")" "$_lk_work/bin/$_lk_t"
     done
     # bin-nopy3: everything except python3 — drives the else arm's

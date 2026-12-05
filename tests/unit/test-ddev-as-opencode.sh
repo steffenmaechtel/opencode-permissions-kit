@@ -2794,21 +2794,29 @@ if [ "$(id -u)" != 0 ]; then
     # code in every kit shape, kept honest + defensive). This leg pins the
     # CONTRACT under the second shell family: whatever the failure mode, a
     # re-source failure must never end in a completed-pass stamp.
-    mkdir -p "$D2_dir/shbash"
-    ln -s "$(command -v bash)" "$D2_dir/shbash/sh"
-    D2_Y2B_RC=0
-    OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" OPK_DDEV_HANDOVER_LIB="$D2_dir/y2lib/lib.sh" \
-        PATH="$D2_dir/shbash:$PATH" \
-        sh -c ". \"\$1\" && ddev_handover_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\"" \
-        _ "$HANDOVER" "$D2_dir/y2" >"$D2_dir/y2b.out" 2>&1 || D2_Y2B_RC=$?
-    if [ "$D2_Y2B_RC" -eq 0 ] &&
-        grep -q 'stamp NOT written' "$D2_dir/y2b.out" &&
-        ! (. "$HANDOVER" && OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" &&
-            ddev_handover_stamp_valid "$D2_dir/y2" "$(id -un)" "$(id -gn)" "$(id -un)"); then
-        pass "Y2/bash: re-source failure withholds the stamp under sh=bash too (abort rc path)"
+    # bash is not POSIX-baseline: a host without it cannot run the
+    # bash-as-sh arm at all, and shrinking the stub would silently fall
+    # through to the host sh — the WRONG family, a vacuous pin. The leg
+    # discloses a skip row like the root gate below instead (#955).
+    if command -v bash >/dev/null 2>&1; then
+        mkdir -p "$D2_dir/shbash"
+        ln -s "$(command -v bash)" "$D2_dir/shbash/sh"
+        D2_Y2B_RC=0
+        OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" OPK_DDEV_HANDOVER_LIB="$D2_dir/y2lib/lib.sh" \
+            PATH="$D2_dir/shbash:$PATH" \
+            sh -c ". \"\$1\" && ddev_handover_root \"\$2\" \"\$(id -un)\" \"\$(id -gn)\" \"\$(id -un)\"" \
+            _ "$HANDOVER" "$D2_dir/y2" >"$D2_dir/y2b.out" 2>&1 || D2_Y2B_RC=$?
+        if [ "$D2_Y2B_RC" -eq 0 ] &&
+            grep -q 'stamp NOT written' "$D2_dir/y2b.out" &&
+            ! (. "$HANDOVER" && OPK_HANDOVER_STAMP_DIR="$D2_dir/stamps" &&
+                ddev_handover_stamp_valid "$D2_dir/y2" "$(id -un)" "$(id -gn)" "$(id -un)"); then
+            pass "Y2/bash: re-source failure withholds the stamp under sh=bash too (abort rc path)"
+        else
+            _y2bcap="$(head -4 "$D2_dir/y2b.out" 2>/dev/null)"
+            fail "Y2/bash: re-source failure must not stamp under sh=bash (rc=$D2_Y2B_RC out=$_y2bcap)"
+        fi
     else
-        _y2bcap="$(head -4 "$D2_dir/y2b.out" 2>/dev/null)"
-        fail "Y2/bash: re-source failure must not stamp under sh=bash (rc=$D2_Y2B_RC out=$_y2bcap)"
+        echo "  SKIP  Y2/bash re-source pin needs bash on PATH (bash-as-sh runner) (#955)"
     fi
 else
     echo "  SKIP  Y2 re-source pins need a non-root suite user (root sources through the 000 lib) (#859)"

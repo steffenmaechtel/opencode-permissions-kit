@@ -866,7 +866,15 @@ fi
 # rule): the ACL leg degrades to ONE counted warn row while the other
 # checks keep rendering — never a silently skipped check.
 mkdir -p "$WORK/ghs/nogfacl"
+# A listed tool missing from the host shrinks the stub (never an empty
+# ln source, never a set -e setup abort, #955). Absence is rare —
+# probed 2026-12-06: Alpine 3.12/3.20 and debian-slim all carry getent
+# — and the getent consumers are rc-blind (getent | cut pipelines, the
+# product tolerates the miss), so the shrink degrades rows instead of
+# dying; the rest are POSIX-baseline, the guard costs nothing on full
+# hosts.
 for _ghd_b in stat find git getent cut grep wc mktemp sort; do
+    command -v "$_ghd_b" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_ghd_b")" "$WORK/ghs/nogfacl/$_ghd_b"
 done
 chmod -t "$WORK/ghs/drift/clone/.git"
