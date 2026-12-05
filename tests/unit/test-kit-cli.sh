@@ -1143,7 +1143,7 @@ for _plaindot in "." "./tree"; do
     _pd_rc=0
     _pd_out="$(cd "$HO_WALK/real" && run_kit handover me "$_plaindot" --dry-run)" || _pd_rc=$?
     case "$_pd_out" in
-        *"would hand over: $_plaindot"*)
+        *"would hand over: $_plaindot ->"*)
             pass "handover --dry-run keeps admitting '$_plaindot' (#926 edge)"
             ;;
         *)
