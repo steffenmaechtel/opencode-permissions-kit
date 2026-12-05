@@ -45,13 +45,20 @@ else
     ui_success() { echo "  ok       $1"; }
     ui_warn() { echo "  warn     $1" >&2; }
     ui_detail() { echo "           $1"; }
-    ui_confirm() { # <question> <y|n default> — reads /dev/tty; EOF or
-        # unrecognized input follows the CALLER'S default (the same
-        # semantics as sh/ui.sh's ui_confirm, #370 a E3 — NOT "fails
-        # closed": under a y default an unattended EOF answers yes)
+    ui_confirm() { # <question> <y|n default> — reads /dev/tty; an
+        # unarrived answer (a FAILED read — EOF) declines, never
+        # consent (#924 U3: the same semantics as sh/ui.sh's
+        # ui_confirm since its alignment with prompt_yn's #822 U8
+        # rule); unrecognized input follows the CALLER'S default
         printf '  %s ' "$1" >&2
         case "$2" in y | Y) printf '[Y/n] ' >&2 ;; *) printf '[y/N] ' >&2 ;; esac
-        read -r _uic </dev/tty 2>/dev/null || _uic=""
+        if ! read -r _uic </dev/tty 2>/dev/null; then
+            # EOF (Ctrl-D, closed input end) is never consent (#924
+            # U3, the prompt_yn #822 U8 rule). Enter (an empty line
+            # that read SUCCEEDS on) still takes the default.
+            echo "" >&2
+            return 1
+        fi
         # Lowercase BEFORE matching (issue #187 C): mixed-case answers
         # (Yes/No/yEs) used to miss the arms and silently become the
         # DEFAULT — an explicit No under a y default answered yes.
@@ -59,8 +66,8 @@ else
         # case-insensitively; the read trims edge whitespace (#189 a
         # W2), the \r strip keeps icrnl-off CRLF terminals from
         # appending a carriage return to the match (#818 round f U1,
-        # the class twin of ui.sh's ui_confirm), anything else (EOF,
-        # garbage) falls back to the default.
+        # the class twin of ui.sh's ui_confirm); garbage falls back to
+        # the default, a failed read (EOF) declines — see the header.
         _uic="$(printf '%s' "$_uic" | tr '[:upper:]' '[:lower:]' | tr -d '\r')"
         case "$_uic" in
             y | yes) return 0 ;;

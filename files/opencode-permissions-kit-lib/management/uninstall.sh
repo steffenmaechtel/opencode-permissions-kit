@@ -215,13 +215,13 @@ un_pairing_guard() {
     for _npg in un_context_load prompt_yn un_sudoers_remove \
         un_wrapper_remove un_cli_remove un_xdg_open_remove \
         un_tui_plugins_remove un_wsl_bridge_remove un_git_heal_remove \
-        un_git_protection_remove \
+        un_git_protection_remove un_safe_directory_remove \
         un_library_remove \
         un_umask_remove un_user_remove un_projects_revert \
         un_config_dirs_remove un_audit_log_remove \
         _un_revert_chown run_q un_group_membership_remove \
         un_opencode_user_gate un_developer_user_gate un_rc_q un_link_owned \
-        _un_gh_cfgread _un_gh_cfgunset; do
+        _un_gh_cfgread _un_gh_cfgunset _un_sd_as; do
         command -v "$_npg" >/dev/null 2>&1 || {
             echo "error: function '$_npg' missing from uninstall-core.sh — version-skewed entry/lib pairing, refusing to run" >&2
             return 1
@@ -256,6 +256,12 @@ un_git_heal_remove
 un_git_protection_remove
 un_library_remove
 un_umask_remove
+# #924 U1: the agent's `safe.directory '*'` grant goes BEFORE the user
+# section — while the account still exists, so the kept-user arms (the
+# removal prompt declined, userdel failed) lose the kit-installed
+# trust-every-repo setting with the rest of the kit; when userdel -r
+# then deletes the home, the removal is simply moot.
+un_safe_directory_remove
 un_user_remove
 
 echo ""
@@ -272,7 +278,10 @@ echo ""
 echo "  ${GREEN}Uninstall complete.${NC}"
 echo ""
 echo "  ${YELLOW}Manual cleanup remaining:${NC}"
-echo "    - Backups in /var/backups/opencode-permissions-kit/install-* (safe to delete)"
+echo "    - Backups in /var/backups/opencode-permissions-kit (safe to delete):"
+echo "      install-* snapshots, update-* update backups, and the"
+echo "      .agents-backup-* / .claude-backup-* copies this uninstall"
+echo "      may have made of the agent home before userdel."
 echo "    - Shell RC files (~/.bashrc, ~/.zshrc, ~/.profile) still contain"
 echo "      lines tagged '# opencode permissions kit' (PATH export,"
 echo "      shell-warn.sh hook, ddev terminal hook). The two hooks carry"

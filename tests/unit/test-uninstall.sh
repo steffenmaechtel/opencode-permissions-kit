@@ -91,16 +91,20 @@ else
     # the agents-backup probes (0.0.45c C6 + 0.0.45d W2: sudo ls -A and
     # sudo test -d — read-only, the gate must fail safe in dry-run too),
     # the issue #164 openchamber presence/content probes (sudo test -f +
-    # sudo grep -q — read-only, and deliberately unwrapped so they
+    # sudo cat — read-only, and deliberately unwrapped so they
     # see the file at the rm's authority), the #198 a W1 legacy
     # sudoers probes (sudo test -L + sudo readlink — same read-only
     # gate-at-the-write's-authority class), the #681 sysctl content
     # probes (sudo test -f / sudo cat / sudo test -e — read-only, same
-    # class), and the #821 U3 git-heal hooksPath READ probes (sudo git
+    # class), the #821 U3 git-heal hooksPath READ probes (sudo git
     # config -f <carrier> core.hooksPath — read-only at the same
-    # authority; the anchored shape cannot match an --unset line); any
-    # OTHER sudo command in dry-run mode is a bug.
-    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo test -f /etc/openchamber/policy\.json$|^sudo grep -q .* /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+( --get-all)? core\.hooksPath$' "$WORK/log" 2>/dev/null || true)"
+    # authority; the anchored shape cannot match an --unset line), and
+    # the #924 U1 safe.directory READ probes (sudo -u <agent> -H test -f
+    # <carrier> + sudo -u <agent> -H git -C / config -f <carrier>
+    # --get-all safe.directory — read-only at the AGENT's authority; the
+    # anchored shapes cannot match an --unset-all line); any OTHER sudo
+    # command in dry-run mode is a bug.
+    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo (test -f|test -e|cat) /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+( --get-all)? core\.hooksPath$|^sudo -u [^ ]+ -H test -f [^ ]+/\.(gitconfig|config/git/config)$|^sudo -u [^ ]+ -H git -C / config -f [^ ]+ --get-all safe\.directory$' "$WORK/log" 2>/dev/null || true)"
     if [ -z "$_destructive" ]; then
         pass "--dry-run executes no destructive sudo command (only read-only probes)"
     else
@@ -111,9 +115,10 @@ fi
 # Issue #164 behavioral: uninstall.sh runs as the developer (root is
 # refused above), so the openchamber gate MUST probe through sudo — an
 # admin 0700 /etc/openchamber would otherwise hide a kit pin from
-# removal. The fake sudo logs the probe in the real call sequence.
+# removal. The fake sudo logs the probe in the real call sequence
+# (#924 U5: the content read is a sudo cat — the byte-equality compare).
 if grep -q '^sudo test -f /etc/openchamber/policy\.json$' "$WORK/log" 2>/dev/null &&
-    grep -q '^sudo grep -q .* /etc/openchamber/policy\.json$' "$WORK/log" 2>/dev/null; then
+    grep -q '^sudo cat /etc/openchamber/policy\.json$' "$WORK/log" 2>/dev/null; then
     pass "openchamber gate probes via sudo in the real call sequence (issue #164)"
 else
     fail "openchamber gate must probe via sudo, not at developer authority (issue #164)"
@@ -263,12 +268,16 @@ if live_src "$UNINSTALL" | grep -qF '.config/opencode/opencode.jsonc'; then
 else
     fail "manual-cleanup section mentions the default-user config"
 fi
-# The backup path hint must match install.sh's durable backup root
-# (#370 a I1): both files name /var/backups/opencode-permissions-kit/
-# install-*, and neither carries the retired /tmp mktemp shape. The
-# positive legs strip comments first (the source-counting rider).
+# The backup path hint must match the durable backup root (#370 a I1):
+# the entry names /var/backups/opencode-permissions-kit (since #924 U6
+# with the WHOLE root enumerated — install-*, update-* and the
+# uninstall's own agent-home backup leaves, not install-* alone), and
+# neither file carries the retired /tmp mktemp shape. The positive legs
+# strip comments first (the source-counting rider).
 if live_src "$UNINSTALL" |
-    grep -qF '/var/backups/opencode-permissions-kit/install-' &&
+    grep -qF '/var/backups/opencode-permissions-kit (safe to delete)' &&
+    live_src "$UNINSTALL" | grep -qF 'update-* update backups' &&
+    live_src "$UNINSTALL" | grep -qF '.agents-backup-* / .claude-backup-*' &&
     live_src "$INSTALL_CORE" |
     grep -qF 'BACKUP_DIR="$_bk_root/install-' &&
     ! grep -qF '/tmp/opencode-install-backup' "$UNINSTALL" &&
@@ -304,17 +313,20 @@ live_src "$UNINSTALL_CORE" | grep -q '"/home/$OPENCODE_USER/.config/opencode"' &
     fail "uninstall plugin-unregister rides the conf user (V16)"
 
 # OpenChamber policy pin removal (issue #154, Tier 2): kit-owned content
-# only — the policy.json goes when (and only when) it pins OUR wrapper;
-# any other content is admin-owned and must survive the uninstall.
+# only — the policy.json goes when (and only when) it is byte-identical
+# to the pin the kit wrote (#924 U5, the update twin's gate); any other
+# content — an admin-EXTENDED policy included, which the former substring
+# grep deleted whole — is admin-owned and must survive the uninstall.
 # Issue #164: presence + content run at the rm's authority (sudo) — the
 # script runs as the developer, an admin 0700 /etc/openchamber must not
 # hide a kit pin from removal.
-if live_src "$UNINSTALL_CORE" | grep -q 'grep -q .\"opencodeBinary\".*\"/usr/local/bin/opencode\"' &&
-    live_src "$UNINSTALL_CORE" | grep -q 'rm -f /etc/openchamber/policy.json' &&
-    live_src "$UNINSTALL_CORE" | grep -q 'rmdir /etc/openchamber' &&
+if live_src "$UNINSTALL_CORE" | grep -qF "_un_oc_expected='{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }'" &&
+    live_src "$UNINSTALL_CORE" | grep -qF 'rm -f /etc/openchamber/policy.json' &&
+    live_src "$UNINSTALL_CORE" | grep -qF 'rmdir /etc/openchamber' &&
     live_src "$UNINSTALL_CORE" | grep -qF 'sudo test -f /etc/openchamber/policy.json' &&
-    live_src "$UNINSTALL_CORE" | grep -qF 'sudo grep -q '; then
-    pass "openchamber policy removed marker-gated (kit content only)"
+    live_src "$UNINSTALL_CORE" | grep -qF '[ "$(sudo cat /etc/openchamber/policy.json 2>/dev/null)" = "$_un_oc_expected" ]' &&
+    live_src "$UNINSTALL_CORE" | grep -qF '/etc/openchamber/policy.json is not kit-owned — left untouched.'; then
+    pass "openchamber policy removed marker-gated (byte-equality, kit content only)"
 else
     fail "openchamber policy removal lost its marker gate"
 fi

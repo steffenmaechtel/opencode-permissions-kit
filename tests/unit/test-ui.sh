@@ -148,6 +148,23 @@ _uc_rc=0
 printf 'n\n' | setsid sh -c ". \"\$1\"; ui_confirm \"Proceed?\" \"y\"" _ "$UI" >/dev/null 2>&1 || _uc_rc=$?
 check "ui_confirm: explicit no still declines under a y default" [ "$_uc_rc" -ne 0 ]
 
+# EOF is never consent (#924 U3, aligned with the prompt_yn twin's #822
+# U8 rule): a FAILED read resolves to the decline regardless of the
+# default — where the old EOF->default resolution consented under a y
+# default. The setsid harness has no controlling tty, so the reads hit
+# the stdin fallback; EMPTY stdin is the EOF. Enter (an empty line the
+# read SUCCEEDS on) still takes the default — the regression-guard leg
+# pins the distinction the fix hinges on.
+_uc_rc=0
+printf '' | setsid sh -c ". \"\$1\"; ui_confirm \"Proceed?\" \"y\"" _ "$UI" >/dev/null 2>&1 || _uc_rc=$?
+check "ui_confirm: EOF declines under a y default — never consent (#924 U3)" [ "$_uc_rc" -ne 0 ]
+_uc_rc=0
+printf '' | setsid sh -c ". \"\$1\"; ui_confirm \"Proceed?\" \"n\"" _ "$UI" >/dev/null 2>&1 || _uc_rc=$?
+check "ui_confirm: EOF declines under an n default (control, #924 U3)" [ "$_uc_rc" -ne 0 ]
+_uc_rc=0
+printf '\n' | setsid sh -c ". \"\$1\"; ui_confirm \"Proceed?\" \"y\"" _ "$UI" >/dev/null 2>&1 || _uc_rc=$?
+check "ui_confirm: Enter still accepts the y default after the EOF hardening (#924 U3)" [ "$_uc_rc" -eq 0 ]
+
 # Padded answers are explicit answers (#189 a W2): _ui_read trims edge
 # whitespace, so ' y' accepts under an n default and 'no ' declines
 # under a y default — both used to fall to the default instead (the

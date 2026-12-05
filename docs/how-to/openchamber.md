@@ -78,7 +78,8 @@ third-party app behavior:
   (asks first; `--yes` skips the question), and records the opt-in so
   `opk update` re-applies the pin after kit updates — a policy file with
   other content is never overwritten by an update. `opk uninstall` removes
-  it only when it still pins the kit wrapper.
+  it only when the file is still byte-identical to the pin the kit wrote
+  (a file you extended or replaced stays).
 
 The manual equivalent of what the command writes:
 

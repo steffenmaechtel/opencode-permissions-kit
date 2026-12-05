@@ -28,8 +28,12 @@ Every yes/no question in shipped scripts follows one pattern:
   exit 1 under `UI_NO_STDIN_FALLBACK=1` (unconditional on install.sh
   since #818 b U2), the
   update deploy gate refuses loudly, uninstall's audit-log deletion
-  declines via `prompt_yn`. The per-surface EOF behavior is named at
-  each helper. (RM-0006)
+  declines via `prompt_yn`, and both `ui_confirm` implementations
+  (sh/ui.sh and bin/opk's fallback) resolve a failed read to the
+  decline regardless of the default since #924 (an empty Enter still
+  takes the default; ui_ask/ui_menu keep EOF→default — free text and
+  menu keys are not consent gates). The per-surface EOF behavior is
+  named at each helper. (RM-0006)
 - **Default choice:** `n` for anything that changes the system (remove,
   provision, proceed with destructive steps), `y` only where "no" is the
   surprising/riskier answer (e.g. the recommended audit-log deletion during

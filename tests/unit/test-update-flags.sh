@@ -931,7 +931,7 @@ check_live "install twin probes at the same authority (issue #164)" \
     "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/install-core.sh" \
     -qF 'sudo test -f /etc/openchamber/policy.json'
 if live_src "$UNINSTALL_CORE" | grep -qF 'sudo test -f /etc/openchamber/policy.json' &&
-    live_src "$UNINSTALL_CORE" | grep -qF 'sudo grep -q '; then
+    live_src "$UNINSTALL_CORE" | grep -qF '[ "$(sudo cat /etc/openchamber/policy.json 2>/dev/null)" = "$_un_oc_expected" ]'; then
     pass "uninstall twin probes at the same authority (issue #164)"
 else
     fail "uninstall twin probes at the same authority (issue #164)"

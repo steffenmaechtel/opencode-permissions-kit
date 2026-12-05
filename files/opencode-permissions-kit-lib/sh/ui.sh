@@ -210,7 +210,12 @@ _ui_read() {
     # leading/trailing whitespace, so a padded answer (" y", "no ")
     # counts as an explicit answer — the trim uninstall.sh's prompt_yn
     # always had; IFS= here would silently re-open that divergence.
+    # The read's OUTCOME lands in _ui_read_ok (1 = a read succeeded,
+    # 0 = every read failed) — ui_confirm consults it to harden EOF;
+    # ui_ask/ui_menu ignore it (their EOF->default resolution is the
+    # documented per-surface behavior, agent/conventions.md).
     if read -r "$1" </dev/tty 2>/dev/null; then
+        _ui_read_ok=1
         return 0
     fi
     if [ "${UI_NO_STDIN_FALLBACK:-}" = "1" ]; then
@@ -221,7 +226,12 @@ _ui_read() {
         printf '  error     no terminal available for this prompt — rerun with --yes or from an interactive shell\n' >&2
         exit 1
     fi
-    read -r "$1" || :
+    if read -r "$1"; then
+        _ui_read_ok=1
+        return 0
+    fi
+    _ui_read_ok=0
+    :
 }
 
 ui_ask() {
@@ -250,10 +260,14 @@ ui_confirm() {
     # ui_confirm "Question?" <default y|n>  -> exit status 0 = yes, 1 = no.
     # Convention (agent/conventions.md): prompt shows [Y/n] / [y/N]
     # with the DEFAULT as the capital letter; Enter accepts the default;
-    # y/yes/n/no accepted (case-insensitive); EOF/unknown -> default
+    # y/yes/n/no accepted (case-insensitive); unknown input -> default
     # (0.0.44a V17: unknown input used to return "no" even when the
     # default was y — a trailing space after "y" declined what the
-    # prompt's own default promised).
+    # prompt's own default promised); EOF -> decline (#924 U3, aligned
+    # with the prompt_yn twin's #822 U8 semantics: an answer that never
+    # arrived is not consent, so a FAILED read resolves to the decline
+    # regardless of the default — where the old EOF->default resolution
+    # consented under a y default).
     # (#189 a W2: edge whitespace is trimmed in _ui_read — a padded
     # answer is explicit input, not unknown input.)
     _q="$1"
@@ -261,6 +275,14 @@ ui_confirm() {
     [ "$_d" = "y" ] && _hint="[Y/n]" || _hint="[y/N]"
     printf '  %s %s ' "$_q" "$_hint" >&2
     _ui_read _ans
+    if [ "${_ui_read_ok:-1}" = 0 ]; then
+        # EOF (Ctrl-D, closed input end) is never consent (#924 U3 —
+        # the prompt_yn #822 U8 rule). Enter (an empty line that read
+        # SUCCEEDS on) still takes the default; unknown input still
+        # falls back to it (V17).
+        echo "  (EOF — declining)" >&2
+        return 1
+    fi
     # \r stripped kit-wide since #818 d T3/U3: read's IFS trim covers
     # space/tab but not carriage returns — a CRLF piped answer was
     # unknown input and resolved to the default (an explicit decline
