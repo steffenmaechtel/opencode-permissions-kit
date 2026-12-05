@@ -784,10 +784,13 @@ _un_sd_as() {
 # also take foreign values that merely CONTAIN an asterisk (`a*b`).
 # Foreign safe.directory entries (paths an admin gave the agent)
 # survive; rc 5 (nothing matches) cannot fire behind the probe-first
-# guard. Agent-home resolution mirrors un_tui_plugins_remove (getent,
-# /home fallback). Test override (unit suite only, never set in
-# production): UN_SD_AGENT_HOME — the agent home to sweep (default
-# getent passwd $OPENCODE_USER, fallback /home/$OPENCODE_USER).
+# guard. Agent-home resolution is getent-only: an unresolvable home is
+# a loud recorded skip — deliberately DIVERGED from un_tui_plugins_remove,
+# whose /home fallback would sweep a possibly-wrong tree to a clean
+# claim (the #941 a A3 fix; see the skip arm below). Test override
+# (unit suite only, never set in production): UN_SD_AGENT_HOME — the
+# agent home to sweep (default getent passwd $OPENCODE_USER; no
+# fallback).
 un_safe_directory_remove() {
     echo ""
     echo "--- Removing agent git safe.directory ---"
@@ -830,6 +833,14 @@ un_safe_directory_remove() {
         # everything below absent; an existing unsearchable one is
         # dead; a searchable one descends; the leaf classifies by
         # test -f itself.
+        # Probe rc discipline (#941 b D3): rc 0 = true, rc 1 = the
+        # test's FALSE (absent / unsearchable — classified per arm),
+        # rc >= 2 = the probe itself DIED (stat error, EIO, test
+        # misuse) — UNPROVEN, dead-listed, never folded into "missing".
+        # Residual recorded here: a wholesale `sudo -u` failure answers
+        # rc 1 exactly like the test's false — indistinguishable
+        # without exit-code plumbing through sudo, and the entry
+        # demands cached sudo up front; accepted (narrow) residual.
         _un_sd_st=ok
         _un_sd_c=""
         _un_sd_rest="${_un_sd_f#/}"
@@ -838,16 +849,26 @@ un_safe_directory_remove() {
                 */*)
                     _un_sd_c="$_un_sd_c/${_un_sd_rest%%/*}"
                     _un_sd_rest="${_un_sd_rest#*/}"
-                    if ! _un_sd_as test -e "$_un_sd_c" 2>/dev/null; then
-                        _un_sd_st=missing
-                    elif ! _un_sd_as test -x "$_un_sd_c" 2>/dev/null; then
+                    _un_sd_rc=0
+                    _un_sd_as test -e "$_un_sd_c" 2>/dev/null || _un_sd_rc=$?
+                    if [ "$_un_sd_rc" -ge 2 ]; then
                         _un_sd_st=dead
+                    elif [ "$_un_sd_rc" -eq 1 ]; then
+                        _un_sd_st=missing
+                    else
+                        _un_sd_rc=0
+                        _un_sd_as test -x "$_un_sd_c" 2>/dev/null || _un_sd_rc=$?
+                        [ "$_un_sd_rc" -eq 0 ] || _un_sd_st=dead
                     fi
                     ;;
                 *)
                     _un_sd_c="$_un_sd_f"
                     _un_sd_rest=""
-                    if ! _un_sd_as test -f "$_un_sd_f" 2>/dev/null; then
+                    _un_sd_rc=0
+                    _un_sd_as test -f "$_un_sd_f" 2>/dev/null || _un_sd_rc=$?
+                    if [ "$_un_sd_rc" -ge 2 ]; then
+                        _un_sd_st=dead
+                    elif [ "$_un_sd_rc" -eq 1 ]; then
                         _un_sd_st=missing
                     fi
                     ;;

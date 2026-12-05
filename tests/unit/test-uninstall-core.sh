@@ -3044,6 +3044,36 @@ if printf '%s' "$_out" | grep -qF 'WARN: no home for sd-nohome-924 — cannot ad
 else
     fail "safe.directory removal: no-home leg failed (out=$_out)"
 fi
+# Arm 12 (#941 b D3): a probe that DIES (rc >= 2 — stat error, infra
+# failure) is UNPROVEN — dead-listed, never folded into "missing". The
+# classification probes run as the COMMAND `test`, so a subshell
+# `test()` function shadows the builtin (PATH stubs cannot — the
+# builtin wins over PATH) and answers rc 2 on everything: both
+# carriers dead-listed, WARN, no claims. The section's own `[ ... ]`
+# uses are a different builtin and stay live.
+_out=$(
+    (
+        UN_SD_AGENT_HOME="$WORK/sd11/home"
+        UN_SD_SUDO=""
+        OPENCODE_USER="opencode"
+        DRY_RUN=false
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN
+        id() { return 0; }
+        test() { return 2; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF 'WARN: could not read the agent gitconfig:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd11/home/.gitconfig" &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from:'; then
+    pass "safe.directory removal: probe death (rc>=2) is unproven, never missing (#941 b D3)"
+else
+    fail "safe.directory removal: probe-death leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/sd11"
 # Static pins over the load-bearing shapes (comment-stripped,
 # conventions "Source-counting pins").
 check_live "safe.directory removal: BOTH agent carriers swept (#924 U1, the #818 a G2 class)" \
@@ -3057,6 +3087,14 @@ check_live "safe.directory removal: the unset is the exact-value anchored regex 
     "$LIB" -qF -- "--unset-all safe.directory '^\\*\$'"
 check_live "safe.directory removal: probe-first guard — rc 5 unreachable (#924 U1)" \
     "$LIB" -qF "grep -qFx '*' || continue"
+# #941 b E3: the A3 loud-skip contract holds statically — no /home
+# fallback assignment may re-enter the section (arm 11 proves the WARN
+# direction; this pins the invisible skip-then-sweep direction). The
+# absence literal is the ASSIGNMENT shape, not prose: the skip arm's
+# comment legitimately names the former fallback.
+_un_sd_fn="$(extract_func "$LIB" un_safe_directory_remove)"
+check "safe.directory removal: no /home fallback assignment in the section (#941 b E3, a A3)" \
+    sh -c '[ -n "$1" ] && ! printf "%s" "$1" | grep -qF "_un_sd_home=\"/home/"' _ "$_un_sd_fn"
 check_live "safe.directory removal: entry calls the section BEFORE the user section (#924 U1 — kept-user arms covered)" \
     "$UNINSTALL" -qF 'un_safe_directory_remove'
 # The order discriminator as a real check: the section call must sit on an
