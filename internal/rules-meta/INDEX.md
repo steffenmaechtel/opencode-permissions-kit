@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**234 metas · 229 active · 5 retired · 29 review-pending · next due 2026-11-28**
+**234 metas · 229 active · 5 retired · 0 review-pending · next due 2026-11-28**
 
 ## Actionable
 
 - **Review pending:** none
-- **Amended — pending:** RM-0028 (2026-10-15), RM-0007 (2026-10-16), RM-0004 (2026-10-17), RM-0116 (2026-10-24), RM-0018 (2026-10-28), RM-0061 (2026-10-28), RM-0071 (2026-10-28), RM-0115 (2026-10-28), RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0006 (2026-12-01), RM-0200 (2026-12-01), RM-0207 (2026-12-01), RM-0217 (2026-12-01), RM-0229 (2026-12-01), RM-0080 (2026-12-02), RM-0044 (2026-12-04), RM-0059 (2026-12-04), RM-0154 (2026-12-04), RM-0202 (2026-12-04), RM-0206 (2026-12-04)
+- **Amended — pending:** none
 
 ## AGENTS.md
 
@@ -27,7 +27,7 @@
 | [RM-0100](0/1/0/RM-0100.md) | Docs change with the code | active | approved | 6m | 2027-05-26 |
 | [RM-0101](0/1/0/RM-0101.md) | Don't rename scripts in files/ | active | approved | 6m | 2027-05-26 |
 | [RM-0102](0/1/0/RM-0102.md) | Don't bump VERSION unless the maintainer asks | active | approved | 6m | 2027-05-26 |
-| [RM-0103](0/1/0/RM-0103.md) | The security model is deliberately | active | **amended — pending** | 6m | 2027-05-26 |
+| [RM-0103](0/1/0/RM-0103.md) | The security model is deliberately | active | approved | 6m | 2027-06-05 |
 | [RM-0104](0/1/0/RM-0104.md) | The kit never edits user-owned | active | approved | 6m | 2027-05-26 |
 | [RM-0105](0/1/0/RM-0105.md) | Run the L1–L7 checklist before | active | approved | 6m | 2027-05-26 |
 | [RM-0218](0/2/1/RM-0218.md) | AGENTS.md does not grow past | active | approved | 1m | 2026-12-23 |
@@ -39,10 +39,10 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0002](0/0/0/RM-0002.md) | Default choice: n for anything that changes the… | active | approved | 6m | 2027-05-17 |
-| [RM-0004](0/0/0/RM-0004.md) | Format: <question> [Y/n] or <question> [y/N] | active | **amended — pending** | 6m | 2027-05-17 |
+| [RM-0004](0/0/0/RM-0004.md) | Format: <question> [Y/n] or <question> [y/N] | active | approved | 6m | 2027-06-05 |
 | [RM-0005](0/0/0/RM-0005.md) | Enter accepts the default (empty answer =… | active | approved | 6m | 2027-05-17 |
-| [RM-0006](0/0/0/RM-0006.md) | Accepted input: y, yes, n, no — case-insensitive | active | **amended — pending** | 6m | 2027-05-17 |
-| [RM-0007](0/0/0/RM-0007.md) | Don't invent alternatives | active | **amended — pending** | 6m | 2027-05-17 |
+| [RM-0006](0/0/0/RM-0006.md) | Accepted input: y, yes, n, no — case-insensitive | active | approved | 6m | 2027-06-05 |
+| [RM-0007](0/0/0/RM-0007.md) | Don't invent alternatives | active | approved | 6m | 2027-06-05 |
 | [RM-0036](0/0/3/RM-0036.md) | Free-text questions (ui_ask) show [default] | active | approved | 6m | 2027-05-20 |
 
 ### Script output style
@@ -130,21 +130,21 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0018](0/0/1/RM-0018.md) | Live cases (PR-native process, since | active | **amended — pending** | 1m | 2026-11-28 |
+| [RM-0018](0/0/1/RM-0018.md) | Live cases (PR-native process, since | active | approved | 1m | 2027-01-05 |
 | [RM-0019](0/0/1/RM-0019.md) | Legacy corpus (stems 0.0.38–0.0.49) | active | approved | 6m | 2027-05-17 |
 
 ### Referencing house rules (RM keys)
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0116](0/1/1/RM-0116.md) | Every RM key appears at exactly three sites | active | **amended — pending** | 6m | 2027-05-26 |
+| [RM-0116](0/1/1/RM-0116.md) | Every RM key appears at exactly three sites | active | approved | 6m | 2027-06-05 |
 | [RM-0180](0/1/8/RM-0180.md) | Citation-FIXING waves are the prime | active | approved | 1m | 2026-12-20 |
 
 ### Referencing reflection topics
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0217](0/2/1/RM-0217.md) | A feedback issue is cited by | active | **amended — pending** | 1m | 2026-12-23 |
+| [RM-0217](0/2/1/RM-0217.md) | A feedback issue is cited by | active | approved | 1m | 2027-01-05 |
 
 ### Standing prose: history, not rosters
 
@@ -176,7 +176,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0229](0/2/2/RM-0229.md) | Kit vintages before 0.0.29 are | active | **amended — pending** | 6m | 2027-06-01 |
+| [RM-0229](0/2/2/RM-0229.md) | Kit vintages before 0.0.29 are | active | approved | 6m | 2027-06-05 |
 
 ## agent/docs-loop.md
 
@@ -185,7 +185,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0211](0/2/1/RM-0211.md) | A topic is PROMOTED at | active | approved | 1m | 2027-01-05 |
-| [RM-0212](0/2/1/RM-0212.md) | Two overrides, both the maintainer's | active | **amended — pending** | 1m | 2026-12-23 |
+| [RM-0212](0/2/1/RM-0212.md) | Two overrides, both the maintainer's | active | approved | 1m | 2027-01-05 |
 | [RM-0213](0/2/1/RM-0213.md) | research-candidate issues are outside the | active | approved | 1m | 2026-12-23 |
 
 ### When a docs wave runs
@@ -205,14 +205,14 @@
 | [RM-0145](0/1/4/RM-0145.md) | Shipped content is English and | active | approved | 1m | 2026-12-15 |
 | [RM-0167](0/1/6/RM-0167.md) | A wave codifying a reflection | active | approved | 1m | 2026-12-17 |
 | [RM-0182](0/1/8/RM-0182.md) | The wave's own new prose | active | approved | 1m | 2026-12-20 |
-| [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | **amended — pending** | 1m | 2026-12-20 |
-| [RM-0215](0/2/1/RM-0215.md) | A landed topic's feedback issue | active | **amended — pending** | 1m | 2026-12-23 |
+| [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | approved | 1m | 2027-01-05 |
+| [RM-0215](0/2/1/RM-0215.md) | A landed topic's feedback issue | active | approved | 1m | 2027-01-05 |
 
 ### Hygiene — the monthly sweep
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0216](0/2/1/RM-0216.md) | Stale-close is a recorded disposition | active | **amended — pending** | 1m | 2026-12-23 |
+| [RM-0216](0/2/1/RM-0216.md) | Stale-close is a recorded disposition | active | approved | 1m | 2027-01-05 |
 
 ## agent/review-concept.md
 
@@ -228,13 +228,13 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0058](0/0/5/RM-0058.md) | Before the first review round | active | approved | 1m | 2026-11-28 |
-| [RM-0059](0/0/5/RM-0059.md) | The round comment is posted | active | **amended — pending** | 1m | 2026-11-28 |
+| [RM-0059](0/0/5/RM-0059.md) | The round comment is posted | active | approved | 1m | 2027-01-05 |
 | [RM-0119](0/1/1/RM-0119.md) | Lettering: one letter per | active | approved | 1m | 2026-11-28 |
 | [RM-0120](0/1/2/RM-0120.md) | The loop cap (default 6) | active | approved | 1m | 2026-11-28 |
 | [RM-0121](0/1/2/RM-0121.md) | Write-through: the loop never | active | approved | 1m | 2026-11-28 |
 | [RM-0122](0/1/2/RM-0122.md) | Scope brake (binding in | active | approved | 1m | 2026-11-28 |
 | [RM-0123](0/1/2/RM-0123.md) | Scope budget (autonomous commissions): the | active | approved | 1m | 2026-11-28 |
-| [RM-0138](0/1/3/RM-0138.md) | A fix-wave re-review is itself | active | **amended — pending** | 1m | 2026-12-07 |
+| [RM-0138](0/1/3/RM-0138.md) | A fix-wave re-review is itself | active | approved | 1m | 2027-01-05 |
 | [RM-0175](0/1/7/RM-0175.md) | The posted.log entry is | active | approved | 1m | 2026-12-20 |
 
 ### The loop and the stop rule
@@ -244,11 +244,11 @@
 | [RM-0064](0/0/6/RM-0064.md) | Stop when a round leaves | active | approved | 6m | 2027-05-20 |
 | [RM-0065](0/0/6/RM-0065.md) | Review-relevant is everything that has | active | approved | 1m | 2026-12-17 |
 | [RM-0066](0/0/6/RM-0066.md) | A round whose fixes stay | active | approved | 1m | 2026-12-17 |
-| [RM-0067](0/0/6/RM-0067.md) | Any round whose fixes touch | active | **amended — pending** | 1m | 2026-12-17 |
+| [RM-0067](0/0/6/RM-0067.md) | Any round whose fixes touch | active | approved | 1m | 2027-01-05 |
 | [RM-0068](0/0/6/RM-0068.md) | If a chain has not converged | retired | approved | 1m | 2026-11-19 |
 | [RM-0106](0/1/0/RM-0106.md) | A round's disposition covers ALL | active | approved | 6m | 2027-05-26 |
 | [RM-0107](0/1/0/RM-0107.md) | The cadence authority is | active | approved | 1m | 2026-11-28 |
-| [RM-0115](0/1/1/RM-0115.md) | A round never declares the | active | **amended — pending** | 1m | 2026-11-28 |
+| [RM-0115](0/1/1/RM-0115.md) | A round never declares the | active | approved | 1m | 2027-01-05 |
 | [RM-0118](0/1/1/RM-0118.md) | Closure is a recorded step | active | approved | 1m | 2026-11-28 |
 | [RM-0134](0/1/3/RM-0134.md) | On the non-shipped track, a | active | approved | 1m | 2026-11-30 |
 | [RM-0136](0/1/3/RM-0136.md) | Deferred work orders collected during | active | approved | 1m | 2026-12-17 |
@@ -260,7 +260,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0124](0/1/2/RM-0124.md) | Track selection is mechanical | active | **amended — pending** | 1m | 2026-12-17 |
+| [RM-0124](0/1/2/RM-0124.md) | Track selection is mechanical | active | approved | 1m | 2027-01-05 |
 | [RM-0125](0/1/2/RM-0125.md) | Round typing names what | active | approved | 1m | 2026-11-28 |
 | [RM-0160](0/1/6/RM-0160.md) | The PR body's closing keyword | active | approved | 1m | 2026-12-16 |
 | [RM-0169](0/1/6/RM-0169.md) | A release PR is shipped-track | retired | approved | 1m | 2026-12-17 |
@@ -288,7 +288,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0060](0/0/6/RM-0060.md) | The session that runs | active | approved | 1m | 2026-12-17 |
-| [RM-0061](0/0/6/RM-0061.md) | Rounds chain inside Session | active | **amended — pending** | 1m | 2026-11-28 |
+| [RM-0061](0/0/6/RM-0061.md) | Rounds chain inside Session | active | approved | 1m | 2027-01-05 |
 | [RM-0063](0/0/6/RM-0063.md) | The round comment's metadata records | active | approved | 1m | 2026-12-17 |
 | [RM-0109](0/1/0/RM-0109.md) | Freshness is measured in | active | approved | 1m | 2026-11-28 |
 | [RM-0110](0/1/1/RM-0110.md) | A freshness violation anyway | active | approved | 1m | 2026-12-17 |
@@ -300,12 +300,12 @@
 | [RM-0128](0/1/2/RM-0128.md) | One comment per review | active | approved | 1m | 2026-11-28 |
 | [RM-0129](0/1/2/RM-0129.md) | Size guard: GitHub caps | active | approved | 1m | 2026-11-28 |
 | [RM-0153](0/1/5/RM-0153.md) | PR-body edits for wave-authored | active | approved | 1m | 2026-12-15 |
-| [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | **amended — pending** | 1m | 2026-12-20 |
+| [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | approved | 1m | 2027-01-05 |
 | [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 1m | 2026-12-16 |
 | [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 1m | 2026-12-17 |
 | [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | approved | 1m | 2026-12-17 |
-| [RM-0206](0/2/0/RM-0206.md) | The preferred CI watch is | active | **amended — pending** | 1m | 2026-12-22 |
-| [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | **amended — pending** | 1m | 2026-12-22 |
+| [RM-0206](0/2/0/RM-0206.md) | The preferred CI watch is | active | approved | 1m | 2027-01-05 |
+| [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | approved | 1m | 2027-01-05 |
 | [RM-0232](0/2/3/RM-0232.md) | The native watch runs inside | active | approved | 1m | 2027-01-05 |
 | [RM-0233](0/2/3/RM-0233.md) | The MIDDLE phase interprets the | active | approved | 1m | 2027-01-05 |
 | [RM-0234](0/2/3/RM-0234.md) | A PR carrying TOLERATED-RED lanes | active | approved | 1m | 2027-01-05 |
@@ -321,7 +321,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0071](0/0/7/RM-0071.md) | The disposition ledger in | active | **amended — pending** | 1m | 2026-11-28 |
+| [RM-0071](0/0/7/RM-0071.md) | The disposition ledger in | active | approved | 1m | 2027-01-05 |
 | [RM-0117](0/1/1/RM-0117.md) | Bookkeeping edits to in-scope files | retired | approved | 1m | 2026-11-24 |
 
 ### Finding provenance
@@ -343,7 +343,7 @@
 | [RM-0168](0/1/6/RM-0168.md) | A claim about what a | active | approved | 1m | 2026-12-17 |
 | [RM-0197](0/1/9/RM-0197.md) | A CONFIRMED verdict covers the | active | approved | 1m | 2026-12-21 |
 | [RM-0199](0/1/9/RM-0199.md) | The empirical probe owed before | active | approved | 1m | 2026-12-22 |
-| [RM-0200](0/2/0/RM-0200.md) | A figure the session itself generates | active | **amended — pending** | 1m | 2026-12-22 |
+| [RM-0200](0/2/0/RM-0200.md) | A figure the session itself generates | active | approved | 1m | 2027-01-05 |
 | [RM-0201](0/2/0/RM-0201.md) | A completeness claim in a commit | active | approved | 1m | 2026-12-22 |
 
 ### Suites are the standing review
@@ -366,14 +366,14 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0080](0/0/8/RM-0080.md) | The main agent runs a strong | active | **amended — pending** | 6m | 2027-05-20 |
+| [RM-0080](0/0/8/RM-0080.md) | The main agent runs a strong | active | approved | 6m | 2027-06-05 |
 | [RM-0081](0/0/8/RM-0081.md) | Reviewer subagents get ad-hoc | active | approved | 6m | 2027-05-20 |
 | [RM-0082](0/0/8/RM-0082.md) | A coverage claim is NEVER | active | approved | 1m | 2026-12-17 |
 | [RM-0083](0/0/8/RM-0083.md) | For snapshot-scope reviews (the | active | approved | 1m | 2026-12-17 |
 | [RM-0084](0/0/8/RM-0084.md) | Invocation shape governs orchestration | active | approved | 1m | 2026-12-17 |
 | [RM-0085](0/0/8/RM-0085.md) | Reviewer prompts for recurring blind-spot | active | approved | 6m | 2027-05-20 |
 | [RM-0086](0/0/8/RM-0086.md) | Checkpoint discipline: each reviewer agent | active | approved | 6m | 2027-05-20 |
-| [RM-0087](0/0/8/RM-0087.md) | Med-tier diff-scope rounds: ~8 | active | **amended — pending** | 6m | 2027-05-20 |
+| [RM-0087](0/0/8/RM-0087.md) | Med-tier diff-scope rounds: ~8 | active | approved | 6m | 2027-06-05 |
 | [RM-0088](0/0/8/RM-0088.md) | High-tier snapshot-scope passes: ~15 | active | approved | 6m | 2027-05-20 |
 | [RM-0089](0/0/8/RM-0089.md) | Release-critical high-tier passes: | active | approved | 6m | 2027-05-20 |
 | [RM-0090](0/0/9/RM-0090.md) | Final chat answers are | active | approved | 1m | 2026-11-28 |
@@ -383,7 +383,7 @@
 | [RM-0114](0/1/1/RM-0114.md) | Agents stamp with their own | active | approved | 6m | 2027-05-26 |
 | [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 1m | 2026-12-17 |
 | [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
-| [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | **amended — pending** | 1m | 2026-12-22 |
+| [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | approved | 1m | 2027-01-05 |
 
 ### The pre-release review cycle
 
@@ -400,7 +400,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0091](0/0/9/RM-0091.md) | Before cutting a release: | active | **amended — pending** | 1m | 2026-12-17 |
+| [RM-0091](0/0/9/RM-0091.md) | Before cutting a release: | active | approved | 1m | 2027-01-05 |
 
 ### (unresolved section: session-rotation)
 
@@ -482,7 +482,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0028](0/0/2/RM-0028.md) | Clean revisit → up one step | active | **amended — pending** | 6m | 2027-05-17 |
+| [RM-0028](0/0/2/RM-0028.md) | Clean revisit → up one step | active | approved | 6m | 2027-06-05 |
 | [RM-0031](0/0/3/RM-0031.md) | Every new meta starts at | active | approved | 6m | 2027-05-17 |
 | [RM-0032](0/0/3/RM-0032.md) | Revisit with findings or changes | active | approved | 6m | 2027-05-17 |
 | [RM-0033](0/0/3/RM-0033.md) | revisit date + new interval | active | approved | 6m | 2027-05-17 |
@@ -519,7 +519,7 @@
 | [RM-0017](0/0/1/RM-0017.md) | Code extracted from shipped scripts and eval'd… | active | approved | 6m | 2027-05-17 |
 | [RM-0042](0/0/4/RM-0042.md) | Mutation check — a mutating verb | active | approved | 6m | 2027-05-20 |
 | [RM-0043](0/0/4/RM-0043.md) | Real-tree ratchet — any path-shaped | active | approved | 6m | 2027-05-20 |
-| [RM-0044](0/0/4/RM-0044.md) | rm suffix guard — any rm invocation | active | **amended — pending** | 1m | 2026-12-20 |
+| [RM-0044](0/0/4/RM-0044.md) | rm suffix guard — any rm invocation | active | approved | 1m | 2027-01-05 |
 | [RM-0137](0/1/3/RM-0137.md) | Scratch receivers in harness-sourcing suites… | active | approved | 1m | 2026-12-06 |
 | [RM-0151](0/1/5/RM-0151.md) | The decision rule for writing NEW | active | approved | 1m | 2026-12-15 |
 | [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 1m | 2026-12-17 |
