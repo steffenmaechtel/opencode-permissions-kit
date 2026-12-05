@@ -2351,13 +2351,12 @@ else
     OCW2FIXB="$OCW2F/fixb"
     mkdir -p "$OCW2FIXB"
     for _ocf in "$OCW2BASE"/*; do ln -sfn "$_ocf" "$OCW2FIXB/${_ocf##*/}"; done
-    # Arm B adds the host's real interpreter; python3 is not POSIX-
-    # baseline, so on a python3-less host the ln shrinks (#955) and
-    # arm B degenerates to arm A — the with-parser pin fails named
-    # instead of a set -e setup abort.
-    if command -v python3 >/dev/null 2>&1; then
-        ln -s "$(command -v python3)" "$OCW2FIXB/python3"
-    fi
+    # Arm B adds the host's real interpreter. No absence guard here:
+    # the asymmetry gate above already fails named on a python3-less
+    # host, so this branch only runs with python3 present — the #955
+    # guard that stood here was dead code whose comment narrated an
+    # unreachable scenario (#957 a A1).
+    ln -s "$(command -v python3)" "$OCW2FIXB/python3"
     mkdir -p "$OCW2F/sudo-a" "$OCW2F/sudo-b"
     cat >"$OCW2F/sudo-a/sudo" <<EOF
 #!/bin/sh

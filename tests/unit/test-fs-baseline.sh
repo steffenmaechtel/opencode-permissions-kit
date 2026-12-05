@@ -814,8 +814,11 @@ chmod 700 "$V9ROOT" "$V9ROOT/d1" "$V9ROOT/d2" "$V9ROOT/d3"
 STUBBIN=$(mktemp -d)
 # setfacl is not POSIX-baseline (hosts without the acl package): on
 # such a host the empty exec target dies at exec time inside the stub
-# (rc 127 via the leg's rc idiom) — never a set -e abort at this
-# assignment (#955).
+# (non-zero rc — 126 under dash, 127 under bash — captured by the
+# leg's rc idiom) — never a set -e abort at this assignment (#955,
+# #957 a A3). Note the V9 leg degenerates on that host class: every
+# operand fails, so its rc-1 assert passes vacuously (see the
+# check-host setfacl row).
 REAL_SETFACL="$(command -v setfacl 2>/dev/null || true)"
 cat >"$STUBBIN/setfacl" <<EOF
 #!/bin/sh
