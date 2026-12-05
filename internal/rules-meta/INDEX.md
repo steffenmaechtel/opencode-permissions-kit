@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**234 metas · 229 active · 5 retired · 45 review-pending · next due 2026-11-28**
+**234 metas · 229 active · 5 retired · 29 review-pending · next due 2026-11-28**
 
 ## Actionable
 
-- **Review pending:** RM-0211, RM-0219, RM-0220, RM-0221, RM-0222, RM-0223, RM-0224, RM-0225, RM-0226, RM-0227, RM-0228, RM-0230, RM-0231, RM-0232, RM-0233, RM-0234
+- **Review pending:** none
 - **Amended — pending:** RM-0028 (2026-10-15), RM-0007 (2026-10-16), RM-0004 (2026-10-17), RM-0116 (2026-10-24), RM-0018 (2026-10-28), RM-0061 (2026-10-28), RM-0071 (2026-10-28), RM-0115 (2026-10-28), RM-0183 (2026-11-26), RM-0215 (2026-11-26), RM-0216 (2026-11-26), RM-0212 (2026-11-27), RM-0067 (2026-11-28), RM-0087 (2026-11-28), RM-0091 (2026-11-28), RM-0124 (2026-11-28), RM-0138 (2026-11-28), RM-0103 (2026-11-29), RM-0006 (2026-12-01), RM-0200 (2026-12-01), RM-0207 (2026-12-01), RM-0217 (2026-12-01), RM-0229 (2026-12-01), RM-0080 (2026-12-02), RM-0044 (2026-12-04), RM-0059 (2026-12-04), RM-0154 (2026-12-04), RM-0202 (2026-12-04), RM-0206 (2026-12-04)
 
 ## AGENTS.md
@@ -54,7 +54,7 @@
 | [RM-0037](0/0/3/RM-0037.md) | Severity rows are semantic, not | active | approved | 6m | 2027-05-20 |
 | [RM-0038](0/0/3/RM-0038.md) | Report commands carry their verdict in | active | approved | 1m | 2026-12-17 |
 | [RM-0039](0/0/3/RM-0039.md) | File lists in code (fetch/deploy | active | approved | 6m | 2027-05-20 |
-| [RM-0225](0/2/2/RM-0225.md) | User-facing output strings | active | **pending** | 1m | 2026-12-29 |
+| [RM-0225](0/2/2/RM-0225.md) | User-facing output strings | active | approved | 1m | 2027-01-05 |
 
 ### Shell security (untrusted input)
 
@@ -66,14 +66,14 @@
 | [RM-0013](0/0/1/RM-0013.md) | Allowlist before argv/query | active | approved | 6m | 2027-05-17 |
 | [RM-0040](0/0/4/RM-0040.md) | Fail loud vs. fail open. Maintainer | active | approved | 6m | 2027-05-20 |
 | [RM-0041](0/0/4/RM-0041.md) | Prove it in tests. Payload attempts | active | approved | 6m | 2027-05-20 |
-| [RM-0228](0/2/2/RM-0228.md) | Gate emptiness before prefix compares | active | **pending** | 1m | 2027-01-01 |
+| [RM-0228](0/2/2/RM-0228.md) | Gate emptiness before prefix compares | active | approved | 1m | 2027-01-05 |
 
 ### Agent identity (user and group)
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0230](0/2/3/RM-0230.md) | New code resolves the identity through | active | **pending** | 1m | 2027-01-02 |
-| [RM-0231](0/2/3/RM-0231.md) | A new consumer of the keys | active | **pending** | 1m | 2027-01-02 |
+| [RM-0230](0/2/3/RM-0230.md) | New code resolves the identity through | active | approved | 1m | 2027-01-05 |
+| [RM-0231](0/2/3/RM-0231.md) | A new consumer of the keys | active | approved | 1m | 2027-01-05 |
 
 ### Shell semantics (dash and POSIX sh)
 
@@ -184,7 +184,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0211](0/2/1/RM-0211.md) | A topic is PROMOTED at | active | **pending** | 1m | 2026-12-23 |
+| [RM-0211](0/2/1/RM-0211.md) | A topic is PROMOTED at | active | approved | 1m | 2027-01-05 |
 | [RM-0212](0/2/1/RM-0212.md) | Two overrides, both the maintainer's | active | **amended — pending** | 1m | 2026-12-23 |
 | [RM-0213](0/2/1/RM-0213.md) | research-candidate issues are outside the | active | approved | 1m | 2026-12-23 |
 
@@ -306,9 +306,9 @@
 | [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | approved | 1m | 2026-12-17 |
 | [RM-0206](0/2/0/RM-0206.md) | The preferred CI watch is | active | **amended — pending** | 1m | 2026-12-22 |
 | [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | **amended — pending** | 1m | 2026-12-22 |
-| [RM-0232](0/2/3/RM-0232.md) | The native watch runs inside | active | **pending** | 1m | 2027-01-04 |
-| [RM-0233](0/2/3/RM-0233.md) | The MIDDLE phase interprets the | active | **pending** | 1m | 2027-01-04 |
-| [RM-0234](0/2/3/RM-0234.md) | A PR carrying TOLERATED-RED lanes | active | **pending** | 1m | 2027-01-04 |
+| [RM-0232](0/2/3/RM-0232.md) | The native watch runs inside | active | approved | 1m | 2027-01-05 |
+| [RM-0233](0/2/3/RM-0233.md) | The MIDDLE phase interprets the | active | approved | 1m | 2027-01-05 |
+| [RM-0234](0/2/3/RM-0234.md) | A PR carrying TOLERATED-RED lanes | active | approved | 1m | 2027-01-05 |
 
 ### Fixes close classes, not sites
 
@@ -389,12 +389,12 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0219](0/2/1/RM-0219.md) | A pre-release review round is | active | **pending** | 1m | 2026-12-28 |
-| [RM-0220](0/2/2/RM-0220.md) | One fresh session runs each | active | **pending** | 1m | 2026-12-28 |
-| [RM-0221](0/2/2/RM-0221.md) | Disposition at a pre-release round | active | **pending** | 1m | 2026-12-28 |
-| [RM-0222](0/2/2/RM-0222.md) | The maintainer commissions round N+1 | active | **pending** | 1m | 2026-12-28 |
-| [RM-0223](0/2/2/RM-0223.md) | The cycle cap is a | retired | **pending** | 1m | 2026-12-28 |
-| [RM-0224](0/2/2/RM-0224.md) | The release PR after a | active | **pending** | 1m | 2026-12-28 |
+| [RM-0219](0/2/1/RM-0219.md) | A pre-release review round is | active | approved | 1m | 2027-01-05 |
+| [RM-0220](0/2/2/RM-0220.md) | One fresh session runs each | active | approved | 1m | 2027-01-05 |
+| [RM-0221](0/2/2/RM-0221.md) | Disposition at a pre-release round | active | approved | 1m | 2027-01-05 |
+| [RM-0222](0/2/2/RM-0222.md) | The maintainer commissions round N+1 | active | approved | 1m | 2027-01-05 |
+| [RM-0223](0/2/2/RM-0223.md) | The cycle cap is a | retired | approved | 1m | 2026-12-28 |
+| [RM-0224](0/2/2/RM-0224.md) | The release PR after a | active | approved | 1m | 2027-01-05 |
 
 ### Release gate
 
@@ -525,5 +525,5 @@
 | [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 1m | 2026-12-17 |
 | [RM-0179](0/1/7/RM-0179.md) | The controlled PATH of an | active | approved | 1m | 2026-12-20 |
 | [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 1m | 2026-12-22 |
-| [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | **pending** | 1m | 2027-01-01 |
-| [RM-0227](0/2/2/RM-0227.md) | A seam variable a shared | active | **pending** | 1m | 2027-01-01 |
+| [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | approved | 1m | 2027-01-05 |
+| [RM-0227](0/2/2/RM-0227.md) | A seam variable a shared | active | approved | 1m | 2027-01-05 |
