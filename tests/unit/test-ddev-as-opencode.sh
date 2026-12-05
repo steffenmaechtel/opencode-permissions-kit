@@ -1835,7 +1835,9 @@ if printf '%s\n' "$_d925_out" | grep -qF 'sudo opk config handover "<project-pat
     ! printf '%s\n' "$_d925_out" | LC_ALL=C grep -q "$_d925_esc" &&
     # no-LF leg via parameter expansion, not grep: a bare-LF grep PATTERN
     # is alternation-split by GNU grep into empty alternants that match
-    # anything — the expansion reds only on a REAL embedded LF.
+    # anything — and the -F spelling is equally broken (measured rc 0 on
+    # LF-free input, round b B1). The expansion reds only on a REAL
+    # embedded LF.
     [ "${_d925_out#*$_d925_lf}" = "$_d925_out" ] &&
     printf '%s\n' "$_d925_out" | grep -qF "$DWORK/f925/p?" &&
     [ ! -e "$DWORK/f925/$_d925_name/PWNED925" ]; then
