@@ -555,8 +555,9 @@ fi
 # emptiness inversion) must run on every host — inside the gate, an
 # acl-less host never saw the fixture and the emptiness leg red with
 # a realpath failure reading as product drift. Building it here also
-# gives the S1 leg's ancestral R.git its gitdir shape (objects+HEAD)
-# on every host.
+# keeps R.git gitdir-shaped (objects+HEAD) on every host — the shape
+# the #908 WO2 pin's decisive `modules` walk reads (the S1 walk exits
+# at S's worktrees collection and never reads R.git).
 mkdir -p "$WORK/smod/store/R.git/objects" \
     "$WORK/smod/store/R.git/modules/sub/objects" \
     "$WORK/smod/store/R.git/modules/sub/refs/heads/feature"
@@ -963,7 +964,12 @@ fi
 # host renders the same say from the real absence — either way the
 # say proves the absence took effect (never a vacuous green).
 mkdir -p "$WORK/empt-noacl-bin"
+# A listed tool missing from the host shrinks the stub (never an
+# empty ln source, never a set -e abort): the heal itself tolerates
+# getent absence (`_gh_ah=$(getent …) || true`), the rest are
+# suite-wide baseline the earlier legs already exercised unguarded.
 for _t in sh id sed tail getent cut realpath readlink stat chown chmod find date grep tr; do
+    command -v "$_t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_t")" "$WORK/empt-noacl-bin/$_t"
 done
 # The fixture reset rides the house rc idiom (assertion-gated): if the
