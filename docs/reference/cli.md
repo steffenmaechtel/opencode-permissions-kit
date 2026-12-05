@@ -408,12 +408,19 @@ nothing except the consented `opk.json` writes.
   odd subuid owners (the troubleshooting entry above explains why).
 - Paths are relative to the project root: no absolute paths, no `..`,
   no globs, and no shell-significant characters (`'` `"` `` ` `` `$` `;`)
-  — policy paths flow into fix-mode prompts and command rows
-  (`would run:` / `running:`), so the policy gate keeps them out
-  entirely. A bare string entry (`"some/path"`) works too when a tree
-  needs no note. The project root is the directory whose `opk.json`
-  was read — with walk-up discovery that is the discovered root, never
-  the directory you invoked doctor from.
+  — policy paths flow into fix-mode prompts and fix status rows, so the
+  policy gate keeps them out entirely. The `would run:` / `running:`
+  command rows carry the `<project-tree>` placeholder instead of the
+  real tree path: the absolute operand embeds the project root, which
+  arrives from the command line, the working directory, or walk-up, and
+  is never checked for quote characters — the placeholder keeps a
+  pasted row inert whatever the directories are named, like every
+  paste-me hint (#925, #954).
+  The real tree reads off the candidate row plus the report header. A
+  bare string entry (`"some/path"`) works too when a tree needs no
+  note. The project root is the directory whose `opk.json` was read —
+  with walk-up discovery that is the discovered root, never the
+  directory you invoked doctor from.
 
 ## handover
 

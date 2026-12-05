@@ -1531,9 +1531,12 @@ def path_error(p):
     if any(_cntrl(ch) for ch in p):
         return "tree path %r must not contain control characters" % p
     # Shell-significant characters (#344 a S3; rationale updated #356 a
-    # A5 -- the copy-paste sudo hint is gone, but policy paths still
-    # flow into fix-mode prompts and the 'would run:'/'running:' rows):
-    # a committed opk.json must never be able to steer those
+    # A5 -- the copy-paste sudo hint is gone; policy paths still flow
+    # into fix-mode prompts and the fix error/skip rows, while the
+    # 'would run:'/'running:' rows carry the '<project-tree>'
+    # placeholder (#954) because their abs operand embeds the project
+    # root, which no gate keeps quote-free): a committed opk.json must
+    # never be able to steer those
     if any(c in p for c in "'\"`$;"):
         return "tree path %r must not contain shell-significant characters: quotes, backtick, dollar, semicolon" % p
     for comp in p.split("/"):
@@ -2192,7 +2195,23 @@ doctor_fix() {
             ui_section "Doctor fix — dry run (nothing is changed)"
             while IFS="$DOCTOR_TAB" read -r _fx_rel _fx_abs _fx_risk _fx_total <&3; do
                 ui_kv "candidate" "$_fx_rel — $_fx_risk of $_fx_total entries at-risk (unmapped owners)"
-                ui_detail "would run: opk handover opencode '$_fx_abs' --dry-run"
+                # Paste-me row (#954): the path part stays the
+                # '<project-tree>' PLACEHOLDER, never the interpolated
+                # $_fx_abs -- the #824/#925 D4/#942 placeholder rule.
+                # $_fx_abs is DOCTOR_ROOT + the policy rel: the rel is
+                # gated (path_error refuses quote/backtick/$/; and the
+                # case belt above re-checks the form arms), but the root
+                # is CLI/cwd/walk-up-derived and its gates refuse only
+                # control bytes (#348 a C3), not quotes -- an apostrophe
+                # in a legitimate ext4 root (".../john's") breaks the
+                # printed single quotes and the pasted line executes the
+                # tail in the operator's shell. The placeholder keeps the
+                # quoted shape: a verbatim paste fails loud (file not
+                # found), never a bare-form usage death (0.0.46c C1). The
+                # handover EXECUTION below passes the path as argv, never
+                # through the printed line; the real path reads off the
+                # candidate row (rel) plus the header (root).
+                ui_detail "would run: opk handover opencode '<project-tree>' --dry-run"
                 # handover's own dry run prints the plan (and previews its
                 # refuses); its rc is observed, not assumed (fail loud)
                 if ! sh "$DOCTOR_OPK" handover opencode "$_fx_abs" --dry-run; then
@@ -2207,7 +2226,11 @@ doctor_fix() {
                 # to no); ui_confirm reads /dev/tty when one exists, stdin
                 # otherwise (the loop itself reads fd 3 -- see above)
                 if ui_confirm "Hand over '$_fx_rel' to opencode (recursive, g+w)?" n; then
-                    ui_detail "running: opk handover opencode '$_fx_abs'"
+                    # Same placeholder rule as the dry-run row above
+                    # (#954): $_fx_abs embeds the root, and the root is
+                    # ungated for quote bytes -- the row must not
+                    # interpolate it.
+                    ui_detail "running: opk handover opencode '<project-tree>'"
                     if sh "$DOCTOR_OPK" handover opencode "$_fx_abs"; then
                         DOCTOR_FIX_RAN=1
                     else

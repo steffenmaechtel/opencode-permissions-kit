@@ -1655,9 +1655,9 @@ _rd_out="$(
 printf '%s' "$_rd_out" | grep -qF "root via       walk-up from $PROJ/sub" &&
     pass "fix header reports the discovered root" ||
     fail "fix header reports the discovered root"
-printf '%s' "$_rd_out" | grep -qF "running: opk handover opencode '$PROJ/tree'" &&
-    pass "running row names the discovered-root tree" ||
-    fail "running row names the discovered-root tree"
+printf '%s' "$_rd_out" | grep -qF "running: opk handover opencode '<project-tree>'" &&
+    pass "running row carries the placeholder, never the discovered-root path (#954)" ||
+    fail "running row carries the placeholder, never the discovered-root path (#954)"
 grep -qxF "handover opencode $PROJ/tree" "$CALLS" &&
     pass "handover operand built from the discovered root" ||
     fail "handover operand built from the discovered root ($(cat "$CALLS" 2>/dev/null))"
@@ -1666,6 +1666,102 @@ grep -qxF "handover opencode $PROJ/tree" "$CALLS" &&
 RD_OPK="$STUB_FAIL"
 rc_doctor "fix --dry-run, failing handover -> rc 1 with error row" 1 fix "$PROJ" --dry-run
 grep_last_out "dry-run failure row" grep -qF "dry run failed for 'tree'"
+
+# hostile root (#954): an apostrophe in the project root is ext4-legal
+# and no doctor root gate refuses quotes (#348 a C3 refuses control
+# bytes only) -- the paste-me rows must carry the '<project-tree>'
+# placeholder, never the interpolated path, while the handover OPERAND
+# stays the full real path (execution is argv, never the printed
+# line). The payload shape follows the #942 drive: a semicolon +
+# touch marker rides the root name, so the OLD interpolated row, once
+# pasted, executes it.
+atrisk_setup
+HOS_PROJ="$WORK/john's-proj; touch $WORK/mark954; #"
+mkdir -p "$HOS_PROJ/tree"
+echo x >"$HOS_PROJ/tree/one"
+printf '%s\n' '{"containerTrees":["tree"]}' >"$HOS_PROJ/opk.json"
+RD_OPK="$STUB"
+: >"$CALLS"
+rc_doctor "hostile root, fix --dry-run: rc 1 (findings remain)" 1 fix "$HOS_PROJ" --dry-run
+grep_last_out "hostile root: would-run row carries the placeholder" \
+    grep -qF "would run: opk handover opencode '<project-tree>' --dry-run"
+if printf '%s' "$_rd_out" | grep -qF "opencode '$WORK"; then
+    fail "hostile root: no paste-me row may interpolate the root into quotes (#954)"
+else
+    pass "hostile root: no paste-me row interpolates the root into quotes (#954)"
+fi
+grep -qxF "handover opencode $HOS_PROJ/tree --dry-run" "$CALLS" &&
+    pass "hostile root: stub argv carries the full real tree path" ||
+    fail "hostile root: stub argv carries the full real tree path ($(cat "$CALLS" 2>/dev/null))"
+# Executed paste drive: extract the printed row exactly as an operator
+# would, paste it (sh) under a PATH that knows touch and nothing else,
+# and prove the payload never runs. The OLD interpolation spelling,
+# pasted the same way, MUST create the marker -- the drive's red leg
+# (L4 arm discrimination: without this leg a vacuous row cannot tell
+# inert from broken).
+HOSBIN="$WORK/hos954-bin"
+mkdir -p "$HOSBIN"
+# The stub PATH carries ONLY sh + touch: `opk` stays absent (a pasted
+# row dies on it loudly, exactly the operator's shape) and nothing else
+# of the host is reachable from the pasted line. sh must be IN the stub
+# PATH: an assignment-prefix PATH applies to the lookup of the command
+# itself (measured: sh not found, rc 127, no marker).
+# The lookups are guarded loud (hostile_stdio_python precedent,
+# lib/harness.sh): an empty command -v substitution would make ln fail
+# rc!=0 and set -e would abort the suite mid-run with no counted FAIL
+# row. touch/sh are POSIX-essential -- the skip arm is the L4-b mark,
+# never a silent degradation (#956 a A2).
+_hos_touch="$(command -v touch)" || _hos_touch=""
+_hos_sh="$(command -v sh)" || _hos_sh=""
+if [ -n "$_hos_touch" ] && [ -n "$_hos_sh" ]; then
+    ln -s "$_hos_touch" "$HOSBIN/touch"
+    ln -s "$_hos_sh" "$HOSBIN/sh"
+    HOS_DRIVE_OK=1
+else
+    HOS_DRIVE_OK=0
+    fail "paste drive legs skipped: touch/sh not resolvable on PATH (environment-dependent, L4-b mark)"
+fi
+if [ "$HOS_DRIVE_OK" = 1 ]; then
+    _row="$(printf '%s\n' "$_rd_out" | sed -n 's/^[[:space:]]*would run: //p' | head -n 1)"
+    if [ -n "$_row" ]; then
+        pass "paste drive: the would-run row was extracted"
+    else
+        fail "paste drive: the would-run row was not found in the output"
+    fi
+    printf '%s\n' "$_row" >"$WORK/newrow954"
+    # Byte-faithful control: the historical row interpolated $_fx_abs, the
+    # TREE abs path (doctor-core.sh DOCTOR_TREE = root + "/" + rel), so the
+    # replay embeds "$HOS_PROJ/tree", not the bare root (#956 a A1).
+    printf '%s\n' "opk handover opencode '$HOS_PROJ/tree' --dry-run" >"$WORK/oldrow954"
+    # rc capture before branching (#520 a A1): `opk` itself is not on the
+    # stub PATH and dies 127 -- under set -e the raw run would abort the
+    # suite before the marker assertions render (#676 class). The MARKER
+    # is the assertion, the rc is not. Each paste asserts IMMEDIATELY
+    # after its own run -- the old-shape leg's marker must never bleed
+    # into the placeholder leg's verdict.
+    _nprc=0
+    PATH="$HOSBIN" sh "$WORK/newrow954" >/dev/null 2>&1 || _nprc=$?
+    [ ! -e "$WORK/mark954" ] &&
+        pass "paste drive: the placeholder row runs no payload (no marker, paste rc $_nprc)" ||
+        fail "paste drive: the placeholder row must run no payload (paste rc $_nprc, marker exists)"
+    _oprc=0
+    PATH="$HOSBIN" sh "$WORK/oldrow954" >/dev/null 2>&1 || _oprc=$?
+    [ -e "$WORK/mark954" ] &&
+        pass "paste drive: the old interpolation shape WOULD run the payload (marker leg, paste rc $_oprc)" ||
+        fail "paste drive: the old-shape leg failed to create the marker (drive does not discriminate, paste rc $_oprc)"
+    rm -rf "${HOSBIN:?}"
+fi
+# Source pins (#954, the #942 discipline): both paste-me rows carry the
+# placeholder (exact count 2), and the interpolated spelling is GONE
+# (check_absent fails loud on grep death, not silently absent).
+_fx_ph=$(live_src "$DOCTOR_CORE" | grep -cF "handover opencode '<project-tree>'") || _fx_ph=0
+if [ "${_fx_ph:-0}" = "2" ]; then
+    pass "both doctor fix paste-me rows carry the placeholder (${_fx_ph:-0} of 2) (#954)"
+else
+    fail "doctor fix paste-me rows must carry the placeholder (found ${_fx_ph:-0} of 2) (#954)"
+fi
+check_absent "doctor fix rows must not interpolate _fx_abs into printed quotes (#954)" \
+    "$DOCTOR_CORE" -F "handover opencode '\$_fx_abs'"
 
 # interactive: answer y -> stub runs, re-check happens, honest rc (the
 # noop stub heals nothing, so the tree stays at-risk)
