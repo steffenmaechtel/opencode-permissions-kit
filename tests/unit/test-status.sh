@@ -3822,7 +3822,10 @@ fi
 T210_SIGBIN="$WORK/t210-sigbin"
 T210_SIGPID="$WORK/t210-sigpid"
 mkdir -p "$T210_SIGBIN"
-_t210_realpy="$(command -v python3)"
+# python3 is not POSIX-baseline: on a host without the interpreter the
+# empty exec target dies at exec time inside the stub (rc 127, the
+# legs' rc idiom) — never a set -e abort at this assignment (#955).
+_t210_realpy="$(command -v python3 2>/dev/null || true)"
 printf '#!/bin/sh\necho $$ > "%s"\nexec "%s" "$@"\n' \
     "$T210_SIGPID" "$_t210_realpy" >"$T210_SIGBIN/python3"
 chmod +x "$T210_SIGBIN/python3"
@@ -3978,7 +3981,11 @@ if [ -n "$_lk_block" ] && printf '%s' "$_lk_block" | grep -q 'agent config unsca
     pass "leak-scan outer block extractable from status.sh (issue #217)"
     _lk_work=$(mktemp -d)
     mkdir -p "$_lk_work/bin" "$_lk_work/bin-nopy3"
+    # python3 in the list is not POSIX-baseline: a host without the
+    # interpreter shrinks the with-parser bin (#955) — the pin fails
+    # named instead of a set -e setup abort.
     for _lk_t in python3 grep find sort head sed; do
+        command -v "$_lk_t" >/dev/null 2>&1 || continue
         ln -s "$(command -v "$_lk_t")" "$_lk_work/bin/$_lk_t"
     done
     # bin-nopy3: everything except python3 — drives the else arm's

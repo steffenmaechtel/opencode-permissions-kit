@@ -38,7 +38,12 @@ WORK="$(work_new)"
 # `PATH=$STUB sh -c` is rc-127 vacuous (the L4 wrong-mechanism class).
 STUB="$WORK/bin"
 mkdir -p "$STUB"
-ln -s "$(command -v python3)" "$STUB/python3"
+# python3 is not POSIX-baseline (minimal hosts ship without it): a
+# missing interpreter shrinks the stub (#955) — the called legs hit
+# their rc-captured fail rows instead of a set -e setup abort.
+if command -v python3 >/dev/null 2>&1; then
+    ln -s "$(command -v python3)" "$STUB/python3"
+fi
 ln -s "$(command -v awk)" "$STUB/awk"
 ln -s "$(command -v grep)" "$STUB/grep"
 SH_BIN="$(command -v sh)"
@@ -956,7 +961,11 @@ fi
 # getfacl-missing degrade arm (restricted PATH): the ACL leg degrades
 # to ONE counted warn row while the other checks keep rendering.
 mkdir -p "$WORK/dgh/nogfacl"
+# Same #955 pre-check as the status-core nogfacl twin: a listed tool
+# missing from the host shrinks the stub instead of aborting the
+# suite — the ACL leg keeps its counted-warn degrade row.
 for _ddr_b in stat find git getent cut grep wc sed; do
+    command -v "$_ddr_b" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_ddr_b")" "$WORK/dgh/nogfacl/$_ddr_b"
 done
 chmod -t "$WORK/dgh/proj/.git"

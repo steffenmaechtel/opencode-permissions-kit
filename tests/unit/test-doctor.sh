@@ -317,7 +317,12 @@ if sh -c '. "$1" && command -v doctor_load_policy >/dev/null' _ "$POL_FN" 2>/dev
 else
     fail "doctor_load_policy sourceable from sh/doctor-core.sh"
 fi
-ln -s "$(command -v python3)" "$SCRATCHBIN/python3"
+# python3 is not POSIX-baseline: on a host without the interpreter the
+# ln shrinks (#955) — the pol() legs hit their rc-captured fail rows
+# instead of a set -e setup abort.
+if command -v python3 >/dev/null 2>&1; then
+    ln -s "$(command -v python3)" "$SCRATCHBIN/python3"
+fi
 
 pol() { # <json-string> -> TSV on stdout; stderr lands in $WORK/pol.err
     printf '%s\n' "$1" >"$WORK/opk.json"
@@ -687,7 +692,11 @@ grep_last_out "dot-dot-slash keeps the plain v1 warn" \
 # slash-less input)
 A1BIN="$WORK/a1-bin"
 mkdir -p "$A1BIN"
+# python3 in the list is not POSIX-baseline: a host without it shrinks
+# the stub instead of a set -e setup abort (#955); the legs keep their
+# named fail rows.
 for _a1t in dirname sed tail id mktemp awk sort find python3 grep wc; do
+    command -v "$_a1t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_a1t")" "$A1BIN/$_a1t"
 done
 printf '#!/bin/sh\nexit 1\n' >"$A1BIN/realpath"
@@ -1305,7 +1314,10 @@ fi
 # stub pins S2's fallback arm: relative stays relative -> absolute warn
 S3BIN="$WORK/b3-bin"
 mkdir -p "$S3BIN"
+# Same #955 pre-check as the A1 stub above (python3 not POSIX-baseline):
+# absence shrinks the stub, never a set -e setup abort.
 for _b3t in dirname sed tail id mktemp awk sort find python3 grep wc tr; do
+    command -v "$_b3t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_b3t")" "$S3BIN/$_b3t"
 done
 printf '#!/bin/sh\nexit 1\n' >"$S3BIN/realpath"
