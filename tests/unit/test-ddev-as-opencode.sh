@@ -1795,10 +1795,99 @@ for _d6_t in mv chmod stat awk; do
     check "atomic flag write: stub $_d6_t — retry hint names the explicit paths (0.0.46b W2)" \
         sh -c "printf '%s\n' \"\$1\" | grep -q 'sudo opk config handover' && printf '%s\n' \"\$1\" | grep -q 'opk update --refresh' && ! printf '%s\n' \"\$1\" | grep -q 'flag NOT'" _ "$_d6_out"
 done
-# The mv leg's retry hint stays verbatim-runnable (0.0.46c C1): the
-# project's path travels with the command, quoted.
-check "atomic flag write: mv-failure retry hint is verbatim-runnable (0.0.46c C1)" \
-    sh -c "grep -F \"sudo opk config handover \\\"\$1\\\"\" \"\$2\"" _ "$DWORK/f6-mv" "$DWORK/f6-mv.out"
+# The retry hints carry the <project-path> PLACEHOLDER, never the
+# interpolated project path (#925 D4, the #824 D4 placeholder rule; the
+# ddev-migrate.sh manifest-field rule is the same discipline): the path
+# is agent-plantable and a quote byte in it breaks the printed quotes —
+# the pasted line then executes the planted fragment in the root shell.
+# The 0.0.46c C1 path-ful shape survives as the quoted placeholder (a
+# verbatim paste still fails loud, never usage-dead); the operator
+# copies the path from the same row's scrubbed display.
+check "atomic flag write: mv-failure retry hint carries the placeholder (#925 D4)" \
+    sh -c "grep -qF 'sudo opk config handover \"<project-path>\"' \"\$1\"" _ "$DWORK/f6-mv.out"
+check "atomic flag write: mv-failure retry hint interpolates no path (#925 D4)" \
+    sh -c '! grep -qF "handover \"$2" "$1"' _ "$DWORK/f6-mv.out" "$DWORK/f6-mv"
+
+# #925 D4+D7 executed drive: a hostile project-dir name (planted ESC
+# bytes + a planted quote/`touch` fragment) through the mv-failure arm.
+# The hint renders the placeholder with none of the hostile bytes in the
+# pasted command, the display row renders the path SCRUBBED (the ESC run
+# collapses to '?', no raw ESC byte anywhere — legible enough to copy),
+# and the planted fragment never executes (marker-file proof — the
+# conventions' payload-attempt discipline). The drive runs with the cwd
+# INSIDE the hostile project so a paste-execution would create its
+# marker there deterministically. The name also carries an embedded LF
+# MID-name (round a A1: the scrub's sed legs can never match the record
+# separator — the tr leg must collapse it like every control byte; a
+# TRAILING LF would be capture-stripped and the leg could never red).
+_d925_esc=$(printf '\033')
+_d925_lf=$(printf '\nx')
+_d925_lf=${_d925_lf%x}
+_d925_name="p${_d925_esc}[31m\"; touch${_d925_lf} PWNED925; #"
+mkdir -p "$DWORK/f925stub" "$DWORK/f925/$_d925_name/.ddev"
+printf '#!/bin/sh\nexit 1\n' >"$DWORK/f925stub/mv"
+chmod +x "$DWORK/f925stub/mv"
+printf 'name: d925\ntype: typo3\n' >"$DWORK/f925/$_d925_name/.ddev/config.yaml"
+_d925_out=$(cd "$DWORK/f925/$_d925_name" && PATH="$DWORK/f925stub:$PATH" \
+    sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" "$DWORK/f925/$_d925_name" 2>&1) || true
+if printf '%s\n' "$_d925_out" | grep -qF 'sudo opk config handover "<project-path>"' &&
+    ! printf '%s\n' "$_d925_out" | grep -qF "handover \"$DWORK" &&
+    ! printf '%s\n' "$_d925_out" | LC_ALL=C grep -q "$_d925_esc" &&
+    # no-LF leg via parameter expansion, not grep: a bare-LF grep PATTERN
+    # is alternation-split by GNU grep into empty alternants that match
+    # anything — and the -F spelling is equally broken (measured rc 0 on
+    # LF-free input, round b B1). The expansion reds only on a REAL
+    # embedded LF.
+    [ "${_d925_out#*$_d925_lf}" = "$_d925_out" ] &&
+    printf '%s\n' "$_d925_out" | grep -qF "$DWORK/f925/p?" &&
+    [ ! -e "$DWORK/f925/$_d925_name/PWNED925" ]; then
+    pass "hostile project name: placeholder hint, scrubbed display, nothing executed (#925 D4+D7)"
+else
+    fail "hostile project name: placeholder hint, scrubbed display, nothing executed (#925 D4+D7)"
+fi
+
+# #925 D7 executed drive: the same hostile shape through the handback
+# family's echo-rendered rows (the issue's render family) — the
+# root-inode handback row must carry the scrubbed path, never the raw
+# ESC byte. symfony is a root-file type: the root-inode arm fires on the
+# runner-owned fixture (the :932-style argument shape above).
+_d925b_name="q${_d925_esc}[31m back"
+mkdir -p "$DWORK/d925b/$_d925b_name/.ddev"
+printf 'type: symfony\ndisable_settings_management: true\n' >"$DWORK/d925b/$_d925b_name/.ddev/config.yaml"
+_d925b_out=$(sh -c '. "$1" && ddev_handover_project_back "$2" "$(id -un)" "$(id -gn)" "$(id -un)"' \
+    _ "$HANDOVER" "$DWORK/d925b/$_d925b_name" 2>&1) || true
+if printf '%s\n' "$_d925b_out" | grep -q 'dev-owned handback:' &&
+    printf '%s\n' "$_d925b_out" | grep -qF "handback: $DWORK/d925b/q?" &&
+    ! printf '%s\n' "$_d925b_out" | LC_ALL=C grep -q "$_d925_esc"; then
+    pass "hostile project name through the handback rows: scrubbed, no raw bytes (#925 D7)"
+else
+    fail "hostile project name through the handback rows: scrubbed, no raw bytes (#925 D7)"
+fi
+# Class pins over the source: all four failure arms spell the
+# placeholder (count 4 mirrors the #810 sweep below) and none still
+# interpolates the project path into the pasted command.
+_n_925=$(live_src "$HANDOVER" | grep -cF 'config handover \"<project-path>\"' || true)
+[ "$_n_925" -eq 4 ] &&
+    pass "all four dev-owned-flag retry hints carry the placeholder (#925 D4)" ||
+    fail "dev-owned-flag retry hint placeholder drifted (got $_n_925 of 4) (#925 D4)"
+check_absent "no retry hint interpolates the project path anymore (#925 D4)" \
+    "$HANDOVER" -qF 'config handover \"${1:-}\"'
+# #925 round a A2 executed drive: the docroot REFUSAL row renders the
+# REJECTED value — by construction the ungated, agent-plantable bytes
+# (the row fires exactly when the charset gate refuses). A planted
+# control-byte docroot must reach the operator scrubbed ('?'), never
+# raw; the gate falls back to "." so the settings-dir list stays safe.
+_d925c_proj="$DWORK/d925c"
+mkdir -p "$_d925c_proj/.ddev"
+printf 'type: typo3\ndocroot: pub\033[31mx\n' >"$_d925c_proj/.ddev/config.yaml"
+_d925c_out=$(sh -c '. "$1" && ddev_type_settings_dirs "$2"' \
+    _ "$HANDOVER" "$_d925c_proj" 2>&1) || true
+if printf '%s' "$_d925c_out" | grep -qF "ignoring docroot 'pub?" &&
+    ! printf '%s' "$_d925c_out" | LC_ALL=C grep -q "$_d925_esc"; then
+    pass "hostile docroot: refusal row renders the rejected value scrubbed (#925 r1 A2)"
+else
+    fail "hostile docroot: refusal row renders the rejected value scrubbed (#925 r1 A2)"
+fi
 
 # --- 5f2. the two exec-time rechecks and the group restore (#606 a
 # S1/S2/M3) -------------------------------------------------------
@@ -2974,8 +3063,13 @@ _f14_block="$(sed -n '/^        _dhr_ok=true$/,/^        fi$/p' "$HANDOVER")"
 if [ -n "$_f14_block" ]; then
     pass "dhr handover pair block extractable (#211 a F14)"
     _f14_run() {
-        F14MODE="$1" sh -c '
+        # The sandbox sources the real lib (definitions-only) so the
+        # block's scrub helper is the REAL one (#925 D7); the stubs are
+        # defined AFTER the source so they keep overriding.
+        F14MODE="$1" HANDOVER="$HANDOVER" sh -c '
+            . "$HANDOVER"
             dhr_d="/x/dir"; dhr_user=oc; dhr_group=g
+            dhr_show=$(_ddev_handover_show "$dhr_d")
             chmod() { [ "$F14MODE" = chmodfail ] && return 1; return 0; }
             chown() { [ "$F14MODE" = chownfail ] && return 1; return 0; }
             eval "$1"
@@ -3010,13 +3104,20 @@ grep -q 'warn: ddev settings handover incomplete' "$HANDOVER" &&
 # Same shape, one inode: chown+chmod || true with an unconditional
 # success echo (project-root handback/handover x3, dev-owned root-inode
 # handback). Extract the typo3-bootstrap site and drive it; the other
-# three are wiring-grepped by their warn lines.
-_w9_block="$(sed -n '/^                _dhq_ok=true$/,/^                fi$/p' "$HANDOVER" | sed -n '1,11p')"
+# three are wiring-grepped by their warn lines. The 1,12p bound tracks
+# the block's physical lines (the #925 row wrap grew it by one;
+# re-count on any re-nest).
+_w9_block="$(sed -n '/^                _dhq_ok=true$/,/^                fi$/p' "$HANDOVER" | sed -n '1,12p')"
 if [ -n "$_w9_block" ] && printf '%s' "$_w9_block" | grep -q 'project-root handover:'; then
     pass "typo3-bootstrap pair block extractable (#211 b W9)"
     _w9_run() {
-        W9MODE="$1" sh -c '
+        # Sandbox sources the real lib + sets the display twin like the
+        # function top does (#925 D7); stubs AFTER the source so they
+        # keep overriding.
+        W9MODE="$1" HANDOVER="$HANDOVER" sh -c '
+            . "$HANDOVER"
             dhq_proj=/x/p; dhq_user=oc; dhq_group=g
+            dhq_show=$(_ddev_handover_show "$dhq_proj")
             chmod() { [ "$W9MODE" = chmodfail ] && return 1; return 0; }
             chown() { [ "$W9MODE" = chownfail ] && return 1; return 0; }
             # #703 sandbox twin of the sticky strip: the extracted
@@ -3068,7 +3169,7 @@ _n_810=$(live_src "$HANDOVER" | grep -c 'sudo opk update --refresh' || true)
 [ "$_n_810" -eq 4 ] &&
     pass "all four dev-owned-flag retry hints carry 'sudo opk update --refresh' (issue #810)" ||
     fail "dev-owned-flag retry hint sudo spelling drifted (got $_n_810 of 4) (issue #810)"
-grep -q 'warn: dev-owned handback incomplete for $dhb_proj (root inode' "$HANDOVER" &&
+grep -q 'warn: dev-owned handback incomplete for $dhb_show (root inode' "$HANDOVER" &&
     pass "root-inode handback warn line present (#211 b W9)" ||
     fail "root-inode handback warn line present (#211 b W9)"
 

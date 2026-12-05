@@ -24,7 +24,7 @@ a8cbbf7f48f22534361c36596f97f8bd97ce851d7e32ca22ed4ba51592e150e1  files/opencode
 a87cd57fa1da53d9a1746e13b0466269095cb19041061b90790408b781503d39  files/opencode-permissions-kit-lib/py/tui-register.py
 dcb8b17188cab386608f95f5e4b2fe3ae0a0cf87e624c4661be08074f32fa1e8  files/opencode-permissions-kit-lib/sh/advisories.sh
 7981946bd0264100de29e125e8175e58d86b0e1e55a00eeba47c67220c58108e  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
-7dc9cc9c41d9a8847555ad2bb0c032f876112e17d4f550d74e28fe9286d4c060  files/opencode-permissions-kit-lib/sh/ddev-handover.sh
+b44ae6dfc07bfea79c5ef157d836bb798f6c29a24d73e9a81a36d47217f451e8  files/opencode-permissions-kit-lib/sh/ddev-handover.sh
 1eca99aec2daaf84ebc4cd1f92eebf74a761d2cadb574dade4278417ef8272a0  files/opencode-permissions-kit-lib/sh/ddev-hosts.sh
 8e85d187cbfad32595339d56f25e58440fcd91d92af28c12f318abcc9c72310a  files/opencode-permissions-kit-lib/sh/ddev-migrate.sh
 8b5bda6bcf275bebfcbfb3c66f7d660d5794798187a42996776d5a38a9e2fb34  files/opencode-permissions-kit-lib/sh/ddev-terminal.sh

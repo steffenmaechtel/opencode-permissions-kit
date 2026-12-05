@@ -151,6 +151,30 @@ ddev_devowned_flagged() {
         sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
 }
 
+# _ddev_handover_show <string>: display-only scrub for every row that
+# renders a find-derived or project-derived path (issue #925 D7, the
+# #642 a S1 / #646 transcript-forgery class). Non-printable bytes
+# degrade to one '?' per RUN and backslash runs collapse to a single
+# '?': escape bytes in a planted project-dir name must not forge
+# transcript lines at the root-run scan's own messages, and the
+# backslash leg is the same duty one step later — a LITERAL backslash
+# survives the printable-range scrub, and a raw `echo` renderer's dash
+# variant interprets `\033`-style escapes, re-materializing the raw ESC
+# byte at display time (bash-as-sh prints it literally; /bin/sh is dash
+# on the kit's primary targets). The tr leg feeds the newline to sed
+# first (0x0A is sed's record separator — the pattern classes can never
+# match it in-line): translated to 0x01 it joins the non-printable run
+# collapse like every other control byte (round a A1: a planted LF
+# otherwise row-splits the transcript with a fully attacker-chosen
+# second line). Display only — the raw value stays the
+# data currency everywhere else (operands, argv, paths). Mirrors
+# _ddev_migrate_show (sh/ddev-migrate.sh — printable + backslash legs
+# there; the bin/ddev-migrate ls scrub carries the printable leg only).
+_ddev_handover_show() {
+    printf '%s' "$1" | LC_ALL=C tr '\n' '\001' |
+        LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
+}
+
 # ddev_devowned_flag <project-dir>: insert the top-level key into
 # .ddev/config.yaml IFF the file exists and the key is absent (one line,
 # idempotent — the file is committed team content, the kit adds exactly
@@ -164,11 +188,17 @@ ddev_devowned_flagged() {
 # #149 — best-effort there).
 ddev_devowned_flag() {
     [ -f "${1:-}/.ddev/config.yaml" ] || return 0
+    # Display twin of $ddf_cfg below: the scrubbed config path for every
+    # row that renders it (issue #925 D7). The clean constant tail is
+    # appended OUTSIDE the scrub — scrubbing the project prefix and
+    # appending "/.ddev/config.yaml" is byte-identical to scrubbing the
+    # whole path.
+    ddf_show="$(_ddev_handover_show "${1:-}")/.ddev/config.yaml"
     # 0.0.39g S2: the .ddev tree is agent-group-writable — a planted
     # symlink at config.yaml must never be written through by the root
     # cat-rewrite below. A linked config is user structure: skip loudly.
     if [ -L "${1:-}/.ddev/config.yaml" ]; then
-        printf '%s\n' "  WARNING: ${1:-}/.ddev/config.yaml is a symlink — dev-owned flag NOT written""\
+        printf '%s\n' "  WARNING: $ddf_show is a symlink — dev-owned flag NOT written""\
  (links are never followed)" >&2
         return 0
     fi
@@ -232,7 +262,7 @@ ddev_devowned_flag() {
     # but never lie and never go silent: each failed write announces
     # itself like the symlink gates above.
     ddf_tmp=$(mktemp "${ddf_cfg}.opk.XXXXXX") || {
-        printf '%s\n' "  WARNING: ${1:-}/.ddev not writable (mktemp failed) —""\
+        printf '%s\n' "  WARNING: $(_ddev_handover_show "${1:-}")/.ddev not writable (mktemp failed) —""\
  dev-owned flag NOT written" >&2
         return 0
     }
@@ -283,9 +313,9 @@ ddev_devowned_flag() {
             # opencode uid on a dev-owned original — the post-mv compare
             # discloses the flip.
             ddf_stat=$(stat -c '%u:%g:%a' "$ddf_cfg" 2>/dev/null) || {
-                printf '%s\n' "  WARNING: dev-owned flag write to $ddf_cfg failed""\
+                printf '%s\n' "  WARNING: dev-owned flag write to $ddf_show failed""\
  (cannot stat the committed config — original untouched; retry:""\
- sudo opk config handover \"${1:-}\" or sudo opk update --refresh)" >&2
+ sudo opk config handover \"<project-path>\" or sudo opk update --refresh)" >&2
                 rm -f "$ddf_tmp"
                 return 0
             }
@@ -300,10 +330,10 @@ ddev_devowned_flag() {
                 # (0.0.39g S2), and a DIRECTORY cfg would swallow the
                 # temp with mv rc 0 — the #568 c U1 rule.
                 if [ -L "$ddf_tmp" ] || [ -L "$ddf_cfg" ]; then
-                    printf '%s\n' "  WARNING: $ddf_cfg (or its temp) changed to a symlink mid-write""\
+                    printf '%s\n' "  WARNING: $ddf_show (or its temp) changed to a symlink mid-write""\
  — dev-owned flag NOT written (links are never followed)" >&2
                 elif [ -d "$ddf_cfg" ]; then
-                    printf '%s\n' "  WARNING: $ddf_cfg changed to a directory mid-write""\
+                    printf '%s\n' "  WARNING: $ddf_show changed to a directory mid-write""\
  — dev-owned flag NOT written (the swap is refused, nothing moved into it)" >&2
                 elif mv -f "$ddf_tmp" "$ddf_cfg" 2>/dev/null; then
                     # Recheck C — directly before the restore acts (#606 b
@@ -312,7 +342,7 @@ ddev_devowned_flag() {
                     # write itself landed (mv replaced the entry) — a
                     # tripped swap warns instead of the success note.
                     if [ -L "$ddf_cfg" ]; then
-                        printf '%s\n' "  WARNING: $ddf_cfg changed to a symlink after the write""\
+                        printf '%s\n' "  WARNING: $ddf_show changed to a symlink after the write""\
  — owner/group restore skipped (links are never followed)" >&2
                     else
                         # Post-mv restore (#606 a M3): the owner needs root
@@ -342,35 +372,47 @@ ddev_devowned_flag() {
                             ddf_kept=' — group kept'
                         fi
                         if [ -n "$ddf_note" ]; then
-                            printf '%s\n' "  note: $ddf_cfg ownership changed to the running user""\
+                            printf '%s\n' "  note: $ddf_show ownership changed to the running user""\
  (original $ddf_note unrestorable as this user$ddf_kept)" >&2
                         fi
-                        echo "  dev-owned flag written: $ddf_cfg (disable_settings_management: true — commit it)"
+                        printf '%s\n' "  dev-owned flag written: $ddf_show (disable_settings_management: true — commit it)"
                     fi
                 else
                     # mv failed — the ORIGINAL is untouched: the temp
                     # holds the new content and is removed below. And
-                    # the retry must be the explicit paths — the
+                    # the retry must be the explicit command — the
                     # stamp-skipped plain `opk update` never comes back
-                    # for this root (issue #112). The handover retry
-                    # carries the root's path verbatim (0.0.46c C1):
-                    # bare, it dies on usage, and the fresh clone is
-                    # typically unregistered — there the path-ful form
-                    # is the only retry that reaches the project.
-                    printf '%s\n' "  WARNING: dev-owned flag write to $ddf_cfg failed""\
- (original untouched; retry: sudo opk config handover \"${1:-}\" or""\
+                    # for this root (issue #112). The quoted argument is
+                    # a PLACEHOLDER, never the interpolated project path
+                    # (#925 D4, the #824 D4 placeholder rule; the
+                    # ddev-migrate.sh manifest-field rule is the same
+                    # discipline): the path is find-derived and agent-
+                    # plantable in a group-writable registered root, and
+                    # a quote/escape byte in it breaks the printed quotes
+                    # — the pasted line then executes the planted
+                    # fragment in the ROOT/sudo terminal (probe:
+                    # `p"; touch <marker>; #` as a dirname, the pasted
+                    # retry created the marker). The same row's scrubbed
+                    # display names the project; the operator carries the
+                    # path over by hand. The placeholder keeps the
+                    # path-ful quoted shape, so a verbatim paste still
+                    # fails loud (file not found), never the bare-form
+                    # usage death the verbatim retry existed to avoid
+                    # (0.0.46c C1).
+                    printf '%s\n' "  WARNING: dev-owned flag write to $ddf_show failed""\
+ (original untouched; retry: sudo opk config handover \"<project-path>\" or""\
  sudo opk update --refresh)" >&2
                 fi
             else
-                printf '%s\n' "  WARNING: dev-owned flag write to $ddf_cfg failed""\
+                printf '%s\n' "  WARNING: dev-owned flag write to $ddf_show failed""\
  (cannot stage the mode — original untouched; retry:""\
- sudo opk config handover \"${1:-}\" or sudo opk update --refresh)" >&2
+ sudo opk config handover \"<project-path>\" or sudo opk update --refresh)" >&2
             fi
         else
             # 0.0.39h F13: the exec-time recheck tripped (the config or its
             # temp turned into a symlink mid-write) — announce the skip like
             # the entry gate above does, instead of ending silently.
-            printf '%s\n' "  WARNING: $ddf_cfg (or its temp) changed to a symlink mid-write""\
+            printf '%s\n' "  WARNING: $ddf_show (or its temp) changed to a symlink mid-write""\
  — dev-owned flag NOT written (links are never followed)" >&2
         fi
     else
@@ -378,9 +420,9 @@ ddev_devowned_flag() {
         # is untouched — the atomic swap never ran, and the old
         # truncate-write's partial-loss mode is gone with it (#568 a
         # D6). Announce, never go silent (0.0.46a F1 discipline).
-        printf '%s\n' "  WARNING: dev-owned flag write to $ddf_cfg failed""\
+        printf '%s\n' "  WARNING: dev-owned flag write to $ddf_show failed""\
  (could not stage the new content — original untouched; retry:""\
- sudo opk config handover \"${1:-}\" or sudo opk update --refresh)" >&2
+ sudo opk config handover \"<project-path>\" or sudo opk update --refresh)" >&2
     fi
     rm -f "$ddf_tmp"
     return 0
@@ -519,7 +561,13 @@ _ddev_docroot_sane() {
     case "$1" in
         "" | ".") return 0 ;;
         /* | *..* | *[!A-Za-z0-9._/-]*)
-            printf '%s\n' "  WARNING: ignoring docroot '$1' from .ddev/config.yaml — not a contained relative path" >&2
+            # The refusal row renders the REJECTED value — by
+            # construction the ungated, agent-plantable bytes (round a
+            # A2: the one row that fires exactly when the charset gate
+            # refuses must not print them raw). Scrubbed display twin;
+            # the raw value stays this function's data currency.
+            _dds_show=$(_ddev_handover_show "$1")
+            printf '%s\n' "  WARNING: ignoring docroot '$_dds_show' from .ddev/config.yaml — not a contained relative path" >&2
             return 1
             ;;
     esac
@@ -695,6 +743,9 @@ ddev_handover_project_root() {
     dhq_group="${3:-}"
     dhq_dev="${4:-}"
     dhq_scan="${5:-}"
+    # Display twin of $dhq_proj: the scrubbed project path for the rows
+    # below (issue #925 D7). The raw value stays the operand currency.
+    dhq_show=$(_ddev_handover_show "$dhq_proj")
     [ -n "$dhq_proj" ] && [ -d "$dhq_proj" ] || return 0
     # [ -L ] gate (0.0.39g S2 class): chown/chmod/stat below dereference a
     # symlink operand — a linked project root is never handed over/back.
@@ -707,7 +758,7 @@ ddev_handover_project_root() {
     # scan root and this operand, so a symlinked component on that chain
     # can only be a swap).
     if [ -n "$dhq_scan" ] && ! _ddev_components_sane "$dhq_scan" "$dhq_proj"; then
-        printf '%s\n' "  warn: skipping project-root handover for $dhq_proj — a path""\
+        printf '%s\n' "  warn: skipping project-root handover for $dhq_show — a path""\
  component (parent or operand) is a symlink (swapped mid-scan?)" >&2
         return 0
     fi
@@ -743,9 +794,9 @@ ddev_handover_project_root() {
                     chmod 2775 "$dhq_proj" 2>/dev/null || _dhq_ok=false
                     _ddev_heal_unsticky "$dhq_proj" || _dhq_ok=false
                     if [ "$_dhq_ok" = true ]; then
-                        echo "  project-root handback: $dhq_proj -> $dhq_dev (TYPO3 detected, ddev no longer targets the root)"
+                        printf '%s\n' "  project-root handback: $dhq_show -> $dhq_dev (TYPO3 detected, ddev no longer targets the root)"
                     else
-                        echo "  warn: project-root handback incomplete for $dhq_proj""\
+                        printf '%s\n' "  warn: project-root handback incomplete for $dhq_show""\
  (chown/chmod/sticky-strip errors — the next update rescans and heals)" >&2
                         _dhr_partial=1
                     fi
@@ -756,9 +807,10 @@ ddev_handover_project_root() {
                 chmod 2755 "$dhq_proj" 2>/dev/null || _dhq_ok=false
                 _ddev_heal_unsticky "$dhq_proj" || _dhq_ok=false
                 if [ "$_dhq_ok" = true ]; then
-                    echo "  project-root handover: $dhq_proj -> $dhq_user (TYPO3 not yet installed, bootstrap needs root ownership)"
+                    printf '%s\n' "  project-root handover: $dhq_show -> $dhq_user""\
+ (TYPO3 not yet installed, bootstrap needs root ownership)"
                 else
-                    echo "  warn: project-root handover incomplete for $dhq_proj""\
+                    printf '%s\n' "  warn: project-root handover incomplete for $dhq_show""\
  (chown/chmod/sticky-strip errors — the next update rescans and heals)" >&2
                     _dhr_partial=1
                 fi
@@ -773,10 +825,10 @@ ddev_handover_project_root() {
             chmod 2755 "$dhq_proj" 2>/dev/null || _dhq_ok=false
             _ddev_heal_unsticky "$dhq_proj" || _dhq_ok=false
             if [ "$_dhq_ok" = true ]; then
-                echo "  project-root handover: $dhq_proj -> $dhq_user ($dhq_type settings"
+                printf '%s\n' "  project-root handover: $dhq_show -> $dhq_user ($dhq_type settings"
                 echo "  file lives at the root; the dev-owned flag hands it back)"
             else
-                echo "  warn: project-root handover incomplete for $dhq_proj""\
+                printf '%s\n' "  warn: project-root handover incomplete for $dhq_show""\
  (chown/chmod/sticky-strip errors — the next update rescans and heals)" >&2
                 _dhr_partial=1
             fi
@@ -879,6 +931,9 @@ _dhr_entry_one() {
     dhr_group="${3:-}"
     dhr_dev="${4:-}"
     dhr_d="${5:-}"
+    # Display twin of $dhr_d: the scrubbed entry path for the rows below
+    # (issue #925 D7). The raw value stays the operand currency.
+    dhr_show=$(_ddev_handover_show "$dhr_d")
     # Partial-pass propagation (#568 a D2): every incomplete arm below
     # (and in the handover helpers, which set the same shared flag —
     # same worker process) bumps this to 1; the worker then exits
@@ -922,7 +977,7 @@ _dhr_entry_one() {
     # opencode privilege; THIS root-run scan performs the same
     # write as root, where that cap does not apply.
     if ! _ddev_components_sane "$dhr_root" "$dhr_d"; then
-        printf '%s\n' "  warn: skipping .ddev handover for $dhr_d — a path""\
+        printf '%s\n' "  warn: skipping .ddev handover for $dhr_show — a path""\
  component (parent or operand) is a symlink (swapped mid-scan?)" >&2
         return 0
     fi
@@ -957,12 +1012,12 @@ _dhr_entry_one() {
         [ -L "$dhr_d" ] && return 0
         chown -R "$dhr_user:$dhr_group" "$dhr_d" 2>/dev/null || _dhr_ok=false
         if [ "$_dhr_ok" = true ]; then
-            echo "  .ddev handover: $dhr_d -> $dhr_user"
+            printf '%s\n' "  .ddev handover: $dhr_show -> $dhr_user"
         else
             # Best-effort stays (root context, self-heals on the next
             # rescan) but the line must not claim a completed
             # handover (#211 a F14).
-            echo "  warn: .ddev handover incomplete for $dhr_d (chmod/chown errors —""\
+            printf '%s\n' "  warn: .ddev handover incomplete for $dhr_show (chmod/chown errors —""\
  the next update rescans and heals)" >&2
             _dhr_partial=1
         fi
@@ -1162,6 +1217,13 @@ ddev_handover_project_back() {
     dhb_group="${3:-}"
     dhb_dev="${4:-}"
     dhb_scan="${5:-}"
+    # Display twin of $dhb_proj: the scrubbed project path for the rows
+    # below (issue #925 D7). The raw value stays the operand currency.
+    # The '$dhb_d' settings-dir rows stay raw on purpose: the value is
+    # charset-gated upstream (_ddev_docroot_sane admits [A-Za-z0-9._/-]
+    # only, the type is a vocabulary case) — no escape byte can reach
+    # them, so the scrub would be a no-op by construction.
+    dhb_show=$(_ddev_handover_show "$dhb_proj")
     [ -n "$dhb_proj" ] && [ -d "$dhb_proj/.ddev" ] || return 0
     [ -f "$dhb_proj/.ddev/config.yaml" ] || return 0
     [ -n "$dhb_dev" ] || return 0
@@ -1225,9 +1287,9 @@ ddev_handover_project_back() {
             [ -L "$dhb_proj/$dhb_d" ] && continue
             chmod -R g+w "$dhb_proj/$dhb_d" 2>/dev/null || _dhb_ok=false
             if [ "$_dhb_ok" = true ]; then
-                echo "  dev-owned handback: $dhb_proj/$dhb_d -> $dhb_dev"
+                printf '%s\n' "  dev-owned handback: $dhb_show/$dhb_d -> $dhb_dev"
             else
-                echo "  warn: dev-owned handback incomplete for $dhb_proj/$dhb_d""\
+                printf '%s\n' "  warn: dev-owned handback incomplete for $dhb_show/$dhb_d""\
  (chown/chmod errors — the next update rescans and heals)" >&2
                 _dhr_partial=1
             fi
@@ -1241,7 +1303,7 @@ ddev_handover_project_back() {
     # out-of-tree inode — re-walk before the single-inode ops like the
     # settings pairs above; skip loud (never act through a swapped chain).
     if [ -n "$dhb_scan" ] && ! _ddev_components_sane "$dhb_scan" "$dhb_proj"; then
-        printf '%s\n' "  warn: skipping root-inode handback for $dhb_proj — a path""\
+        printf '%s\n' "  warn: skipping root-inode handback for $dhb_show — a path""\
  component (parent or operand) is a symlink (swapped mid-scan?)" >&2
     elif [ ! -L "$dhb_proj" ] && [ "$(stat -c %U "$dhb_proj" 2>/dev/null)" = "$dhb_user" ]; then
         # Single-inode sibling of the recursive pair above (#211 b W9):
@@ -1251,9 +1313,9 @@ ddev_handover_project_back() {
         chmod 2775 "$dhb_proj" 2>/dev/null || _dhb_ok=false
         _ddev_heal_unsticky "$dhb_proj" || _dhb_ok=false
         if [ "$_dhb_ok" = true ]; then
-            echo "  dev-owned handback: $dhb_proj (root) -> $dhb_dev (2775)"
+            printf '%s\n' "  dev-owned handback: $dhb_show (root) -> $dhb_dev (2775)"
         else
-            echo "  warn: dev-owned handback incomplete for $dhb_proj (root inode""\
+            printf '%s\n' "  warn: dev-owned handback incomplete for $dhb_show (root inode""\
  — chown/chmod/sticky-strip errors, the next update rescans and heals)" >&2
             _dhr_partial=1
         fi
@@ -1275,6 +1337,13 @@ ddev_handover_project() {
     dhp_user="${2:-}"
     dhp_group="${3:-}"
     dhp_scan="${4:-}"
+    # Display twin of $dhp_proj: the scrubbed project path for the rows
+    # below (issue #925 D7). The raw value stays the operand currency.
+    # The '$dhp_d' settings-dir rows stay raw on purpose: the value is
+    # charset-gated upstream (_ddev_docroot_sane admits [A-Za-z0-9._/-]
+    # only, the type is a vocabulary case) — no escape byte can reach
+    # them, so the scrub would be a no-op by construction.
+    dhp_show=$(_ddev_handover_show "$dhp_proj")
     [ -n "$dhp_proj" ] && [ -d "$dhp_proj/.ddev" ] || return 0
     [ -f "$dhp_proj/.ddev/config.yaml" ] || return 0
     for dhp_d in $(ddev_type_settings_dirs "$dhp_proj"); do
@@ -1331,9 +1400,9 @@ ddev_handover_project() {
             [ -L "$dhp_proj/$dhp_d" ] && continue
             chown -R "$dhp_user:$dhp_group" "$dhp_proj/$dhp_d" 2>/dev/null || _dhp_ok=false
             if [ "$_dhp_ok" = true ]; then
-                echo "  ddev settings handover: $dhp_proj/$dhp_d -> $dhp_user"
+                printf '%s\n' "  ddev settings handover: $dhp_show/$dhp_d -> $dhp_user"
             else
-                echo "  warn: ddev settings handover incomplete for $dhp_proj/$dhp_d""\
+                printf '%s\n' "  warn: ddev settings handover incomplete for $dhp_show/$dhp_d""\
  (chmod/chown errors — the next update rescans and heals)" >&2
                 _dhr_partial=1
             fi
