@@ -1816,9 +1816,14 @@ check "atomic flag write: mv-failure retry hint interpolates no path (#925 D4)" 
 # and the planted fragment never executes (marker-file proof — the
 # conventions' payload-attempt discipline). The drive runs with the cwd
 # INSIDE the hostile project so a paste-execution would create its
-# marker there deterministically.
+# marker there deterministically. The name also carries an embedded LF
+# MID-name (round a A1: the scrub's sed legs can never match the record
+# separator — the tr leg must collapse it like every control byte; a
+# TRAILING LF would be capture-stripped and the leg could never red).
 _d925_esc=$(printf '\033')
-_d925_name="p${_d925_esc}[31m\"; touch PWNED925; #"
+_d925_lf=$(printf '\nx')
+_d925_lf=${_d925_lf%x}
+_d925_name="p${_d925_esc}[31m\"; touch${_d925_lf} PWNED925; #"
 mkdir -p "$DWORK/f925stub" "$DWORK/f925/$_d925_name/.ddev"
 printf '#!/bin/sh\nexit 1\n' >"$DWORK/f925stub/mv"
 chmod +x "$DWORK/f925stub/mv"
@@ -1828,6 +1833,10 @@ _d925_out=$(cd "$DWORK/f925/$_d925_name" && PATH="$DWORK/f925stub:$PATH" \
 if printf '%s\n' "$_d925_out" | grep -qF 'sudo opk config handover "<project-path>"' &&
     ! printf '%s\n' "$_d925_out" | grep -qF "handover \"$DWORK" &&
     ! printf '%s\n' "$_d925_out" | LC_ALL=C grep -q "$_d925_esc" &&
+    # no-LF leg via parameter expansion, not grep: a bare-LF grep PATTERN
+    # is alternation-split by GNU grep into empty alternants that match
+    # anything — the expansion reds only on a REAL embedded LF.
+    [ "${_d925_out#*$_d925_lf}" = "$_d925_out" ] &&
     printf '%s\n' "$_d925_out" | grep -qF "$DWORK/f925/p?" &&
     [ ! -e "$DWORK/f925/$_d925_name/PWNED925" ]; then
     pass "hostile project name: placeholder hint, scrubbed display, nothing executed (#925 D4+D7)"
@@ -1861,6 +1870,22 @@ _n_925=$(live_src "$HANDOVER" | grep -cF 'config handover \"<project-path>\"' ||
     fail "dev-owned-flag retry hint placeholder drifted (got $_n_925 of 4) (#925 D4)"
 check_absent "no retry hint interpolates the project path anymore (#925 D4)" \
     "$HANDOVER" -qF 'config handover \"${1:-}\"'
+# #925 round a A2 executed drive: the docroot REFUSAL row renders the
+# REJECTED value — by construction the ungated, agent-plantable bytes
+# (the row fires exactly when the charset gate refuses). A planted
+# control-byte docroot must reach the operator scrubbed ('?'), never
+# raw; the gate falls back to "." so the settings-dir list stays safe.
+_d925c_proj="$DWORK/d925c"
+mkdir -p "$_d925c_proj/.ddev"
+printf 'type: typo3\ndocroot: pub\033[31mx\n' >"$_d925c_proj/.ddev/config.yaml"
+_d925c_out=$(sh -c '. "$1" && ddev_type_settings_dirs "$2"' \
+    _ "$HANDOVER" "$_d925c_proj" 2>&1) || true
+if printf '%s' "$_d925c_out" | grep -qF "ignoring docroot 'pub?" &&
+    ! printf '%s' "$_d925c_out" | LC_ALL=C grep -q "$_d925_esc"; then
+    pass "hostile docroot: refusal row renders the rejected value scrubbed (#925 r1 A2)"
+else
+    fail "hostile docroot: refusal row renders the rejected value scrubbed (#925 r1 A2)"
+fi
 
 # --- 5f2. the two exec-time rechecks and the group restore (#606 a
 # S1/S2/M3) -------------------------------------------------------

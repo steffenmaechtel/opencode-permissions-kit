@@ -161,12 +161,18 @@ ddev_devowned_flagged() {
 # survives the printable-range scrub, and a raw `echo` renderer's dash
 # variant interprets `\033`-style escapes, re-materializing the raw ESC
 # byte at display time (bash-as-sh prints it literally; /bin/sh is dash
-# on the kit's primary targets). Display only — the raw value stays the
+# on the kit's primary targets). The tr leg feeds the newline to sed
+# first (0x0A is sed's record separator — the pattern classes can never
+# match it in-line): translated to 0x01 it joins the non-printable run
+# collapse like every other control byte (round a A1: a planted LF
+# otherwise row-splits the transcript with a fully attacker-chosen
+# second line). Display only — the raw value stays the
 # data currency everywhere else (operands, argv, paths). Mirrors
-# _ddev_migrate_show (sh/ddev-migrate.sh) and the bin/ddev-migrate ls
-# scrub.
+# _ddev_migrate_show (sh/ddev-migrate.sh — printable + backslash legs
+# there; the bin/ddev-migrate ls scrub carries the printable leg only).
 _ddev_handover_show() {
-    printf '%s' "$1" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
+    printf '%s' "$1" | LC_ALL=C tr '\n' '\001' |
+        LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
 }
 
 # ddev_devowned_flag <project-dir>: insert the top-level key into
@@ -555,7 +561,13 @@ _ddev_docroot_sane() {
     case "$1" in
         "" | ".") return 0 ;;
         /* | *..* | *[!A-Za-z0-9._/-]*)
-            printf '%s\n' "  WARNING: ignoring docroot '$1' from .ddev/config.yaml — not a contained relative path" >&2
+            # The refusal row renders the REJECTED value — by
+            # construction the ungated, agent-plantable bytes (round a
+            # A2: the one row that fires exactly when the charset gate
+            # refuses must not print them raw). Scrubbed display twin;
+            # the raw value stays this function's data currency.
+            _dds_show=$(_ddev_handover_show "$1")
+            printf '%s\n' "  WARNING: ignoring docroot '$_dds_show' from .ddev/config.yaml — not a contained relative path" >&2
             return 1
             ;;
     esac
