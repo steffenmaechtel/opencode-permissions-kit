@@ -44,9 +44,9 @@ Run it as your default user (it asks for `sudo` where needed). Options:
   removal
 - `/run/opencode-permissions-kit` and the router-port sysctl file
   (`/etc/sysctl.d/99-ddev-rootless.conf` — removed only when it still
-  holds the kit's exact one-line content, trailing blank lines aside;
-  a file you maintain yourself at that name is detected and left
-  untouched)
+  holds the kit's exact one-line content, apart from trailing blank
+  lines; a file you maintain yourself at that name is detected and
+  left untouched)
 
 **Project file contents are untouched** — only owner and group revert. If
 one of the revert operations cannot complete, the terminal prints a **WARN**

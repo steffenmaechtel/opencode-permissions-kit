@@ -833,14 +833,17 @@ un_safe_directory_remove() {
         # everything below absent; an existing unsearchable one is
         # dead; a searchable one descends; the leaf classifies by
         # test -f itself.
-        # Probe rc discipline (#941 b D3): rc 0 = true, rc 1 = the
-        # test's FALSE (absent / unsearchable — classified per arm),
-        # rc >= 2 = the probe itself DIED (stat error, EIO, test
-        # misuse) — UNPROVEN, dead-listed, never folded into "missing".
-        # Residual recorded here: a wholesale `sudo -u` failure answers
-        # rc 1 exactly like the test's false — indistinguishable
-        # without exit-code plumbing through sudo, and the entry
-        # demands cached sudo up front; accepted (narrow) residual.
+        # Probe rc discipline (#941 b D3, corrected #941 c F1): rc 0 =
+        # true, rc 1 = the test's FALSE — absent / unsearchable, but
+        # ALSO the whole stat-error class (EACCES/EIO/ESTALE: probed
+        # dash builtin, bash builtin and GNU coreutils test — all
+        # answer rc 1) — those fold into the per-arm classification
+        # below, so a dying mount can read a carrier as "missing":
+        # accepted residual, indistinguishable from the false without
+        # exit-code plumbing through sudo (a wholesale `sudo -u`
+        # failure answers rc 1 too). rc >= 2 is engine-specific error
+        # semantics — belt only, the fixed-arity probes cannot trigger
+        # the misuse that yields it — dead-listed as UNPROVEN.
         _un_sd_st=ok
         _un_sd_c=""
         _un_sd_rest="${_un_sd_f#/}"
