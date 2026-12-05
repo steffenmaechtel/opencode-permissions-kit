@@ -766,7 +766,13 @@ installed-but-degraded kit (pre-install exception: full mode exits 0,
 section renders) also exits `1` in both modes: rc-only consumers cannot
 tell it from alert(s); the discriminator is stdout (a wiring abort prints
 no verdict line — the named function and the repair hint land on stderr
-with `fix: sudo opk update`). Rows the caller cannot judge at their own
+with `fix: sudo opk update`). The dispatcher's not-found guard (issue
+#927) refuses `opk status`/`opk doctor` on a partially deployed kit the
+same way: a missing entry script fails with the not-found line ("…
+not found — is the kit installed?" is the message family, not
+status.sh's internal repair hint) and exit `1` — never the shell's raw
+missing-script failure, whose exit code (2 under dash) would collide
+with the warnings verdict. Rows the caller cannot judge at their own
 privilege ("unknown — needs root to check") and optional-feature rows never
 count toward the verdict: `sudo opk status` resolves the privilege
 unknowns. Exceptions that always count include a managed binary that is missing,
