@@ -72,7 +72,11 @@ if [ -s "$WARN_RUN" ] &&
     [ "$(grep -cE '/usr/local/(bin/opencode|lib/opencode-permissions-kit/bin/opencode-as-opencode)' "$WARN_RUN" || true)" -eq 0 ]; then
     pass "shell-warn rewrite hermetic (no kit literal survives) (#972 a C1)"
 else
-    fail "shell-warn rewrite leaked a kit literal (#972 a C1)"
+    # Both modes named (#972 c H2): an empty rewrite (sed drift) and a
+    # surviving kit literal red the same row — the diagnosis entry point
+    # must not send the debugger to grep for a leak that cannot exist in
+    # an empty file.
+    fail "shell-warn rewrite empty or leaked a kit literal (#972 a C1)"
 fi
 
 # Source the rewritten copy with a controlled HOME/PATH; prints nothing on

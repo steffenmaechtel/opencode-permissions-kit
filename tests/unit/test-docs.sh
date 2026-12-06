@@ -291,8 +291,9 @@ grep -q 'flag-write TOCTOU' "$REPO_ROOT/docs/concepts/security-model.md" ||
 # #506 round a additions: the F13 rework's deployed-default +
 # global-gitconfig truth (B1/B2), the F14 socket-resolving arms (B3),
 # and the guarantee bullet's no-exception closure pointer (B4; pointer
-# left dangling by #935 a D1's residual removal, rewritten to the
-# truthful closure by #972 a D1).
+# left dangling by #935 a D1's residual removal, rewritten by #972 a D1
+# — first as the overclaim #972 b G1 removed — then to the truthful
+# closure by #972 b G1).
 for _i483_lit in \
     'scratch re-open windows' \
     'performs the same write as root' \
