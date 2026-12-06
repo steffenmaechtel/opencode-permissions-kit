@@ -42,7 +42,10 @@ immediately — no `wsl --shutdown` needed. Relevant for opencode
 `xdg-open` on their own (the kit ships a fallback shim for that path).
 
 This is the **only** kit command that writes `/etc/wsl.conf` — install and
-update never touch the file. The command is idempotent. `opk uninstall`
+update never touch the file. The command is idempotent. If the rewrite step
+fails (a dead filter tool, a killed process), it aborts loudly with the
+step named and `/etc/wsl.conf` is left byte-untouched — a partial carrier
+or a silently dropped foreign setting cannot happen. `opk uninstall`
 asks before removing the block again (`--yes` assumes yes).
 
 ## git-heal

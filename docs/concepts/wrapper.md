@@ -27,7 +27,13 @@ Every `opencode` invocation goes through the wrapper at
 4. **Execute** — `sudo -u opencode` with `DOCKER_HOST`/`XDG_RUNTIME_DIR`
    exported for the rootless socket (preserved across sudo via the kit's
    command-scoped `env_keep` — the keep applies only to the wrapper's own
-   exec target, no other sudo invocation receives it, #679).
+   exec target, no other sudo invocation receives it, #679). The wrapper
+   unsets both variables before the execs and re-exports them only from
+   its own backend resolution: a `DOCKER_HOST` exported in your shell
+   (remote daemon, docker context) never reaches the agent session — a
+   disabled or unreachable backend runs it with neither variable, so the
+   printed "WITHOUT container tools" verdict holds for the session's
+   environment too.
 
 The wrapper prints its banner and starts opencode immediately — no `Press
 Enter` pause, no container question (the state is visible in the TUI, see

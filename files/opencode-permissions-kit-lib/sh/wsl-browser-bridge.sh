@@ -138,14 +138,27 @@ browser_bridge_write_conf() {
             '# hardened /mnt/c. Do not edit -- `opk uninstall` removes this block.'
         printf '# ----------------------------------------------------------------------\rroot = %s/wsl\n' "$_bb_libdir"
         printf '# opencode permissions kit browser bridge -- end\n\n'
-    } >"$_bb_tmp"
+    } >"$_bb_tmp" || {
+        # Guarded like the mktemp/awk arms (#972 a D3): a failed staging
+        # write (ENOSPC class) must not install a partial or carrier-less
+        # file. Abort loud, conf untouched.
+        printf '%s\n' "  WARNING: wsl browser bridge: carrier block write failed —""\
+ carrier NOT written, wsl.conf untouched" >&2
+        rm -f "$_bb_tmp" 2>/dev/null || true
+        return 1
+    }
     if [ -f "$_bb_conf" ]; then
         # Strip a previous kit block (including its trailing blank line)
         # and the legacy 0.0.36 section (header through next header,
         # exclusive), then append the remainder below the fresh block.
         # A block without its end marker stops stripping at the first
         # non-comment line (hand-edited file — never eat foreign content).
-        awk '
+        # Guarded like the mktemp above (#935 W2): the awk rc is
+        # load-bearing — a dead awk (rc 2 unreadable conf, rc 127 missing
+        # awk, a kill mid-append) leaves the staging file carrier-ONLY or
+        # partial, and the install below used to run anyway, silently
+        # dropping every foreign setting. Abort loud, conf untouched.
+        if ! awk '
             in_block {
                 if ($0 ~ /^# opencode permissions kit browser bridge -- end$/) { in_block = 0; next }
                 # Consumption bound (#211 a F18): the kit block is begin
@@ -173,7 +186,12 @@ browser_bridge_write_conf() {
             }
             /^\[opencode-permissions-kit\]$/ { in_legacy = 1; next }
             { print }
-        ' "$_bb_conf" >>"$_bb_tmp"
+        ' "$_bb_conf" >>"$_bb_tmp"; then
+            printf '%s\n' "  WARNING: wsl browser bridge: awk rewrite failed —""\
+ carrier NOT written, wsl.conf untouched" >&2
+            rm -f "$_bb_tmp" 2>/dev/null || true
+            return 1
+        fi
     fi
     _bb_install_conf "$_bb_tmp"
     _bb_rc=$?
@@ -244,14 +262,22 @@ browser_bridge_strip_legacy() {
         return 1
     }
     _tmp_track "$_bb_tmp"
-    awk '
+    # Guarded (#935 W2): an awk death must not install the staging file —
+    # the filter output IS the whole new file here, so a dead awk would
+    # replace the conf with empty/partial bytes. Abort loud, conf untouched.
+    if ! awk '
         in_legacy {
             if ($0 ~ /^\[/) { in_legacy = 0; print; next }
             next
         }
         /^\[opencode-permissions-kit\]$/ { in_legacy = 1; next }
         { print }
-    ' "$_bb_conf" >"$_bb_tmp"
+    ' "$_bb_conf" >"$_bb_tmp"; then
+        printf '%s\n' "  WARNING: wsl browser bridge: awk strip failed —""\
+ legacy section NOT stripped, wsl.conf untouched" >&2
+        rm -f "$_bb_tmp" 2>/dev/null || true
+        return 1
+    fi
     _bb_install_conf "$_bb_tmp"
     _bb_rc=$?
     rm -f "$_bb_tmp" 2>/dev/null || true
@@ -293,7 +319,10 @@ browser_bridge_remove() {
             return 1
         }
         _tmp_track "$_bb_tmp"
-        awk '
+        # Guarded like the mktemp arm (#935 W2): a dead awk must not run
+        # the install — the filter output IS the whole new file here.
+        # Abort loud, conf untouched, tree drop stays best-effort.
+        if ! awk '
             in_block {
                 if ($0 ~ /^# opencode permissions kit browser bridge -- end$/) { in_block = 0; next }
                 # Consumption bound (#211 a F18): the kit block is begin
@@ -321,7 +350,13 @@ browser_bridge_remove() {
             }
             /^\[opencode-permissions-kit\]$/ { in_legacy = 1; next }
             { print }
-        ' "$_bb_conf" >"$_bb_tmp"
+        ' "$_bb_conf" >"$_bb_tmp"; then
+            printf '%s\n' "  WARNING: wsl browser bridge: awk rewrite failed —""\
+ kit block NOT removed, wsl.conf untouched" >&2
+            rm -f "$_bb_tmp" 2>/dev/null || true
+            ${OPK_WSL_SUDO-sudo} rm -rf "${_bb_libdir:?}/wsl" 2>/dev/null || true
+            return 1
+        fi
         _bb_install_conf "$_bb_tmp"
         _bb_rc=$?
         rm -f "$_bb_tmp" 2>/dev/null || true

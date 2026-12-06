@@ -446,6 +446,105 @@ else
     fail "remove: dead TMPDIR left the stand-in tree behind (#364)"
 fi
 
+# 18d. awk-failure guards (#935 W2, the 18c class): an awk death on any
+# append/filter leg must abort loud BEFORE the install — rc 1 through the
+# existing contract, a stderr WARNING naming awk and the consequence,
+# wsl.conf byte-untouched. Stub awk via PATH (only awk is stubbed): the
+# deterministic forcing — the issue's own probe (chmod 000 conf -> awk
+# rc 2) is root-invisible, a stubbed awk fails for every caller the same
+# way a dead/missing awk would (rc 127 class).
+AWKSTUB="$WORK/awkstub"
+mkdir -p "$AWKSTUB"
+printf '#!/bin/sh\nexit 2\n' >"$AWKSTUB/awk"
+chmod 755 "$AWKSTUB/awk"
+
+# (a) write_conf — the opk wsl-add-opencode-1-fix class
+printf '[boot]\nsystemd=true\n' >"$WORK/ak-plain.conf"
+cp "$WORK/ak-plain.conf" "$WORK/ak-plain.expect"
+_out="$(PATH="$AWKSTUB:$PATH" OPK_WSL_CONF="$WORK/ak-plain.conf" OPK_WSL_SUDO="" OPK_WSL_FORCE=1 \
+    sh -c '
+        set -u; . "$1" && browser_bridge_write_conf "$2"
+    ' _ "$BRIDGE_SH" "$LIBDIR" 2>&1)"
+_rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'awk rewrite failed' &&
+    printf '%s' "$_out" | grep -q 'carrier NOT written' &&
+    printf '%s' "$_out" | grep -q 'wsl.conf untouched'; then
+    pass "write_conf: dead awk fails loud — awk named, rc 1 (#935 W2)"
+else
+    fail "write_conf: dead awk diagnostics misleading (rc=$_rc out=$_out)"
+fi
+if diff -q "$WORK/ak-plain.conf" "$WORK/ak-plain.expect" >/dev/null 2>&1; then
+    pass "write_conf: dead awk leaves wsl.conf untouched (#935 W2)"
+else
+    fail "write_conf: dead awk damaged wsl.conf (#935 W2)"
+fi
+# Wiring belt for the fresh-block write guard (#972 a D3): the behavioral
+# failure path (ENOSPC on the staging write) has no deterministic unit
+# forcing — the pin-cost budget declines that fixture; the guard's
+# presence is pinned here, the accepted residual is named in the round
+# comment's dispositions.
+check_live "write_conf guards the fresh-block write (D3 belt)" "$BRIDGE_SH" \
+    -Fq 'carrier block write failed'
+# control: the same call without the stub writes the carrier (the stub
+# was the discriminator, not the fixture)
+if OPK_WSL_CONF="$WORK/ak-plain.conf" OPK_WSL_SUDO="" OPK_WSL_FORCE=1 \
+    sh -c '. "$1" && browser_bridge_write_conf "$2"' _ "$BRIDGE_SH" "$LIBDIR" >/dev/null 2>&1; then
+    pass "write_conf: control run with the real awk writes the carrier (#935 W2)"
+else
+    fail "write_conf: control run failed — fixture, not the guard (#935 W2)"
+fi
+
+# (b) strip_legacy — the install.sh/update.sh class (set -eu host, call
+# inside an if-arm: the deploy_tree half succeeds with the real tools,
+# the strip's awk dies)
+printf '[opencode-permissions-kit]\nroot = /old/wsl\n\n[boot]\nsystemd=true\n' >"$WORK/ak-legacy.conf"
+cp "$WORK/ak-legacy.conf" "$WORK/ak-legacy.expect"
+_out="$(PATH="$AWKSTUB:$PATH" OPK_WSL_CONF="$WORK/ak-legacy.conf" OPK_WSL_SUDO="" OPK_WSL_FORCE=1 \
+    sh -c '
+        set -eu; . "$1"; if browser_bridge_install "$2" "$3"; then exit 0; fi; exit 1
+    ' _ "$BRIDGE_SH" "$FILES_ROOT" "$LIBDIR" 2>&1)"
+_rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'awk strip failed' &&
+    printf '%s' "$_out" | grep -q 'legacy section NOT stripped'; then
+    pass "install: dead awk fails loud through the if-arm (#935 W2)"
+else
+    fail "install: dead awk diagnostics misleading (rc=$_rc out=$_out)"
+fi
+if diff -q "$WORK/ak-legacy.conf" "$WORK/ak-legacy.expect" >/dev/null 2>&1; then
+    pass "install: dead awk leaves the legacy section in place (#935 W2)"
+else
+    fail "install: dead awk damaged wsl.conf (#935 W2)"
+fi
+
+# (c) remove — the uninstall.sh class; the tree drop stays best-effort
+# (mirrors the mktemp arm, 18c)
+printf '# opencode permissions kit browser bridge -- begin\n# x\n# opencode permissions kit browser bridge -- end\n\n[boot]\nsystemd=true\n' \
+    >"$WORK/ak-block.conf"
+cp "$WORK/ak-block.conf" "$WORK/ak-block.expect"
+mkdir -p "$LIBDIR/wsl/c"
+_out="$(PATH="$AWKSTUB:$PATH" OPK_WSL_CONF="$WORK/ak-block.conf" OPK_WSL_SUDO="" OPK_WSL_FORCE=1 \
+    sh -c '. "$1"; browser_bridge_remove "$2"' _ "$BRIDGE_SH" "$LIBDIR" 2>&1)"
+_rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'awk rewrite failed' &&
+    printf '%s' "$_out" | grep -q 'kit block NOT removed'; then
+    pass "remove: dead awk fails loud, tree drop stays best-effort (#935 W2)"
+else
+    fail "remove: dead awk diagnostics misleading (rc=$_rc out=$_out)"
+fi
+if diff -q "$WORK/ak-block.conf" "$WORK/ak-block.expect" >/dev/null 2>&1; then
+    pass "remove: dead awk leaves wsl.conf untouched (#935 W2)"
+else
+    fail "remove: dead awk damaged wsl.conf (#935 W2)"
+fi
+if [ ! -e "$LIBDIR/wsl" ]; then
+    pass "remove: dead awk still drops the stand-in tree (best-effort arm) (#935 W2)"
+else
+    fail "remove: dead awk left the stand-in tree behind (#935 W2)"
+fi
+
 # 19. remove restores the original conf byte-for-byte and drops the tree
 cat >"$CONF" <<'CONF'
 [boot]

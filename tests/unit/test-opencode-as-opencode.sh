@@ -898,6 +898,109 @@ else
     fail "wrapper lost the openchamber_guard call or how-to link"
 fi
 
+# --- #935 W9: the shadow warning resolves the full symlink chain --------------
+# wrapper_path_shadow_warning compared `command -v opencode` LITERALLY
+# against the deployed symlink, so a user convenience symlink chained onto
+# the kit wrapper (~/bin/opencode -> /usr/local/bin/opencode) warned on
+# EVERY start although it resolves to the wrapper. The compare now runs on
+# the readlink -f REAL path (the bin/opk oc_bypass_bin rule) against this
+# wrapper's own real path ($SELF) and the deployed-kit real path. Drive:
+# the function is extracted, its two kit literals rewritten to scratch
+# stand-ins, and PATH/SELF pointed at scratch fixtures (#497 d N2
+# rewrite discipline, hermeticity asserted).
+echo ""
+echo "--- shadow warning chain resolution (#935 W9) ---"
+
+PSW_BLOCK="$(extract_func "$CORE_LIB" wrapper_path_shadow_warning)"
+PSW_KITWRAPPER="$TMPDIR/psw-kit-wrapper" # stands in for the deployed real path
+PSW_KITBIN="$TMPDIR/psw-kit-bin"         # stands in for /usr/local/bin/opencode
+printf '#!/bin/sh\nexit 0\n' >"$PSW_KITWRAPPER"
+chmod 755 "$PSW_KITWRAPPER"           # executable: command -v must FIND the chain fixtures
+ln -s "$PSW_KITWRAPPER" "$PSW_KITBIN" # the deployed shape: a symlink to the wrapper
+PSW_BLOCK="$(printf '%s\n' "$PSW_BLOCK" | sed \
+    -e "s|/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode|$PSW_KITWRAPPER|g" \
+    -e "s|/usr/local/bin/opencode|$PSW_KITBIN|g")"
+_psw_lit="$(printf '%s\n' "$PSW_BLOCK" |
+    sed 's/^[[:space:]]*#.*$//' |
+    grep -F \
+        -e '/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode' \
+        -e '/usr/local/bin/opencode' |
+    head -n 1)"
+if [ -n "$PSW_BLOCK" ] && [ -z "$_psw_lit" ]; then
+    pass "shadow-warning rewrite hermetic (no kit literal survives) (#935 W9)"
+else
+    fail "shadow-warning extraction/rewrite drifted (#935 W9)"
+fi
+
+# psw_run <self> <path-dir> — eval the rewritten block with a stubbed
+# note(), run the section, print every non-empty note (empty = quiet).
+# Controlled PATH (#sandbox rule): fixture dir + the function's one
+# external (readlink) — never the ambient PATH, which on kit-installed
+# dev hosts carries the real /usr/local/bin/opencode the rewritten
+# constants deliberately do NOT match.
+psw_run() {
+    _psw_self="$1"
+    _psw_dir="$2"
+    (
+        PATH="$_psw_dir:$PSW_UTILS"
+        RED='' GREEN='' CYAN='' YELLOW='W:' NC=''
+        _psw_notes=""
+        note() { if [ -n "$1" ]; then _psw_notes="$_psw_notes
+$1"; fi; }
+        SELF="$_psw_self"
+        # Guarded call (the oc_run precedent): an empty PSW_BLOCK
+        # (extraction drift) never defines the function; the
+        # warning-expectation arms red on their own and the quiet arms
+        # pass vacuously on the dead child, so the extraction fail above
+        # carries the suite red.
+        if [ -n "$PSW_BLOCK" ]; then
+            eval "$PSW_BLOCK"
+            wrapper_path_shadow_warning
+        fi
+        printf '%s' "$_psw_notes"
+    )
+}
+
+mkdir -p "$TMPDIR/psw-chain" "$TMPDIR/psw-kitbin-link" "$TMPDIR/psw-self-link" \
+    "$TMPDIR/psw-foreign" "$TMPDIR/psw-foreign-link" "$TMPDIR/psw-empty"
+# Scratch utils dir (tests/AGENTS.md "Test sandbox", the controlled-PATH
+# rule): the drive's one external (readlink) via symlink -- never the
+# ambient PATH tail, a host /usr/bin/opencode would false-red the
+# psw-empty arm (#972 a C3).
+PSW_UTILS="$TMPDIR/psw-utils"
+mkdir -p "$PSW_UTILS"
+if command -v readlink >/dev/null 2>&1; then
+    ln -s "$(command -v readlink)" "$PSW_UTILS/readlink"
+else
+    # Guarded like the wave's other fixture builders (#972 a F2): a raw
+    # set -e abort on the missing ln target carries no fail row — the
+    # stub reds every psw arm's assert instead.
+    fail "psw utils: readlink not found on the suite PATH — W9 arms cannot run (#972 a F2)"
+    printf '#!/bin/sh\nexit 97\n' >"$PSW_UTILS/readlink"
+    chmod 755 "$PSW_UTILS/readlink"
+fi
+ln -s "$PSW_KITBIN" "$TMPDIR/psw-chain/opencode"         # W9 shape: two hops onto the kit wrapper
+ln -s "$PSW_KITBIN" "$TMPDIR/psw-kitbin-link/opencode"   # one hop: the deployed-symlink shape
+ln -s "$PSW_KITWRAPPER" "$TMPDIR/psw-self-link/opencode" # chain ending at $SELF (checkout dev)
+printf '#!/bin/sh\nexit 0\n' >"$TMPDIR/psw-foreign/opencode"
+chmod 755 "$TMPDIR/psw-foreign/opencode"
+ln -s "$TMPDIR/psw-foreign/opencode" "$TMPDIR/psw-foreign-link/opencode"
+
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-chain") || true
+assert_eq "chained user symlink onto the kit wrapper -> quiet (#935 W9)" "" "$out"
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-kitbin-link") || true
+assert_eq "PATH hit one hop from the kit wrapper (deployed-symlink shape) -> quiet (#935 W9)" "" "$out"
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-self-link") || true
+assert_eq "chain ending at \$SELF (checkout wrapper) -> quiet (#935 W9)" "" "$out"
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-empty") || true
+assert_eq "no opencode on PATH -> quiet (#935 W9)" "" "$out"
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-foreign") || true
+assert_eq "foreign real binary on PATH -> warns (#935 W9)" "1" \
+    "$(printf '%s' "$out" | grep -c 'not the kit wrapper')"
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-foreign-link") || true
+assert_eq "symlink chained onto a foreign binary -> warns (chain must not over-accept) (#935 W9)" "1" \
+    "$(printf '%s' "$out" | grep -c 'not the kit wrapper')"
+
 # --- Container-tool detection from the final merged config (issue #81) ---
 # The wrapper asks opencode itself (`opencode debug config`, run as the
 # opencode user from the cwd) for the session's FINAL permission config and
@@ -1288,6 +1391,131 @@ if grep -q '"opencode v2"\*) OPENCODE_MAJOR=2' "$CORE_LIB"; then
 else
     fail "wrapper lost the 2.x runtime detection"
 fi
+
+# --- #935 W4: conf-key reads have explicit empty-default semantics -----------
+# The entry sources install.conf WHOLE-FILE: a key the conf does not carry
+# stays at whatever the CALLING shell exported (the source only assigns
+# the keys the conf carries). The entry unsets the keys it consumes BEFORE
+# the source, so "${VAR:-}" means "not stamped by the conf", never "the
+# caller's export" — a conf lacking CONTAINER_BACKEND used to hand the
+# session the caller's exported backend. Behavioral drive: the conf-source
+# block (INSTALL_CONF= .. the backend case's esac) is extracted, the conf
+# literal rewritten to a scratch conf, and the seam driven from both sides
+# (#497 d N2 rewrite discipline, hermeticity asserted).
+echo ""
+echo "--- entry env contract (#935 W4/W5) ---"
+
+_W4_BLOCK="$(sed -n '/^INSTALL_CONF=/,/^esac$/p' "$WRAPPER_FILE")"
+_W4_CONF="$TMPDIR/w4-install.conf"
+_W4_BLOCK="$(printf '%s\n' "$_W4_BLOCK" |
+    sed "s|/etc/opencode-permissions-kit/install.conf|$_W4_CONF|g")"
+if [ -n "$_W4_BLOCK" ] &&
+    [ "$(printf '%s\n' "$_W4_BLOCK" | grep -c '/etc/opencode-permissions-kit' || true)" -eq 0 ]; then
+    pass "conf-source block extractable and hermetic (#935 W4)"
+else
+    fail "conf-source block extraction/rewrite drifted (#935 W4)"
+fi
+
+# w4_run <conf-body> <env assignment...> — eval the rewritten block against
+# the scratch conf with the caller's exports, print the resolved keys.
+w4_run() {
+    _w4_body="$1"
+    shift
+    printf '%s\n' "$_w4_body" >"$_W4_CONF"
+    env "$@" sh -c 'eval "$1"; printf "CB=[%s] MAJOR=[%s] CH=[%s]\n" \
+        "${CONTAINER_BACKEND:-}" "${OPENCODE_MAJOR:-}" "${KIT_CHANNEL:-}"' sh "$_W4_BLOCK"
+}
+
+result=$(w4_run 'DEFAULT_USER=dev
+' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=2 KIT_CHANNEL=stable) || true
+assert_eq "caller exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
+    "CB=[] MAJOR=[] CH=[]" "$result"
+
+result=$(w4_run 'CONTAINER_BACKEND=podman-rootless
+OPENCODE_MAJOR=2
+KIT_CHANNEL=master
+' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=1 KIT_CHANNEL=stable) || true
+assert_eq "conf-stamped keys win over caller exports (control) (#935 W4)" \
+    "CB=[podman-rootless] MAJOR=[2] CH=[master]" "$result"
+
+result=$(w4_run 'DEFAULT_USER=dev
+') || true
+assert_eq "no exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
+    "CB=[] MAJOR=[] CH=[]" "$result"
+
+# --- #935 W5: the exec env carries the KIT's socket, never the caller's -------
+# sudoers env_keep passes DOCKER_HOST/XDG_RUNTIME_DIR across the sudo hop;
+# the disabled/unreachable/daemonless backend arms reached the bare exec
+# with nothing exported, so the invoking shell's own exports survived
+# env_reset into the agent session the wrapper had just announced as
+# container-less. The entry unsets both AFTER the conf source and before
+# any section runs (#972 a B2+D2: the version/help passthrough execs are
+# among the covered execs); the resolved branch re-exports the kit's own
+# values (overwrite, not append). Behavioral drive: the entry head block
+# (the W4 extraction carries both unsets + the conf source) then the exec
+# tail with the sudo exec rewritten to a recorder script (#497 d N2
+# rewrite discipline, hermeticity asserted).
+_W5_TAIL="$(sed -n '/^if \[ -n "\$CONTAINER_DOCKER_HOST" \]; then$/,$p' "$WRAPPER_FILE")"
+_W5_TAILSCRIPT="$TMPDIR/w5-tail.sh"
+_W5_REC="$TMPDIR/w5-recorder.sh"
+_W5_TAIL="$(printf '%s\n' "$_W5_TAIL" |
+    sed "s|exec /usr/bin/sudo -u opencode /usr/local/lib/opencode-permissions-kit/bin/opencode|exec \"\$_W5_REC\"|g")"
+cat >"$_W5_REC" <<'REC'
+#!/bin/sh
+printf 'DH=%s|%s\n' "${DOCKER_HOST+SET}" "${DOCKER_HOST:-}"
+printf 'XDG=%s|%s\n' "${XDG_RUNTIME_DIR+SET}" "${XDG_RUNTIME_DIR:-}"
+REC
+chmod 755 "$_W5_REC"
+if [ -n "$_W5_TAIL" ] &&
+    [ "$(printf '%s\n' "$_W5_TAIL" | grep -cE 'usr/bin/sudo|usr/local/lib' || true)" -eq 0 ]; then
+    pass "exec-tail block extractable and hermetic (#935 W5)"
+    printf '%s\n' "$_W5_TAIL" >"$_W5_TAILSCRIPT"
+else
+    fail "exec-tail extraction/rewrite drifted (#935 W5)"
+    # Gated, not a row-and-continue (#972 a F1): a drifted rewrite must
+    # not leave the literal exec lines in the script arm 2 would source —
+    # on a kit-installed host that is a REAL wrapper invocation from the
+    # unit suite. The stub reds every arm's assert with rows instead.
+    printf '#!/bin/sh\nexit 97\n' >"$_W5_TAILSCRIPT"
+fi
+# The unset must sit before the FIRST section call (the passthrough execs
+# are section calls) — order pin against a tail-only regression (#972 a B2+D2).
+_w5_unset_ln="$(live_src "$WRAPPER_FILE" | grep -nF 'unset DOCKER_HOST XDG_RUNTIME_DIR' | head -1 | cut -d: -f1)"
+_w5_first_ln="$(live_src "$WRAPPER_FILE" | grep -nF 'wrapper_headless_classify "$@"' | head -1 | cut -d: -f1)"
+if [ -n "$_w5_unset_ln" ] && [ -n "$_w5_first_ln" ] && [ "$_w5_unset_ln" -lt "$_w5_first_ln" ]; then
+    pass "socket unset precedes the first section call (#972 a B2+D2)"
+else
+    fail "socket unset missing or behind the section calls (unset:$_w5_unset_ln first:$_w5_first_ln) (#972 a B2+D2)"
+fi
+
+# w5_run <docker-host> <xdg> <env assignment...> — run the entry head (the
+# W4 extraction carries both unsets + the conf source) then the rewritten
+# tail, the entry's real order, with the resolver's run-state values and
+# the caller's exports.
+w5_run() {
+    _w5_dh="$1"
+    _w5_xdg="$2"
+    shift 2
+    printf '%s\n' 'DEFAULT_USER=dev' >"$_W4_CONF"
+    env "$@" CONTAINER_DOCKER_HOST="$_w5_dh" CONTAINER_XDG="$_w5_xdg" \
+        _W5_REC="$_W5_REC" sh -c 'eval "$1"; . "$2"' sh "$_W4_BLOCK" "$_W5_TAILSCRIPT" 2>/dev/null
+}
+
+result=$(w5_run '' '' DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/1000) || true
+assert_eq "disabled backend: caller DOCKER_HOST/XDG never reach the session (#935 W5)" \
+    "DH=|
+XDG=|" "$result"
+
+result=$(w5_run 'unix:///run/user/4711/docker.sock' /run/user/4711 \
+    DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/1000) || true
+assert_eq "resolved backend: the kit's own socket overwrites the caller's (#935 W5)" \
+    "DH=SET|unix:///run/user/4711/docker.sock
+XDG=SET|/run/user/4711" "$result"
+
+result=$(w5_run '' '') || true
+assert_eq "disabled backend without caller exports -> session env has neither (#935 W5)" \
+    "DH=|
+XDG=|" "$result"
 
 # --- F29: note() does not expand escape sequences in interpolated paths ----------
 # note() used printf %b — a directory named like a \-sequence garbled the

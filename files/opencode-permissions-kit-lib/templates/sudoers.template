@@ -67,6 +67,10 @@ Defaults !setenv
 # accidental-collision risk).
 Cmnd_Alias OPK_ENV_CMNDS = /usr/local/lib/opencode-permissions-kit/bin/opencode *
 Defaults!OPK_ENV_CMNDS env_keep += "DOCKER_HOST XDG_RUNTIME_DIR OPENCODE_SERVER_PASSWORD OPENCODE_SERVER_USERNAME"
+# The DOCKER_HOST/XDG_RUNTIME_DIR keep passes the KIT's own resolved socket
+# only: the wrapper unsets both before its execs and re-exports them solely
+# from its backend resolution, so a caller's own docker exports never ride
+# env_reset into a session the wrapper announced as container-less.
 
 # Base RunAs: the wrapper always execs opencode as the opencode user.
 DEFAULT_USER ALL=(opencode) NOPASSWD: /usr/local/lib/opencode-permissions-kit/bin/opencode *

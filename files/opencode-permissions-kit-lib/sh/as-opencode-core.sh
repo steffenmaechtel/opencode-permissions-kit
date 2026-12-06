@@ -485,9 +485,26 @@ openchamber_guard() {
 
 wrapper_path_shadow_warning() {
     RESOLVED=$(command -v opencode 2>/dev/null || true)
-    if [ -n "$RESOLVED" ] && [ "$RESOLVED" != "/usr/local/bin/opencode" ]; then
-        note "${YELLOW}WARNING: 'opencode' on this PATH resolves to $RESOLVED, not the kit wrapper.${NC}"
-        note ""
+    # Chain resolution (the bin/opk oc_bypass_bin rule): a symlink that
+    # ends AT the kit wrapper is not a shadow. The deployed
+    # /usr/local/bin/opencode is itself such a symlink, and a user
+    # convenience symlink may chain onto it (~/bin/opencode -> the wrapper
+    # symlink) -- readlink -f resolves the full chain and the compare runs
+    # on the REAL path: against this wrapper's own ($SELF, resolved by the
+    # entry before the sections run -- a checkout run accepts its own
+    # checkout wrapper), else the deployed-kit real path. The bare
+    # /usr/local/bin/opencode literal stays a pass arm too (a readlink
+    # failure keeps the literal bytes -- the pre-#935 compare for that
+    # leg). openchamber_guard's kit-symlink check already resolved this
+    # way; this is the PATH twin.
+    if [ -n "$RESOLVED" ]; then
+        _psw_real="$(readlink -f "$RESOLVED" 2>/dev/null || printf '%s' "$RESOLVED")"
+        if [ "$_psw_real" != "${SELF:-}" ] &&
+            [ "$_psw_real" != "/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode" ] &&
+            [ "$RESOLVED" != "/usr/local/bin/opencode" ]; then
+            note "${YELLOW}WARNING: 'opencode' on this PATH resolves to $RESOLVED, not the kit wrapper.${NC}"
+            note ""
+        fi
     fi
 }
 

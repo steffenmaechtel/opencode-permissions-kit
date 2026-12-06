@@ -32,14 +32,59 @@ TEST_YML="$REPO/.github/workflows/test-unit.yml"
 # disarm the central registry trap).
 . "$SCRIPT_DIR/lib/harness.sh"
 
-# Source shell-warn.sh with a controlled HOME/PATH; prints nothing on stderr
-# when quiet, the warning text when triggered.
+TMP="$(work_new)"
+
+# Scratch stand-ins for the shipped compare constants (#972 a C1/C2): the
+# functional arms source a REWRITTEN copy of shell-warn.sh with KIT_WRAPPER/
+# KIT_BIN pointed at scratch files. Real-tree literals would leave the chain
+# fixtures dangling on every kit-less host (the CI unit lane included) and
+# the chain-quiet arms would green vacuously — command -v skips a dangling
+# symlink, the compare under test never executes. Hermeticity asserted
+# (#497 d N2 discipline).
+BG_KITWRAPPER="$TMP/bg-kit-wrapper" # stands in for the deployed real path
+BG_KITBIN="$TMP/bg-kit-bin"         # stands in for /usr/local/bin/opencode
+printf '#!/bin/sh\nexit 0\n' >"$BG_KITWRAPPER"
+chmod 755 "$BG_KITWRAPPER"          # executable: command -v must FIND the chain fixtures
+ln -s "$BG_KITWRAPPER" "$BG_KITBIN" # the deployed shape: a symlink to the wrapper
+# Scratch utils dir (tests/AGENTS.md "Test sandbox", the controlled-PATH
+# rule, class completion of #972 a C3): the functional arms' PATH tail —
+# never the ambient /usr/bin:/bin, a host /usr/bin/opencode would
+# false-red the quiet arms (#972 a F5).
+BG_UTILS="$TMP/bg-utils"
+mkdir -p "$BG_UTILS"
+# run_warn launches `sh` WITH the prefix assignments — the command search
+# honors them, so the interpreter itself must live in the tail; the warn
+# arms additionally reach the sourced file's final `cat >&2` heredoc.
+ln -s "$(command -v sh)" "$BG_UTILS/sh"
+ln -s "$(command -v cat)" "$BG_UTILS/cat"
+if command -v readlink >/dev/null 2>&1; then
+    ln -s "$(command -v readlink)" "$BG_UTILS/readlink"
+else
+    fail "bg utils: readlink not found on the suite PATH — functional arms cannot run (#972 a F2)"
+    printf '#!/bin/sh\nexit 97\n' >"$BG_UTILS/readlink"
+    chmod 755 "$BG_UTILS/readlink"
+fi
+BG_PATH_TAIL="$BG_UTILS"
+WARN_RUN="$TMP/bg-shell-warn.sh"
+sed -e "s|^KIT_WRAPPER=.*|KIT_WRAPPER=\"$BG_KITWRAPPER\"|" \
+    -e "s|^KIT_BIN=.*|KIT_BIN=\"$BG_KITBIN\"|" "$WARN" >"$WARN_RUN"
+if [ -s "$WARN_RUN" ] &&
+    [ "$(grep -cE '/usr/local/(bin/opencode|lib/opencode-permissions-kit/bin/opencode-as-opencode)' "$WARN_RUN" || true)" -eq 0 ]; then
+    pass "shell-warn rewrite hermetic (no kit literal survives) (#972 a C1)"
+else
+    # Both modes named (#972 c H2): an empty rewrite (sed drift) and a
+    # surviving kit literal red the same row — the diagnosis entry point
+    # must not send the debugger to grep for a leak that cannot exist in
+    # an empty file.
+    fail "shell-warn rewrite empty or leaked a kit literal (#972 a C1)"
+fi
+
+# Source the rewritten copy with a controlled HOME/PATH; prints nothing on
+# stderr when quiet, the warning text when triggered.
 run_warn() {
     local home="$1" path="$2"
-    HOME="$home" PATH="$path" sh -c '. "$0"' "$WARN" 2>&1
+    HOME="$home" PATH="$path" sh -c '. "$0"' "$WARN_RUN" 2>&1
 }
-
-TMP="$(work_new)"
 
 echo ""
 echo "Wrapper-Bypass Guard Tests"
@@ -51,24 +96,47 @@ mkdir -p "$TMP/bin"
 printf '#!/bin/sh\nexit 0\n' >"$TMP/bin/opencode"
 chmod +x "$TMP/bin/opencode"
 
-out=$(run_warn "$TMP/clean-home" "/usr/bin:/bin")
+out=$(run_warn "$TMP/clean-home" "$BG_PATH_TAIL")
 check "clean home, no opencode on PATH: quiet" [ -z "$out" ]
 
 mkdir -p "$TMP/home-shadow/.opencode/bin"
 echo "not-the-wrapper" >"$TMP/home-shadow/.opencode/bin/opencode"
-out=$(run_warn "$TMP/home-shadow" "/usr/bin:/bin")
+out=$(run_warn "$TMP/home-shadow" "$BG_PATH_TAIL")
 check "shadow real binary: warns" sh -c 'echo "$1" | grep -q "wrapper bypass"' _ "$out"
 check "shadow real binary: suggests fix" sh -c 'echo "$1" | grep -q "rm -rf"' _ "$out"
 check "shadow real binary: suggests opk shorthand, not the library path (issue #62)" \
     sh -c 'echo "$1" | grep -q "sudo opk update" && ! echo "$1" | grep -q "management/update.sh"' _ "$out"
 
 mkdir -p "$TMP/home-link/.opencode/bin"
-ln -s /usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode "$TMP/home-link/.opencode/bin/opencode"
-out=$(run_warn "$TMP/home-link" "/usr/bin:/bin")
+ln -s "$BG_KITWRAPPER" "$TMP/home-link/.opencode/bin/opencode"
+out=$(run_warn "$TMP/home-link" "$BG_PATH_TAIL")
 check "shadow symlink to kit wrapper: quiet" [ -z "$out" ]
 
-out=$(run_warn "$TMP/clean-home" "$TMP/bin:/usr/bin:/bin")
+out=$(run_warn "$TMP/clean-home" "$TMP/bin:$BG_PATH_TAIL")
 check "PATH resolves to non-wrapper opencode: warns" sh -c 'echo "$1" | grep -q "resolves to"' _ "$out"
+
+# Chain resolution (#935 W9 sibling sweep — the bin/opk oc_bypass_bin
+# rule): a PATH hit that is a symlink chained ONTO the deployed kit
+# symlink is not a shadow — the compare runs on the readlink -f real path
+# beside the literal one. A chain onto a foreign binary still warns.
+# The chain fixtures link onto the scratch stand-ins (#972 a C1): a
+# real-tree target would dangle kit-less and green the quiet arms
+# vacuously (command -v skips a dangling link).
+mkdir -p "$TMP/path-chain" "$TMP/path-foreign-link"
+ln -s "$BG_KITBIN" "$TMP/path-chain/opencode"
+out=$(run_warn "$TMP/clean-home" "$TMP/path-chain:$BG_PATH_TAIL")
+check "PATH symlink chained onto the deployed kit symlink: quiet (#935 W9)" [ -z "$out" ]
+ln -s "$TMP/bin/opencode" "$TMP/path-foreign-link/opencode"
+out=$(run_warn "$TMP/clean-home" "$TMP/path-foreign-link:$BG_PATH_TAIL")
+check "PATH symlink chained onto a foreign binary: warns (#935 W9)" \
+    sh -c 'echo "$1" | grep -q "resolves to"' _ "$out"
+
+# B3 regression arm (#972 a B3): a NON-absolute command -v result — a
+# shell function named opencode (this file sources into interactive
+# shells, where command -v prints the bare name) — stays quiet; the
+# widened post-#935 compare warned on it with rm -rf advice.
+out=$(HOME="$TMP/clean-home" PATH="$BG_PATH_TAIL" sh -c 'opencode() { :; }; . "$0"' "$WARN_RUN" 2>&1)
+check "bare-name command -v hit (shell function): quiet (#972 a B3)" [ -z "$out" ]
 
 if live_src "$WARN" | grep -Eq 'return 0' &&
     ! grep -Eq '^[[:space:]]*exit' "$WARN"; then

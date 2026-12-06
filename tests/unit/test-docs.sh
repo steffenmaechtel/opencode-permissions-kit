@@ -290,21 +290,28 @@ grep -q 'flag-write TOCTOU' "$REPO_ROOT/docs/concepts/security-model.md" ||
 # sabotage: delete any bullet -- this goes red.
 # #506 round a additions: the F13 rework's deployed-default +
 # global-gitconfig truth (B1/B2), the F14 socket-resolving arms (B3),
-# and the guarantee bullet's env_keep exception pointer (B4).
+# and the guarantee bullet's no-exception closure pointer (B4; pointer
+# left dangling by #935 a D1's residual removal, rewritten by #972 a D1
+# — first as the overclaim #972 b G1 removed — then to the truthful
+# closure by #972 b G1).
 for _i483_lit in \
     'scratch re-open windows' \
     'performs the same write as root' \
     'Git diff drivers render denied files' \
     'a default install renders them active' \
     'global gitconfig' \
-    'rides env_keep' \
-    'OPENCODE_PODMAN_SOCKET' \
-    'env_keep exception' \
+    'unsets both socket variables before every exec' \
     'Agent-authored container opt-in' \
     'runs checkout code as root'; do
     grep -qF -- "$_i483_lit" "$REPO_ROOT/docs/concepts/security-model.md" ||
         echo "FAIL security-model.md: residual-gap disclosure '$_i483_lit' missing (#483)" >>"$TMP"
 done
+# --- #935 W5 closes the DOCKER_HOST env_keep residual (the two literals
+# above dropped from the #483 list with the closed bullet): the closure
+# disclosure itself stays pinned — the wrapper docs must keep stating
+# that the unset carries the kit's socket or nothing into the session.
+grep -qF -- 'unsets both variables before the execs' "$REPO_ROOT/docs/concepts/wrapper.md" ||
+    echo "FAIL wrapper.md: DOCKER_HOST env_keep closure disclosure missing (#935 W5)" >>"$TMP"
 # --- #652: the post-heal git-execution residual inventory stays ---
 # disclosed (agent-controlled gitdirs, nuisance arms, pre-heal context
 # + complete closure) and the heal section keeps pointing at it.
