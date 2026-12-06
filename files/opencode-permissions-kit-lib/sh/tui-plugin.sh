@@ -33,7 +33,10 @@ _tp_sudo() { ${TR_SUDO-sudo} "$@"; }
 # through a linked parent silently, chown dereferences a symlink
 # OPERAND, rm -rf would delete through it — planted links in the agent
 # home are skipped loudly, never followed. The agent_home_sane walker
-# no-ops outside the agent home (the developer side is trusted).
+# no-ops outside the agent home; the developer entry carries its own
+# dev_home_sane chain gate instead (issue #960 — the blanket
+# "developer side is trusted" narrowed by the whole-home project-root
+# opt-in, which gives the agent group-write over the developer home).
 tui_plugin_sync_user() {
     _tp_major="$1"
     _tp_user_dir="$2"
@@ -41,10 +44,20 @@ tui_plugin_sync_user() {
     _tp_group="$4"
     _tp_libdir="$5"
     _tp_oc_user="$6"
+    _tp_dev_home="${7:-}"
     if ! agent_home_sane "$_tp_oc_user" "$_tp_user_dir"; then
         log "tui plugin registration skipped: symlink in the chain to $_tp_user_dir""\
  (user-managed) — or the home-sane gate was unavailable""\
  (staged-write.sh incomplete — fix: sudo opk update)"
+        return 2
+    fi
+    # Dev-entry chain gate (issue #960): the walker above no-ops for the
+    # developer entry (its dir lies outside the agent home), so a link
+    # planted below the DEV home used to pass this helper silently and
+    # redirect the root mkdir/ln/chown below it. Empty base (legacy
+    # callers' stubs) no-ops inside the walker.
+    if ! dev_home_sane "$_tp_dev_home" "$_tp_user_dir"; then
+        log "tui plugin registration skipped: symlink in the developer-home chain to $_tp_user_dir (user-managed)"
         return 2
     fi
     if [ -L "$_tp_user_dir/plugins" ] || [ -L "$_tp_user_dir/plugins/opencode-permissions-kit" ]; then

@@ -458,6 +458,23 @@ _tps_out=$(_tps_run "plugins-skip" 3 2 "$TUIWORK/tps/ah/real2/.config/opencode" 
 unset _tps_ah
 case "$_tps_out" in *rc=3*) check "plugins gate: rc=3 (user-managed skip)" true ;; *) check "plugins gate: rc=3 (got [$_tps_out])" false ;; esac
 
+# dev-entry chain gate (#960): the dir sits OUTSIDE the agent home (the
+# agent walker above passes it) — a link planted below the passed DEV
+# home base must trip the dev walker instead (rc 2, never followed).
+# The 7th argument is the developer home the callers hand over.
+mkdir -p "$TUIWORK/tps/dh/dev" "$TUIWORK/tps/dh/real"
+ln -s "$TUIWORK/tps/dh/real" "$TUIWORK/tps/dh/dev/linked"
+_tps_out=$(_tps_run "dev-chain-skip" 2 2 "$TUIWORK/tps/dh/dev/linked/.config/opencode" ocuser ocgroup "$_LIBROOT" opencode "$TUIWORK/tps/dh/dev")
+case "$_tps_out" in *rc=2*) check "dev chain gate: rc=2 (a planted dev-home link is skipped, #960)" true ;; *) check "dev chain gate: rc=2 (got [$_tps_out])" false ;; esac
+
+# control: the same dir under a CLEAN dev base registers (rc 0) — the
+# dev gate must not over-block the happy path.
+mkdir -p "$TUIWORK/tps/dh/real/.config/opencode"
+_tps_out=$(_tps_run "dev-clean" 0 2 "$TUIWORK/tps/dh/real/.config/opencode" ocuser ocgroup "$_LIBROOT" opencode "$TUIWORK/tps/dh/real")
+case "$_tps_out" in *rc=0*) check "dev chain control: rc=0 (clean dev base registers, #960)" true ;; *) check "dev chain control: rc=0 (got [$_tps_out])" false ;; esac
+check "dev chain control: plugin dir exists under the dev base (#960)" \
+    test -d "$TUIWORK/tps/dh/real/.config/opencode/plugins/opencode-permissions-kit"
+
 # hard failure (0.0.41f C5): a failing privileged op returns rc 1 — the
 # path both callers map to die/exit 1. Stub fails mkdir only.
 mkdir -p "$TUIWORK/tps/bin2"

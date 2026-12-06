@@ -803,6 +803,13 @@ done
 # code) and declined: a semantic change to root-run code (both e2e
 # suites) for a near-dead path.
 command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() { return 0; }
+# dev_home_sane (issue #960): the developer-side twin walker, same
+# lookup order and the same fail-open legacy contract as the
+# agent_home_sane stub above — the disclosure block there covers this
+# stub's preconditions verbatim (a pre-#960 deployed staged-write.sh
+# lacks the walker; the ops behind the dev gates are the same kit-side
+# fixed-path cp/chown family).
+command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() { return 0; }
 
 # Shared sudoers pipeline (render + visudo validation + install): one
 # implementation for install.sh, config.sh and update.sh. Same lookup

@@ -2851,7 +2851,29 @@ do_deploy_phase() {
 
     DEFAULT_TUI_CONF="$DEFAULT_OC_DIR/tui.json"
     DEFAULT_THEME_DIR="$DEFAULT_OC_DIR/themes"
-    if [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
+    if ! dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR"; then
+        # Dev-side belt (issue #960 — the twin of the agent arm above):
+        # the whole-home project-root opt-in gives the agent group-write
+        # over the developer home, so the dev side carries the same
+        # planted-link risk as the agent side. Why the walker exists and
+        # where the trust boundary stays: staged-write.sh's
+        # dev_home_sane docstring. Chain gate BEFORE mkdir -p (the
+        # 0.0.39h F2 shape — a linked parent passes `sudo mkdir -p`
+        # silently and redirects every write below it), leaf skips for
+        # the two destination names (the marker grep on a symlinked
+        # tui.json follows the link and would pass the gate).
+        ui_detail "the chain to $DEFAULT_THEME_DIR contains a symlink — danger theme NOT installed (user-managed)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+        log "tui danger theme skipped: symlink in the chain to $DEFAULT_THEME_DIR — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete)"
+    elif [ -L "$DEFAULT_TUI_CONF" ]; then
+        ui_detail "existing $DEFAULT_TUI_CONF is a symlink — danger theme NOT installed (user-managed link)"
+        log "tui danger theme skipped: $DEFAULT_TUI_CONF is a symlink (user-managed)"
+    elif [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
+        ui_detail "existing $DEFAULT_THEME_DIR/opencode-danger.json is a symlink — danger theme NOT installed""\
+ (user-managed link)"
+        log "tui danger theme skipped: $DEFAULT_THEME_DIR/opencode-danger.json is a symlink (user-managed)"
+    elif [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
         sudo mkdir -p "$DEFAULT_THEME_DIR"
         sudo cp "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
         sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
@@ -2891,7 +2913,7 @@ do_deploy_phase() {
             # tail would leak status 1 into the loop and make a future
             # reorder silently abort the install.
             if tui_plugin_sync_user "$OPENCODE_MAJOR" "$_oc_user_dir" "$_oc_dir_owner" \
-                "$OPENCODE_GROUP" "$LIBDIR" "$OPENCODE_USER"; then
+                "$OPENCODE_GROUP" "$LIBDIR" "$OPENCODE_USER" "$DEV_HOME"; then
                 _oc_tps_ok=$((_oc_tps_ok + 1))
             else
                 _oc_tps_rc=$?

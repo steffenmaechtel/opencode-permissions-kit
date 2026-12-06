@@ -830,6 +830,48 @@ else
     fail "walker: the home itself passes"
 fi
 
+# --- 6b. dev_home_sane (issue #960) --------------------------------------------------
+# The developer-side twin: the same walk, but the base is passed
+# explicitly — DEV_HOME/DEFAULT_HOME come from getent and need not live
+# under /home. Fixtures on the fictional dev-home prefix; the walker
+# runs as this suite's unprivileged user ([ -L ] checks only).
+DH="$WORK/dh"
+mkdir -p "$DH/dev/.config/opencode/themes" "$DH/elsewhere"
+ln -s "$DH/elsewhere" "$DH/dev/linked"
+if (. "$STAGEDWRITE" && dev_home_sane "$DH/dev" "$DH/dev/.config/opencode"); then
+    pass "dev walker: clean chain passes silently"
+else
+    fail "dev walker: clean chain passes silently"
+fi
+_dhs_err="$WORK/dh-warn.txt"
+if sh -c '. "$1" && dev_home_sane "$2" "$2/dev/linked/x"' _ "$STAGEDWRITE" "$DH" 2>"$_dhs_err"; then
+    fail "dev walker: linked intermediate component trips"
+else
+    pass "dev walker: linked intermediate component trips"
+fi
+check "dev walker: the WARNING leg names the planted link (loud, stderr)" \
+    grep -qF "$DH/dev/linked is a symlink inside the developer home" "$_dhs_err"
+if sh -c '. "$1" && dev_home_sane "$2" "$2/dev/linked"' _ "$STAGEDWRITE" "$DH" 2>/dev/null; then
+    fail "dev walker: linked leaf trips"
+else
+    pass "dev walker: linked leaf trips"
+fi
+if (. "$STAGEDWRITE" && dev_home_sane "$DH/dev" "$DH/elsewhere/x"); then
+    pass "dev walker: path outside the dev home passes"
+else
+    fail "dev walker: path outside the dev home passes"
+fi
+if (. "$STAGEDWRITE" && dev_home_sane "$DH/dev" "$DH/dev"); then
+    pass "dev walker: the dev home itself passes"
+else
+    fail "dev walker: the dev home itself passes"
+fi
+if (. "$STAGEDWRITE" && dev_home_sane "" "$DH/dev/.config/opencode"); then
+    pass "dev walker: empty base no-ops (the legacy-stub/caller-gated shape)"
+else
+    fail "dev walker: empty base no-ops (the legacy-stub/caller-gated shape)"
+fi
+
 # --- 7. wiring: the 0.0.39h gates ----------------------------------------------
 UNINSTALL="$REPO/files/opencode-permissions-kit-lib/management/uninstall.sh"
 check_live "gates: install.sh ~/.ddev operand gate" "$INSTALL_CORE" \
@@ -882,7 +924,15 @@ else
     fail "gates: install.sh agent-config + tui + plugin chain gates"
 fi
 check_live "gates: update.sh sources staged-write.sh early + walker fallback" "$UPDATE" \
-    -q 'command -v agent_home_sane >/dev/null 2>&1 \|\| agent_home_sane() { return 0; }'
+    -qF 'command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() { return 0; }'
+check_live "gates: update.sh dev walker fallback (#960, the same fail-open legacy contract)" "$UPDATE" \
+    -qF 'command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() { return 0; }'
+check_live "gates: install.sh dev walker stub fails closed (#960)" "$INSTALL" \
+    -qF 'command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() {'
+check_live "gates: tui-plugin dev-entry chain gate (#960)" "$TUIPLUGIN" \
+    -qF 'dev_home_sane "$_tp_dev_home" "$_tp_user_dir"'
+check_live "gates: tui-plugin dev-entry skip row names the developer-home chain (#960)" "$TUIPLUGIN" \
+    -qF 'symlink in the developer-home chain to $_tp_user_dir'
 if live_src "$UPDATE_CORE" | grep -qF 'agent_home_sane "$OPENCODE_USER" "$OC_TUI_DIR"' &&
     live_src "$UPDATE" | grep -qF 'sh/tui-plugin.sh' &&
     live_src "$TUIPLUGIN" | grep -qF 'agent_home_sane "$_tp_oc_user" "$_tp_user_dir"'; then

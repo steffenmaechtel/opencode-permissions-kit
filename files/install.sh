@@ -599,6 +599,17 @@ command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() {
     echo "error: agent_home_sane unavailable (staged-write.sh incomplete) — link gate closed, gated writes skip loudly" >&2
     return 1
 }
+# Dev-side twin stub (issue #960): install-core's developer-addressed
+# TUI theme arms and the tui-plugin dev entry gate through
+# dev_home_sane the same way the agent arms gate through
+# agent_home_sane — the whole-home project-root opt-in gives the agent
+# group-write over the developer home, so the dev side carries the
+# same planted-link risk. Fails CLOSED and loud like the agent stub:
+# rc 1 routes every gated site into its skip arm.
+command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() {
+    echo "error: dev_home_sane unavailable (staged-write.sh incomplete) — link gate closed, gated writes skip loudly" >&2
+    return 1
+}
 
 # Shared sudoers pipeline (charset gate, render, visudo validation,
 # install, sudoers.d link, legacy cleanup): one implementation for

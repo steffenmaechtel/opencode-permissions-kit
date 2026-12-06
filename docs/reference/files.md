@@ -210,7 +210,12 @@ is refreshed whenever the default user's `tui.json` is written or refreshed
 customizations of the deployed danger theme do not survive install/update
 (the bypass warning look stays current; a user-managed default `tui.json`
 also pauses the theme refresh; the deny-all lockout still guards either
-way).
+way). Every developer-side write here runs only on a symlink-free chain:
+a user-managed symlink at `~/.config`, `~/.config/opencode`, the `themes`
+dir, or at either destination file skips the refresh loudly instead of
+being written through — the same rule the agent-side installs always
+enforced (it matters on the developer side too when the whole-home
+project-root opt-in shares the developer home with the agent).
 
 ## /usr/local/
 

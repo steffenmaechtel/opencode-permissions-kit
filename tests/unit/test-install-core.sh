@@ -684,6 +684,28 @@ if live_src "$INSTALL" | grep -A2 -F 'agent_home_sane() {' |
 else
     fail "agent_home_sane stub must fail closed (rc 1 + named message) (#461 a X1)"
 fi
+# #960 twin pin: the dev-side walker's stub fails CLOSED the same way —
+# the developer-addressed TUI theme arms and the tui-plugin dev entry
+# gate through it, and an unavailable gate must skip, never run ungated.
+if live_src "$INSTALL" | grep -A2 -F 'dev_home_sane() {' |
+    grep -qF 'link gate closed, gated writes skip loudly' &&
+    live_src "$INSTALL" | grep -A2 -F 'dev_home_sane() {' |
+    grep -qF 'return 1'; then
+    pass "dev_home_sane stub fails closed and loud (#960: dev-side gates never run ungated)"
+else
+    fail "dev_home_sane stub must fail closed (rc 1 + named message) (#960)"
+fi
+# #960 belt wiring: the install-side dev TUI block gates the chain and
+# both destination leaves before its root writes, and the plugin sync
+# receives the dev home for its own dev-entry gate.
+if live_src "$LIB" | grep -qF 'dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR"' &&
+    live_src "$LIB" | grep -qF 'elif [ -L "$DEFAULT_TUI_CONF" ]; then' &&
+    live_src "$LIB" | grep -qF 'elif [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then' &&
+    live_src "$LIB" | grep -qF '"$OPENCODE_GROUP" "$LIBDIR" "$OPENCODE_USER" "$DEV_HOME"; then'; then
+    pass "install dev TUI block: chain gate + leaf skips + plugin-sync dev home (#960)"
+else
+    fail "install dev TUI block belt wiring incomplete (#960)"
+fi
 
 # --- 8. LOWS-1 (#371/#372/#340): install.sh residual hygiene ----------------------
 
