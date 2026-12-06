@@ -1364,6 +1364,38 @@ else
     fail "hook: storage fast path did not fire (#704)"
 fi
 
+# Trailing-slash normalization (#930 G1): a hand-edited "<root>/" line
+# must not silently disable the hook while the readers normalize
+# (_ghc_root_ok, _gp_storage) and `opk git-heal status` shows ON. Conf
+# leg: the zone root spelled with a trailing slash still fires.
+printf '%s\n' "$WORK/zone/" "# comment" >"$CONF"
+_before=$(_mlog)
+_hr_rc=0
+_out=$(env PATH="$WORK/sbin:$PATH" $(_gitenv) \
+    git -C "$WORK/zone/repo" checkout -q -b slashconf 2>&1) || _hr_rc=$?
+if [ "$(_mlog)" -gt "$_before" ]; then
+    pass "hook: a conf root spelled with a trailing slash still heals (fast-path normalization, #930 G1)"
+else
+    fail "hook: trailing-slash conf root missed the fast path (rc=$_hr_rc out=$_out)"
+fi
+# Storage leg: GP_STORAGE spelled with a trailing slash still fires
+# (the strip must leave a non-storage value like `none` untouched --
+# it has no trailing slash and never matched this arm anyway).
+# GH_STORAGE is the clean spelling for the heal's own reader gate
+# (its normalization is separately pinned) -- the slash lives on the
+# HOOK's seam only, which is the leg this pin discriminates.
+_before=$(_mlog)
+_hr_rc=0
+_out=$(env PATH="$WORK/sbin:$PATH" GH_LIBDIR="$WORK/lib" GH_PROJECTS_CONF="$CONF" \
+    GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+    GH_STORAGE="$WORK/gpstorage-zone" GP_NO_HINT=1 GP_STORAGE="$WORK/gpstorage-zone/" \
+    git -C "$WORK/gpstorage-zone" checkout -q -b slash-storage 2>&1) || _hr_rc=$?
+if [ "$(_mlog)" -gt "$_before" ]; then
+    pass "hook: a storage root spelled with a trailing slash still heals (#930 G1)"
+else
+    fail "hook: trailing-slash storage missed the fast path (rc=$_hr_rc out=$_out)"
+fi
+
 # The adopt hint: a MANAGED tree with a classic .git layout carries
 # the wholesale arm — the hook says so and names the command. GP_NO_HINT
 # is unset for this arm (the matrix blanket silences it).

@@ -1819,6 +1819,25 @@ _gp_nail_one() {
             return 1
             ;;
     esac
+    # #853 doctrine twin (#930 G2): a checked-out SUBMODULE's pointer
+    # targets <something>.git/modules/<name> -- migrated (under the
+    # storage) or classic (under the project) alike. git rewrites the
+    # gitfile on every submodule update, so a sealed pointer breaks the
+    # next update: never sealed, the MAIN project's migration owns the
+    # repair (_gp_submodules). The classification prints submodule-reg
+    # and the sweep never reaches one (unnailed rows only) -- this arm
+    # refuses the direct `nail <submodule-checkout>` call, the one leg
+    # the doctrine was not yet extended to. The shape anchor shares the
+    # worktree arm's E5 caveat: a storage whose OWN path carries a
+    # .git/modules/ segment swallows its mains (self-inflicted config,
+    # refused nowhere, documented at the classifier twin).
+    case "$_gpn_gd" in
+        *.git/modules/*)
+            ui_warn "not nailing: submodule registration (git rewrites the gitfile on updates;""\
+ the main project's migration owns the repair): $_gpn_gd"
+            return 1
+            ;;
+    esac
     _gp_storage_sane "$_gpn_stor" || {
         ui_warn "not nailing: storage failed the use-time sanity check""\
  (non-absolute, bare /, dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?): $_gpn_stor"
@@ -2865,9 +2884,13 @@ _git_protection_off() {
     # revert needs the storage config to recognize kit-owned pointers.
     if _gp_revert_all; then
         if [ "${_gpra_skip:-0}" -gt 0 ]; then
-            ui_error "$_gpra_skip pointer project(s) were skipped as not kit-owned (non-dev-owned"
-            ui_error "or otherwise ungated targets in the storage) — config NOT dropped;"
-            ui_error "inspect 'opk git-protection status', then re-run"
+            # The counter collects BOTH skip classes (#930 G4): not
+            # kit-owned (the A6 plant shape) AND pointers raced away
+            # mid-pass (review a A9) -- name both, never one cause for
+            # the whole count.
+            ui_error "$_gpra_skip pointer project(s) were skipped (not kit-owned — non-dev-owned"
+            ui_error "or otherwise ungated storage targets — or raced away mid-pass);"
+            ui_error "config NOT dropped; inspect 'opk git-protection status', then re-run"
             exit 1
         fi
         _gp_drop_storage || ui_warn "could not drop GITDIR_STORAGE from install.conf"

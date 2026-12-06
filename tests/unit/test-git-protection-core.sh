@@ -2326,6 +2326,27 @@ else
     fail "nail: happy arm (out=$_out)"
 fi
 
+# The #853 doctrine twin (#930 G2): a MIGRATED submodule registration
+# — the pointer names <storage>/<proj>.git/modules/<name> — is never
+# sealed (git rewrites the gitfile on submodule updates; the sweep
+# never reaches a submodule-reg row, so the direct `nail <path>` call
+# is the one leg the doctrine was missing). Refusal must carry the
+# doctrine message AND seal nothing (the stub's .nailed marker stays
+# absent — without the arm the flow reaches chattr and creates it).
+mkdir -p "$WORK/storage/subproj.git/modules/mod1"
+_mkrepo "$WORK/roots/r1/submod"
+rm -rf "${WORK:?}/roots/r1/submod/.git"
+printf 'gitdir: %s\n' "$WORK/storage/subproj.git/modules/mod1" >"$WORK/roots/r1/submod/.git"
+_gp930_nailed=$([ -f "$WORK/roots/r1/submod/.git.nailed" ] && echo y || echo n)
+_rc=0
+_out=$(_core_run '_gp_nail_path "$WORK/roots/r1/submod"') || _rc=$?
+if [ "$_rc" = 1 ] && printf '%s' "$_out" | grep -qF 'not nailing: submodule registration' &&
+    [ ! -f "$WORK/roots/r1/submod/.git.nailed" ]; then
+    pass "nail: submodule registration refused, nothing sealed (#853 doctrine, #930 G2)"
+else
+    fail "nail: submodule leg (rc=$_rc out=$_out nailed=$_gp930_nailed)"
+fi
+
 # --- 8. status rc semantics ------------------------------------------------------------
 
 printf '%s\n' "$WORK/roots/r1" >"$CONF"

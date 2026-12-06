@@ -285,17 +285,18 @@ turned on, so — unlike an optional feature that is simply off — that
 state counts.
 
 `off` reverts first and drops `GITDIR_STORAGE` only when every
-revert succeeded AND nothing was skipped as not kit-owned (orphaned
-pointers could never be recognized again); when pointer projects
-exist without a resolvable storage, or rows were skipped, it refuses
-loudly and keeps the config as the locator. Linked worktrees of a
-migrated project are repaired by their MAIN project's revert — a
-worktree registration is never moved itself. The storage directory
-itself stays — remove it manually once empty. `opk uninstall` offers
-the same revert before the library goes (default: no — a mass tree
-change is not entered by an unkeyed Enter; `--yes` or an explicit `y`
-consents), and a declined revert lands in its manual-cleanup list
-(the pointer layout keeps working without the kit — it is plain git).
+revert succeeded AND nothing was skipped (not kit-owned, or a pointer
+raced away mid-pass — orphaned pointers could never be recognized
+again); when pointer projects exist without a resolvable storage, or
+rows were skipped, it refuses loudly and keeps the config as the
+locator. Linked worktrees of a migrated project are repaired by their
+MAIN project's revert — a worktree registration is never moved
+itself. The storage directory itself stays — remove it manually once
+empty. `opk uninstall` offers the same revert before the library goes
+(default: no — a mass tree change is not entered by an unkeyed Enter;
+`--yes` or an explicit `y` consents), and a declined revert lands in
+its manual-cleanup list (the pointer layout keeps working without the
+kit — it is plain git).
 
 ## Limits
 
