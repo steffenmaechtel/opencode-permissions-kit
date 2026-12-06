@@ -400,8 +400,8 @@ fmt:
 # no regular file, a failing mktemp, and a failing mv all abort
 # rc != 0 — the refusal and the mktemp failure fire before any temp
 # exists, and every temp-carrying failure arm removes its temp. The
-# temp is mktemp-shaped, gets the destination's mode — or the
-# committed manifest's house 664 on first generation (#976 a Q2) —
+# temp is mktemp-shaped, gets the destination's mode — or the house 664
+# on first generation (#976 a Q2) —
 # before the mv, and is re-checked for a mid-run symlink swap
 # before chmod+mv (#937 B4+B8, the release-sums.sh pattern — this
 # recipe was that fix's unswept sibling): the old PID-predictable temp
