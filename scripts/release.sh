@@ -6,7 +6,7 @@
 # calls (when to release, release notes, announcements) stay with you.
 #
 # Usage:
-#   scripts/release.sh <x.y.z> [--dry-run] [--skip-tests]
+#   scripts/release.sh <x.y.z> [--dry-run] [--skip-tests] [--skip-ci]
 #   make release VERSION=x.y.z
 #
 # Pre-conditions (each verified, fail fast):
@@ -60,7 +60,7 @@ while [ "$#" -gt 0 ]; do
     shift
 done
 if [ -z "$VERSION" ]; then
-    echo "error:  usage: scripts/release.sh <x.y.z> [--dry-run] [--skip-tests]" >&2
+    echo "error:  usage: scripts/release.sh <x.y.z> [--dry-run] [--skip-tests] [--skip-ci]" >&2
     exit 1
 fi
 if ! printf '%s' "$VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$'; then

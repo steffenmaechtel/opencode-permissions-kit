@@ -95,6 +95,12 @@ fi
 # --- ids the shipped database knows --------------------------------------------
 # shellcheck disable=SC1090  # the shipped database, checked above
 . "$DB"
+# The one deliberate fail-open arm in this file (#937 B7): on a skewed
+# shipped database (ADVISORY_RECORDS missing after a partial source)
+# advisories_ids fails and KNOWN ends up empty — every id then skips the
+# shipped-DB fast path into the per-id title dedup below, whose probe
+# dies loud on a gh failure (#485 F26). Net effect: no duplicate issue,
+# no silent pass; a broken listing costs only the slower dedup route.
 KNOWN=$(advisories_ids opencode || true)
 
 # scan_advisory_valid <id> <severity> <ranges> <patched> — shape-validate one

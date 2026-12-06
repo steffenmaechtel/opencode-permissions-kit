@@ -32,6 +32,7 @@ REPO="$(cd "$SCRIPT_DIR/../.." && pwd)"
 INSTALL="$REPO/files/install.sh"
 UPDATE="$REPO/files/opencode-permissions-kit-lib/management/update.sh"
 GENSUMS="$REPO/scripts/gen-sums.sh"
+MAKEFILE="$REPO/Makefile"
 . "$SCRIPT_DIR/lib/harness.sh"
 
 WORK="$(work_new)" || {
@@ -723,6 +724,76 @@ if [ "$_fi_rc" -eq 0 ] && printf '%s' "$_fi_out" | grep -q '^SUMS none$'; then
 else
     fail "checkout run without a manifest: resolve + verify are no-ops (rc=$_fi_rc out=$(printf '%s' "$_fi_out" | tail -2))"
 fi
+
+# --- 5b. make sums recipe: mktemp temp + mode preservation (#937 B4/B8) ----------
+# Functional arms run the REAL Makefile recipe in a scratch clone (the
+# recipe's full input set: Makefile, VERSION, gen-sums.sh, the whole
+# files/ tree). Sandbox-safe: reads from the repo, writes only under
+# $WORK. The seeded manifest is stale so the mv path — the only path
+# that can drift a mode — actually executes.
+_mk_repo="$WORK/mkrepo"
+mkdir -p "$_mk_repo/scripts"
+cp "$MAKEFILE" "$_mk_repo/Makefile"
+cp "$REPO/VERSION" "$_mk_repo/VERSION"
+cp "$GENSUMS" "$_mk_repo/scripts/gen-sums.sh"
+cp -R "$REPO/files" "$_mk_repo/files"
+# 5b-1. mode preservation (the commissioned arm): a stale manifest seeded
+# at 664 must STILL be 664 after a regen under umask 077 — the old
+# redirect+mv chain rode the invoker umask into the tree and dropped the
+# group-read bit kit-managed checkouts rely on (#819 class).
+cp "$REPO/SHA256SUMS" "$_mk_repo/SHA256SUMS"
+printf 'stale-seed  files/no-such-file\n' >>"$_mk_repo/SHA256SUMS"
+chmod 664 "$_mk_repo/SHA256SUMS"
+_mk_rc=0
+(umask 077 && make -C "$_mk_repo" sums) >"$WORK/mk-sums.log" 2>&1 || _mk_rc=$?
+_mk_mode="$(stat -c %a "$_mk_repo/SHA256SUMS" 2>/dev/null)"
+if [ "$_mk_rc" -eq 0 ] && [ "$_mk_mode" = "664" ] &&
+    cmp -s "$_mk_repo/SHA256SUMS" "$REPO/SHA256SUMS"; then
+    pass "make sums preserves the manifest mode under umask 077 (664, #937 B4)"
+else
+    fail "make sums mode/refresh drifted (rc=$_mk_rc mode=$_mk_mode)"
+fi
+# 5b-2. bootstrap: a missing manifest (deleted locally; the fresh-clone
+# state before the first commit) must still regenerate — the mode arm is
+# skipped, nothing to preserve.
+mv "$_mk_repo/SHA256SUMS" "$WORK/mk-sums-moved-away"
+_mk_rc=0
+make -C "$_mk_repo" sums >"$WORK/mk-sums2.log" 2>&1 || _mk_rc=$?
+if [ "$_mk_rc" -eq 0 ] && [ -f "$_mk_repo/SHA256SUMS" ] &&
+    [ "$(stat -c %a "$_mk_repo/SHA256SUMS" 2>/dev/null)" = "664" ] &&
+    cmp -s "$_mk_repo/SHA256SUMS" "$REPO/SHA256SUMS"; then
+    pass "make sums bootstraps a missing manifest at the house 664 (#976 a Q2)"
+else
+    fail "make sums bootstrap failed (rc=$_mk_rc mode=$(stat -c %a "$_mk_repo/SHA256SUMS" 2>/dev/null))"
+fi
+# 5b-3. fresh path + temp cleanup: one more run over the now-fresh
+# manifest takes the cmp-equal path (no mv), so the temp-cleanup check
+# below observes exactly the arm whose rm it guards — the check sits
+# AFTER that run, never before it (a leftovers pin over a fresh-path
+# leak is blind while the fresh path has not executed yet, sabotage
+# cycle 6a this wave).
+_mk_rc=0
+make -C "$_mk_repo" sums >"$WORK/mk-sums3.log" 2>&1 || _mk_rc=$?
+_grep_fresh=$(grep -c 'already fresh' "$WORK/mk-sums3.log" || true)
+_mk_leftovers=$(find "$_mk_repo" -maxdepth 1 -name 'SHA256SUMS.*tmp*' | wc -l | tr -d ' ')
+if [ "$_mk_rc" -eq 0 ] && [ "$_grep_fresh" -ge 1 ] && [ "$_mk_leftovers" -eq 0 ]; then
+    pass "make sums fresh path is idempotent and leaves no temp behind"
+else
+    fail "make sums fresh path/cleanup drifted (rc=$_mk_rc fresh=$_grep_fresh leftovers=$_mk_leftovers)"
+fi
+# 5b-4. source pins (the literals are the MAKE-ESCAPED file bytes —
+# $$ in the recipe source — and live_src strips comments, so these
+# target recipe code lines only).
+check_live "Makefile sums temp is mktemp-shaped (#937 B8)" \
+    "$MAKEFILE" -qF 'mktemp SHA256SUMS.tmp.XXXXXX'
+check_live "Makefile sums rechecks the temp for a symlink swap (#937 B8)" \
+    "$MAKEFILE" -qF '[ -L "$$_sums_tmp" ]'
+check_live "Makefile sums records the destination mode (#937 B4)" \
+    "$MAKEFILE" -qF 'stat -c %a SHA256SUMS'
+check_live "Makefile sums chmods the recorded mode onto the temp (#937 B4)" \
+    "$MAKEFILE" -qF 'chmod "$$_sums_mode"'
+check_absent "Makefile sums has no PID-predictable temp name (#937 B8)" \
+    "$MAKEFILE" -F 'SHA256SUMS.$$$$.tmp'
 
 # --- 6. wiring pins (source-level) ------------------------------------------------
 

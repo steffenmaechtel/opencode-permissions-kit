@@ -72,8 +72,11 @@ unset E2E_GIT_CHANNEL
 . "$(dirname "$(readlink -f "$0")")/lib.sh"
 
 # Golden-image cache key (§5). Bump GOLDEN_FORMAT when the warm-up recipe
-# changes so cached images rebuild.
-GOLDEN_FORMAT=1
+# changes so cached images rebuild. 2: the #910 camino composer.lock
+# refresh (6179a281) — the warm-up installs the fixture's locked
+# dependencies, so golden images warm from before that commit kept the
+# pre-refresh dependency set (the cache labels cannot see lock content).
+GOLDEN_FORMAT=2
 GOLDEN_TTL_DAYS="${E2E_DDEV_TTL:-14}"
 SITE_TIER="${E2E_DDEV_SITE:-}" # camino | (empty)
 

@@ -773,6 +773,20 @@ for _df in "$E2E_DIR/Dockerfile" "$E2E_DIR/Dockerfile.rootless"; do
     fi
 done
 
+# The CONTRACT text must not regress to the stale CI claim (#937 B2): the
+# Dockerfiles and lib.sh once said CI points apt at the Azure mirror —
+# CI does not set it (the resolver battery superseded that route); the
+# knob is a deliberate local operator escape (#467). Raw absence pins
+# (check_absent never strips): a commented-out stale claim must still
+# count as present. The TRUE contract sentence lives in comments, so a
+# presence pin over it would need the rider-inversion registration —
+# declined under the pin-cost budget for this LOW finding; the absence
+# legs carry the regression guard alone.
+for _af in "$E2E_DIR/Dockerfile" "$E2E_DIR/Dockerfile.rootless" "$LIB"; do
+    check_absent "$(basename "$_af"): no stale CI-sets-the-mirror claim (#937 B2)" \
+        "$_af" -E 'CI (points apt at|sets) .*zure'
+done
+
 # --- skip accounting + strict lever (issue #480: F3/F33/F34/F35) ---------------
 # The E2E_STRICT lever (every e2e lane's dispatch input, pinned in
 # test-workflows.sh) turns counted skips into failures — it only works

@@ -1246,5 +1246,30 @@ else
     fail "pin11 headings guard: an unreadable file must fail loud (rc=$_ga_rc)"
 fi
 
+# --- #976 a S1: INDEX regen preserves the committed mode (#819 class) --------
+# The staged rename must not ride the invoker umask past the committed
+# INDEX's mode: seed the committed INDEX at the house 664, make it stale
+# (RM-9005 joins the demo set), regen under umask 077, and assert the
+# mode survived the mv AND that the regen actually ran (the output's
+# regen line -- a silent skip would leave the seeded 664 and pass
+# vacuously, #976 b T1). Without the chmod arm the mv rides the
+# generator temp's 0600 into the tree and drops the group-read bit.
+new_scratch s1mode
+run_audit # first audit creates the committed INDEX (house 664 default)
+chmod 664 "$SCRATCH/internal/rules-meta/INDEX.md"
+write_meta RM-9005 "Fifth demo rule" agent/conventions.md interactive-prompts-yn ""
+printf -- '- Fifth demo rule. (RM-9005)\n' >>"$SCRATCH/agent/conventions.md"
+_s1_rc=0
+_s1_out="$(umask 077 && cd "$SCRATCH" && RM_AUDIT_ROOT="$SCRATCH" FORCE_TODAY=2026-10-16 \
+    sh "$REPO_ROOT/scripts/rules-audit.sh" 2>&1)" || _s1_rc=$?
+_s1_mode="$(stat -c %a "$SCRATCH/internal/rules-meta/INDEX.md" 2>/dev/null)"
+if [ "$_s1_rc" -eq 0 ] &&
+    printf '%s\n' "$_s1_out" | grep -qF 'INDEX regenerated (was stale)' &&
+    [ "$_s1_mode" = "664" ]; then
+    pass "INDEX regen preserves the committed mode under umask 077 (664, #976 a S1)"
+else
+    fail "INDEX regen mode/regen-line drifted under umask 077 (rc=$_s1_rc mode=$_s1_mode) (#976 a S1)"
+fi
+
 # ------------------------------------------------------------- summary
 suite_done "rules-meta audit pins"

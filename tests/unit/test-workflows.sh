@@ -571,6 +571,15 @@ check_job_lane "$WF_DDEV_E2E" "test-e2e-ddev.yml: 'e2e-ddev-1x' pins opencode 1.
     'OC_VERSION=1\.19\.6' \
     'E2E_OC_VERSION: \$\{\{' \
     'key: opencode-e2e-latest'
+# The 1x restore must reach BOTH key families (#937 B3): its own primaries
+# (opencode-e2e-latest<ver>, self-warming across cron days) AND the e2e
+# workflow's 1x family (opencode-e2e-old<OLD>-latest<OC> — the prefix
+# gained its match only when the old<OLD> bridging line landed; the bare
+# opencode-e2e-latest prefix matched nothing of theirs for the whole life
+# of this cache block).
+check_job_lane "$WF_DDEV_E2E" "test-e2e-ddev.yml: 'e2e-ddev-1x' restore prefix bridges the e2e-1x key family (#937 B3)" e2e-ddev-1x \
+    '^[[:space:]]+opencode-e2e-latest$' \
+    '^[[:space:]]+opencode-e2e-old$'
 # The flip retired releases/latest as an opencode source in CI: its
 # URL must stay absent from every e2e workflow file (the -1x
 # resolution steps were its only users; a resurfacing step would pin a
@@ -759,6 +768,27 @@ if [ -z "$_pages_missing" ]; then
 else
     fail "pages.yml: re-run hygiene incomplete:$_pages_missing"
 fi
+
+# --- explicit job timeouts (#937 B6) ------------------------------------------
+# Every lane carries timeout-minutes (the ddev twins chose 60 first; the
+# #937 sweep closed the rest): a hung lane must die terminal after an
+# hour instead of riding the 360-minute GHA default while release.sh's
+# CI gate waits on in_progress runs. Parity pin: runs-on and
+# timeout-minutes counts match per workflow file (every job timed), with
+# a floor so an emptied file list cannot pass vacuously.
+_timeout_total=0
+for _wf in "$WF_TEST" "$WF_E2E" "$WF_DDEV_E2E" "$WF_ADVISORY" "$WF_PAGES"; do
+    _runs=$(live_src "$_wf" | grep -c '^[[:space:]]*runs-on:' || true)
+    _tmo=$(live_src "$_wf" | grep -c '^[[:space:]]*timeout-minutes:' || true)
+    _timeout_total=$((_timeout_total + _runs))
+    if [ "$_runs" -ge 1 ] && [ "$_runs" = "$_tmo" ]; then
+        pass "$(basename "$_wf"): every job carries timeout-minutes ($_runs/$_runs)"
+    else
+        fail "$(basename "$_wf"): timeout coverage drifted (runs-on=$_runs timeout-minutes=$_tmo)"
+    fi
+done
+[ "$_timeout_total" -ge 12 ] ||
+    fail "timeout sweep went vacuous ($_timeout_total jobs across 5 workflows, want >= 12)"
 
 # Summary gate LAST (fail-but-green defect fixed with the e2e path-filter
 # wave, the L4 class 0.0.44c C1): this block used to sit two sections

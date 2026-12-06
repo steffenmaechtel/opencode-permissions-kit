@@ -599,7 +599,7 @@ if [ "$_701_rc" -ne 0 ] &&
 else
     fail "sums: failing mv aborts loud (rc=$_701_rc out=$_701_out) (#701)"
 fi
-if [ -z "$(ls "${WORK:?}"/r/SHA256SUMS.*.tmp 2>/dev/null)" ] &&
+if [ -z "$(ls "${WORK:?}"/r/SHA256SUMS.*tmp* 2>/dev/null)" ] &&
     [ -z "$(git -C "$WORK/r" status --porcelain -- SHA256SUMS)" ]; then
     pass "sums: failed mv leaves no temp, committed manifest intact (#701)"
 else
@@ -725,6 +725,20 @@ case "$_list_line" in
         fail "still-running list: statuses only, requested in, action_required out (V27)" ;;
     *) fail "still-running list: statuses only, requested in, action_required out (V27)" ;;
 esac
+
+# --- #937 B5: --skip-ci discoverable in BOTH usage lines ----------------------
+# rider-inversion: the usage synopsis IS a header comment block — the
+# live_src strip would delete the pinned bytes, so the synopsis leg counts
+# raw (a commented-out synopsis line must keep counting here). The code
+# leg (the usage error) counts through live_src; raw=2 + code=1 together
+# pin both lines.
+_usage_both=$(grep -cF -- '[--skip-tests] [--skip-ci]' "$RELEASE" || true)
+_usage_code=$(live_src "$RELEASE" | grep -cF -- '[--skip-tests] [--skip-ci]' || true)
+if [ "$_usage_both" -eq 2 ] && [ "$_usage_code" -eq 1 ]; then
+    pass "usage lines list --skip-ci (synopsis + error line, #937 B5)"
+else
+    fail "usage --skip-ci listing drifted (raw=$_usage_both want 2, code=$_usage_code want 1)"
+fi
 
 echo ""
 if [ "$failures" -gt 0 ]; then

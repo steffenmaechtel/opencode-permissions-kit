@@ -37,8 +37,9 @@ ENV DEBIAN_FRONTEND=noninteractive
 ARG GIT_CHANNEL=distro
 
 # Apt archive knob — same contract as Dockerfile (see it for the full
-# rationale): CI sets azure.archive.ubuntu.com, empty default keeps the
-# base image's own sources. The trailing grep fails the build loud if the
+# rationale): CI does not set it (the build DNS resolver battery
+# superseded the Azure-mirror route), empty default keeps the base
+# image's own sources. The trailing grep fails the build loud if the
 # rewrite missed.
 ARG APT_ARCHIVE_MIRROR=""
 RUN if [ -n "$APT_ARCHIVE_MIRROR" ]; then \
