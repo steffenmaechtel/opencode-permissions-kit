@@ -1819,6 +1819,27 @@ _gp_nail_one() {
             return 1
             ;;
     esac
+    # #853 doctrine twin (#930 G2, #971 a B3): a checked-out SUBMODULE's
+    # pointer targets <something>.git/modules/<name>. Only the MIGRATED
+    # spelling (under the storage) ever reaches this arm -- a classic
+    # under-project target is refused two checks above by the
+    # storage-child gate, without this doctrine message. git rewrites
+    # the gitfile on every submodule update, so a sealed pointer breaks
+    # the next update: never sealed, the MAIN project's migration owns
+    # the repair (_gp_submodules). The classification prints submodule-reg
+    # and the sweep never reaches one (unnailed rows only) -- this arm
+    # refuses the direct `nail <submodule-checkout>` call, the one leg
+    # the doctrine was not yet extended to. The shape anchor shares the
+    # worktree arm's E5 caveat: a storage whose OWN path carries a
+    # .git/modules/ segment swallows its mains (self-inflicted config,
+    # refused nowhere, documented at the classifier twin).
+    case "$_gpn_gd" in
+        *.git/modules/*)
+            ui_warn "not nailing: submodule registration (git rewrites the gitfile on updates;""\
+ the main project's migration owns the repair): $_gpn_gd"
+            return 1
+            ;;
+    esac
     _gp_storage_sane "$_gpn_stor" || {
         ui_warn "not nailing: storage failed the use-time sanity check""\
  (non-absolute, bare /, dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?): $_gpn_stor"
@@ -1850,9 +1871,12 @@ _gp_nail_one() {
 # REGISTRATION (#754 a B4: `<stor>/<name>.git/worktrees/<id>` is the
 # registration dir of a linked worktree — moving it breaks the
 # worktree; the MAIN project's revert repairs its worktrees itself),
-# and is dev-owned (#754 a A6: parity with the nail gate — an
-# agent-planted <stor>/evil.git must never be root-mv'd into a
-# project). Storage sanity re-checked at use time (#754 a A5).
+# is not a submodule REGISTRATION (#853 doctrine, #971 a B1: git
+# rewrites the gitfile on submodule updates — the MAIN project's
+# revert re-points the module gitfiles back), and is dev-owned
+# (#754 a A6: parity with the nail gate — an agent-planted
+# <stor>/evil.git must never be root-mv'd into a project). Storage
+# sanity re-checked at use time (#754 a A5).
 _gp_revert_one() {
     _gpr_p=$1
     case "$_gpr_p" in
@@ -1921,7 +1945,26 @@ _gp_revert_one() {
     # gitdirs.
     case "$_gpr_tgt" in
         *.git/worktrees/*)
-            ui_detail "skip: worktree registration (its main project's revert repairs it): $_gpr_p"
+            ui_detail "skip: worktree registration (never moved itself): $_gpr_p"
+            return 0
+            ;;
+    esac
+    # #853 doctrine twin (#971 a B1): a migrated SUBMODULE registration
+    # is never MOVED itself — git rewrites the gitfile on every
+    # submodule update, and the MAIN project's revert owns the repair
+    # (_gp_submodules re-points the module gitfiles back). The
+    # classification prints submodule-reg and the sweep never reaches
+    # one (nailed/unnailed rows only) — this arm refuses the direct
+    # `revert <submodule-checkout>` call, the one leg the doctrine was
+    # missing: moving the module gitdir out of the storage strands the
+    # main project's entry (the mixed state #853 exists to prevent).
+    # The shape anchor shares the worktree arm's E5 caveat: a storage
+    # whose OWN path carries a .git/modules/ segment swallows its mains
+    # (self-inflicted config, refused nowhere, documented at the
+    # classifier twin — anchor-free like the nail twin, #971 b F1).
+    case "$_gpr_tgt" in
+        *.git/modules/*)
+            ui_detail "skip: submodule registration (never moved itself): $_gpr_p"
             return 0
             ;;
     esac
@@ -2865,8 +2908,17 @@ _git_protection_off() {
     # revert needs the storage config to recognize kit-owned pointers.
     if _gp_revert_all; then
         if [ "${_gpra_skip:-0}" -gt 0 ]; then
-            ui_error "$_gpra_skip pointer project(s) were skipped as not kit-owned (non-dev-owned"
-            ui_error "or otherwise ungated targets in the storage) — config NOT dropped;"
+            # The counter collects EVERY skip class (#930 G4, #971 a B4,
+            # reshaped #971 b E2/F2): not kit-owned (the A6 plant shape),
+            # pointers raced or swapped away mid-pass (review a A9), and
+            # a storage that turned unresolvable at use time — the
+            # summary lists the possible causes and points at the
+            # per-row skip lines for each row's actual outcome; it does
+            # NOT claim the rows name every cause (the storage class
+            # renders as "outside storage (not ours)", #971 b E2).
+            ui_error "$_gpra_skip pointer project(s) were skipped — the skip lines above show"
+            ui_error "each row; causes include not-kit-owned targets, mid-pass races, and a"
+            ui_error "storage that turned unresolvable; config NOT dropped;"
             ui_error "inspect 'opk git-protection status', then re-run"
             exit 1
         fi

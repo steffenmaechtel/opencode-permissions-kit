@@ -436,9 +436,19 @@ _ghc_root_ok() {
 #     `mirror.git` for a root chown of its operand set, a target the
 #     pre-#777 -type d walk could never reach. The two accepted
 #     classes are exactly the ones the kit itself deploys: storage
-#     children (the sticky, dev-owned storage -- the agent cannot
-#     plant one) and `.git`-named gitdirs (which the find already
+#     children and `.git`-named gitdirs (which the find already
 #     enumerates as directories under the conf roots -- no widening).
+#     The storage class is NOT plant-proof (#930 G6): the storage is
+#     sticky+setgid+group-writable (3770, dev-owned) -- the sticky bit
+#     blocks rename and removal of foreign entries, not creation, so
+#     the agent CAN plant a directory there (docs/how-to/
+#     git-protection.md "Limits" documents the same). This arm is
+#     nomination hygiene, not a plant gate: a planted storage child
+#     resolves here, and the impact is bounded because the heal only
+#     ever WIDENS agent access (heal-index-head re-pins the operand
+#     set TO the agent; it never re-owns to root or restricts). The
+#     git-protection reheal sweep gates dev-owned entries separately
+#     (_gp_reheal_storage) and never heals a plant.
 #     Storage resolves like heal-index-head's own allowlist leg
 #     (GH_STORAGE seam, then GITDIR_STORAGE from install.conf,
 #     reader-side validated through _ghc_root_ok with its
