@@ -295,8 +295,9 @@ as the locator. Linked worktrees of a migrated project are repaired by
 their MAIN project's revert — a worktree registration is never moved
 itself. A migrated submodule registration is never moved itself either
 (git rewrites the submodule gitfile on updates) — the MAIN project's
-revert re-points its module gitfiles back. The storage directory itself stays — remove it manually once
-empty. `opk uninstall` offers the same revert before the library goes
+revert re-points its module gitfiles back. The storage directory
+itself stays — remove it manually once empty. `opk uninstall` offers
+the same revert before the library goes
 (default: no — a mass tree change is not entered by an unkeyed Enter;
 `--yes` or an explicit `y` consents), and a declined revert lands in
 its manual-cleanup list (the pointer layout keeps working without the
