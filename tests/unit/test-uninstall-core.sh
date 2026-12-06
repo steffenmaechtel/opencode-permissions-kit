@@ -2797,6 +2797,29 @@ check_live "the DEFAULT_USER shape gate diagnostic exists — behavior pinned by
 check_live "tui plugins: the gate-emptied developer skips recorded, never the junk-home walk (#857 a F17)" \
     "$LIB" -qF 'developer config cleanup skipped'
 
+# --- pr-00977 a Q2: the dev plugin-removal entry gates like its twins -------
+# The same real-tree [ -x ] gate keeps behavioral drives out of the sandbox
+# (#857 a F17 rationale above) — the gate wiring is source-pinned here; the
+# walker mechanics carry their own behavioral pins (test-staged-write 6b,
+# test-tui-mode dev drives). The #456 used-set rider above enforces the
+# stub side automatically (dev_home_sane is now a called lib function).
+check_live "tui plugins: the dev entry gates through dev_home_sane (#977 a Q2)" \
+    "$LIB" -qF 'dev_home_sane "$_un_dev_home" "$_un_dir"'
+check_live "tui plugins: the plugins leaves are [ -L ]-checked on both entries (#977 a Q2)" \
+    "$LIB" -qF '[ -L "$_un_dir/plugins" ] || [ -L "$_un_dir/plugins/opencode-permissions-kit" ]'
+check_live "tui plugins: the dev-entry skip row names the developer-home chain (#977 a Q2)" \
+    "$LIB" -qF 'symlink in the developer-home chain to $_un_dir'
+check_live "tui plugins: the entry stubs the dev walker for the legacy-lib direction (#977 a Q2)" \
+    "$UNINSTALL" -qF 'dev_home_sane() { return 0; }'
+# The blanket trust sentence the #960 family narrowed must stay gone from
+# the uninstall loop comment (the tui-plugin/staged-write mentions QUOTE
+# the narrowing; uninstall-core cited it as standing truth). RAW file grep
+# via check_absent — the regression class is a full-line COMMENT, which
+# live_src's strip would delete before the grep and let pass green
+# (#977 b BS1: the round-a live_src form was blind to exactly that).
+check_absent "uninstall-core: no blanket dev-home trust citation remains, raw file sees comments (#977 a Q2, #977 b BS1)" \
+    "$LIB" -qF 'the developer side is trusted'
+
 # --- un_safe_directory_remove (#924 U1): the agent gitconfig grant ---------------
 # install/update ensure `safe.directory '*'` in the AGENT's global gitconfig
 # (issue #17); uninstall never removed it — on the kept-user arms (the

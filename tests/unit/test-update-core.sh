@@ -1939,6 +1939,7 @@ _tui966_out="$(DEFAULT_USER="" DEFAULT_HOME="$WORK/nohome966" OPENCODE_USER="age
         ui_detail() { :; }
         log() { echo "LOG: $*" >&2; }
         agent_home_sane() { return 1; }
+        dev_home_sane() { return 1; }
         sudo() { :; }
         staged_write() { :; }
         tui_plugin_sync_user() { :; }
@@ -1967,6 +1968,7 @@ OPENCODE_USER="agentfix966" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib966"
         ui_detail() { :; }
         log() { echo "LOG: $*" >&2; }
         agent_home_sane() { return 0; }
+        dev_home_sane() { return 0; }
         sudo() { :; }
         staged_write() { :; }
         tui_plugin_sync_user() { :; }
@@ -1994,6 +1996,7 @@ OPENCODE_USER="agentfix966" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib966"
         ui_detail() { :; }
         log() { echo "LOG: $*" >&2; }
         agent_home_sane() { return 0; }
+        dev_home_sane() { return 0; }
         sudo() { :; }
         staged_write() { :; }
         tui_plugin_sync_user() { printf "HELPER:%s\n" "$2"; }
@@ -2007,6 +2010,107 @@ if [ "$_a3966_rc" -eq 0 ] &&
     pass "tui theme block: missing dev home skips the dev work, the agent work still runs (pr-00900 b B1)"
 else
     fail "tui theme block missing-home split (rc=$_a3966_rc out=$_a3966_out) (pr-00900 b B1)"
+fi
+
+# --- issue #960: the dev-side belt on the theme block -----------------------------
+# Source pins for the wiring, then three drives: the chain-gate trip
+# (stubbed walker — the walker's own behavior is pinned in
+# test-staged-write.sh 6b), and the two destination-leaf trips through
+# REAL [ -L ] fixtures. The a2 valid-state drive above doubles as the
+# belt's pass-through control (its dev_home_sane stub passes).
+check_live "#960: update dev TUI block carries the dev-side chain gate" "$LIB" \
+    -qF 'dev_home_sane "$DEFAULT_HOME" "$DEFAULT_THEME_DIR"'
+check_live "#960: leaf skip — symlinked dev tui.json (update)" "$LIB" \
+    -qF 'elif [ -L "$DEFAULT_TUI_CONF" ]; then'
+check_live "#960: leaf skip — symlinked danger theme file (update)" "$LIB" \
+    -qF 'elif [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then'
+check_live "#960: sync_tui_registration passes the dev home to the plugin sync" "$LIB" \
+    -qF '"$NEW_OPENCODE_GROUP" "$LIBDIR" "$OPENCODE_USER" "$DEFAULT_HOME"; then'
+
+# a4) the chain gate trips: the whole dev theme work skips loud (the
+# agent block above precedes the dev arms unconditionally and stays
+# unaffected).
+mkdir -p "$WORK/dev960"
+_tui960a_rc=0
+_tui960a_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/dev960" \
+OPENCODE_USER="agentfix960" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib960" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { echo "DETAIL: $*" >&2; }
+        log() { echo "LOG: $*" >&2; }
+        agent_home_sane() { return 0; }
+        dev_home_sane() { return 1; }
+        sudo() { :; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { :; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _tui960a_rc=$?
+if [ "$_tui960a_rc" -eq 0 ] &&
+    printf '%s' "$_tui960a_out" | grep -qF 'DETAIL: the chain to' &&
+    printf '%s' "$_tui960a_out" | grep -qF 'LOG: tui danger theme skipped: symlink in the chain' &&
+    ! printf '%s' "$_tui960a_out" | grep -qF 'tui danger theme refreshed'; then
+    pass "tui theme block: a planted dev-home chain skips the refresh loud (#960)"
+else
+    fail "tui theme block chain-gate arm (rc=$_tui960a_rc out=$_tui960a_out) (#960)"
+fi
+
+# a5) leaf trip through a REAL fixture: tui.json planted as a symlink —
+# the marker grep would follow the link, the [ -L ] leg must fire first.
+mkdir -p "$WORK/dev960b/.config/opencode"
+printf 'target\n' >"$WORK/target960b"
+ln -s "$WORK/target960b" "$WORK/dev960b/.config/opencode/tui.json"
+_tui960b_rc=0
+_tui960b_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/dev960b" \
+OPENCODE_USER="agentfix960" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib960" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { echo "DETAIL: $*" >&2; }
+        log() { echo "LOG: $*" >&2; }
+        agent_home_sane() { return 0; }
+        dev_home_sane() { return 0; }
+        sudo() { :; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { :; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _tui960b_rc=$?
+if [ "$_tui960b_rc" -eq 0 ] &&
+    printf '%s' "$_tui960b_out" | grep -qF '.config/opencode/tui.json is a symlink (user-managed)' &&
+    ! printf '%s' "$_tui960b_out" | grep -qF 'tui danger theme refreshed' &&
+    ! printf '%s' "$_tui960b_out" | grep -qF 'symlink in the chain'; then
+    pass "tui theme block: a symlinked dev tui.json skips the refresh loud (#960)"
+else
+    fail "tui theme block tui.json leaf arm (rc=$_tui960b_rc out=$_tui960b_out) (#960)"
+fi
+
+# a6) leaf trip through a REAL fixture: the danger theme FILE planted as
+# a symlink inside a real themes dir (the root-cp clobber leg of #960).
+mkdir -p "$WORK/dev960c/.config/opencode/themes"
+printf 'target\n' >"$WORK/target960c"
+ln -s "$WORK/target960c" "$WORK/dev960c/.config/opencode/themes/opencode-danger.json"
+_tui960c_rc=0
+_tui960c_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/dev960c" \
+OPENCODE_USER="agentfix960" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib960" \
+    sh -c '
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { echo "DETAIL: $*" >&2; }
+        log() { echo "LOG: $*" >&2; }
+        agent_home_sane() { return 0; }
+        dev_home_sane() { return 0; }
+        sudo() { :; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { :; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _tui960c_rc=$?
+if [ "$_tui960c_rc" -eq 0 ] &&
+    printf '%s' "$_tui960c_out" | grep -qF 'themes/opencode-danger.json is a symlink (user-managed)' &&
+    ! printf '%s' "$_tui960c_out" | grep -qF 'tui danger theme refreshed' &&
+    ! printf '%s' "$_tui960c_out" | grep -qF 'opencode/tui.json is a symlink'; then
+    pass "tui theme block: a symlinked danger theme file skips the refresh loud (#960)"
+else
+    fail "tui theme block theme-file leaf arm (rc=$_tui960c_rc out=$_tui960c_out) (#960)"
 fi
 
 # b) sync_tui_registration: the empty-owner developer entry skips with

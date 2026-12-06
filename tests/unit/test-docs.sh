@@ -420,6 +420,12 @@ for _d1p in docs/troubleshooting.md docs/concepts/ddev-integration.md; do
 done
 grep -q 'never overwritten by install or' "$REPO_ROOT/docs/reference/files.md" ||
     echo "FAIL files.md: never-overwritten scope missing (#273 c C9)" >>"$TMP"
+grep -q 'The TUI/theme/plugin-registration writes on the developer side run' "$REPO_ROOT/docs/reference/files.md" ||
+    echo "FAIL files.md: dev-side TUI/theme/plugin link-gate scope missing (#977 a Q3)" >>"$TMP"
+grep -q 'is the deliberate exception: it installs' "$REPO_ROOT/docs/reference/files.md" ||
+    echo "FAIL files.md: deny-all carve-out from the dev-side chain gate missing (#977 a Q1)" >>"$TMP"
+grep -q 'logged on every surface' "$REPO_ROOT/docs/reference/files.md" ||
+    echo "FAIL files.md: skip-row channel honesty (logged vs terminal) missing (#977 a Q4)" >>"$TMP"
 grep -q 'checked helper families' "$REPO_ROOT/docs/reference/cli.md" ||
     echo "FAIL cli.md: missing-library scope missing (#273 c C10)" >>"$TMP"
 grep -q 'pre-install exception: full mode exits 0' "$REPO_ROOT/docs/reference/cli.md" ||

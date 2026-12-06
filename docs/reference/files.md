@@ -210,7 +210,18 @@ is refreshed whenever the default user's `tui.json` is written or refreshed
 customizations of the deployed danger theme do not survive install/update
 (the bypass warning look stays current; a user-managed default `tui.json`
 also pauses the theme refresh; the deny-all lockout still guards either
-way).
+way). The TUI/theme/plugin-registration writes on the developer side run
+only on a symlink-free chain: a user-managed symlink at `~/.config`,
+`~/.config/opencode`, the `themes` or `plugins` dirs, or at either
+destination file skips the write (logged on every surface) instead of
+being written through — the same rule the agent-side installs
+always enforced (it matters on the developer side too when the
+whole-home project-root opt-in shares the developer home with the
+agent, and it extends to the uninstall-side plugin cleanup). The
+deny-all lockout config above is the deliberate exception: it installs
+without the chain gate — documented trust, because skipping the lockout
+install on a planted chain would let the plant defeat the protection
+itself.
 
 ## /usr/local/
 

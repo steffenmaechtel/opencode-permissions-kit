@@ -1432,7 +1432,7 @@ sync_tui_registration() {
         # loop's last status — a bare `[ … ] && die` tail would return 1
         # and silently abort the whole update via set -e AFTER it applied.
         if tui_plugin_sync_user "$_str_major" "$_str_user_dir" "$_str_dir_owner" \
-            "$NEW_OPENCODE_GROUP" "$LIBDIR" "$OPENCODE_USER"; then
+            "$NEW_OPENCODE_GROUP" "$LIBDIR" "$OPENCODE_USER" "$DEFAULT_HOME"; then
             :
         else
             _str_tps_rc=$?
@@ -1825,6 +1825,21 @@ update_finalize_tui_files() {
     elif [ ! -d "$DEFAULT_HOME" ]; then
         ui_warn "tui theme files skipped: home '$DEFAULT_HOME' of '$DEFAULT_USER' does not exist"
         log "tui theme files skipped: missing developer home $DEFAULT_HOME"
+    elif ! dev_home_sane "$DEFAULT_HOME" "$DEFAULT_THEME_DIR"; then
+        # Dev-side belt (issue #960 — the twin of the agent arm above):
+        # the whole-home project-root opt-in gives the agent group-write
+        # over the developer home, so the dev side carries the same
+        # planted-link risk as the agent side. Why the walker exists and
+        # where the trust boundary stays: staged-write.sh's
+        # dev_home_sane docstring. The walk runs BEFORE mkdir -p (the
+        # 0.0.39h F2 shape): a linked parent passes `sudo mkdir -p`
+        # silently and redirects every write below it.
+        ui_detail "the chain to $DEFAULT_THEME_DIR contains a symlink — danger theme NOT refreshed (user-managed)"
+        log "tui danger theme skipped: symlink in the chain to $DEFAULT_THEME_DIR"
+    elif [ -L "$DEFAULT_TUI_CONF" ]; then
+        log "tui danger theme skipped: $DEFAULT_TUI_CONF is a symlink (user-managed)"
+    elif [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
+        log "tui danger theme skipped: $DEFAULT_THEME_DIR/opencode-danger.json is a symlink (user-managed)"
     elif [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
         sudo mkdir -p "$DEFAULT_THEME_DIR"
         sudo cp "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"

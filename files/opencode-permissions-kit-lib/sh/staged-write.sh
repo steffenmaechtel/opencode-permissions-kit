@@ -111,6 +111,10 @@ staged_write() {
 # user-managed-skip line to stderr and returns 1 — callers skip the
 # privileged write (the g-wave's policy: a link is user structure, never
 # written through). OPK_AGENT_HOME overrides the home base for tests.
+# The developer-side twin is dev_home_sane below (issue #960): the
+# "developer's home is trusted" shortcut above holds for THIS walker's
+# out-of-base return only, not as a kit-wide claim — the whole-home
+# project-root opt-in narrows it on the dev side.
 agent_home_sane() {
     _ahs_user="$1"
     _ahs_path="$2"
@@ -136,6 +140,65 @@ agent_home_sane() {
             *)
                 if [ -L "$_ahs_path" ]; then
                     printf '%s\n' "  WARNING: $_ahs_path is a symlink inside the agent home — the kit never follows it""\
+ (user-managed); the affected write is skipped." >&2
+                    return 1
+                fi
+                return 0
+                ;;
+        esac
+    done
+}
+
+# dev_home_sane <dev-home> <path>
+# The developer-side twin of agent_home_sane (issue #960): the same
+# [ -L ] walk, but the base is passed EXPLICITLY — the developer home
+# comes from getent (DEV_HOME/DEFAULT_HOME) and need not live under
+# /home, so the agent variant's username-derived base cannot serve
+# here. Why the trusted developer home still gets the belt: the trust
+# contract covers the default mode, where only the developer writes it
+# — but the whole-home project-root opt-in (path_sane's "the agent
+# gains group-write over it" warning) hands the fs-baseline's
+# g+rwxs/default-ACL sweep to EVERY directory in it, so the agent —
+# the kit's adversarial principal — can plant links there the same way
+# it can in its own home, and the dev-addressed TUI writes run root
+# cp/chown over them. Same belt, same policy as the agent side: a link
+# is user structure, never written through. The boundary that stays
+# trust-based: the deny-all config arms (install-core step 8b /
+# update_finalize_default_config, #497 a S1) keep the documented-trust
+# shape — skipping the lockout install on a planted chain would let
+# the plant defeat the protection itself.
+# Walks every component of <path> below <dev-home>, [ -L ] on each, the
+# FINAL component included; returns 0 silently when the chain is clean,
+# when <path> lies outside <dev-home> (nothing home-scoped to gate) or
+# when <dev-home> is empty (no base to walk — callers gate home
+# existence separately); on the FIRST link prints one loud
+# user-managed-skip line to stderr and returns 1 — callers skip the
+# privileged write.
+dev_home_sane() {
+    _dhs_base="$1"
+    _dhs_path="$2"
+    [ -n "$_dhs_base" ] || return 0
+    case "$_dhs_path" in
+        "$_dhs_base" | "$_dhs_base"/*) ;;
+        *) return 0 ;;
+    esac
+    [ "$_dhs_path" = "$_dhs_base" ] && return 0
+    _dhs_rest="${_dhs_path#"$_dhs_base"/}"
+    while :; do
+        case "$_dhs_rest" in
+            */*)
+                _dhs_seg="${_dhs_rest%%/*}"
+                _dhs_rest="${_dhs_rest#*/}"
+                _dhs_base="$_dhs_base/$_dhs_seg"
+                if [ -L "$_dhs_base" ]; then
+                    printf '%s\n' "  WARNING: $_dhs_base is a symlink inside the developer home — the kit never follows it""\
+ (user-managed); the affected write is skipped." >&2
+                    return 1
+                fi
+                ;;
+            *)
+                if [ -L "$_dhs_path" ]; then
+                    printf '%s\n' "  WARNING: $_dhs_path is a symlink inside the developer home — the kit never follows it""\
  (user-managed); the affected write is skipped." >&2
                     return 1
                 fi

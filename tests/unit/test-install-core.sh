@@ -684,6 +684,37 @@ if live_src "$INSTALL" | grep -A2 -F 'agent_home_sane() {' |
 else
     fail "agent_home_sane stub must fail closed (rc 1 + named message) (#461 a X1)"
 fi
+# #960 twin pin: the dev-side walker's stub fails CLOSED the same way —
+# the developer-addressed TUI theme arms and the tui-plugin dev entry
+# gate through it, and an unavailable gate must skip, never run ungated.
+if live_src "$INSTALL" | grep -A2 -F 'dev_home_sane() {' |
+    grep -qF 'link gate closed, gated writes skip loudly' &&
+    live_src "$INSTALL" | grep -A2 -F 'dev_home_sane() {' |
+    grep -qF 'return 1'; then
+    pass "dev_home_sane stub fails closed and loud (#960: dev-side gates never run ungated)"
+else
+    fail "dev_home_sane stub must fail closed (rc 1 + named message) (#960)"
+fi
+# #960 belt wiring: the install-side dev TUI block gates the chain and
+# both destination leaves before its root writes, and the plugin sync
+# receives the dev home for its own dev-entry gate.
+if live_src "$LIB" | grep -qF 'dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR"' &&
+    live_src "$LIB" | grep -qF 'elif [ -L "$DEFAULT_TUI_CONF" ]; then' &&
+    live_src "$LIB" | grep -qF 'elif [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then' &&
+    live_src "$LIB" | grep -qF '"$OPENCODE_GROUP" "$LIBDIR" "$OPENCODE_USER" "$DEV_HOME"; then'; then
+    pass "install dev TUI block: chain gate + leaf skips + plugin-sync dev home (#960)"
+else
+    fail "install dev TUI block belt wiring incomplete (#960)"
+fi
+# pr-00977 a M1: every gated log row carries the remediation hint the
+# agent rows always had — the class count (PR #733 occurrence shape):
+# any row dropping the hint reds the pin, new gated rows raise it.
+_m1_n="$(live_src "$LIB" | grep -oF 'staged-write.sh incomplete — fix: sudo opk update' | wc -l | tr -d ' ')"
+if [ "${_m1_n:-0}" -ge 20 ]; then
+    pass "install-core: gated log rows carry the fix hint (hint rows: $_m1_n, need >= 20 — the #960 dev row included) (#977 a M1)"
+else
+    fail "install-core: a gated log row dropped the fix hint (hint rows: ${_m1_n:-0}, need >= 20) (#977 a M1)"
+fi
 
 # --- 8. LOWS-1 (#371/#372/#340): install.sh residual hygiene ----------------------
 
