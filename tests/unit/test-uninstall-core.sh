@@ -2813,13 +2813,12 @@ check_live "tui plugins: the entry stubs the dev walker for the legacy-lib direc
     "$UNINSTALL" -qF 'dev_home_sane() { return 0; }'
 # The blanket trust sentence the #960 family narrowed must stay gone from
 # the uninstall loop comment (the tui-plugin/staged-write mentions QUOTE
-# the narrowing; uninstall-core cited it as standing truth). Absence pin
-# stays un-ridden by design (conventions.md "Source-counting pins").
-if live_src "$LIB" | grep -qF 'the developer side is trusted'; then
-    fail "uninstall-core still cites the blanket dev-home trust the #960 family narrowed (#977 a Q2)"
-else
-    pass "uninstall-core: no blanket dev-home trust citation remains (#977 a Q2)"
-fi
+# the narrowing; uninstall-core cited it as standing truth). RAW file grep
+# via check_absent — the regression class is a full-line COMMENT, which
+# live_src's strip would delete before the grep and let pass green
+# (#977 b BS1: the round-a live_src form was blind to exactly that).
+check_absent "uninstall-core: no blanket dev-home trust citation remains, raw file sees comments (#977 a Q2, #977 b BS1)" \
+    "$LIB" -qF 'the developer side is trusted'
 
 # --- un_safe_directory_remove (#924 U1): the agent gitconfig grant ---------------
 # install/update ensure `safe.directory '*'` in the AGENT's global gitconfig

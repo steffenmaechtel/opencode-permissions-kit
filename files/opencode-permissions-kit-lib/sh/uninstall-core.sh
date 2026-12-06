@@ -446,19 +446,19 @@ un_tui_plugins_remove() {
             # dir would send the rm INTO its target, on both entries.
             if ! agent_home_sane "$OPENCODE_USER" "$_un_dir"; then
                 echo "  ${YELLOW}WARNING: the chain to $_un_dir contains a symlink""\
- — plugin registration left in place (user-managed).${NC}"
+ — plugin registration left in place (user-managed).${NC}" >&2
                 log "tui plugin removal skipped: symlink in the chain to $_un_dir"
                 continue
             fi
             if ! dev_home_sane "$_un_dev_home" "$_un_dir"; then
                 echo "  ${YELLOW}WARNING: the chain to $_un_dir contains a symlink""\
- — plugin registration left in place (user-managed).${NC}"
+ — plugin registration left in place (user-managed).${NC}" >&2
                 log "tui plugin removal skipped: symlink in the developer-home chain to $_un_dir"
                 continue
             fi
             if [ -L "$_un_dir/plugins" ] || [ -L "$_un_dir/plugins/opencode-permissions-kit" ]; then
                 echo "  ${YELLOW}WARNING: $_un_dir/plugins is a symlink""\
- — plugin registration left in place (user-managed).${NC}"
+ — plugin registration left in place (user-managed).${NC}" >&2
                 log "tui plugin removal skipped: $_un_dir/plugins is a symlink (user-managed)"
                 continue
             fi
