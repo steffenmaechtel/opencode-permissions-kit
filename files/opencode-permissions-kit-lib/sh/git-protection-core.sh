@@ -1871,9 +1871,12 @@ _gp_nail_one() {
 # REGISTRATION (#754 a B4: `<stor>/<name>.git/worktrees/<id>` is the
 # registration dir of a linked worktree — moving it breaks the
 # worktree; the MAIN project's revert repairs its worktrees itself),
-# and is dev-owned (#754 a A6: parity with the nail gate — an
-# agent-planted <stor>/evil.git must never be root-mv'd into a
-# project). Storage sanity re-checked at use time (#754 a A5).
+# is not a submodule REGISTRATION (#853 doctrine, #971 a B1: git
+# rewrites the gitfile on submodule updates — the MAIN project's
+# revert re-points the module gitfiles back), and is dev-owned
+# (#754 a A6: parity with the nail gate — an agent-planted
+# <stor>/evil.git must never be root-mv'd into a project). Storage
+# sanity re-checked at use time (#754 a A5).
 _gp_revert_one() {
     _gpr_p=$1
     case "$_gpr_p" in
@@ -1942,7 +1945,7 @@ _gp_revert_one() {
     # gitdirs.
     case "$_gpr_tgt" in
         *.git/worktrees/*)
-            ui_detail "skip: worktree registration (its main project's revert repairs it): $_gpr_p"
+            ui_detail "skip: worktree registration (never moved itself): $_gpr_p"
             return 0
             ;;
     esac
@@ -1957,10 +1960,11 @@ _gp_revert_one() {
     # main project's entry (the mixed state #853 exists to prevent).
     # The shape anchor shares the worktree arm's E5 caveat: a storage
     # whose OWN path carries a .git/modules/ segment swallows its mains
-    # (self-inflicted config, refused nowhere, classifier :2271 twin).
+    # (self-inflicted config, refused nowhere, documented at the
+    # classifier twin — anchor-free like the nail twin, #971 b F1).
     case "$_gpr_tgt" in
         *.git/modules/*)
-            ui_detail "skip: submodule registration (its main project's revert repairs it): $_gpr_p"
+            ui_detail "skip: submodule registration (never moved itself): $_gpr_p"
             return 0
             ;;
     esac
@@ -2904,15 +2908,18 @@ _git_protection_off() {
     # revert needs the storage config to recognize kit-owned pointers.
     if _gp_revert_all; then
         if [ "${_gpra_skip:-0}" -gt 0 ]; then
-            # The counter collects EVERY skip class (#930 G4, #971 a B4):
-            # not kit-owned (the A6 plant shape), pointers raced or
-            # swapped away mid-pass (review a A9), and a storage that
-            # turned unresolvable at use time — the per-row skip lines
-            # above name each cause; the summary points at them instead
-            # of guessing one cause for the whole count.
-            ui_error "$_gpra_skip pointer project(s) were skipped — each row's skip line above"
-            ui_error "names its cause (not kit-owned, raced away mid-pass, or the storage turned"
-            ui_error "unresolvable); config NOT dropped; inspect 'opk git-protection status', then re-run"
+            # The counter collects EVERY skip class (#930 G4, #971 a B4,
+            # reshaped #971 b E2/F2): not kit-owned (the A6 plant shape),
+            # pointers raced or swapped away mid-pass (review a A9), and
+            # a storage that turned unresolvable at use time — the
+            # summary lists the possible causes and points at the
+            # per-row skip lines for each row's actual outcome; it does
+            # NOT claim the rows name every cause (the storage class
+            # renders as "outside storage (not ours)", #971 b E2).
+            ui_error "$_gpra_skip pointer project(s) were skipped — the skip lines above show"
+            ui_error "each row; causes include not-kit-owned targets, mid-pass races, and a"
+            ui_error "storage that turned unresolvable; config NOT dropped;"
+            ui_error "inspect 'opk git-protection status', then re-run"
             exit 1
         fi
         _gp_drop_storage || ui_warn "could not drop GITDIR_STORAGE from install.conf"

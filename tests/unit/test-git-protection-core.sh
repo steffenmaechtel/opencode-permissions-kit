@@ -3246,7 +3246,7 @@ rm -rf "${WORK:?}/roots/r1/revsub/.git"
 printf 'gitdir: %s\n' "$WORK/storage/revsub.git/modules/mod1" >"$WORK/roots/r1/revsub/.git"
 _rc=0
 _out=$(_core_run '_gp_revert_one "$WORK/roots/r1/revsub"') || _rc=$?
-_gp971_moved=$([ -d "$WORK/roots/r1/revsub/.git" ] && echo y || echo n)
+_gp971_moved=$([ -d "$WORK/roots/r1/revsub/.git" ] && [ ! -L "$WORK/roots/r1/revsub/.git" ] && echo y || echo n)
 if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF 'skip: submodule registration' &&
     [ -d "$WORK/storage/revsub.git/modules/mod1" ] &&
     [ -f "$WORK/roots/r1/revsub/.git" ]; then
@@ -4018,10 +4018,12 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
     "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 printf '%s\n' "$WORK/roots/r1" >"$CONF"
 
-# The off honesty gate's skip summary (#971 a B4+B5): the message must
-# name every skip class via the per-row lines (not kit-owned, raced,
-# storage unresolvable) — pinned so a regression to a single-cause
-# wording reddens. Isolated root (the #853 B2 twin's lesson): the
+# The off honesty gate's skip summary (#971 a B4/B5, reshaped #971 b
+# E2): the message enumerates the possible causes and points at the
+# per-row skip lines — pinned so a regression to a single-cause
+# wording reddens ('causes include' and 'mid-pass races' exist only in
+# the reshaped wording, #971 b G3; 'unresolvable; config NOT dropped'
+# is unique to the summary line, #971 b G2). Isolated root (the
 # pointer below is the ONLY enumerated row; its revert skips
 # not-dev-owned (A6 — DEFAULT_USER=root while the storage child is
 # runner-owned), so the summary fires with the skip count.
@@ -4039,11 +4041,11 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
 printf '%s\n' "$WORK/roots/r1" >"$CONF"
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF '1 pointer project(s) were skipped' &&
-    printf '%s' "$_out" | grep -qF 'names its cause' &&
-    printf '%s' "$_out" | grep -qF 'raced away mid-pass' &&
-    printf '%s' "$_out" | grep -qF 'config NOT dropped' &&
+    printf '%s' "$_out" | grep -qF 'causes include' &&
+    printf '%s' "$_out" | grep -qF 'mid-pass races' &&
+    printf '%s' "$_out" | grep -qF 'unresolvable; config NOT dropped' &&
     printf '%s' "$_out" | grep -qF 'gitdir not dev-owned'; then
-    pass "off: skip summary names every class via the per-row lines (#971 a B4/B5)"
+    pass "off: skip summary enumerates causes, points at rows (#971 a B4/B5, #971 b E2)"
 else
     fail "off: skip-summary leg (rc=$_rc out=$_out)"
 fi
