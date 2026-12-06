@@ -23,8 +23,10 @@ Concretely:
   never cross into the agent's home,
 - containers run under the `opencode` host UID via a rootless backend —
   through the kit's backend the agent never reaches a root-equivalent
-  docker socket (the wrapper unsets `DOCKER_HOST`/`XDG_RUNTIME_DIR`
-  before its execs, so no env_keep exception remains),
+  docker socket (a developer-shell `DOCKER_HOST` export cannot arm it:
+  the wrapper unsets both socket variables before every exec — the
+  remaining sudoers keep passes only the kit's own resolved socket and
+  the serve credential),
 - no code path executes as the developer (no RunAs-developer sudoers rule).
 
 ## The soft permission layer (deliberate trade-off)

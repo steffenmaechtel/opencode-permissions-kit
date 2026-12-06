@@ -46,10 +46,30 @@ BG_KITBIN="$TMP/bg-kit-bin"         # stands in for /usr/local/bin/opencode
 printf '#!/bin/sh\nexit 0\n' >"$BG_KITWRAPPER"
 chmod 755 "$BG_KITWRAPPER"          # executable: command -v must FIND the chain fixtures
 ln -s "$BG_KITWRAPPER" "$BG_KITBIN" # the deployed shape: a symlink to the wrapper
+# Scratch utils dir (tests/AGENTS.md "Test sandbox", the controlled-PATH
+# rule, class completion of #972 a C3): the functional arms' PATH tail —
+# never the ambient /usr/bin:/bin, a host /usr/bin/opencode would
+# false-red the quiet arms (#972 a F5).
+BG_UTILS="$TMP/bg-utils"
+mkdir -p "$BG_UTILS"
+# run_warn launches `sh` WITH the prefix assignments — the command search
+# honors them, so the interpreter itself must live in the tail; the warn
+# arms additionally reach the sourced file's final `cat >&2` heredoc.
+ln -s "$(command -v sh)" "$BG_UTILS/sh"
+ln -s "$(command -v cat)" "$BG_UTILS/cat"
+if command -v readlink >/dev/null 2>&1; then
+    ln -s "$(command -v readlink)" "$BG_UTILS/readlink"
+else
+    fail "bg utils: readlink not found on the suite PATH — functional arms cannot run (#972 a F2)"
+    printf '#!/bin/sh\nexit 97\n' >"$BG_UTILS/readlink"
+    chmod 755 "$BG_UTILS/readlink"
+fi
+BG_PATH_TAIL="$BG_UTILS"
 WARN_RUN="$TMP/bg-shell-warn.sh"
 sed -e "s|^KIT_WRAPPER=.*|KIT_WRAPPER=\"$BG_KITWRAPPER\"|" \
     -e "s|^KIT_BIN=.*|KIT_BIN=\"$BG_KITBIN\"|" "$WARN" >"$WARN_RUN"
-if [ "$(grep -cE '/usr/local/(bin/opencode|lib/opencode-permissions-kit/bin/opencode-as-opencode)' "$WARN_RUN" || true)" -eq 0 ]; then
+if [ -s "$WARN_RUN" ] &&
+    [ "$(grep -cE '/usr/local/(bin/opencode|lib/opencode-permissions-kit/bin/opencode-as-opencode)' "$WARN_RUN" || true)" -eq 0 ]; then
     pass "shell-warn rewrite hermetic (no kit literal survives) (#972 a C1)"
 else
     fail "shell-warn rewrite leaked a kit literal (#972 a C1)"
@@ -72,12 +92,12 @@ mkdir -p "$TMP/bin"
 printf '#!/bin/sh\nexit 0\n' >"$TMP/bin/opencode"
 chmod +x "$TMP/bin/opencode"
 
-out=$(run_warn "$TMP/clean-home" "/usr/bin:/bin")
+out=$(run_warn "$TMP/clean-home" "$BG_PATH_TAIL")
 check "clean home, no opencode on PATH: quiet" [ -z "$out" ]
 
 mkdir -p "$TMP/home-shadow/.opencode/bin"
 echo "not-the-wrapper" >"$TMP/home-shadow/.opencode/bin/opencode"
-out=$(run_warn "$TMP/home-shadow" "/usr/bin:/bin")
+out=$(run_warn "$TMP/home-shadow" "$BG_PATH_TAIL")
 check "shadow real binary: warns" sh -c 'echo "$1" | grep -q "wrapper bypass"' _ "$out"
 check "shadow real binary: suggests fix" sh -c 'echo "$1" | grep -q "rm -rf"' _ "$out"
 check "shadow real binary: suggests opk shorthand, not the library path (issue #62)" \
@@ -85,10 +105,10 @@ check "shadow real binary: suggests opk shorthand, not the library path (issue #
 
 mkdir -p "$TMP/home-link/.opencode/bin"
 ln -s "$BG_KITWRAPPER" "$TMP/home-link/.opencode/bin/opencode"
-out=$(run_warn "$TMP/home-link" "/usr/bin:/bin")
+out=$(run_warn "$TMP/home-link" "$BG_PATH_TAIL")
 check "shadow symlink to kit wrapper: quiet" [ -z "$out" ]
 
-out=$(run_warn "$TMP/clean-home" "$TMP/bin:/usr/bin:/bin")
+out=$(run_warn "$TMP/clean-home" "$TMP/bin:$BG_PATH_TAIL")
 check "PATH resolves to non-wrapper opencode: warns" sh -c 'echo "$1" | grep -q "resolves to"' _ "$out"
 
 # Chain resolution (#935 W9 sibling sweep — the bin/opk oc_bypass_bin
@@ -100,10 +120,10 @@ check "PATH resolves to non-wrapper opencode: warns" sh -c 'echo "$1" | grep -q 
 # vacuously (command -v skips a dangling link).
 mkdir -p "$TMP/path-chain" "$TMP/path-foreign-link"
 ln -s "$BG_KITBIN" "$TMP/path-chain/opencode"
-out=$(run_warn "$TMP/clean-home" "$TMP/path-chain:/usr/bin:/bin")
+out=$(run_warn "$TMP/clean-home" "$TMP/path-chain:$BG_PATH_TAIL")
 check "PATH symlink chained onto the deployed kit symlink: quiet (#935 W9)" [ -z "$out" ]
 ln -s "$TMP/bin/opencode" "$TMP/path-foreign-link/opencode"
-out=$(run_warn "$TMP/clean-home" "$TMP/path-foreign-link:/usr/bin:/bin")
+out=$(run_warn "$TMP/clean-home" "$TMP/path-foreign-link:$BG_PATH_TAIL")
 check "PATH symlink chained onto a foreign binary: warns (#935 W9)" \
     sh -c 'echo "$1" | grep -q "resolves to"' _ "$out"
 
@@ -111,7 +131,7 @@ check "PATH symlink chained onto a foreign binary: warns (#935 W9)" \
 # shell function named opencode (this file sources into interactive
 # shells, where command -v prints the bare name) — stays quiet; the
 # widened post-#935 compare warned on it with rm -rf advice.
-out=$(HOME="$TMP/clean-home" PATH="/usr/bin:/bin" sh -c 'opencode() { :; }; . "$0"' "$WARN_RUN" 2>&1)
+out=$(HOME="$TMP/clean-home" PATH="$BG_PATH_TAIL" sh -c 'opencode() { :; }; . "$0"' "$WARN_RUN" 2>&1)
 check "bare-name command -v hit (shell function): quiet (#972 a B3)" [ -z "$out" ]
 
 if live_src "$WARN" | grep -Eq 'return 0' &&

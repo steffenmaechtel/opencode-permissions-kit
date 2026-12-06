@@ -969,7 +969,16 @@ mkdir -p "$TMPDIR/psw-chain" "$TMPDIR/psw-kitbin-link" "$TMPDIR/psw-self-link" \
 # psw-empty arm (#972 a C3).
 PSW_UTILS="$TMPDIR/psw-utils"
 mkdir -p "$PSW_UTILS"
-ln -s "$(command -v readlink)" "$PSW_UTILS/readlink"
+if command -v readlink >/dev/null 2>&1; then
+    ln -s "$(command -v readlink)" "$PSW_UTILS/readlink"
+else
+    # Guarded like the wave's other fixture builders (#972 a F2): a raw
+    # set -e abort on the missing ln target carries no fail row — the
+    # stub reds every psw arm's assert instead.
+    fail "psw utils: readlink not found on the suite PATH — W9 arms cannot run (#972 a F2)"
+    printf '#!/bin/sh\nexit 97\n' >"$PSW_UTILS/readlink"
+    chmod 755 "$PSW_UTILS/readlink"
+fi
 ln -s "$PSW_KITBIN" "$TMPDIR/psw-chain/opencode"         # W9 shape: two hops onto the kit wrapper
 ln -s "$PSW_KITBIN" "$TMPDIR/psw-kitbin-link/opencode"   # one hop: the deployed-symlink shape
 ln -s "$PSW_KITWRAPPER" "$TMPDIR/psw-self-link/opencode" # chain ending at $SELF (checkout dev)
@@ -1460,10 +1469,15 @@ chmod 755 "$_W5_REC"
 if [ -n "$_W5_TAIL" ] &&
     [ "$(printf '%s\n' "$_W5_TAIL" | grep -cE 'usr/bin/sudo|usr/local/lib' || true)" -eq 0 ]; then
     pass "exec-tail block extractable and hermetic (#935 W5)"
+    printf '%s\n' "$_W5_TAIL" >"$_W5_TAILSCRIPT"
 else
     fail "exec-tail extraction/rewrite drifted (#935 W5)"
+    # Gated, not a row-and-continue (#972 a F1): a drifted rewrite must
+    # not leave the literal exec lines in the script arm 2 would source —
+    # on a kit-installed host that is a REAL wrapper invocation from the
+    # unit suite. The stub reds every arm's assert with rows instead.
+    printf '#!/bin/sh\nexit 97\n' >"$_W5_TAILSCRIPT"
 fi
-printf '%s\n' "$_W5_TAIL" >"$_W5_TAILSCRIPT"
 # The unset must sit before the FIRST section call (the passthrough execs
 # are section calls) — order pin against a tail-only regression (#972 a B2+D2).
 _w5_unset_ln="$(live_src "$WRAPPER_FILE" | grep -nF 'unset DOCKER_HOST XDG_RUNTIME_DIR' | head -1 | cut -d: -f1)"
