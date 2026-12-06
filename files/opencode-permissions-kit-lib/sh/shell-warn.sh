@@ -26,11 +26,19 @@ fi
 
 if [ -z "$warn_path" ]; then
     resolved=$(command -v opencode 2>/dev/null || true)
+    resolved_real=""
     case "$resolved" in
-        /*)
-            [ "$resolved" = "$KIT_BIN" ] || [ "$resolved" = "$KIT_WRAPPER" ] || warn_path="$resolved"
-            ;;
+        /*) resolved_real=$(readlink -f "$resolved" 2>/dev/null || printf '%s' "$resolved") ;;
     esac
+    # Chain resolution (#935 W9 sibling sweep — the bin/opk oc_bypass_bin
+    # rule): a symlink that ends at the kit wrapper is not a shadow. The
+    # deployed $KIT_BIN is itself a symlink to $KIT_WRAPPER, and a user
+    # convenience symlink may chain onto either — the compare runs on the
+    # fully resolved path beside the literal one. A real (non-symlink)
+    # PATH hit resolves to itself; a readlink failure keeps the literal
+    # bytes (the pre-#935 compare for that leg).
+    [ "$resolved" = "$KIT_BIN" ] || [ "$resolved" = "$KIT_WRAPPER" ] ||
+        [ "$resolved_real" = "$KIT_BIN" ] || [ "$resolved_real" = "$KIT_WRAPPER" ] || warn_path="$resolved"
 fi
 
 [ -n "$warn_path" ] || return 0

@@ -1379,14 +1379,21 @@ echo ""
 echo "--- 12e.4 env_keep scoping: effective env on the RunAs side (issue #679) ---"
 # The keep is command-scoped (Defaults!OPK_ENV_CMNDS). visudo proves
 # SYNTAX only — a subtly wrong alias (path drift) would break the
-# wrapper flow SILENTLY after the next opk update. Two functional arms,
-# both observing the environment production observes:
-#   positive: wrapper-invoked serve carries sentinel env across the
-#     sudo hop into the opencode-user process — /proc/<pid>/environ is
-#     the post-env_reset table sudo exec'd the target with;
+# wrapper flow SILENTLY after the next opk update. Three functional arms,
+# all observing the environment production observes:
+#   positive: wrapper-invoked serve carries OPENCODE_SERVER_PASSWORD
+#     across the sudo hop into the opencode-user process —
+#     /proc/<pid>/environ is the post-env_reset table sudo exec'd the
+#     target with;
 #   negative (the narrowing itself): an out-of-alias sudo invocation
 #     DROPS the same sentinel — under the pre-#679 global keep it
-#     survived, so this arm is the regression pin for the breadth.
+#     survived, so this arm is the regression pin for the breadth;
+#   negative (#935 W5): the CALLER's own DOCKER_HOST sentinel does NOT
+#     reach the wrapper serve — the wrapper unsets both socket vars
+#     before its execs, so the keep passes only the KIT's own resolved
+#     socket (which this daemonless suite never resolves). The pre-#935
+#     positive arm asserted exactly the inverted expectation — it
+#     codified the leak; the sentinel surviving here is the regression.
 # Sentinel values carry no '/' or '%' (env_check strips those on its
 # own — the negative arm must discriminate the SCOPING, not env_check)
 # and nothing the serve boot parses: DOCKER_HOST is unused without
@@ -1395,15 +1402,18 @@ echo "--- 12e.4 env_keep scoping: effective env on the RunAs side (issue #679) -
 # fixture break, not a kit break (#733 round a): the negative arm's
 # /usr/bin/env runs only under dev's ALL grant (Dockerfile fixture —
 # without it sudo refuses and the check_fail passes vacuously, A3);
-# the DOCKER_HOST sentinel survives only because this suite installs
-# podman-rootless daemonless — a backend with CONTAINER_DOCKER_HOST
-# set makes the wrapper OVERWRITE the inherited sentinel before the
-# exec (opencode-as-opencode:142-145) and this arm false-reds loud
-# (B3); the pgrep poll rides TRANSITIVE procps (not Dockerfile-pinned
-# — B1 residual, b D1: if the dependency drops, the serve still runs
-# but the pid stays empty — the WARN below names the pgrep suspect
-# and the two environ rows red). Serve budget 45s vs the 30s poll: a
-# serve found late in the poll must still be alive at the environ read.
+# the W5 check_fail is backend-independent (the unset runs on every
+# arm; a resolved backend carries the KIT's socket, never the caller
+# sentinel — a false red would mean the unset or the re-export order
+# broke, not the fixture); the W5 check_fail passes VACUOUSLY when
+# the serve never started (empty environ) — the password check above
+# reds on the same dead child, the suite fails loudly there; the pgrep
+# poll rides TRANSITIVE procps (not
+# Dockerfile-pinned — B1 residual, b D1: if the dependency drops, the
+# serve still runs but the pid stays empty — the WARN below names the
+# pgrep suspect and the environ rows red). Serve budget 45s vs the 30s
+# poll: a serve found late in the poll must still be alive at the
+# environ read.
 check "env_keep scoping: deployed alias names exactly the wrapper exec target (#679)" \
     E 'sudo grep -q "^Cmnd_Alias OPK_ENV_CMNDS = /usr/local/lib/opencode-permissions-kit/bin/opencode \*$" /etc/sudoers.d/opencode-permissions-kit'
 check_fail "env_keep scoping: out-of-alias sudo drops DOCKER_HOST (#679)" \
@@ -1421,10 +1431,10 @@ done
 if [ -z "$_envkeep_pid" ]; then
     echo "  ${RED}WARN${NC}  wrapper serve (env_keep probe) pid not found within 30s — environ reads will fail (serve down or still booting under its 45s budget, or the poll's pgrep missing: rides transitive procps, #733 a B1 / b D1 / c E1)"
 fi
-check "env_keep scoping: wrapper serve carries DOCKER_HOST across sudo (#679)" \
-    E "sudo cat /proc/${_envkeep_pid:-none}/environ | tr '\\0' '\\n' | grep -Fx 'DOCKER_HOST=e2e-envkeep-pos-dh'"
 check "env_keep scoping: wrapper serve carries OPENCODE_SERVER_PASSWORD across sudo (#679)" \
     E "sudo cat /proc/${_envkeep_pid:-none}/environ | tr '\\0' '\\n' | grep -Fx 'OPENCODE_SERVER_PASSWORD=e2e-envkeep-pw'"
+check_fail "env_keep scoping: caller DOCKER_HOST never reaches the wrapper serve (#935 W5)" \
+    E "sudo cat /proc/${_envkeep_pid:-none}/environ | tr '\\0' '\\n' | grep -Fx 'DOCKER_HOST=e2e-envkeep-pos-dh'"
 kill "$E2E_ENVKEEP_JOB" 2>/dev/null || true
 E 'sudo pkill -u opencode -f "port 419[7]" >/dev/null 2>&1 || true'
 

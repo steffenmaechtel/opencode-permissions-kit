@@ -70,6 +70,19 @@ check "shadow symlink to kit wrapper: quiet" [ -z "$out" ]
 out=$(run_warn "$TMP/clean-home" "$TMP/bin:/usr/bin:/bin")
 check "PATH resolves to non-wrapper opencode: warns" sh -c 'echo "$1" | grep -q "resolves to"' _ "$out"
 
+# Chain resolution (#935 W9 sibling sweep — the bin/opk oc_bypass_bin
+# rule): a PATH hit that is a symlink chained ONTO the deployed kit
+# symlink is not a shadow — the compare runs on the readlink -f real path
+# beside the literal one. A chain onto a foreign binary still warns.
+mkdir -p "$TMP/path-chain" "$TMP/path-foreign-link"
+ln -s /usr/local/bin/opencode "$TMP/path-chain/opencode"
+out=$(run_warn "$TMP/clean-home" "$TMP/path-chain:/usr/bin:/bin")
+check "PATH symlink chained onto the deployed kit symlink: quiet (#935 W9)" [ -z "$out" ]
+ln -s "$TMP/bin/opencode" "$TMP/path-foreign-link/opencode"
+out=$(run_warn "$TMP/clean-home" "$TMP/path-foreign-link:/usr/bin:/bin")
+check "PATH symlink chained onto a foreign binary: warns (#935 W9)" \
+    sh -c 'echo "$1" | grep -q "resolves to"' _ "$out"
+
 if live_src "$WARN" | grep -Eq 'return 0' &&
     ! grep -Eq '^[[:space:]]*exit' "$WARN"; then
     pass "script is sourceable (uses return, not exit)"

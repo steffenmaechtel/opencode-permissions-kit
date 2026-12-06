@@ -297,14 +297,18 @@ for _i483_lit in \
     'Git diff drivers render denied files' \
     'a default install renders them active' \
     'global gitconfig' \
-    'rides env_keep' \
-    'OPENCODE_PODMAN_SOCKET' \
     'env_keep exception' \
     'Agent-authored container opt-in' \
     'runs checkout code as root'; do
     grep -qF -- "$_i483_lit" "$REPO_ROOT/docs/concepts/security-model.md" ||
         echo "FAIL security-model.md: residual-gap disclosure '$_i483_lit' missing (#483)" >>"$TMP"
 done
+# --- #935 W5 closes the DOCKER_HOST env_keep residual (the two literals
+# above dropped from the #483 list with the closed bullet): the closure
+# disclosure itself stays pinned — the wrapper docs must keep stating
+# that the unset carries the kit's socket or nothing into the session.
+grep -qF -- 'unsets both variables before the execs' "$REPO_ROOT/docs/concepts/wrapper.md" ||
+    echo "FAIL wrapper.md: DOCKER_HOST env_keep closure disclosure missing (#935 W5)" >>"$TMP"
 # --- #652: the post-heal git-execution residual inventory stays ---
 # disclosed (agent-controlled gitdirs, nuisance arms, pre-heal context
 # + complete closure) and the heal section keeps pointing at it.

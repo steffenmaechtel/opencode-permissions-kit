@@ -527,19 +527,6 @@ Operational notes:
   get.docker.com at install time. The `KIT_BASE_URL` env
   override replaces the fetch target entirely — treat the install
   environment as trusted.
-- **Developer-shell `DOCKER_HOST` rides env_keep:** the sudoers template
-  keeps `DOCKER_HOST`/`XDG_RUNTIME_DIR` into the agent session
-  (command-scoped to the wrapper's own exec target since #679 — no other
-  sudo invocation receives the keep, but this arm is unchanged), yet the
-  wrapper pins its own values only in the socket-resolving arms —
-  docker-rootless, and podman-rootless with `OPENCODE_PODMAN_SOCKET`
-  configured — while the podman-CLI, unreachable-socket and no-backend
-  arms export nothing, so a `DOCKER_HOST` set in the developer's shell
-  survives `env_reset` and overrides the socket pinning recorded in
-  `install.conf`; one naming a root-equivalent socket quietly breaks
-  "Containers ≠ root" for that session. Only the developer's own
-  environment arms it — unset `DOCKER_HOST` before starting `opencode`
-  if your shell carries one.
 - **OpenChamber serve password in the agent env:** when the serve feature is
   configured, `OPENCODE_SERVER_PASSWORD` (and username) survive sudo's
   `env_reset` into the agent's environment (the keep is command-scoped to

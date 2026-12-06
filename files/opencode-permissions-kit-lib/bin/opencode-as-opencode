@@ -43,6 +43,14 @@ PROJECTS_CONF="/etc/opencode-permissions-kit/projects.conf"
 
 INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
 VERSION="0.0.0"
+# Conf keys this wrapper consumes (env-fallback seam): unset BEFORE the
+# source so a caller-exported value cannot leak through a conf that lacks
+# the key -- after the source, "${VAR:-}" must mean "the conf did not
+# stamp it", never "the invoking shell exported it" (the whole-file source
+# assigns only the keys the conf carries; the conf is root-written at
+# install/update and is the only legitimate source for these).
+unset CONTAINER_BACKEND OPENCODE_DOCKER_HOST OPENCODE_PODMAN_SOCKET \
+    OPENCODE_MAJOR KIT_CHANNEL
 if [ -f "$INSTALL_CONF" ]; then
     . "$INSTALL_CONF"
 fi
@@ -138,7 +146,13 @@ esac
 
 # Rootless: pass the per-user socket through sudo's env reset via env_keep.
 # podman-CLI path (daemonless): no DOCKER_HOST, no supplementary group.
-# Containers run as the opencode host UID either way.
+# Containers run as the opencode host UID either way. The env_keep exists
+# for THIS wrapper's resolved socket, never the invoking shell's own
+# exports: unset both before the execs so a disabled, unreachable or
+# daemonless backend cannot carry the caller's daemon into the session the
+# wrapper just described as container-less -- the printed verdict must
+# stay true about the env the session runs with.
+unset DOCKER_HOST XDG_RUNTIME_DIR
 if [ -n "$CONTAINER_DOCKER_HOST" ]; then
     export DOCKER_HOST="$CONTAINER_DOCKER_HOST"
     [ -n "$CONTAINER_XDG" ] && export XDG_RUNTIME_DIR="$CONTAINER_XDG"
