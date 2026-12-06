@@ -54,6 +54,17 @@ unset CONTAINER_BACKEND OPENCODE_DOCKER_HOST OPENCODE_PODMAN_SOCKET \
 if [ -f "$INSTALL_CONF" ]; then
     . "$INSTALL_CONF"
 fi
+# The sudoers env_keep carries DOCKER_HOST/XDG_RUNTIME_DIR into EVERY
+# exec this wrapper makes -- the version/help passthrough arms included
+# (#972 a B2+D2) -- so the caller's own exports are unset HERE, after the
+# conf source and before any section runs. The env_keep exists for THIS
+# wrapper's resolved socket, never the invoking shell's own exports
+# (#935 W5): a disabled, unreachable or daemonless backend runs every arm
+# without either variable -- the printed verdict must stay true about the
+# env the session runs with. Placement after the source also closes the
+# hand-edit class: a conf line injecting DOCKER_HOST cannot survive into
+# any exec either.
+unset DOCKER_HOST XDG_RUNTIME_DIR
 
 # Container backend: docker-rootless or podman-rootless only. Unknown/missing
 # values disable container tools for the session; the wrapper never falls
@@ -146,13 +157,10 @@ esac
 
 # Rootless: pass the per-user socket through sudo's env reset via env_keep.
 # podman-CLI path (daemonless): no DOCKER_HOST, no supplementary group.
-# Containers run as the opencode host UID either way. The env_keep exists
-# for THIS wrapper's resolved socket, never the invoking shell's own
-# exports: unset both before the execs so a disabled, unreachable or
-# daemonless backend cannot carry the caller's daemon into the session the
-# wrapper just described as container-less -- the printed verdict must
-# stay true about the env the session runs with.
-unset DOCKER_HOST XDG_RUNTIME_DIR
+# Containers run as the opencode host UID either way. The caller's own
+# DOCKER_HOST/XDG_RUNTIME_DIR were unset before any section runs (every
+# exec, passthrough arms included); the resolved branch re-exports the
+# kit's own values only.
 if [ -n "$CONTAINER_DOCKER_HOST" ]; then
     export DOCKER_HOST="$CONTAINER_DOCKER_HOST"
     [ -n "$CONTAINER_XDG" ] && export XDG_RUNTIME_DIR="$CONTAINER_XDG"

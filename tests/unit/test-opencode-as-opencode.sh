@@ -942,7 +942,7 @@ psw_run() {
     _psw_self="$1"
     _psw_dir="$2"
     (
-        PATH="$_psw_dir:/usr/bin:/bin"
+        PATH="$_psw_dir:$PSW_UTILS"
         RED='' GREEN='' CYAN='' YELLOW='W:' NC=''
         _psw_notes=""
         note() { if [ -n "$1" ]; then _psw_notes="$_psw_notes
@@ -963,6 +963,13 @@ $1"; fi; }
 
 mkdir -p "$TMPDIR/psw-chain" "$TMPDIR/psw-kitbin-link" "$TMPDIR/psw-self-link" \
     "$TMPDIR/psw-foreign" "$TMPDIR/psw-foreign-link" "$TMPDIR/psw-empty"
+# Scratch utils dir (tests/AGENTS.md "Test sandbox", the controlled-PATH
+# rule): the drive's one external (readlink) via symlink -- never the
+# ambient PATH tail, a host /usr/bin/opencode would false-red the
+# psw-empty arm (#972 a C3).
+PSW_UTILS="$TMPDIR/psw-utils"
+mkdir -p "$PSW_UTILS"
+ln -s "$(command -v readlink)" "$PSW_UTILS/readlink"
 ln -s "$PSW_KITBIN" "$TMPDIR/psw-chain/opencode"         # W9 shape: two hops onto the kit wrapper
 ln -s "$PSW_KITBIN" "$TMPDIR/psw-kitbin-link/opencode"   # one hop: the deployed-symlink shape
 ln -s "$PSW_KITWRAPPER" "$TMPDIR/psw-self-link/opencode" # chain ending at $SELF (checkout dev)
@@ -970,18 +977,18 @@ printf '#!/bin/sh\nexit 0\n' >"$TMPDIR/psw-foreign/opencode"
 chmod 755 "$TMPDIR/psw-foreign/opencode"
 ln -s "$TMPDIR/psw-foreign/opencode" "$TMPDIR/psw-foreign-link/opencode"
 
-out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-chain")
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-chain") || true
 assert_eq "chained user symlink onto the kit wrapper -> quiet (#935 W9)" "" "$out"
-out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-kitbin-link")
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-kitbin-link") || true
 assert_eq "PATH hit one hop from the kit wrapper (deployed-symlink shape) -> quiet (#935 W9)" "" "$out"
-out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-self-link")
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-self-link") || true
 assert_eq "chain ending at \$SELF (checkout wrapper) -> quiet (#935 W9)" "" "$out"
-out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-empty")
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-empty") || true
 assert_eq "no opencode on PATH -> quiet (#935 W9)" "" "$out"
-out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-foreign")
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-foreign") || true
 assert_eq "foreign real binary on PATH -> warns (#935 W9)" "1" \
     "$(printf '%s' "$out" | grep -c 'not the kit wrapper')"
-out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-foreign-link")
+out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-foreign-link") || true
 assert_eq "symlink chained onto a foreign binary -> warns (chain must not over-accept) (#935 W9)" "1" \
     "$(printf '%s' "$out" | grep -c 'not the kit wrapper')"
 
@@ -1411,32 +1418,35 @@ w4_run() {
 }
 
 result=$(w4_run 'DEFAULT_USER=dev
-' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=2 KIT_CHANNEL=stable)
+' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=2 KIT_CHANNEL=stable) || true
 assert_eq "caller exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
     "CB=[] MAJOR=[] CH=[]" "$result"
 
 result=$(w4_run 'CONTAINER_BACKEND=podman-rootless
 OPENCODE_MAJOR=2
 KIT_CHANNEL=master
-' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=1 KIT_CHANNEL=stable)
+' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=1 KIT_CHANNEL=stable) || true
 assert_eq "conf-stamped keys win over caller exports (control) (#935 W4)" \
     "CB=[podman-rootless] MAJOR=[2] CH=[master]" "$result"
 
 result=$(w4_run 'DEFAULT_USER=dev
-')
+') || true
 assert_eq "no exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
     "CB=[] MAJOR=[] CH=[]" "$result"
 
-# --- #935 W5: the exec tail carries the KIT's socket, never the caller's -----
+# --- #935 W5: the exec env carries the KIT's socket, never the caller's -------
 # sudoers env_keep passes DOCKER_HOST/XDG_RUNTIME_DIR across the sudo hop;
 # the disabled/unreachable/daemonless backend arms reached the bare exec
 # with nothing exported, so the invoking shell's own exports survived
 # env_reset into the agent session the wrapper had just announced as
-# container-less. The tail unsets both before the execs; the resolved arm
-# re-exports the kit's own values (overwrite, not append). Behavioral
-# drive: the tail (unset .. EOF) with the sudo exec rewritten to a
-# recorder script (#497 d N2 rewrite discipline, hermeticity asserted).
-_W5_TAIL="$(sed -n '/^unset DOCKER_HOST XDG_RUNTIME_DIR$/,$p' "$WRAPPER_FILE")"
+# container-less. The entry unsets both AFTER the conf source and before
+# any section runs (#972 a B2+D2: the version/help passthrough execs are
+# among the covered execs); the resolved branch re-exports the kit's own
+# values (overwrite, not append). Behavioral drive: the entry head block
+# (the W4 extraction carries both unsets + the conf source) then the exec
+# tail with the sudo exec rewritten to a recorder script (#497 d N2
+# rewrite discipline, hermeticity asserted).
+_W5_TAIL="$(sed -n '/^if \[ -n "\$CONTAINER_DOCKER_HOST" \]; then$/,$p' "$WRAPPER_FILE")"
 _W5_TAILSCRIPT="$TMPDIR/w5-tail.sh"
 _W5_REC="$TMPDIR/w5-recorder.sh"
 _W5_TAIL="$(printf '%s\n' "$_W5_TAIL" |
@@ -1454,29 +1464,41 @@ else
     fail "exec-tail extraction/rewrite drifted (#935 W5)"
 fi
 printf '%s\n' "$_W5_TAIL" >"$_W5_TAILSCRIPT"
+# The unset must sit before the FIRST section call (the passthrough execs
+# are section calls) — order pin against a tail-only regression (#972 a B2+D2).
+_w5_unset_ln="$(live_src "$WRAPPER_FILE" | grep -nF 'unset DOCKER_HOST XDG_RUNTIME_DIR' | head -1 | cut -d: -f1)"
+_w5_first_ln="$(live_src "$WRAPPER_FILE" | grep -nF 'wrapper_headless_classify "$@"' | head -1 | cut -d: -f1)"
+if [ -n "$_w5_unset_ln" ] && [ -n "$_w5_first_ln" ] && [ "$_w5_unset_ln" -lt "$_w5_first_ln" ]; then
+    pass "socket unset precedes the first section call (#972 a B2+D2)"
+else
+    fail "socket unset missing or behind the section calls (unset:$_w5_unset_ln first:$_w5_first_ln) (#972 a B2+D2)"
+fi
 
-# w5_run <docker-host> <xdg> <env assignment...> — run the rewritten tail
-# with the resolver's run-state values and the caller's exports.
+# w5_run <docker-host> <xdg> <env assignment...> — run the entry head (the
+# W4 extraction carries both unsets + the conf source) then the rewritten
+# tail, the entry's real order, with the resolver's run-state values and
+# the caller's exports.
 w5_run() {
     _w5_dh="$1"
     _w5_xdg="$2"
     shift 2
+    printf '%s\n' 'DEFAULT_USER=dev' >"$_W4_CONF"
     env "$@" CONTAINER_DOCKER_HOST="$_w5_dh" CONTAINER_XDG="$_w5_xdg" \
-        _W5_REC="$_W5_REC" sh "$_W5_TAILSCRIPT" 2>/dev/null
+        _W5_REC="$_W5_REC" sh -c 'eval "$1"; . "$2"' sh "$_W4_BLOCK" "$_W5_TAILSCRIPT" 2>/dev/null
 }
 
-result=$(w5_run '' '' DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/1000)
+result=$(w5_run '' '' DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/1000) || true
 assert_eq "disabled backend: caller DOCKER_HOST/XDG never reach the session (#935 W5)" \
     "DH=|
 XDG=|" "$result"
 
 result=$(w5_run 'unix:///run/user/4711/docker.sock' /run/user/4711 \
-    DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/1000)
+    DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/1000) || true
 assert_eq "resolved backend: the kit's own socket overwrites the caller's (#935 W5)" \
     "DH=SET|unix:///run/user/4711/docker.sock
 XDG=SET|/run/user/4711" "$result"
 
-result=$(w5_run '' '')
+result=$(w5_run '' '') || true
 assert_eq "disabled backend without caller exports -> session env has neither (#935 W5)" \
     "DH=|
 XDG=|" "$result"

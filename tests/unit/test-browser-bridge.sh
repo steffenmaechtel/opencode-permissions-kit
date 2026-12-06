@@ -479,6 +479,13 @@ if diff -q "$WORK/ak-plain.conf" "$WORK/ak-plain.expect" >/dev/null 2>&1; then
 else
     fail "write_conf: dead awk damaged wsl.conf (#935 W2)"
 fi
+# Wiring belt for the fresh-block write guard (#972 a D3): the behavioral
+# failure path (ENOSPC on the staging write) has no deterministic unit
+# forcing — the pin-cost budget declines that fixture; the guard's
+# presence is pinned here, the accepted residual is named in the round
+# comment's dispositions.
+check_live "write_conf guards the fresh-block write (D3 belt)" "$BRIDGE_SH" \
+    -Fq 'carrier block write failed'
 # control: the same call without the stub writes the carrier (the stub
 # was the discriminator, not the fixture)
 if OPK_WSL_CONF="$WORK/ak-plain.conf" OPK_WSL_SUDO="" OPK_WSL_FORCE=1 \

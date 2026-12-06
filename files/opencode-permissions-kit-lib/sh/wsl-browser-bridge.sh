@@ -138,7 +138,15 @@ browser_bridge_write_conf() {
             '# hardened /mnt/c. Do not edit -- `opk uninstall` removes this block.'
         printf '# ----------------------------------------------------------------------\rroot = %s/wsl\n' "$_bb_libdir"
         printf '# opencode permissions kit browser bridge -- end\n\n'
-    } >"$_bb_tmp"
+    } >"$_bb_tmp" || {
+        # Guarded like the mktemp/awk arms (#972 a D3): a failed staging
+        # write (ENOSPC class) must not install a partial or carrier-less
+        # file. Abort loud, conf untouched.
+        printf '%s\n' "  WARNING: wsl browser bridge: carrier block write failed —""\
+ carrier NOT written, wsl.conf untouched" >&2
+        rm -f "$_bb_tmp" 2>/dev/null || true
+        return 1
+    }
     if [ -f "$_bb_conf" ]; then
         # Strip a previous kit block (including its trailing blank line)
         # and the legacy 0.0.36 section (header through next header,

@@ -23,8 +23,8 @@ Concretely:
   never cross into the agent's home,
 - containers run under the `opencode` host UID via a rootless backend —
   through the kit's backend the agent never reaches a root-equivalent
-  docker socket (one env_keep exception lives in
-  [Known residual gaps](#known-residual-gaps)),
+  docker socket (the wrapper unsets `DOCKER_HOST`/`XDG_RUNTIME_DIR`
+  before its execs, so no env_keep exception remains),
 - no code path executes as the developer (no RunAs-developer sudoers rule).
 
 ## The soft permission layer (deliberate trade-off)

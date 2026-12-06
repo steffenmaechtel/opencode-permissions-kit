@@ -290,14 +290,15 @@ grep -q 'flag-write TOCTOU' "$REPO_ROOT/docs/concepts/security-model.md" ||
 # sabotage: delete any bullet -- this goes red.
 # #506 round a additions: the F13 rework's deployed-default +
 # global-gitconfig truth (B1/B2), the F14 socket-resolving arms (B3),
-# and the guarantee bullet's env_keep exception pointer (B4).
+# and the guarantee bullet's no-exception closure pointer (B4, pointer
+# rewritten by #935 a D1 when the closed residual left the section).
 for _i483_lit in \
     'scratch re-open windows' \
     'performs the same write as root' \
     'Git diff drivers render denied files' \
     'a default install renders them active' \
     'global gitconfig' \
-    'env_keep exception' \
+    'no env_keep exception remains' \
     'Agent-authored container opt-in' \
     'runs checkout code as root'; do
     grep -qF -- "$_i483_lit" "$REPO_ROOT/docs/concepts/security-model.md" ||
