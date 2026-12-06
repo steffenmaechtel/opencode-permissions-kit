@@ -398,8 +398,11 @@ else
     fail "rc-blind 'run sudo rm' survived in uninstall.sh (pr-00263 a F3)"
 fi
 # wave 4: the loop lives in un_tui_plugins_remove (sh/uninstall-core.sh),
-# one nesting level deeper (8-space for/done anchors)
-PLGSEC="$(sed -n '/for _un_dir in/,/^        done$/p' "$UNINSTALL_CORE" | head -40)"
+# one nesting level deeper (8-space for/done anchors). head is a runaway
+# guard only — the anchors bound the range; the bound follows the loop's
+# grown size (the #977 a Q2 gate insert added 14 lines; a tight bound
+# truncates the block and the count pin reds mid-wave).
+PLGSEC="$(sed -n '/for _un_dir in/,/^        done$/p' "$UNINSTALL_CORE" | head -60)"
 # Comment-strip rider (#261, the #244 g W1 class — sweep find beyond the
 # issue list): the extracted block is stripped before counting, so a
 # commented-out un_rc_q call stops counting; full-line comments only

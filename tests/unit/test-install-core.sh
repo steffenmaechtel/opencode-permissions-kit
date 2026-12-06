@@ -706,6 +706,15 @@ if live_src "$LIB" | grep -qF 'dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR"' &
 else
     fail "install dev TUI block belt wiring incomplete (#960)"
 fi
+# pr-00977 a M1: every gated log row carries the remediation hint the
+# agent rows always had — the class count (PR #733 occurrence shape):
+# any row dropping the hint reds the pin, new gated rows raise it.
+_m1_n="$(live_src "$LIB" | grep -oF 'staged-write.sh incomplete — fix: sudo opk update' | wc -l | tr -d ' ')"
+if [ "${_m1_n:-0}" -ge 20 ]; then
+    pass "install-core: gated log rows carry the fix hint (hint rows: $_m1_n, need >= 20 — the #960 dev row included) (#977 a M1)"
+else
+    fail "install-core: a gated log row dropped the fix hint (hint rows: ${_m1_n:-0}, need >= 20) (#977 a M1)"
+fi
 
 # --- 8. LOWS-1 (#371/#372/#340): install.sh residual hygiene ----------------------
 

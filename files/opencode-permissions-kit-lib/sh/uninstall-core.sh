@@ -31,8 +31,8 @@
 # over. Functions here call the entry's helpers (trace; log -- the
 # entry's stub or its sourced sh/log.sh) and the entry-sourced sh/ libs
 # (browser_bridge_remove from sh/wsl-browser-bridge.sh, agent_home_sane
-# from sh/staged-write.sh -- stub-or-real per the entry's candidate
-# loops), plus externals (sudo, id, getent, find, setfacl, chmod ...).
+# and dev_home_sane from sh/staged-write.sh -- stub-or-real per the
+# entry's candidate loops), plus externals (sudo, id, getent, find, setfacl, chmod ...).
 #
 # The wrapped sections are NOT new logic: their bodies are the exact
 # blocks tests/unit/test-uninstall.sh used to extract by anchors (#346
@@ -437,12 +437,29 @@ un_tui_plugins_remove() {
             # Chain gate (review 0.0.39h F2): rm -rf and the tui-register rewrite
             # below act THROUGH a linked parent (~/.config, ~/.config/opencode —
             # agent-replaceable): a planted link redirects the removal/rewrite
-            # into the link target. The walker no-ops outside the agent home (the
-            # developer side is trusted). Skip loudly (user-managed).
+            # into the link target. The agent entry gates through
+            # agent_home_sane; the developer entry gates through dev_home_sane
+            # (pr-00977 a Q2: the whole-home project-root opt-in gives the
+            # agent group-write over the developer home — the same planted-
+            # link risk as the install-side arms, here destruction). The
+            # plugins leaves carry their own [ -L ] skips: a linked plugins/
+            # dir would send the rm INTO its target, on both entries.
             if ! agent_home_sane "$OPENCODE_USER" "$_un_dir"; then
                 echo "  ${YELLOW}WARNING: the chain to $_un_dir contains a symlink""\
  — plugin registration left in place (user-managed).${NC}"
                 log "tui plugin removal skipped: symlink in the chain to $_un_dir"
+                continue
+            fi
+            if ! dev_home_sane "$_un_dev_home" "$_un_dir"; then
+                echo "  ${YELLOW}WARNING: the chain to $_un_dir contains a symlink""\
+ — plugin registration left in place (user-managed).${NC}"
+                log "tui plugin removal skipped: symlink in the developer-home chain to $_un_dir"
+                continue
+            fi
+            if [ -L "$_un_dir/plugins" ] || [ -L "$_un_dir/plugins/opencode-permissions-kit" ]; then
+                echo "  ${YELLOW}WARNING: $_un_dir/plugins is a symlink""\
+ — plugin registration left in place (user-managed).${NC}"
+                log "tui plugin removal skipped: $_un_dir/plugins is a symlink (user-managed)"
                 continue
             fi
             # pr-00263 d (issue #246 site 7, the a F3 class): both ops were

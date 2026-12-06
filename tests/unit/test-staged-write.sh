@@ -933,6 +933,12 @@ check_live "gates: tui-plugin dev-entry chain gate (#960)" "$TUIPLUGIN" \
     -qF 'dev_home_sane "$_tp_dev_home" "$_tp_user_dir"'
 check_live "gates: tui-plugin dev-entry skip row names the developer-home chain (#960)" "$TUIPLUGIN" \
     -qF 'symlink in the developer-home chain to $_tp_user_dir'
+# pr-00977 a S2: BOTH skip rows (agent + dev gate) carry the remediation
+# clause — the fail-closed install stub makes the dev row's
+# gate-unavailable arm reachable, so the clause is not optional there.
+_tpfc_n="$(live_src "$TUIPLUGIN" | grep -oF 'staged-write.sh incomplete — fix: sudo opk update' | wc -l | tr -d ' ')"
+check "tui-plugin: agent + dev skip rows both carry the fix hint (hint rows: ${_tpfc_n:-0}, need exactly 2) (#977 a S2)" \
+    [ "${_tpfc_n:-0}" -eq 2 ]
 if live_src "$UPDATE_CORE" | grep -qF 'agent_home_sane "$OPENCODE_USER" "$OC_TUI_DIR"' &&
     live_src "$UPDATE" | grep -qF 'sh/tui-plugin.sh' &&
     live_src "$TUIPLUGIN" | grep -qF 'agent_home_sane "$_tp_oc_user" "$_tp_user_dir"'; then

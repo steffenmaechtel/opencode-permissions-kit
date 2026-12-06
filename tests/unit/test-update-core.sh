@@ -2027,8 +2027,9 @@ check_live "#960: leaf skip — symlinked danger theme file (update)" "$LIB" \
 check_live "#960: sync_tui_registration passes the dev home to the plugin sync" "$LIB" \
     -qF '"$NEW_OPENCODE_GROUP" "$LIBDIR" "$OPENCODE_USER" "$DEFAULT_HOME"; then'
 
-# a4) the chain gate trips: the whole dev theme work skips loud, the
-# agent work above still runs.
+# a4) the chain gate trips: the whole dev theme work skips loud (the
+# agent block above precedes the dev arms unconditionally and stays
+# unaffected).
 mkdir -p "$WORK/dev960"
 _tui960a_rc=0
 _tui960a_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/dev960" \

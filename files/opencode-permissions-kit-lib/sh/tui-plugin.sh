@@ -57,7 +57,9 @@ tui_plugin_sync_user() {
     # redirect the root mkdir/ln/chown below it. Empty base (legacy
     # callers' stubs) no-ops inside the walker.
     if ! dev_home_sane "$_tp_dev_home" "$_tp_user_dir"; then
-        log "tui plugin registration skipped: symlink in the developer-home chain to $_tp_user_dir (user-managed)"
+        log "tui plugin registration skipped: symlink in the developer-home chain to $_tp_user_dir""\
+ (user-managed) — or the home-sane gate was unavailable""\
+ (staged-write.sh incomplete — fix: sudo opk update)"
         return 2
     fi
     if [ -L "$_tp_user_dir/plugins" ] || [ -L "$_tp_user_dir/plugins/opencode-permissions-kit" ]; then

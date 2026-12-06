@@ -117,6 +117,13 @@ done
 # must stay maximally robust), unlike the install twin, which fails
 # CLOSED because install.sh always runs fresh code.
 agent_home_sane() { return 0; }
+# dev_home_sane (pr-00977 a Q2): the developer-side twin walker, the
+# uninstall-side gate for the dev plugin-removal entry. Same pre-source
+# stub shape and the same disclosed fail-open legacy contract as the
+# agent stub above (missing-file direction = the pre-gate behavior;
+# uninstall must stay maximally robust) — a current staged-write.sh
+# REDEFINES it via the candidate loop below.
+dev_home_sane() { return 0; }
 for cand in "$UN_CALL_DIR/../sh/staged-write.sh" "/usr/local/lib/opencode-permissions-kit/sh/staged-write.sh"; do
     if [ -f "$cand" ]; then
         . "$cand"
@@ -204,8 +211,8 @@ fi
 # Functions from other sourced libs sit outside this guard by design —
 # the core pairing is what is pinned here; the cross-lib surface rides
 # the entry's pre-source stub arms (log, browser_bridge_remove,
-# agent_home_sane — the #455 a Q1 "already mitigated" surface, kept
-# clean by its own rider, #456). prompt_yn
+# agent_home_sane and dev_home_sane — the #455 a Q1 "already mitigated"
+# surface, kept clean by its own rider, #456). prompt_yn
 # rides the
 # list for the same reason (it lives in the core and gates the consent
 # the whole run hangs on). The list is kept equal to uninstall-core.sh's

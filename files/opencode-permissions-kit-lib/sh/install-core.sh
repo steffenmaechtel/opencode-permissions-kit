@@ -2775,8 +2775,10 @@ do_deploy_phase() {
     if [ ! -f "$DEFAULT_OC_CONF" ]; then
         # Atomic deploy (#482 F19, staged_write — the WRITE shape of the
         # agent config in Step 8a; its agent_home_sane chain gate does
-        # NOT apply here, the developer's home is trusted per the
-        # staged-write.sh contract, #497 a S1): a plain cp killed
+        # NOT apply here — the deny-all arms keep the documented dev-home
+        # trust (#497 a S1), a deliberate carve-out decided in
+        # staged-write.sh's dev_home_sane docstring, not a blanket
+        # dev-home trust): a plain cp killed
         # mid-write leaves a TRUNCATED deny-all config that this
         # only-if-absent gate then reads as existing — the protection
         # silently inactive until the next INSTALL heals it (the backup
@@ -2865,7 +2867,7 @@ do_deploy_phase() {
         ui_detail "the chain to $DEFAULT_THEME_DIR contains a symlink — danger theme NOT installed (user-managed)""\
  — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
         log "tui danger theme skipped: symlink in the chain to $DEFAULT_THEME_DIR — or the home-sane""\
- gate was unavailable (staged-write.sh incomplete)"
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
     elif [ -L "$DEFAULT_TUI_CONF" ]; then
         ui_detail "existing $DEFAULT_TUI_CONF is a symlink — danger theme NOT installed (user-managed link)"
         log "tui danger theme skipped: $DEFAULT_TUI_CONF is a symlink (user-managed)"

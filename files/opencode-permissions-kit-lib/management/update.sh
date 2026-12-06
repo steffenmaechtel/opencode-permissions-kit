@@ -805,10 +805,15 @@ done
 command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() { return 0; }
 # dev_home_sane (issue #960): the developer-side twin walker, same
 # lookup order and the same fail-open legacy contract as the
-# agent_home_sane stub above — the disclosure block there covers this
-# stub's preconditions verbatim (a pre-#960 deployed staged-write.sh
-# lacks the walker; the ops behind the dev gates are the same kit-side
-# fixed-path cp/chown family).
+# agent_home_sane stub above — the disclosure block there names the
+# same precondition family (a legacy/truncated deployed staged-write.sh
+# AND an agent-planted parent link). One boundary the disclosure does
+# NOT extend: its "writes above still refuse via staged_write itself"
+# backstop covers the agent tui.json refresh only — the dev-theme arms
+# behind this gate are raw kit-constant cp/chown (no staged_write), so
+# a stubbed-open walker leaves them with the leaf [ -L ] skips as the
+# remaining gate. The fail-open choice is the same legacy-parity
+# decision as above, not a backstop equivalence.
 command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() { return 0; }
 
 # Shared sudoers pipeline (render + visudo validation + install): one
