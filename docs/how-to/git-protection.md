@@ -285,9 +285,10 @@ turned on, so — unlike an optional feature that is simply off — that
 state counts.
 
 `off` reverts first and drops `GITDIR_STORAGE` only when every
-revert succeeded AND nothing was skipped (not kit-owned, or a pointer
-raced away mid-pass — orphaned pointers could never be recognized
-again); when pointer projects exist without a resolvable storage, or
+revert succeeded AND nothing was skipped — the summary names each
+row's cause (not kit-owned, raced away mid-pass, or the storage turned
+unresolvable; orphaned pointers could never be recognized again);
+when pointer projects exist without a resolvable storage, or
 rows were skipped, it refuses loudly and keeps the config as the
 locator. Linked worktrees of a migrated project are repaired by their
 MAIN project's revert — a worktree registration is never moved

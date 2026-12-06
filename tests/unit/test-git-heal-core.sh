@@ -1366,12 +1366,17 @@ fi
 
 # Trailing-slash normalization (#930 G1): a hand-edited "<root>/" line
 # must not silently disable the hook while the readers normalize
-# (_ghc_root_ok, _gp_storage) and `opk git-heal status` shows ON. Conf
-# leg: the zone root spelled with a trailing slash still fires.
+# (heal-index-head's own gate and the report-surface readers) and
+# `opk git-heal status` shows ON. Conf leg: the zone root spelled with
+# a trailing slash still fires. GP_STORAGE=none pins the negative
+# control host-independently (#971 a D1) — without it the hook falls
+# back to the HOST install.conf's GITDIR_STORAGE, and on a host whose
+# storage prefix-matches the scratch a sabotaged conf strip would
+# still grow the log via the storage leg.
 printf '%s\n' "$WORK/zone/" "# comment" >"$CONF"
 _before=$(_mlog)
 _hr_rc=0
-_out=$(env PATH="$WORK/sbin:$PATH" $(_gitenv) \
+_out=$(env PATH="$WORK/sbin:$PATH" $(_gitenv) GP_STORAGE=none \
     git -C "$WORK/zone/repo" checkout -q -b slashconf 2>&1) || _hr_rc=$?
 if [ "$(_mlog)" -gt "$_before" ]; then
     pass "hook: a conf root spelled with a trailing slash still heals (fast-path normalization, #930 G1)"
@@ -1382,8 +1387,9 @@ fi
 # (the strip must leave a non-storage value like `none` untouched --
 # it has no trailing slash and never matched this arm anyway).
 # GH_STORAGE is the clean spelling for the heal's own reader gate
-# (its normalization is separately pinned) -- the slash lives on the
-# HOOK's seam only, which is the leg this pin discriminates.
+# (the gate's strip is pinned via its conf arm's slashy root, not via
+# a slashy GH_STORAGE value) -- the slash lives on the HOOK's seam
+# only, which is the leg this pin discriminates.
 _before=$(_mlog)
 _hr_rc=0
 _out=$(env PATH="$WORK/sbin:$PATH" GH_LIBDIR="$WORK/lib" GH_PROJECTS_CONF="$CONF" \

@@ -66,10 +66,13 @@ _gh_hit=0
 if [ -f "$CONF" ]; then
     while IFS= read -r _gh_root; do
         case "$_gh_root" in '' | '#'*) continue ;; esac
-        # Trailing-slash normalization (#930 G1): every reader behind
-        # this fast path strips trailing slashes before matching
-        # (_ghc_root_ok in sh/git-heal-core.sh, _gp_storage in
-        # sh/git-protection-core.sh) -- a hand-edited "<root>/" line in
+        # Trailing-slash normalization (#930 G1, #971 a C1): every
+        # reader of these values strips trailing slashes before
+        # matching -- heal-index-head's own _gh_root_ok gate (the
+        # standalone script this fast path spawns; it sources no core
+        # lib) and, on the report surfaces, _ghc_root_ok
+        # (sh/git-heal-core.sh) and _gp_storage
+        # (sh/git-protection-core.sh). A hand-edited "<root>/" line in
         # projects.conf must not silently miss the pwd -P-canonicalized
         # gitdir (hooks dead, `opk git-heal status` ON, zero output).
         # The pattern needs a character in front of the slash, so "/"
@@ -101,9 +104,13 @@ _gp_storage="${GP_STORAGE:-$(sed -n 's/^GITDIR_STORAGE=//p' \
     /etc/opencode-permissions-kit/install.conf 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")}"
 # Same trailing-slash normalization (#930 G1): a hand-edited trailing
 # slash on GITDIR_STORAGE must not miss the storage leg while every
-# reader normalizes (_gp_storage in sh/git-protection-core.sh is the
-# shape source). `none` (the declined marker) has no trailing slash
-# and passes through untouched.
+# reader normalizes (heal-index-head's own _gh_root_ok mirror is the
+# spawned-path reader; the strip's shape source is _gp_storage in
+# sh/git-protection-core.sh). `none` (the declined marker) has no
+# trailing slash and passes through untouched -- and the strip CREATES
+# that spelling from a hand-edited `none/` (#971 a A2: the adopt hint
+# then stays silent, the sensible outcome; the git-protection CLI
+# checks the marker pre-strip and labels `none/` differently).
 while :; do
     case "$_gp_storage" in
         ?*/) _gp_storage="${_gp_storage%/}" ;;

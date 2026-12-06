@@ -1819,12 +1819,14 @@ _gp_nail_one() {
             return 1
             ;;
     esac
-    # #853 doctrine twin (#930 G2): a checked-out SUBMODULE's pointer
-    # targets <something>.git/modules/<name> -- migrated (under the
-    # storage) or classic (under the project) alike. git rewrites the
-    # gitfile on every submodule update, so a sealed pointer breaks the
-    # next update: never sealed, the MAIN project's migration owns the
-    # repair (_gp_submodules). The classification prints submodule-reg
+    # #853 doctrine twin (#930 G2, #971 a B3): a checked-out SUBMODULE's
+    # pointer targets <something>.git/modules/<name>. Only the MIGRATED
+    # spelling (under the storage) ever reaches this arm -- a classic
+    # under-project target is refused two checks above by the
+    # storage-child gate, without this doctrine message. git rewrites
+    # the gitfile on every submodule update, so a sealed pointer breaks
+    # the next update: never sealed, the MAIN project's migration owns
+    # the repair (_gp_submodules). The classification prints submodule-reg
     # and the sweep never reaches one (unnailed rows only) -- this arm
     # refuses the direct `nail <submodule-checkout>` call, the one leg
     # the doctrine was not yet extended to. The shape anchor shares the
@@ -1941,6 +1943,24 @@ _gp_revert_one() {
     case "$_gpr_tgt" in
         *.git/worktrees/*)
             ui_detail "skip: worktree registration (its main project's revert repairs it): $_gpr_p"
+            return 0
+            ;;
+    esac
+    # #853 doctrine twin (#971 a B1): a migrated SUBMODULE registration
+    # is never MOVED itself — git rewrites the gitfile on every
+    # submodule update, and the MAIN project's revert owns the repair
+    # (_gp_submodules re-points the module gitfiles back). The
+    # classification prints submodule-reg and the sweep never reaches
+    # one (nailed/unnailed rows only) — this arm refuses the direct
+    # `revert <submodule-checkout>` call, the one leg the doctrine was
+    # missing: moving the module gitdir out of the storage strands the
+    # main project's entry (the mixed state #853 exists to prevent).
+    # The shape anchor shares the worktree arm's E5 caveat: a storage
+    # whose OWN path carries a .git/modules/ segment swallows its mains
+    # (self-inflicted config, refused nowhere, classifier :2271 twin).
+    case "$_gpr_tgt" in
+        *.git/modules/*)
+            ui_detail "skip: submodule registration (its main project's revert repairs it): $_gpr_p"
             return 0
             ;;
     esac
@@ -2884,13 +2904,15 @@ _git_protection_off() {
     # revert needs the storage config to recognize kit-owned pointers.
     if _gp_revert_all; then
         if [ "${_gpra_skip:-0}" -gt 0 ]; then
-            # The counter collects BOTH skip classes (#930 G4): not
-            # kit-owned (the A6 plant shape) AND pointers raced away
-            # mid-pass (review a A9) -- name both, never one cause for
-            # the whole count.
-            ui_error "$_gpra_skip pointer project(s) were skipped (not kit-owned — non-dev-owned"
-            ui_error "or otherwise ungated storage targets — or raced away mid-pass);"
-            ui_error "config NOT dropped; inspect 'opk git-protection status', then re-run"
+            # The counter collects EVERY skip class (#930 G4, #971 a B4):
+            # not kit-owned (the A6 plant shape), pointers raced or
+            # swapped away mid-pass (review a A9), and a storage that
+            # turned unresolvable at use time — the per-row skip lines
+            # above name each cause; the summary points at them instead
+            # of guessing one cause for the whole count.
+            ui_error "$_gpra_skip pointer project(s) were skipped — each row's skip line above"
+            ui_error "names its cause (not kit-owned, raced away mid-pass, or the storage turned"
+            ui_error "unresolvable); config NOT dropped; inspect 'opk git-protection status', then re-run"
             exit 1
         fi
         _gp_drop_storage || ui_warn "could not drop GITDIR_STORAGE from install.conf"

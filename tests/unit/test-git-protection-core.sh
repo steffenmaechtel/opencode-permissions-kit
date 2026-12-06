@@ -3233,6 +3233,28 @@ else
     fail "revert: foreign arm (out=$_out)"
 fi
 
+# #853 doctrine twin at the revert leg (#971 a B1): a MIGRATED
+# submodule registration is never MOVED — the direct `revert <path>`
+# call must skip with the doctrine line and leave the module gitdir in
+# the storage (the sweep never feeds a submodule-reg row here; the
+# direct call is the leg the doctrine was missing — without the arm
+# the mv displaces the module gitdir and this pin reds on
+# moved=y + missing skip line).
+mkdir -p "$WORK/storage/revsub.git/modules/mod1"
+_mkrepo "$WORK/roots/r1/revsub"
+rm -rf "${WORK:?}/roots/r1/revsub/.git"
+printf 'gitdir: %s\n' "$WORK/storage/revsub.git/modules/mod1" >"$WORK/roots/r1/revsub/.git"
+_rc=0
+_out=$(_core_run '_gp_revert_one "$WORK/roots/r1/revsub"') || _rc=$?
+_gp971_moved=$([ -d "$WORK/roots/r1/revsub/.git" ] && echo y || echo n)
+if [ "$_rc" = 0 ] && printf '%s' "$_out" | grep -qF 'skip: submodule registration' &&
+    [ -d "$WORK/storage/revsub.git/modules/mod1" ] &&
+    [ -f "$WORK/roots/r1/revsub/.git" ]; then
+    pass "revert: submodule registration skipped, module gitdir stays (#853 doctrine, #971 a B1)"
+else
+    fail "revert: submodule leg (rc=$_rc out=$_out moved=$_gp971_moved)"
+fi
+
 # happy revert: pointer + kit-owned target → classic layout back.
 # The revert's perm walk must re-grant a stripped dir (#852 wiring):
 # strip refs/heads in the storage gitdir before the move back — the
@@ -3995,6 +4017,36 @@ fi
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
     "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 printf '%s\n' "$WORK/roots/r1" >"$CONF"
+
+# The off honesty gate's skip summary (#971 a B4+B5): the message must
+# name every skip class via the per-row lines (not kit-owned, raced,
+# storage unresolvable) — pinned so a regression to a single-cause
+# wording reddens. Isolated root (the #853 B2 twin's lesson): the
+# pointer below is the ONLY enumerated row; its revert skips
+# not-dev-owned (A6 — DEFAULT_USER=root while the storage child is
+# runner-owned), so the summary fires with the skip count.
+mkdir -p "$WORK/storage/skipmsg.git"
+_mkrepo "$WORK/roots/r12/sk"
+rm -rf "${WORK:?}/roots/r12/sk/.git"
+printf 'gitdir: %s\n' "$WORK/storage/skipmsg.git" >"$WORK/roots/r12/sk/.git"
+printf '%s\n' "$WORK/roots/r12" >"$CONF"
+printf 'DEFAULT_USER=root\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -gn)" >"$IC"
+_rc=0
+_out=$(_core_run '_git_protection_off') || _rc=$?
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
+printf '%s\n' "$WORK/roots/r1" >"$CONF"
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF '1 pointer project(s) were skipped' &&
+    printf '%s' "$_out" | grep -qF 'names its cause' &&
+    printf '%s' "$_out" | grep -qF 'raced away mid-pass' &&
+    printf '%s' "$_out" | grep -qF 'config NOT dropped' &&
+    printf '%s' "$_out" | grep -qF 'gitdir not dev-owned'; then
+    pass "off: skip summary names every class via the per-row lines (#971 a B4/B5)"
+else
+    fail "off: skip-summary leg (rc=$_rc out=$_out)"
+fi
 
 # D6/A1 observables: the pointer is a REGULAR file, no staging residue
 # (noimm: migrated in section 6, still on the pointer layout).
