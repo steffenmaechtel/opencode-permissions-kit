@@ -98,6 +98,7 @@ jobs:
   # itself, the workflows, the invocation, the version).
   changes:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     permissions:
       contents: read
     outputs:
@@ -259,12 +260,20 @@ jobs:
         uses: actions/cache@v6
         with:
           path: tests/e2e/cache
-          # The v1-era ddev default keys (opencode-e2e-latest<ver>): warm
-          # from every pre-flip default run. No trailing dash: the prefix
-          # must prefix-match the primary keys of previous runs.
+          # No trailing dash: a restore prefix must prefix-match the
+          # primary keys of previous runs. First prefix = this job's own
+          # saves (opencode-e2e-latest<ver>); second = the e2e workflow's
+          # 1x family (opencode-e2e-old<OLD>-latest<OC>), so a binary
+          # downloaded there minutes earlier is inherited instead of
+          # re-downloaded (#937 B3 — the e2e-1x key family gained the
+          # old<OLD> component in 433dfd78, after which the bare
+          # opencode-e2e-latest prefix matched nothing of theirs). The
+          # cold direction stays one-directional by design (#663 B6): the
+          # e2e restore prefixes cannot match this job's primary.
           key: opencode-e2e-latest${{ steps.version.outputs.OC_VERSION }}
           restore-keys: |
             opencode-e2e-latest
+            opencode-e2e-old
       - name: Point build DNS at a resolver battery
         run: |
           # Azure's resolver (168.63.129.16, the runner's systemd-resolved

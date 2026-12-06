@@ -397,21 +397,45 @@ fmt:
 # the committed file byte-for-byte. Temp+mv on purpose (#493 a C6): a
 # red run must never delete or truncate the committed manifest in the
 # working tree. Fail-loud (#701): a manifest target that exists but is
-# no regular file, and a failing mv, both abort rc != 0 — the refusal
-# fires before the temp exists, a failed mv cleans it up; the old
-# `mv …; echo …` chain reported rc 0 over a never-written manifest.
+# no regular file, and a failing mktemp or mv, all abort rc != 0 and
+# clean up the temp. The temp is mktemp-shaped, gets the destination's
+# mode before the mv, and is re-checked for a mid-run symlink swap
+# before chmod+mv (#937 B4+B8, the release-sums.sh pattern — this
+# recipe was that fix's unswept sibling): the old PID-predictable temp
+# name in this group-writable checkout was a symlink-plant target, and
+# a redirect+mv chain rides the invoker umask into the tree — umask 077
+# dropped the group-read bit kit-managed checkouts rely on (#819).
 sums:
-	@_sums_tmp="SHA256SUMS.$$$$.tmp"; \
+	@_sums_tmp=""; \
+		_sums_mode=""; \
 		if [ -e SHA256SUMS ] && [ ! -f SHA256SUMS ]; then \
 			echo "error:  SHA256SUMS exists but is not a regular file — refusing to regenerate over it"; \
 			exit 1; \
 		fi; \
-		if ! sh ./scripts/gen-sums.sh >"SHA256SUMS.$$$$.tmp"; then \
+		if [ -f SHA256SUMS ] && ! _sums_mode="$$(stat -c %a SHA256SUMS)"; then \
+			echo "error:  cannot read the mode of SHA256SUMS — not regenerating"; \
+			exit 1; \
+		fi; \
+		if ! _sums_tmp="$$(mktemp SHA256SUMS.tmp.XXXXXX)"; then \
+			echo "error:  mktemp failed for the SHA256SUMS temp (is the repo root writable?)"; \
+			exit 1; \
+		fi; \
+		if ! sh ./scripts/gen-sums.sh >"$$_sums_tmp"; then \
 			echo "error:  SHA256SUMS generation failed (a listed file missing?)"; \
 			rm -f "$$_sums_tmp"; \
 			exit 1; \
 		fi; \
 		if ! cmp -s SHA256SUMS "$$_sums_tmp"; then \
+			if [ -L "$$_sums_tmp" ]; then \
+				echo "error:  the SHA256SUMS temp turned into a symlink mid-write — not replacing the manifest"; \
+				rm -f "$$_sums_tmp"; \
+				exit 1; \
+			fi; \
+			if [ -n "$$_sums_mode" ] && ! chmod "$$_sums_mode" "$$_sums_tmp"; then \
+				echo "error:  cannot set mode $$_sums_mode on the SHA256SUMS temp — not replacing the manifest"; \
+				rm -f "$$_sums_tmp"; \
+				exit 1; \
+			fi; \
 			if mv "$$_sums_tmp" SHA256SUMS; then \
 				echo "SHA256SUMS regenerated ($$(wc -l < SHA256SUMS | tr -d ' ') entries) — commit it with your PR"; \
 			else \

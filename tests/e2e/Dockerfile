@@ -20,10 +20,13 @@ ARG GIT_CHANNEL=distro
 # Apt archive knob (archive.ubuntu.com DNS failures on the GitHub runners,
 # 2026-11 — resolver-side, bridge AND host networking affected while
 # Azure-owned names stayed healthy): lib.sh forwards E2E_APT_ARCHIVE_MIRROR
-# as --build-arg APT_ARCHIVE_MIRROR; CI points apt at Azure's mirror (the
-# same datacenters as the runners). Empty default = the base image's own
-# sources. The trailing grep fails the build loud if the rewrite missed
-# (e.g. a future base image without the DEB822 sources file).
+# as --build-arg APT_ARCHIVE_MIRROR — a deliberate hotfix escape kept for
+# mirror outages (#467). CI does not set it (the build DNS resolver
+# battery superseded the Azure-mirror route); it stays a working local
+# operator escape for Azure-adjacent runners. Empty default = the base
+# image's own sources. The trailing grep fails the build loud if the
+# rewrite missed (e.g. a future base image without the DEB822 sources
+# file).
 ARG APT_ARCHIVE_MIRROR=""
 RUN if [ -n "$APT_ARCHIVE_MIRROR" ]; then \
         sed -i "s|archive.ubuntu.com|${APT_ARCHIVE_MIRROR}|g; s|security.ubuntu.com|${APT_ARCHIVE_MIRROR}|g" \

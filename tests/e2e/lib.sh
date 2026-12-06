@@ -57,11 +57,14 @@
 #                    worked in the same run — host networking shares it.
 #   E2E_APT_ARCHIVE_MIRROR  apt archive host for the e2e image (default:
 #                    EMPTY = the base image's own archive.ubuntu.com
-#                    sources). CI sets 'azure.archive.ubuntu.com': the
-#                    runners' DNS path failed for the ubuntu archive hosts
-#                    (2026-11, resolver-side — bridge AND host networking,
-#                    while Azure-owned names resolved fine); the Azure
-#                    mirror lives in the same datacenters as the runners.
+#                    sources). Deliberate hotfix escape kept for mirror
+#                    outages (#467): CI does not set it — the build DNS
+#                    resolver battery superseded the Azure-mirror route
+#                    (the runners' DNS path failed for the ubuntu archive
+#                    hosts in 2026-11, resolver-side — bridge AND host
+#                    networking, while Azure-owned names resolved fine);
+#                    it stays a working local operator escape for
+#                    Azure-adjacent runners.
 #   E2E_BUILD_RETRIES  retry count for the e2e image build after the
 #                    first failed attempt (default: 3, 0 disables). Both
 #                    builder paths retry through e2e_docker_build with a
