@@ -265,9 +265,10 @@ jobs:
           # saves (opencode-e2e-latest<ver>); second = the e2e workflow's
           # 1x family (opencode-e2e-old<OLD>-latest<OC>), so a binary
           # downloaded there minutes earlier is inherited instead of
-          # re-downloaded (#937 B3 — the e2e-1x key family gained the
-          # old<OLD> component in 433dfd78, after which the bare
-          # opencode-e2e-latest prefix matched nothing of theirs). The
+          # re-downloaded (#937 B3 — the e2e-1x key family starts
+          # opencode-e2e-old… since 433dfd78, so the bare
+          # opencode-e2e-latest prefix — correct for this block's own
+          # primaries — has never matched anything of theirs). The
           # cold direction stays one-directional by design (#663 B6): the
           # e2e restore prefixes cannot match this job's primary.
           key: opencode-e2e-latest${{ steps.version.outputs.OC_VERSION }}

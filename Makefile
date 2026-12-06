@@ -397,9 +397,12 @@ fmt:
 # the committed file byte-for-byte. Temp+mv on purpose (#493 a C6): a
 # red run must never delete or truncate the committed manifest in the
 # working tree. Fail-loud (#701): a manifest target that exists but is
-# no regular file, and a failing mktemp or mv, all abort rc != 0 and
-# clean up the temp. The temp is mktemp-shaped, gets the destination's
-# mode before the mv, and is re-checked for a mid-run symlink swap
+# no regular file, a failing mktemp, and a failing mv all abort
+# rc != 0 — the refusal and the mktemp failure fire before any temp
+# exists, and every temp-carrying failure arm removes its temp. The
+# temp is mktemp-shaped, gets the destination's mode — or the
+# committed manifest's house 664 on first generation (#976 a Q2) —
+# before the mv, and is re-checked for a mid-run symlink swap
 # before chmod+mv (#937 B4+B8, the release-sums.sh pattern — this
 # recipe was that fix's unswept sibling): the old PID-predictable temp
 # name in this group-writable checkout was a symlink-plant target, and
@@ -412,9 +415,13 @@ sums:
 			echo "error:  SHA256SUMS exists but is not a regular file — refusing to regenerate over it"; \
 			exit 1; \
 		fi; \
-		if [ -f SHA256SUMS ] && ! _sums_mode="$$(stat -c %a SHA256SUMS)"; then \
-			echo "error:  cannot read the mode of SHA256SUMS — not regenerating"; \
-			exit 1; \
+		if [ -f SHA256SUMS ]; then \
+			if ! _sums_mode="$$(stat -c %a SHA256SUMS)"; then \
+				echo "error:  cannot read the mode of SHA256SUMS — not regenerating"; \
+				exit 1; \
+			fi; \
+		else \
+			_sums_mode="664"; \
 		fi; \
 		if ! _sums_tmp="$$(mktemp SHA256SUMS.tmp.XXXXXX)"; then \
 			echo "error:  mktemp failed for the SHA256SUMS temp (is the repo root writable?)"; \

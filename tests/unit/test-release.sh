@@ -599,7 +599,7 @@ if [ "$_701_rc" -ne 0 ] &&
 else
     fail "sums: failing mv aborts loud (rc=$_701_rc out=$_701_out) (#701)"
 fi
-if [ -z "$(ls "${WORK:?}"/r/SHA256SUMS.*.tmp 2>/dev/null)" ] &&
+if [ -z "$(ls "${WORK:?}"/r/SHA256SUMS.*tmp* 2>/dev/null)" ] &&
     [ -z "$(git -C "$WORK/r" status --porcelain -- SHA256SUMS)" ]; then
     pass "sums: failed mv leaves no temp, committed manifest intact (#701)"
 else

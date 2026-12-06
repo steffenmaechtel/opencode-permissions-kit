@@ -637,19 +637,33 @@ if [ -s "$WORK/finderr" ]; then
     echo "INDEX not regenerated (meta-tree walk reported errors)"
 elif [ -x "$(command -v python3)" ] && [ -f "$ROOT/scripts/gen-rules-index.py" ]; then
     stidx="$ROOT/$METAS/.INDEX.staged.$$"
-    if python3 "$ROOT/scripts/gen-rules-index.py" --output "$stidx" \
+    # Mode preservation (#976 a S1, the #819 class): the staged rename
+    # must not ride the invoker umask past the committed INDEX's mode --
+    # record it now, chmod the staging temp before the mv. A stat
+    # failure skips the regen (never an empty mode for chmod); first
+    # generation (no committed INDEX yet) defaults to the house 664,
+    # the group-read shape kit-managed checkouts rely on.
+    _idx_mode="664"
+    if [ -f "$ROOT/$METAS/INDEX.md" ] && ! _idx_mode="$(stat -c %a "$ROOT/$METAS/INDEX.md")"; then
+        echo "warning: cannot read the INDEX.md mode -- not regenerating" >&2
+        _idx_mode=""
+    fi
+    if [ -z "$_idx_mode" ]; then
+        : # stat failure already warned above -- previous INDEX kept
+    elif ! python3 "$ROOT/scripts/gen-rules-index.py" --output "$stidx" \
         >/dev/null 2>&1; then
-        if cmp -s "$stidx" "$ROOT/$METAS/INDEX.md" 2>/dev/null; then
-            rm -f "$stidx" # byte-identical: nothing to replace
-        elif mv -f "$stidx" "$ROOT/$METAS/INDEX.md"; then
-            echo "INDEX regenerated (was stale)"
-        else
-            rm -f "$stidx"
-            echo "warning: INDEX replace failed -- previous INDEX kept" >&2
-        fi
-    else
         rm -f "$stidx"
         echo "warning: INDEX regeneration failed (structural meta errors or write failure) -- INDEX untouched" >&2
+    elif cmp -s "$stidx" "$ROOT/$METAS/INDEX.md" 2>/dev/null; then
+        rm -f "$stidx" # byte-identical: nothing to replace
+    elif ! chmod "$_idx_mode" "$stidx"; then
+        rm -f "$stidx"
+        echo "warning: cannot set mode $_idx_mode on the staged INDEX -- previous INDEX kept" >&2
+    elif mv -f "$stidx" "$ROOT/$METAS/INDEX.md"; then
+        echo "INDEX regenerated (was stale)"
+    else
+        rm -f "$stidx"
+        echo "warning: INDEX replace failed -- previous INDEX kept" >&2
     fi
 else
     echo "warning: python3 or gen-rules-index.py unavailable -- INDEX not regenerated"

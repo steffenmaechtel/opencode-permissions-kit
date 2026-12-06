@@ -760,10 +760,11 @@ mv "$_mk_repo/SHA256SUMS" "$WORK/mk-sums-moved-away"
 _mk_rc=0
 make -C "$_mk_repo" sums >"$WORK/mk-sums2.log" 2>&1 || _mk_rc=$?
 if [ "$_mk_rc" -eq 0 ] && [ -f "$_mk_repo/SHA256SUMS" ] &&
+    [ "$(stat -c %a "$_mk_repo/SHA256SUMS" 2>/dev/null)" = "664" ] &&
     cmp -s "$_mk_repo/SHA256SUMS" "$REPO/SHA256SUMS"; then
-    pass "make sums bootstraps a missing manifest (first-generation path)"
+    pass "make sums bootstraps a missing manifest at the house 664 (#976 a Q2)"
 else
-    fail "make sums bootstrap failed (rc=$_mk_rc)"
+    fail "make sums bootstrap failed (rc=$_mk_rc mode=$(stat -c %a "$_mk_repo/SHA256SUMS" 2>/dev/null))"
 fi
 # 5b-3. fresh path + temp cleanup: one more run over the now-fresh
 # manifest takes the cmp-equal path (no mv), so the temp-cleanup check
@@ -789,7 +790,7 @@ check_live "Makefile sums rechecks the temp for a symlink swap (#937 B8)" \
     "$MAKEFILE" -qF '[ -L "$$_sums_tmp" ]'
 check_live "Makefile sums records the destination mode (#937 B4)" \
     "$MAKEFILE" -qF 'stat -c %a SHA256SUMS'
-check_live "Makefile sums chmods the recorded mode before the mv (#937 B4)" \
+check_live "Makefile sums chmods the recorded mode onto the temp (#937 B4)" \
     "$MAKEFILE" -qF 'chmod "$$_sums_mode"'
 check_absent "Makefile sums has no PID-predictable temp name (#937 B8)" \
     "$MAKEFILE" -F 'SHA256SUMS.$$$$.tmp'
