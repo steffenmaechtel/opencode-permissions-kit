@@ -651,7 +651,17 @@ Review-relevant code touched this round: yes/no → …
   corrupts the machine-readable record with no pin able to catch it
   after posting (pr-00593 round a's draft carried a wrong HIGH count
   over a 0-HIGH round — caught re-reading the draft, issue #597).
-  (RM-0170)
+  The end stamp is never drafted as an estimate: it is either the
+  comment's own posting stamp (GitHub stamps it — no draft can carry
+  that value) or a boundary record read BEFORE the body is composed,
+  never normalized after posting, and the wrong-source arm — sandbox
+  stamps quoted as host stamps — is the composition step of the
+  boundary-stamp rule ("Parallel reviewer agents"); the pre-posting
+  self-check compares every drafted timestamp against the clock — a
+  value in the future of the posting time is provably fabricated
+  (opk-agent-feedback#121, three sessions: PR #866 round a's
+  13-minutes-future end stamp, pr-00971 round c, pr-00977 round
+  b/c). (RM-0170)
 - The closing summary's marker carries `"wave":"z"` and CASE-TOTAL
   counts — raw/curated/posted/retracted and MED/HIGH summed across
   rounds, reviewers summed, tier = the closing round's — never the
