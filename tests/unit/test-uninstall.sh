@@ -301,7 +301,7 @@ fi
 # consents past the prompts without changing that. The absence leg is
 # the sanctioned raw negative shape — bare grep over the source bytes,
 # no live_src (conventions "Source-counting pins": absence pins stay
-# un-ridden, a commented-out retired line must keep reding the pin —
+# un-ridden, a commented-out retired line must keep the pin red —
 # the residue class); the pointer legs pin the stays-list reference
 # that replaces the overclaim.
 if ! grep -qF 'ALL changes' "$UNINSTALL" &&
