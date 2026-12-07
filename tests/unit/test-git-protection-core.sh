@@ -523,6 +523,64 @@ fi
 check_live "git-protection core devuser gate carries the DEFAULT_USER charset refusal (#896 S2 twin)" \
     "$CORE" -qF 'invalid DEFAULT_USER value in $_gpd_ic'
 
+# --- 4b. the sharing-group resolution (#932 G3, the live-wins parity) ---------------
+# _gp_group used to resolve OPENCODE_GROUP conf-only: a stale conf group
+# re-pinned adopted storage gitdirs to a group the agent is not in (the
+# lockout — every on/update/reheal pass, round-2 MED), and the two heal
+# shapes armed two different groups' birth-net defaults on the same
+# storage gitdir (g:CONF here vs g:LIVE in heal-index-head's ref-dir
+# leg). The parity pins, keyed on the conf seam injected INSIDE the eval
+# string (the _core_run harness assigns GP_INSTALL_CONF
+# unconditionally — the outer-prefix discard shape):
+#   (a) a resolvable agent user: the LIVE primary group wins over any
+#       conf-stale value (heal-index-head's #818 a G1 leg-(a) twin);
+#   (b) an unresolvable agent user: the conf value stands (the leg-(b)
+#       twin — the arm a deliberately-set sharing group rides where the
+#       live probe cannot resolve);
+#   (c) a garbage-shaped conf group: bounced to the canonical literal
+#       in BOTH live arms — never a garbage operand;
+#   (d) a flag-shaped conf USER: gated at the probe — `id -gn -n` would
+#       answer with the CALLER's group (the #860 F20 steering shape, now
+#       closed at the group probe; the measure-zero window: a host whose
+#       suite user's PRIMARY group is literally `opencode` cannot
+#       discriminate here, the same documented window heal's leg (a)
+#       carries).
+_g1live="$(id -gn "$(id -un)")"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=zzz-stale-grp\n' \
+    "$(id -un)" "$(id -un)" >"$WORK/ic-grp-stale.conf"
+_gp932a="$(_core_run 'GP_INSTALL_CONF="$WORK/ic-grp-stale.conf"; _gp_group')"
+if [ "$_gp932a" = "$_g1live" ]; then
+    pass "git-protection core: _gp_group resolves the LIVE primary group over a stale conf value (#932 G3)"
+else
+    fail "git-protection core: stale conf group reached the operands ($_gp932a) (#932 G3)"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=zzz-932-nobody\nOPENCODE_GROUP=zzz-div-grp\n' \
+    "$(id -un)" >"$WORK/ic-grp-div.conf"
+_gp932b="$(_core_run 'GP_INSTALL_CONF="$WORK/ic-grp-div.conf"; _gp_group')"
+if [ "$_gp932b" = "zzz-div-grp" ]; then
+    pass "git-protection core: an unresolvable agent user falls back to the conf group (#932 G3 leg b)"
+else
+    fail "git-protection core: conf-group fallback broken ($_gp932b) (#932 G3 leg b)"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=zzz-932-nobody\nOPENCODE_GROUP=devs shared\n' \
+    "$(id -un)" >"$WORK/ic-grp-garbage.conf"
+_gp932c="$(_core_run 'GP_INSTALL_CONF="$WORK/ic-grp-garbage.conf"; _gp_group')"
+if [ "$_gp932c" = "opencode" ]; then
+    pass "git-protection core: a garbage-shaped conf group never reaches an operand (#932 G3)"
+else
+    fail "git-protection core: garbage conf group not bounced ($_gp932c) (#932 G3)"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=-n\nOPENCODE_GROUP=devs shared\n' \
+    "$(id -un)" >"$WORK/ic-grp-flag.conf"
+_gp932d="$(_core_run 'GP_INSTALL_CONF="$WORK/ic-grp-flag.conf"; _gp_group')"
+if [ "$_gp932d" = "opencode" ]; then
+    pass "git-protection core: a flag-shaped conf user is gated at the group probe (#860 F20 shape, #932 G3)"
+else
+    fail "git-protection core: flag-shaped user steered the group probe ($_gp932d) (#932 G3)"
+fi
+check_live "git-protection core: the group probe carries the live-wins resolution (#932 G3)" \
+    "$CORE" -qF '_gpg_live="$(id -gn "$_gpg_au" 2>/dev/null || true)"'
+
 # --- 5. project classification -------------------------------------------------------
 
 printf '%s\n' "$WORK/roots/r1" >"$CONF"
@@ -2120,12 +2178,16 @@ else
     fail "reheal: missing-storage arm (rc=$_rc out=$_out)"
 fi
 
-# Failure counting: a broken group makes the heal's chown -R fail —
+# Failure counting: an unresolvable group makes the heal's chown -R fail —
 # the entry is named, the count reaches the caller (flag=1), and the
 # function still returns 0 (the count is the failure channel, never
 # an rc abort under update.sh's set -e — pinned since #783 b B1).
-printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=nosuchgroup-779\n' \
-    "$(id -un)" "$(id -un)" >"$IC.tmp"
+# The trigger rides BOTH resolution legs (#932 G3): the conf agent
+# user is unresolvable (the live-wins probe cannot override) AND the
+# conf group does not exist — a broken GROUP alone can no longer break
+# the heal, the live-wins parity resolves past it.
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=zzz-779-nobody\nOPENCODE_GROUP=nosuchgroup-779\n' \
+    "$(id -un)" >"$IC.tmp"
 mv "$IC.tmp" "$IC"
 _rc=0
 _out=$(_core_run '_gp_reheal_storage "$WORK/rhs"; _r=$?; printf "flag=%s\n" "$_gprs_failed"; printf "rc=%s\n" "$_r"') || _rc=$?
@@ -3597,10 +3659,13 @@ printf '%s\n' "$WORK/roots/r1" >"$CONF"
 
 # C1 (with the A9 trigger): a heal chown failure rolls the migration
 # back — the caller's rollback arm is LIVE. The bad group rides a
-# scratch install.conf (env prefixes never reach _gp_var's conf read).
+# scratch install.conf (env prefixes never reach _gp_var's conf read);
+# the conf agent user is unresolvable so the live-wins probe cannot
+# rescue (#932 G3) — a nonexistent group alone no longer breaks the
+# migrate, the parity resolves past it.
 _mkrepo "$WORK/roots/r1/badgrp"
-printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=no-such-group-xyz\n' \
-    "$(id -un)" "$(id -un)" >"$WORK/ic-c1"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=zzz-c1-nobody\nOPENCODE_GROUP=no-such-group-xyz\n' \
+    "$(id -un)" >"$WORK/ic-c1"
 _rc=0
 _out=$(_core_run 'GP_INSTALL_CONF="$WORK/ic-c1" _gp_migrate_one "$WORK/roots/r1/badgrp" yes') || _rc=$?
 if [ "$_rc" = 1 ] && printf '%s' "$_out" | grep -qF 'chown -R failed' &&

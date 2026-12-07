@@ -218,7 +218,19 @@ case "$DEFAULT_USER" in
         ;;
 esac
 # Sharing group: the opencode user's own usergroup; prefer the live value
-# over any stale conf entry.
+# over any stale conf entry. Shape gate first (#932 sweep, the
+# OPENCODE_USER gate's twin above): a garbage-shaped conf group feeds
+# the fs-baseline/ddev-handover argv below when the live probe cannot
+# override — fall back to the canonical literal, sanitized WARN. An
+# EMPTY value keeps its silent fallback arm (the absent-key shape, no
+# WARN — only corruption warns).
+case "$OPENCODE_GROUP" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _og_bad="$(printf '%s' "$OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+        echo "WARN: invalid OPENCODE_GROUP value in install.conf ('$_og_bad') — falling back to 'opencode'" >&2
+        OPENCODE_GROUP=opencode
+        ;;
+esac
 OPENCODE_GROUP="${OPENCODE_GROUP:-opencode}"
 LIVE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"
 [ -n "$LIVE_GROUP" ] && OPENCODE_GROUP="$LIVE_GROUP"
@@ -868,6 +880,23 @@ update_install_conf_backend() {
     _ucb_keep=$(grep -v -e '^CONTAINER_BACKEND=' -e '^OPENCODE_DOCKER_HOST=' -e '^OPENCODE_PODMAN_SOCKET=' \
         "$INSTALL_CONF" 2>/dev/null) || _ucb_rc=$?
     [ "$_ucb_rc" -le 1 ] || die "cannot read $INSTALL_CONF (grep rc $_ucb_rc) — backend not switched"
+    # The backend-key write arms are charset-gated like the install twin's
+    # stamp arms (#932 round a S1+W2): docker_host comes from provisioner
+    # output, podman_socket round-trips quote-strip-only from the existing
+    # conf — consumers source this file as root, and an odd byte on a write
+    # arm lands in every later sourcing. EMPTY stays the designed no-key
+    # arm (a backend flip legitimately clears a key); a shape-invalid value
+    # refuses the switch loud — install.conf is left unchanged (the die).
+    case "$docker_host" in
+        *[!A-Za-z0-9._:/-]*)
+            die "refusing to write install.conf — OPENCODE_DOCKER_HOST has an invalid value"
+            ;;
+    esac
+    case "$podman_socket" in
+        *[!A-Za-z0-9._:/-]*)
+            die "refusing to write install.conf — OPENCODE_PODMAN_SOCKET has an invalid value"
+            ;;
+    esac
     # Unique per-process temp (0.0.42e C5): the fixed `.opk-new` sibling
     # let two concurrent `opk config` runs clobber each other's staging
     # file mid-write. Root-created by the sudo tee below — mktemp would

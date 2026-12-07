@@ -333,6 +333,63 @@ handover_core() {
             ;;
     esac
     id -u "$_ho_user" >/dev/null 2>&1 || _ho_err "handover: user '$_ho_user' does not exist"
+    # Group parity with the user side (#932 D3/G3): the group feeds the
+    # chown -h walks below with no further check — a hand-edited
+    # ('devs # shared': the quote-strip above removes only edge quotes)
+    # or renamed conf group passed the empty-only refusal and degraded
+    # into per-entry chown failures ("handover failed: <path>") instead
+    # of the designed one-line refusal. The user-side treatment,
+    # mirrored:
+    #   (1) shape gate — the charset twin of the user case above; a
+    #       garbage-shaped value falls back to the canonical literal,
+    #       sanitized WARN (the OPENCODE_USER arm's contract — the key
+    #       has a canonical literal);
+    #   (2) live-wins — the LIVE primary group of the agent user wins
+    #       over any stale conf entry (heal-index-head's #818 a G1
+    #       shape): the sharing group IS the agent's own usergroup, so
+    #       the probe keys on OPENCODE_USER in BOTH targets (`me` hands
+    #       to DEFAULT_USER:sharing-group, `opencode` to
+    #       OPENCODE_USER:sharing-group — the group is the agent's in
+    #       both). The agent name for the probe is resolved per target:
+    #       in `opencode` mode that is the surfaced `_ho_user` above —
+    #       the same read, already shape-gated and WARNed there (no
+    #       double WARN); in `me` mode the read is fresh here and gets
+    #       the sourced-fallback gates' loud contract (they warn
+    #       sanitized — the value steers which group the live probe
+    #       resolves, the operator should know; git-protection's
+    #       per-call helper gate is the documented quiet exception).
+    #   (3) existence — when the live probe cannot resolve (agent user
+    #       absent, reachable only in `me` mode: `opencode` mode's
+    #       target user IS the agent user and passed the id gate above),
+    #       the conf/canonical value is existence-checked: the one-line
+    #       refusal, never the per-entry failures.
+    case "$_ho_group" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _ho_gbad="$(printf '%s' "$_ho_group" | tr -c 'A-Za-z0-9_.-' '?')"
+            echo "WARN: invalid OPENCODE_GROUP value in install.conf ('$_ho_gbad') — falling back to 'opencode'" >&2
+            _ho_group=opencode
+            ;;
+    esac
+    if [ "$_ho_target" = opencode ]; then
+        _ho_ag=$_ho_user
+    else
+        _ho_ag=$(_ho_getconf OPENCODE_USER)
+        _ho_ag=${_ho_ag:-opencode}
+        case "$_ho_ag" in
+            *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+                _ho_ag_bad="$(printf '%s' "$_ho_ag" | tr -c 'A-Za-z0-9_.-' '?')"
+                echo "WARN: invalid OPENCODE_USER value in install.conf ('$_ho_ag_bad') — the group probe falls back to 'opencode'" >&2
+                _ho_ag=opencode
+                ;;
+        esac
+    fi
+    _ho_live_group="$(id -gn "$_ho_ag" 2>/dev/null || true)"
+    if [ -n "$_ho_live_group" ]; then
+        _ho_group="$_ho_live_group"
+    else
+        getent group "$_ho_group" >/dev/null 2>&1 ||
+            _ho_err "handover: group '$_ho_group' does not exist (agent user '$_ho_ag' unresolvable)"
+    fi
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue
         _ho_np=$(realpath -m "$_ho_a" 2>/dev/null || printf '%s' "$_ho_a")

@@ -191,7 +191,7 @@ _gh_agent="${_gh_agent:-opencode}"
 case "$_gh_agent" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.])
         _gh_bad="$(printf '%s' "$_gh_agent" | tr -c 'A-Za-z0-9_.-' '?')"
-        say "WARN: invalid OPENCODE_USER value in install.conf ('$_gh_bad') — falling back to 'opencode'"
+        say "WARN: invalid OPENCODE_USER value ('$_gh_bad') — falling back to 'opencode'"
         printf '%s WARN invalid OPENCODE_USER value — heal falls back to opencode\n' \
             "$(date '+%F %T')" >>"$_gh_log" 2>/dev/null ||
             say "WARN could not append $_gh_log"
@@ -211,6 +211,24 @@ esac
 _gh_group="${GH_AGENT_GROUP:-$(sed -n 's/^OPENCODE_GROUP=//p' \
     /etc/opencode-permissions-kit/install.conf 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")}"
 _gh_group="${_gh_group:-opencode}"
+# Shape-gate the group value too (#932 G3, the OPENCODE_USER gate's
+# twin above): a garbage-shaped conf/env group reaches the chown
+# operand per-operand and the setfacl birth-net arm verbatim when the
+# live resolution below cannot override (agent user absent) — fall
+# back to the canonical literal, the WARN on stderr AND the audit log
+# (the twin shape, #890 a C5). The live resolution then overrides as
+# before; the WARN still fires — the operator should learn the conf
+# value is corrupted even when the live probe rescues this run.
+case "$_gh_group" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _gh_badg="$(printf '%s' "$_gh_group" | tr -c 'A-Za-z0-9_.-' '?')"
+        say "WARN: invalid OPENCODE_GROUP value ('$_gh_badg') — falling back to 'opencode'"
+        printf '%s WARN invalid OPENCODE_GROUP value — heal falls back to opencode\n' \
+            "$(date '+%F %T')" >>"$_gh_log" 2>/dev/null ||
+            say "WARN could not append $_gh_log"
+        _gh_group=opencode
+        ;;
+esac
 _gh_live_group="$(id -gn "$_gh_agent" 2>/dev/null || true)"
 [ -n "$_gh_live_group" ] && _gh_group="$_gh_live_group"
 

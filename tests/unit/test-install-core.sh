@@ -436,17 +436,18 @@ fi
 # `"$DEFAULT_USER" | tr -c` site (the OPENCODE_MAJOR twin pipes a
 # different variable), and the display-copy wiring is exact-counted —
 # one assignment line targets `_oc_grp_disp` without a `$`, so the
-# count is the seven render uses alone; a reverted render drops the
-# count and reds.
+# count is the render uses alone; a reverted render drops the count
+# and reds. #932 S3 added the eighth use: the conf-stamp write gate's
+# refusal message renders the sanitized group form.
 check_live "install arms DEFAULT_USER with the extraction sanitize (#872)" \
     "$LIB" -Fq '"$DEFAULT_USER" | tr -c'
 check_live "install arms the sharing group with a display copy (#872)" \
     "$LIB" -Fq '_oc_grp_disp="$(printf'
 _og872_n="$(live_src "$LIB" | grep -cF '$_oc_grp_disp')"
-if [ "$_og872_n" -eq 7 ]; then
-    pass "all 7 sharing-group render sites use the display copy (#872)"
+if [ "$_og872_n" -eq 8 ]; then
+    pass "all 8 sharing-group render sites use the display copy (#872, #932 S3)"
 else
-    fail "sharing-group display-copy wiring drifted: $_og872_n of 7 sites (#872)"
+    fail "sharing-group display-copy wiring drifted: $_og872_n of 8 sites (#872, #932 S3)"
 fi
 # the pre-flight wires the python3 health gate (verbatim call pin,
 # #244; the gate function itself stays in install.sh and is matrix-
@@ -1919,6 +1920,119 @@ if [ "$_s902_rc" -eq 0 ] &&
     pass "docker host re-stamp: a failing sed warns and continues, host unchanged (#902 D6)"
 else
     fail "docker host re-stamp failure must warn (rc=$_s902_rc out=$_s902_out) (#902 D6)"
+fi
+
+# --- #932 S3: the conf-stamp write arms are charset-gated ------------------------
+# Every consumer sources install.conf as root (uninstall-core, config.sh,
+# update.sh, status.sh) — a value carrying a newline injects conf lines the
+# sourcing adopts (OPENCHAMBER_POLICY=no, arbitrary assignments). The gate
+# block + heredoc + flip are cut and driven against the scratch conf (the
+# #902 fragment idiom): a green stamp, one loud refusal per ungated key,
+# and the newline probe — the injected line never lands, the live conf
+# file keeps its sentinel.
+_s932_frag="$(_s902_cut 'The conf-stamp write arms are charset-gated' 'log "install.conf written')"
+_s932_frag="$(printf '%s' "$_s932_frag" | sed "s|/etc/opencode-permissions-kit/install.conf|$_s902_conf|g")"
+_s932_drv() { # $1 = variable prelude; drives the write-gate fragment
+    _s902_eval "$1
+_tmp_track() { :; }
+# The cut starts at the gate comment — the staging-file assignment sits
+# above it in the shipped flow and is supplied here (the sed path
+# rewrite already pointed both the tmp and the flip at the scratch conf).
+_INSTALL_CONF_TMP=\"$_s902_conf.opk-new.$$\"
+_oc_grp_disp=clean-grp
+DEFAULT_USER=dev932
+OPENCODE_USER=oc932
+DDEV_VERSION=9.9.9
+CONTAINER_BACKEND=docker-rootless
+DDEV_DEV_OWNED=false
+OPENCHAMBER_POLICY=yes
+KIT_BRANCH=master
+VERSION=9.9.9
+$_s932_frag"
+}
+printf 'SENTINEL=keep\n' >"$_s902_conf"
+_s932_drv 'OPENCODE_GROUP=grp932
+OPENCODE_DOCKER_HOST=unix:///run/user/1000/docker.sock
+OPENCODE_PODMAN_SOCKET='
+if [ "$_s902_rc" -eq 0 ] &&
+    grep -qF 'OPENCODE_GROUP=grp932' "$_s902_conf" &&
+    grep -qF 'OPENCODE_DOCKER_HOST=unix:///run/user/1000/docker.sock' "$_s902_conf"; then
+    pass "install.conf stamp: charset-clean values write through (#932 S3 green leg)"
+else
+    fail "install.conf stamp green leg broken (rc=$_s902_rc out=$_s902_out) (#932 S3)"
+fi
+printf 'SENTINEL=keep\n' >"$_s902_conf"
+_s932_drv "OPENCODE_GROUP='devs shared'
+OPENCODE_DOCKER_HOST=unix:///run/user/1000/docker.sock"
+if [ "$_s902_rc" -ne 0 ] &&
+    printf '%s' "$_s902_out" | grep -qF 'refusing to write install.conf — OPENCODE_GROUP has an invalid value' &&
+    ! grep -qF 'OPENCODE_GROUP=' "$_s902_conf" &&
+    grep -qF 'SENTINEL=keep' "$_s902_conf"; then
+    pass "install.conf stamp: a garbage OPENCODE_GROUP aborts before the write (#932 S3)"
+else
+    fail "install.conf stamp garbage-group arm (rc=$_s902_rc out=$_s902_out) (#932 S3)"
+fi
+printf 'SENTINEL=keep\n' >"$_s902_conf"
+_s932_drv "OPENCODE_GROUP=\$(printf 'devs\nOPENCHAMBER_POLICY=no')
+OPENCODE_DOCKER_HOST=unix:///run/user/1000/docker.sock"
+if [ "$_s902_rc" -ne 0 ] &&
+    printf '%s' "$_s902_out" | grep -qF 'refusing to write install.conf — OPENCODE_GROUP' &&
+    ! grep -qF 'OPENCHAMBER_POLICY=no' "$_s902_conf" &&
+    grep -qF 'SENTINEL=keep' "$_s902_conf"; then
+    pass "install.conf stamp: a newline-bearing group value cannot inject conf lines (#932 S3)"
+else
+    fail "install.conf stamp newline-injection arm (rc=$_s902_rc out=$_s902_out) (#932 S3)"
+fi
+printf 'SENTINEL=keep\n' >"$_s902_conf"
+_s932_drv "OPENCODE_GROUP=grp932
+OPENCODE_DOCKER_HOST='unix:///run/x y'"
+if [ "$_s902_rc" -ne 0 ] &&
+    printf '%s' "$_s902_out" | grep -qF 'refusing to write install.conf — OPENCODE_DOCKER_HOST has an invalid value' &&
+    grep -qF 'SENTINEL=keep' "$_s902_conf"; then
+    pass "install.conf stamp: a garbage OPENCODE_DOCKER_HOST aborts before the write (#932 S3)"
+else
+    fail "install.conf stamp garbage-docker-host arm (rc=$_s902_rc out=$_s902_out) (#932 S3)"
+fi
+printf 'SENTINEL=keep\n' >"$_s902_conf"
+_s932_drv "OPENCODE_GROUP=grp932
+OPENCODE_PODMAN_SOCKET=\$(printf 'unix:///run/p\nEVIL=no')"
+if [ "$_s902_rc" -ne 0 ] &&
+    printf '%s' "$_s902_out" | grep -qF 'refusing to write install.conf — OPENCODE_PODMAN_SOCKET has an invalid value' &&
+    ! grep -qF 'EVIL=no' "$_s902_conf" &&
+    grep -qF 'SENTINEL=keep' "$_s902_conf"; then
+    pass "install.conf stamp: a newline-bearing socket value cannot inject conf lines (#932 S3)"
+else
+    fail "install.conf stamp newline-socket arm (rc=$_s902_rc out=$_s902_out) (#932 S3)"
+fi
+# The re-stamp acceptance is the same write surface (the provisioner
+# output interpolates through sed into the root-sourced conf): a valid
+# value adopts, a garbage value keeps the variable at its stamped form
+# and announces the skip (the soft failed-sed shape — provisioning
+# already succeeded). The cut skips the if-header line (the awk
+# start-needle is consumed), so the driver opens it explicitly.
+_s932_rsfrag="$(_s902_cut 'if [ -n "$_sock" ]; then' '# { grep -v || true }')"
+_s902_eval "_sock='OPENCODE_DOCKER_HOST=unix:///run/user/1000/docker.sock'
+OPENCODE_DOCKER_HOST=oldhost
+if [ -n \"\$_sock\" ]; then
+$_s932_rsfrag
+echo \"res=\$OPENCODE_DOCKER_HOST\""
+if [ "$_s902_rc" -eq 0 ] && printf '%s\n' "$_s902_out" | grep -qF 'res=unix:///run/user/1000/docker.sock'; then
+    pass "docker host re-stamp: a charset-clean provisioner value adopts (#932 S3)"
+else
+    fail "re-stamp green leg broken (rc=$_s902_rc out=$_s902_out) (#932 S3)"
+fi
+_s902_eval "_sock='OPENCODE_DOCKER_HOST=x
+EVIL=no'
+OPENCODE_DOCKER_HOST=oldhost
+if [ -n \"\$_sock\" ]; then
+$_s932_rsfrag
+echo \"res=\$OPENCODE_DOCKER_HOST\""
+if [ "$_s902_rc" -eq 0 ] &&
+    printf '%s\n' "$_s902_out" | grep -qF 'res=oldhost' &&
+    printf '%s\n' "$_s902_out" | grep -qF 'invalid OPENCODE_DOCKER_HOST value — install.conf keeps its stamped value'; then
+    pass "docker host re-stamp: a newline-bearing provisioner value is refused, the variable stays stamped (#932 S3)"
+else
+    fail "re-stamp skip arm broken (rc=$_s902_rc out=$_s902_out) (#932 S3)"
 fi
 
 # Install-side hook loop (the update-side C4/C5 twins): three-way probes

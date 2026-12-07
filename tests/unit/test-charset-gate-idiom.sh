@@ -115,10 +115,10 @@ fi
 # the header says so).
 _exact="$(grep -hF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]' -- "$@" | wc -l)"
 _hfiles="$(grep -lF '*[!A-Za-z0-9_.-]*' -- "$@" | wc -l)"
-if [ "${_exact:-0}" -ge 26 ] && [ "${_hfiles:-0}" -ge 19 ]; then
-    pass "corpus: ${_exact} canonical pattern lines over ${_hfiles} files (floors 26/19)"
+if [ "${_exact:-0}" -ge 36 ] && [ "${_hfiles:-0}" -ge 20 ]; then
+    pass "corpus: ${_exact} canonical pattern lines over ${_hfiles} files (floors 36/20)"
 else
-    fail "corpus: census collapsed (lines=${_exact:-0} files=${_hfiles:-0}, floors 26/19 — a gate lost the idiom bytes or the floors are stale)"
+    fail "corpus: census collapsed (lines=${_exact:-0} files=${_hfiles:-0}, floors 36/20 — a gate lost the idiom bytes or the floors are stale)"
 fi
 
 suite_done "charset-gate idiom census tests"

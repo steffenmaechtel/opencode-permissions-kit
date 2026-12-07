@@ -950,6 +950,37 @@ do_plan_phase() {
     # mktemp cannot create in the root-only conf dir).
     _INSTALL_CONF_TMP="/etc/opencode-permissions-kit/install.conf.opk-new.$$"
     _tmp_track "$_INSTALL_CONF_TMP"
+    # The conf-stamp write arms are charset-gated like their sibling
+    # keys (#932 S3): every consumer SOURCES this file as root
+    # (uninstall-core, config.sh, update.sh, status.sh) — a value
+    # carrying a newline injects conf lines the sourcing adopts (the
+    # probe: OPENCODE_GROUP=<newline>OPENCHAMBER_POLICY=no). The three
+    # ungated inputs: OPENCODE_GROUP is the live `id -gn` probe result
+    # (or its OPENCODE_USER fallback echo, step 1) over a root-owned
+    # group database, the two backend values round-trip raw from a
+    # previous conf (step 0's quote-strip-only sed reads). The stamp is
+    # load-bearing, so a shape-invalid value aborts the install loud —
+    # the sanitized group form in the message (the DEFAULT_USER gate's
+    # sibling contract). The raw-value argv gates at the step-1 operands
+    # keep routing to #886 — this gate covers only the WRITE arms.
+    case "$OPENCODE_GROUP" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            echo "  error: refusing to write install.conf — OPENCODE_GROUP has an invalid value ('$_oc_grp_disp')" >&2
+            exit 1
+            ;;
+    esac
+    case "$OPENCODE_DOCKER_HOST" in
+        *[!A-Za-z0-9._:/-]*)
+            echo "  error: refusing to write install.conf — OPENCODE_DOCKER_HOST has an invalid value" >&2
+            exit 1
+            ;;
+    esac
+    case "$OPENCODE_PODMAN_SOCKET" in
+        *[!A-Za-z0-9._:/-]*)
+            echo "  error: refusing to write install.conf — OPENCODE_PODMAN_SOCKET has an invalid value" >&2
+            exit 1
+            ;;
+    esac
     sudo tee "$_INSTALL_CONF_TMP" >/dev/null <<EOF || {
 DEFAULT_USER=$DEFAULT_USER
 OPENCODE_USER=$OPENCODE_USER
@@ -992,7 +1023,23 @@ EOF
     }
     _sock=$(echo "$_setup_out" | sed -n 's/^\(OPENCODE_DOCKER_HOST=.*\)/\1/p' | tail -1)
     if [ -n "$_sock" ]; then
-        OPENCODE_DOCKER_HOST="${_sock#OPENCODE_DOCKER_HOST=}"
+        _sock_val="${_sock#OPENCODE_DOCKER_HOST=}"
+        # Same write-arm gate as the stamp heredoc above (#932 S3
+        # sweep): the re-stamp interpolates the provisioner-reported
+        # value into the root-sourced conf through sed — a newline or
+        # shell byte in it would inject conf lines just the same. On a
+        # violation install.conf keeps its stamped value and the skip
+        # is announced (the failed-sed arm's soft shape — provisioning
+        # itself already succeeded, an abort here would waste it).
+        case "$_sock_val" in
+            *[!A-Za-z0-9._:/-]*)
+                ui_warn "provisioner reported an invalid OPENCODE_DOCKER_HOST value — install.conf keeps its stamped value"
+                log "OPENCODE_DOCKER_HOST re-stamp SKIPPED (invalid provisioner output)"
+                ;;
+            *)
+                OPENCODE_DOCKER_HOST="$_sock_val"
+                ;;
+        esac
     fi
     # { grep -v || true }: display-only filter — grep -v exits 1 when the
     # setup output consists solely of OPENCODE_ key lines, which pipefail

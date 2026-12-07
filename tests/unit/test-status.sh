@@ -3948,6 +3948,44 @@ else
     fail "status.sh DEFAULT_USER gate arms (#896 S3; flag=$_du966_flag ok=$_du966_ok empty=$_du966_empty)"
 fi
 
+# --- #932: the OPENCODE_GROUP shape gate (the sourced-fallback sibling) ---------
+# Extract and drive REAL (the same idiom as the OPENCODE_USER block
+# above): a garbage-shaped conf group falls back to the canonical
+# literal behind a sanitized WARN (the raw value would feed id -gn and
+# the report rows when the live probe cannot override); a valid custom
+# group passes through silently; an EMPTY value keeps its silent
+# fallback arm (the absent-key shape — only corruption warns).
+_og932G="$(sed -n '/^case "$OPENCODE_GROUP" in$/,/^esac$/p' "$STATUS")"
+if [ -n "$_og932G" ] && printf '%s' "$_og932G" | grep -q 'falling back'; then
+    pass "status.sh OPENCODE_GROUP shape gate extractable (#932)"
+else
+    fail "status.sh OPENCODE_GROUP shape gate extractable (#932)"
+fi
+_og932_bad=$(
+    OPENCODE_GROUP="devs shared"
+    eval "$_og932G" 2>"$_f2bW/og932-bad.log"
+    printf '%s' "$OPENCODE_GROUP"
+)
+_og932_ok=$(
+    OPENCODE_GROUP="untest-grp"
+    eval "$_og932G" 2>"$_f2bW/og932-ok.log"
+    printf '%s' "$OPENCODE_GROUP"
+)
+_og932_empty=$(
+    OPENCODE_GROUP=""
+    eval "$_og932G" 2>"$_f2bW/og932-empty.log"
+    printf '%s' "$OPENCODE_GROUP"
+)
+if [ "$_og932_bad" = "opencode" ] &&
+    grep -q 'WARN: invalid OPENCODE_GROUP value in install.conf' "$_f2bW/og932-bad.log" &&
+    grep -qF 'devs?shared' "$_f2bW/og932-bad.log" &&
+    [ "$_og932_ok" = "untest-grp" ] && [ ! -s "$_f2bW/og932-ok.log" ] &&
+    [ "$_og932_empty" = "" ] && [ ! -s "$_f2bW/og932-empty.log" ]; then
+    pass "status.sh OPENCODE_GROUP gate arms: garbage falls back loud, valid and empty passthrough silent (#932)"
+else
+    fail "status.sh OPENCODE_GROUP gate arms (#932; bad=$_og932_bad ok=$_og932_ok empty=$_og932_empty)"
+fi
+
 # --- pr-00263 a F11: a shape-invalid advisory feed is "unavailable", never a traceback
 # The embedded python is extracted and driven REAL both directions: a
 # dict envelope exits 1 SILENT (the old shape raised a raw traceback on

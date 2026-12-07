@@ -209,7 +209,20 @@ un_context_load() {
     OPENCODE_USER="${OPENCODE_USER:-opencode}"
     un_opencode_user_gate
     un_developer_user_gate
-    # Sharing group: the opencode user's own usergroup; prefer the live value.
+    # Sharing group: the opencode user's own usergroup; prefer the live
+    # value. Shape gate first (#932 sweep, the sourced-fallback sibling
+    # contract): a garbage-shaped conf group feeds the gpasswd -d and
+    # chown revert operands below when the live probe cannot override —
+    # fall back to the canonical literal, sanitized WARN. An EMPTY value
+    # keeps its silent fallback arm (the absent-key shape, no WARN —
+    # only corruption warns).
+    case "${OPENCODE_GROUP:-}" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _un_og_bad="$(printf '%s' "${OPENCODE_GROUP:-}" | tr -c 'A-Za-z0-9_.-' '?')"
+            echo "WARN: invalid OPENCODE_GROUP value in install.conf ('$_un_og_bad') — falling back to 'opencode'" >&2
+            OPENCODE_GROUP=opencode
+            ;;
+    esac
     OPENCODE_GROUP="${OPENCODE_GROUP:-opencode}"
     LIVE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"
     if [ -n "$LIVE_GROUP" ]; then
