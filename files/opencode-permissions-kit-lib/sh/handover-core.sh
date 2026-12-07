@@ -184,16 +184,23 @@ _ho_gwalk() {
 # deliberately NOT [ -L ]-checked here — a link operand is a
 # legitimate lchown target, and -h makes the act safe by
 # construction. user and group travel as fixed argv, never
-# interpolated into the worker string.
+# interpolated into the worker string. The root travels as the
+# worker's $1 — the gwalk's argv order — because the per-batch
+# scan-root recheck at the head tests $1: the historical
+# <user> <group> <root> order handed the worker the USERNAME
+# there, the recheck lstatted that name as a relative path and
+# the refusal was dead code — a root swapped between the scan and
+# the batch ran silently through the swap onto out-of-tree
+# entries (#962 D8).
 _ho_owalk() {
     find "$1" -exec sh -c '
         if [ -L "$1" ]; then
             echo "  warn: scan root $1 became a symlink — batch refused" >&2
             exit 1
         fi
-        _u="$1"
-        _g="$2"
-        _root=$3
+        _root=$1
+        _u="$2"
+        _g="$3"
         shift 3
         _fail=0
         for _p in "$@"; do
@@ -225,7 +232,7 @@ _ho_owalk() {
             chown -h "$_u:$_g" "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
-    ' sh "$2" "$3" "$1" {} +
+    ' sh "$1" "$2" "$3" {} +
 }
 
 # _ho_sealed_note <root>: dry-run preview helper — counts sealed
@@ -387,6 +394,22 @@ handover_core() {
             */ | */. | *//* | */./* | */.. | */../* | .. | ../*)
                 _ho_err "handover: '$_ho_a' carries a slash/dotdot path form — pass the path itself""\
  (symlink gates cannot see through trailing slashes or .. components)"
+                ;;
+        esac
+        # Dash-leading operands join the refusal (#962 D6): none of
+        # the slash/dotdot forms above matches a leading dash, but the
+        # raw spelling dies inside argv parsing — realpath -m reads it
+        # as an option (the fallback above keeps the raw form) and the
+        # workers' find "$1" parses it as a predicate ("unknown
+        # predicate"). Every act fails or is refused, nothing silent —
+        # but no message named the operand spelling as the cause. The
+        # ./ prefix reaches the executors dash-free; refuse the bare
+        # form with that hint (--dry-run is consumed above and never
+        # reaches this gate).
+        case "$_ho_a" in
+            -*)
+                _ho_err "handover: '$_ho_a' starts with a dash — pass it as './$_ho_a'""\
+ (dash-leading paths parse as command options, never as paths)"
                 ;;
         esac
         # A .git FILE operand is the git-protection POINTER itself

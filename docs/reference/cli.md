@@ -459,8 +459,9 @@ whole home directories are refused — hand over project trees, not systems
 component of the chain leading to it — are refused too, as are operands
 carrying a trailing or doubled slash, a `..` component anywhere in the
 path, or a `.` component in mid-path or trailing position (`.` and `./x`
-stay fine): the kit never hands a tree over through a link (`--dry-run`
-lists the refusals it would make). The
+stay fine), or a spelling that starts with a dash (`-x` parses as a
+command option — pass it as `./-x`): the kit never hands a tree over
+through a link (`--dry-run` lists the refusals it would make). The
 chown/chmod passes are ordered per direction so a planted link cannot steer
 them; pre-arranged group/world-writable paths survive the passes in either
 order. Sealed [git-protection](../how-to/git-protection.md) pointers (a `.git` pointer

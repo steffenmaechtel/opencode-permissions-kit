@@ -720,6 +720,34 @@ case "$errout" in
         ;;
 esac
 
+# dash-leading operands are refused with the ./ hint (#962 D6): none of
+# the slash/dotdot forms above matches a leading dash, but the raw
+# spelling dies inside argv parsing — realpath -m reads "-x" as an
+# option and the workers' find parses it as a predicate, so every act
+# failed with no message naming the spelling as the cause. The ./
+# prefix is the working shape — the positive control drives it against
+# a real dash-named dir from a scratch cwd.
+errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me -x 2>&1 >/dev/null || true)"
+case "$errout" in
+    *"starts with a dash"*" './-x'"*)
+        pass "handover refuses dash-leading operand with the ./ hint (D6)"
+        ;;
+    *)
+        fail "handover dash-leading operand not refused with hint (got: $errout)"
+        ;;
+esac
+mkdir -p "$WORK/-x"
+_dash_out="$(cd "$WORK" && OPK_INSTALL_CONF="$WORK/install.conf" \
+    "$BIN/opk" handover me ./-x --dry-run 2>&1 || true)"
+case "$_dash_out" in
+    *"would hand over: ./-x "*)
+        pass "handover accepts the ./-x spelling the hint names (D6)"
+        ;;
+    *)
+        fail "handover ./-x spelling did not plan (got: $_dash_out)"
+        ;;
+esac
+
 # --dry-run: plan only, no changes, no sudo, exit 0
 rm -f "${WORK:?}/sudo-marker"
 _hd_rc=0
@@ -1008,6 +1036,45 @@ if [ "$_ho759c2r_rc" -ne 0 ] &&
 else
     fail "C2 gwalk: root swap not refused (rc=$_ho759c2r_rc out=$_ho759c2r_out)"
 fi
+# C2 owalk twin (#962 D8): the same swapped scan root driven through
+# the OWALK must refuse the batch too. The historical bug lived in the
+# INVOCATION line — it passed the root as the worker's $3, so the head
+# recheck lstatted the USERNAME (worker $1) and never fired: the batch
+# ran silently through the swap onto out-of-tree entries (rc 0, no
+# warn). The drive is therefore FUNCTION-level (the real invocation
+# included): a body-only extraction hand-feeds root as $1 and cannot
+# see the bug — the sabotage cycle caught exactly that vacuous first
+# cut. The root is swapped BEFORE the call (the scan-to-exec window):
+# find -P still execs the worker with the link itself as the sole
+# entry, and the live recheck refuses it before any act. Asserts the
+# named warn and the chown-stub log ABSENCE — the worker's rc is not
+# asserted (the function returns find's rc; -exec + rc propagation is
+# find-specific and not portable).
+_ho962="$(work_new)"
+mkdir -p "$_ho962/root" "$_ho962/away" "$_ho962/bin"
+echo a >"$_ho962/root/file1"
+echo v >"$_ho962/away/file2"
+mv "$_ho962/root" "$_ho962/root.bak"
+ln -s "$_ho962/away" "$_ho962/root"
+cat >"$_ho962/bin/chown" <<'EOS'
+#!/bin/sh
+echo "chown $*" >>"${HO962_LOG:?}"
+exit 0
+EOS
+chmod 755 "$_ho962/bin/chown"
+_ho962_out="$(HO962_LOG="$_ho962/log" PATH="$_ho962/bin:$PATH" \
+    sh -c '. "$1" && _ho_owalk "$2" "$(id -un)" "$(id -gn)"' \
+    _ "$HOCORE" "$_ho962/root" 2>&1 || true)"
+if printf '%s\n' "$_ho962_out" | grep -qF 'became a symlink'; then
+    pass "962 owalk: a swapped scan root refuses the batch (D8)"
+else
+    fail "962 owalk: root swap not refused (out=$_ho962_out)"
+fi
+if [ -f "$_ho962/log" ]; then
+    fail "962 owalk: entries were acted on through the swap (log: $(cat "$_ho962/log"))"
+else
+    pass "962 owalk: no entry chowned through the swapped root (D8)"
+fi
 # C4: a failing entry fails the walk loud AND names itself (the
 # un-masked stderr the wave promises).
 cat >"$_ho759c2/bin/chmod" <<'EOS'
@@ -1186,6 +1253,8 @@ done
 # markdown stays rider-exempt per conventions.md "Source-counting pins")
 check "docs: cli.md handover guardrail names the .. refusal invariant (#926)" \
     grep -qF -- 'a `..` component anywhere' "$CLI_MD"
+check "docs: cli.md handover guardrail names the dash-spelling refusal (#962 D6)" \
+    grep -qF -- 'pass it as `./-x`' "$CLI_MD"
 
 # --- #415 extraction wiring: resolver loud abort + pairing guard --------------------
 # A damaged library (handover-core.sh missing) must refuse loud, never
