@@ -101,7 +101,7 @@ fi
 TODAY=${FORCE_TODAY:-$(date +%F)}
 METAS=internal/rules-meta
 
-SCOPE_FILES="AGENTS.md agent/conventions.md agent/test-fidelity.md agent/review-concept.md agent/docs-loop.md internal/records/rules-meta.md tests/AGENTS.md"
+SCOPE_FILES="AGENTS.md agent/conventions.md agent/test-fidelity.md agent/review-concept.md agent/docs-loop.md agent/gates.md agent/ci-watch.md internal/records/rules-meta.md tests/AGENTS.md"
 ACTIVE_SECTIONS="AGENTS.md#rules"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/conventions.md#interactive-prompts-yn"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/conventions.md#script-output-style"
@@ -143,6 +143,12 @@ ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#suites-are-the-standin
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#parallel-reviewer-agents"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#the-pre-release-review-cycle"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#release-gate"
+ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/gates.md#the-wave-tail-pr-ci-watch"
+ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/ci-watch.md#the-native-watch"
+ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/ci-watch.md#the-wrapper-the-start-phase"
+ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/ci-watch.md#interpreting-the-watch-exit"
+ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/ci-watch.md#tolerated-red-lanes"
+ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/ci-watch.md#the-empty-run-list"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/docs-loop.md#what-doc-waves-owe-beyond-the-ordinary-loop"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/docs-loop.md#promotion-recurrence-is-the-gate"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/docs-loop.md#when-a-docs-wave-runs"

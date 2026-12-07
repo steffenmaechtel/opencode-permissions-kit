@@ -345,6 +345,21 @@ grep -qF -- 'Checkout scripts run as root' "$REPO_ROOT/CONTRIBUTING.md" ||
 grep -qF -- 'self-elevate' "$REPO_ROOT/CONTRIBUTING.md" ||
     echo "FAIL CONTRIBUTING.md: self-elevation warning missing (#506 a C2)" >>"$TMP"
 
+# --- opk-agent-feedback#205: the creation-time PR-body contract lives
+# in gates.md's wave tail — the Track line's shape sits there (the
+# session writing the body at PR creation follows the router and
+# gates.md, never review-concept.md). Sabotage: move the shape back
+# into review-concept or drop the tail's contract paragraph — this
+# goes red.
+grep -qF -- 'Track: shipped|non-shipped (paths)' "$REPO_ROOT/agent/gates.md" ||
+    echo "FAIL gates.md: Track-line shape missing from the wave tail (opk-agent-feedback#205)" >>"$TMP"
+# --- the CI-watch split (same wave): the canonical wrapper invocation
+# lives in agent/ci-watch.md, reachable from both gates.md and
+# review-concept.md. Sabotage: delete the invocation fence from the
+# moved rule unit — this goes red.
+grep -qF -- 'gh pr checks <PR> --watch --fail-fast --interval 30' "$REPO_ROOT/agent/ci-watch.md" ||
+    echo "FAIL ci-watch.md: canonical watch invocation missing (opk-agent-feedback#205)" >>"$TMP"
+
 # --- a W3 (pr-00256): cli.md keeps the advisories exception ------------------
 # The missing-library claim must keep its exception clause (status.sh's
 # advisories row names the skipped checks, not the file). Sabotage: shorten

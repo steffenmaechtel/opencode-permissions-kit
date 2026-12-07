@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**234 metas · 229 active · 5 retired · 0 review-pending · next due 2026-12-06**
+**234 metas · 229 active · 5 retired · 9 review-pending · next due 2026-12-06**
 
 ## Actionable
 
 - **Review pending:** none
-- **Amended — pending:** none
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0127 (2026-12-07), RM-0154 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0234 (2026-12-07)
 
 ## AGENTS.md
 
@@ -31,6 +31,38 @@
 | [RM-0104](0/1/0/RM-0104.md) | The kit never edits user-owned | active | approved | 6m | 2027-05-26 |
 | [RM-0105](0/1/0/RM-0105.md) | Run the L1–L7 checklist before | active | approved | 6m | 2027-05-26 |
 | [RM-0218](0/2/1/RM-0218.md) | AGENTS.md does not grow past | active | approved | 1m | 2026-12-23 |
+
+## agent/ci-watch.md
+
+### The native watch
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0206](0/2/0/RM-0206.md) | The preferred CI watch is | active | **amended — pending** | 1m | 2027-01-05 |
+
+### The wrapper (the start phase)
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0232](0/2/3/RM-0232.md) | The native watch runs inside | active | **amended — pending** | 1m | 2027-01-05 |
+
+### Interpreting the watch exit
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0233](0/2/3/RM-0233.md) | The MIDDLE phase interprets the | active | **amended — pending** | 1m | 2027-01-05 |
+
+### Tolerated-red lanes
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0234](0/2/3/RM-0234.md) | A PR carrying TOLERATED-RED lanes | active | **amended — pending** | 1m | 2027-01-05 |
+
+### The empty run list
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | **amended — pending** | 1m | 2027-01-05 |
 
 ## agent/conventions.md
 
@@ -214,6 +246,14 @@
 |---|---|---|---|---|---|
 | [RM-0216](0/2/1/RM-0216.md) | Stale-close is a recorded disposition | active | approved | 1m | 2027-01-05 |
 
+## agent/gates.md
+
+### The wave tail: PR, CI watch
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0160](0/1/6/RM-0160.md) | The PR body's closing keyword | active | **amended — pending** | 1m | 2026-12-16 |
+
 ## agent/review-concept.md
 
 ### Review scope: snapshot and diff
@@ -262,7 +302,6 @@
 |---|---|---|---|---|---|
 | [RM-0124](0/1/2/RM-0124.md) | Track selection is mechanical | active | approved | 1m | 2027-01-05 |
 | [RM-0125](0/1/2/RM-0125.md) | Round typing names what | active | approved | 6m | 2027-06-05 |
-| [RM-0160](0/1/6/RM-0160.md) | The PR body's closing keyword | active | approved | 1m | 2026-12-16 |
 | [RM-0169](0/1/6/RM-0169.md) | A release PR is shipped-track | retired | approved | 1m | 2026-12-17 |
 
 ### Review tracks: shipped and non-shipped
@@ -280,7 +319,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0126](0/1/2/RM-0126.md) | Curation: the MAIN | active | approved | 6m | 2027-06-05 |
-| [RM-0127](0/1/2/RM-0127.md) | Verification: every curated | active | approved | 1m | 2026-12-17 |
+| [RM-0127](0/1/2/RM-0127.md) | Verification: every curated | active | **amended — pending** | 1m | 2026-12-17 |
 | [RM-0210](0/2/1/RM-0210.md) | Severity anchors for process/bookkeeping | active | approved | 1m | 2026-12-22 |
 
 ### Reviewer freshness
@@ -300,15 +339,10 @@
 | [RM-0128](0/1/2/RM-0128.md) | One comment per review | active | approved | 6m | 2027-06-05 |
 | [RM-0129](0/1/2/RM-0129.md) | Size guard: GitHub caps | active | approved | 6m | 2027-06-05 |
 | [RM-0153](0/1/5/RM-0153.md) | PR-body edits for wave-authored | active | approved | 1m | 2026-12-15 |
-| [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | approved | 1m | 2027-01-05 |
+| [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 1m | 2026-12-16 |
 | [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 1m | 2026-12-17 |
 | [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | approved | 1m | 2026-12-17 |
-| [RM-0206](0/2/0/RM-0206.md) | The preferred CI watch is | active | approved | 1m | 2027-01-05 |
-| [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | approved | 1m | 2027-01-05 |
-| [RM-0232](0/2/3/RM-0232.md) | The native watch runs inside | active | approved | 1m | 2027-01-05 |
-| [RM-0233](0/2/3/RM-0233.md) | The MIDDLE phase interprets the | active | approved | 1m | 2027-01-05 |
-| [RM-0234](0/2/3/RM-0234.md) | A PR carrying TOLERATED-RED lanes | active | approved | 1m | 2027-01-05 |
 
 ### Fixes close classes, not sites
 
@@ -366,7 +400,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0080](0/0/8/RM-0080.md) | The main agent runs a strong | active | approved | 6m | 2027-06-05 |
+| [RM-0080](0/0/8/RM-0080.md) | The main agent runs a | active | **amended — pending** | 6m | 2027-06-05 |
 | [RM-0081](0/0/8/RM-0081.md) | Reviewer subagents get ad-hoc | active | approved | 6m | 2027-05-20 |
 | [RM-0082](0/0/8/RM-0082.md) | A coverage claim is NEVER | active | approved | 1m | 2026-12-17 |
 | [RM-0083](0/0/8/RM-0083.md) | For snapshot-scope reviews (the | active | approved | 1m | 2026-12-17 |

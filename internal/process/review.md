@@ -32,6 +32,11 @@ archived corpus of the repo-file era lives at tag `review-corpus`
   is the case's whole review record — round comments, pushes, CI
   runs. No case folders are created, nothing is committed under
   `internal/reviews/`.
+- **The session's model is your session-start choice** — both house
+  tiers run main sessions, and the main session's duties (curation,
+  verification, loop ownership) are model-independent
+  ([agent/review-concept.md](../../agent/review-concept.md),
+  "Parallel reviewer agents").
 
 ## Commissioning the review tracks
 
@@ -40,8 +45,9 @@ Track selection is mechanical (the blast-radius axis,
 typing and tiering" and "Review tracks: shipped and non-shipped"):
 any shipped file (`files/**`) in the PR's diff means shipped track;
 a non-shipped-only diff means non-shipped track. The implementing
-session states the track in the PR body (`Track:
-shipped|non-shipped (paths)`); the review session re-derives it
+session states the track in the PR body (the Track line's shape and
+agent-side rule: agent/gates.md, "The wave tail"); the review
+session re-derives it
 from the diff before staging round a.
 
 **Who runs the loop (the commission's scope decides):** a
