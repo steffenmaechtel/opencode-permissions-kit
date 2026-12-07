@@ -1,6 +1,7 @@
 #!/bin/sh
 # opencode permissions kit -- uninstall.sh
-# Removes ALL changes made by install.sh. Must be run as your default user with sudo.
+# Removes what install.sh deployed (a few documented leftovers stay
+# behind — see docs/how-to/uninstall.md). Must be run as your default user with sudo.
 #
 # Options:
 #   --yes        Skip all prompts, assume Yes
@@ -146,7 +147,8 @@ OPENCODE_GROUP=""
 
 echo ""
 echo "  ${RED}opencode permissions kit -- UNINSTALL${NC}"
-echo "  This will remove ALL changes made by install.sh."
+echo "  This removes what install.sh deployed; some documented leftovers"
+echo "  stay behind ('What stays behind' in docs/how-to/uninstall.md)."
 echo ""
 
 trace "DEFAULT_USER=$DEFAULT_USER"
@@ -290,7 +292,10 @@ echo "      install-* snapshots and update-* update backups are kit"
 echo "      artifacts — safe to delete. The .agents-backup-* / .claude-backup-*"
 echo "      copies this uninstall may have made hold your agent home's"
 echo "      skills and resources (the only surviving copy after userdel)"
-echo "      — check them before deleting."
+echo "      — check them before deleting. The ddev-migration-* directories"
+echo "      hold your exported project databases (after the user/podman"
+echo "      cleanup above they may be the only surviving copy) — import"
+echo "      them before deleting."
 echo "    - Shell RC files (~/.bashrc, ~/.zshrc, ~/.profile) still contain"
 echo "      lines tagged '# opencode permissions kit' (PATH export,"
 echo "      shell-warn.sh hook, ddev terminal hook). The two hooks carry"

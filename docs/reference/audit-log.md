@@ -37,6 +37,8 @@ outcomes are visible in the command output and the filesystem state.
 - ddev database exports (skipped/result lines)
 - binary upgrades
 - leak-scan findings
+- dry runs (`opk uninstall --dry-run`): entries carry a `[DRY]` mark —
+  they record what the run would have done, never unqualified outcomes
 
 ## At uninstall
 

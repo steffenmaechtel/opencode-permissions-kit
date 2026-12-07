@@ -137,6 +137,34 @@ else
     fail "best-effort: unwritable location is silent and non-fatal (rc=$rc out=$out)"
 fi
 
+# --- 5. dry-run records: [DRY] mark, filterable (#961 U3) ----------------------
+# A --dry-run run changes nothing; its audit entries must not read as
+# unqualified outcome records ("removed" for an op that never ran).
+# log() marks them, driven by the caller's plain DRY_RUN shell variable
+# (the uninstall arg loop sets it; unset or false = the plain format —
+# the control arms pin both spellings). The $-anchored control legs
+# match only the marker-free line shape, so a regression that marks
+# everything reds the controls and a deleted mark reds the dry leg.
+DRYW="$(work_new)" || {
+    echo "log tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+run_lib "$DRYW" 'DRY_RUN=true; log "dry sudoers removed"'
+run_lib "$DRYW" 'DRY_RUN=false; log "false-flag event"'
+run_lib "$DRYW" 'log "unset event"'
+if grep -qE '\[DRY\] dry sudoers removed$' "$DRYW/log/kit.log"; then
+    pass "log(): a DRY_RUN=true record carries the [DRY] mark (#961 U3)"
+else
+    fail "log(): a DRY_RUN=true record carries the [DRY] mark (#961 U3)"
+fi
+if grep -qE '\[x\] false-flag event$' "$DRYW/log/kit.log" &&
+    grep -qE '\[x\] unset event$' "$DRYW/log/kit.log" &&
+    [ "$(grep -c '\[DRY\]' "$DRYW/log/kit.log" || true)" = "1" ]; then
+    pass "log(): DRY_RUN unset/false keep the plain format, exactly one marked line (#961 U3)"
+else
+    fail "log(): control arms — plain format without the mark (#961 U3)"
+fi
+
 # --- N. quoted conf: the admin group resolves through the strip (#786 c A2) ----
 # log_init reads DEFAULT_USER via OPK_INSTALL_CONF (the test seam, the
 # same convention as bin/opk). A hand-quoted value must still resolve
