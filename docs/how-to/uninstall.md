@@ -88,7 +88,10 @@ manual dance (`sudo chattr -i <project>/.git && sudo rm
   snapshots, `update-*` update backups, and the `.agents-backup-*` /
   `.claude-backup-*` copies of the agent home (kept so the resources
   survive `userdel -r`). All safe to delete once you no longer need
-  them.
+  them. The `ddev-migration-*/` directories hold the install-time
+  database exports — after the agent user's rootless container storage
+  is gone they can be the only surviving copy; verify and re-import
+  them before deleting.
 - Shell RC hook lines (`~/.bashrc` / `~/.zshrc` / `~/.profile`, tagged
   `# opencode permissions kit`) — remove the tagged lines manually.
 - Entries `opk ddev-hosts-add` wrote into the **Windows hosts file**

@@ -12,6 +12,8 @@
 #     user / kit admin may read it via their primary group)
 #   - size-based self-rotation: 1 MB -> .1 .. .5, no external logrotate
 #   - one line per event:  <ISO-timestamp> [<script-name>] <message>
+#     (a dry-run record — the caller's DRY_RUN=true — carries a "[DRY] "
+#     prefix before the message)
 #
 # Usage (from a kit script):
 #   . /usr/local/lib/opencode-permissions-kit/sh/log.sh
@@ -86,5 +88,15 @@ log() {
     log_rotate
     ts=$(date -u +%Y-%m-%dT%H:%M:%SZ 2>/dev/null || date +%Y-%m-%dT%H:%M:%S)
     tag=${0##*/}
-    printf '%s [%s] %s\n' "$ts" "$tag" "$*" >>"$LOG_FILE" 2>/dev/null || true
+    # Dry-run records carry a [DRY] mark (#961 U3): a --dry-run run
+    # changes nothing, so an unqualified entry would sit in the
+    # persistent trail as an outcome record ("removed") for an op that
+    # never ran — the file's own rule is the outcome, not the intent
+    # (#211 c W1). Marked instead of suppressed: the dry run stays
+    # auditable and the auditor can filter [DRY]. Plain shell variable
+    # set by the sourcing shell's arg loop (management/uninstall.sh);
+    # unset or false in every other caller, plain format.
+    dry_prefix=""
+    case "${DRY_RUN:-}" in true) dry_prefix="[DRY] " ;; esac
+    printf '%s [%s] %s%s\n' "$ts" "$tag" "$dry_prefix" "$*" >>"$LOG_FILE" 2>/dev/null || true
 }

@@ -829,7 +829,8 @@ from any machine.
 
 ## uninstall.sh
 
-Remove everything the kit installed (see [uninstall](../how-to/uninstall.md)).
+Remove what the kit installed — a few documented leftovers stay behind
+(see [uninstall](../how-to/uninstall.md)).
 
 ```bash
 bash /usr/local/lib/opencode-permissions-kit/management/uninstall.sh

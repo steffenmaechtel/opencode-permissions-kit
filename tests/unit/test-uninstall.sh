@@ -273,15 +273,19 @@ fi
 # the entry names /var/backups/opencode-permissions-kit (since #924 U6
 # with the WHOLE root enumerated, and since #941 a A4 split — kit
 # leaves install-*/update-* are safe to delete, the agent-home copies
-# are recovery material to check), and neither file carries the retired
-# /tmp mktemp shape. The positive legs strip comments first (the
-# source-counting rider).
+# are recovery material to check), and since #961 U4 names all four
+# families: the ddev-migration-*/ dumps hold the exported project
+# databases — check-first material like the agent-home copies. Neither
+# file carries the retired /tmp mktemp shape. The positive legs strip
+# comments first (the source-counting rider).
 if live_src "$UNINSTALL" |
     grep -qF '/var/backups/opencode-permissions-kit:' &&
     live_src "$UNINSTALL" | grep -qF 'install-* snapshots' &&
     live_src "$UNINSTALL" | grep -qF 'update-* update backups' &&
     live_src "$UNINSTALL" | grep -qF '.agents-backup-* / .claude-backup-*' &&
     live_src "$UNINSTALL" | grep -qF 'check them before deleting' &&
+    live_src "$UNINSTALL" | grep -qF 'ddev-migration-* directories' &&
+    live_src "$UNINSTALL" | grep -qF 'hold your exported project databases' &&
     live_src "$INSTALL_CORE" |
     grep -qF 'BACKUP_DIR="$_bk_root/install-' &&
     ! grep -qF '/tmp/opencode-install-backup' "$UNINSTALL" &&
@@ -290,6 +294,22 @@ if live_src "$UNINSTALL" |
     pass "backup paths use the durable /var/backups root"
 else
     fail "backup paths use the durable /var/backups root"
+fi
+# The banner scopes the removal honestly (#961 Q1): the old "removes ALL
+# changes" overclaimed — the stays list documents what the run leaves
+# behind (backups, RC hook lines, the lockout config, ...), and --yes
+# consents past the prompts without changing that. The absence leg is
+# the sanctioned raw negative shape — bare grep over the source bytes,
+# no live_src (conventions "Source-counting pins": absence pins stay
+# un-ridden, a commented-out retired line must keep the pin red —
+# the residue class); the pointer legs pin the stays-list reference
+# that replaces the overclaim.
+if ! grep -qF 'ALL changes' "$UNINSTALL" &&
+    live_src "$UNINSTALL" | grep -qF 'stay behind' &&
+    live_src "$UNINSTALL" | grep -qF 'docs/how-to/uninstall.md'; then
+    pass "banner scopes the removal and points at the stays list (#961 Q1)"
+else
+    fail "banner scopes the removal and points at the stays list (#961 Q1)"
 fi
 # Session hint (issue #73): the running shell keeps the ddev function
 # (helper deleted), PATH/umask and group membership — the uninstall must
