@@ -82,14 +82,17 @@ sudo env KIT_BRANCH="$ref" bash /tmp/opk-entry.sh
 ```
 
 A passing check prints `/tmp/opk-entry.sh: OK` — a digest mismatch
-(`FAILED`) or a manifest without a line for the entry stops the chain
-before the `sudo` line runs.
+(`FAILED`) stops the chain, and so does a manifest without a line for
+the entry: there `sha256sum` reports `no properly formatted checksum
+lines found` instead.
 
 Substitute the ref once in `ref=stable` — the fetch, the manifest URL
 and the `KIT_BRANCH` stamp all take it — and the path of the entry
-script you are streaming, which appears in the `curl` fetch, the
-`grep` filter and the `echo` check line (`files/install.sh` or
-`files/opencode-permissions-kit-lib/management/update.sh`). Refs up to
+script you are streaming, which appears in the `curl` fetch and the
+`grep` filter (`files/install.sh` or
+`files/opencode-permissions-kit-lib/management/update.sh`). The local
+name `/tmp/opk-entry.sh` appears in the fetch target, the check line
+and the `sudo` line and must stay the same in all three. Refs up to
 and including `0.0.60` predate the manifest — the verify recipe needs
 `0.0.61`, a newer tag, or a branch.
 
