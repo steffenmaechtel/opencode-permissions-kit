@@ -845,8 +845,9 @@ Four places carry review knowledge, each with exactly one job:
   representative failure path of it. (RM-0112)
 - Sabotage spot-checks run only against SECURED work, re-secured
   before EVERY single cycle: the cycle starts from a verified-clean
-  tree (`git status --porcelain` empty for the target file; commit or
-  `git stash` pending work first), and the post-sabotage restore is
+  tree (`git status --porcelain -- "$S"` empty for the target file;
+  commit or `git stash` pending work first), and the post-sabotage
+  restore is
   verified content-based — grep the construct the fix introduced,
   never rc alone (rc 0 holds for the pre-fix and post-fix version
   alike, the wipe is invisible to rc by construction; an `--amend`

@@ -148,7 +148,7 @@ cycles needs the post-commit sequence above ("Checksums and generated
 indexes") — opk-agent-feedback#95. The securing
 check is a PER-CYCLE invariant, not one-time phase preparation: every
 single sabotage cycle starts from a verified-clean tree (`git status
---porcelain` empty for the target file) — the PR-#441 loss happened in
+--porcelain -- "$S"` empty for the target file) — the PR-#441 loss happened in
 the SECOND cycle, after a fresh edit had landed uncommitted between two
 cycles. The check is a CHAIN MEMBER, not a step the session runs,
 reads and then overrides: it opens the cycle's own unbroken `&&` chain
