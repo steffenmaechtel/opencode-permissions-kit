@@ -222,7 +222,7 @@ _gh_group="${_gh_group:-opencode}"
 case "$_gh_group" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.])
         _gh_badg="$(printf '%s' "$_gh_group" | tr -c 'A-Za-z0-9_.-' '?')"
-        say "WARN: invalid OPENCODE_GROUP value in install.conf ('$_gh_badg') — falling back to 'opencode'"
+        say "WARN: invalid OPENCODE_GROUP value ('$_gh_badg') — falling back to 'opencode'"
         printf '%s WARN invalid OPENCODE_GROUP value — heal falls back to opencode\n' \
             "$(date '+%F %T')" >>"$_gh_log" 2>/dev/null ||
             say "WARN could not append $_gh_log"

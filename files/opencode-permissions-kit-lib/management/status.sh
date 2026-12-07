@@ -205,8 +205,9 @@ esac
 VERSION="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9_.-' '?')"
 # The sharing group: the opencode user's own usergroup; prefer the live
 # value. Shape gate first (#932 sweep, the OPENCODE_USER gate's twin
-# above): a garbage-shaped conf group feeds id -gn and the report rows
-# below — fall back to the canonical literal, sanitized WARN. An EMPTY
+# above): a garbage-shaped conf group feeds the report rows below (the
+# id -gn probe is fed by the gated user) — fall back to the canonical
+# literal, sanitized WARN. An EMPTY
 # value keeps its silent fallback arm (the absent-key shape, no WARN —
 # only corruption warns).
 case "$OPENCODE_GROUP" in

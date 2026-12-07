@@ -352,17 +352,18 @@ fi
 # The twin + install-core sanitize lines: live-source COUNT pins (the
 # #857 a F5 completion — the behavioral drive for these two sites needs
 # the tui staging / the install flow; the construct line is the pinned
-# surface, comment-strip ridden). update-core carries exactly TWO tr
-# idiom sites (current_opencode_major + the sync_tui_registration twin),
-# install-core exactly three (the OPENCODE_MAJOR stamp + the #872
-# DEFAULT_USER extraction sanitize + the #872 _oc_grp_disp display copy)
-# — a deleted or commented-out sanitize line drops its count and reds.
+# surface, comment-strip ridden). update-core carries exactly THREE tr
+# idiom sites (current_opencode_major + the sync_tui_registration twin +
+# the #932 W1+S2 group re-stamp gate's sanitize), install-core exactly
+# three (the OPENCODE_MAJOR stamp + the #872 DEFAULT_USER extraction
+# sanitize + the #872 _oc_grp_disp display copy) — a deleted or
+# commented-out sanitize line drops its count and reds.
 _tr_uc=$(live_src "$LIB" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
 _tr_ic=$(live_src "$INSTALL_CORE" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
-if [ "$_tr_uc" = "2" ] && [ "$_tr_ic" = "3" ]; then
-    pass "major stamp: all five sanitize sites live (update-core x2, install-core x3) (#842, #857 a F5, #872)"
+if [ "$_tr_uc" = "3" ] && [ "$_tr_ic" = "3" ]; then
+    pass "major stamp: all six sanitize sites live (update-core x3, install-core x3) (#842, #857 a F5, #872, #932 W1+S2)"
 else
-    fail "major stamp: sanitize site drift (update-core=$_tr_uc/2 install-core=$_tr_ic/3) (#842, #857 a F5, #872)"
+    fail "major stamp: sanitize site drift (update-core=$_tr_uc/3 install-core=$_tr_ic/3) (#842, #857 a F5, #872, #932 W1+S2)"
 fi
 
 # --- 9. ddev stamp probe: the old stamp survives when nothing answers --------------
@@ -1296,6 +1297,57 @@ if [ "$_d5f_rc" -ne 0 ] &&
     pass "finalize stage chain: a failing tee dies named, the live conf untouched (#902 sweep)"
 else
     fail "finalize stage chain failure must die named (rc=$_d5f_rc out=$_d5f_out) (#902 sweep)"
+fi
+
+# --- #932 round a W1+S2: the OPENCODE_GROUP re-stamp write arm is gated ---------
+# update_finalize_install_conf interpolates NEW_OPENCODE_GROUP (the live
+# id -gn probe result over a root-owned group database) into the
+# root-sourced conf — a value with a newline injects conf lines the
+# sourcing adopts. The gate refuses loud before any staging: garbage dies
+# named with the sanitized form, the injected line never lands, the live
+# conf keeps its bytes. The GREEN path through the gate is exercised by
+# every existing drive above (the tee-fail drive reaches its die only
+# after the gate passed). Driven through the real function, the #902 a A7
+# injection shape.
+cp "$WORK/conf/install.conf" "$WORK/conf/install.conf.w1-before"
+_w1_rc=0
+_w1_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
+    NEW_OPENCODE_GROUP="devs shared" KIT_BRANCH=stable VERSION=9.9.9 NEW_DDEV_VERSION=1.2.3
+    export NEW_OPENCODE_GROUP KIT_BRANCH VERSION NEW_DDEV_VERSION
+    die() { echo "die: $*"; exit 1; }
+    _tmp_track() { :; }
+    ui_success() { :; }
+    log() { :; }
+    sudo() { "$@"; }
+    . "$1"
+    update_finalize_install_conf
+' _ "$LIB" 2>&1) || _w1_rc=$?
+if [ "$_w1_rc" -ne 0 ] &&
+    printf '%s\n' "$_w1_out" | grep -qF "refusing to write install.conf — OPENCODE_GROUP has an invalid value ('devs?shared')" &&
+    cmp -s "$WORK/conf/install.conf" "$WORK/conf/install.conf.w1-before"; then
+    pass "group re-stamp: a garbage NEW_OPENCODE_GROUP dies named, the conf untouched (#932 W1+S2)"
+else
+    fail "group re-stamp garbage arm broken (rc=$_w1_rc out=$_w1_out) (#932 W1+S2)"
+fi
+_w1n_rc=0
+_w1n_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
+    NEW_OPENCODE_GROUP=$(printf "devs\nOPENCHAMBER_POLICY=no") KIT_BRANCH=stable VERSION=9.9.9 NEW_DDEV_VERSION=1.2.3
+    export NEW_OPENCODE_GROUP KIT_BRANCH VERSION NEW_DDEV_VERSION
+    die() { echo "die: $*"; exit 1; }
+    _tmp_track() { :; }
+    ui_success() { :; }
+    log() { :; }
+    sudo() { "$@"; }
+    . "$1"
+    update_finalize_install_conf
+' _ "$LIB" 2>&1) || _w1n_rc=$?
+if [ "$_w1n_rc" -ne 0 ] &&
+    printf '%s\n' "$_w1n_out" | grep -qF 'refusing to write install.conf — OPENCODE_GROUP' &&
+    cmp -s "$WORK/conf/install.conf" "$WORK/conf/install.conf.w1-before" &&
+    ! grep -qF 'OPENCHAMBER_POLICY=no' "$WORK/conf/install.conf"; then
+    pass "group re-stamp: a newline-bearing group value cannot inject conf lines (#932 W1+S2)"
+else
+    fail "group re-stamp newline arm broken (rc=$_w1n_rc out=$_w1n_out) (#932 W1+S2)"
 fi
 
 # --- timeout two-class probe (#248) ----------------------------------------------

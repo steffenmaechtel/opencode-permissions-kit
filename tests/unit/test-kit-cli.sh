@@ -205,6 +205,64 @@ else
     fail "config.sh OPENCODE_GROUP gate arms (#932; bad=$_og932_bad ok=$_og932_ok empty=$_og932_empty)"
 fi
 
+# --- #932 round a S1+W2: config.sh's backend-key write arms are gated -----------
+# update_install_conf_backend writes both socket keys into the root-sourced
+# conf — docker_host from provisioner output, podman_socket a quote-strip
+# round-trip. The gates refuse the switch loud before any staging; EMPTY
+# stays the designed no-key arm. Driven through the REAL function
+# (extracted by its anchor line, scratch conf, die/_tmp_track/sudo stubs).
+_ucb932="$(sed -n '/^update_install_conf_backend() {/,/^}/p' "$CONFIG_SH")"
+if [ -n "$_ucb932" ] && printf '%s' "$_ucb932" | grep -qF 'refusing to write install.conf — OPENCODE_DOCKER_HOST'; then
+    pass "config.sh backend write-arm gates extractable (#932 S1+W2)"
+else
+    fail "config.sh backend write-arm gates extractable (#932 S1+W2)"
+fi
+_ucb932w="$(work_new)"
+_ucb932_conf="$_ucb932w/install.conf"
+_ucb932_drv() { # $1 = function call line; sets _ucb932_out / _ucb932_rc
+    _ucb932_rc=0
+    _ucb932_out=$(sh -c '
+        die() { echo "die: $*"; exit 1; }
+        _tmp_track() { :; }
+        ui_success() { :; }
+        ui_info() { :; }
+        ui_warn() { :; }
+        log() { :; }
+        sudo() { "$@"; }
+        INSTALL_CONF="$1"
+        eval "$2"
+    ' sh "$_ucb932_conf" "$_ucb932
+$1" 2>&1) || _ucb932_rc=$?
+}
+printf 'SENTINEL=keep\nVERSION=9.9.9\n' >"$_ucb932_conf"
+_ucb932_drv 'update_install_conf_backend docker-rootless "unix:///run/user/1000/docker.sock" ""'
+if [ "$_ucb932_rc" -eq 0 ] &&
+    grep -qF 'OPENCODE_DOCKER_HOST=unix:///run/user/1000/docker.sock' "$_ucb932_conf" &&
+    ! grep -q '^OPENCODE_PODMAN_SOCKET=' "$_ucb932_conf"; then
+    pass "config backend switch: charset-clean values write through, empty socket stays a no-key arm (#932 S1+W2 green)"
+else
+    fail "config backend switch green leg broken (rc=$_ucb932_rc out=$_ucb932_out) (#932 S1+W2)"
+fi
+printf 'SENTINEL=keep\nVERSION=9.9.9\n' >"$_ucb932_conf"
+printf 'SENTINEL=keep\nVERSION=9.9.9\n' >"$_ucb932w/expected"
+_ucb932_drv 'update_install_conf_backend docker-rootless "unix:///run/x y" ""'
+if [ "$_ucb932_rc" -ne 0 ] &&
+    printf '%s\n' "$_ucb932_out" | grep -qF 'die: refusing to write install.conf — OPENCODE_DOCKER_HOST has an invalid value' &&
+    cmp -s "$_ucb932_conf" "$_ucb932w/expected"; then
+    pass "config backend switch: a garbage docker_host dies named, the conf untouched (#932 S1+W2)"
+else
+    fail "config backend switch garbage-docker arm broken (rc=$_ucb932_rc out=$_ucb932_out) (#932 S1+W2)"
+fi
+printf 'SENTINEL=keep\nVERSION=9.9.9\n' >"$_ucb932_conf"
+_ucb932_drv 'update_install_conf_backend podman-rootless "" "$(printf "unix:///run/p\nEVIL=no")"'
+if [ "$_ucb932_rc" -ne 0 ] &&
+    printf '%s\n' "$_ucb932_out" | grep -qF 'die: refusing to write install.conf — OPENCODE_PODMAN_SOCKET has an invalid value' &&
+    ! grep -qF 'EVIL=no' "$_ucb932_conf"; then
+    pass "config backend switch: a newline-bearing socket value cannot inject conf lines (#932 S1+W2)"
+else
+    fail "config backend switch newline-socket arm broken (rc=$_ucb932_rc out=$_ucb932_out) (#932 S1+W2)"
+fi
+
 # status dispatches without sudo (root test envs: euid matches current)
 out="$(run_kit status)" || true
 assert_eq "status dispatches" "status:euid=$(id -u):args=" "$out"
@@ -723,6 +781,26 @@ if [ "$_g932rc" -ne 0 ] &&
     pass "handover: an unresolvable group is the one-line refusal, not per-entry failures (#932 D3)"
 else
     fail "handover: group existence refusal broken (rc=$_g932rc got: $out) (#932 D3)"
+fi
+
+# Round a A5: the me-mode agent-name gate warns loud (the sibling
+# contract — every OPENCODE_USER gate in the tree warns sanitized). A
+# garbage conf agent user in `me` mode: the WARN fires (the value steers
+# which group the live probe resolves), the probe falls back to the
+# canonical literal, the plan never carries the garbage. Env-robust
+# asserts: whether the run then proceeds (opencode user exists) or
+# refuses at the group existence gate depends on the host — the WARN row
+# and the never-steered plan hold in both.
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=-n\nOPENCODE_GROUP=%s\nVERSION=9.9.9\n' \
+    "$(id -un)" "$(id -gn)" >"$WORK/install-flag-ag.conf"
+_a5rc=0
+out="$(OPK_INSTALL_CONF="$WORK/install-flag-ag.conf" "$BIN/opk" handover me --dry-run "$WORK/ho-flag-tree" 2>&1)" || _a5rc=$?
+if printf '%s' "$out" | grep -qF "the group probe falls back to 'opencode'" &&
+    printf '%s' "$out" | grep -qF "invalid OPENCODE_USER value in install.conf ('-n')" &&
+    ! printf '%s' "$out" | grep -qF -- "-n:"; then
+    pass "handover me: a garbage conf agent user warns at the group probe, never steers it (#932 a A5)"
+else
+    fail "handover me: agent-name gate silent or steered (rc=$_a5rc got: $out) (#932 a A5)"
 fi
 
 # unknown target -> usage error naming the choices (hermetic: explicit

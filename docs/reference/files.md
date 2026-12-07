@@ -114,10 +114,13 @@ Key notes:
   `opk update` warns before its confirmation prompt. Every consumer
   resolves the sharing group as the agent user's LIVE primary group —
   the conf value only falls back (a stale entry cannot lock the agent
-  out of its own storage), a garbage-shaped value falls back to the
-  canonical literal behind a sanitized WARN, and the installer refuses
-  to write a shape-invalid `OPENCODE_GROUP` / backend value into the
-  conf at all (the file is sourced by root-run kit code).
+  out of its own storage). A garbage-shaped value falls back to the
+  canonical literal — behind a sanitized WARN at every sourced
+  fallback, handover and the heal hooks (git-protection's per-call
+  helper gate bounces quietly; `opk update`'s pre-flight notice
+  surfaces the value) — and every writer of the keys refuses to write
+  a shape-invalid `OPENCODE_GROUP` / backend value into the conf at
+  all (the file is sourced by root-run kit code).
 - `DDEV_VERSION` is a fallback — `status.sh` reports the live
   `ddev --version` (directly, or through the ddev-as-opencode helper when
   run as root, since ddev ≥ 1.25.4 refuses root).

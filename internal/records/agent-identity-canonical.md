@@ -114,19 +114,21 @@ classifies them:
   that disposition for the GROUP key** (pr-00932 wave a, 2026-12-07):
   every `OPENCODE_GROUP` consumer now carries the shape gate
   (charset twin, canonical fallback — the sourced fallbacks
-  config.sh / status.sh / uninstall-core.sh WARN sanitized, the
-  `_gp_group` / `_ho_group` reader gates stay quiet because they run
-  per call) AND the live-group-wins resolution (`id -gn` over the
+  config.sh / status.sh / uninstall-core.sh, handover and
+  heal-index-head WARN sanitized; `_gp_group`'s helper gate stays
+  quiet because it runs per call — N invocations per run — and the
+  non-canonical value is surfaced by opk update's notice) AND the
+  live-group-wins resolution (`id -gn` over the
   gated agent name) — `_gp_group` and `_ho_group` lost their no-live
   gap, the storage lockout (a stale conf group re-pinning adopted
   gitdirs, round-2 MED) and the birth-net split (g:CONF vs g:LIVE on
   the same storage gitdir) are closed; heal-index-head's group value
-  gained the shape gate its user twin already had. The install-time
-  stamp write arms (install-core: the heredoc keys OPENCODE_GROUP /
-  OPENCODE_DOCKER_HOST / OPENCODE_PODMAN_SOCKET and the
-  provisioner-output re-stamp) are charset-gated — the conf is
-  sourced as root, a newline-bearing value could inject adopted
-  lines. The gates are seam-neutral: they hold under all three #886
+  gained the shape gate its user twin already had. The conf-stamp
+  write arms are charset-gated at every writer of the three keys
+  (install-core's heredoc stamp + provisioner re-stamp, update-core's
+  OPENCODE_GROUP re-stamp, config.sh's backend-key rewrite) — the
+  conf is sourced as root, a newline-bearing value could inject
+  adopted lines. The gates are seam-neutral: they hold under all three #886
   options (A builds its validation on them, B deletes them with the
   key, C+ keeps them as the guard).
 - **Pinned surfaces** — the literal `opencode`, no conf read

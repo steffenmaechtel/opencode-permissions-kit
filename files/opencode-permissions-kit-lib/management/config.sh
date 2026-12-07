@@ -880,6 +880,23 @@ update_install_conf_backend() {
     _ucb_keep=$(grep -v -e '^CONTAINER_BACKEND=' -e '^OPENCODE_DOCKER_HOST=' -e '^OPENCODE_PODMAN_SOCKET=' \
         "$INSTALL_CONF" 2>/dev/null) || _ucb_rc=$?
     [ "$_ucb_rc" -le 1 ] || die "cannot read $INSTALL_CONF (grep rc $_ucb_rc) — backend not switched"
+    # The backend-key write arms are charset-gated like the install twin's
+    # stamp arms (#932 round a S1+W2): docker_host comes from provisioner
+    # output, podman_socket round-trips quote-strip-only from the existing
+    # conf — consumers source this file as root, and an odd byte on a write
+    # arm lands in every later sourcing. EMPTY stays the designed no-key
+    # arm (a backend flip legitimately clears a key); a shape-invalid value
+    # refuses the switch loud — install.conf is left unchanged (the die).
+    case "$docker_host" in
+        *[!A-Za-z0-9._:/-]*)
+            die "refusing to write install.conf — OPENCODE_DOCKER_HOST has an invalid value"
+            ;;
+    esac
+    case "$podman_socket" in
+        *[!A-Za-z0-9._:/-]*)
+            die "refusing to write install.conf — OPENCODE_PODMAN_SOCKET has an invalid value"
+            ;;
+    esac
     # Unique per-process temp (0.0.42e C5): the fixed `.opk-new` sibling
     # let two concurrent `opk config` runs clobber each other's staging
     # file mid-write. Root-created by the sudo tee below — mktemp would

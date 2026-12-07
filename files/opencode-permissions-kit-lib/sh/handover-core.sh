@@ -350,9 +350,13 @@ handover_core() {
     #       the probe keys on OPENCODE_USER in BOTH targets (`me` hands
     #       to DEFAULT_USER:sharing-group, `opencode` to
     #       OPENCODE_USER:sharing-group — the group is the agent's in
-    #       both). The agent name for the probe is read and gated here
-    #       in both targets — in `opencode` mode that is the same read
-    #       the surfaced gate above already WARNed on.
+    #       both). The agent name for the probe is resolved per target:
+    #       in `opencode` mode that is the surfaced `_ho_user` above —
+    #       the same read, already shape-gated and WARNed there (no
+    #       double WARN); in `me` mode the read is fresh here and gets
+    #       the sibling contract's loud gate (every OPENCODE_USER gate
+    #       in the tree warns sanitized — the value steers which group
+    #       the live probe resolves, the operator should know).
     #   (3) existence — when the live probe cannot resolve (agent user
     #       absent, reachable only in `me` mode: `opencode` mode's
     #       target user IS the agent user and passed the id gate above),
@@ -365,11 +369,19 @@ handover_core() {
             _ho_group=opencode
             ;;
     esac
-    _ho_ag=$(_ho_getconf OPENCODE_USER)
-    _ho_ag=${_ho_ag:-opencode}
-    case "$_ho_ag" in
-        *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _ho_ag=opencode ;;
-    esac
+    if [ "$_ho_target" = opencode ]; then
+        _ho_ag=$_ho_user
+    else
+        _ho_ag=$(_ho_getconf OPENCODE_USER)
+        _ho_ag=${_ho_ag:-opencode}
+        case "$_ho_ag" in
+            *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+                _ho_ag_bad="$(printf '%s' "$_ho_ag" | tr -c 'A-Za-z0-9_.-' '?')"
+                echo "WARN: invalid OPENCODE_USER value in install.conf ('$_ho_ag_bad') — the group probe falls back to 'opencode'" >&2
+                _ho_ag=opencode
+                ;;
+        esac
+    fi
     _ho_live_group="$(id -gn "$_ho_ag" 2>/dev/null || true)"
     if [ -n "$_ho_live_group" ]; then
         _ho_group="$_ho_live_group"

@@ -1747,6 +1747,20 @@ update_finalize_install_conf() {
     # Keys this update owns: VERSION (re-stamped), OPENCODE_GROUP (re-based to
     # the opencode usergroup), KIT_CHANNEL (re-stamped to the ref just updated
     # from), DDEV_VERSION (re-probed above — the fallback stays fresh).
+    # The OPENCODE_GROUP write arm is charset-gated like the install twin's
+    # stamp arms (#932 round a W1+S2): NEW_OPENCODE_GROUP is the live
+    # `id -gn` probe result (update.sh's derivation, or its echo fallback
+    # over the already-gated OPENCODE_USER) over a root-owned group
+    # database — consumers source this file as root, and a value with a
+    # newline injects conf lines the sourcing adopts. Refuse the switch
+    # loud, the sanitized form in the message — the stamp is load-bearing,
+    # no silent sanitize.
+    case "$NEW_OPENCODE_GROUP" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _nog_bad="$(printf '%s' "$NEW_OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+            die "refusing to write install.conf — OPENCODE_GROUP has an invalid value ('$_nog_bad')"
+            ;;
+    esac
     # Per-process suffix (0.0.42f C1): the fixed name let concurrent runs
     # clobber each other's staging file (root-created by the tee below —
     # mktemp cannot create in the root-only conf dir).

@@ -527,7 +527,7 @@ _hr_out=$(env PATH="$WORK/g1bin:$PATH" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
     GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
     "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
 if [ "$_hr_rc" -eq 0 ] &&
-    printf '%s' "$_hr_out" | grep -qF 'invalid OPENCODE_GROUP value in install.conf' &&
+    printf '%s' "$_hr_out" | grep -qF 'invalid OPENCODE_GROUP value (' &&
     grep -qF 'WARN invalid OPENCODE_GROUP value' "$LOG" &&
     grep -qF -- "-h $(id -un):$_g1_live --" "$WORK/g1-chown.log" &&
     ! grep -qF 'devs shared' "$WORK/g1-chown.log"; then
@@ -549,7 +549,7 @@ else
     fail "heal: group shape-gate leg f (rc=$_hr_rc spec=$(cat "$WORK/g1-chown.log" 2>/dev/null | tr '\n' ' '))"
 fi
 check_live "heal: the group value is shape-gated at extraction (#932 G3)" \
-    "$HEAL" -qF 'WARN: invalid OPENCODE_GROUP value in install.conf'
+    "$HEAL" -qF 'WARN: invalid OPENCODE_GROUP value'
 
 # the WARN's audit append degrades loud when the log is unwritable
 # (the #820 G6 shape, #890 a C5): the say fallback is the observable
