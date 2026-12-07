@@ -783,18 +783,21 @@ else
     fail "handover: group existence refusal broken (rc=$_g932rc got: $out) (#932 D3)"
 fi
 
-# Round a A5, sharpened round b (#932 b C1/C2): the me-mode agent-name
-# gate warns loud (the sourced-fallback gates' contract). A garbage conf
-# agent user in `me` mode: the WARN fires (the value steers which group
-# the live probe resolves), the probe falls back to the canonical
-# literal. The WARN presence is the deletion discriminator — with the
-# gate deleted, `id -gn "-n"` self-resolves to the caller's group, which
-# this fixture's conf group equals, so the plan line is byte-identical
-# with and without the gate: no negative plan leg can discriminate (the
-# round-a `-n:` exclusion false-failed on hosts whose account name ends
-# in `-n`). No rc assert: on hosts without the opencode user the run
-# refuses at the group existence gate AFTER this WARN — the WARN row
-# holds in both shapes.
+# Round a A5, sharpened round b (#932 b C1/C2), comment corrected round
+# c (#932 c E1/E2): the me-mode agent-name gate warns loud (the
+# sourced-fallback gates' contract). A garbage conf agent user in `me`
+# mode: the WARN fires (the value steers which group the live probe
+# resolves), the probe falls back to the canonical literal. The WARN
+# presence is the deletion discriminator. No plan leg discriminates
+# HOST-ROBUSTLY: with the gate deleted, `id -gn "-n"` self-resolves to
+# the caller's group — byte-identical to the gated run's plan wherever
+# the opencode user is absent or shares the caller's group (this host's
+# shape), so a plan pin would be non-discriminating there (the round-a
+# `-n:` exclusion additionally false-failed on account names ending in
+# `-n` — the L4 environment-dependence class). No rc assert: rc is 0 in
+# every host shape — the conf group (the caller's live group) passes
+# the existence check even where the opencode user is absent; the WARN
+# row holds in all shapes.
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=-n\nOPENCODE_GROUP=%s\nVERSION=9.9.9\n' \
     "$(id -un)" "$(id -gn)" >"$WORK/install-flag-ag.conf"
 _a5rc=0
