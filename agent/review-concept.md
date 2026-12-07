@@ -655,8 +655,9 @@ Review-relevant code touched this round: yes/no → …
   comment's own posting stamp (GitHub stamps it — no draft can carry
   that value) or a boundary record read BEFORE the body is composed,
   never normalized after posting, and the wrong-source arm — sandbox
-  stamps quoted as host stamps — is the composition step of the
-  boundary-stamp rule ("Parallel reviewer agents"); the pre-posting
+  stamps quoted as host stamps — is the recorded stumble at the
+  composition step of the rule that reads the boundary records first
+  ("Parallel reviewer agents"); the pre-posting
   self-check compares every drafted timestamp against the clock — a
   value in the future of the posting time is provably fabricated
   (opk-agent-feedback#121, three sessions: PR #866 round a's

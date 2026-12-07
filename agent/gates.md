@@ -153,8 +153,8 @@ the SECOND cycle, after a fresh edit had landed uncommitted between two
 cycles. The check is a CHAIN MEMBER, not a step the session runs,
 reads and then overrides: it opens the cycle's own unbroken `&&` chain
 — `[ -z "$(git status --porcelain -- "$S")" ] && <mutation> && …` — so
-a dirty tree fails the chain before any sabotage runs, the same
-mechanical force the posting seam has ("no entry, no fix"). Advisory
+a dirty target file fails the chain before any sabotage runs, the
+same mechanical force the hard seam has ("no entry, no fix"). Advisory
 prose did not stop three recurrences of the #441 class: PR #787 fix
 wave b ran the check, PRINTED the dirty state and sabotaged anyway;
 PR #876 stacked two cycles' mutations through a mid-cycle tool switch

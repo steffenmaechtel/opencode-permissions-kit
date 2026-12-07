@@ -80,8 +80,8 @@ by construction: a phrase grep that returns EMPTY is evidence only
 after the single-word re-check — house wrapping splits phrases across
 lines, the sweep itself included (PR #887 round b: the full-phrase
 sweep grep missed the two lib comments wrapping it,
-opk-agent-feedback#24; the arm's home is docs-loop.md's
-self-application sweep).
+opk-agent-feedback#24; the arm's home is the sibling-read bullet of
+docs-loop.md's self-application sweep).
 
 A correction's sweep key is the claim's MEANING, not its literal
 token: a claim's substance — a notice's lifetime, a state machine's
