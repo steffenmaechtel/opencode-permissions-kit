@@ -299,10 +299,12 @@ fi
 # changes" overclaimed — the stays list documents what the run leaves
 # behind (backups, RC hook lines, the lockout config, ...), and --yes
 # consents past the prompts without changing that. The absence leg is
-# the sanctioned raw negative shape (conventions "Source-counting pins",
-# absence pins stay un-ridden); the pointer legs pin the stays-list
-# reference that replaces the overclaim.
-if ! live_src "$UNINSTALL" | grep -qF 'ALL changes' &&
+# the sanctioned raw negative shape — bare grep over the source bytes,
+# no live_src (conventions "Source-counting pins": absence pins stay
+# un-ridden, a commented-out retired line must keep reding the pin —
+# the residue class); the pointer legs pin the stays-list reference
+# that replaces the overclaim.
+if ! grep -qF 'ALL changes' "$UNINSTALL" &&
     live_src "$UNINSTALL" | grep -qF 'stay behind' &&
     live_src "$UNINSTALL" | grep -qF 'docs/how-to/uninstall.md'; then
     pass "banner scopes the removal and points at the stays list (#961 Q1)"

@@ -1704,8 +1704,9 @@ un_config_dirs_remove() {
     _un_partial=""
     _un_revert_failed=0
     # #746 a A2: set by the sysctl rm arm below; the closing enumeration
-    # names the file only when that arm ran (DRY keeps the intended
-    # outcome, #211 b W1).
+    # names the file only when that arm ran (under DRY_RUN the flag
+    # still sets — the audit record then carries the [DRY] mark,
+    # #961 U3).
     _un_sysctl_gone=0
     un_rc_q "rm /run/opencode-permissions-kit" sudo rm -rf /run/opencode-permissions-kit
     # Router-port sysctl drop-in (#681 site 3): the name is ddev-flavored,

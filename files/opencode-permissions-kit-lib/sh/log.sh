@@ -12,6 +12,8 @@
 #     user / kit admin may read it via their primary group)
 #   - size-based self-rotation: 1 MB -> .1 .. .5, no external logrotate
 #   - one line per event:  <ISO-timestamp> [<script-name>] <message>
+#     (a dry-run record — the caller's DRY_RUN=true — carries a "[DRY] "
+#     prefix before the message)
 #
 # Usage (from a kit script):
 #   . /usr/local/lib/opencode-permissions-kit/sh/log.sh
