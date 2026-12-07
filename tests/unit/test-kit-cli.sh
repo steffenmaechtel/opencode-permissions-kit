@@ -783,24 +783,27 @@ else
     fail "handover: group existence refusal broken (rc=$_g932rc got: $out) (#932 D3)"
 fi
 
-# Round a A5: the me-mode agent-name gate warns loud (the sibling
-# contract — every OPENCODE_USER gate in the tree warns sanitized). A
-# garbage conf agent user in `me` mode: the WARN fires (the value steers
-# which group the live probe resolves), the probe falls back to the
-# canonical literal, the plan never carries the garbage. Env-robust
-# asserts: whether the run then proceeds (opencode user exists) or
-# refuses at the group existence gate depends on the host — the WARN row
-# and the never-steered plan hold in both.
+# Round a A5, sharpened round b (#932 b C1/C2): the me-mode agent-name
+# gate warns loud (the sourced-fallback gates' contract). A garbage conf
+# agent user in `me` mode: the WARN fires (the value steers which group
+# the live probe resolves), the probe falls back to the canonical
+# literal. The WARN presence is the deletion discriminator — with the
+# gate deleted, `id -gn "-n"` self-resolves to the caller's group, which
+# this fixture's conf group equals, so the plan line is byte-identical
+# with and without the gate: no negative plan leg can discriminate (the
+# round-a `-n:` exclusion false-failed on hosts whose account name ends
+# in `-n`). No rc assert: on hosts without the opencode user the run
+# refuses at the group existence gate AFTER this WARN — the WARN row
+# holds in both shapes.
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=-n\nOPENCODE_GROUP=%s\nVERSION=9.9.9\n' \
     "$(id -un)" "$(id -gn)" >"$WORK/install-flag-ag.conf"
 _a5rc=0
 out="$(OPK_INSTALL_CONF="$WORK/install-flag-ag.conf" "$BIN/opk" handover me --dry-run "$WORK/ho-flag-tree" 2>&1)" || _a5rc=$?
 if printf '%s' "$out" | grep -qF "the group probe falls back to 'opencode'" &&
-    printf '%s' "$out" | grep -qF "invalid OPENCODE_USER value in install.conf ('-n')" &&
-    ! printf '%s' "$out" | grep -qF -- "-n:"; then
-    pass "handover me: a garbage conf agent user warns at the group probe, never steers it (#932 a A5)"
+    printf '%s' "$out" | grep -qF "invalid OPENCODE_USER value in install.conf ('-n')"; then
+    pass "handover me: a garbage conf agent user warns at the group probe (#932 a A5, b C1/C2)"
 else
-    fail "handover me: agent-name gate silent or steered (rc=$_a5rc got: $out) (#932 a A5)"
+    fail "handover me: agent-name gate silent (rc=$_a5rc got: $out) (#932 a A5, b C1/C2)"
 fi
 
 # unknown target -> usage error naming the choices (hermetic: explicit

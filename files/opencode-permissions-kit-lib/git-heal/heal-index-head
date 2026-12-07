@@ -191,7 +191,7 @@ _gh_agent="${_gh_agent:-opencode}"
 case "$_gh_agent" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.])
         _gh_bad="$(printf '%s' "$_gh_agent" | tr -c 'A-Za-z0-9_.-' '?')"
-        say "WARN: invalid OPENCODE_USER value in install.conf ('$_gh_bad') — falling back to 'opencode'"
+        say "WARN: invalid OPENCODE_USER value ('$_gh_bad') — falling back to 'opencode'"
         printf '%s WARN invalid OPENCODE_USER value — heal falls back to opencode\n' \
             "$(date '+%F %T')" >>"$_gh_log" 2>/dev/null ||
             say "WARN could not append $_gh_log"

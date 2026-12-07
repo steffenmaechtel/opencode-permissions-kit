@@ -494,7 +494,7 @@ check_live "heal: the chown operand carries the resolved group, not the username
 # Discriminates on every uid: post-fix the spec always carries
 # '-h opencode:', never '-h -n:'.
 check_live "heal: the agent value is shape-gated at extraction (#860 F20)" \
-    "$HEAL" -qF 'WARN: invalid OPENCODE_USER value in install.conf'
+    "$HEAL" -qF 'WARN: invalid OPENCODE_USER value'
 : >"$WORK/g1-chown.log"
 _hr_rc=0
 _hr_out=$(env PATH="$WORK/g1bin:$PATH" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \

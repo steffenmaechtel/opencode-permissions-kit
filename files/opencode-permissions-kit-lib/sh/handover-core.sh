@@ -354,9 +354,10 @@ handover_core() {
     #       in `opencode` mode that is the surfaced `_ho_user` above —
     #       the same read, already shape-gated and WARNed there (no
     #       double WARN); in `me` mode the read is fresh here and gets
-    #       the sibling contract's loud gate (every OPENCODE_USER gate
-    #       in the tree warns sanitized — the value steers which group
-    #       the live probe resolves, the operator should know).
+    #       the sourced-fallback gates' loud contract (they warn
+    #       sanitized — the value steers which group the live probe
+    #       resolves, the operator should know; git-protection's
+    #       per-call helper gate is the documented quiet exception).
     #   (3) existence — when the live probe cannot resolve (agent user
     #       absent, reachable only in `me` mode: `opencode` mode's
     #       target user IS the agent user and passed the id gate above),

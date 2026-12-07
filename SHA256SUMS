@@ -10,7 +10,7 @@ c4e9519c341139b43037ff08cfb24537d7d8d0cedb7c708c57d1ea7b298bebb5  files/opencode
 ac9918bc395f654443894da605f93e0e9a6916cd3b45e3f1e2b5f21b5355c1fb  files/opencode-permissions-kit-lib/bin/setup-container-backend
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
-bcb20953f90391b341d60e9ac7dc348244819c9470a0fbc14799eee9f9376044  files/opencode-permissions-kit-lib/git-heal/heal-index-head
+4fdc92c8f2c71e32ea230b760cb993576e9b2d14dbe549531a2449cd7b847906  files/opencode-permissions-kit-lib/git-heal/heal-index-head
 a7f909e2a8dab91f075a650ec8b28510753c6c7d1649f0cf682536cafc9a4242  files/opencode-permissions-kit-lib/git-heal/hooks/post-checkout
 a7f909e2a8dab91f075a650ec8b28510753c6c7d1649f0cf682536cafc9a4242  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
 a7f909e2a8dab91f075a650ec8b28510753c6c7d1649f0cf682536cafc9a4242  files/opencode-permissions-kit-lib/git-heal/hooks/post-merge
@@ -34,7 +34,7 @@ de5c77fd35dc899a27eda168f87c514d559eadb2a4d3a85985e944a4d165e986  files/opencode
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
 1a378c434d227490de300fa6ccf504aa987a4c21887c304ccb5147052a10c7c2  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 656950deb83911ac961db0b77e1c6c62d1f7132ec1f2c0c28672d1e33ba414c5  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
-8ea87eec6fcf0cbe13c512cba5b4f6278a3593111901b2bae58c5bf2c253cc29  files/opencode-permissions-kit-lib/sh/handover-core.sh
+9ff957eb862b29187f229653d1fae05ebdb9c5e1e04a9cf476939e5ec7e2046d  files/opencode-permissions-kit-lib/sh/handover-core.sh
 422d93f4d851328ceab8fa654dfe67d232ecd3bff0e2bef209b52c1cafe004ed  files/opencode-permissions-kit-lib/sh/install-core.sh
 60e32b8def17612fe2a7ffc8a4988b29af515de565cf88ce76f00f7e2d668d80  files/opencode-permissions-kit-lib/sh/log.sh
 317f66256507b507bb419cf8b1eaf0a5e45ac11c0fdd1c1cf10db42be333b622  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
