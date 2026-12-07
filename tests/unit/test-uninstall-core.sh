@@ -518,6 +518,42 @@ if [ "$_ou_path_ok" -eq 1 ] &&
 else
     fail "OPENCODE_USER pathological corpus (#243 f X1)"
 fi
+# OPENCODE_GROUP gate (#932, the sourced-fallback sibling): the gate is
+# inline in un_context_load — extracted and driven REAL (the suite's
+# gate-arm idiom). A garbage-shaped conf group feeds the gpasswd -d and
+# chown revert operands below when the live probe cannot override — it
+# falls back to the canonical literal behind a sanitized WARN; a valid
+# custom group and the empty/absent shape pass through untouched.
+_og932G="$(sed -n '/^    case "${OPENCODE_GROUP:-}" in$/,/^    esac$/p' "$LIB")"
+if [ -n "$_og932G" ] && printf '%s' "$_og932G" | grep -q 'falling back'; then
+    pass "OPENCODE_GROUP shape gate extractable (#932)"
+else
+    fail "OPENCODE_GROUP shape gate extractable (#932)"
+fi
+_og932_bad=$(
+    OPENCODE_GROUP="devs shared"
+    eval "$_og932G" 2>"$WORK/un-og932-bad.log"
+    printf '%s' "$OPENCODE_GROUP"
+)
+_og932_ok=$(
+    OPENCODE_GROUP="untest-grp"
+    eval "$_og932G" 2>"$WORK/un-og932-ok.log"
+    printf '%s' "$OPENCODE_GROUP"
+)
+_og932_absent=$(
+    unset OPENCODE_GROUP
+    eval "$_og932G" 2>"$WORK/un-og932-absent.log"
+    printf '%s' "${OPENCODE_GROUP-absent}"
+)
+if [ "$_og932_bad" = "opencode" ] &&
+    grep -q 'WARN: invalid OPENCODE_GROUP value in install.conf' "$WORK/un-og932-bad.log" &&
+    grep -qF 'devs?shared' "$WORK/un-og932-bad.log" &&
+    [ "$_og932_ok" = "untest-grp" ] && [ ! -s "$WORK/un-og932-ok.log" ] &&
+    [ "$_og932_absent" = "absent" ] && [ ! -s "$WORK/un-og932-absent.log" ]; then
+    pass "OPENCODE_GROUP gate arms: garbage falls back loud, valid and absent passthrough silent (#932)"
+else
+    fail "OPENCODE_GROUP gate arms (#932; bad=$_og932_bad ok=$_og932_ok absent=$_og932_absent)"
+fi
 # DEFAULT_USER gate (#835 W2): the same threat model, no canonical literal —
 # an invalid value EMPTIES (the downstream missing-name arms skip loudly)
 # instead of falling back to a wrong name. The option-argv shape (`-u`,

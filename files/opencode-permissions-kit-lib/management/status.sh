@@ -203,7 +203,19 @@ esac
 # A-Za-z0-9_.- becomes '?' before ui_banner and the report rows render
 # the stamp — a clean stamp shows as written.
 VERSION="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9_.-' '?')"
-# Sharing group: the opencode user's own usergroup; prefer the live value.
+# The sharing group: the opencode user's own usergroup; prefer the live
+# value. Shape gate first (#932 sweep, the OPENCODE_USER gate's twin
+# above): a garbage-shaped conf group feeds id -gn and the report rows
+# below — fall back to the canonical literal, sanitized WARN. An EMPTY
+# value keeps its silent fallback arm (the absent-key shape, no WARN —
+# only corruption warns).
+case "$OPENCODE_GROUP" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _og_bad="$(printf '%s' "$OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+        echo "WARN: invalid OPENCODE_GROUP value in install.conf ('$_og_bad') — falling back to 'opencode'" >&2
+        OPENCODE_GROUP=opencode
+        ;;
+esac
 OPENCODE_GROUP="${OPENCODE_GROUP:-opencode}"
 LIVE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"
 [ -n "$LIVE_GROUP" ] && OPENCODE_GROUP="$LIVE_GROUP"

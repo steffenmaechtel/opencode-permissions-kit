@@ -218,7 +218,19 @@ case "$DEFAULT_USER" in
         ;;
 esac
 # Sharing group: the opencode user's own usergroup; prefer the live value
-# over any stale conf entry.
+# over any stale conf entry. Shape gate first (#932 sweep, the
+# OPENCODE_USER gate's twin above): a garbage-shaped conf group feeds
+# the fs-baseline/ddev-handover argv below when the live probe cannot
+# override — fall back to the canonical literal, sanitized WARN. An
+# EMPTY value keeps its silent fallback arm (the absent-key shape, no
+# WARN — only corruption warns).
+case "$OPENCODE_GROUP" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+        _og_bad="$(printf '%s' "$OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+        echo "WARN: invalid OPENCODE_GROUP value in install.conf ('$_og_bad') — falling back to 'opencode'" >&2
+        OPENCODE_GROUP=opencode
+        ;;
+esac
 OPENCODE_GROUP="${OPENCODE_GROUP:-opencode}"
 LIVE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"
 [ -n "$LIVE_GROUP" ] && OPENCODE_GROUP="$LIVE_GROUP"

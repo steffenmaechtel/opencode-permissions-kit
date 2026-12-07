@@ -166,10 +166,37 @@ _gp_agentuser() {
     printf '%s' "${_gpa_au:-opencode}"
 }
 
-# _gp_group: the sharing group (OPENCODE_GROUP, canonical fallback).
+# _gp_group: the sharing group (OPENCODE_GROUP, canonical fallback,
+# LIVE primary group of the agent user wins). #932 G3: the conf-only
+# resolution re-pinned adopted storage gitdirs to a stale conf group
+# the agent is not in — every on/update/reheal pass locked the agent
+# out of the storage layout while the operand rows kept saying healed —
+# and the two heal shapes armed two different groups' birth-net
+# defaults on the same storage gitdir (g:CONF here vs g:LIVE in the
+# hook's ref-dir leg, heal-index-head). The live-wins parity with
+# heal-index-head's #818 a G1 resolution closes both: the group that
+# reaches the chown/setfacl operands is always one the agent actually
+# has. Shape gates first (#932 sweep, the heal-index-head charset
+# twins): a garbage-shaped conf GROUP or a flag-shaped conf USER would
+# steer the probes (the #860 F20 shape — `id -gn -n` answers with the
+# CALLER's group) — both bounce to the canonical literal. Quietly, BY
+# DESIGN: this helper runs per gitdir and per storage op, a per-call
+# WARN would repeat N times per run; the non-canonical conf value is
+# surfaced by opk update's pre-flight notice, and a value that survives
+# to an operand lands in the existing loud chown refusal arms.
 _gp_group() {
     _gpg_gr=$(_gp_var OPENCODE_GROUP)
-    printf '%s' "${_gpg_gr:-opencode}"
+    case "$_gpg_gr" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _gpg_gr=opencode ;;
+    esac
+    _gpg_gr="${_gpg_gr:-opencode}"
+    _gpg_au=$(_gp_var OPENCODE_USER)
+    case "$_gpg_au" in
+        '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _gpg_au=opencode ;;
+    esac
+    _gpg_live="$(id -gn "$_gpg_au" 2>/dev/null || true)"
+    [ -n "$_gpg_live" ] && _gpg_gr="$_gpg_live"
+    printf '%s' "$_gpg_gr"
 }
 
 # _gp_root_ok <line>: reader-side conf-line gate (the files.md

@@ -166,6 +166,45 @@ check_live "status.sh sanitizes the sourced stamp before any render (#846 F23)" 
 check_live "config.sh sanitizes the sourced stamp before any render (#846 F23)" "$CONFIG_SH" \
     -qF "VERSION=\"\$(printf '%s' \"\${VERSION:-}\" | tr -c"
 
+# --- #932: config.sh's OPENCODE_GROUP shape gate (the sourced-fallback sibling) --
+# Presence + extract-and-drive REAL: a garbage-shaped conf group falls back
+# to the canonical literal behind a sanitized WARN (the raw value would
+# feed the fs-baseline/ddev-handover argv when the live probe cannot
+# override); a valid custom group passes through silently; the empty
+# shape keeps its silent fallback (the absent-key form).
+check_live "config.sh OPENCODE_GROUP shape gate present (#932)" "$CONFIG_SH" \
+    -qF 'WARN: invalid OPENCODE_GROUP value in install.conf'
+_og932G="$(sed -n '/^case "$OPENCODE_GROUP" in$/,/^esac$/p' "$CONFIG_SH")"
+if [ -n "$_og932G" ] && printf '%s' "$_og932G" | grep -q 'falling back'; then
+    pass "config.sh OPENCODE_GROUP shape gate extractable (#932)"
+else
+    fail "config.sh OPENCODE_GROUP shape gate extractable (#932)"
+fi
+_og932_bad=$(
+    OPENCODE_GROUP="devs shared"
+    eval "$_og932G" 2>"$WORK/og932-bad.log"
+    printf '%s' "$OPENCODE_GROUP"
+)
+_og932_ok=$(
+    OPENCODE_GROUP="untest-grp"
+    eval "$_og932G" 2>"$WORK/og932-ok.log"
+    printf '%s' "$OPENCODE_GROUP"
+)
+_og932_empty=$(
+    OPENCODE_GROUP=""
+    eval "$_og932G" 2>"$WORK/og932-empty.log"
+    printf '%s' "$OPENCODE_GROUP"
+)
+if [ "$_og932_bad" = "opencode" ] &&
+    grep -q 'WARN: invalid OPENCODE_GROUP value in install.conf' "$WORK/og932-bad.log" &&
+    grep -qF 'devs?shared' "$WORK/og932-bad.log" &&
+    [ "$_og932_ok" = "untest-grp" ] && [ ! -s "$WORK/og932-ok.log" ] &&
+    [ "$_og932_empty" = "" ] && [ ! -s "$WORK/og932-empty.log" ]; then
+    pass "config.sh OPENCODE_GROUP gate arms: garbage falls back loud, valid/empty passthrough silent (#932)"
+else
+    fail "config.sh OPENCODE_GROUP gate arms (#932; bad=$_og932_bad ok=$_og932_ok empty=$_og932_empty)"
+fi
+
 # status dispatches without sudo (root test envs: euid matches current)
 out="$(run_kit status)" || true
 assert_eq "status dispatches" "status:euid=$(id -u):args=" "$out"
@@ -631,6 +670,59 @@ if printf '%s' "$out" | grep -qF "invalid OPENCODE_USER value in install.conf ('
     pass "handover opencode: a flag-shaped OPENCODE_USER falls back to the canonical literal, loudly (#892)"
 else
     fail "handover opencode: flag-shaped OPENCODE_USER fallback broken (rc=$_ofrc got: $out) (#892)"
+fi
+
+# --- #932 D3/G3: the group side of the same parity -------------------------
+# The group feeds the chown walks; it used to carry the empty-only
+# refusal. Now: shape gate (canonical fallback, sanitized WARN), the
+# LIVE primary group of the agent user wins over a stale conf entry
+# (heal-index-head's #818 a G1 shape), and an unresolvable group is the
+# one-line refusal — never the per-entry chown failures. The dry-run
+# plan prints the resolved user:group (the observable):
+#   stale conf group (valid shape): live wins, the plan shows the live
+#   group, the conf value never surfaces;
+#   garbage conf group: the WARN fires, the plan still shows the live
+#   group;
+#   unresolvable agent user + nonexistent conf group: the one-line
+#   refusal (deterministic on every host — both names exist nowhere).
+mkdir -p "$WORK/ho-stale-tree" "$WORK/ho-garbage-tree" "$WORK/ho-grp-refuse-tree"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=zzz-stale-grp\nVERSION=9.9.9\n' \
+    "$(id -un)" "$(id -un)" >"$WORK/install-grp-stale.conf"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=devs # shared\nVERSION=9.9.9\n' \
+    "$(id -un)" "$(id -un)" >"$WORK/install-grp-garbage.conf"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=zzz-932-nobody\nOPENCODE_GROUP=zzz-stale-grp\nVERSION=9.9.9\n' \
+    "$(id -un)" >"$WORK/install-grp-refuse.conf"
+_g932rc=0
+out="$(OPK_INSTALL_CONF="$WORK/install-grp-stale.conf" "$BIN/opk" handover me --dry-run "$WORK/ho-stale-tree" 2>&1)" || _g932rc=$?
+if [ "$_g932rc" -eq 0 ] &&
+    printf '%s' "$out" | grep -qF -- "-> $(id -un):$(id -gn)" &&
+    ! printf '%s' "$out" | grep -qF 'zzz-stale-grp'; then
+    pass "handover: a stale conf group loses to the agent's LIVE primary group (#932 G3)"
+else
+    fail "handover: stale-group live-wins broken (rc=$_g932rc got: $out) (#932 G3)"
+fi
+_g932rc=0
+out="$(OPK_INSTALL_CONF="$WORK/install-grp-garbage.conf" "$BIN/opk" handover me --dry-run "$WORK/ho-garbage-tree" 2>&1)" || _g932rc=$?
+# The negative leg keys on the RAW garbage bytes ('devs # shared'): a
+# deleted or non-bouncing gate prints them inside the plan line, while
+# the WARN row only ever carries the SANITIZED form ('devs???shared') —
+# the pair discriminates both the deletion and the echo-only half-fix.
+if [ "$_g932rc" -eq 0 ] &&
+    printf '%s' "$out" | grep -qF 'WARN: invalid OPENCODE_GROUP value in install.conf' &&
+    printf '%s' "$out" | grep -qF -- "-> $(id -un):$(id -gn)" &&
+    ! printf '%s' "$out" | grep -qF 'devs # shared'; then
+    pass "handover: a garbage conf group falls back loud, the plan stays live-grouped (#932 D3)"
+else
+    fail "handover: garbage-group fallback broken (rc=$_g932rc got: $out) (#932 D3)"
+fi
+_g932rc=0
+out="$(OPK_INSTALL_CONF="$WORK/install-grp-refuse.conf" "$BIN/opk" handover me --dry-run "$WORK/ho-grp-refuse-tree" 2>&1)" || _g932rc=$?
+if [ "$_g932rc" -ne 0 ] &&
+    printf '%s' "$out" | grep -qF "group 'zzz-stale-grp' does not exist" &&
+    ! printf '%s' "$out" | grep -qF "would hand over"; then
+    pass "handover: an unresolvable group is the one-line refusal, not per-entry failures (#932 D3)"
+else
+    fail "handover: group existence refusal broken (rc=$_g932rc got: $out) (#932 D3)"
 fi
 
 # unknown target -> usage error naming the choices (hermetic: explicit

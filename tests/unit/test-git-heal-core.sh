@@ -511,6 +511,46 @@ else
     fail "heal: agent-user shape-gate leg (rc=$_hr_rc spec=$(cat "$WORK/g1-chown.log" 2>/dev/null | tr '\n' ' '))"
 fi
 
+# (#932 G3): the group value gets the same treatment — shape gate at
+# extraction (WARN stderr + audit log, the #890 a C5 twin), then the
+# live-wins resolution. Two arms:
+#   (e) a garbage-shaped GH_AGENT_GROUP with a resolvable agent: the
+#       WARN rows fire, the spec still carries the LIVE group — the
+#       garbage never reaches the chown operand;
+#   (f) a garbage-shaped group with an UNRESOLVABLE agent (the live
+#       probe cannot override): the canonical literal stands in the
+#       spec — the conf/env garbage is never an operand.
+: >"$WORK/g1-chown.log"
+_hr_rc=0
+_hr_out=$(env PATH="$WORK/g1bin:$PATH" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" GH_AGENT_GROUP="devs shared" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
+    "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_hr_out" | grep -qF 'invalid OPENCODE_GROUP value in install.conf' &&
+    grep -qF 'WARN invalid OPENCODE_GROUP value' "$LOG" &&
+    grep -qF -- "-h $(id -un):$_g1_live --" "$WORK/g1-chown.log" &&
+    ! grep -qF 'devs shared' "$WORK/g1-chown.log"; then
+    pass "heal: a garbage-shaped group falls back loud, the live group still wins the spec (#932 G3)"
+else
+    fail "heal: group shape-gate leg e (rc=$_hr_rc spec=$(cat "$WORK/g1-chown.log" 2>/dev/null | tr '\n' ' '))"
+fi
+: >"$WORK/g1-chown.log"
+_hr_rc=0
+_hr_out=$(env PATH="$WORK/g1bin:$PATH" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER=opk-g1-nonexistent GH_AGENT_GROUP="devs shared" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" \
+    "$HEAL" "$WORK/repo3/.git" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    grep -qF -- '-h opk-g1-nonexistent:opencode --' "$WORK/g1-chown.log" &&
+    ! grep -qF 'devs shared' "$WORK/g1-chown.log"; then
+    pass "heal: an unresolvable agent cannot smuggle a garbage group into the spec (#932 G3 leg f)"
+else
+    fail "heal: group shape-gate leg f (rc=$_hr_rc spec=$(cat "$WORK/g1-chown.log" 2>/dev/null | tr '\n' ' '))"
+fi
+check_live "heal: the group value is shape-gated at extraction (#932 G3)" \
+    "$HEAL" -qF 'WARN: invalid OPENCODE_GROUP value in install.conf'
+
 # the WARN's audit append degrades loud when the log is unwritable
 # (the #820 G6 shape, #890 a C5): the say fallback is the observable
 _hr_rc=0
