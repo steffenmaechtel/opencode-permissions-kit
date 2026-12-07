@@ -1111,21 +1111,34 @@ maintainer's recipe lives in
   those issues commission, never the review round. A finding the
   maintainer declines is recorded as deliberately not done in the
   tracker, not fixed. (RM-0221)
-- The maintainer commissions round N+1 when the cycle's MED/HIGH
-  issues are
+- The maintainer commissions round N+1 when the cycle's post-tag
+  MED/HIGH issues are
   dispositioned — a merged fix or a recorded decline — and every
   round branches from CURRENT master, so fixes and deliberately
   landed features are simply inside the next snapshot: no
   stale-review window exists, and the feature freeze is the
   commission's convention, not a mechanism. The cycle stops at a
-  round whose curated findings carry zero MED/HIGH not already in
-  the tracker — a finding that duplicate-matches an open or declined
-  issue is recorded, never re-filed (a declined MED otherwise
-  re-blocks the stop forever). With the stop holding, the cycle ends;
-  master is releasable once every MED/HIGH the cycle surfaced — its
-  own filed findings and its recorded duplicate-matches — is
-  dispositioned (the release gate's check; the round-sequencing
-  above already guarantees it for the cycle's own filed findings).
+  round whose curated findings carry zero MED/HIGH that are both not
+  already in the tracker and introduced after the last release tag —
+  a finding that duplicate-matches an open or declined issue is
+  recorded, never re-filed (a declined MED otherwise re-blocks the
+  stop forever), and a MED/HIGH whose introducing commit the last
+  release tag already contains (derived per finding via pickaxe +
+  `git tag --contains`, the provenance-addendum mechanics rounds 2
+  and 3 each produced on request; for a duplicate-match the SURFACED
+  finding's commit decides — a post-tag mechanism riding an older
+  open issue is a new defect, a pre-tag match is backlog with its
+  issue) is backlog by definition: shipped
+  with the previous release or earlier, still filed or declined,
+  never a stop or release blocker (the 0.1.1 cycle's first run
+  measured new-MED discovery flat at 6/4/5 across rounds, all
+  pre-tag — the stop secures regression-freedom for the new surface,
+  not discovery-exhaustion over the legacy base). With the stop
+  holding, the cycle ends; master is releasable once every post-tag
+  MED/HIGH the cycle surfaced — its own filed findings and its
+  recorded duplicate-matches — is dispositioned (the release gate's
+  check; the round-sequencing above already guarantees it for the
+  cycle's own filed findings).
   (RM-0222)
 - The release PR after a stopped cycle is bookkeeping only — the
   VERSION bump, the regenerated SHA256SUMS and the release-sums docs
@@ -1138,8 +1151,9 @@ maintainer's recipe lives in
 ## Release gate
 
 - Before cutting a release: the pre-release cycle stopped clean —
-  its last round surfaced zero MED/HIGH beyond what the tracker
-  already held, and every MED/HIGH the cycle surfaced (filed or
+  its last round surfaced zero MED/HIGH that are both beyond the
+  tracker and introduced after the last release tag, and every
+  post-tag MED/HIGH the cycle surfaced (filed or
   duplicate-matched) is dispositioned
   (a merged fix or a recorded decline) — **and**
   no unmerged PR carries an unresolved `opk-review` marker **and**

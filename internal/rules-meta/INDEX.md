@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**234 metas · 229 active · 5 retired · 9 review-pending · next due 2026-12-06**
+**234 metas · 229 active · 5 retired · 11 review-pending · next due 2026-12-06**
 
 ## Actionable
 
 - **Review pending:** none
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0127 (2026-12-07), RM-0154 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0234 (2026-12-07)
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0154 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0234 (2026-12-07)
 
 ## AGENTS.md
 
@@ -426,7 +426,7 @@
 | [RM-0219](0/2/1/RM-0219.md) | A pre-release review round is | active | approved | 1m | 2027-01-05 |
 | [RM-0220](0/2/2/RM-0220.md) | One fresh session runs each | active | approved | 1m | 2027-01-05 |
 | [RM-0221](0/2/2/RM-0221.md) | Disposition at a pre-release round | active | approved | 1m | 2027-01-05 |
-| [RM-0222](0/2/2/RM-0222.md) | The maintainer commissions round N+1 | active | approved | 1m | 2027-01-05 |
+| [RM-0222](0/2/2/RM-0222.md) | The maintainer commissions round N+1 | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0223](0/2/2/RM-0223.md) | The cycle cap is a | retired | approved | 1m | 2026-12-28 |
 | [RM-0224](0/2/2/RM-0224.md) | The release PR after a | active | approved | 1m | 2027-01-05 |
 
@@ -434,7 +434,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0091](0/0/9/RM-0091.md) | Before cutting a release: | active | approved | 1m | 2027-01-05 |
+| [RM-0091](0/0/9/RM-0091.md) | Before cutting a release: | active | **amended — pending** | 1m | 2027-01-05 |
 
 ### (unresolved section: session-rotation)
 
