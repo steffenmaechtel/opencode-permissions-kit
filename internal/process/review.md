@@ -215,19 +215,22 @@ starts a round on its own. Your steps:
    bundled by topic. Answer its work-order ask in the chat (the
    normal gate), then merge the round PR once its closing summary is
    up.
-2. **Work the required issues**: each MED/HIGH issue is its own
-   single-case commission (fresh session, own PR, own loop) landing
-   in master. LOW/INFO stay backlog. You may decline any finding —
-   the recorded decline counts as dispositioned, and the next round's
-   duplicate-match will not re-file it.
-3. **Commission the next round** once the cycle's MED/HIGH issues
-   are dispositioned (merged fix or recorded decline). Every round
-   snapshots current master — a feature that lands anyway is simply
-   reviewed next round.
+2. **Work the required issues**: each post-tag MED/HIGH issue is its
+   own single-case commission (fresh session, own PR, own loop)
+   landing in master. LOW/INFO and pre-tag MED/HIGH stay backlog
+   (filed or declined, worked when their release comes). You may
+   decline any finding — the recorded decline counts as
+   dispositioned, and the next round's duplicate-match will not
+   re-file it.
+3. **Commission the next round** once the cycle's post-tag MED/HIGH
+   issues are dispositioned (merged fix or recorded decline). Every
+   round snapshots current master — a feature that lands anyway is
+   simply reviewed next round.
 4. **Stop**: a round with zero MED/HIGH that are both not already in
    the tracker and introduced after the last release tag — a
    MED/HIGH whose introducing commit the last release tag already
-   contains (pickaxe + `git tag --contains`) is filed-or-declined
+   contains (pickaxe + `git tag --contains`; a duplicate-match keys
+   on the surfaced finding's introducing commit) is filed-or-declined
    backlog, never a stop or release blocker (the cycle-stop and
    release-gate rules, amended 2026-12-07 after the 0.1.1 cycle's
    first run measured new-MED discovery flat at 6/4/5 across

@@ -1111,8 +1111,8 @@ maintainer's recipe lives in
   those issues commission, never the review round. A finding the
   maintainer declines is recorded as deliberately not done in the
   tracker, not fixed. (RM-0221)
-- The maintainer commissions round N+1 when the cycle's MED/HIGH
-  issues are
+- The maintainer commissions round N+1 when the cycle's post-tag
+  MED/HIGH issues are
   dispositioned — a merged fix or a recorded decline — and every
   round branches from CURRENT master, so fixes and deliberately
   landed features are simply inside the next snapshot: no
@@ -1125,7 +1125,10 @@ maintainer's recipe lives in
   stop forever), and a MED/HIGH whose introducing commit the last
   release tag already contains (derived per finding via pickaxe +
   `git tag --contains`, the provenance-addendum mechanics rounds 2
-  and 3 each produced on request) is backlog by definition: shipped
+  and 3 each produced on request; for a duplicate-match the SURFACED
+  finding's commit decides — a post-tag mechanism riding an older
+  open issue is a new defect, a pre-tag match is backlog with its
+  issue) is backlog by definition: shipped
   with the previous release or earlier, still filed or declined,
   never a stop or release blocker (the 0.1.1 cycle's first run
   measured new-MED discovery flat at 6/4/5 across rounds, all
