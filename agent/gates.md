@@ -295,12 +295,10 @@ commit and runs once more before the session declares the work done
 — the case's final report, not a step of this tail (AGENTS.md Rules;
 [learnings.md](learnings.md)).
 
-**Push.** Push the feature branch — without `-u`; the agent is the
-PR author and makes the PR's last push; a push touching
-`.github/workflows/` can be rejected with permission denied — then
-the agent hands the maintainer the exact initial push command and
-re-pushes follow-ups itself. The push rules live in AGENTS.md Rules
-(the never-commit-on-master rule).
+**Push.** Push the feature branch — without `-u` (the
+`.github/workflows/` permission-denied exception can hand the initial
+push to the maintainer). The push rules live in AGENTS.md Rules (the
+never-commit-on-master rule).
 
 **PR creation.** The agent creates the PR against `master` in every
 mode. The PR body is written at CREATION, before any review runs —
