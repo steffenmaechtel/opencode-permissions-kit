@@ -74,19 +74,21 @@ skips the execution when the check fails):
 
 ```bash
 raw=https://raw.githubusercontent.com/steffenmaechtel/opencode-permissions-kit
-curl -fsSL -o /tmp/opk-entry.sh "$raw/stable/files/install.sh" &&
-sum=$(curl -fsSL "$raw/stable/SHA256SUMS" | grep -F 'files/install.sh' | cut -d' ' -f1) &&
+ref=stable
+curl -fsSL -o /tmp/opk-entry.sh "$raw/$ref/files/install.sh" &&
+sum=$(curl -fsSL "$raw/$ref/SHA256SUMS" | grep -F 'files/install.sh' | cut -d' ' -f1) &&
 echo "$sum  /tmp/opk-entry.sh" | sha256sum -c - &&
-sudo env KIT_BRANCH=stable bash /tmp/opk-entry.sh
+sudo env KIT_BRANCH="$ref" bash /tmp/opk-entry.sh
 ```
 
 A passing check prints `/tmp/opk-entry.sh: OK` — a digest mismatch
 (`FAILED`) or a manifest without a line for the entry stops the chain
 before the `sudo` line runs.
 
-Substitute the ref and path of the entry script you are streaming — the
-path appears in the `curl` fetch, the `grep` filter and the `echo`
-check line (`files/install.sh` or
+Substitute the ref once in `ref=stable` — the fetch, the manifest URL
+and the `KIT_BRANCH` stamp all take it — and the path of the entry
+script you are streaming, which appears in the `curl` fetch, the
+`grep` filter and the `echo` check line (`files/install.sh` or
 `files/opencode-permissions-kit-lib/management/update.sh`). Refs up to
 and including `0.0.60` predate the manifest — the verify recipe needs
 `0.0.61`, a newer tag, or a branch.
