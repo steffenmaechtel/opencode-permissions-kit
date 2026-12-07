@@ -720,9 +720,9 @@ case "$errout" in
         ;;
 esac
 
-# dash-leading operands are refused with the ./ hint (#962 D6): none of
-# the slash/dotdot forms above matches a leading dash, but the raw
-# spelling dies inside argv parsing — realpath -m reads "-x" as an
+# dash-leading operands are refused with the ./ hint (#962 D6): the
+# bare dash form matched none of the slash/dotdot forms above, but the
+# raw spelling dies inside argv parsing — realpath -m reads "-x" as an
 # option and the workers' find parses it as a predicate, so every act
 # failed with no message naming the spelling as the cause. The ./
 # prefix is the working shape — the positive control drives it against

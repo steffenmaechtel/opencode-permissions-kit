@@ -396,8 +396,8 @@ handover_core() {
  (symlink gates cannot see through trailing slashes or .. components)"
                 ;;
         esac
-        # Dash-leading operands join the refusal (#962 D6): none of
-        # the slash/dotdot forms above matches a leading dash, but the
+        # Dash-leading operands join the refusal (#962 D6): the bare
+        # dash form matched none of the slash/dotdot forms above, but
         # raw spelling dies inside argv parsing — realpath -m reads it
         # as an option (the fallback above keeps the raw form) and the
         # workers' find "$1" parses it as a predicate ("unknown
@@ -669,8 +669,13 @@ PYEOF
         # link operands at scan time there, the worker re-checks at
         # exec time); BOTH workers additionally re-test every parent
         # component per entry and the scan root per batch (#761 a
-        # C2, the _fsb_pass gates) — a mid-walk swap of a parent or
-        # the root skips the operand instead of acting through it.
+        # C2, the _fsb_pass gates) — a mid-walk swap of a parent
+        # skips the operand instead of acting through it; a mid-walk
+        # swap of the ROOT surfaces only at the next batch's head
+        # recheck, so the running batch's remaining entries resolve
+        # through it (accepted scan-then-act residual — the batch
+        # window of the microsecond gap named in _ho_gwalk;
+        # #980 a A1).
         # The owalk needs no leaf gate: chown -h is an lchown, safe
         # on a link operand by construction (#761 a C1).
         if [ -L "$_ho_a" ]; then
