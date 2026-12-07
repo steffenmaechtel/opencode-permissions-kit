@@ -68,21 +68,31 @@ curl -fsSL "$raw/refs/heads/<branch>/files/opencode-permissions-kit-lib/manageme
 Every file a streamed script **fetches** is verified against the ref's
 `SHA256SUMS` manifest — but the entry script itself runs before that
 verification exists (the bootstrap gap). On advanced paths, close it by
-hand: fetch the script as a file, compare its digest against the
-manifest line, and only then execute:
+hand: fetch the script as a file, verify its digest against the
+manifest line, and execute only when the check passes (the `&&` chain
+skips the execution when the check fails):
 
 ```bash
 raw=https://raw.githubusercontent.com/steffenmaechtel/opencode-permissions-kit
-curl -fsSL -o /tmp/opk-entry.sh "$raw/stable/files/install.sh"
-sha256sum /tmp/opk-entry.sh
-curl -fsSL "$raw/stable/SHA256SUMS" | grep -F 'files/install.sh'
-# the two digests must match — only then:
-sudo env KIT_BRANCH=stable bash /tmp/opk-entry.sh
+ref=stable
+curl -fsSL -o /tmp/opk-entry.sh "$raw/$ref/files/install.sh" &&
+sum=$(curl -fsSL "$raw/$ref/SHA256SUMS" | grep -F 'files/install.sh' | cut -d' ' -f1) &&
+echo "$sum  /tmp/opk-entry.sh" | sha256sum -c - &&
+sudo env KIT_BRANCH="$ref" bash /tmp/opk-entry.sh
 ```
 
-Substitute the ref and path of the entry script you are streaming
-(`files/install.sh` or
-`files/opencode-permissions-kit-lib/management/update.sh`). Refs up to
+A passing check prints `/tmp/opk-entry.sh: OK` — a digest mismatch
+(`FAILED`) stops the chain, and so does a manifest without a line for
+the entry: there `sha256sum` reports `no properly formatted checksum
+lines found` instead.
+
+Substitute the ref once in `ref=stable` — the fetch, the manifest URL
+and the `KIT_BRANCH` stamp all take it — and the path of the entry
+script you are streaming, which appears in the `curl` fetch and the
+`grep` filter (`files/install.sh` or
+`files/opencode-permissions-kit-lib/management/update.sh`). The local
+name `/tmp/opk-entry.sh` appears in the fetch target, the check line
+and the `sudo` line and must stay the same in all three. Refs up to
 and including `0.0.60` predate the manifest — the verify recipe needs
 `0.0.61`, a newer tag, or a branch.
 
