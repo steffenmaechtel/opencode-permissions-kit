@@ -224,10 +224,17 @@ starts a round on its own. Your steps:
    are dispositioned (merged fix or recorded decline). Every round
    snapshots current master — a feature that lands anyway is simply
    reviewed next round.
-4. **Stop**: a round with zero MED/HIGH not already in the tracker.
-   The cycle ends — master is releasable once every MED/HIGH the
-   cycle surfaced (filed or duplicate-matched) is dispositioned
-   (with step 3's sequencing that is
+4. **Stop**: a round with zero MED/HIGH that are both not already in
+   the tracker and introduced after the last release tag — a
+   MED/HIGH whose introducing commit the last release tag already
+   contains (pickaxe + `git tag --contains`) is filed-or-declined
+   backlog, never a stop or release blocker (the cycle-stop and
+   release-gate rules, amended 2026-12-07 after the 0.1.1 cycle's
+   first run measured new-MED discovery flat at 6/4/5 across
+   rounds, all pre-tag).
+   The cycle ends — master is releasable once every post-tag
+   MED/HIGH the cycle surfaced (filed or duplicate-matched) is
+   dispositioned (with step 3's sequencing that is
    the normal case; the release gate checks it). Commission the
    version bump PR (the
    agent runs the bump chain, pushes and opens the PR; you approve
