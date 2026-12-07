@@ -60,8 +60,8 @@ session's commission, then gather:
 |---|---|
 | Case key (`pr-ABCDE`) | birth-PR number — the PR timeline IS the case record |
 | Chain state | session records (commission, scratch: posted.log, verdicts) — never read the PR back |
-| Track | PR body (`Track: shipped\|non-shipped (paths)`); any `files/**` path ⇒ shipped (re-derive, section 2) |
-| Closes/Ref | PR body closing keyword: `Closes` final wave / `Ref` intermediate — rule in agent/review-concept.md |
+| Track | PR body — the Track line (shape: agent/gates.md); any `files/**` path ⇒ shipped (re-derive, section 2) |
+| Closes/Ref | closing keyword: `Closes` final wave / `Ref` intermediate — rule in agent/gates.md |
 | Mode + session | commission — mode `gated\|autonomous`, session `implementer\|fresh` (provenance) |
 | Tier | classified from the round's diff BEFORE staging (section 2) |
 | Base + diff | base SHA and `git diff <range>` for diff scope; tree SHA for snapshot scope |
@@ -100,26 +100,26 @@ BEFORE the fan-out launches.
 ## 4. Fan-out
 
 - The abstract rule: reviewer subagents run the provider's fast tier;
-  the main session (this one) runs the strong tier and owns the audit
-  duty (review-concept, "Parallel reviewer agents"). The CONCRETE map
-  below is the house pair AT THE TIME OF WRITING (2026-11-24) — the
-  rule is the role-to-tier mapping, not the names: the models that
+  the main session (this one) runs whatever model the maintainer
+  selected at session start and owns the audit duty on it
+  (review-concept, "Parallel reviewer agents"). The CONCRETE map
+  below is the house picture AT THE TIME OF WRITING (2026-12-07):
+  mains run GLM-5.3/GLM-5.4 and GLM-5.3-Flash, reviewers GLM-5.3-Flash
+  — the rule is the role mapping, not the names: the models that
   run are derived through the models lookup and recorded in the loop
   status (section 8). Commissions used to name the pair per case;
   commission-less sessions read it HERE (substitute your provider's
-  strong/fast pair on a foreign setup):
+  pair on a foreign setup):
 
-  | Role | House model (2026-11-24) |
+  | Role | Model |
   |---|---|
-  | Main session (owns curation + the verification/audit duty) | GLM-5.3/5.4 — strong tier |
+  | Main session (owns curation + verification/audit duty) | maintainer's session-start pick — both tiers run mains |
   | Reviewer subagents | GLM-5.3-Flash — fast tier |
-  | Verifier subagents (section 6, owed by the sizing gate only) | GLM-5.3/5.4 — strong, fresh-context verification |
+  | Verifier subagents (section 6, owed by the sizing gate only) | the session's model — fresh-context verification |
 
-  Both directions are load-bearing: reviewers on the strong model
-  burn the budget the fast tier exists to save, and verifiers on
-  Flash break the calibrated verification policy (strong owns
-  verification) just as quietly. The loop status (section 8) names
-  the models that actually ran.
+  The load-bearing direction: reviewers on the strong model burn
+  the budget the fast tier exists to save. The loop status
+  (section 8) names the models that actually ran.
 - The subagent tool's blanket never-set-model warning (the `model`
   parameter's own description) yields to the commission here: the
   review process is the named-model authority (review-concept,

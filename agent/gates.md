@@ -284,9 +284,57 @@ maintainer's template file into a commit, #528 §2).
 
 ## The wave tail: PR, CI watch
 
-If a session wants to watch CI after the PR exists, it can do so
-with the native watch, its wrapper (the start phase's registration
-lag) and its rc interpreter — pinned in
-[review-concept.md](review-concept.md#the-round-comment-contract)
-("The round comment contract", the CI-watch rules); load that
-section before the first CI wait.
+The implementer's sequence once the gate chain has ended in its
+commit: who pushes, who owns the PR, what follows. Each step names
+its owning rule; this section orders them for the session that just
+implemented a wave.
+
+**Preconditions.** The gate chain ran green and ended in the commit
+(the rules above in this file); the L1–L7 checklist ran before the
+commit and runs once more before the session declares the work done
+— the case's final report, not a step of this tail (AGENTS.md Rules;
+[learnings.md](learnings.md)).
+
+**Push.** Push the feature branch — without `-u` (the
+`.github/workflows/` permission-denied exception can hand the initial
+push to the maintainer). The push rules live in AGENTS.md Rules (the
+never-commit-on-master rule).
+
+**PR creation.** The agent creates the PR against `master` in every
+mode. The PR body is written at CREATION, before any review runs —
+so its two contract elements live here, not in the review-side
+concept (opk-agent-feedback#205): a session following only the
+router and this file can write a conforming body. The Track line
+states the diff's blast-radius track, `Track: shipped|non-shipped (paths)`
+— any file under `files/**` means shipped, a mixed diff is
+shipped-track; the selection rule (who re-derives it, what the
+marker records, what a misclassification costs) lives in
+[review-concept.md](review-concept.md), "Round typing and tiering".
+The issue-closing keyword:
+
+- The PR body's closing keyword is the issue-closure selector,
+  stated at PR creation like the Track line: a wave that fully
+  dispositions its case issue writes `Closes #<issue>`, an
+  intermediate wave writes `Ref #<issue>` — GitHub auto-closes
+  everything a closing keyword names, so only the final wave closes
+  (the commissioning-side rule, process/review.md "Commissioning a
+  case (the PR-native loop)"). Two live misses drove this, both
+  2026-11-16: PR #557's merge left #556 open (closed by hand), and
+  PR #559's body lacked its `Closes` until the maintainer edited it
+  in. (RM-0160)
+
+**CI watch.** A session that wants to watch CI after the PR exists
+loads [ci-watch.md](ci-watch.md) — the native watch, its wrapper
+(the start phase's registration lag) and its rc interpreter; load
+that file before the first CI wait.
+
+**Loop handoff.** A single-case commission keeps the loop in THIS
+session: after the birth-PR the next step is round a's review pass,
+run through the `opk-review-pass` skill with the review pass as a
+subagent ([review-concept.md](review-concept.md), "The PR-native
+loop"). A batch commission splits the roles: the implementing
+session ONLY implements and opens one birth-PR per case — its job
+ends here; each PR's loop runs in a fresh review session
+([review-concept.md](review-concept.md), "Review tracks: shipped and
+non-shipped"). Merging and closing the review loop stay with the
+maintainer in every shape.

@@ -12,6 +12,11 @@ its audience and is loaded on demand:
   chains, sabotage cycles, checksum/index ordering, evidence probes,
   e2e duties, exec-bit and staging rules, the PR/CI-watch tail. Load
   it before running gates for a wave or sabotaging a pin
+- [agent/ci-watch.md](agent/ci-watch.md) — the CI watch on GitHub
+  pushes: the native watch, its wrapper, rc interpretation,
+  tolerated-red lanes, the empty-run-list diagnosis; reached via
+  gates.md (the wave tail) and review-concept.md — load it before
+  the first CI wait
 - [agent/learnings.md](agent/learnings.md) — the L1–L7 checklist of
   recurring review error classes; run it before committing and again
   before declaring work done
@@ -47,9 +52,10 @@ its audience and is loaded on demand:
   push touching `.github/workflows/` can be rejected with permission
   denied — then the agent hands the maintainer the exact initial push
   command and re-pushes follow-ups itself. The PR body carries the
-  `Track:` line at PR creation (review-concept.md, "Round typing and
-  tiering"); merging and closing the review loop stay with the
-  maintainer. Agent-side `git add`/`git switch`/`git merge` depend on
+  `Track:` line and the issue-closing keyword (`Ref`/`Closes`) at PR
+  creation (agent/gates.md, "The wave tail"); merging and closing the
+  review loop stay with the maintainer. Agent-side `git add`/`git
+  switch`/`git merge` depend on
   the maintainer-side git heal hooks being on (`opk git-heal on`,
   issue #671); agent worktrees are the self-sufficient fallback.
   (RM-0097)
@@ -190,8 +196,9 @@ make e2e-rootless        # docker-rootless e2e (skips without systemd-in-contain
 waves of ≤ 5 and backfill as seats free up — an over-wide launch hits
 provider rate limits (the 2026-10-22 meta run lost 1 of 8 seats that
 way). Reviewer subagents always run the fast tier (house instance:
-GLM-5.3-Flash), regardless of batch size — verifiers stay a
-strong-tier role of their own; the pair and its cost why:
+GLM-5.3-Flash), regardless of batch size — the verifier batch rides
+the main session's model (the maintainer's session-start choice);
+the pairing and its cost why:
 [review-concept.md](agent/review-concept.md#parallel-reviewer-agents).
 Exceptions, in order of precedence:
 

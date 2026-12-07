@@ -198,7 +198,7 @@ he names — and the PR review; the disposition record is the PR body's
 closing summary (the closure section's demand). An issue closes only
 when every item has a final disposition (the `Closes`/
 `Ref` discipline is the birth-PR rule, review.md — the agent-side
-bullet lives in review-concept, "Round typing and tiering"; a feedback
+bullet lives in agent/gates.md, "The wave tail"; a feedback
 issue is referenced in the cross-repo form, the closure bullet below).
 
 ## Batching — the commission names the batch, or the wave infers and discloses

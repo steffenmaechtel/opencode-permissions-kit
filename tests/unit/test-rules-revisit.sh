@@ -545,6 +545,12 @@ EOF
 cat >"$GSCRATCH/agent/docs-loop.md" <<'EOF'
 # Docs loop
 EOF
+cat >"$GSCRATCH/agent/gates.md" <<'EOF'
+# Gates
+EOF
+cat >"$GSCRATCH/agent/ci-watch.md" <<'EOF'
+# CI watch
+EOF
 cat >"$GSCRATCH/internal/records/rules-meta.md" <<'EOF'
 # Record
 
@@ -744,6 +750,8 @@ EOF
 : >"$BSCRATCH/agent/test-fidelity.md"
 : >"$BSCRATCH/agent/review-concept.md"
 : >"$BSCRATCH/agent/docs-loop.md"
+: >"$BSCRATCH/agent/gates.md"
+: >"$BSCRATCH/agent/ci-watch.md"
 : >"$BSCRATCH/AGENTS.md"
 cat >"$BSCRATCH/internal/records/rules-meta.md" <<'EOF'
 # Record
@@ -807,6 +815,8 @@ EOF
 : >"$QSCRATCH/agent/test-fidelity.md"
 : >"$QSCRATCH/agent/review-concept.md"
 : >"$QSCRATCH/agent/docs-loop.md"
+: >"$QSCRATCH/agent/gates.md"
+: >"$QSCRATCH/agent/ci-watch.md"
 : >"$QSCRATCH/AGENTS.md"
 cat >"$QSCRATCH/internal/records/rules-meta.md" <<'EOF'
 # Record
@@ -991,6 +1001,8 @@ EOF
 : >"$ASCRATCH/agent/test-fidelity.md"
 : >"$ASCRATCH/agent/review-concept.md"
 : >"$ASCRATCH/agent/docs-loop.md"
+: >"$ASCRATCH/agent/gates.md"
+: >"$ASCRATCH/agent/ci-watch.md"
 : >"$ASCRATCH/AGENTS.md"
 cat >"$ASCRATCH/internal/records/rules-meta.md" <<'EOF'
 # Record

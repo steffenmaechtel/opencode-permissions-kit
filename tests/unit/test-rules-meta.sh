@@ -96,6 +96,8 @@ new_scratch() { # green baseline tree
     : >"$SCRATCH/agent/test-fidelity.md"  # in SCOPE_FILES; empty = no units
     : >"$SCRATCH/agent/review-concept.md" # in SCOPE_FILES; empty = no units
     : >"$SCRATCH/agent/docs-loop.md"      # in SCOPE_FILES; empty = no units
+    : >"$SCRATCH/agent/gates.md"          # in SCOPE_FILES; empty = no units
+    : >"$SCRATCH/agent/ci-watch.md"       # in SCOPE_FILES; empty = no units
     : >"$SCRATCH/AGENTS.md"               # in SCOPE_FILES; empty = no units
     : >"$SCRATCH/tests/AGENTS.md"         # in SCOPE_FILES; empty = no units
     cat >"$SCRATCH/agent/conventions.md" <<'EOF'
