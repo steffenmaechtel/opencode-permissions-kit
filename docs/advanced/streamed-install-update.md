@@ -68,20 +68,25 @@ curl -fsSL "$raw/refs/heads/<branch>/files/opencode-permissions-kit-lib/manageme
 Every file a streamed script **fetches** is verified against the ref's
 `SHA256SUMS` manifest — but the entry script itself runs before that
 verification exists (the bootstrap gap). On advanced paths, close it by
-hand: fetch the script as a file, compare its digest against the
-manifest line, and only then execute:
+hand: fetch the script as a file, verify its digest against the
+manifest line, and execute only when the check passes (the `&&` chain
+skips the execution when the check fails):
 
 ```bash
 raw=https://raw.githubusercontent.com/steffenmaechtel/opencode-permissions-kit
-curl -fsSL -o /tmp/opk-entry.sh "$raw/stable/files/install.sh"
-sha256sum /tmp/opk-entry.sh
-curl -fsSL "$raw/stable/SHA256SUMS" | grep -F 'files/install.sh'
-# the two digests must match — only then:
+curl -fsSL -o /tmp/opk-entry.sh "$raw/stable/files/install.sh" &&
+sum=$(curl -fsSL "$raw/stable/SHA256SUMS" | grep -F 'files/install.sh' | cut -d' ' -f1) &&
+echo "$sum  /tmp/opk-entry.sh" | sha256sum -c - &&
 sudo env KIT_BRANCH=stable bash /tmp/opk-entry.sh
 ```
 
-Substitute the ref and path of the entry script you are streaming
-(`files/install.sh` or
+A passing check prints `/tmp/opk-entry.sh: OK` — a digest mismatch
+(`FAILED`) or a manifest without a line for the entry stops the chain
+before the `sudo` line runs.
+
+Substitute the ref and path of the entry script you are streaming — the
+path appears in the `curl` fetch, the `grep` filter and the `echo`
+check line (`files/install.sh` or
 `files/opencode-permissions-kit-lib/management/update.sh`). Refs up to
 and including `0.0.60` predate the manifest — the verify recipe needs
 `0.0.61`, a newer tag, or a branch.
