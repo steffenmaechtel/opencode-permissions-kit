@@ -914,9 +914,9 @@ fi
 # substring class (two rm-suffixed helper names, three prose words)
 # must scan clean; all five matched before the boundary (probed
 # 2026-12-04, docs-loop v2 wave 2; re-probed at the amendment, the
-# underscore row added as #1005 a C1).
+# underscore row added (#1005 a C1).
 mkdir -p "$PROBE_DIR/sfx-word"
-printf '#!/bin/sh\n# probe: words ending in rm must NOT start the receiver walk (#913)\nform_arm "$PX/warm-helper"\narm the legs "$PX/prose-arm"\nwarm "$PX/warm-var"\nre-arm the legs "$PX/re-arm-word"\nfoo_rm "$PX/underscore-helper"\n' \
+printf '#!/bin/sh\n# probe: rm preceded by a word character must NOT start the receiver walk (#913)\nform_arm "$PX/warm-helper"\narm the legs "$PX/prose-arm"\nwarm "$PX/warm-var"\nre-arm the legs "$PX/re-arm-word"\nfoo_rm "$PX/underscore-helper"\n' \
     >"$PROBE_DIR/sfx-word/test-probe-sfx-word-internal.sh"
 : >"$VIOL"
 if ! sfx_scan "$PROBE_DIR/sfx-word" >"$VIOL"; then
@@ -927,7 +927,7 @@ if [ "$_sfx_word_rows" -eq 0 ] && ! grep -q 'PX/warm-helper' "$VIOL" &&
     ! grep -q 'PX/prose-arm' "$VIOL" && ! grep -q 'PX/warm-var' "$VIOL" &&
     ! grep -q 'PX/re-arm-word' "$VIOL" &&
     ! grep -q 'PX/underscore-helper' "$VIOL"; then
-    pass "self-probe: words ending in rm (helper name, prose) do not start the receiver walk (#913)"
+    pass "self-probe: rm preceded by a word character (helper names, prose) does not start the receiver walk (#913)"
 else
     fail "self-probe: word-internal rm shapes must NOT flag (rows=$_sfx_word_rows) (#913)"
     grep 'test-probe-sfx-word-internal.sh' "$VIOL" || true
