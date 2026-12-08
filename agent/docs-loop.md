@@ -329,8 +329,19 @@ sessions, one per PR).
   a, fixed in its fix wave, #641). And a multi-word grep that
   returns EMPTY over house-wrapped text is evidence only after the
   single-word re-check (or a wrap-tolerant pattern): house wrapping
-  splits phrases across lines, so the empty multi-word result is the
-  no-collision FALSE negative — the wave's PR body records BOTH patterns, or
+  splits phrases across lines, so the empty multi-word result is a
+  FALSE negative — no-collision to a sweep, "the quoted text does
+  not exist" to a verification. The arm is not sweep-specific: it
+  binds every grep whose result feeds a verdict — a verification
+  probe, a triage check, a research grep — because the wrapping
+  happens wherever text wraps, not only where a sweep records its
+  patterns (opk-agent-feedback#24, three sessions: pr-00774 round
+  a's skill-file verification, PR #887 round b's record sweep,
+  pr-00980 round a's comment-quote verification). The split is not
+  only backslash continuations: `#`-comment and markdown prose
+  wraps with no continuation marker, so a join there strips the
+  prefix and the newline first — the single-word re-check stays
+  the primary arm. The wave's PR body records BOTH patterns, or
   records the phrase as wrap-split and skips the multi-word form
   deliberately (pr-00668 round a Q2: the coined phrase
   "registration probe" existed line-wrapped in review-concept.md

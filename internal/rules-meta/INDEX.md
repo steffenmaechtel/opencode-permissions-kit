@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**234 metas · 229 active · 5 retired · 11 review-pending · next due 2026-12-06**
+**234 metas · 229 active · 5 retired · 13 review-pending · next due 2026-12-06**
 
 ## Actionable
 
 - **Review pending:** none
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0154 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0234 (2026-12-07)
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0154 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0234 (2026-12-07), RM-0170 (2026-12-08), RM-0183 (2026-12-08)
 
 ## AGENTS.md
 
@@ -237,7 +237,7 @@
 | [RM-0145](0/1/4/RM-0145.md) | Shipped content is English and | active | approved | 1m | 2026-12-15 |
 | [RM-0167](0/1/6/RM-0167.md) | A wave codifying a reflection | active | approved | 1m | 2026-12-17 |
 | [RM-0182](0/1/8/RM-0182.md) | The wave's own new prose | active | approved | 1m | 2026-12-20 |
-| [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | approved | 1m | 2027-01-05 |
+| [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0215](0/2/1/RM-0215.md) | A landed topic's feedback issue | active | approved | 1m | 2027-01-05 |
 
 ### Hygiene — the monthly sweep
@@ -342,7 +342,7 @@
 | [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 1m | 2026-12-16 |
 | [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 1m | 2026-12-17 |
-| [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | approved | 1m | 2026-12-17 |
+| [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | **amended — pending** | 1m | 2026-12-17 |
 
 ### Fixes close classes, not sites
 

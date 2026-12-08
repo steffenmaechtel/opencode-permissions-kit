@@ -75,7 +75,13 @@ copy kept asserting the opposite of the code 115 lines below it); and when
 a claim asserts a host/interpreter mechanism the wave's own tooling can
 measure in one probe, measure instead of copying (`#521 a S1` — a
 PYTHONUTF8 mechanism claim copied from a harness comment, disproven on
-the very host it names).
+the very host it names). And the distinctive-text grep is wrap-blind
+by construction: a phrase grep that returns EMPTY is evidence only
+after the single-word re-check — house wrapping splits phrases across
+lines, the sweep itself included (PR #887 round b: the full-phrase
+sweep grep missed the two lib comments wrapping it,
+opk-agent-feedback#24; the arm's home is the sibling-read bullet of
+docs-loop.md's self-application sweep).
 
 A correction's sweep key is the claim's MEANING, not its literal
 token: a claim's substance — a notice's lifetime, a state machine's

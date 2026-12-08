@@ -148,9 +148,20 @@ cycles needs the post-commit sequence above ("Checksums and generated
 indexes") — opk-agent-feedback#95. The securing
 check is a PER-CYCLE invariant, not one-time phase preparation: every
 single sabotage cycle starts from a verified-clean tree (`git status
---porcelain` empty for the target file) — the PR-#441 loss happened in
+--porcelain -- "$S"` empty for the target file) — the PR-#441 loss happened in
 the SECOND cycle, after a fresh edit had landed uncommitted between two
-cycles.
+cycles. The check is a CHAIN MEMBER, not a step the session runs,
+reads and then overrides: it opens the cycle's own unbroken `&&` chain
+— `[ -z "$(git status --porcelain -- "$S")" ] && <mutation> && …` — so
+a dirty target file fails the chain before any sabotage runs, the
+same mechanical force the hard seam has ("no entry, no fix"). Advisory
+prose did not stop three recurrences of the #441 class: PR #787 fix
+wave b ran the check, PRINTED the dirty state and sabotaged anyway;
+PR #876 stacked two cycles' mutations through a mid-cycle tool switch
+with no re-check; pr-00977's post-batch cycle ran over files a
+partial restore had left sabotaged — every cycle boundary re-arms the
+check: a new mutation, a tool switch, a partial restore each begin a
+NEW cycle (opk-agent-feedback#40, three sessions).
 
 **Quick fix between cycles (worst case: pin and sabotaged construct
 share one file).** A cycle that stays green on the sabotaged pin (the

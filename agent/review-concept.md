@@ -651,7 +651,18 @@ Review-relevant code touched this round: yes/no → …
   corrupts the machine-readable record with no pin able to catch it
   after posting (pr-00593 round a's draft carried a wrong HIGH count
   over a 0-HIGH round — caught re-reading the draft, issue #597).
-  (RM-0170)
+  The end stamp is never drafted as an estimate: it is either the
+  comment's own posting stamp (GitHub stamps it — no draft can carry
+  that value) or a boundary record read BEFORE the body is composed,
+  never normalized after posting, and the wrong-source arm — sandbox
+  stamps quoted as host stamps — is the recorded stumble at the
+  composition step of the rule that reads the boundary records first
+  ("Parallel reviewer agents"); the pre-posting
+  self-check compares every drafted timestamp against the clock — a
+  value in the future of the posting time is provably fabricated
+  (opk-agent-feedback#121, three sessions: PR #866 round a's
+  13-minutes-future end stamp, pr-00971 round c, pr-00977 round
+  b/c). (RM-0170)
 - The closing summary's marker carries `"wave":"z"` and CASE-TOTAL
   counts — raw/curated/posted/retracted and MED/HIGH summed across
   rounds, reviewers summed, tier = the closing round's — never the
@@ -834,8 +845,9 @@ Four places carry review knowledge, each with exactly one job:
   representative failure path of it. (RM-0112)
 - Sabotage spot-checks run only against SECURED work, re-secured
   before EVERY single cycle: the cycle starts from a verified-clean
-  tree (`git status --porcelain` empty for the target file; commit or
-  `git stash` pending work first), and the post-sabotage restore is
+  tree (`git status --porcelain -- "$S"` empty for the target file;
+  commit or `git stash` pending work first), and the post-sabotage
+  restore is
   verified content-based — grep the construct the fix introduced,
   never rc alone (rc 0 holds for the pre-fix and post-fix version
   alike, the wipe is invisible to rc by construction; an `--amend`
