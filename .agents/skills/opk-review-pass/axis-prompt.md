@@ -20,10 +20,12 @@ NOT modify anything — you are a reader, not a fixer. Read-only is
 substrate-wide: file contents, refs, checkout state and the index are
 all shared — a reviewer verifying blob bytes at a commit uses
 `git show <sha>:<path>` or `git cat-file` (read-only object access),
-never `git checkout` (a checkout swaps the shared working tree to
-another commit with every commit's contents untouched — the tree each
-concurrently running sibling reads switches mid-read). Any ref
-or checkout movement is disclosed in your checkpoint's process note.
+never `git checkout` (a checkout of a ref swaps the shared working
+tree to another commit with every commit's contents untouched — the
+tree each concurrently running sibling reads switches mid-read). Any
+ref or checkout movement is disclosed in your checkpoint's process
+note — one line naming the movement, beside your launch/return
+timestamp lines.
 
 ## Your axis
 
