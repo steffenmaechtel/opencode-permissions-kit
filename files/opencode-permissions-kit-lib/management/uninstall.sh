@@ -93,6 +93,12 @@ done
 # F27): the old silent no-op let the caller below claim "removed" over
 # a removal that never ran.
 browser_bridge_remove() { return 1; }
+# CRLF-tolerant kit-content probes (#968 W12): the stubs stand only when
+# no deployed library defines them (later sourced definition wins) — a
+# stubbed probe reads as "no kit content", so the consent gate is skipped
+# and the remove stub above fails loud instead of claiming a removal.
+browser_bridge_carrier_present() { return 1; }
+browser_bridge_legacy_present() { return 1; }
 for cand in "$UN_CALL_DIR/../sh/wsl-browser-bridge.sh" \
     "/usr/local/lib/opencode-permissions-kit/sh/wsl-browser-bridge.sh"; do
     if [ -f "$cand" ]; then

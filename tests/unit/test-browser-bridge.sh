@@ -598,9 +598,11 @@ _api=$(OPK_WSL_CONF="$CONF" OPK_WSL_SUDO="" sh -c '
     && command -v browser_bridge_write_conf >/dev/null 2>&1 \
     && command -v browser_bridge_install >/dev/null 2>&1 \
     && command -v browser_bridge_remove >/dev/null 2>&1 \
+    && command -v browser_bridge_carrier_present >/dev/null 2>&1 \
+    && command -v browser_bridge_legacy_present >/dev/null 2>&1 \
     && echo ok' _ "$BRIDGE_SH")
 if [ "$_api" = "ok" ]; then
-    pass "helper exports the six bridge functions (sourced, not executed)"
+    pass "helper exports the eight bridge functions (sourced, not executed)"
 else
     fail "helper API incomplete"
 fi
@@ -838,6 +840,124 @@ if grep -q '^# opencode permissions kit browser bridge -- end\r\?$' "$CONF2"; th
 else
     fail "the fresh kit block is written (strip + prepend still work) (#211 b W6)"
 fi
+CONF="$WORK/orig.conf" # restore for any later sections
+
+echo ""
+echo "--- CRLF robustness (issue #968 W12): Windows-editor re-save ---"
+
+# A Windows editor re-save gives EVERY line a trailing CR — the W12 legs:
+# the `$`-anchored marker greps/awks stop matching, fix re-runs stack
+# duplicate carriers, and uninstall skips the conf rewrite while the
+# stand-in tree still goes (dangling carrier). _crlf builds that fixture
+# shape: every line of an LF file gains \r\n (the carrier's own mid-line
+# CR survives — read keeps it, printf re-appends the trailing one).
+_crlf() {
+    while IFS= read -r _cl; do
+        printf '%s\r\n' "$_cl"
+    done <"$1" >"$2"
+}
+
+# 36. the CRLF-tolerant probes see a re-saved kit block and legacy section
+printf '# opencode permissions kit browser bridge -- begin\n# x\n# ---\rroot = /old/lib/wsl\n# opencode permissions kit browser bridge -- end\n\n[boot]\nsystemd=true\n' \
+    >"$WORK/crlf-src.conf"
+_crlf "$WORK/crlf-src.conf" "$CONF"
+if BB_CALL='browser_bridge_carrier_present' bb; then
+    pass "carrier probe detects a CRLF re-saved kit block (#968 W12)"
+else
+    fail "carrier probe misses a CRLF re-saved kit block (W12 warning/uninstall legs stay open)"
+fi
+printf '[opencode-permissions-kit]\nroot = /old/wsl\n\n[boot]\nsystemd=true\n' >"$WORK/crlf-legacy-src.conf"
+_crlf "$WORK/crlf-legacy-src.conf" "$CONF"
+if BB_CALL='browser_bridge_legacy_present' bb; then
+    pass "legacy probe detects a CRLF re-saved 0.0.36 section (#968 W12)"
+else
+    fail "legacy probe misses a CRLF re-saved legacy section (W12 strip leg stays open)"
+fi
+printf '[boot]\nsystemd=true\n' >"$WORK/crlf-plain-src.conf"
+_crlf "$WORK/crlf-plain-src.conf" "$CONF"
+if BB_CALL='browser_bridge_carrier_present' bb || BB_CALL='browser_bridge_legacy_present' bb; then
+    fail "probe false-positives on a CRLF conf without kit content (#968 W12)"
+else
+    pass "probes stay false on a CRLF conf without kit content (#968 W12)"
+fi
+
+# 37. write leg: a re-run on the CRLF file strips the old block (and a
+# CRLF legacy section) instead of stacking a duplicate carrier
+printf '[automount]\nenabled = true\n' >"$WORK/crlf-foreign.conf"
+# block-only source (begin .. end + the trailing blank) — the same
+# consumption bound that preserves foreign content stops the stripper at
+# any line after the block, so the fixtures keep block and foreign apart
+printf '# opencode permissions kit browser bridge -- begin\n# x\n# ---\rroot = /old/lib/wsl\n# opencode permissions kit browser bridge -- end\n\n' \
+    >"$WORK/crlf-block.conf"
+{
+    cat "$WORK/crlf-foreign.conf"
+    cat "$WORK/crlf-block.conf"
+    printf '[opencode-permissions-kit]\nroot = /old2/wsl\n\n'
+} >"$WORK/crlf-write-src.conf"
+_crlf "$WORK/crlf-write-src.conf" "$CONF"
+BB_CALL='browser_bridge_write_conf "$1"' bb "$LIBDIR"
+if [ "$(tr -d '\r' <"$CONF" | grep -c '^# opencode permissions kit browser bridge -- begin$')" = 1 ] &&
+    [ "$(grep -c 'root = '"$LIBDIR"'/wsl' "$CONF")" = 1 ] &&
+    ! grep -q '/old/' "$CONF" &&
+    ! grep -q 'opencode-permissions-kit\]' "$CONF" &&
+    opk_scan_ok "$CONF" "$LIBDIR"; then
+    pass "CRLF re-save: re-run replaces the block, no duplicate carrier (#968 W12)"
+else
+    fail "CRLF re-save: re-run stacks duplicates or mangles the conf (#968 W12)"
+fi
+_crlf "$WORK/crlf-foreign.conf" "$WORK/crlf-foreign-crlf.conf"
+if tail -n +12 "$CONF" | diff -q - "$WORK/crlf-foreign-crlf.conf" >/dev/null 2>&1; then
+    pass "CRLF re-save: foreign lines stay byte-for-byte below the fresh block (#968 W12)"
+else
+    fail "CRLF re-save: foreign lines altered by the rewrite (#968 W12)"
+fi
+
+# 38. remove leg: uninstall finds the CRLF block, rewrites the conf AND
+# drops the stand-in tree — no dangling carrier, the rc-0 report is honest
+{
+    cat "$WORK/crlf-foreign.conf"
+    cat "$WORK/crlf-block.conf"
+} >"$WORK/crlf-remove-src.conf"
+_crlf "$WORK/crlf-remove-src.conf" "$CONF"
+mkdir -p "$LIBDIR/wsl/c"
+if BB_CALL='browser_bridge_remove "$1"' bb "$LIBDIR" &&
+    ! tr -d '\r' <"$CONF" | grep -q 'browser bridge -- begin' &&
+    ! grep -q 'root = ' "$CONF" &&
+    [ ! -e "$LIBDIR/wsl" ] &&
+    diff -q "$CONF" "$WORK/crlf-foreign-crlf.conf" >/dev/null 2>&1; then
+    pass "CRLF re-save: uninstall removes the block, no dangling carrier (#968 W12)"
+else
+    fail "CRLF re-save: uninstall leaves a dangling carrier or lies (#968 W12)"
+fi
+
+# 39. wiring: the external verdicts route through the CRLF-tolerant probe
+# (as-opencode-core sources no bridge lib — its inline tr pass is the one
+# non-helper spelling), plus the fail-safe stub arms at the entries
+check_live "wrapper warning reads the carrier through a CRLF pass (#968 W12)" \
+    "$REPO/files/opencode-permissions-kit-lib/sh/as-opencode-core.sh" \
+    -Fq "tr -d '\r' </etc/wsl.conf"
+check_live "install wording routes through the CRLF-tolerant probe (#968 W12)" \
+    "$REPO/files/opencode-permissions-kit-lib/sh/install-core.sh" \
+    -qF 'browser_bridge_carrier_present'
+check_live "update wording routes through the CRLF-tolerant probe (#968 W12)" \
+    "$REPO/files/opencode-permissions-kit-lib/sh/update-core.sh" \
+    -qF 'browser_bridge_carrier_present'
+check_live "status verdict routes through the CRLF-tolerant probe (#968 W12)" \
+    "$REPO/files/opencode-permissions-kit-lib/sh/status-core.sh" \
+    -qF 'browser_bridge_carrier_present'
+check_live "uninstall consent gate routes through the CRLF-tolerant probes (#968 W12)" \
+    "$REPO/files/opencode-permissions-kit-lib/sh/uninstall-core.sh" \
+    -qF 'browser_bridge_legacy_present'
+check_live "install.sh arms a fail-safe carrier-probe stub (#968 W12)" \
+    "$REPO/files/install.sh" \
+    -qF 'browser_bridge_carrier_present() { return 1; }'
+check_live "update-core arms a fail-safe carrier-probe stub (#968 W12)" \
+    "$REPO/files/opencode-permissions-kit-lib/sh/update-core.sh" \
+    -qF 'browser_bridge_carrier_present() { return 1; }'
+check_live "uninstall.sh arms fail-safe kit-content-probe stubs (#968 W12)" \
+    "$REPO/files/opencode-permissions-kit-lib/management/uninstall.sh" \
+    -qF 'browser_bridge_legacy_present() { return 1; }'
+
 CONF="$WORK/orig.conf" # restore for any later sections
 
 echo ""

@@ -1343,18 +1343,22 @@ status_section_advisories() {
         # inflates the upstream-new warn over nothing. Counted warn row
         # and return instead (#165 class), like the missing-file arm
         # above.
+        # Shared never-shadow probe for the xdg-open verdict (0.0.42d S1/C1)
+        # and the CRLF-tolerant carrier probe for the bridge verdict (#968
+        # W12): optional like the other libs — a missing lib degrades the
+        # verdict to the red "missing" branch, never to a false green.
+        # Sourced BEFORE the advisories guards: the bridge verdict runs in a
+        # LATER section (status_section_ddev), so the early advisories
+        # return below must not skip this source.
+        if [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ]; then
+            # shellcheck disable=SC1090
+            . "$LIBDIR/sh/wsl-browser-bridge.sh"
+        fi
         if ! command -v advisories_matching >/dev/null 2>&1 ||
             ! command -v advisories_ids >/dev/null 2>&1; then
             ui_section "Security advisories"
             ui_kv_warn "advisories database" "not checked — kit file sh/advisories.sh outdated (fix: sudo opk update)"
             return 0
-        fi
-        # Shared never-shadow probe for the xdg-open verdict (0.0.42d S1/C1):
-        # optional like the other libs — a missing lib degrades the verdict
-        # to the red "missing" branch, never to a false green.
-        if [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ]; then
-            # shellcheck disable=SC1090
-            . "$LIBDIR/sh/wsl-browser-bridge.sh"
         fi
         ui_section "Security advisories"
         # Installed version: probed fresh through the kit's sudo path (same
@@ -2331,7 +2335,8 @@ status_section_wsl2() {
                 ui_kv_ok "browser bridge" "not needed — opencode $ADV_VER ships a WSL-safe opener"
                 ui_detail "kit carrier serves 1.x < 1.18.33 and 2.x < 2.0.18 only"
             elif [ -x "$LIBDIR/wsl/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" ] &&
-                grep -q '^# opencode permissions kit browser bridge -- begin$' /etc/wsl.conf 2>/dev/null; then
+                command -v browser_bridge_carrier_present >/dev/null 2>&1 &&
+                browser_bridge_carrier_present; then
                 ui_kv_ok "browser bridge" "deployed (opencode logins survive the hardened mount)"
             elif [ -x "$LIBDIR/wsl/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" ]; then
                 ui_kv_bad "browser bridge" "stand-in only — no wsl.conf carrier ('console login' fails on this mount)"

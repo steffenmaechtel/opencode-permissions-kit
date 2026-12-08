@@ -512,8 +512,9 @@ un_wsl_bridge_remove() {
         echo "  [DRY] ask: remove the kit-owned wsl.conf bridge block? (default: no)"
         echo "  [DRY] sudo rm -rf /usr/local/lib/opencode-permissions-kit/wsl"
     else
-        if grep -q '^# opencode permissions kit browser bridge -- begin$' /etc/wsl.conf 2>/dev/null ||
-            grep -q '^\[opencode-permissions-kit\]$' /etc/wsl.conf 2>/dev/null; then
+        # CRLF-tolerant via the shared probes (#968 W12) — a Windows-editor
+        # re-save must not hide kit-owned content from this consent gate.
+        if browser_bridge_carrier_present || browser_bridge_legacy_present; then
             # (#370 a D1): default n — the conventions' direction for
             # changes to system files (agent/conventions.md,
             # "Interactive prompts"), and wsl.conf is THE user-owned
@@ -545,9 +546,13 @@ kit-owned lines only; your own entries stay)" "n")" = "y" ]; then
                 sudo rm -rf /usr/local/lib/opencode-permissions-kit/wsl
                 echo "wsl.conf left untouched — remove the kit block yourself (WSL never"
                 echo "warns about it; no 'wsl --shutdown' needed). It spans these lines:"
-                grep -n '^# opencode permissions kit browser bridge -- begin$''|^# opencode permissions kit browser bridge -- end$' \
-                    /etc/wsl.conf 2>/dev/null | sed 's/^/    /'
-                grep -q '^\[opencode-permissions-kit\]$' /etc/wsl.conf 2>/dev/null &&
+                # CRLF pass (#968 W12) + ERE alternation: the old BRE
+                # spelling (two sq-concatenated patterns joined by a plain
+                # `|` — LITERAL in BRE) never matched anything, so this
+                # hint listed no line numbers at all.
+                tr -d '\r' </etc/wsl.conf 2>/dev/null |
+                    grep -En '^# opencode permissions kit browser bridge -- (begin|end)$' | sed 's/^/    /'
+                browser_bridge_legacy_present &&
                     echo "    plus the legacy [opencode-permissions-kit] section (through its root = line)"
                 log "wsl browser bridge: wsl.conf block left in place (user declined)"
             fi

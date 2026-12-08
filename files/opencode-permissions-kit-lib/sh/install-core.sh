@@ -2342,7 +2342,7 @@ do_deploy_phase() {
             ui_warn "WSL browser bridge: stand-in deploy or legacy wsl.conf strip FAILED"
             ui_detail "see the errors above; re-run the install or fix /etc/wsl.conf manually"
         fi
-        if grep -q '^# opencode permissions kit browser bridge -- begin$' /etc/wsl.conf 2>/dev/null; then
+        if browser_bridge_carrier_present; then
             ui_detail "wsl.conf carrier already present — bridge fully active"
             log "wsl browser bridge stand-in deployed: $LIBDIR/wsl (carrier present)"
         else

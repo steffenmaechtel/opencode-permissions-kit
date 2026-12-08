@@ -1849,11 +1849,12 @@ fi
 # ran when the helper was missing. Extract the real consent block and
 # drive both arms with a stubbed browser_bridge_remove + auto-yes prompt.
 # Retargeted extraction, deliberately kept (review-concept.md, "Review
-# focus: shipped code first, pins at a floor"): the obstacle is the
-# marker GUARD's hardcoded /etc/wsl.conf grep — a whole-section sourcing
-# drive would need a grep shadow to stay hermetic (feasible, but that
-# conversion is recorded pin polish, not owed here); the standalone block
-# with stubbed helpers stays hermetic as-is. Its declined arm still greps
+# focus: shipped code first, pins at a floor"): the obstacle WAS the
+# marker GUARD's hardcoded /etc/wsl.conf grep — since #968 W12 the guard
+# routes through the OPK_WSL_CONF-driveable probes, so a whole-section
+# sourcing drive is feasible now; that conversion stays recorded pin
+# polish, not owed here. The standalone block with stubbed helpers stays
+# hermetic as-is. Its declined arm still greps
 # the host's /etc/wsl.conf, silenced — assertions are substring-based and
 # survive marker-carrying hosts. Anchors moved with the section into
 # un_wsl_bridge_remove (end anchor one level deeper now); over-capture
@@ -1912,10 +1913,10 @@ if [ -n "$_f27_block" ] && printf '%s' "$_f27_block" | grep -q 'browser_bridge_r
     # system-change default, agent/conventions.md "Interactive
     # prompts" — a change
     # to the user-owned wsl.conf; the DRY row says the same). Source
-    # pins: the marker-guarded arm is not hermetically driveable (the
-    # guard greps the host's /etc/wsl.conf, see the F27 note above) --
-    # the call spans the dq splice, so the second line carries the
-    # default. Comment-strip ridden.
+    # pins: the consent arm itself stays extraction-pinned (the guard
+    # above it routes through the OPK_WSL_CONF-driveable probes since
+    # #968 W12, see the F27 note) -- the call spans the dq splice, so
+    # the second line carries the default. Comment-strip ridden.
     if printf '%s' "$_f27_block" | sed 's/^[[:space:]]*#.*$//' |
         grep -qF 'kit-owned lines only; your own entries stay)" "n"'; then
         pass "wsl.conf consent defaults to n (#370 a D1)"

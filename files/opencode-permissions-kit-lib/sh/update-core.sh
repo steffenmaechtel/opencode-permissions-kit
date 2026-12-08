@@ -164,6 +164,11 @@ update_redeploy_wsl_bridge() {
     # is_wsl stub above keeps the re-apply block below closed when the lib
     # is missing from both lookup sites.
     command -v browser_bridge_install >/dev/null 2>&1 || browser_bridge_install() { :; }
+    # Same fail-safe direction for the CRLF-tolerant carrier probe (#968
+    # W12): a pre-probe vintage lib without the helper reads as "no
+    # carrier" — the wording arms suggest the fix, never claim "fully
+    # active" over an unprobed conf.
+    command -v browser_bridge_carrier_present >/dev/null 2>&1 || browser_bridge_carrier_present() { return 1; }
     # Real-lib marker (#681 site 2, hardened #746 a B1): set ONLY when
     # the sourced lib actually DEFINED the never-shadow probe. The
     # command -v here runs BEFORE the fail-safe stub below arms, so it
@@ -189,7 +194,7 @@ update_redeploy_wsl_bridge() {
         # failed stand-in deploy or legacy strip — the old unconditional
         # success line reported "re-applied" even when nothing was written.
         if browser_bridge_install "$FILES_ROOT" "$LIBDIR"; then
-            if grep -q '^# opencode permissions kit browser bridge -- begin$' /etc/wsl.conf 2>/dev/null; then
+            if browser_bridge_carrier_present; then
                 ui_success "WSL browser bridge re-applied (carrier present — fully active)"
                 log "wsl browser bridge re-applied: $LIBDIR/wsl (carrier present)"
             else
