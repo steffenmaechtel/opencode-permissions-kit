@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**234 metas · 229 active · 5 retired · 13 review-pending · next due 2026-12-06**
+**237 metas · 232 active · 5 retired · 16 review-pending · next due 2026-12-06**
 
 ## Actionable
 
-- **Review pending:** none
+- **Review pending:** RM-0235, RM-0236, RM-0237
 - **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0154 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0234 (2026-12-07), RM-0170 (2026-12-08), RM-0183 (2026-12-08)
 
 ## AGENTS.md
@@ -295,6 +295,8 @@
 | [RM-0140](0/1/4/RM-0140.md) | After the work-order gate settles | active | approved | 1m | 2026-12-15 |
 | [RM-0161](0/1/6/RM-0161.md) | A FILED work order is self-contained at creation | active | approved | 1m | 2026-12-17 |
 | [RM-0185](0/1/8/RM-0185.md) | A deferred-findings COLLECTION issue states | active | approved | 1m | 2026-12-20 |
+| [RM-0235](0/2/3/RM-0235.md) | The prio label follows the | active | **pending** | 1m | 2027-01-08 |
+| [RM-0236](0/2/3/RM-0236.md) | A filed work order carries | active | **pending** | 1m | 2027-01-08 |
 
 ### Round typing and tiering
 
@@ -418,6 +420,7 @@
 | [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 1m | 2026-12-17 |
 | [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
 | [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | approved | 1m | 2027-01-05 |
+| [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | **pending** | 1m | 2027-01-08 |
 
 ### The pre-release review cycle
 
