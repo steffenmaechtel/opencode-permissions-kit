@@ -550,7 +550,7 @@ kit-owned lines only; your own entries stay)" "n")" = "y" ]; then
                 # spelling (two sq-concatenated patterns joined by a plain
                 # `|` — LITERAL in BRE) never matched anything, so this
                 # hint listed no line numbers at all.
-                tr -d '\r' </etc/wsl.conf 2>/dev/null |
+                tr -d '\r' 2>/dev/null <"${OPK_WSL_CONF-/etc/wsl.conf}" |
                     grep -En '^# opencode permissions kit browser bridge -- (begin|end)$' | sed 's/^/    /'
                 browser_bridge_legacy_present &&
                     echo "    plus the legacy [opencode-permissions-kit] section (through its root = line)"

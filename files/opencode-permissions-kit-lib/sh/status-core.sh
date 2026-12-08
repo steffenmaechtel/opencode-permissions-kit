@@ -1348,7 +1348,7 @@ status_section_advisories() {
         # W12): optional like the other libs — a missing lib degrades the
         # verdict to the red "missing" branch, never to a false green.
         # Sourced BEFORE the advisories guards: the bridge verdict runs in a
-        # LATER section (status_section_ddev), so the early advisories
+        # LATER section (status_section_wsl2), so the early advisories
         # return below must not skip this source.
         if [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ]; then
             # shellcheck disable=SC1090

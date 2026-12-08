@@ -2282,7 +2282,7 @@ fi
 
 # --- #968 W12: the bridge sourcing precedes the advisories early return ----
 # The bridge verdict (browser_bridge_carrier_present) runs in a LATER
-# section (status_section_ddev); the sourcing inside
+# section (status_section_wsl2); the sourcing inside
 # status_section_advisories must precede that section's early return, or
 # an advisories-missing host never sources the lib and the verdict
 # degrades to the red "stand-in only" row. Order pin over the extracted

@@ -880,6 +880,20 @@ if BB_CALL='browser_bridge_carrier_present' bb || BB_CALL='browser_bridge_legacy
 else
     pass "probes stay false on a CRLF conf without kit content (#968 W12)"
 fi
+# stderr-first redirect order (#1008 a A2): redirections apply left-to-right,
+# so a trailing input-redirect failure would leak the shell's own error line
+# past the probe's 2>/dev/null. On an unreadable conf the probe must come
+# back rc 1 (absent arm) with EMPTY stderr.
+printf '[boot]\nsystemd=true\n' >"$WORK/crlf-unreadable.conf"
+chmod 000 "$WORK/crlf-unreadable.conf"
+_uconf_rc=0
+_uconf_err="$(OPK_WSL_CONF="$WORK/crlf-unreadable.conf" OPK_WSL_SUDO="" OPK_WSL_FORCE=1 \
+    sh -c '. "$1" && browser_bridge_carrier_present' _ "$BRIDGE_SH" 2>&1)" || _uconf_rc=$?
+if [ "$_uconf_rc" -ne 0 ] && [ -z "$_uconf_err" ]; then
+    pass "probe on an unreadable conf: rc 1, stderr silent (redirect order, #1008 a A2)"
+else
+    fail "probe on an unreadable conf: rc=$_uconf_rc stderr=$_uconf_err (must be 1 + silent, #1008 a A2)"
+fi
 
 # 37. write leg: a re-run on the CRLF file strips the old block (and a
 # CRLF legacy section) instead of stacking a duplicate carrier
@@ -935,7 +949,7 @@ fi
 # non-helper spelling), plus the fail-safe stub arms at the entries
 check_live "wrapper warning reads the carrier through a CRLF pass (#968 W12)" \
     "$REPO/files/opencode-permissions-kit-lib/sh/as-opencode-core.sh" \
-    -Fq "tr -d '\r' </etc/wsl.conf"
+    -Fq "tr -d '\r' 2>/dev/null </etc/wsl.conf"
 check_live "install wording routes through the CRLF-tolerant probe (#968 W12)" \
     "$REPO/files/opencode-permissions-kit-lib/sh/install-core.sh" \
     -qF 'browser_bridge_carrier_present'
@@ -948,6 +962,9 @@ check_live "status verdict routes through the CRLF-tolerant probe (#968 W12)" \
 check_live "uninstall consent gate routes through the CRLF-tolerant probes (#968 W12)" \
     "$REPO/files/opencode-permissions-kit-lib/sh/uninstall-core.sh" \
     -qF 'browser_bridge_legacy_present'
+check_live "declined hint reads the conf through the driveable seam (#1008 a A3)" \
+    "$REPO/files/opencode-permissions-kit-lib/sh/uninstall-core.sh" \
+    -Fq 'tr -d '\''\r'\'' 2>/dev/null <"${OPK_WSL_CONF-/etc/wsl.conf}"'
 check_live "install.sh arms a fail-safe carrier-probe stub (#968 W12)" \
     "$REPO/files/install.sh" \
     -qF 'browser_bridge_carrier_present() { return 1; }'

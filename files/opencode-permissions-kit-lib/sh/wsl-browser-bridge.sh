@@ -115,7 +115,7 @@ browser_bridge_is_wsl() {
 browser_bridge_carrier_present() {
     _bb_probe_conf="${OPK_WSL_CONF-/etc/wsl.conf}"
     [ -f "$_bb_probe_conf" ] || return 1
-    tr -d '\r' <"$_bb_probe_conf" 2>/dev/null |
+    tr -d '\r' 2>/dev/null <"$_bb_probe_conf" |
         grep -c '^# opencode permissions kit browser bridge -- begin$' >/dev/null
 }
 
@@ -123,7 +123,7 @@ browser_bridge_carrier_present() {
 browser_bridge_legacy_present() {
     _bb_probe_conf="${OPK_WSL_CONF-/etc/wsl.conf}"
     [ -f "$_bb_probe_conf" ] || return 1
-    tr -d '\r' <"$_bb_probe_conf" 2>/dev/null |
+    tr -d '\r' 2>/dev/null <"$_bb_probe_conf" |
         grep -c '^\[opencode-permissions-kit\]$' >/dev/null
 }
 
