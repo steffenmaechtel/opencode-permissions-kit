@@ -141,7 +141,18 @@ overdue metas first (most overdue first), then everything due within
 a 30-day horizon (`HORIZON=<days>` overrides), then the approval
 queue (metas without maintainer approval — never approved, or
 approved-then-amended and re-queued via `amended:`, #333 — the same
-membership the INDEX reports). It is a report, not a gate: overdue work never
+membership the INDEX reports), then the unmarked post-approval lane
+(#884): approved active metas whose newest content-change line has
+no approval after it (log order decides same-day ties —
+approve-then-edit queues, edit-then-approve clears) and no marker
+invariant 9 could pair — no standalone `amended` token, no
+`amended:` field — so the meta renders approved while its
+certification is stale (the #880 class, whose ten instances PR #883
+backfilled). The wording space (`edited`, `revised`, `corrected`,
+…) is open-ended, so the lane yields candidates for manual triage,
+never verdicts — the same report-only shape as the audit's inv10
+lanes; never-approved metas are the legal in-queue state and stay
+out. It is a report, not a gate: overdue work never
 reddens CI (the audit's overdue lane is non-blocking by design), and
 the report's exit code only signals usage or environment failures.
 
