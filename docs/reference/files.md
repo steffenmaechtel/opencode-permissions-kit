@@ -17,6 +17,11 @@ asks before removing the kit block; your own entries always stay. The
 kit's block detection tolerates a Windows-editor re-save of the file
 (CRLF line endings, issue #968): the fix command stays idempotent on
 such a file and uninstall still finds and removes the block.
+If `/etc/wsl.conf` is a **symlink** (a dotfile manager carries it as a
+link), the kit never replaces it: the fix command, the legacy-section
+strip on install/update and the uninstall removal all skip with a loud
+warning and the link target stays untouched — manage the link target
+yourself.
 
 ## /etc/opencode-permissions-kit/
 
@@ -54,8 +59,12 @@ such a file and uninstall still finds and removes the block.
   `opk uninstall`, `opk git-heal on` and the heal itself) re-validates
   each line reader-side and skips
   malformed entries, system paths, the scratch prefixes (`/tmp`,
-  `/var/tmp`) and the agent home loudly — a hand-edited line cannot
-  drive the recursive group baseline over system or scratch trees.
+  `/var/tmp`), the agent home and the kit's own surfaces in the
+  developer home (`~/.opencode`, `~/.config/opencode`,
+  `~/.config/openchamber`, `~/.ddev`, everything below them included)
+  loudly — a hand-edited line cannot
+  drive the recursive group baseline over system, scratch or kit-owned
+  trees.
   (A line naming a path that does NOT exist is skipped
   silently by the existence gates before the loud arms — the safety
   property is the refusal, not the volume.)
@@ -95,6 +104,14 @@ writing it at the 0.0.14 upgrade floor).
 
 Key notes:
 
+- **Rewrites preserve your layout.** The conf is hand-editable
+  root-owned bytes: `opk update`'s re-stamp and the `opk config`
+  rewrites (backend switch, ddev-settings) keep your lines — comments,
+  their order and duplicate lines included — exactly where they are
+  and write only the keys they own (removed from their old spot,
+  appended once at the end). The conf is never reordered or deduped;
+  readers use the last occurrence of a key, so a duplicate line is
+  harmless.
 - `DEFAULT_USER` acceptance contract: charset `A-Za-z0-9_.-`, no
   leading `-` or `.`, no trailing `.`, and never `ALL` (the `ALL` leg
   is enforced at the sudoers render). The sudoers render gate validates

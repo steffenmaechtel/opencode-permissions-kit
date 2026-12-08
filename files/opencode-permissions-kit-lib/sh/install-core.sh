@@ -1785,6 +1785,56 @@ do_deploy_phase() {
     }
     opencode_found=false
 
+    # Pickup-source gate (issue #965 S2, the maintainer decision's primary
+    # leg): BEFORE copy_binary_atomic, every dev-home pickup candidate is
+    # classification- and ownership-checked. The whole-home project-root
+    # opt-in makes the developer home agent-writable — and the fs-baseline
+    # g+rw sweep runs in Step 5, BEFORE this Step-6 pickup, so the plant
+    # window extends into the install run itself. A planted source would
+    # land in SYSTEM_BIN, where every root-run --version probe
+    # (install-core here, update-core on every later update) executes it.
+    # Two refusals, both loud, both SKIP the candidate (the #960 theme-arm
+    # policy — a planted link is user structure, never copied through):
+    #   - a symlink anywhere in the chain below the developer home
+    #     (dev_home_sane walk, final component included; the gate being
+    #     unavailable refuses too — fail-closed, the theme-arm shape),
+    #   - a dev-home source whose owner is not the developer user (an
+    #     agent-planted file is foreign-owned; the official installer
+    #     leaves the binary owned by the developer).
+    # Candidates OUTSIDE the developer home (/root/.opencode, the system
+    # paths) are root-owned territory the agent cannot write: the walk
+    # passes them through and the ownership check is dev-home-scoped.
+    # The gate runs BEFORE the prompt, so a planted source is never even
+    # offered; on a re-install it keeps a re-planted dev-home binary from
+    # overwriting the already-secured SYSTEM_BIN (the loop runs
+    # unconditionally after the reuse arm).
+    pickup_source_sane() {
+        _pss_loc="$1"
+        if ! command -v dev_home_sane >/dev/null 2>&1 ||
+            ! dev_home_sane "$DEV_HOME" "$_pss_loc"; then
+            ui_warn "skip $_pss_loc — a symlink in the chain to it (user-managed), or the""\
+ home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update);""\
+ not picking up an agent-replaceable binary source"
+            log "binary pickup skipped (link in the chain or gate unavailable): $_pss_loc"
+            return 1
+        fi
+        case "$_pss_loc" in
+            "$DEV_HOME"/*)
+                _pss_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
+                _pss_src_uid="$(stat -c %u "$_pss_loc" 2>/dev/null || true)"
+                if [ -z "$_pss_dev_uid" ] || [ -z "$_pss_src_uid" ] ||
+                    [ "$_pss_src_uid" != "$_pss_dev_uid" ]; then
+                    ui_warn "skip $_pss_loc — not owned by the developer user ($DEFAULT_USER):""\
+ a foreign-owned binary in the developer home is a plant; install opencode manually""\
+ as $DEFAULT_USER and re-run"
+                    log "binary pickup skipped (foreign owner $_pss_src_uid, expected $_pss_dev_uid): $_pss_loc"
+                    return 1
+                fi
+                ;;
+        esac
+        return 0
+    }
+
     # Re-install over an existing kit: the secured binary is already in place.
     # Reuse it — do NOT re-run the official installer (its `opencode --version`
     # probe reaches the real binary through the wrapper now and reports
@@ -1801,7 +1851,13 @@ do_deploy_phase() {
         # Same symlink-aware /usr/local/bin/opencode exclusion as the
         # inventory loop in do_plan_phase (issue #372 I4): the wrapper
         # symlink is never a pickup source; a real file is.
+        # #965: the pickup-source gate runs BEFORE the prompt — a planted
+        # (linked or foreign-owned) source is skipped loudly and never
+        # offered for copy.
         if [ -x "$loc" ] && { [ "$loc" != "/usr/local/bin/opencode" ] || [ ! -L "$loc" ]; }; then
+            if ! pickup_source_sane "$loc"; then
+                continue
+            fi
             ans=$(_yes_no_backup_menu "opencode binary found at $loc. Copy to system path and secure with wrapper?")
             case "$ans" in
                 y)
@@ -1886,6 +1942,13 @@ do_deploy_phase() {
                 echo "Installed to $SYSTEM_BIN."
                 log "binary installed (official installer): /root/.opencode/bin/opencode -> $SYSTEM_BIN"
             elif [ -x "$DEV_HOME/.opencode/bin/opencode" ]; then
+                # Same gate as the pickup loop above (#965): a planted
+                # dev-home source is refused loud — the install cannot
+                # secure what it refuses to pick up.
+                if ! pickup_source_sane "$DEV_HOME/.opencode/bin/opencode"; then
+                    ui_error "Installation failed. Install opencode manually and re-run."
+                    exit 1
+                fi
                 sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
                 copy_binary_atomic "$DEV_HOME/.opencode/bin/opencode" "$SYSTEM_BIN" ||
                     {

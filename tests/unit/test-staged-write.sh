@@ -830,6 +830,33 @@ else
     fail "walker: the home itself passes"
 fi
 
+# --- 6a. '..' segments refuse outright (#965 S5) ------------------------------------
+# The walk tests literal components, so a '..' segment classified as
+# agent-home-sane — '/home/<oc>/../<victim>' passed the gate silently and a
+# future conf-derived caller would have bypassed it. Both segment positions
+# (intermediate and final) refuse rc 1 with the loud skip line; a '.'-led
+# control stays clean (the refusal names '..', not dot segments).
+_ahs_dd_err="$WORK/ah-dotdot.txt"
+if OPK_AGENT_HOME="$AH/oc" sh -c '. "$1" && agent_home_sane oc "$2/oc/../victim"' \
+    _ "$STAGEDWRITE" "$AH" 2>"$_ahs_dd_err"; then
+    fail "walker: '..' intermediate segment must refuse (#965 S5)"
+else
+    pass "walker: '..' intermediate segment refuses (#965 S5)"
+fi
+check "walker: the '..' refusal names the segment and the skip (loud, stderr)" \
+    grep -qF "is a '..' segment inside the agent home" "$_ahs_dd_err"
+if OPK_AGENT_HOME="$AH/oc" sh -c '. "$1" && agent_home_sane oc "$2/oc/x/.."' \
+    _ "$STAGEDWRITE" "$AH" 2>/dev/null; then
+    fail "walker: '..' final segment must refuse (#965 S5)"
+else
+    pass "walker: '..' final segment refuses (#965 S5)"
+fi
+if (. "$STAGEDWRITE" && OPK_AGENT_HOME="$AH/oc" agent_home_sane oc "$AH/oc/../oc/real"); then
+    fail "walker: '..' directly behind the base must refuse (#965 S5)"
+else
+    pass "walker: '..' directly behind the base refuses (#965 S5)"
+fi
+
 # --- 6b. dev_home_sane (issue #960) --------------------------------------------------
 # The developer-side twin: the same walk, but the base is passed
 # explicitly — DEV_HOME/DEFAULT_HOME come from getent and need not live
@@ -871,6 +898,28 @@ if (. "$STAGEDWRITE" && dev_home_sane "" "$DH/dev/.config/opencode"); then
 else
     fail "dev walker: empty base no-ops (the legacy-stub/caller-gated shape)"
 fi
+
+# --- 6c. dev walker '..' refusal (#965 S5, the agent twin's sweep) ------------------
+# Same literal-component gap, same refusal: the twin gets its own pins so a
+# one-sided regression cannot hide behind the sibling.
+if sh -c '. "$1" && dev_home_sane "$2" "$2/dev/../victim"' _ "$STAGEDWRITE" "$DH" 2>/dev/null; then
+    fail "dev walker: '..' intermediate segment must refuse (#965 S5)"
+else
+    pass "dev walker: '..' intermediate segment refuses (#965 S5)"
+fi
+if sh -c '. "$1" && dev_home_sane "$2" "$2/dev/x/.."' _ "$STAGEDWRITE" "$DH" 2>/dev/null; then
+    fail "dev walker: '..' final segment must refuse (#965 S5)"
+else
+    pass "dev walker: '..' final segment refuses (#965 S5)"
+fi
+_dhs_dd_err="$WORK/dh-dotdot.txt"
+if sh -c '. "$1" && dev_home_sane "$2" "$2/dev/../dev/real"' _ "$STAGEDWRITE" "$DH" 2>"$_dhs_dd_err"; then
+    fail "dev walker: '..' directly behind the base must refuse (#965 S5)"
+else
+    pass "dev walker: '..' directly behind the base refuses (#965 S5)"
+fi
+check "dev walker: the '..' refusal names the segment and the skip (loud, stderr)" \
+    grep -qF "is a '..' segment inside the developer home" "$_dhs_dd_err"
 
 # --- 7. wiring: the 0.0.39h gates ----------------------------------------------
 UNINSTALL="$REPO/files/opencode-permissions-kit-lib/management/uninstall.sh"

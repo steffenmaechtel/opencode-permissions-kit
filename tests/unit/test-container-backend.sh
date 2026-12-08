@@ -448,6 +448,28 @@ if [ -n "$_f10_fn" ]; then
     else
         check "socket key clears when switching away (documented direction)" true
     fi
+    # Stable merge (#965 S7 — the update-core twin): the old `| sort -u`
+    # reordered the whole hand-editable conf; keep-lines (comments and
+    # duplicates included) must keep the operator's order, the owned keys
+    # append once each.
+    cat >"$F10/install.conf" <<'CONF'
+# my hand comment
+DEFAULT_USER=dev
+DEFAULT_USER=dev
+OPENCODE_PODMAN_SOCKET=unix:///run/user/1000/podman/podman.sock
+CONTAINER_BACKEND=docker-rootless
+CONF
+    _f10_run docker-rootless "unix:///run/user/1000/docker.sock" "" >/dev/null 2>&1 || true
+    if [ "$(cat "$F10/install.conf")" = "$(printf '%s\n' \
+        '# my hand comment' \
+        'DEFAULT_USER=dev' \
+        'DEFAULT_USER=dev' \
+        'CONTAINER_BACKEND=docker-rootless' \
+        'OPENCODE_DOCKER_HOST=unix:///run/user/1000/docker.sock')" ]; then
+        check "backend switch stable-merges: order, comments, duplicates kept (#965 S7)" true
+    else
+        check "backend switch must stable-merge, got: $(cat "$F10/install.conf") (#965 S7)" false
+    fi
     rm -rf "$F10"
     if grep -q 'podman_socket=\$(sed -n .s/\^OPENCODE_PODMAN_SOCKET=//p' "$CONFIG"; then
         check "caller carries the pre-existing key over (#211 a F10 wiring)" true

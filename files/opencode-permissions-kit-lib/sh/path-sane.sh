@@ -74,9 +74,12 @@ path_sane_tilde_home() {
 # /home/ and /var/www...; everything else system-ish is rejected. Also
 # rejects relative paths, ../. traversal games, and roots that are
 # themselves symlinks (issue #245 — the baseline passes no-op on a
-# link while callers claim success; register the target instead).
-# "~" is expanded to $HOME; the normalized path is returned in
-# _PP_NORM for the caller.
+# link while callers claim success; register the target instead),
+# existing non-directories, and the kit's own read/write surfaces in
+# the developer home (#965 — registering one gives the agent
+# group-write over paths the kit itself trusts, up to the root-exec
+# binary pickup). "~" is expanded to $HOME; the normalized path is
+# returned in _PP_NORM for the caller.
 project_path_sane() {
     # Strip EVERY trailing slash (#377 F1): ${1%/} removed only one, so
     # "/foo//" entered the checks as "/foo/" — not caught by the *//* arm
@@ -157,6 +160,17 @@ project_path_sane() {
         echo "  refused: '$_pp' is a symlink — project roots must be real directories (register the target directory)" >&2
         return 1
     fi
+    # A root that EXISTS but is not a directory (#965, the decision edge):
+    # the rc hooks make the dotfiles in the developer home the kit's own
+    # write targets, and a file root registered as a project would hand
+    # the agent group-write over exactly such a file — the baseline
+    # (chgrp -R + setfacl -R) happily runs over a plain file. Real
+    # directories only; a not-yet-existing path still passes (plan-time
+    # validation of future directories, the [ -L ] note above).
+    if [ -e "$_pp" ] && [ ! -d "$_pp" ]; then
+        echo "  refused: '$_pp' exists and is not a directory — project roots must be real directories" >&2
+        return 1
+    fi
     case "$_pp" in
         # /var subprefixes are enumerated, not /var/*: /var/www stays the
         # documented project-home. The named families were completed for
@@ -193,11 +207,40 @@ project_path_sane() {
         { [ -n "$_pp_agent_home" ] && [ "$_pp" = "$_pp_agent_home" ]; }; then
         return 1
     fi
+    # The kit's OWN read/write surfaces in the developer home are never
+    # project roots (#965, maintainer decision): registering one hands the
+    # agent group-write over paths the kit itself trusts — the binary
+    # pickup source (~/.opencode, root-exec at the install's version
+    # probes), the TUI/theme deploy target (~/.config/opencode), the
+    # OpenChamber settings (~/.config/openchamber) and the ddev registry
+    # (~/.ddev). Exact match plus prefix (everything below them, e.g.
+    # ~/.opencode/bin). The reader mirrors (update-core, uninstall-core,
+    # config.sh refresh) skip the same set, so a hand-edited conf cannot
+    # drive the root-run baseline over them either. Same base the
+    # whole-home warning below resolves; emptiness-gated FIRST (a prefix
+    # compare over an empty base accepts everything — conventions.md,
+    # "Shell security (untrusted input)", the empty-gate rule).
+    _pp_th="${PROJECT_TILDE_HOME:-$HOME}"
+    if [ -n "$_pp_th" ]; then
+        for _pp_ks in .opencode .config/opencode .config/openchamber .ddev; do
+            case "$_pp" in
+                "$_pp_th/$_pp_ks" | "$_pp_th/$_pp_ks"/*)
+                    echo "  refused: '$_pp' covers the kit's own $_pp_ks in your home — the kit""\
+ never registers its own read/write surfaces as agent-shared roots" >&2
+                    return 1
+                    ;;
+            esac
+        done
+    fi
     # The developer's whole home as a root is allowed but deserves a
     # warning: the baseline gives the agent group-write over every file
-    # in it.
+    # in it. #965: the warning names the root-exec consequence too — the
+    # group-write includes ~/.opencode, whose binary the install picks up
+    # and then executes as root at its version probes (the blacklist above
+    # closes only the registered-root route, not the whole-home opt-in).
     if [ -n "${PROJECT_TILDE_HOME:-}" ] && [ "$_pp" = "$PROJECT_TILDE_HOME" ]; then
-        echo "  warn     '$PROJECT_TILDE_HOME' is your whole home — the agent gains group-write over it" >&2
+        echo "  warn     '$PROJECT_TILDE_HOME' is your whole home — the agent gains group-write over it,\
+ including ~/.opencode: the binary picked up from there is executed as root by install/update" >&2
     fi
     return 0
 }

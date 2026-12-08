@@ -263,6 +263,37 @@ else
     fail "config backend switch newline-socket arm broken (rc=$_ucb932_rc out=$_ucb932_out) (#932 S1+W2)"
 fi
 
+# --- #965 S7: the ddev-settings conf rewrite stable-merges too -------------------
+# update_install_conf_ddev_owned is the third `| sort -u` site on the
+# hand-editable install.conf (the backend twin above, update-core's
+# re-stamp): keep-lines stay in the operator's order, the owned key
+# appends once. Driven through the REAL function (the same extraction
+# idiom, scratch conf, stubs).
+_udd965="$(sed -n '/^update_install_conf_ddev_owned() {/,/^}$/p' "$CONFIG_SH")"
+_udd965w="$(work_new)"
+_udd965_conf="$_udd965w/install.conf"
+printf '# my hand comment\nSENTINEL=keep\nDDEV_DEV_OWNED=false\n' >"$_udd965_conf"
+_udd965_rc=0
+_udd965_out=$(sh -c '
+    die() { echo "die: $*"; exit 1; }
+    _tmp_track() { :; }
+    sudo() { "$@"; }
+    INSTALL_CONF="$1"
+    eval "$2"
+' sh "$_udd965_conf" "$_udd965
+update_install_conf_ddev_owned true" 2>&1) || _udd965_rc=$?
+if [ "$_udd965_rc" -eq 0 ] &&
+    [ "$(cat "$_udd965_conf")" = "$(printf '%s\n' \
+        '# my hand comment' \
+        'SENTINEL=keep' \
+        'DDEV_DEV_OWNED=true')" ]; then
+    pass "ddev-settings conf rewrite stable-merges: order and comments kept (#965 S7)"
+else
+    fail "ddev-settings rewrite must stable-merge (rc=$_udd965_rc got: $(cat "$_udd965_conf"))""\
+ (out=$_udd965_out) (#965 S7)"
+fi
+rm -rf "${_udd965w:?}"
+
 # status dispatches without sudo (root test envs: euid matches current)
 out="$(run_kit status)" || true
 assert_eq "status dispatches" "status:euid=$(id -u):args=" "$out"

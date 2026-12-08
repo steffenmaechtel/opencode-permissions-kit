@@ -2142,6 +2142,105 @@ else
     fail "projects.conf staging failure must abort named (rc=$_s902_rc out=$_s902_out) (#902 sweep)"
 fi
 
+# --- pickup-source gate (#965 S2) -----------------------------------------------
+# The gate is nested inside do_deploy_phase, so the pin extracts its
+# definition by indent span and drives the REAL body (the #479 a F18
+# idiom). The whole-home project-root opt-in makes the developer home
+# agent-writable (the fs-baseline sweep runs in Step 5, the pickup in
+# Step 6), so a planted source must refuse loud BEFORE copy_binary_atomic:
+# a leaf or parent link (dev_home_sane walk), a foreign-owned file, a
+# missing gate (fail closed) — and a clean dev-owned source passes.
+# Ownership both ways is exercised with the RUNNER's uid (no second
+# account needed): a real-user mismatch arm would need root (pin-cost
+# budget) — the unresolvable-expected-uid arm pins the same comparison
+# refusing.
+_pss_src="$(sed -n '/^    pickup_source_sane() {/,/^    }$/p' "$LIB")"
+[ -n "$_pss_src" ] || fail "pickup_source_sane extractable by indent span (#965 S2)"
+_pss_run() { # <dev-home> <default-user> <loc> [staged-write-lib]
+    sh -c '
+        [ -z "$5" ] || . "$5"
+        eval "$1"
+        DEV_HOME="$2"
+        DEFAULT_USER="$3"
+        ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
+        log() { printf "log: %s\n" "$*" >&2; }
+        if pickup_source_sane "$4"; then echo GATE-ALLOW; else echo "GATE-REFUSE rc=$?"; fi
+    ' _ "$_pss_src" "$1" "$2" "$3" "${4:-}" 2>&1
+}
+_pss_w="$WORK/pss965"
+STAGEDWRITE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh"
+mkdir -p "$_pss_w/home/.opencode/bin" "$_pss_w/home/real"
+: >"$_pss_w/home/real/opencode"
+chmod +x "$_pss_w/home/real/opencode"
+# clean dev-owned source (owner = the runner, DEFAULT_USER = the runner)
+cp "$_pss_w/home/real/opencode" "$_pss_w/home/.opencode/bin/opencode"
+_pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/home/.opencode/bin/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-ALLOW$'; then
+    pass "pickup gate: clean dev-owned source passes (#965 S2)"
+else
+    fail "pickup gate must allow the clean dev-owned source (out=$_pss_out) (#965 S2)"
+fi
+# planted leaf link
+rm -f "${_pss_w:?}/home/.opencode/bin/opencode"
+ln -s "$_pss_w/home/real/opencode" "$_pss_w/home/.opencode/bin/opencode"
+_pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/home/.opencode/bin/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_pss_out" | grep -qF "a symlink in the chain to it"; then
+    pass "pickup gate: planted leaf link refuses loud (#965 S2)"
+else
+    fail "pickup gate must refuse the planted leaf link (out=$_pss_out) (#965 S2)"
+fi
+# planted parent link (.opencode itself redirected)
+rm -rf "${_pss_w:?}/home/.opencode"
+mkdir -p "$_pss_w/home/.opencode.real/bin"
+cp "$_pss_w/home/real/opencode" "$_pss_w/home/.opencode.real/bin/opencode"
+ln -s "$_pss_w/home/.opencode.real" "$_pss_w/home/.opencode"
+_pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/home/.opencode/bin/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_pss_out" | grep -qF "a symlink in the chain to it"; then
+    pass "pickup gate: planted parent link refuses loud (#965 S2)"
+else
+    fail "pickup gate must refuse the planted parent link (out=$_pss_out) (#965 S2)"
+fi
+rm -rf "${_pss_w:?}/home/.opencode"
+# foreign ownership: DEFAULT_USER resolves to a never-in-passwd name, the
+# expected uid is unresolvable — the same comparison arm that a planted
+# (foreign-owned) file takes, refusing fail-closed.
+mkdir -p "$_pss_w/home/.opencode/bin"
+cp "$_pss_w/home/real/opencode" "$_pss_w/home/.opencode/bin/opencode"
+_pss_out="$(_pss_run "$_pss_w/home" "untest-dev965" "$_pss_w/home/.opencode/bin/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_pss_out" | grep -qF "not owned by the developer user"; then
+    pass "pickup gate: unresolvable/foreign ownership refuses loud (#965 S2)"
+else
+    fail "pickup gate must refuse foreign ownership (out=$_pss_out) (#965 S2)"
+fi
+# gate unavailable: without staged-write.sh the dev_home_sane walk is
+# absent — fail CLOSED (the theme-arm shape), never allow.
+_pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/home/.opencode/bin/opencode")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_pss_out" | grep -qF "home-sane gate was unavailable"; then
+    pass "pickup gate: missing home-sane gate refuses fail-closed (#965 S2)"
+else
+    fail "pickup gate must refuse when the gate is unavailable (out=$_pss_out) (#965 S2)"
+fi
+# outside the developer home: root-owned territory walks through (no
+# ownership check outside the base).
+mkdir -p "$_pss_w/outside"
+cp "$_pss_w/home/real/opencode" "$_pss_w/outside/opencode"
+_pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/outside/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-ALLOW$'; then
+    pass "pickup gate: source outside the dev home passes unwalked (#965 S2)"
+else
+    fail "pickup gate must pass out-of-base sources (out=$_pss_out) (#965 S2)"
+fi
+# call sites: the gate runs BEFORE the menu in the pickup loop and before
+# the copy in the official-installer dev-home arm.
+check_live "pickup gate called before the loop's prompt (#965 S2)" "$LIB" \
+    -qF 'if ! pickup_source_sane "$loc"; then'
+check_live "pickup gate called in the official-installer dev-home arm (#965 S2)" "$LIB" \
+    -qF 'if ! pickup_source_sane "$DEV_HOME/.opencode/bin/opencode"; then'
+
 # Structural riders for the arms whose behavioral legs live on sibling
 # shapes: the heredoc staging guard, the DDEV warn arms and the install-side
 # probe-skip arms each redden on deletion (L6: every construct owes a pin

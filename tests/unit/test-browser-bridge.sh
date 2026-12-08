@@ -351,6 +351,51 @@ else
     pass "remove returns 1 when the kit block cannot be removed (C4)"
 fi
 chmod 755 "$WORK/ro-dir"
+# 18c. a user-managed /etc/wsl.conf SYMLINK is never replaced (#965 S3, the
+# tui.json policy): the rename in _bb_install_conf used to destroy the
+# dotfile-manager link structure — the kit's only site that silently
+# replaced a user-managed link. All three routes (write_conf, strip_legacy,
+# remove) skip loud rc 1 and the link TARGET stays byte-identical.
+BB_CONF_TARGET="$WORK/link-target/wsl.conf"
+mkdir -p "$WORK/link-target"
+CONF="$WORK/link-wsl.conf"
+printf '[boot]\nsystemd=true\n' >"$BB_CONF_TARGET"
+ln -s "$BB_CONF_TARGET" "$CONF"
+cp "$BB_CONF_TARGET" "$WORK/link-plain.expect"
+_bb_link_err="$WORK/bb-link-err.txt"
+if BB_CALL='browser_bridge_write_conf "$1"' bb "$LIBDIR" 2>"$_bb_link_err"; then
+    fail "write_conf skips a user-managed wsl.conf symlink (#965 S3)"
+else
+    pass "write_conf skips a user-managed wsl.conf symlink (#965 S3)"
+fi
+check "write_conf names the user-managed link (loud, stderr)" \
+    grep -qF "never replaces a user-managed wsl.conf link" "$_bb_link_err"
+check_eq_c4 "skipped write leaves the link TARGET untouched" "$WORK/link-plain.expect" "$BB_CONF_TARGET"
+printf '[opencode-permissions-kit]\nroot = /old/wsl\n\n[boot]\nsystemd=true\n' >"$BB_CONF_TARGET"
+cp "$BB_CONF_TARGET" "$WORK/link-legacy.expect"
+if BB_CALL='browser_bridge_strip_legacy' bb 2>/dev/null; then
+    fail "strip_legacy skips a user-managed wsl.conf symlink (#965 S3)"
+else
+    pass "strip_legacy skips a user-managed wsl.conf symlink (#965 S3)"
+fi
+check_eq_c4 "skipped strip leaves the link TARGET untouched" "$WORK/link-legacy.expect" "$BB_CONF_TARGET"
+cat >"$BB_CONF_TARGET" <<'CONF'
+# opencode permissions kit browser bridge -- begin
+# x
+# opencode permissions kit browser bridge -- end
+
+[boot]
+systemd=true
+CONF
+cp "$BB_CONF_TARGET" "$WORK/link-remove.expect"
+if BB_CALL='browser_bridge_remove "$1"' bb "$LIBDIR" 2>/dev/null; then
+    fail "remove skips a user-managed wsl.conf symlink (#965 S3)"
+else
+    pass "remove skips a user-managed wsl.conf symlink (#965 S3)"
+fi
+check_eq_c4 "skipped remove leaves the link TARGET untouched" "$WORK/link-remove.expect" "$BB_CONF_TARGET"
+rm -f "$CONF"
+CONF="$WORK/etc/wsl.conf"
 OPK="$REPO/files/opencode-permissions-kit-lib/bin/opk"
 if live_src "$OPK" | grep -q 'if browser_bridge_write_conf "$LIBDIR"; then' &&
     live_src "$OPK" | grep -q 'could not write the carrier to /etc/wsl.conf'; then

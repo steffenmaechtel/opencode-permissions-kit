@@ -242,7 +242,7 @@ else
     fail "cli-links section broken (out=$_cl_out)"
 fi
 
-# --- 8. install.conf re-stamp: byte-exact splice lines + sorted content -----------
+# --- 8. install.conf re-stamp: byte-exact splice lines + stable merge -----------
 # The success/log lines carry the file's one remaining dq-splice pair —
 # #346 wave 2 moved them, and a seam mutation passes every substring
 # pin (the #331 a a-1 class): the rendered line must match FULL-LINE.
@@ -270,11 +270,13 @@ _ic_run() {
     ) 2>&1
 }
 _out=$(_ic_run 'DEFAULT_USER=dev
+# my hand-written comment
 OPENCODE_MAJOR=2
 VERSION=0.0.1
 KIT_CHANNEL=old
 OPENCODE_GROUP=oldgrp
-DDEV_VERSION=0.1.0' || true)
+DDEV_VERSION=0.1.0
+DEFAULT_USER=dev' || true)
 if printf '%s\n' "$_out" | grep -qxF 'success: install.conf updated: VERSION=9.9.9 CHANNEL=stable OPENCODE_GROUP=ocgrp DDEV_VERSION=1.2.3' &&
     printf '%s\n' "$_out" | grep -qxF 'log: install.conf updated: VERSION=9.9.9 CHANNEL=stable OPENCODE_GROUP=ocgrp DDEV_VERSION=1.2.3' &&
     printf '%s\n' "$_out" | grep -qF 'TRACK: '"$WORK"'/conf/install.conf.opk-new.'; then
@@ -282,21 +284,27 @@ if printf '%s\n' "$_out" | grep -qxF 'success: install.conf updated: VERSION=9.9
 else
     fail "install.conf re-stamp output broken (out=$_out)"
 fi
-# File content: keep-lines survive, the four owned keys re-stamp. The
-# deployed order follows the HOST sort's collation (pre-existing, the
-# original block sorted the same way) — assert the SET of lines under
-# LC_ALL=C, not the byte order.
+# File content: STABLE MERGE (#965 S7). The old `| sort -u` reordered and
+# deduped the whole hand-editable conf — comment structure destroyed among
+# the keys, duplicate keep-lines collapsed. Readers use `tail -1`, so
+# order and duplicates never carried semantics: the keep-lines now stay in
+# the operator's order (comments and duplicates intact), and the four
+# owned keys append exactly once each, in the fixed write order. The
+# rewrite stays idempotent. Exact byte-order pin (the set-equal form could
+# not see a sort regression).
 _ic_file="$WORK/conf/install.conf"
-if [ "$(LC_ALL=C sort "$_ic_file")" = "$(printf '%s\n' \
+if [ "$(cat "$_ic_file")" = "$(printf '%s\n' \
     'DEFAULT_USER=dev' \
-    'DDEV_VERSION=1.2.3' \
-    'KIT_CHANNEL=stable' \
-    'OPENCODE_GROUP=ocgrp' \
+    '# my hand-written comment' \
     'OPENCODE_MAJOR=2' \
-    'VERSION=9.9.9' | LC_ALL=C sort)" ]; then
-    pass "install.conf re-stamp: keep + four owned keys (set-equal)"
+    'DEFAULT_USER=dev' \
+    'OPENCODE_GROUP=ocgrp' \
+    'KIT_CHANNEL=stable' \
+    'VERSION=9.9.9' \
+    'DDEV_VERSION=1.2.3')" ]; then
+    pass "install.conf re-stamp: stable merge keeps operator order, comments and duplicates (#965 S7)"
 else
-    fail "install.conf re-stamp content broken ($(cat "$_ic_file"))"
+    fail "install.conf re-stamp must stable-merge (got: $(cat "$_ic_file")) (#965 S7)"
 fi
 
 # --- 8b. #842: the major stamp is sanitized at the extraction point -------------

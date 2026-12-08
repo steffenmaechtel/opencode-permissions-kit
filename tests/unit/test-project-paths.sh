@@ -763,7 +763,7 @@ OPRW="$(mktemp -d)"
 # REPLACES the action -- registering only OPRW here dropped $_f2bW
 # (created above) from its only cleanup path, one leaked /tmp dir per
 # green run. The idiom the file documents: every scratch joins the trap
-trap 'rm -rf "$_pin_dir" "$_f2bW" "$OPRW" "$_pp245w"' EXIT INT TERM
+trap 'rm -rf "$_pin_dir" "$_f2bW" "$OPRW" "$_pp245w" "$_pp965w"' EXIT INT TERM
 # shellcheck disable=SC1090
 . "$PATH_SANE"
 mkdir -p "$OPRW/proj/sub/deep" "$OPRW/other/mid"
@@ -892,13 +892,118 @@ else
     fail "relative input with slashes: refuses too, no hang (A1, rc=$_opr_rc out=$_opr_out)"
 fi
 
+# --- #965: the kit's own surfaces in the developer home are never roots --------
+# Writer behavioral: the blacklist is fully lexical (no fs access), so the
+# fictional home no real host carries drives every arm. PROJECT_TILDE_HOME
+# points at that prefix; the four kit surfaces and everything below them
+# refuse with the principle message; siblings, .config itself and
+# prefix-adjacent names stay registrable; the whole-home warning now names
+# the root-exec pickup consequence; an existing FILE refuses (the rc hooks
+# make the dev home's dotfiles kit write targets), a not-yet-existing path
+# still passes (plan-time allowance). Reader parity: every reader that
+# runs the root-run loop over conf roots carries the same surface set —
+# dropping a name from any one of them redds here.
+_pp965w="$(mktemp -d)"
+UPDATE_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/update-core.sh"
+UNINSTALL_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/uninstall-core.sh"
+_pp965_save="$PROJECT_TILDE_HOME"
+PROJECT_TILDE_HOME="/home/some-user-max-mustermann"
+for _pp965_p in \
+    "/home/some-user-max-mustermann/.opencode" \
+    "/home/some-user-max-mustermann/.opencode/bin" \
+    "/home/some-user-max-mustermann/.config/opencode" \
+    "/home/some-user-max-mustermann/.config/opencode/themes" \
+    "/home/some-user-max-mustermann/.config/openchamber" \
+    "/home/some-user-max-mustermann/.ddev" \
+    "/home/some-user-max-mustermann/.ddev/sub"; do
+    _pp965_err="$(project_path_sane "$_pp965_p" 2>&1 >/dev/null)" && _pp965_rc=0 || _pp965_rc=$?
+    if [ "$_pp965_rc" -eq 1 ] &&
+        printf '%s' "$_pp965_err" | grep -qF "agent-shared roots"; then
+        pass "kit surface refuses with the principle message: $_pp965_p (#965)"
+    else
+        fail "kit surface must refuse with the principle message: $_pp965_p (rc=$_pp965_rc err=$_pp965_err) (#965)"
+    fi
+done
+_pp965_ok=0
+for _pp965_p in \
+    "/home/some-user-max-mustermann/dev" \
+    "/home/some-user-max-mustermann/.config" \
+    "/home/some-user-max-mustermann/.config/otherapp" \
+    "/home/some-user-max-mustermann/.opencodekit" \
+    "/home/some-user-max-mustermann/not-yet-dir"; do
+    if project_path_sane "$_pp965_p" 2>/dev/null; then
+        _pp965_ok=$((_pp965_ok + 1))
+    else
+        fail "the blacklist must not over-refuse: $_pp965_p stays registrable (#965)"
+    fi
+done
+if [ "$_pp965_ok" -eq 5 ]; then
+    pass "siblings, .config itself, prefix-adjacent name and future dir pass (#965)"
+else
+    fail "acceptance count broken ($_pp965_ok/5) (#965)"
+fi
+_pp965_wh_err="$(project_path_sane "/home/some-user-max-mustermann" 2>&1 >/dev/null)" &&
+    _pp965_wh_rc=0 || _pp965_wh_rc=$?
+if [ "$_pp965_wh_rc" -eq 0 ] &&
+    printf '%s' "$_pp965_wh_err" | grep -qF "group-write over it" &&
+    printf '%s' "$_pp965_wh_err" | grep -qF "executed as root"; then
+    pass "whole-home warning still allows and now names the root-exec pickup (#965)"
+else
+    fail "whole-home warning must allow (rc 0) and name the root-exec pickup""\
+ (rc=$_pp965_wh_rc err=$_pp965_wh_err) (#965)"
+fi
+: >"$_pp965w/afile"
+_pp965_f_err="$(project_path_sane "$_pp965w/afile" 2>&1 >/dev/null)" && _pp965_f_rc=0 || _pp965_f_rc=$?
+if [ "$_pp965_f_rc" -eq 1 ] &&
+    printf '%s' "$_pp965_f_err" | grep -qF "exists and is not a directory"; then
+    pass "existing file root refuses (the not-a-directory arm fires before the blocklist) (#965)"
+else
+    fail "existing file must refuse with the directory message (rc=$_pp965_f_rc err=$_pp965_f_err) (#965)"
+fi
+# Reader parity: the four-name loop line in the writer and every reader
+# twin (update-core baseline, uninstall revert, config.sh refresh) —
+# one extraction line each, so a dropped name or a dropped mirror reddens.
+# Each reader also carries its skip row (the loop line alone could rot into
+# an empty body), matched per site's own message spelling.
+_pp965_names=".opencode .config/opencode .config/openchamber .ddev"
+_pp965_mirror=0
+for _pp965_site in "$PATH_SANE" "$UPDATE_CORE" "$UNINSTALL_CORE" "$CONFIG"; do
+    _pp965_line="$(live_src "$_pp965_site" |
+        grep -oE 'for [_A-Za-z0-9]+ in \.opencode \.config/opencode \.config/openchamber \.ddev' |
+        head -1 | sed 's/^.* in //')"
+    _pp965_row=0
+    case "$_pp965_site" in
+        *path-sane.sh)
+            live_src "$_pp965_site" | grep -qF 'agent-shared roots' && _pp965_row=1
+            ;;
+        *uninstall-core.sh)
+            live_src "$_pp965_site" | grep -qF "Skipping the kit's own surface" && _pp965_row=1
+            ;;
+        *)
+            live_src "$_pp965_site" | grep -qF "the kit's own" && _pp965_row=1
+            live_src "$_pp965_site" | grep -qF 'in the developer home' && _pp965_row=1
+            ;;
+    esac
+    if [ "$_pp965_line" = "$_pp965_names" ] && [ "$_pp965_row" -eq 1 ]; then
+        _pp965_mirror=$((_pp965_mirror + 1))
+    else
+        fail "kit-surface set or skip row drifted in ${_pp965_site##*/} (got: ${_pp965_line:-<none>}) (#965)"
+    fi
+done
+if [ "$_pp965_mirror" -eq 4 ]; then
+    pass "kit-surface set identical in writer + all 3 reader mirrors (#965)"
+else
+    fail "kit-surface mirror count broken ($_pp965_mirror/4) (#965)"
+fi
+PROJECT_TILDE_HOME="$_pp965_save"
+
 # the widened trap survives (#357 a C1): a later trap registration
 # REPLACES the action -- the LAST rm -rf trap in this file must still
 # name every scratch dir created above it. Static on purpose: a
 # behavioral leak pin over /tmp would race foreign processes
 _opr_traps=$(grep -n "^trap 'rm -rf" "$0" | tail -1 | cut -d: -f2-)
 case "$_opr_traps" in
-    *'$_pin_dir'*'$_f2bW'*'$OPRW'*'$_pp245w'*)
+    *'$_pin_dir'*'$_f2bW'*'$OPRW'*'$_pp245w'*'$_pp965w'*)
         pass "final trap registration still covers every scratch dir (C1)"
         ;;
     *)
@@ -906,6 +1011,7 @@ case "$_opr_traps" in
         ;;
 esac
 rm -rf "${OPRW:?}"
+rm -rf "${_pp965w:?}"
 
 echo ""
 if [ "$failures" -gt 0 ]; then

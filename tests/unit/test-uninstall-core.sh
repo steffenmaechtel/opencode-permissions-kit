@@ -671,6 +671,7 @@ _un_loop_out() {
     _unlo_dg="$5"
     _unlo_extra="${6:-}"
     _unlo_ocu="${7:-untest-agent}"
+    _unlo_du="${8:-devuser}"
     : >"$WORK/unloop-sudo.log"
     : >"$WORK/unloop-out.log"
     : >"$WORK/unloop-err.log"
@@ -688,7 +689,7 @@ $_unlo_x"
         UN_OC_GID="$_unlo_ocg"
         UN_DEV_GROUP=devgroup
         UN_DEV_GID="$_unlo_dg"
-        DEFAULT_USER=devuser
+        DEFAULT_USER="$_unlo_du"
         # Test agent name (#243 c Q1, parameterized e X1): default
         # untest-agent; the shape gate runs BEFORE the loop inside
         # un_context_load at top level — the driver normalizes the same
@@ -1485,6 +1486,31 @@ if printf '%s' "$FOUT" | grep -qF 'WARN: invalid OPENCODE_USER value in install.
     pass "corrupted OPENCODE_USER gated back to canonical, agent home refused, no root ops (#243 e X1)"
 else
     fail "corrupted-conf agent-home arms (out=$(_unarm_show "$FOUT")) (#243 e X1)"
+fi
+# Kit-surface refusal (#965, the writer's blacklist mirrored): the dev-home
+# base resolves through getent on DEFAULT_USER with the $HOME fallback —
+# the driver pins DEFAULT_USER to the fictional never-in-passwd name, so
+# the fallback takes over deterministically and the fed roots (runtime
+# $HOME spellings, no host literal) hit the refusal. Lexical, before the
+# [ -d ] gate; no root op may touch either spelling; the primary root
+# still processes. Both surfaces share ONE driver call (the loop screens
+# per root); the .ddev and openchamber names ride the same case loop and
+# are covered by the writer/reader set tripwire in test-project-paths.
+_un965_roots="$HOME/.opencode $HOME/.config/opencode"
+FOUT=$(_un_loop_out "" false 60000 60002 60001 "$_un965_roots" "" untest-dev) || true
+_un965_ok=1
+for _un965_r in $_un965_roots; do
+    printf '%s' "$FOUT" | grep -qF "Skipping the kit's own surface (never a project root): $_un965_r" || _un965_ok=0
+    printf '%s' "$FOUT" | grep -qF "sudo find $_un965_r" && _un965_ok=0
+    printf '%s' "$FOUT" | grep -qF "sudo setfacl -R -x g:60002 $_un965_r" && _un965_ok=0
+    printf '%s' "$FOUT" | grep -qF "sudo chmod g-s $_un965_r" && _un965_ok=0
+done
+printf '%s' "$FOUT" | grep -qF "log: project ownership reverted + kit ACL entries removed: $WORK/fakeproj" ||
+    _un965_ok=0
+if [ "$_un965_ok" -eq 1 ]; then
+    pass "kit surfaces refused lexically before [ -d ], no root ops, primary root processes (#965)"
+else
+    fail "kit-surface refusal arms (out=$(_unarm_show "$FOUT")) (#965)"
 fi
 
 # --- 4d. config-dirs + openchamber closing-log honesty (#243 a S1/S2) -------------

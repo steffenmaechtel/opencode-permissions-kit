@@ -751,6 +751,34 @@ update_redeploy_project_roots() {
                 ui_warn "skip $root (agent home — never a project root)"
                 continue
             fi
+            # Kit-surface refusal (#965, the writer's blacklist in
+            # sh/path-sane.sh, mirrored for the hand-edited-conf class the
+            # blocklist below covers): the kit's own read/write surfaces
+            # under the developer home are never project roots — this loop
+            # runs the recursive group baseline over every root, and a
+            # conf line pointing at ~/.opencode (the binary pickup source),
+            # ~/.config/opencode, ~/.config/openchamber or ~/.ddev would
+            # hand the agent group-write over exactly the paths the kit
+            # itself trusts. Exact match plus prefix; lexical on purpose,
+            # before the existence gates (the agent-home arm's rationale).
+            # DEFAULT_HOME is this reader's developer-home base
+            # (update.sh's getent derivation); emptiness-gated first — a
+            # prefix compare over an empty base accepts everything.
+            _ho_kit_surface=""
+            if [ -n "${DEFAULT_HOME:-}" ]; then
+                for _ho_ks in .opencode .config/opencode .config/openchamber .ddev; do
+                    case "$root" in
+                        "$DEFAULT_HOME/$_ho_ks" | "$DEFAULT_HOME/$_ho_ks"/*)
+                            _ho_kit_surface="$_ho_ks"
+                            break
+                            ;;
+                    esac
+                done
+            fi
+            if [ -n "$_ho_kit_surface" ]; then
+                ui_warn "skip $root (the kit's own $_ho_kit_surface in the developer home — never a project root)"
+                continue
+            fi
             # Symlinked root gate (issue #245), before [ -d ] (review
             # a S3): a dangling link is a symlink first — [ -d ] would
             # swallow it silently under the green summary lines.
@@ -1769,6 +1797,16 @@ update_finalize_install_conf() {
     # Per-process suffix (0.0.42f C1): the fixed name let concurrent runs
     # clobber each other's staging file (root-created by the tee below —
     # mktemp cannot create in the root-only conf dir).
+    # Stable merge, no sort -u (#965 S7): the old `| sort -u` reordered
+    # and deduped the WHOLE file — comment structure destroyed among the
+    # keys, duplicate keep-lines collapsed — on bytes the kit itself calls
+    # hand-editable (update_finalize_default_config's words). Readers use
+    # `tail -1`, so order and duplicates never carried semantics: the
+    # keep-lines now stay in the operator's order, comments stay where
+    # they were, and the four owned keys (removed from the keep by the
+    # grep above) append exactly once each, in a fixed order. The rewrite
+    # stays idempotent: a re-run re-stamps the same values over the same
+    # keep.
     _INSTALL_CONF_TMP="$CONFDIR/install.conf.opk-new.$$"
     _tmp_track "$_INSTALL_CONF_TMP"
     _ic_rc=0
@@ -1781,7 +1819,7 @@ update_finalize_install_conf() {
         echo "KIT_CHANNEL=$KIT_BRANCH"
         echo "VERSION=$VERSION"
         echo "DDEV_VERSION=$NEW_DDEV_VERSION"
-    } | sort -u | sudo tee "$_INSTALL_CONF_TMP" >/dev/null ||
+    } | sudo tee "$_INSTALL_CONF_TMP" >/dev/null ||
         die "cannot stage the install.conf rewrite — $CONFDIR/install.conf left unchanged"
     sudo chmod 644 "$_INSTALL_CONF_TMP" ||
         die "cannot harden the staged install.conf — $CONFDIR/install.conf left unchanged"
