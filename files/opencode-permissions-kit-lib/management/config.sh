@@ -914,9 +914,11 @@ update_install_conf_backend() {
         if [ -n "$podman_socket" ]; then echo "OPENCODE_PODMAN_SOCKET=$podman_socket"; fi
         # Stable merge, no sort -u (#965 S7 — the update-core twin): the
         # old sort reordered the whole hand-editable conf, destroying the
-        # comment structure among the keys; readers use `tail -1`, so the
-        # keep-order never carried semantics. Keep-lines stay in the
-        # operator's order, the owned keys append once each.
+        # comment structure among the keys; readers take the LAST
+        # occurrence of a key (tail -1 at the sed readers, last assignment
+        # wins in the sourcing readers), so the keep-order never carried
+        # semantics. Keep-lines stay in the operator's order, the owned
+        # keys append once each.
     } | sudo tee "$_ucb_tmp" >/dev/null ||
         die "cannot stage the install.conf rewrite — $INSTALL_CONF left unchanged"
     sudo chmod 644 "$_ucb_tmp" ||

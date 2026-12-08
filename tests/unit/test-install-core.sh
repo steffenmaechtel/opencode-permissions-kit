@@ -52,7 +52,7 @@ fi
 _defs="do_plan_phase do_ddev_phase do_deploy_phase
 install_reuse_home_guard install_reuse_group_guard
 install_project_roots_select install_agents_form_normalize
-install_deploy_library"
+install_deploy_library pickup_source_sane"
 _missing=""
 for _fn in $_defs; do
     sh -c '. "$1" && command -v "$2" >/dev/null' _ "$LIB" "$_fn" 2>/dev/null ||
@@ -2154,8 +2154,8 @@ fi
 # account needed): a real-user mismatch arm would need root (pin-cost
 # budget) — the unresolvable-expected-uid arm pins the same comparison
 # refusing.
-_pss_src="$(sed -n '/^    pickup_source_sane() {/,/^    }$/p' "$LIB")"
-[ -n "$_pss_src" ] || fail "pickup_source_sane extractable by indent span (#965 S2)"
+_pss_src="$(sed -n '/^# Pickup-source gate/,/^}$/p' "$LIB")"
+[ -n "$_pss_src" ] || fail "pickup_source_sane extractable by span (#965 S2; the span opens at the gate's comment block so the coverage-boundary comment rides the capture)"
 _pss_run() { # <dev-home> <default-user> <loc> [staged-write-lib]
     sh -c '
         [ -z "$5" ] || . "$5"
@@ -2235,11 +2235,88 @@ else
     fail "pickup gate must pass out-of-base sources (out=$_pss_out) (#965 S2)"
 fi
 # call sites: the gate runs BEFORE the menu in the pickup loop and before
-# the copy in the official-installer dev-home arm.
-check_live "pickup gate called before the loop's prompt (#965 S2)" "$LIB" \
-    -qF 'if ! pickup_source_sane "$loc"; then'
+# the copy in the official-installer dev-home arm. The loop re-checks
+# (#1007 a B2) share the $loc fragment with the pre-prompt gate — count
+# them: 3 loop sites (preview #1007 a C1 + pre-prompt + the two y/b-arm
+# re-checks make 4) plus the official-installer arm.
+_pss_sites=$(live_src "$LIB" | grep -cF 'if ! pickup_source_sane "$loc"; then' || true)
+if [ "$_pss_sites" -eq 4 ]; then
+    pass "pickup gate call sites: preview + pre-prompt + 2 re-checks ($_pss_sites/4) (#1007 a B2, C1)"
+else
+    fail "pickup gate call-site count drifted ($_pss_sites/4: preview, pre-prompt,""\
+ y re-check, b re-check) (#1007 a B2, C1)"
+fi
 check_live "pickup gate called in the official-installer dev-home arm (#965 S2)" "$LIB" \
     -qF 'if ! pickup_source_sane "$DEV_HOME/.opencode/bin/opencode"; then'
+# B1 coverage-boundary claim: the gate documents that a content swap of the
+# developer's own binary passes BY DESIGN (the whole-home residual) — the
+# comment is the claim's record, the six behavioral arms above are the
+# link/foreign-owner half. The pin greps the EXTRACTED function source
+# (captured-output shape): the subject IS a comment line, so the
+# comment-strip riders cannot carry it and the sed span keeps comments.
+if printf '%s' "$_pss_src" | grep -qF "a content swap of the developer's OWN binary"; then
+    pass "pickup gate names the content-plant coverage boundary (#1007 a B1)"
+else
+    fail "pickup gate coverage-boundary comment missing (#1007 a B1)"
+fi
+# C1: the preview loop runs the same gate and the not-found prompt stops
+# claiming a source was never there. The preview block is captured by a
+# span anchored on its comment (empty span = the comment is gone = red),
+# the gate call inside it is the second leg.
+_c1_prev="$(sed -n '/Same gate the deploy phase runs (#1007 a C1)/,/OC_BINARY_FOUND="\$loc"/p' "$LIB")"
+if [ -n "$_c1_prev" ] && printf '%s' "$_c1_prev" | grep -qF 'if ! pickup_source_sane "$loc"; then'; then
+    pass "preview loop runs the same gate as the deploy (#1007 a C1)"
+else
+    fail "preview gate call or its anchor comment missing (#1007 a C1)"
+fi
+check_live "refused prompt wording present (#1007 a C1)" "$LIB" \
+    -qF 'opencode binary found but refused (see the skip rows above'
+check_live "refusal flag set in the loop arm (#1007 a C1)" "$LIB" \
+    -qF '_oc_pickup_refused=true'
+# B3: the plan-phase backend readers take the LAST occurrence (the stable
+# merge preserves duplicate lines a hand-edit leaves behind — without the
+# tail a duplicated key yields a two-line value the case cannot match).
+# The reader is a backslash continuation (key line, then the guarded
+# pipe), so the sweep joins continuations BEFORE grepping (the house
+# continuation-join idiom) and binds each key to its tail -1 pipe — a
+# bare tail count cannot discriminate (other pre-existing readers share
+# the shape).
+_b3_j="$(live_src "$LIB" | sed 's/\\$//' | tr '\n' ' ')"
+_b3_n=0
+for _b3_key in CONTAINER_BACKEND OPENCODE_DOCKER_HOST OPENCODE_PODMAN_SOCKET; do
+    if printf '%s' "$_b3_j" |
+        grep -qE "${_b3_key}=//p' /etc/opencode-permissions-kit/install\.conf[[:space:]]+2>/dev/null \| tail -1"; then
+        _b3_n=$((_b3_n + 1))
+    else
+        fail "backend reader for $_b3_key lost its tail -1 (#1007 a B3)"
+    fi
+done
+_b3_n=0
+for _b3_key in CONTAINER_BACKEND OPENCODE_DOCKER_HOST OPENCODE_PODMAN_SOCKET; do
+    if printf '%s' "$_b3_j" |
+        grep -qE "${_b3_key}=//p' /etc/opencode-permissions-kit/install\.conf[[:space:]]+2>/dev/null \| tail -1"; then
+        _b3_n=$((_b3_n + 1))
+    else
+        fail "backend reader for $_b3_key lost its tail -1 (#1007 a B3)"
+    fi
+done
+if [ "$_b3_n" -eq 3 ]; then
+    pass "backend readers take the last occurrence (3/3: _be, _dh, _ps, continuation-joined) (#1007 a B3)"
+else
+    fail "backend reader tail -1 count drifted ($_b3_n/3) (#1007 a B3)"
+fi
+# VERSION row reader: same join-idiom pin (the reader is a continuation
+# too after the ratchet wrap).
+_b3v_n=0
+if printf '%s' "$_b3_j" |
+    grep -qE '_ekv=..sed -n .s/\^VERSION=//p. /etc/opencode-permissions-kit/install\.conf[[:space:]]*\|[[:space:]]+tail -1'; then
+    _b3v_n=1
+fi
+if [ "$_b3v_n" -eq 1 ]; then
+    pass "VERSION row reader takes the last occurrence (#1007 a B3)"
+else
+    fail "VERSION row reader lost its tail -1 (#1007 a B3)"
+fi
 
 # Structural riders for the arms whose behavioral legs live on sibling
 # shapes: the heredoc staging guard, the DDEV warn arms and the install-side

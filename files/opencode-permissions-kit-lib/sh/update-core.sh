@@ -1477,13 +1477,69 @@ sync_tui_registration() {
     return 0
 }
 
+# update_binary_source_sane <path>
+# The update-side twin of install-core's pickup_source_sane (#1007 a A1):
+# `opk update --binary-path <path>` copies any operator-named executable
+# into SYSTEM_BIN, where every root-run --version probe executes it — and
+# the canonical path an operator (or an agent-suggested command) passes is
+# the dev-home binary, agent-writable under the whole-home project-root
+# opt-in. Same two refusals as the install twin, same coverage boundary:
+# the walk refuses a link chain (dev_home_sane, final component included;
+# the gate being unavailable refuses too — fail-closed), the ownership
+# arm refuses a dev-home source whose owner is not the developer (a NEW
+# agent-planted file is foreign-owned). A CONTENT swap of the developer's
+# own binary passes both by design — that is the whole-home residual the
+# path-sane warning names ("the binary picked up from there is executed
+# as root"), not a gate case; the gate narrows, the warning discloses.
+# Candidates outside DEFAULT_HOME pass unwalked (root-owned territory
+# the agent cannot write). Loud skip rows; rc 1 = the caller skips the
+# binary upgrade best-effort — the kit update still completes (the
+# update path's documented binary contract).
+update_binary_source_sane() {
+    _ubs_loc="$1"
+    if ! command -v dev_home_sane >/dev/null 2>&1 ||
+        ! dev_home_sane "$DEFAULT_HOME" "$_ubs_loc"; then
+        ui_warn "skip $_ubs_loc — a symlink in the chain to it (user-managed), or the""\
+ home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update);""\
+ not installing an agent-replaceable binary source"
+        log "binary upgrade skipped (link in the chain or gate unavailable): $_ubs_loc"
+        return 1
+    fi
+    case "$_ubs_loc" in
+        "$DEFAULT_HOME"/*)
+            _ubs_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
+            _ubs_src_uid="$(stat -c %u "$_ubs_loc" 2>/dev/null || true)"
+            if [ -z "$_ubs_dev_uid" ] || [ -z "$_ubs_src_uid" ] ||
+                [ "$_ubs_src_uid" != "$_ubs_dev_uid" ]; then
+                ui_warn "skip $_ubs_loc — not owned by the developer user ($DEFAULT_USER):""\
+ a foreign-owned binary in the developer home is a plant; fetch the binary""\
+ through the update channels instead (--binary, no --binary-path)"
+                log "binary upgrade skipped (foreign owner $_ubs_src_uid, expected $_ubs_dev_uid): $_ubs_loc"
+                return 1
+            fi
+            ;;
+    esac
+    return 0
+}
+
 update_binary_upgrade() {
     ui_section "Upgrading opencode binary"
     SRC=""
     TMP=""
     if [ -n "$BINARY_PATH" ]; then
         if [ -x "$BINARY_PATH" ]; then
-            SRC="$BINARY_PATH"
+            # Source gate (#1007 a A1, the install twin): a dev-home path
+            # under the whole-home opt-in is agent-writable — link chains
+            # and foreign-owned files refuse loud. rc 1 skips the upgrade
+            # best-effort (the kit update still completes); SRC stays
+            # empty and the existing binary stays in place.
+            if update_binary_source_sane "$BINARY_PATH"; then
+                SRC="$BINARY_PATH"
+            else
+                ui_warn "binary upgrade skipped: --binary-path refused by the source gate""\
+ — the current binary stays in place"
+                log "opencode binary upgrade skipped: --binary-path refused by the source gate"
+            fi
         else
             ui_warn "binary path not found or not executable: $BINARY_PATH — left untouched"
             log "opencode binary upgrade skipped: --binary-path not executable"
@@ -1800,8 +1856,10 @@ update_finalize_install_conf() {
     # Stable merge, no sort -u (#965 S7): the old `| sort -u` reordered
     # and deduped the WHOLE file — comment structure destroyed among the
     # keys, duplicate keep-lines collapsed — on bytes the kit itself calls
-    # hand-editable (update_finalize_default_config's words). Readers use
-    # `tail -1`, so order and duplicates never carried semantics: the
+    # hand-editable (update_finalize_default_config's words). Readers take
+    # the LAST occurrence of a key (`tail -1` at the sed readers, last
+    # assignment wins in the sourcing readers — status.sh, uninstall-core),
+    # so order and duplicates never carried semantics: the
     # keep-lines now stay in the operator's order, comments stay where
     # they were, and the four owned keys (removed from the keep by the
     # grep above) append exactly once each, in a fixed order. The rewrite

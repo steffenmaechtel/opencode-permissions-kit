@@ -216,8 +216,11 @@ project_path_sane() {
     # (~/.ddev). Exact match plus prefix (everything below them, e.g.
     # ~/.opencode/bin). The reader mirrors (update-core, uninstall-core,
     # config.sh refresh) skip the same set, so a hand-edited conf cannot
-    # drive the root-run baseline over them either. Same base the
-    # whole-home warning below resolves; emptiness-gated FIRST (a prefix
+    # drive the root-run baseline over them either. Base: PROJECT_TILDE_HOME
+    # with the $HOME fallback — the same developer home the whole-home
+    # warning keys on when the variable is set (the warning stays silent
+    # on an empty variable, this blacklist refuses regardless — the safe
+    # direction). Emptiness-gated FIRST (a prefix
     # compare over an empty base accepts everything — conventions.md,
     # "Shell security (untrusted input)", the empty-gate rule).
     _pp_th="${PROJECT_TILDE_HOME:-$HOME}"
