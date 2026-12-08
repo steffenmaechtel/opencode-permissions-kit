@@ -508,8 +508,10 @@ else
     fail "_opk_json_get: expected miss must stay silent (err=$(cat "$TMPDIR/gj.err"))"
 fi
 # passes through instead of being discarded. Diagnostic literal in a
-# variable: consuming grep lines quoting it inline chain into the
-# sandbox scanner's raw-line rm-suffix pattern (#244 c S1).
+# variable: consuming grep lines quoting it inline used to chain into
+# the sandbox scanner's raw-line rm-suffix pattern (the word-final rm
+# in 'platform', #244 c S1); clean since the #913 left word boundary,
+# the variable form stays.
 GJDIAG='platform independent libraries'
 mkdir -p "$TMPDIR/noisypy"
 printf '#!/bin/sh\necho "%s" >&2\nexit 9\n' "$GJDIAG" >"$TMPDIR/noisypy/python3"

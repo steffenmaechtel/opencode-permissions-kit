@@ -221,8 +221,10 @@ _re=$(run_resolver "$WORK/bin3" "$WORK/stub-v2" 'resolve_latest_opencode_version
 # refuses rc 1); an unparseable registry body stays SILENT (the except
 # path is the expected failure — the passthrough adds no noise to it).
 # Diagnostic literal in a variable: consuming grep lines quoting it
-# inline chain into the sandbox scanner's raw-line rm-suffix pattern
-# (#244 c S1).
+# inline used to chain into the sandbox scanner's raw-line rm-suffix
+# pattern, via the word-final rm in 'platform' (#244 c S1). Check 3
+# carries a left word boundary since #913 — the inline shape is clean
+# now; the variable form stays.
 RLVDIAG='platform independent libraries'
 # Site-scoped needle (#244 d Q2): read only the resolve function — a
 # same-shape redirect elsewhere in update-core.sh must not red this pin
