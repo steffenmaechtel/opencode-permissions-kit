@@ -7,7 +7,13 @@
 # right metas per lane (overdue first, horizon window, approval
 # queue); the due-TODAY boundary counts as horizon, not overdue;
 # HORIZON overrides discriminate; retired metas never enter the
-# revisit lanes; usage/env arms fail loud (bad HORIZON, missing
+# revisit lanes; the unmarked post-approval lane (#884) lists one
+# candidate per wording class while the audit stays green, decides
+# same-day ties by log order (approve-then-edit queues,
+# edit-then-approve clears), excludes marker-line, fielded,
+# never-approved and retired metas, and keys on the newest
+# content-change line (a revisit line neither clears it nor counts
+# as a change); usage/env arms fail loud (bad HORIZON, missing
 # python interpreter, missing/bad root, missing meta tree); corrupt
 # metas die loud per meta (no id, bad status, bad interval,
 # non-ISO next-revisit) before any lane prints.
@@ -111,6 +117,31 @@ meta_path() { # $1 dir  $2 id
         "$(printf '%s' "$digs" | cut -c3)" "$2"
 }
 
+audit_scratch() { # $1 dir  $2... ids -- audit-legal scaffold with one
+    # rule unit per id in conventions.md#interactive-prompts-yn (the
+    # #884 lane pins need the audit leg: audit-green on the same
+    # scratch is the invisibility claim itself)
+    _as_dir=$1
+    shift
+    mkdir -p "$_as_dir/scripts" "$_as_dir/agent" "$_as_dir/internal/records" \
+        "$_as_dir/internal/rules-meta" "$_as_dir/tests"
+    cp "$REPO_ROOT/scripts/gen-rules-index.py" "$_as_dir/scripts/"
+    : >"$_as_dir/tests/AGENTS.md"
+    {
+        printf '# Conventions\n\n## Interactive prompts (y/n)\n\n'
+        for _i in "$@"; do
+            printf '%s\n' "- Demo rule $_i body text. ($_i)"
+        done
+    } >"$_as_dir/agent/conventions.md"
+    : >"$_as_dir/agent/test-fidelity.md"
+    : >"$_as_dir/agent/review-concept.md"
+    : >"$_as_dir/agent/docs-loop.md"
+    : >"$_as_dir/agent/gates.md"
+    : >"$_as_dir/agent/ci-watch.md"
+    : >"$_as_dir/AGENTS.md"
+    printf '# Record\n' >"$_as_dir/internal/records/rules-meta.md"
+}
+
 # ----------------------------------------------------------- report pins
 # R0. the real tree must report green (living gate, read-only).
 #      The frozen FORCE_TODAY IS the gate: a meta whose next-revisit
@@ -120,8 +151,10 @@ meta_path() { # $1 dir  $2 id
 OUT=$(FORCE_TODAY=2026-10-16 sh "$REPO_ROOT/scripts/rules-report.sh" 2>&1)
 RC=$?
 if [ "$RC" -eq 0 ] && contains "$OUT" "rule-meta revisit report — 2026-10-16" &&
-    out_line_is "$OUT" "overdue: 0"; then
-    pass "R0 real tree: report green, overdue 0"
+    out_line_is "$OUT" "overdue: 0" &&
+    out_line_is "$OUT" \
+        "unmarked post-approval changes (candidates for manual triage): 0"; then
+    pass "R0 real tree: report green, overdue 0, no unmarked changes"
 else
     fail "R0 real tree: report must be green, got rc=$RC: $OUT"
 fi
@@ -1058,6 +1091,206 @@ if [ "$RC" -eq 0 ] &&
     pass "R15 amended meta: re-approval queue everywhere"
 else
     fail "R15 amended agreement: report rc=$RC audit rc=$AARC row9=$_r9_ok row7=$_r7_ok row8=$_r8_ok hdr=$_ah_ok bulp=$_bp_ok bula=$_ba_ok: $AAOUT"
+fi
+
+# R16. #884: the unmarked post-approval lane -- the wording-class
+#      sweep. One approved fixture meta per wording class from the
+#      #880 evidence (edited, revised, corrected, instance updated,
+#      scope narrowed, gate raise wave): every class lists as a
+#      candidate row (id + date + first physical line of the change
+#      line), a control meta without any post-approval change stays
+#      out, and the audit stays GREEN on the same scratch -- that
+#      green is the class claim itself (the wordings are invisible to
+#      invariant 9 by construction); the lane is what makes them
+#      findable. Fixture dates sit outside the overdue/horizon lanes
+#      so every candidate id appears in exactly one row.
+WSC=$WORK/wording$$
+audit_scratch "$WSC" RM-9051 RM-9052 RM-9053 RM-9054 RM-9055 RM-9056 \
+    RM-9057
+for _id in RM-9051 RM-9052 RM-9053 RM-9054 RM-9055 RM-9056 RM-9057; do
+    write_meta "$WSC" "$_id" active 1m 2027-06-01 2026-05-01
+done
+for _w in \
+    "RM-9051|2026-05-10|edited on maintainer review (chat): wording." \
+    "RM-9052|2026-05-11|revised (#291): wording only." \
+    "RM-9053|2026-05-12|corrected on the fix wave: the guard shape." \
+    "RM-9054|2026-05-13|instance updated to the new seam." \
+    "RM-9055|2026-05-14|scope narrowed to the escalation bullet." \
+    "RM-9056|2026-05-15|gate raise wave (maintainer direction)."; do
+    _id=${_w%%|*}
+    _rest=${_w#*|}
+    _date=${_rest%%|*}
+    _text=${_rest#*|}
+    printf '%s\n' "- $_date $_text" >>"$(meta_path "$WSC" "$_id")"
+done
+SCRATCH=$WSC
+T=2026-06-15
+run_report
+WAOUT=$(RM_AUDIT_ROOT="$WSC" FORCE_TODAY=2026-06-15 \
+    sh "$REPO_ROOT/scripts/rules-audit.sh" 2>&1)
+WARC=$?
+if [ "$RC" -eq 0 ] &&
+    out_line_is "$OUT" \
+        "unmarked post-approval changes (candidates for manual triage): 6" &&
+    out_line_is "$OUT" \
+        "  RM-9051  2026-05-10 edited on maintainer review (chat): wording." &&
+    out_line_is "$OUT" "  RM-9052  2026-05-11 revised (#291): wording only." &&
+    out_line_is "$OUT" \
+        "  RM-9053  2026-05-12 corrected on the fix wave: the guard shape." &&
+    out_line_is "$OUT" "  RM-9054  2026-05-13 instance updated to the new seam." &&
+    out_line_is "$OUT" \
+        "  RM-9055  2026-05-14 scope narrowed to the escalation bullet." &&
+    out_line_is "$OUT" \
+        "  RM-9056  2026-05-15 gate raise wave (maintainer direction)." &&
+    ! contains "$OUT" "RM-9057" &&
+    [ "$WARC" -eq 0 ] && contains "$WAOUT" "0 blocking"; then
+    pass "R16 wording sweep: six classes listed, audit stays green"
+else
+    fail "R16 wording sweep: rc=$RC audit rc=$WARC out: $OUT -- audit: $WAOUT"
+fi
+
+# R17. #884: same-day ties are order-decided -- approve-then-edit
+#      queues (the change is uncertified), edit-then-approve clears
+#      (the fresh approval certifies the edited content). Both log
+#      lines share one date; file order alone decides. The audit leg
+#      proves both fixtures are legal states (the edit is not an
+#      invariant-9 event either way).
+SDS=$WORK/sameday$$
+audit_scratch "$SDS" RM-9061 RM-9062
+write_meta "$SDS" RM-9061 active 1m 2027-06-01 2026-05-10
+sed -i 's/^- 2026-05-01 approved by maintainer (direct chat review)\.$/- 2026-05-10 approved by maintainer (direct chat review)./' \
+    "$(meta_path "$SDS" RM-9061)"
+printf '%s\n' '- 2026-05-10 edited on maintainer review (chat): wording.' \
+    >>"$(meta_path "$SDS" RM-9061)"
+write_meta "$SDS" RM-9062 active 1m 2027-06-01 2026-05-10
+sed -i 's/^- 2026-05-01 approved by maintainer (direct chat review)\.$/- 2026-05-10 edited before approval: wording.\n- 2026-05-10 approved by maintainer (direct chat review)./' \
+    "$(meta_path "$SDS" RM-9062)"
+SCRATCH=$SDS
+T=2026-06-15
+run_report
+SAOUT=$(RM_AUDIT_ROOT="$SDS" FORCE_TODAY=2026-06-15 \
+    sh "$REPO_ROOT/scripts/rules-audit.sh" 2>&1)
+SARC=$?
+if [ "$RC" -eq 0 ] &&
+    out_line_is "$OUT" \
+        "unmarked post-approval changes (candidates for manual triage): 1" &&
+    out_line_is "$OUT" \
+        "  RM-9061  2026-05-10 edited on maintainer review (chat): wording." &&
+    ! contains "$OUT" "RM-9062" &&
+    [ "$SARC" -eq 0 ] && contains "$SAOUT" "0 blocking"; then
+    pass "R17 same-day ties: approve-then-edit queues, edit-then-approve clears"
+else
+    fail "R17 same-day ties: rc=$RC audit rc=$SARC: $SAOUT"
+fi
+
+# R18. #884: the negative arms -- each exclusion reason carries its
+#      own discriminating fixture (a pin that only greens when its
+#      gate is present). RM-9071 (amended: field + paired marker
+#      line) is the legal in-queue state -- visible in the
+#      re-approval queue, absent from the lane; RM-9072 (never
+#      approved, approval line stripped) is the #880 boundary and
+#      stays in the queue unmarked; RM-9073 is retired (exempt);
+#      RM-9074 (marker line WITHOUT the field) is audit-visible as a
+#      BLOCK -- the lane excludes by token, not only by field;
+#      RM-9075 (fielded marker, then a token-free edit after it) is
+#      the stale-field shape -- the queue already carries it, the
+#      field gate is what keeps it out of the lane. RM-9072/9073
+#      carry change lines so dropping the reviewed or active gate
+#      reddens here too. RM-9076 (a post-approval created line) and
+#      RM-9077 (a retired-opener line on an active meta) discriminate
+#      the opener-vocabulary gates (#1006 a B1, A2+B2) -- R16's
+#      control meta cannot (its approval line clears the tracked
+#      change, so deleting a vocabulary entry leaves every pin green).
+NGS=$WORK/negarm$$
+audit_scratch "$NGS" RM-9071 RM-9072 RM-9073 RM-9074 RM-9075 RM-9076 \
+    RM-9077
+write_meta "$NGS" RM-9071 active 1m 2027-06-01 2026-05-01
+sed -i 's/^reviewed: 2026-05-01$/reviewed: 2026-05-01\namended: 2026-05-10/' \
+    "$(meta_path "$NGS" RM-9071)"
+printf '%s\n' '- 2026-05-10 amended — wording fix; maintainer review pending.' \
+    >>"$(meta_path "$NGS" RM-9071)"
+write_meta "$NGS" RM-9072 active 1m 2027-06-01 -
+printf '%s\n' '- 2026-02-10 revised during drafting.' \
+    >>"$(meta_path "$NGS" RM-9072)"
+sed -i '/^- 2026-05-01 approved by maintainer (direct chat review)\.$/d' \
+    "$(meta_path "$NGS" RM-9072)"
+write_meta "$NGS" RM-9073 retired 1m 2027-06-01 2026-05-01
+printf '%s\n' '- 2026-05-10 revised before retirement.' \
+    >>"$(meta_path "$NGS" RM-9073)"
+write_meta "$NGS" RM-9074 active 1m 2027-06-01 2026-05-01
+printf '%s\n' '- 2026-05-10 amended — wording fix; maintainer review pending.' \
+    >>"$(meta_path "$NGS" RM-9074)"
+write_meta "$NGS" RM-9075 active 1m 2027-06-01 2026-05-01
+sed -i 's/^reviewed: 2026-05-01$/reviewed: 2026-05-01\namended: 2026-05-10/' \
+    "$(meta_path "$NGS" RM-9075)"
+printf '%s\n' '- 2026-05-10 amended — wording fix; maintainer review pending.' \
+    >>"$(meta_path "$NGS" RM-9075)"
+printf '%s\n' '- 2026-05-12 edited after the amendment: the example.' \
+    >>"$(meta_path "$NGS" RM-9075)"
+write_meta "$NGS" RM-9076 active 1m 2027-06-01 2026-05-01
+printf '%s\n' \
+    '- 2026-05-10 created — a post-approval created line is not a content change.' \
+    >>"$(meta_path "$NGS" RM-9076)"
+write_meta "$NGS" RM-9077 active 1m 2027-06-01 2026-05-01
+printf '%s\n' \
+    '- 2026-05-10 retired — mistakenly recorded; the meta stays active.' \
+    >>"$(meta_path "$NGS" RM-9077)"
+SCRATCH=$NGS
+T=2026-06-15
+run_report
+NAOUT=$(RM_AUDIT_ROOT="$NGS" FORCE_TODAY=2026-06-15 \
+    sh "$REPO_ROOT/scripts/rules-audit.sh" 2>&1)
+NARC=$?
+if [ "$RC" -eq 0 ] &&
+    out_line_is "$OUT" \
+        "unmarked post-approval changes (candidates for manual triage): 0" &&
+    out_line_is "$OUT" "  RM-9071 (amended 2026-05-10 -- re-approval)" &&
+    out_line_is "$OUT" "  RM-9072" &&
+    out_line_is "$OUT" "  RM-9075 (amended 2026-05-10 -- re-approval)" &&
+    ! contains "$OUT" "  RM-9073" && ! contains "$OUT" "  RM-9074" &&
+    ! contains "$OUT" "revised during drafting" &&
+    ! contains "$OUT" "revised before retirement" &&
+    ! contains "$OUT" "edited after the amendment" &&
+    ! contains "$OUT" "  RM-9076" &&
+    ! contains "$OUT" "post-approval created line" &&
+    ! contains "$OUT" "  RM-9077" &&
+    ! contains "$OUT" "mistakenly recorded" &&
+    [ "$NARC" -eq 1 ] &&
+    contains "$NAOUT" "RM-9074.md -- amended after approval"; then
+    pass "R18 negative arms: marker, fielded, never-approved, retired, openers all excluded"
+else
+    fail "R18 negative arms: rc=$RC audit rc=$NARC out: $OUT -- audit: $NAOUT"
+fi
+
+# R19. #884: the newest content-change line wins -- older unmarked
+#      changes stay unmarked (the fresh approval certifies current
+#      content; the newest event is the triage subject, PR #883's
+#      backfill discipline), and a revisit line after the change
+#      neither clears it nor counts as a change (a revisit is not an
+#      approval).
+NWS=$WORK/newest$$
+audit_scratch "$NWS" RM-9081 RM-9082
+write_meta "$NWS" RM-9081 active 1m 2027-06-01 2026-05-01
+printf '%s\n' '- 2026-05-10 revised (old wording).' >>"$(meta_path "$NWS" RM-9081)"
+printf '%s\n' '- 2026-05-12 corrected on review: the shape.' \
+    >>"$(meta_path "$NWS" RM-9081)"
+write_meta "$NWS" RM-9082 active 1m 2027-06-01 2026-05-01
+printf '%s\n' '- 2026-05-10 revised (wording).' >>"$(meta_path "$NWS" RM-9082)"
+printf '%s\n' \
+    '- 2026-05-12 revisit clean — no changes (interval 1m -> 6m, next 2027-06-12).' \
+    >>"$(meta_path "$NWS" RM-9082)"
+SCRATCH=$NWS
+T=2026-06-15
+run_report
+if [ "$RC" -eq 0 ] &&
+    out_line_is "$OUT" \
+        "unmarked post-approval changes (candidates for manual triage): 2" &&
+    out_line_is "$OUT" "  RM-9081  2026-05-12 corrected on review: the shape." &&
+    out_line_is "$OUT" "  RM-9082  2026-05-10 revised (wording)." &&
+    ! contains "$OUT" "revised (old wording)"; then
+    pass "R19 newest wins: revisit neither clears nor counts"
+else
+    fail "R19 newest wins: rc=$RC: $OUT"
 fi
 
 # V26. the writeback preserves the meta's inode and mode: the
