@@ -243,13 +243,16 @@ the e2e helper scripts as well:
    tail (the #601 chmod arm's fail message tripped it, one red cycle,
    PR #628 — say `remove` in prose near quoted path literals, #630).
    The receiver `rm` token carries a LEFT WORD BOUNDARY
-   (`(^|[^A-Za-z0-9_])rm`, issue #913): words ENDING in `rm` ("arm",
-   "re-arm", "warm") and rm-suffixed helper NAMES (`form_arm`) no
-   longer start the walk — self-probed both ways (the word-internal
-   shapes scan clean; every command position still flags: line
-   start, indented, after `;`/`&&`/`(`, `/bin/rm`, glued `${V}rm`
-   with an empty V); a mid-word `rm` ("re-arming") never fired and
-   still does not. From there the walk chains through
+   (`(^|[^A-Za-z0-9_])rm`, issue #913): an `rm` preceded by a word
+   character (letter, digit, underscore) — words ENDING in `rm`
+   ("arm", "re-arm", "warm") and rm-suffixed helper NAMES
+   (`form_arm`, `foo_rm`) — no longer starts the walk — self-probed
+   both ways (the word-internal shapes scan clean, underscore
+   included; every command position still flags: indented, after
+   `;`/`&&`/`(`, `/bin/rm`, glued `${V}rm` with an empty V — line
+   start is the pre-existing suffix probe's rows); a mid-word `rm`
+   ("re-arming") never fired and still does not. From there the walk
+   chains through
    single-space-separated tokens — command substitutions included,
    their quoted operands included — into the quoted
    `"$VAR/suffix"` literal. Residual classes the boundary does NOT
@@ -257,7 +260,10 @@ the e2e helper scripts as well:
    #601 class above; opk-agent-feedback#43 and opk-agent-feedback#109
    fired the same grammar through rm-ending words and rm-suffixed
    helper names in real waves — the boundary is what closes them;
-   "remove", the documented safe word, contains no `rm`), and the
+   "remove", the documented safe word, contains no `rm`), a
+   hyphen-final compound (`stub-rm`) still chains (the `-` satisfies
+   the boundary — the same conservative class as the standalone
+   word), and the
    quoted `"rm"` command spelling starts no receiver walk (nothing
    follows the closing quote in the grammar — pre-existing gap,
    documented). With the boundary, the historical naming constraint

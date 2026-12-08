@@ -817,14 +817,17 @@ fi
 # clean case; rc >= 2 = detector death, loud); the || true call sites
 # read green over partial or empty output before.
 # The receiver rm token carries a LEFT WORD BOUNDARY (#913,
-# 2026-12-08): (^|[^A-Za-z0-9_])rm — words ENDING in rm (prose "arm",
-# helper names "form_arm") no longer start the walk; every command
-# position still flags (line start, indented, after ; / && / ( ,
-# /bin/rm, glued ${V}rm with an empty V). Both directions are
-# self-probed below. Residuals: a STANDALONE rm word in message prose
-# still chains (#601/#630 — say `remove` in prose near quoted path
-# literals), and the quoted "rm" command spelling starts no receiver
-# walk (pre-existing gap, documented).
+# 2026-12-08): (^|[^A-Za-z0-9_])rm — an rm preceded by a word
+# character (letter, digit, underscore: prose "arm", helper names
+# "form_arm", "foo_rm") no longer starts the walk; every command
+# position still flags (indented, after ; / && / ( , /bin/rm, glued
+# ${V}rm with an empty V — line start rides the pre-existing suffix
+# probe). Both directions are self-probed below. Residuals: a
+# STANDALONE rm word in message prose still chains (#601/#630 — say
+# `remove` in prose near quoted path literals), a hyphen-final
+# compound ("stub-rm") still chains (the - satisfies the boundary),
+# and the quoted "rm" command spelling starts no receiver walk
+# (pre-existing gap, documented).
 sfx_scan() {
     _sx_dir="$1"
     _sx_list="$(mktemp)"
@@ -906,13 +909,14 @@ else
 fi
 
 # self-probe (#913, left word boundary — both directions). Negative
-# leg: words ENDING in rm must NOT start the receiver walk — the four
-# firing shapes of the substring class (an rm-suffixed helper name,
-# three prose words) must scan clean; all four matched before the
-# boundary (probed 2026-12-04, docs-loop v2 wave 2; re-probed at the
-# amendment).
+# leg: an rm preceded by a word character (letter, digit, underscore)
+# must NOT start the receiver walk — the five firing shapes of the
+# substring class (two rm-suffixed helper names, three prose words)
+# must scan clean; all five matched before the boundary (probed
+# 2026-12-04, docs-loop v2 wave 2; re-probed at the amendment, the
+# underscore row added as #1005 a C1).
 mkdir -p "$PROBE_DIR/sfx-word"
-printf '#!/bin/sh\n# probe: words ending in rm must NOT start the receiver walk (#913)\nform_arm "$PX/warm-helper"\narm the legs "$PX/prose-arm"\nwarm "$PX/warm-var"\nre-arm the legs "$PX/re-arm-word"\n' \
+printf '#!/bin/sh\n# probe: words ending in rm must NOT start the receiver walk (#913)\nform_arm "$PX/warm-helper"\narm the legs "$PX/prose-arm"\nwarm "$PX/warm-var"\nre-arm the legs "$PX/re-arm-word"\nfoo_rm "$PX/underscore-helper"\n' \
     >"$PROBE_DIR/sfx-word/test-probe-sfx-word-internal.sh"
 : >"$VIOL"
 if ! sfx_scan "$PROBE_DIR/sfx-word" >"$VIOL"; then
@@ -921,7 +925,8 @@ fi
 _sfx_word_rows=$(grep -c 'test-probe-sfx-word-internal.sh' "$VIOL" || true)
 if [ "$_sfx_word_rows" -eq 0 ] && ! grep -q 'PX/warm-helper' "$VIOL" &&
     ! grep -q 'PX/prose-arm' "$VIOL" && ! grep -q 'PX/warm-var' "$VIOL" &&
-    ! grep -q 'PX/re-arm-word' "$VIOL"; then
+    ! grep -q 'PX/re-arm-word' "$VIOL" &&
+    ! grep -q 'PX/underscore-helper' "$VIOL"; then
     pass "self-probe: words ending in rm (helper name, prose) do not start the receiver walk (#913)"
 else
     fail "self-probe: word-internal rm shapes must NOT flag (rows=$_sfx_word_rows) (#913)"
