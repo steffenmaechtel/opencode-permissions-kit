@@ -1735,10 +1735,13 @@ fi
 # CPython's real unhyphenated message.
 W23NZ="$WORK/issue223-noisy"
 # The diagnostic text lives in a variable: a consuming grep line
-# quoting the literal ('platform…' "$VAR/x") chains into the sandbox
-# scanner's raw-line rm-suffix pattern — the definition line does
-# not (#244 c S1: the wave-2 mechanism is real for grep lines, not
-# for the fixture printf shape both reviews probed).
+# quoting the literal ('platform…' "$VAR/x") used to chain into the
+# sandbox scanner's raw-line rm-suffix pattern, via the word-final rm
+# in 'platform' — the definition line never did (#244 c S1: the
+# wave-2 mechanism was real for grep lines, not for the fixture
+# printf shape both reviews probed). Check 3 carries a left word
+# boundary since #913 — the inline shape is clean now; the variable
+# form stays.
 W23DIAG='platform independent libraries'
 mkdir -p "$W23NZ/bin"
 printf '#!/bin/sh\necho "%s" >&2\nexit 9\n' "$W23DIAG" >"$W23NZ/bin/python3"

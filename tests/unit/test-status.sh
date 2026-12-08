@@ -3635,9 +3635,11 @@ esac
 # the shim's diagnostic must appear in the terminal transcript while
 # the scan output stays byte-identical to the reference — the scan
 # never depends on its progress display. The diagnostic literal
-# lives in a variable — consuming grep lines quoting it inline chain
-# into the sandbox scanner's raw-line rm-suffix pattern (#244 c S1;
-# the definition line is clean).
+# lives in a variable — consuming grep lines quoting it inline used
+# to chain into the sandbox scanner's raw-line rm-suffix pattern,
+# via the word-final rm in 'platform' (#244 c S1; the definition
+# line is clean). Check 3 carries a left word boundary since #913,
+# so the inline shape is clean now; the variable form stays.
 C244DIAG='platform independent libraries'
 mkdir -p "$WORK/t244c-noisy"
 printf '#!/bin/sh\necho "%s" >&2\nexit 9\n' "$C244DIAG" >"$WORK/t244c-noisy/python3"

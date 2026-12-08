@@ -325,10 +325,10 @@ serve_arm "serve fallback: pass 2 skips the / line and picks the root" \
 # existence gates sit behind the form gate, so a nonexistent line
 # would be eaten by them and the arm would stay green over a deleted
 # gate (environment luck).
-# Helper names here carry no `rm` substring on purpose: the sandbox
-# policy's check 3 matches `rm` without a left word boundary, and a
-# one-line `..._arm "label" "$VAR/..."` call reads as an unguarded rm
-# operand there.
+# Historical naming constraint, lifted (#913): check 3's receiver now
+# carries a left word boundary, so a one-line `..._arm "label"
+# "$VAR/..."` call no longer reads as an unguarded rm operand there;
+# a STANDALONE rm token before the quoted literal would still chain.
 mkdir -p "$WORK/form/root/proj" "$WORK/form/has space" "$WORK/form/gl*b" "$WORK/serve/has space"
 
 # 7a. the gate itself, function-level (source the lib, call it): one

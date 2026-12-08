@@ -816,6 +816,15 @@ fi
 # grep rc is captured directly (rc 1 = no suffix match, the normal
 # clean case; rc >= 2 = detector death, loud); the || true call sites
 # read green over partial or empty output before.
+# The receiver rm token carries a LEFT WORD BOUNDARY (#913,
+# 2026-12-08): (^|[^A-Za-z0-9_])rm — words ENDING in rm (prose "arm",
+# helper names "form_arm") no longer start the walk; every command
+# position still flags (line start, indented, after ; / && / ( ,
+# /bin/rm, glued ${V}rm with an empty V). Both directions are
+# self-probed below. Residuals: a STANDALONE rm word in message prose
+# still chains (#601/#630 — say `remove` in prose near quoted path
+# literals), and the quoted "rm" command spelling starts no receiver
+# walk (pre-existing gap, documented).
 sfx_scan() {
     _sx_dir="$1"
     _sx_list="$(mktemp)"
@@ -845,7 +854,7 @@ sfx_scan() {
     _sx_bad=0
     for _sx_f; do
         _sx_rc=0
-        _sx_out="$(grep -HnE 'rm( -[A-Za-z]+| "[^"]*"| [^";&| ]+)*( "\$[A-Za-z_][A-Za-z0-9_]*/| "\$\{[A-Za-z_][A-Za-z0-9_]*\}/| "\$[A-Za-z_][A-Za-z0-9_]*"/| \$[A-Za-z_][A-Za-z0-9_]*/| "\$[A-Za-z_][A-Za-z0-9_]*\.| "\$\{[A-Za-z_][A-Za-z0-9_]*\}\.| \$[A-Za-z_][A-Za-z0-9_]*\.)' "$_sx_f" 2>/dev/null)" || _sx_rc=$?
+        _sx_out="$(grep -HnE '(^|[^A-Za-z0-9_])rm( -[A-Za-z]+| "[^"]*"| [^";&| ]+)*( "\$[A-Za-z_][A-Za-z0-9_]*/| "\$\{[A-Za-z_][A-Za-z0-9_]*\}/| "\$[A-Za-z_][A-Za-z0-9_]*"/| \$[A-Za-z_][A-Za-z0-9_]*/| "\$[A-Za-z_][A-Za-z0-9_]*\.| "\$\{[A-Za-z_][A-Za-z0-9_]*\}\.| \$[A-Za-z_][A-Za-z0-9_]*\.)' "$_sx_f" 2>/dev/null)" || _sx_rc=$?
         if [ "$_sx_rc" -gt 1 ]; then
             echo "sandbox-policy tests: sfx_scan died on '$_sx_f' (rc=$_sx_rc) -- check 3 output unreliable (#519)" >&2
             _sx_bad=1
@@ -894,6 +903,48 @@ if [ "$_sfx_rows" -eq 9 ] && grep -q 'PX/evil' "$VIOL" && grep -q 'PX/evil2' "$V
 else
     fail "self-probe: check 3 must catch the unguarded suffix variants only (rows=$_sfx_rows)"
     grep 'test-probe-sfx.sh' "$VIOL" || true
+fi
+
+# self-probe (#913, left word boundary — both directions). Negative
+# leg: words ENDING in rm must NOT start the receiver walk — the four
+# firing shapes of the substring class (an rm-suffixed helper name,
+# three prose words) must scan clean; all four matched before the
+# boundary (probed 2026-12-04, docs-loop v2 wave 2; re-probed at the
+# amendment).
+mkdir -p "$PROBE_DIR/sfx-word"
+printf '#!/bin/sh\n# probe: words ending in rm must NOT start the receiver walk (#913)\nform_arm "$PX/warm-helper"\narm the legs "$PX/prose-arm"\nwarm "$PX/warm-var"\nre-arm the legs "$PX/re-arm-word"\n' \
+    >"$PROBE_DIR/sfx-word/test-probe-sfx-word-internal.sh"
+: >"$VIOL"
+if ! sfx_scan "$PROBE_DIR/sfx-word" >"$VIOL"; then
+    fail "sfx_scan died on the word-internal probe scan -- check 3 self-probes unreliable (#519)"
+fi
+_sfx_word_rows=$(grep -c 'test-probe-sfx-word-internal.sh' "$VIOL" || true)
+if [ "$_sfx_word_rows" -eq 0 ] && ! grep -q 'PX/warm-helper' "$VIOL" &&
+    ! grep -q 'PX/prose-arm' "$VIOL" && ! grep -q 'PX/warm-var' "$VIOL" &&
+    ! grep -q 'PX/re-arm-word' "$VIOL"; then
+    pass "self-probe: words ending in rm (helper name, prose) do not start the receiver walk (#913)"
+else
+    fail "self-probe: word-internal rm shapes must NOT flag (rows=$_sfx_word_rows) (#913)"
+    grep 'test-probe-sfx-word-internal.sh' "$VIOL" || true
+fi
+# Positive leg: command positions around the boundary must STILL flag —
+# indented, after && / ; / ( , /bin/rm and the glued ${V}rm spelling
+# (empty V = rm) — over-tightening the boundary reds here.
+mkdir -p "$PROBE_DIR/sfx-pos"
+printf '#!/bin/sh\n# probe: command positions must still flag with the left word boundary (#913)\n  rm -rf "$PX/indented"\ntrue && rm -rf "$PX/after-amp"\ntrue; rm -rf "$PX/after-semi"\n(rm -rf "$PX/after-paren")\n/bin/rm -rf "$PX/after-slash"\n${PXV}rm -rf "$PX/glued-var"\n' \
+    >"$PROBE_DIR/sfx-pos/test-probe-sfx-position.sh"
+: >"$VIOL"
+if ! sfx_scan "$PROBE_DIR/sfx-pos" >"$VIOL"; then
+    fail "sfx_scan died on the position probe scan -- check 3 self-probes unreliable (#519)"
+fi
+_sfx_pos_rows=$(grep -c 'test-probe-sfx-position.sh' "$VIOL" || true)
+if [ "$_sfx_pos_rows" -eq 6 ] && grep -q 'PX/indented' "$VIOL" && grep -q 'PX/after-amp' "$VIOL" &&
+    grep -q 'PX/after-semi' "$VIOL" && grep -q 'PX/after-paren' "$VIOL" &&
+    grep -q 'PX/after-slash' "$VIOL" && grep -q 'PX/glued-var' "$VIOL"; then
+    pass "self-probe: command positions still flag with the boundary (indented, ;/&&/(/, /bin/rm, glued) (#913)"
+else
+    fail "self-probe: command-position rm shapes must STILL flag (rows=$_sfx_pos_rows, want 6) (#913)"
+    grep 'test-probe-sfx-position.sh' "$VIOL" || true
 fi
 
 # self-probe (#596): dumps run evidence is pruned from the tests/e2e

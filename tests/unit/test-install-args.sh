@@ -1039,9 +1039,12 @@ if [ -n "$(extract_func "$INSTALL" _py3_health_probe)" ]; then
     # prints its real diagnostic and fails. Marker wording is CPython's
     # real unhyphenated message (#244 c S1): the pin asserts the
     # passthrough mechanism, not the text. The literal lives in a
-    # variable — consuming grep lines quoting it inline chain into
-    # the sandbox scanner's raw-line rm-suffix pattern (the wave-2
-    # mechanism, real for grep lines; the definition line is clean).
+    # variable — consuming grep lines quoting it inline used to chain
+    # into the sandbox scanner's raw-line rm-suffix pattern (the
+    # wave-2 mechanism, via the word-final rm in 'platform', #244 c
+    # S1; the definition line is clean). Check 3 carries a left word
+    # boundary since #913 — the inline shape is clean now; the
+    # variable form stays.
     _p3diag='platform independent libraries'
     printf '#!/bin/sh\necho "%s" >&2\nexit 9\n' "$_p3diag" >"$_py3w/noisy/python3"
     chmod +x "$_py3w/noisy/python3"

@@ -506,8 +506,10 @@ check "hard failure: no plugin dir left behind" test ! -e "$TPS4/plugins"
 # silence (stdout still discarded), an absent one is guarded to silence
 # (#244 d Q1), and the healthy no-op prints nothing (tui-register.py is
 # silent when there is nothing to clean). Diagnostic literal in a
-# variable — consuming grep lines quoting it inline chain into the
-# sandbox scanner's rm-suffix pattern (#244 c S1).
+# variable — consuming grep lines quoting it inline used to chain
+# into the sandbox scanner's rm-suffix pattern (the word-final rm in
+# 'platform', #244 c S1); clean since the #913 left word boundary,
+# the variable form stays.
 TPSDIAG='platform independent libraries'
 TPSNZ="$TUIWORK/tps/nz"
 mkdir -p "$TPSNZ"

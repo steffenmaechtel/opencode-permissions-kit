@@ -242,27 +242,28 @@ the e2e helper scripts as well:
    it and a quoted `"$VAR/suffix"` literal, walks the same middle and
    tail (the #601 chmod arm's fail message tripped it, one red cycle,
    PR #628 — say `remove` in prose near quoted path literals, #630).
-   The `rm` token carries NO left word boundary — SUBSTRINGS match
-   the same way, but only where `rm` ENDS the word: every
-   continuation and tail alternative starts with a space, so the
-   receiver walk starts at an `rm` followed by whitespace — a prose
-   word ending in `rm` ("arm", "re-arm", "warm") or a helper NAME
-   ending in `rm` (`form_arm`); a mid-word `rm` ("re-arming") never
-   fires. From there the walk chains through single-space-separated
-   tokens — command substitutions included, their quoted operands
-   included — into the
-   quoted `"$VAR/suffix"` literal, and reds the gate with no
-   standalone `rm` token anywhere on the line (prose "arm" and
-   rm-suffixed helper names tripping check 3 in real waves,
-   opk-agent-feedback#43 and opk-agent-feedback#109;
-   "remove", the documented safe word, contains no `rm` — which is
-   why the substring trap stays invisible next to it). Keep quoted
-   var+suffix literals out of fail/pass prose carrying rm-ending
-   words — rename the word (`arm` → `leg`) — and keep helper names
-   rm-free wherever a one-line call shape carries a quoted scratch
-   literal; a backslash-continued call breaks the chain and stays
-   safe (the naming-constraint comment in
-   tests/unit/test-as-opencode-core.sh is the in-code precedent).
+   The receiver `rm` token carries a LEFT WORD BOUNDARY
+   (`(^|[^A-Za-z0-9_])rm`, issue #913): words ENDING in `rm` ("arm",
+   "re-arm", "warm") and rm-suffixed helper NAMES (`form_arm`) no
+   longer start the walk — self-probed both ways (the word-internal
+   shapes scan clean; every command position still flags: line
+   start, indented, after `;`/`&&`/`(`, `/bin/rm`, glued `${V}rm`
+   with an empty V); a mid-word `rm` ("re-arming") never fired and
+   still does not. From there the walk chains through
+   single-space-separated tokens — command substitutions included,
+   their quoted operands included — into the quoted
+   `"$VAR/suffix"` literal. Residual classes the boundary does NOT
+   fix: a STANDALONE `rm` word in message prose still chains (the
+   #601 class above; opk-agent-feedback#43 and opk-agent-feedback#109
+   fired the same grammar through rm-ending words and rm-suffixed
+   helper names in real waves — the boundary is what closes them;
+   "remove", the documented safe word, contains no `rm`), and the
+   quoted `"rm"` command spelling starts no receiver walk (nothing
+   follows the closing quote in the grammar — pre-existing gap,
+   documented). With the boundary, the historical naming constraint
+   (keep helper names rm-free) and the `arm` → `leg` prose guidance
+   are LIFTED; a backslash-continued call breaks the chain and stays
+   safe.
    (RM-0044)
 
 The suite self-probes all three checks (continuation-split `rm`, inert
@@ -279,4 +280,8 @@ carrying a non-path byte, an escaped-quote parity arm, a quoted
 string over a physical line, the `${V#pat}`-spared comment cut, a
 `${V:-/host/path}` default literal flagged itself with the sanctioned
 default exempt, glued redirect targets in rm/cp/sed arms, and the
-quoted-sed-address false-positive guard.
+quoted-sed-address false-positive guard. The #913 boundary amendment
+adds its own arms in both directions: the four rm-ending word shapes
+(an rm-suffixed helper name, three prose words) scanning clean, and
+six command-position shapes (indented, after `;`/`&&`/`(`, `/bin/rm`,
+glued `${V}rm`) still flagging.
