@@ -85,8 +85,6 @@ and follow them — some git failures are expected here and must not
 be "fixed":
 
 /usr/local/lib/opencode-permissions-kit/templates/AGENTS-HOST.md
-
-(No such file: this machine has no kit installed — ignore this note.)
 ```
 
 <!-- opk-agents-snippet:end -->
