@@ -1196,9 +1196,14 @@ fi
 #      the stale-field shape -- the queue already carries it, the
 #      field gate is what keeps it out of the lane. RM-9072/9073
 #      carry change lines so dropping the reviewed or active gate
-#      reddens here too.
+#      reddens here too. RM-9076 (a post-approval created line) and
+#      RM-9077 (a retired-opener line on an active meta) discriminate
+#      the opener-vocabulary gates (#1006 a B1, A2+B2) -- R16's
+#      control meta cannot (its approval line clears the tracked
+#      change, so deleting a vocabulary entry leaves every pin green).
 NGS=$WORK/negarm$$
-audit_scratch "$NGS" RM-9071 RM-9072 RM-9073 RM-9074 RM-9075
+audit_scratch "$NGS" RM-9071 RM-9072 RM-9073 RM-9074 RM-9075 RM-9076 \
+    RM-9077
 write_meta "$NGS" RM-9071 active 1m 2027-06-01 2026-05-01
 sed -i 's/^reviewed: 2026-05-01$/reviewed: 2026-05-01\namended: 2026-05-10/' \
     "$(meta_path "$NGS" RM-9071)"
@@ -1222,6 +1227,14 @@ printf '%s\n' '- 2026-05-10 amended — wording fix; maintainer review pending.'
     >>"$(meta_path "$NGS" RM-9075)"
 printf '%s\n' '- 2026-05-12 edited after the amendment: the example.' \
     >>"$(meta_path "$NGS" RM-9075)"
+write_meta "$NGS" RM-9076 active 1m 2027-06-01 2026-05-01
+printf '%s\n' \
+    '- 2026-05-10 created — a post-approval created line is not a content change.' \
+    >>"$(meta_path "$NGS" RM-9076)"
+write_meta "$NGS" RM-9077 active 1m 2027-06-01 2026-05-01
+printf '%s\n' \
+    '- 2026-05-10 retired — mistakenly recorded; the meta stays active.' \
+    >>"$(meta_path "$NGS" RM-9077)"
 SCRATCH=$NGS
 T=2026-06-15
 run_report
@@ -1238,9 +1251,13 @@ if [ "$RC" -eq 0 ] &&
     ! contains "$OUT" "revised during drafting" &&
     ! contains "$OUT" "revised before retirement" &&
     ! contains "$OUT" "edited after the amendment" &&
+    ! contains "$OUT" "  RM-9076" &&
+    ! contains "$OUT" "post-approval created line" &&
+    ! contains "$OUT" "  RM-9077" &&
+    ! contains "$OUT" "mistakenly recorded" &&
     [ "$NARC" -eq 1 ] &&
     contains "$NAOUT" "RM-9074.md -- amended after approval"; then
-    pass "R18 negative arms: marker, fielded, never-approved, retired all excluded"
+    pass "R18 negative arms: marker, fielded, never-approved, retired, openers all excluded"
 else
     fail "R18 negative arms: rc=$RC audit rc=$NARC out: $OUT -- audit: $NAOUT"
 fi

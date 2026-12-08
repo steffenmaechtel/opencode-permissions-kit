@@ -163,14 +163,20 @@ while IFS= read -r m; do
     # has no approval after it and no invariant-9 marker renders
     # approved while its certification is stale (the #880 class; PR
     # #883 backfilled that issue's ten instances). The classifier
-    # mirrors the audit's invariant-9 awk grammar: only "- DATE
-    # approved by maintainer" is an approval (it clears the tracked
-    # change -- log order decides same-day ties: approve-then-edit
-    # queues, edit-then-approve clears); revisit openers are never
-    # content-change lines (a revisit is not an approval), created
-    # and retired openers ride the same event vocabulary (#880's
-    # method), and everything else dated is a content-change line,
-    # the newest one winning. The candidate is excluded when its line
+    # mirrors the audit's invariant-9 awk grammar in the approval
+    # test, the amendment-token predicate and the dated-line walk
+    # (same sed range, same first-physical-line boundary); the opener
+    # vocabulary is wider than inv-9's (revisit/created) by one
+    # entry: retired rides the #880 sweep method's own
+    # non-content-change vocabulary (recorded on the tracker, not
+    # in-repo). Only "- DATE approved by maintainer" is an approval,
+    # and it clears the tracked change -- log order decides same-day
+    # ties (approve-then-edit queues, edit-then-approve clears).
+    # Revisit openers are never content-change lines (a
+    # revisit is not an approval), created and retired openers ride
+    # that method vocabulary, and everything else dated is a
+    # content-change line, the newest one winning. The candidate is
+    # excluded when its line
     # carries the standalone "amended" token (the audit blocks the
     # fieldless shape, the queue carries the fielded one -- both
     # already visible) or the meta has an amended: field. Boundaries:
