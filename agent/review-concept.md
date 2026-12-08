@@ -314,13 +314,14 @@ nothing to review.
 - The prio label follows the highest-severity finding recorded in the
   issue — at filing (the derivation above) and after: a round's
   verification re-rating a duplicate-matched finding above the issue's
-  current label swaps the label up (`gh issue edit --remove-label …
-  --add-label …`), the re-rated evidence carried in an annotation
-  comment on the issue. The pre-release cycle tracks its pending
-  MED/HIGH by the `prio:` labels, so the swap keeps the upgraded
-  severity visible to that gate without re-filing — the
-  duplicate-match rule (recorded, never re-filed) stays true.
-  (opk-agent-feedback#197) (RM-0235)
+  current label records the re-rate in the round comment's ledger, and
+  the tracker-side resolution — the label swap up (`gh issue edit
+  --remove-label … --add-label …`) with the annotation comment
+  carrying the re-rated evidence — rides the work-order gate. The
+  pre-release cycle tracks its pending MED/HIGH by the `prio:`
+  labels, so the swap keeps the upgraded severity visible to that
+  gate without re-filing — the duplicate-match rule (recorded, never
+  re-filed) stays true. (opk-agent-feedback#197) (RM-0235)
 - A filed work order carries no milestone of its own — milestone
   assignment stays with the maintainer: a session that wants its
   filings under a milestone agrees it at the work-order gate's
@@ -1012,13 +1013,16 @@ here.
   substrate-wide, never content-scoped: file contents, refs, checkout
   state and the index are all shared substrate. A reviewer verifying
   blob bytes at a commit uses `git show <sha>:<path>` / `git
-  cat-file` (read-only object access), never `git checkout` — the
-  contents stay unmodified while the shared tree every concurrent
-  sibling reads switches mid-read, a mutation a content-scoped
-  "modified nothing" verdict cannot see. Any ref/checkout movement is
-  disclosed in the checkpoint's process note (the voluntary
-  disclosure that surfaced the first live window: PR #982 round b,
-  RB1). (opk-agent-feedback#220) (RM-0237)
+  cat-file` (read-only object access), never `git checkout` — a
+  checkout swaps the shared working tree to another commit with every
+  commit's contents untouched (the tree is clean before and after),
+  so the tree each concurrent sibling is reading switches mid-read,
+  a mutation a content-scoped "modified nothing" verdict cannot see.
+  Any ref/checkout movement is disclosed in the checkpoint's process
+  note — one line in the checkpoint file naming the movement, beside
+  the launch/return timestamp lines (the voluntary disclosure that
+  surfaced the first live window: PR #982 round b, RB1).
+  (opk-agent-feedback#220) (RM-0237)
 - Reviewer prompts for recurring blind-spot surfaces name the class
   explicitly, not just the file; a gate or claim about path operands
   is tested against its slash forms (`x/`, `x//`, `x/.`). (RM-0085)
