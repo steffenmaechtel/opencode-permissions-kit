@@ -214,7 +214,11 @@ if live_src "$DEPLOYLIB" | grep -qF 'opencode-permissions-kit-lib/bin/setup-cont
 else
     fail "update.sh deploys setup-container-backend to LIBDIR (lib_deploy manifest)"
 fi
-if ! sed -n 's/^KIT_FILES="\(.*\)"$/\1/p' "$UPDATE" | grep -q migrate-denies; then
+# Span extraction (test-kit-files.sh shape) — the old single-line sed
+# substitution `s/^KIT_FILES="\(.*\)"$/\1/p` never matched the multi-line
+# backslash-continued assignment, extracted zero bytes and the pin passed
+# unconditionally (#989).
+if ! sed -n '/^KIT_FILES="/,/"$/p' "$UPDATE" | grep -q migrate-denies; then
     pass "update.sh KIT_FILES has NO migrate-denies.sh (legacy cleanup)"
 else
     fail "update.sh KIT_FILES has NO migrate-denies.sh (legacy cleanup)"

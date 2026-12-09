@@ -2142,7 +2142,11 @@ if [ -e "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/migrate-denies.sh"
 else
     pass "no migrate-denies.sh stub (stub era ended with 0.0.29)"
 fi
-if sed -n 's/^KIT_FILES="\(.*\)"$/\1/p' "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/update.sh" | grep -q 'opencode-permissions-kit-lib/migrate-denies.sh'; then
+# Absence leg rides the SAME extraction as the equality pin above (#989):
+# the old single-line sed substitution `s/^KIT_FILES="\(.*\)"$/\1/p` matched
+# no line of the multi-line backslash-continued assignment, extracted zero
+# bytes and the pin passed unconditionally — stub entry or not.
+if printf '%s\n' "$update_list" | grep -q 'opencode-permissions-kit-lib/migrate-denies.sh'; then
     fail "stub must NOT be in KIT_FILES (never deployed)"
 else
     pass "stub not in KIT_FILES (never deployed)"
