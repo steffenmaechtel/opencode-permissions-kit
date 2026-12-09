@@ -28,7 +28,8 @@
 # arithmetic clamps at month end (Jan 31 + 1m -> Feb 28); the
 # approval state is never touched; the audit stays green on a
 # revisited tree (a revisit log line is not an approval); no temp
-# files are left behind.
+# files are left behind; a temp swapped for a symlink after
+# validation refuses loud with the tracked meta untouched (#991).
 #
 # Scratch trees carry abstract IDs (RM-9xxx) and live under /tmp only.
 #
@@ -1314,6 +1315,70 @@ if [ "$RC" -eq 0 ] && [ "$INO_BEFORE" = "$INO_AFTER" ] &&
 else
     fail "V26 write-through: rc=$RC inode $INO_BEFORE->$INO_AFTER mode $MODE_BEFORE->$MODE_AFTER: $OUT"
 fi
+
+# V27. #991: the validated temp is re-checked for a symlink swap
+#      immediately before the write-through consumes it -- cat
+#      resolves the NAME, and the group-writable checkout lets the
+#      temp be replaced by a link between the checks above and the
+#      cat (the release-sums/Makefile guard shape). The tail stub
+#      performs the real log-line check, THEN swaps the temp for a
+#      link to attacker bytes: validation passed, swap happened, and
+#      the guard must refuse loud instead of writing the attacker's
+#      content into the tracked meta. Control arm first: the same
+#      fixture unstubbed stays green (the stub fires the gate, not
+#      the fixture).
+one_scratch 1m 2026-06-01 v27control
+SCRATCH=$VSCRATCH
+T=2026-06-15
+run_revisit RM-9001 clean "control arm"
+C27M=$(meta_path "$VSCRATCH" RM-9001)
+if [ "$RC" -eq 0 ] && line_is "$C27M" "revisit-interval: 6m"; then
+    pass "V27 control: unstubbed fixture stays green"
+else
+    fail "V27 control: fixture must stay green, got rc=$RC: $OUT"
+fi
+
+one_scratch 1m 2026-06-01 v27swap
+SCRATCH=$VSCRATCH
+T=2026-06-15
+M=$(meta_path "$VSCRATCH" RM-9001)
+cp "$M" "$WORK/v27.before"
+ATTACK=$WORK/v27.attacker
+printf 'attacker chosen content V27MARKER\n' >"$ATTACK"
+TAILSTUB=$WORK/tailstub.$$
+mkdir -p "$TAILSTUB"
+REAL_TAIL=$(command -v tail) || REAL_TAIL=/usr/bin/tail
+cat >"$TAILSTUB/tail" <<EOF
+#!/bin/sh
+if [ "\$#" -eq 3 ] && [ "\$1" = -n ] && [ "\$2" = 1 ]; then
+    _out=\$("$REAL_TAIL" "\$@")
+    rm -f "\$3"
+    ln -s "$ATTACK" "\$3"
+    printf '%s\n' "\$_out"
+    exit 0
+fi
+exec "$REAL_TAIL" "\$@"
+EOF
+chmod +x "$TAILSTUB/tail"
+OUT=$(RM_AUDIT_ROOT="$VSCRATCH" FORCE_TODAY="$T" PATH="$TAILSTUB:$PATH" \
+    sh "$REPO_ROOT/scripts/rules-revisit.sh" RM-9001 clean 2>&1)
+RC=$?
+if [ "$RC" -eq 2 ] && contains "$OUT" "turned into a symlink" &&
+    cmp -s "$WORK/v27.before" "$M" &&
+    ! grep -qF "V27MARKER" "$M" &&
+    [ -f "$ATTACK" ] &&
+    ! find "$VSCRATCH" -name '*.tmp.*' | grep -q .; then
+    pass "V27 symlink swap: refused loud, meta untouched, no leftovers"
+else
+    fail "V27 symlink swap: expected rc=2 + untouched meta, got rc=$RC: $OUT"
+fi
+
+# V28. #991 source pin: the guard line itself stays live in
+#      scripts/rules-revisit.sh (the behavioral twin above reddens on
+#      a removed guard through the swap fixture; this row keeps the
+#      construct's presence pinned directly).
+check_live "V28 guard line live in rules-revisit.sh" \
+    "$REPO_ROOT/scripts/rules-revisit.sh" -qF '[ -L "$TMP" ]'
 
 # ------------------------------------------------------------- summary
 suite_done "rules-revisit pins"
