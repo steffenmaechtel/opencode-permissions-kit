@@ -725,19 +725,29 @@ fi
 # #1016 a T1: the gate's ORDER is load-bearing (a gate below the backup cp
 # reads through a planted link) and invisible to presence greps — pinned by
 # line position in the comment-stripped stream (stripping preserves relative
-# order; both literals unique in the lib).
+# order). The pairing assumes BOTH literals unique in the lib (#1016 b W1:
+# the assumption is enforced here, not just stated — a second gated loop
+# would let head -1 cross-pair mismatched sites); the backup cp is the first
+# side-effecting op after the gates, so gate<backup transitively keeps every
+# write arm behind the gate (#1016 b W2 — a write hoisted above the gate
+# with the backup left below it would need this pin widened).
 _i986_gate_ln="$(live_src "$LIB" | grep -nF 'if [ -L "$cf" ]; then' | head -1 | cut -d: -f1)"
 _i986_backup_ln="$(live_src "$LIB" | grep -nF 'sudo cp "$cf" "$BACKUP_DIR/rc-' | head -1 | cut -d: -f1)"
-if [ -n "$_i986_gate_ln" ] && [ -n "$_i986_backup_ln" ] && [ "$_i986_gate_ln" -lt "$_i986_backup_ln" ]; then
-    pass "install rc-loop gate precedes the backup cp (gate line $_i986_gate_ln < backup line $_i986_backup_ln) (#1016 a T1)"
+_i986_gate_n="$(live_src "$LIB" | grep -cF 'if [ -L "$cf" ]; then' || true)"
+_i986_backup_n="$(live_src "$LIB" | grep -cF 'sudo cp "$cf" "$BACKUP_DIR/rc-' || true)"
+if [ "${_i986_gate_n:-0}" = 1 ] && [ "${_i986_backup_n:-0}" = 1 ] &&
+    [ -n "$_i986_gate_ln" ] && [ -n "$_i986_backup_ln" ] && [ "$_i986_gate_ln" -lt "$_i986_backup_ln" ]; then
+    pass "install rc-loop gate precedes the backup cp (gate line $_i986_gate_ln < backup line $_i986_backup_ln; literals unique) (#1016 a T1)"
 else
-    fail "install rc-loop gate must sit before the backup cp (gate=${_i986_gate_ln:-?} backup=${_i986_backup_ln:-?}) (#1016 a T1)"
+    fail "install rc-loop gate must sit before the backup cp, literals unique (gate=${_i986_gate_ln:-?} backup=${_i986_backup_ln:-?} counts=${_i986_gate_n:-?}/${_i986_backup_n:-?}) (#1016 a T1, #1016 b W1)"
 fi
 # #1016 a S1: gate-refused rc files get their own honest summary row — the
 # loop is not drivable install-side (do_deploy_phase), so presence holds
 # the row; the update twin carries no counters (verified clean, round a).
+# The row is cause-neutral (#1016 b R1): the chain arm's skips have two
+# causes, the summary must not name one.
 check_live "#1016 a S1: the skipped-links summary row is wired (install)" "$LIB" \
-    -qF 'rc hook writes skipped for $_rc_skipped user-managed symlink rc file(s)'
+    -qF 'rc hook writes skipped for $_rc_skipped rc file(s)'
 # pr-00977 a M1: every gated log row carries the remediation hint the
 # agent rows always had — the class count (PR #733 occurrence shape):
 # a FLOOR, not an exact count — it tolerates dropped hint rows while the

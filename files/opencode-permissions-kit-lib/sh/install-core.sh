@@ -2350,14 +2350,18 @@ do_deploy_phase() {
     # Honest no-op claim (review a S4, #424): with no rc file at all the
     # loop never ran — the log must not claim updates or installed hooks.
     # Gate-refused rc files (#1016 a S1) are neither: they were found and
-    # skipped loud (per-file rows) — the summary names the skips instead
-    # of asserting the files were absent.
+    # skipped loud (per-file rows); when NOTHING was written the summary
+    # counts the skips instead of asserting the files were absent (in the
+    # mixed shape the first arm fires and the skip disclosure rests on the
+    # per-file rows). The row stays cause-neutral (#1016 b R1): the chain
+    # arm skips on a symlink OR an unavailable gate, so the summary must
+    # not attribute a cause the per-file rows own.
     if [ "$_rc_files" -gt 0 ]; then
         log "shell PATH config updated for $DEFAULT_USER""\
  (stale PATH exports cleaned in $_rc_cleaned rc file(s); wrapper bypass warning + ddev terminal hook installed)"
     elif [ "$_rc_skipped" -gt 0 ]; then
-        log "rc hook writes skipped for $_rc_skipped user-managed symlink rc file(s)""\
- — no PATH config written (skip rows above)"
+        log "rc hook writes skipped for $_rc_skipped rc file(s)""\
+ — no PATH config written (symlink or gate-refused — see the skip rows above)"
     else
         log "no rc files found for $DEFAULT_USER (.bashrc/.zshrc/.profile) — no PATH config written"
     fi
