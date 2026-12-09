@@ -330,6 +330,16 @@ else
     fail "heal: every chown must carry -h and -- (${_fsb_chown_hn:-0} guarded of ${_fsb_chown_n:-0}) (A6)"
 fi
 
+# AB11 pins (issue #1012 b AB11, the #846 idiom): the fs-baseline render
+# family arms stripped display copies at every function boundary — the
+# raw values stay the gates' and passes' operands.
+check_live "fs-baseline arms the root refusal rows with a display copy (#1012 b AB11)" \
+    "$LIB" -qF 'fsb_root_show="$(printf'
+check_live "fs-baseline arms the pass rows with a display copy (#1012 b AB11)" \
+    "$LIB" -qF '_fsbp_show="$(printf'
+check_live "fs-baseline arms the heal rows with a display copy (#1012 b AB11)" \
+    "$LIB" -qF '_fsh_root_show="$(printf'
+
 # S2/C7: a `/` root is refused — driver and belt both.
 HG8OUT="$(FS_SUDO="" sh -c '. "$1" && _FSB_ERRORS=0 && _fsb_heal_git / "$2" && echo "ERRS=$_FSB_ERRORS"' \
     _ "$LIB" "$HGGRP" 2>&1)"
@@ -877,14 +887,14 @@ EOS
     # Root arg is deliberately a path that cannot exist (#211 b W27):
     # the W11 drives assert batch rc semantics, not root-relative walks
     # — an absent root keeps the drives about the operands alone.
-    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root "$_bstub/failmid" ok1 midfail ok2 || _brc=$?
+    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root /nonexistent-opk-root "$_bstub/failmid" ok1 midfail ok2 || _brc=$?
     assert_eq "mid-batch failure fails the batch, order-independent (W11)" "1" "$_brc"
     _brc=0
-    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root "$_bstub/failmid" ok1 ok2 || _brc=$?
+    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root /nonexistent-opk-root "$_bstub/failmid" ok1 ok2 || _brc=$?
     assert_eq "all-healthy batch stays green (W11)" "0" "$_brc"
     ln -sf /etc/hostname "$_bstub/lnk"
     _brc=0
-    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root "$_bstub/failmid" ok1 "$_bstub/lnk" || _brc=$?
+    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root /nonexistent-opk-root "$_bstub/failmid" ok1 "$_bstub/lnk" || _brc=$?
     assert_eq "symlink-last batch stays green (skip is not a failure)" "0" "$_brc"
     rm -rf "$_bstub"
 else

@@ -19,7 +19,8 @@ KIT_BIN="/usr/local/bin/opencode"
 # install and checkout copies alike (checkout-first doctrine). The
 # pattern cannot verify content: a name-shaped plant classifies kit
 # too — accepted deliberately, this warning is the developer-side
-# signal, not a gate. The literal compares stay for the
+# signal, not a gate (#1012 b AB5: name-only, no verified property).
+# The literal compares stay for the
 # readlink-failure legs (an unresolvable link keeps its literal
 # bytes — the pre-#935 compare for that leg) and for the
 # rewrite-hermetic fixture design (#1012 a A4: the KIT_WRAPPER arm is

@@ -1112,7 +1112,7 @@ _gp_heal_gitdir() {
     # warn-only per the #754 a C1 vacuous-strip rule (an ACL-less
     # host must not fail the heal), the modules twin's shape.
     if [ -e "$_gph_gd/config" ] && [ ! -L "$_gph_gd/config" ]; then
-        chown "$(_gp_devuser)" "$_gph_gd/config" || {
+        chown -h "$(_gp_devuser)" -- "$_gph_gd/config" || {
             ui_warn "config pin incomplete on $(_gp_rowkey "$_gph_gd/config")"
             return 1
         }
@@ -1124,7 +1124,7 @@ _gp_heal_gitdir() {
             ui_warn "config pin: ACL strip incomplete on $(_gp_rowkey "$_gph_gd/config")"
     fi
     if [ -d "$_gph_gd/hooks" ] && [ ! -L "$_gph_gd/hooks" ]; then
-        chown "$(_gp_devuser)" "$_gph_gd/hooks" || {
+        chown -h "$(_gp_devuser)" -- "$_gph_gd/hooks" || {
             ui_warn "hooks pin incomplete on $(_gp_rowkey "$_gph_gd/hooks")"
             return 1
         }
@@ -1158,7 +1158,7 @@ _gp_heal_gitdir() {
     # the config/hooks pair above: the third dev-owned pin of the same
     # class, and the transient rationale does NOT describe it (#909 a A3).
     if [ -e "$_gph_gd/COMMIT_EDITMSG" ] && [ ! -L "$_gph_gd/COMMIT_EDITMSG" ]; then
-        chown "$(_gp_devuser)" "$_gph_gd/COMMIT_EDITMSG" || {
+        chown -h "$(_gp_devuser)" -- "$_gph_gd/COMMIT_EDITMSG" || {
             ui_warn "COMMIT_EDITMSG pin incomplete on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
             return 1
         }

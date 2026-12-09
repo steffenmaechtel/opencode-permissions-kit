@@ -2078,13 +2078,20 @@ check_live "uninstall arms the group rows with a display copy (#872)" \
     "$LIB" -Fq '_un_grp_disp="$(printf'
 check_live "uninstall arms the [DRY] chown hint with a display copy (#872)" \
     "$LIB" -Fq '_un_devgrp_disp="$(printf'
-# A5 + A8 (issue #1012): the revert-batch chown carries -- (a planted
-# option-named operand must die as an operand error, never steer chown),
-# and the loop's echo rows render the stripped root copy.
+# A5 + A8 (issue #1012; b AB4 wording): the revert-batch chown carries --
+# (a planted option-named operand must die as an operand error, never
+# steer chown), and the loop ARMS the stripped root copy for its echo
+# rows — the arming pin is site+idiom-specific; the render is
+# behaviorally asserted on the config.sh representative (recorded AB4
+# asymmetry).
 check_live "uninstall revert chown carries -- before the operand (#1012 a A5)" \
     "$LIB" -Fq 'chown -- "$_own" "$_p"'
 check_live "uninstall arms the conf-root echo rows with a display copy (#1012 a A8)" \
     "$LIB" -Fq "_un_rootshow=\"\$(printf '%s' \"\$root\" | tr -d"
+# AB10 (issue #1012 b AB10): the revert WORKER's scan-root recheck row
+# arms its own stripped copy.
+check_live "uninstall arms the worker recheck row with a display copy (#1012 b AB10)" \
+    "$LIB" -Fq '_unr_show="$(printf'
 _ud872_n="$(live_src "$LIB" | grep -cF '$_un_grp_disp')"
 _udg872_n="$(live_src "$LIB" | grep -cF '$_un_devgrp_disp')"
 if [ "$_ud872_n" -eq 4 ] && [ "$_udg872_n" -eq 1 ]; then

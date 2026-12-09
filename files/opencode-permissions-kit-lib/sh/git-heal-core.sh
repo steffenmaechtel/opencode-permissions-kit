@@ -690,11 +690,12 @@ _git_heal_on() {
                     3) _ghc_on_why="system path is never a project root" ;;
                     *) _ghc_on_why="not an absolute root, or malformed (dot, empty segment, whitespace, or glob)" ;;
                 esac
-                # Render strip (issue #1012 a A8, the #846 idiom): the
+                # Render strip (issue #1012 a A8/b AB2, the #846 idiom): the
                 # refusal note prints the REFUSED conf line stripped —
                 # the malformed population is exactly the class
-                # wrapper_refusal strips. The raw value stays the
-                # normalizer's operand below.
+                # wrapper_refusal strips. The raw value was the
+                # normalizer's operand ABOVE; the accepted path continues
+                # on the normalized form.
                 _ghc_on_show="$(printf '%s' "$_ghc_on_root" | tr -d '\000-\037\177')"
                 ui_detail "skip (conf): $_ghc_on_why: $_ghc_on_show"
                 continue

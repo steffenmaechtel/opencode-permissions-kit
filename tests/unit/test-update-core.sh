@@ -38,6 +38,12 @@ INSTALL_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/install-co
 # Shared harness (issue #394): pass/fail, counters + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
 . "$SCRIPT_DIR/lib/harness.sh"
+# AB6 (issue #1012 b AB6, the #846 idiom): the handover loop's conf
+# reader arms a stripped display copy for its seven warn rows — the raw
+# value stays the form-gate/blocklist/fs_baseline_root operand.
+check_live "update arms the handover-loop conf rows with a display copy (#1012 b AB6)" \
+    "$LIB" -Fq '_ucr_show="$(printf'
+
 WORK="$(work_new)"
 
 # --- 1. sourcing purity: definitions only, zero side effects ----------------------

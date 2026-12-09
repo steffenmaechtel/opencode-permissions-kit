@@ -131,13 +131,15 @@ out=$(run_warn "$TMP/clean-home" "$TMP/path-foreign-link:$BG_PATH_TAIL")
 check "PATH symlink chained onto a foreign binary: warns (#935 W9)" \
     sh -c 'echo "$1" | grep -q "resolves to"' _ "$out"
 
-# Kit-tree membership (issue #968 W10): a symlink to a CHECKOUT copy of
-# the wrapper (any clone's opencode-permissions-kit/bin/
-# opencode-as-opencode) is the same wrapper by the checkout-first
-# doctrine — it runs the same UID separation, so neither the shadow
-# listing nor the PATH leg may warn on it. The suffix pattern
-# classifies the kit tree; a foreign binary at a non-kit path keeps
-# warning (the foreign arms above).
+# Kit-tree membership (issue #968 W10, #1012 b AB5): classification is
+# NAME-ONLY — the suffix pattern accepts every tree whose tail is
+# opencode-permissions-kit/bin/opencode-as-opencode, deployed copies and
+# checkout copies alike (the checkout-first doctrine's intended
+# population); it cannot verify content, so a name-shaped plant
+# classifies kit too — accepted deliberately, this warning is the
+# developer-side signal, not a gate. Neither the shadow listing nor the
+# PATH leg warns on a suffix match; a foreign binary at a non-kit path
+# keeps warning.
 BG_CHECKOUT="$TMP/bg-checkout/opencode-permissions-kit/bin"
 mkdir -p "$BG_CHECKOUT"
 printf '#!/bin/sh\nexit 0\n' >"$BG_CHECKOUT/opencode-as-opencode"

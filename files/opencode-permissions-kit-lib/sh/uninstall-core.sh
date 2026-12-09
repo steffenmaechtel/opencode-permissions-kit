@@ -1395,6 +1395,10 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
         return 1
     fi
     _unr_rc=0
+    # Render strip (issue #1012 b AB10, the #846 idiom): the display copy
+    # travels into the worker as an ARGUMENT — the worker string stays
+    # apostrophe-free (the conventions sh -c rule).
+    _unr_show="$(printf '%s' "$_unr_root" | tr -d '\000-\037\177')"
     sudo xargs -0 -r sh -c '
         # $1 = scan root (the component walk bound), $2 = the chown
         # target, then the batch of NUL-separated operands xargs
@@ -1402,6 +1406,7 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
         # V9 shape): a for-loop status alone is the LAST command.
         _root=$1; shift
         _own=$1; shift
+        _root_show=$1; shift
         # Scan-root recheck (#421): the component walk below starts
         # BELOW the root — a root swapped for a symlink between find
         # and this batch redirects every walk test (and the chown)
@@ -1409,7 +1414,11 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
         # gate fires. Fail the batch loud; the degraded closing counts
         # the root as left behind (un_rc_q).
         if [ -L "$_root" ]; then
-            echo "  warn: scan root $_root was replaced by a symlink — revert chown batch refused" >&2
+            # Render strip (issue #1012 b AB10, the #846 idiom): the
+            # display copy arrives as an ARGUMENT — the worker string
+            # stays apostrophe-free (the conventions sh -c rule); the
+            # [ -L ] gate keeps the raw operand.
+            echo "  warn: scan root $_root_show was replaced by a symlink — revert chown batch refused" >&2
             exit 1
         fi
         _fail=0
@@ -1442,7 +1451,7 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
             chown -- "$_own" "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
-      ' un-revert-chown "$_unr_root" "$DEFAULT_USER:$UN_DEV_GROUP" <"$_unr_nul" ||
+      ' un-revert-chown "$_unr_root" "$DEFAULT_USER:$UN_DEV_GROUP" "$_unr_show" <"$_unr_nul" ||
         _unr_rc=$?
     rm -f "$_unr_nul"
     [ "$_unr_rc" -eq 0 ]

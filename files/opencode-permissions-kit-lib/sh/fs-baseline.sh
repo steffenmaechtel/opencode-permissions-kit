@@ -311,6 +311,11 @@ _fsb_pass() {
     while [ "${_fsbp_root%/}" != "$_fsbp_root" ]; do
         _fsbp_root="${_fsbp_root%/}"
     done
+    # Render strip (issue #1012 b AB11, the #846 idiom): the conf-derived
+    # root prints stripped in the pass rows; the raw value stays the
+    # find/chmod operand. Computed AFTER the trailing-slash normalization
+    # so the display mirrors the raw operand's shape.
+    _fsbp_show="$(printf '%s' "$_fsbp_root" | tr -d '\000-\037\177')"
     if [ -z "$_fsbp_root" ]; then
         # The ORIGINAL root, captured before the shift (#211 c W2): the
         # positionals are renumbered by now, so $2 would name a find
@@ -339,7 +344,7 @@ _fsb_pass() {
     # letting the callers print "applied".
     _fsbp_nul="$(mktemp "${TMPDIR:-/tmp}/opk-fsb-pass.XXXXXXXX")" || {
         printf '  error: mktemp failed (is $TMPDIR writable?) — baseline pass "%s" under %s cannot run\n' \
-            "$_fsbp_label" "$_fsbp_root" >&2
+            "$_fsbp_label" "$_fsbp_show" >&2
         _FSB_ERRORS=$((_FSB_ERRORS + 1))
         return 0
     }
@@ -368,6 +373,7 @@ _fsb_pass() {
                 # appended.
                 _n=$1; shift
                 _root=$1; shift
+                _root_show=$1; shift
                 # Scan-root recheck (#421): the component walk below
                 # starts BELOW the root — a root swapped for a symlink
                 # between find and this batch redirects every walk
@@ -375,7 +381,11 @@ _fsb_pass() {
                 # are real directories and no gate fires. Fail the
                 # batch loud; the pass bookkeeping counts it.
                 if [ -L "$_root" ]; then
-                    echo "  warn: scan root $_root was replaced by a symlink — baseline batch refused" >&2
+                    # Render strip (issue #1012 b AB11, the #846 idiom):
+                    # the display copy arrives as an ARGUMENT — the worker
+                    # string stays apostrophe-free (the conventions
+                    # sh -c rule); the [ -L ] gate keeps the raw operand.
+                    echo "  warn: scan root $_root_show was replaced by a symlink — baseline batch refused" >&2
                     exit 1
                 fi
                 _c=""
@@ -438,7 +448,7 @@ _fsb_pass() {
                     $_c "$_p" || _fail=1
                 done
                 [ "$_fail" -eq 0 ]
-              ' xargs-sh "$#" "$_fsbp_root" "$@" || _fsbp_rc=$?
+              ' xargs-sh "$#" "$_fsbp_root" "$_fsbp_show" "$@" || _fsbp_rc=$?
     fi
     rm -f "$_fsbp_nul"
     # Per-pass failure tracking (0.0.43a F10): without pipefail the old
@@ -449,7 +459,7 @@ _fsb_pass() {
     if [ "$_fsbp_rc" -ne 0 ]; then
         _FSB_ERRORS=$((_FSB_ERRORS + 1))
         printf '  warn: baseline pass "%s" hit errors (rc %s) under %s — see the messages above\n' \
-            "$_fsbp_label" "$_fsbp_rc" "$_fsbp_root" >&2
+            "$_fsbp_label" "$_fsbp_rc" "$_fsbp_show" >&2
     fi
     return 0
 }
@@ -607,7 +617,9 @@ _fsb_comp_clear() {
 # with the _fsb_pass worker, which skips symlinked operands the same
 # way. The #653 detection surface reports planted hooks and heal drift.
 _fsb_heal_skip() {
-    printf '  warn: git heal skipped %s (symlinked path — not followed)\n' "$1" >&2
+    # Render strip (issue #1012 b AB11, the #846 idiom): the path argument
+    # is find-derived under a conf root — the displayed copy is stripped.
+    printf '  warn: git heal skipped %s (symlinked path — not followed)\n' "$(printf '%s' "$1" | tr -d '\000-\037\177')" >&2
 }
 
 # _fsb_heal_err <path> <what> [cause]: a failed op counts into
@@ -617,10 +629,13 @@ _fsb_heal_skip() {
 # above" pointer for call sites whose op discards its own stderr (the
 # symlink lanes) — a pointer at nothing is worse than none (#909 b B1).
 _fsb_heal_err() {
+    # Render strip (issue #1012 b AB11, the #846 idiom): the path argument
+    # is find-derived under a conf root — the displayed copy is stripped.
+    _fsh_err_show="$(printf '%s' "$1" | tr -d '\000-\037\177')"
     if [ "$#" -ge 3 ]; then
-        printf '  warn: git heal: %s failed on %s — %s\n' "$2" "$1" "$3" >&2
+        printf '  warn: git heal: %s failed on %s — %s\n' "$2" "$_fsh_err_show" "$3" >&2
     else
-        printf '  warn: git heal: %s failed on %s — see the message above\n' "$2" "$1" >&2
+        printf '  warn: git heal: %s failed on %s — see the message above\n' "$2" "$_fsh_err_show" >&2
     fi
     _FSB_ERRORS=$((_FSB_ERRORS + 1))
 }
@@ -716,7 +731,7 @@ _fsb_heal_hookwarn() {
         ! -name '*.sample' -printf '%y\n' 2>/dev/null | wc -l 2>/dev/null || printf '0')
     if [ "${_fshw_ns:-0}" -gt 0 ] 2>/dev/null; then
         printf '  warn: git heal: %s non-sample entries in %s/hooks — remove manually\n' \
-            "$_fshw_ns" "$_fshw_gd" >&2
+            "$_fshw_ns" "$(printf '%s' "$_fshw_gd" | tr -d '\000-\037\177')" >&2
     fi
     return 0
 }
@@ -883,8 +898,12 @@ _fsb_heal_git() {
     # the empty string (`/` — the belt admits it, #655 b S2/C7) is the
     # whole filesystem: refuse loud, never heal it.
     _fsh_root=$1
+    # Render strip (issue #1012 b AB11, the #846 idiom): the conf-derived
+    # root prints stripped in every heal row; the raw value stays the
+    # find/chmod/scan operand.
     while [ "${_fsh_root%/}" != "$_fsh_root" ]; do
         _fsh_root=${_fsh_root%/}
+        _fsh_root_show="$(printf '%s' "$_fsh_root" | tr -d '\000-\037\177')"
     done
     if [ -z "$_fsh_root" ]; then
         _fsb_heal_err "/" "the heal root recheck (the whole filesystem is never a heal root)"
@@ -917,7 +936,7 @@ _fsb_heal_git() {
     # compensating control.
     _fsb_sudo chmod -t "$_fsh_root" || _fsb_heal_err "$_fsh_root" "chmod -t (project root strip)"
     _fsh_list=$(mktemp "${TMPDIR:-/tmp}/opk-fsb-heal.XXXXXXXX") || {
-        printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot run under %s\n' "$_fsh_root" >&2
+        printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot run under %s\n' "$_fsh_root_show" >&2
         _FSB_ERRORS=$((_FSB_ERRORS + 1))
         return 0
     }
@@ -925,10 +944,10 @@ _fsb_heal_git() {
         _tmp_track "$_fsh_list"
     fi
     _fsb_sudo find "$_fsh_root" -type d -name .git -print >"$_fsh_list" ||
-        _fsb_heal_err "$_fsh_root" "the .git scan (find)"
+        _fsb_heal_err "$_fsh_root_show" "the .git scan (find)"
     while IFS= read -r _fsh_gd; do
         [ -n "$_fsh_gd" ] || continue
-        printf '  git heal: %s (hooks/config pinned developer-owned)\n' "$_fsh_gd" >&2
+        printf '  git heal: %s (hooks/config pinned developer-owned)\n' "$(printf '%s' "$_fsh_gd" | tr -d '\000-\037\177')" >&2
         # Ancestor-chain sticky STRIP (#702/#703 — migration): the
         # #655 a C1/b C1 bits are removed with the SAME enumeration
         # that once added them (every directory from the root,
@@ -998,7 +1017,7 @@ _fsb_heal_git() {
     while IFS= read -r _fsh_sl; do
         [ -n "$_fsh_sl" ] || continue
         printf '  warn: git heal: symlinked .git not followed — %s (its hooks/config are outside this heal)\n' \
-            "$_fsh_sl" >&2
+            "$(printf '%s' "$_fsh_sl" | tr -d '\000-\037\177')" >&2
     done <"$_fsh_lists"
     rm -f "$_fsh_lists"
     return 0
@@ -1036,6 +1055,10 @@ _fsb_heal_git() {
 # filtered anyway; setfacl touches dirs only.
 fs_baseline_root() {
     fsb_root="$1"
+    # Render strip (issue #1012 b AB11, the #846 idiom): the conf-derived
+    # root prints stripped in every refusal row and the banner; the raw
+    # value stays the gates' and passes' operand.
+    fsb_root_show="$(printf '%s' "$fsb_root" | tr -d '\000-\037\177')"
     fsb_group="$2"
     # Root-form refusal (review c X1, issue #245): the belt below
     # strips ONE trailing slash — `link//` lands on `link/` where
@@ -1051,7 +1074,7 @@ fs_baseline_root() {
     case "$fsb_root" in
         /*) ;;
         *)
-            printf '  error: %s is not an absolute path — refusing the group baseline\n' "$fsb_root" >&2
+            printf '  error: %s is not an absolute path — refusing the group baseline\n' "$fsb_root_show" >&2
             return 1
             ;;
     esac
@@ -1067,7 +1090,7 @@ fs_baseline_root() {
     case "$fsb_root" in
         *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
             printf '  error: %s is a malformed root (dot/empty segment, whitespace, or glob) — refusing the group baseline\n' \
-                "$fsb_root" >&2
+                "$fsb_root_show" >&2
             return 1
             ;;
     esac
@@ -1094,7 +1117,7 @@ fs_baseline_root() {
     # through.
     if [ -L "${fsb_root%/}" ]; then
         printf '  error: %s is a symlink — refusing the group baseline (register the target directory instead)\n' \
-            "$fsb_root" >&2
+            "$fsb_root_show" >&2
         return 1
     fi
     [ -n "$fsb_root" ] && [ -d "$fsb_root" ] || return 0
@@ -1117,7 +1140,7 @@ fs_baseline_root() {
     done
     _FSB_ERRORS=0
     fs_ensure_traversable "$fsb_root" "$fsb_group" "${3:-}"
-    printf '%s\n' "  group baseline on $fsb_root (group $fsb_group) — large trees can take several minutes;""\
+    printf '%s\n' "  group baseline on $fsb_root_show (group $fsb_group) — large trees can take several minutes;""\
  progress per pass:" >&2
     _fsb_pass "chgrp" "$fsb_root" ! -type l -- chgrp "$fsb_group"
     _fsb_pass "dirs g+rwxs" "$fsb_root" -type d -- chmod g+rwxs

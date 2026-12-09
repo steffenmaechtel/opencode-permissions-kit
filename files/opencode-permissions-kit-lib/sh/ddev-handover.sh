@@ -353,8 +353,15 @@ ddev_devowned_flag() {
                         # stayed changed (#606 b B2): a succeeded chgrp
                         # after a failed chown must not read as a lost
                         # group.
-                        chown "$ddf_u:$ddf_g" "$ddf_cfg" 2>/dev/null || true
-                        chgrp "$ddf_g" "$ddf_cfg" 2>/dev/null || true
+                        # -h -- (issue #1012 b AB8, the W9/heal-index-head
+                        # idiom): a link swapped into the Recheck-C window
+                        # is relabeled ITSELF, never the dereferenced
+                        # target; the planted option-named operand dies as
+                        # an operand error. The trailing stat derefs a
+                        # swapped link — compare-vs-note noise only, the
+                        # race-bound residual family (the W9 disposition).
+                        chown -h "$ddf_u:$ddf_g" -- "$ddf_cfg" 2>/dev/null || true
+                        chgrp -h "$ddf_g" -- "$ddf_cfg" 2>/dev/null || true
                         ddf_now=$(stat -c '%u:%g' "$ddf_cfg" 2>/dev/null || printf '?')
                         ddf_nu=${ddf_now%%:*}
                         ddf_ng=${ddf_now#*:}

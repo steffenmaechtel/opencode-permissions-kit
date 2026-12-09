@@ -77,6 +77,10 @@ CORE="$REPO_FILES/sh/git-protection-core.sh"
 # Shared harness (issue #394): pass/fail/assert_eq + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
 . "$SCRIPT_DIR/lib/harness.sh"
+# AB9 (issue #1012 b AB9, the W9 idiom): the dev-pin chowns carry -h --
+# like their :1105 sibling — a swapped leaf is relabeled itself.
+check_live "protection: the dev-pin chowns carry -h and -- (#1012 b AB9)" \
+    "$CORE" -qF 'chown -h "$(_gp_devuser)" --'
 WORK="$(work_new)"
 
 command -v git >/dev/null 2>&1 || {

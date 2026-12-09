@@ -99,8 +99,9 @@ fi
 # opencode-permissions-kit/bin/opencode-as-opencode classifies kit —
 # checkout copies are the intended population (checkout-first
 # doctrine); a name-shaped plant classifies kit too (name-only
-# classification, accepted deliberately — the listing is consent-gated
-# with default n).
+# doctrine); a name-shaped plant classifies kit too (name-only
+# classification, accepted deliberately — the removal is consent-gated
+# with default n; the listing itself renders unconditionally).
 oc_bypass_bin() { # <path> -> rc 0 when the path is a bypass binary
     [ -e "$1" ] || return 1
     if [ -L "$1" ]; then

@@ -707,6 +707,10 @@ update_redeploy_project_roots() {
             # is not a path attempt — skip it before the form gates instead
             # of warning "not an absolute project path" over an annotation.
             case "$root" in '#'*) continue ;; esac
+            # Render strip (issue #1012 b AB6, the #846 idiom): every warn
+            # row prints the conf-derived root STRIPPED; the raw value
+            # stays the form-gate/blocklist/fs_baseline_root operand.
+            _ucr_show="$(printf '%s' "$root" | tr -d '\000-\037\177')"
             # Form gate, writer parity (review a S1/S2, completed b X1,
             # issue #245): `link/.` dodges the [ -L ] gate below and
             # the helper belt's strip (recursive baseline on the link's
@@ -720,18 +724,22 @@ update_redeploy_project_roots() {
             case "$root" in
                 /*) ;;
                 *)
-                    ui_warn "skip $root (not an absolute project path)"
+                    ui_warn "skip $_ucr_show (not an absolute project path)"
                     continue
                     ;;
             esac
             case "$root" in
                 *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
-                    ui_warn "skip $root (malformed project path — dot, empty segment, whitespace, or glob)"
+                    ui_warn "skip $_ucr_show (malformed project path — dot, empty segment, whitespace, or glob)"
                     continue
                     ;;
             esac
             root="${root%/}"
             [ -n "$root" ] || continue
+            # Mirror the normalization on the display copy (issue #1012
+            # b AB6): the rows render the same normalized shape the raw
+            # operand carries from here on.
+            _ucr_show="${_ucr_show%/}"
             # Agent-home refusal (never a project root; #247, the
             # uninstall-core reader's arm — review 0.0.39a S4): this
             # loop runs the recursive group baseline AND the handover
@@ -748,7 +756,7 @@ update_redeploy_project_roots() {
             _ho_agent_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
             if [ "$root" = "/home/$OPENCODE_USER" ] ||
                 { [ -n "$_ho_agent_home" ] && [ "$root" = "$_ho_agent_home" ]; }; then
-                ui_warn "skip $root (agent home — never a project root)"
+                ui_warn "skip $_ucr_show (agent home — never a project root)"
                 continue
             fi
             # Kit-surface refusal (#965, the writer's blacklist in
@@ -776,14 +784,14 @@ update_redeploy_project_roots() {
                 done
             fi
             if [ -n "$_ho_kit_surface" ]; then
-                ui_warn "skip $root (the kit's own $_ho_kit_surface in the developer home — never a project root)"
+                ui_warn "skip $_ucr_show (the kit's own $_ho_kit_surface in the developer home — never a project root)"
                 continue
             fi
             # Symlinked root gate (issue #245), before [ -d ] (review
             # a S3): a dangling link is a symlink first — [ -d ] would
             # swallow it silently under the green summary lines.
             if [ -L "$root" ]; then
-                ui_warn "skip $root (symlink — register the target directory instead)"
+                ui_warn "skip $_ucr_show (symlink — register the target directory instead)"
                 continue
             fi
             [ -d "$root" ] || continue
@@ -819,7 +827,7 @@ update_redeploy_project_roots() {
                     /var/lib/* | /var/local | /var/local/* | /var/lock | /var/lock/* | /var/log | \
                     /var/log/* | /var/mail | /var/mail/* | /var/opt | /var/opt/* | /var/run | \
                     /var/run/* | /var/spool | /var/spool/* | /var/yp | /var/yp/*)
-                    ui_warn "skip $root (system path — never a project root)"
+                    ui_warn "skip $_ucr_show (system path — never a project root)"
                     continue
                     ;;
             esac
@@ -837,7 +845,7 @@ update_redeploy_project_roots() {
             if [ "${OPK_READER_TMP_ROOTS:-}" != "1" ]; then
                 case "$root" in
                     /tmp | /tmp/* | /var/tmp | /var/tmp/*)
-                        ui_warn "skip $root (scratch prefix — never a project root)"
+                        ui_warn "skip $_ucr_show (scratch prefix — never a project root)"
                         continue
                         ;;
                 esac
