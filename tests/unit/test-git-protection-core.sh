@@ -540,9 +540,11 @@ fi
 # (the old cat-over's inode-preservation rationale, kept under mv).
 # The discriminating shape: a flip WITHOUT the adoption lands mktemp's
 # 600 — the 640 below reddens exactly the deleted adoption legs.
-# %G is the only non-trivial ownership assertion available here: %u
-# passes trivially (fixture conf owner == runner == mktemp owner),
-# so the group leg is the assertion that can actually redden (#1013 a A4).
+# %G is asserted as a no-regression invariant, NOT a discriminator:
+# fixture conf, runner and mktemp twin share one process identity (no
+# setgid parent), so --reference copies an identical gid and the leg
+# cannot redden in this suite — gid adoption itself is not unit-
+# exercisable unprivileged (#1013 a A4, round b B1).
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 chmod 640 "$IC"
 _out=$(_core_run '_gp_persist_storage "$WORK/new"; grep "^GITDIR_STORAGE=" "$IC"')
