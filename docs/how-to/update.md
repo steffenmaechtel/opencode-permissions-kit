@@ -167,10 +167,10 @@ pin was set, since upstream's GitHub releases endpoint answers 2.x; a
 future 1.x drop is re-pinned by hand). Binary upgrades are best-effort: a
 failure leaves the current binary in place, the previous one is kept in
 `/var/backups/opencode-permissions-kit/update-*/bin/`. A `--binary-path`
-under your home is checked like the installer's binary pickup: a symlink
-in the chain or a foreign-owned file in the developer home is refused
-loud and the current binary stays in place — fetch through `--binary`
-(the release channels) instead.
+is checked like the installer's binary pickup: a symlink in the chain, a
+file owned neither by you nor root, or a missing developer identity is
+refused loud and the current binary stays in place — fetch through
+`--binary` (the release channels) instead.
 
 Every **full** update run (not `--only-binary`, which touches only the
 binary) also writes its other recovery material under

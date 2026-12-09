@@ -2254,7 +2254,8 @@ check_live "pickup gate called in the official-installer dev-home arm (#965 S2)"
 # link/foreign-owner half. The pin greps the EXTRACTED function source
 # (captured-output shape): the subject IS a comment line, so the
 # comment-strip riders cannot carry it and the sed span keeps comments.
-if printf '%s' "$_pss_src" | grep -qF "a content swap of the developer's OWN binary"; then
+if printf '%s' "$_pss_src" | grep -qF "a content swap of the developer's" &&
+    printf '%s' "$_pss_src" | grep -qF "passes both arms BY DESIGN"; then
     pass "pickup gate names the content-plant coverage boundary (#1007 a B1)"
 else
     fail "pickup gate coverage-boundary comment missing (#1007 a B1)"
@@ -2291,15 +2292,6 @@ for _b3_key in CONTAINER_BACKEND OPENCODE_DOCKER_HOST OPENCODE_PODMAN_SOCKET; do
         fail "backend reader for $_b3_key lost its tail -1 (#1007 a B3)"
     fi
 done
-_b3_n=0
-for _b3_key in CONTAINER_BACKEND OPENCODE_DOCKER_HOST OPENCODE_PODMAN_SOCKET; do
-    if printf '%s' "$_b3_j" |
-        grep -qE "${_b3_key}=//p' /etc/opencode-permissions-kit/install\.conf[[:space:]]+2>/dev/null \| tail -1"; then
-        _b3_n=$((_b3_n + 1))
-    else
-        fail "backend reader for $_b3_key lost its tail -1 (#1007 a B3)"
-    fi
-done
 if [ "$_b3_n" -eq 3 ]; then
     pass "backend readers take the last occurrence (3/3: _be, _dh, _ps, continuation-joined) (#1007 a B3)"
 else
@@ -2317,6 +2309,47 @@ if [ "$_b3v_n" -eq 1 ]; then
 else
     fail "VERSION row reader lost its tail -1 (#1007 a B3)"
 fi
+
+# --- B2 adjacency pins (#1007 b C1): the re-checks bind to their copies ---
+# The round-a count pin sees deletions, not reorders: a re-check hoisted
+# above the menu re-opens the scan-then-act window with the count at 4/4.
+# Per-arm spans bind the order instead — within each arm the re-check
+# must precede the privileged copy, and its refusal must carry the
+# `continue` that skips the copy (and the #1007 b A1 flag).
+_pss_order_ok=1
+for _pss_arm in y b; do
+    _pss_arm_src="$(sed -n "/^                ${_pss_arm})\$/,/;;\$/p" "$LIB")"
+    _pss_rc_line="$(printf '%s\n' "$_pss_arm_src" | grep -n 'pickup_source_sane "\$loc"' | head -1 | cut -d: -f1)"
+    _pss_cp_line="$(printf '%s\n' "$_pss_arm_src" | grep -n 'copy_binary_atomic "\$loc"' | head -1 | cut -d: -f1)"
+    if [ -z "$_pss_rc_line" ] || [ -z "$_pss_cp_line" ] || [ "$_pss_rc_line" -ge "$_pss_cp_line" ]; then
+        _pss_order_ok=0
+        fail "the $_pss-arm re-check must precede its privileged copy (#1007 b C1)"
+    fi
+    if ! printf '%s\n' "$_pss_arm_src" | sed -n "1,${_pss_cp_line:-1}p" | grep -q 'continue'; then
+        _pss_order_ok=0
+        fail "the $_pss-arm re-check refusal must skip the copy (continue before the copy) (#1007 b C1)"
+    fi
+done
+if [ "$_pss_order_ok" -eq 1 ]; then
+    pass "re-check adjacency in both arms: re-check → continue-guard → copy, in order (#1007 b C1)"
+fi
+# C3: the preview's refusal must SKIP the candidate (the continue inside
+# the captured span) — deleting just that line re-opens round-a C1.
+if printf '%s' "$_c1_prev" | grep -q 'continue'; then
+    pass "preview skip-on-refusal carries the continue (#1007 b C3)"
+else
+    fail "the preview gate refusal must skip the candidate (continue) (#1007 b C3)"
+fi
+# A1: the refusal flag rides ALL THREE refusal arms (pre-prompt + the two
+# re-checks) — the count discriminates the arms a presence pin cannot.
+_oc_flag_n=$(live_src "$LIB" | grep -cF '_oc_pickup_refused=true' || true)
+if [ "$_oc_flag_n" -eq 3 ]; then
+    pass "refusal flag set in all 3 refusal arms ($_oc_flag_n/3) (#1007 b A1)"
+else
+    fail "refusal flag arm count drifted ($_oc_flag_n/3: pre-prompt, y re-check, b re-check) (#1007 b A1)"
+fi
+check_live "refused prompt names all 3 causes (#1007 b A3)" "$LIB" \
+    -qF 'foreign owner, or the gate unavailable'
 
 # Structural riders for the arms whose behavioral legs live on sibling
 # shapes: the heredoc staging guard, the DDEV warn arms and the install-side

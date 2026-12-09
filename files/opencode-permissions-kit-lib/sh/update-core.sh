@@ -1483,20 +1483,41 @@ sync_tui_registration() {
 # into SYSTEM_BIN, where every root-run --version probe executes it — and
 # the canonical path an operator (or an agent-suggested command) passes is
 # the dev-home binary, agent-writable under the whole-home project-root
-# opt-in. Same two refusals as the install twin, same coverage boundary:
-# the walk refuses a link chain (dev_home_sane, final component included;
-# the gate being unavailable refuses too — fail-closed), the ownership
-# arm refuses a dev-home source whose owner is not the developer (a NEW
-# agent-planted file is foreign-owned). A CONTENT swap of the developer's
-# own binary passes both by design — that is the whole-home residual the
-# path-sane warning names ("the binary picked up from there is executed
-# as root"), not a gate case; the gate narrows, the warning discloses.
-# Candidates outside DEFAULT_HOME pass unwalked (root-owned territory
-# the agent cannot write). Loud skip rows; rc 1 = the caller skips the
-# binary upgrade best-effort — the kit update still completes (the
-# update path's documented binary contract).
+# opt-in. Refusals (all loud, rc 1 = the caller skips the binary upgrade
+# best-effort — the kit update still completes, the update path's
+# documented binary contract):
+#   - no valid developer identity (#1007 b B2): a shape-invalid
+#     DEFAULT_USER empties the variable and /home/ the home fallback —
+#     the dev-home scoping cannot classify paths then (probed glob), so
+#     the gate refuses instead of degrading to pass-through,
+#   - a symlink anywhere in the chain below the developer home
+#     (dev_home_sane walk, final component included; the gate being
+#     unavailable refuses too — fail-closed),
+#   - a source neither the developer user nor root owns (#1007 b A2):
+#     --binary-path is operator ARGV, not a fixed candidate set —
+#     agent-writable non-home paths (the scratch prefixes) are exactly
+#     the relay shape this gate narrows, so the ownership check runs on
+#     every source; an agent-owned file is a plant.
+# COVERAGE BOUNDARY (the install twin's wording applies verbatim): the
+# ownership check sees METADATA only — a content swap of a dev-owned or
+# root-owned binary passes by design; that is the whole-home residual the
+# path-sane warning names, not a gate case.
 update_binary_source_sane() {
     _ubs_loc="$1"
+    # Degenerate-base refusal (#1007 b B2): a shape-invalid DEFAULT_USER
+    # EMPTIES the variable and /home/ becomes the home fallback — the
+    # dev-home scoping below would then classify every realistic path
+    # outside-base and pass it unwalked (probed: the `"$DEFAULT_HOME"/*`
+    # glob matches nothing single-slash, dash and bash alike). Without a
+    # developer identity the gate cannot scope ANY check — fail closed,
+    # the upgrade skips (the kit update still completes).
+    if [ -z "$DEFAULT_USER" ]; then
+        ui_warn "skip $_ubs_loc — install.conf records no valid developer user, so the""\
+ source gate cannot scope its checks; the binary upgrade skips""\
+ (fetch through --binary, the release channels)"
+        log "binary upgrade skipped (no valid DEFAULT_USER — gate cannot scope): $_ubs_loc"
+        return 1
+    fi
     if ! command -v dev_home_sane >/dev/null 2>&1 ||
         ! dev_home_sane "$DEFAULT_HOME" "$_ubs_loc"; then
         ui_warn "skip $_ubs_loc — a symlink in the chain to it (user-managed), or the""\
@@ -1505,20 +1526,23 @@ update_binary_source_sane() {
         log "binary upgrade skipped (link in the chain or gate unavailable): $_ubs_loc"
         return 1
     fi
-    case "$_ubs_loc" in
-        "$DEFAULT_HOME"/*)
-            _ubs_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
-            _ubs_src_uid="$(stat -c %u "$_ubs_loc" 2>/dev/null || true)"
-            if [ -z "$_ubs_dev_uid" ] || [ -z "$_ubs_src_uid" ] ||
-                [ "$_ubs_src_uid" != "$_ubs_dev_uid" ]; then
-                ui_warn "skip $_ubs_loc — not owned by the developer user ($DEFAULT_USER):""\
- a foreign-owned binary in the developer home is a plant; fetch the binary""\
- through the update channels instead (--binary, no --binary-path)"
-                log "binary upgrade skipped (foreign owner $_ubs_src_uid, expected $_ubs_dev_uid): $_ubs_loc"
-                return 1
-            fi
-            ;;
-    esac
+    # Ownership check for EVERY source (#1007 b A2): --binary-path is
+    # operator argv, not a fixed candidate set — agent-writable non-home
+    # paths (the scratch prefixes agents are steered to) are exactly the
+    # relay shape this gate narrows, so the old out-of-base pass-through
+    # carried a false rationale. The source must be owned by the
+    # developer user or root (a root-owned scratch file is out of the
+    # agent's reach); anything else refuses.
+    _ubs_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
+    _ubs_src_uid="$(stat -c %u "$_ubs_loc" 2>/dev/null || true)"
+    if [ -z "$_ubs_dev_uid" ] || [ -z "$_ubs_src_uid" ] ||
+        { [ "$_ubs_src_uid" != "$_ubs_dev_uid" ] && [ "$_ubs_src_uid" != "0" ]; }; then
+        ui_warn "skip $_ubs_loc — not owned by the developer user ($DEFAULT_USER) or root:""\
+ an agent-owned binary source is a plant; fetch the binary through the""\
+ update channels instead (--binary, no --binary-path)"
+        log "binary upgrade skipped (foreign owner $_ubs_src_uid, expected $_ubs_dev_uid or 0): $_ubs_loc"
+        return 1
+    fi
     return 0
 }
 

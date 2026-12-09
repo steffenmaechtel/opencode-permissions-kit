@@ -1659,19 +1659,25 @@ install_deploy_library() {
 #   - a dev-home source whose owner is not the developer user (a NEW
 #     agent-planted file is foreign-owned; the official installer
 #     leaves the binary owned by the developer).
-# COVERAGE BOUNDARY (#1007 a B1, stated precisely): the ownership check
-# sees METADATA only — a content swap of the developer's OWN binary
-# (rewritten in place under the whole-home g+rw baseline, ownership
-# unchanged) passes both arms BY DESIGN. That arm is the whole-home
-# residual, not a gate case: the path-sane whole-home warning names it
-# ("the binary picked up from there is executed as root"), the gate
-# narrows the plant surface (links + foreign-owned files), the warning
-# discloses what the gate cannot see. No digest check exists — 2.x
+# COVERAGE BOUNDARY (#1007 a B1, stated precisely; #1007 b B1): the
+# ownership check sees METADATA only — a content swap of the developer's
+# OWN binary (rewritten in place under the whole-home g+rw baseline,
+# ownership unchanged) passes both arms BY DESIGN. That arm is the
+# whole-home residual, not a gate case: the path-sane whole-home warning
+# names it ("the binary picked up from there is executed as root"), the
+# gate narrows the plant surface (links + foreign-owned files), the
+# warning discloses what the gate cannot see. No digest check exists — 2.x
 # resolves latest at runtime, a pinned digest would pin the version
-# (the update-core trust-model note).
-# Candidates OUTSIDE the developer home (/root/.opencode, the system
-# paths) are root-owned territory the agent cannot write: the walk
-# passes them through and the ownership check is dev-home-scoped.
+# (the update-core trust-model note). The pickup loop RE-CHECKS the source
+# immediately before each privileged copy (#1007 a B2 — the menu latency
+# re-opens the whole-home window; the re-check narrows it to the copy
+# itself; the comment block's coverage statement covers those re-checks
+# verbatim: they run the same function).
+# Candidates OUTSIDE the developer home: /root/.opencode and the system
+# paths (/usr/local/bin, /usr/bin) are root-owned territory the agent
+# cannot write — the walk passes them through and the ownership check is
+# dev-home-scoped. (#1007 a A2's argv concern is the UPDATE twin's;
+# update_binary_source_sane scopes EVERY source below.)
 # The gate runs BEFORE the prompt, so a planted source is never even
 # offered; on a re-install it keeps a re-planted dev-home binary from
 # overwriting the already-secured SYSTEM_BIN (the loop runs
@@ -1899,6 +1905,11 @@ do_deploy_phase() {
                     # skips to the next candidate (the gate's rows are the
                     # explanation).
                     if ! pickup_source_sane "$loc"; then
+                        # The flag rides the re-check refusal too (#1007
+                        # b A1): a mid-menu swap-and-refuse leaves
+                        # found=false — the not-found prompt must not
+                        # claim a source was never there.
+                        _oc_pickup_refused=true
                         continue
                     fi
                     sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
@@ -1928,8 +1939,10 @@ do_deploy_phase() {
                     # L5 scan-then-act re-check (#1007 a B2, the y-arm
                     # twin): immediately before the privileged copy — the
                     # backup step (a plain cp into the kit's backup dir)
-                    # is no gate; the re-check is.
+                    # is no gate; the re-check is. The flag rides the
+                    # refusal (#1007 b A1, the y-arm twin).
                     if ! pickup_source_sane "$loc"; then
+                        _oc_pickup_refused=true
                         continue
                     fi
                     sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
@@ -1959,7 +1972,7 @@ do_deploy_phase() {
         # claim a source was never there when the gate skipped one loud.
         if [ "$_oc_pickup_refused" = true ]; then
             _oc_nf="opencode binary found but refused (see the skip rows above —""\
- link in the chain or foreign owner). Run official installer"
+ link in the chain, foreign owner, or the gate unavailable). Run official installer"
         else
             _oc_nf="opencode not found. Run official installer"
         fi

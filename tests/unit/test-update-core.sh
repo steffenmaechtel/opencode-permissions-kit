@@ -2346,10 +2346,25 @@ fi
 cp "$_ubs_w/home/real/opencode" "$_ubs_w/outside/opencode"
 _ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/outside/opencode" "$_ubs_sw")"
 if printf '%s' "$_ubs_out" | grep -q '^GATE-ALLOW$'; then
-    pass "update binary gate: source outside the dev home passes unwalked (#1007 a A1)"
+    pass "update binary gate: dev-owned source outside the dev home passes the ownership arm (#1007 a A1)"
 else
-    fail "update binary gate must pass out-of-base sources (out=$_ubs_out) (#1007 a A1)"
+    fail "update binary gate must pass dev-owned out-of-base sources (out=$_ubs_out) (#1007 a A1)"
 fi
+# degenerate-base arm (#1007 b B2): an emptied DEFAULT_USER (the shape
+# gate's designed empty arm) must REFUSE — the probed glob makes the
+# dev-home scoping classify everything outside-base, so without this arm
+# the gate degrades to pass-through exactly when the threat applies.
+_ubs_out="$(_ubs_run "$_ubs_w/home" "" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF "no valid developer user"; then
+    pass "update binary gate: emptied DEFAULT_USER refuses fail-closed (#1007 b B2)"
+else
+    fail "update binary gate must refuse the degenerate-base state (out=$_ubs_out) (#1007 b B2)"
+fi
+check_live "the ownership arm runs on EVERY source (#1007 b A2 — the scoping case arm is gone)" "$LIB" \
+    -qF 'not owned by the developer user ($DEFAULT_USER) or root'
+check_live "the degenerate-base arm names the unscoped state (#1007 b B2)" "$LIB" \
+    -qF 'source gate cannot scope its checks'
 check_live "--binary-path arm wires the source gate (#1007 a A1)" "$LIB" \
     -qF 'if update_binary_source_sane "$BINARY_PATH"; then'
 # The skip row's two source fragments (the house dq-splice wraps the
