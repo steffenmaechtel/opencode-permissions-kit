@@ -4728,9 +4728,12 @@ fi
 # chmod->setfacl window (the next act's recheck catches it), the
 # chown stub inside chown->chmod (the pre-chmod recheck must fire
 # BEFORE chmod runs for the victim's mode to survive), the mv stub
-# inside the recheck->mv residual window — each passing through to
-# the real binary first (the house stub idiom, the path baked at
-# write time). Control arms first: the same fixtures unstubbed stay
+# inside the recheck->mv residual window. The chmod/chown stubs pass
+# through to the real binary first; the mv stubs deliberately invert
+# the order — swapping before exec is the only way into the window
+# (a pass-then-swap mv stub would land after the rename) — and every
+# stub bakes the real binary's path at write time (the house stub
+# idiom). Control arms first: the same fixtures unstubbed stay
 # green (the stub fires the gate, not the fixture).
 printf '%s\n' "$WORK/roots/r1" "$WORK/roots/r8" >"$CONF"
 
