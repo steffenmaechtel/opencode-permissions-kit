@@ -441,6 +441,44 @@ _tps_out=$(_tps_run "remove" 0 1 "$TPS" ocuser ocgroup "$_LIBROOT" opencode)
 case "$_tps_out" in *rc=0*) check "sync 1.x: rc=0 (removed)" true ;; *) check "sync 1.x: rc=0 (got [$_tps_out])" false ;; esac
 check "sync 1.x: plugin dir removed" test ! -e "$TPS/plugins/opencode-permissions-kit"
 
+# chown -h argv pin (issue #968 W9): the directory chowns carry -h —
+# a link swapped into an operand between the leaf gates and the sudo
+# act is relabeled ITSELF, never the target it points at (the
+# git-heal/heal-index-head idiom). Argv capture through the TR_SUDO
+# seam: the stub logs every wrapped call, and the class pin asserts
+# EVERY chown line in the log carries -h (no dereferencing chown
+# remains on the sync path).
+mkdir -p "$TUIWORK/tps/logbin" "$TUIWORK/tps/chownlog" \
+    "$TUIWORK/tps/home/log/.config/opencode"
+cat >"$TUIWORK/tps/logbin/sudo-log" <<'EOF'
+#!/bin/sh
+# test sudo stub: log the wrapped argv, execute everything except chown
+printf '%s\n' "$*" >>"$TUI_CHOWN_LOG"
+case "$1" in chown) exit 0 ;; esac
+exec "$@"
+EOF
+chmod +x "$TUIWORK/tps/logbin/sudo-log"
+TPS_LOG="$TUIWORK/tps/chownlog/calls"
+TUI_CHOWN_LOG="$TPS_LOG"
+export TUI_CHOWN_LOG
+_tps_sudo="$TUIWORK/tps/logbin/sudo-log"
+_tps_out=$(_tps_run "chown-log" 0 2 "$TUIWORK/tps/home/log/.config/opencode" ocuser ocgroup "$_LIBROOT" opencode)
+unset _tps_sudo TUI_CHOWN_LOG
+_tp_chown_n=$(grep -c '^chown ' "$TPS_LOG" || true)
+_tp_chown_h_n=$(grep -c '^chown -h ' "$TPS_LOG" || true)
+_tp_chown_n="${_tp_chown_n:-0}"
+_tp_chown_h_n="${_tp_chown_h_n:-0}"
+if [ "$_tp_chown_n" -ge 2 ] && [ "$_tp_chown_n" = "$_tp_chown_h_n" ]; then
+    check "sync chowns: every chown the sync issues carries -h (#968 W9)" true
+else
+    check "sync chowns: every chown must carry -h ($((_tp_chown_n - _tp_chown_h_n)) dereferencing of $_tp_chown_n) (#968 W9)" false
+fi
+if grep -q '^chown -h ocuser:ocgroup ' "$TPS_LOG"; then
+    check "sync chowns: the dir chown names owner:group after -h (#968 W9)" true
+else
+    check "sync chowns: the dir chown must name owner:group after -h (#968 W9)" false
+fi
+
 # chain gate: a symlinked parent chain inside the agent home is skipped
 # (rc 2), never followed (_tps_ah redirects the walker's base)
 mkdir -p "$TUIWORK/tps/ah/real"

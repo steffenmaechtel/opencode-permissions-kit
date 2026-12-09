@@ -266,15 +266,19 @@ browser_bridge_deploy_tree() {
 # fixed-path `/usr/bin` checks in update/status let update deploy a shim
 # install would have refused (shadowing a real xdg-open in /usr/sbin,
 # /snap/bin, ...) and kept a stale green verdict. Deliberately narrower
-# than `command -v` (0.0.42f Q1): empty PATH elements (cwd) are skipped
-# — the probe must never consider a cwd-installed binary "real", which
-# would silently drop a needed shim.
+# than `command -v` (0.0.42f Q1): non-absolute PATH elements are skipped
+# (empty entries, "." and relative names — issue #968 W6) — the probe
+# must never consider a cwd-installed binary "real", which
+# would silently drop a needed shim. Only an absolute directory counts.
 xdg_open_real_exists() {
     _xre_dir=""
     _xre_oldifs="$IFS"
     IFS=:
     for _xre_dir in $PATH; do
-        [ -n "$_xre_dir" ] || continue
+        case "$_xre_dir" in
+            /*) ;;
+            *) continue ;;
+        esac
         [ "$_xre_dir" = "/usr/local/bin" ] && continue
         if [ -x "$_xre_dir/xdg-open" ]; then
             IFS="$_xre_oldifs"

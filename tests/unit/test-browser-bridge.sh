@@ -815,6 +815,30 @@ else
     pass "xdg_open_real_exists: /usr/local/bin alone must not count (shim slot)"
 fi
 PATH="$_op"
+# Non-absolute PATH elements never count (issue #968 W6): "." and a
+# relative name RESOLVE a cwd-installed xdg-open — the old empty-only
+# skip classified it "real" and would silently drop a needed shim. An
+# EMPTY element stays skipped in its own right (the 0.0.42f Q1 case),
+# and the absolute leg must answer through a PATH that carries empties.
+mkdir -p "$WORK/xre/cwdrel/relsub"
+printf '#!/bin/sh\nexit 0\n' >"$WORK/xre/cwdrel/xdg-open"
+printf '#!/bin/sh\nexit 0\n' >"$WORK/xre/cwdrel/relsub/xdg-open"
+chmod 755 "$WORK/xre/cwdrel/xdg-open" "$WORK/xre/cwdrel/relsub/xdg-open"
+if (cd "$WORK/xre/cwdrel" && PATH=".:$WORK/xre/empty1" xdg_open_real_exists); then
+    fail "xdg_open_real_exists: a '.' PATH element must not count (cwd-installed) (#968 W6)"
+else
+    pass "xdg_open_real_exists: a '.' PATH element must not count (cwd-installed) (#968 W6)"
+fi
+if (cd "$WORK/xre/cwdrel" && PATH="relsub:$WORK/xre/empty1" xdg_open_real_exists); then
+    fail "xdg_open_real_exists: a relative PATH element must not count (cwd-installed) (#968 W6)"
+else
+    pass "xdg_open_real_exists: a relative PATH element must not count (cwd-installed) (#968 W6)"
+fi
+if (cd "$WORK/xre/cwdrel" && PATH="::$WORK/xre/real/xdg-home" xdg_open_real_exists); then
+    pass "xdg_open_real_exists: empty elements stay skipped, the absolute leg still answers (#968 W6)"
+else
+    fail "xdg_open_real_exists: empty elements must stay skipped while the absolute leg answers (#968 W6)"
+fi
 unset _op
 # wiring: update.sh and status.sh route their guards through the helper
 # (update's guard lives in sh/update-core.sh since #346 wave 2)

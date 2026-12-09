@@ -1610,10 +1610,13 @@ fi
 OCV_ROOT="$WORK/ocv"
 OCV_POLICY="$OCV_ROOT/policy.json"
 OCV_HOME="$OCV_ROOT/home"
-OCV_WRAPPER="$OCV_ROOT/kit-wrapper"
+# Kit-tree suffix shape (#968 W10): the census classifies by the
+# opencode-permissions-kit/bin/opencode-as-opencode SUFFIX — the
+# stand-in must carry it or the kit-symlink exemption never fires.
+OCV_WRAPPER="$OCV_ROOT/opencode-permissions-kit/bin/opencode-as-opencode"
 OCV_KITBIN="$OCV_ROOT/kit-bin"
 OCV_BINDIR="$OCV_ROOT/bin"
-mkdir -p "$OCV_HOME" "$OCV_BINDIR"
+mkdir -p "$OCV_HOME" "$OCV_BINDIR" "$(dirname "$OCV_WRAPPER")"
 : >"$OCV_WRAPPER"
 : >"$OCV_KITBIN"
 # Hermetic PATH for the eval below (0.0.48 release blocker, the 0.0.46a

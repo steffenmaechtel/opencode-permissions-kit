@@ -32,7 +32,16 @@ _tp_sudo() { ${TR_SUDO-sudo} "$@"; }
 # Security gates (reviews 0.0.39h F2 + 0.0.39g S1): mkdir -p passes
 # through a linked parent silently, chown dereferences a symlink
 # OPERAND, rm -rf would delete through it — planted links in the agent
-# home are skipped loudly, never followed. The agent_home_sane walker
+# home are skipped loudly BEFORE the root-side acts below. The gates
+# cannot cover the millisecond window between a gate check and the
+# sudo act it precedes (issue #968 W9): the directory chown therefore
+# carries -h — a link swapped inside that window is relabeled itself
+# (the git-heal/heal-index-head idiom), so the ownership flip reaches
+# at most a link inode, never the swapped target. The mkdir -p and
+# rm -rf legs stay race-bound in that window — POSIX sh has no atomic
+# check-and-act on a path component, the deterministic twin (the
+# un-gated S6 shape) is closed, and the accepted residual is the
+# recorded disposition. The agent_home_sane walker
 # no-ops outside the agent home; the developer entry carries its own
 # dev_home_sane chain gate instead (issue #960 — the blanket
 # "developer side is trusted" narrowed by the whole-home project-root
@@ -72,9 +81,12 @@ tui_plugin_sync_user() {
             "$_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx" || return 1
         # Ownership of the freshly created dirs is load-bearing (the
         # user must reach the plugin): fail loud, do not best-effort it.
-        _tp_sudo chown "$_tp_owner:$_tp_group" "$_tp_user_dir/plugins" \
+        # -h (issue #968 W9): an operand swapped to a symlink between
+        # the leaf gates above and this act is relabeled ITSELF —
+        # never the target it points at.
+        _tp_sudo chown -h "$_tp_owner:$_tp_group" -- "$_tp_user_dir/plugins" \
             "$_tp_user_dir/plugins/opencode-permissions-kit" || return 1
-        _tp_sudo chown -h "$_tp_owner:$_tp_group" \
+        _tp_sudo chown -h "$_tp_owner:$_tp_group" -- \
             "$_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx" 2>/dev/null || true
         log "tui mode registered for 2.x: $_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx"
     else

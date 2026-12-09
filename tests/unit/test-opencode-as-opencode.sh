@@ -681,9 +681,10 @@ else
     fail "openchamber_guard function not extractable"
 fi
 
-OC_KIT_WRAPPER="$TMPDIR/oc-kit-wrapper"
+OC_KIT_WRAPPER="$TMPDIR/oc-kit-tree/opencode-permissions-kit/bin/opencode-as-opencode"
 OC_KIT_BIN="$TMPDIR/oc-kit-bin"
 OC_POLICY="$TMPDIR/oc-policy.json"
+mkdir -p "$(dirname "$OC_KIT_WRAPPER")"
 : >"$OC_KIT_WRAPPER"
 : >"$OC_KIT_BIN"
 OC_BLOCK="$(printf '%s\n' "$OC_BLOCK" | sed \

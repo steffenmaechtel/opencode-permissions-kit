@@ -179,5 +179,7 @@ opencode major (stamped as `OPENCODE_MAJOR`):
 2. **Shell-start warning.** A hook in `~/.bashrc`, `~/.zshrc`, `~/.profile`
    and the profile.d script prints a loud warning when a real
    `~/.opencode/bin/opencode` exists or `command -v opencode` resolves to
-   anything but the wrapper.
+   anything but a wrapper instance of the kit tree (a deployed install or
+   a checkout copy — a symlink to either runs the same UID separation and
+   is not a bypass).
 3. **Wrapper self-check.** Every wrapper start re-checks both conditions.

@@ -335,14 +335,18 @@ status_section_core() {
     # the stamp) — colliding with the "2 = warnings only" verdict contract.
     _oc_home=$(getent passwd "${DEFAULT_USER:-${USER:-}}" 2>/dev/null | cut -d: -f6 || true)
     _oc_home="${_oc_home:-/home/${DEFAULT_USER:-${USER:-}}}"
-    _oc_kit_wrapper="/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode"
     _oc_bins=""
     for _ocn in opencode opencode2; do
         _ocp="$_oc_home/.opencode/bin/$_ocn"
-        if [ -e "$_ocp" ] && { [ ! -L "$_ocp" ] ||
-            [ "$(readlink -f "$_ocp" 2>/dev/null || echo "$_ocp")" != "$_oc_kit_wrapper" ]; }; then
-            _oc_bins="$_oc_bins ~/.opencode/bin/$_ocn"
+        [ -e "$_ocp" ] || continue
+        if [ -L "$_ocp" ]; then
+            case "$(readlink -f "$_ocp" 2>/dev/null || echo "$_ocp")" in
+                # Kit-tree suffix (issue #968 W10): a checkout copy is the
+                # same wrapper instance — kit, not a bypass binary.
+                */opencode-permissions-kit/bin/opencode-as-opencode) continue ;;
+            esac
         fi
+        _oc_bins="$_oc_bins ~/.opencode/bin/$_ocn"
     done
     _oc_pin=""
     if [ -f "$_oc_home/.config/openchamber/settings.json" ]; then

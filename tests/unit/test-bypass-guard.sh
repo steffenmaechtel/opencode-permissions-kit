@@ -131,6 +131,26 @@ out=$(run_warn "$TMP/clean-home" "$TMP/path-foreign-link:$BG_PATH_TAIL")
 check "PATH symlink chained onto a foreign binary: warns (#935 W9)" \
     sh -c 'echo "$1" | grep -q "resolves to"' _ "$out"
 
+# Kit-tree membership (issue #968 W10): a symlink to a CHECKOUT copy of
+# the wrapper (any clone's opencode-permissions-kit/bin/
+# opencode-as-opencode) is the same wrapper by the checkout-first
+# doctrine — it runs the same UID separation, so neither the shadow
+# listing nor the PATH leg may warn on it. The suffix pattern
+# classifies the kit tree; a foreign binary at a non-kit path keeps
+# warning (the foreign arms above).
+BG_CHECKOUT="$TMP/bg-checkout/opencode-permissions-kit/bin"
+mkdir -p "$BG_CHECKOUT"
+printf '#!/bin/sh\nexit 0\n' >"$BG_CHECKOUT/opencode-as-opencode"
+chmod 755 "$BG_CHECKOUT/opencode-as-opencode"
+mkdir -p "$TMP/home-checkout-link/.opencode/bin"
+ln -s "$BG_CHECKOUT/opencode-as-opencode" "$TMP/home-checkout-link/.opencode/bin/opencode"
+out=$(run_warn "$TMP/home-checkout-link" "$BG_PATH_TAIL")
+check "shadow symlink to a checkout-tree wrapper: quiet (#968 W10)" [ -z "$out" ]
+mkdir -p "$TMP/path-checkout-chain"
+ln -s "$BG_CHECKOUT/opencode-as-opencode" "$TMP/path-checkout-chain/opencode"
+out=$(run_warn "$TMP/clean-home" "$TMP/path-checkout-chain:$BG_PATH_TAIL")
+check "PATH symlink chained onto a checkout-tree wrapper: quiet (#968 W10)" [ -z "$out" ]
+
 # B3 regression arm (#972 a B3): a NON-absolute command -v result — a
 # shell function named opencode (this file sources into interactive
 # shells, where command -v prints the bare name) — stays quiet; the
@@ -150,6 +170,19 @@ echo "-- umask.sh / wrapper wiring --"
 check_live "umask.sh sources shell-warn.sh" "$UMASK" -Fq 'shell-warn.sh'
 check_live "wrapper self-checks for shadow binary" "$WRAPPER_CORE" -Fq 'self-installed opencode detected'
 check_live "wrapper self-checks PATH resolution" "$WRAPPER_CORE" -Fq "'opencode' on this PATH resolves to"
+# Kit-tree membership wiring (issue #968 W10): every kit-wrapper
+# membership compare classifies by the kit-tree suffix pattern, so a
+# checkout copy counts like the deployed instance (oc_bypass_bin,
+# shell-warn, the wrapper's guard twins, the status census).
+OPK_BIN="$REPO/files/opencode-permissions-kit-lib/bin/opk"
+check_live "oc_bypass_bin classifies by the kit-tree suffix (#968 W10)" \
+    "$OPK_BIN" -Fq '*/opencode-permissions-kit/bin/opencode-as-opencode'
+check_live "shell-warn membership uses the kit-tree suffix (#968 W10)" \
+    "$WARN" -Fq '*/opencode-permissions-kit/bin/opencode-as-opencode'
+check_live "wrapper shadow warning accepts the kit-tree suffix (#968 W10)" \
+    "$WRAPPER_CORE" -Fq '*/opencode-permissions-kit/bin/opencode-as-opencode'
+check_live "status census accepts the kit-tree suffix (#968 W10)" \
+    "$REPO/files/opencode-permissions-kit-lib/sh/status-core.sh" -Fq '*/opencode-permissions-kit/bin/opencode-as-opencode'
 
 echo ""
 echo "-- install.sh wiring --"
