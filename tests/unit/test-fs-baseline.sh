@@ -329,10 +329,18 @@ if [ "${_fsb_chown_n:-0}" -ge 1 ] && [ "${_fsb_chown_n:-0}" = "${_fsb_chown_hn:-
 else
     fail "heal: every chown must carry -h and -- (${_fsb_chown_hn:-0} guarded of ${_fsb_chown_n:-0}) (A6)"
 fi
+_fsbt_n=$(grep -c '^setfacl ' "$FSBLOG" || true)
+_fsbt_plain=$(grep -c '^setfacl -b ' "$FSBLOG" || true)
+if [ "${_fsbt_n:-0}" -ge 1 ] && [ "${_fsbt_plain:-0}" -eq 0 ]; then
+    pass "heal: every setfacl -b the heal pins issue carries -P (pr-01017 a Q1)"
+else
+    fail "heal: setfacl -b must always carry -P (${_fsbt_plain:-0} plain of ${_fsbt_n:-0}) (pr-01017 a Q1)"
+fi
 
-# #990 recheck pins (the chmod/setfacl legs of the heal pin): both acts
-# dereference a symlinked operand and carry no no-dereference flag, so
-# each is paired with an immediate [ -L ] recheck. Deterministic swaps
+# #990 recheck pins (the chmod/setfacl legs of the heal pin): chmod has
+# no no-dereference flag, so its act is paired with an immediate
+# [ -L ] recheck; setfacl carries -P (never dereferences — pr-01017 a
+# Q1) and keeps its recheck for the loud skip. Deterministic swaps
 # through the FS_SUDO seam make the race exact: the first stub replaces
 # the operand with a symlink ON the chown act, the second ON the chmod
 # act — each drive then must NOT issue the act that follows the swap
