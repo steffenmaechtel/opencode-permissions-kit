@@ -346,6 +346,29 @@ check_live "fs-baseline arms the heal rows with a display copy (#1012 b AB11)" \
 check_live "fs-baseline arms the gitdir render rows with a display copy (#1012 c AC2)" \
     "$LIB" -qF '"$(printf '"'"'%s'"'"' "$_fshg_gd" | tr -d'
 
+# AD1 + AD2 (issue #1012 d): the second heal degradation row (the
+# symlinked-.git scan) renders the armed copy, and the traverse rows in
+# fs_ensure_traversable arm their own stripped copies. The AD1 row
+# wraps — the needle greps the JOINED source (the empty-replacement
+# continuation join) with the space run squeezed, so the needle reads
+# the wrap seam as one space.
+if live_src "$LIB" | sed -e ':a' -e '/\\$/N; s/\\\n//; ta' | tr -s ' ' |
+    grep -qF "the symlinked-.git scan' ' under ' \"\$_fsh_root_show\" >&2"; then
+    pass "fs-baseline arms the symlinked-.git scan row with a display copy (#1012 d AD1)"
+else
+    fail "fs-baseline must arm the symlinked-.git scan row with a display copy (#1012 d AD1)"
+fi
+# AD2 + AC4-style count (issue #1012 d AD2, c AC4): COUNT-based over the
+# function's own range — the arming + grant row + both warn-row lines
+# carry the strip (4); an existence-only needle stayed green when ONE
+# row reverted (probed in this wave's sabotage).
+_dm2_n="$(sed -n '/^fs_ensure_traversable() {/,/^}$/p' "$LIB" | grep -cF '| tr -d')"
+if [ "${_dm2_n:-0}" -eq 4 ]; then
+    pass "fs-baseline arms the traverse rows with display copies (#1012 d AD2)"
+else
+    fail "fs-baseline: the traverse render family must carry the strip (found ${_dm2_n:-0} of 4) (#1012 d AD2)"
+fi
+
 # AC1 behavioral pin (issue #1012 c AC1): the heal display copy is armed
 # UNCONDITIONALLY — a slash-less root (the shipped shape) plus a forced
 # mktemp failure must render the degradation row WITH the root path and

@@ -64,6 +64,10 @@ _fsb_ancestor_traversable() {
 # filesystems only warn and never abort the baseline.
 fs_ensure_traversable() {
     fsb_root="$1"
+    # Render strip (issue #1012 d AD2, the #846 idiom): the conf-derived
+    # root and its walked ancestors print stripped in the traverse rows;
+    # the raw values stay the setfacl/probe operands.
+    fsb_root_show="$(printf '%s' "$fsb_root" | tr -d '\000-\037\177')"
     fsb_group="$2"
     fsb_probe="${3:-}"
     [ -n "$fsb_root" ] && [ -d "$fsb_root" ] || return 0
@@ -78,10 +82,11 @@ fs_ensure_traversable() {
         fi
         if [ "$fsb_need" = 1 ]; then
             if _fsb_sudo setfacl -m "g:$fsb_group:X" "$fsb_d" 2>/dev/null; then
-                printf '%s\n' "  traverse ACL g:$fsb_group on $fsb_d (x only — dir stays non-listable)" >&2
+                printf '%s\n' "  traverse ACL g:$fsb_group on $(printf '%s' "$fsb_d" | tr -d '\000-\037\177')""\
+ (x only — dir stays non-listable)" >&2
             else
-                printf '%s\n' "  WARNING: could not grant traversal on $fsb_d (setfacl failed — ACL support?)""\
- — the agent may not reach $fsb_root" >&2
+                printf '%s\n' "  WARNING: could not grant traversal on $(printf '%s' "$fsb_d" | tr -d '\000-\037\177')""\
+ (setfacl failed — ACL support?) — the agent may not reach $(printf '%s' "$fsb_root" | tr -d '\000-\037\177')" >&2
             fi
         fi
         # Fixed-point guard: a relative root would make dirname spin on
@@ -943,7 +948,8 @@ _fsb_heal_git() {
     # compensating control.
     _fsb_sudo chmod -t "$_fsh_root" || _fsb_heal_err "$_fsh_root" "chmod -t (project root strip)"
     _fsh_list=$(mktemp "${TMPDIR:-/tmp}/opk-fsb-heal.XXXXXXXX") || {
-        printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot run under %s\n' "$_fsh_root_show" >&2
+        printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot run under %s\n' \
+            "$_fsh_root_show" >&2
         _FSB_ERRORS=$((_FSB_ERRORS + 1))
         return 0
     }
@@ -1010,8 +1016,9 @@ _fsb_heal_git() {
     # name. The base list above is already consumed and removed by the
     # time this scan runs, so the sidecar stands on its own here.
     _fsh_lists=$(mktemp "${TMPDIR:-/tmp}/opk-fsb-heal.XXXXXXXX") || {
-        printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot run the symlinked-.git scan under %s\n' \
-            "$_fsh_root" >&2
+        printf '%s%s%s\n' \
+            '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot run the symlinked-.git scan' \
+            ' under ' "$_fsh_root_show" >&2
         _FSB_ERRORS=$((_FSB_ERRORS + 1))
         return 0
     }
