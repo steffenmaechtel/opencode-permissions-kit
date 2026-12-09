@@ -2027,10 +2027,36 @@ update_finalize_tui_files() {
         sudo mkdir -p "$DEFAULT_THEME_DIR"
         sudo cp "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
         sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
-        sudo chown -R "$DEFAULT_USER:$NEW_OPENCODE_GROUP" "$DEFAULT_THEME_DIR"
-        sudo chown "$DEFAULT_USER:$NEW_OPENCODE_GROUP" "$DEFAULT_TUI_CONF"
-        sudo chmod 664 "$DEFAULT_TUI_CONF" "$DEFAULT_THEME_DIR/opencode-danger.json"
-        log "tui danger theme refreshed: $DEFAULT_TUI_CONF"
+        # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
+        # a C3 — the #267 L5 shape): the chain + leaf gates above precede
+        # six sudo spawns, and under the whole-home project-root opt-in
+        # (issue #960) the dev home is agent-writable — a link swapped
+        # into that window dereferences under the ownership acts below.
+        # Re-walk chain + both leaves immediately before the acts; on a
+        # trip skip loudly (the copies stay un-owned, the re-run is the
+        # remedy — the migration baseline's trip shape, pr-00429 b D1).
+        # The chowns carry -h besides (the tui-plugin idiom, issue #968
+        # W9): a link swapped inside the residual recheck→act instant is
+        # relabeled ITSELF (lchown), never the dereferenced target — a
+        # plain chown dereferences its operand, -R alone lchowns even a
+        # swapped top operand and never descends one (both measured
+        # 2026-12-09); -h pins the lchown explicitly. chmod has no
+        # no-dereference flag (measured, pr-00429 a C2) — its only
+        # pairing is the re-walk.
+        if ! dev_home_sane "$DEFAULT_HOME" "$DEFAULT_THEME_DIR" ||
+            [ -L "$DEFAULT_TUI_CONF" ] ||
+            [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
+            ui_detail "a chain component or destination leaf turned into a symlink mid-step""\
+ — danger theme copied but NOT re-owned (user-managed); re-run the update to normalize""\
+ $DEFAULT_TUI_CONF"
+            log "tui danger theme: exec-time re-walk tripped after the copy —""\
+ ownership baseline skipped for $DEFAULT_TUI_CONF"
+        else
+            sudo chown -h -R "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
+            sudo chown -h "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_TUI_CONF"
+            sudo chmod 664 "$DEFAULT_TUI_CONF" "$DEFAULT_THEME_DIR/opencode-danger.json"
+            log "tui danger theme refreshed: $DEFAULT_TUI_CONF"
+        fi
     fi
 
     # opencode 2.x (issue #80, #99): keep the TUI mode registration anchored

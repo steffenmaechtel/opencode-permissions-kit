@@ -2212,6 +2212,80 @@ else
     fail "tui theme block theme-file leaf arm (rc=$_tui960c_rc out=$_tui960c_out) (#960)"
 fi
 
+# --- issue #1018: exec-time re-walk between the copies and the
+# ownership acts (the update twin of the install theme block, the L5
+# pairing). The walker passes the ENTRY gate (call 1) and trips the
+# re-walk (call 2): the copies ran, the chowns/chmod did not, the trip
+# rows fired. The control drive captures the sudo argv — both chowns
+# must carry -h AND -- (the A6 class: a swapped link is relabeled
+# ITSELF, never the dereferenced target).
+_tui1018a_rc=0
+_tui1018a_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/dev960" \
+OPENCODE_USER="agentfix1018" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib1018" \
+    sh -c '
+        _dhs_calls=0
+        dev_home_sane() {
+            _dhs_calls=$((_dhs_calls + 1))
+            [ "$_dhs_calls" -ge 2 ] && return 1
+            return 0
+        }
+        agent_home_sane() { return 0; }
+        sudo() { echo "SUDO: $*"; }
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { echo "DETAIL: $*" >&2; }
+        log() { echo "LOG: $*" >&2; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { :; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _tui1018a_rc=$?
+if [ "$_tui1018a_rc" -eq 0 ] &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'SUDO: mkdir -p' &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'SUDO: cp' &&
+    ! printf '%s' "$_tui1018a_out" | grep -q 'SUDO: chown' &&
+    ! printf '%s' "$_tui1018a_out" | grep -q 'SUDO: chmod' &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'DETAIL: a chain component or destination leaf turned into a symlink mid-step' &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'danger theme copied but NOT re-owned' &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'LOG: tui danger theme: exec-time re-walk tripped after the copy' &&
+    ! printf '%s' "$_tui1018a_out" | grep -qF 'tui danger theme refreshed'; then
+    pass "tui theme block: the re-walk trips after the copies — no chown/chmod, loud skip (#1018)"
+else
+    fail "tui theme block re-walk trip arm (rc=$_tui1018a_rc out=$_tui1018a_out) (#1018)"
+fi
+
+_tui1018b_rc=0
+_tui1018b_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/dev960" \
+OPENCODE_USER="agentfix1018" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib1018" \
+    sh -c '
+        dev_home_sane() { return 0; }
+        agent_home_sane() { return 0; }
+        sudo() { echo "SUDO: $*"; }
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { echo "DETAIL: $*" >&2; }
+        log() { echo "LOG: $*" >&2; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { :; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _tui1018b_rc=$?
+if [ "$_tui1018b_rc" -eq 0 ] &&
+    printf '%s' "$_tui1018b_out" | grep -qF "SUDO: chown -h -R $(id -un):$(id -gn) -- $WORK/dev960/.config/opencode/themes" &&
+    printf '%s' "$_tui1018b_out" | grep -qF "SUDO: chown -h $(id -un):$(id -gn) -- $WORK/dev960/.config/opencode/tui.json" &&
+    printf '%s' "$_tui1018b_out" | grep -qF 'SUDO: chmod 664' &&
+    printf '%s' "$_tui1018b_out" | grep -qF 'LOG: tui danger theme refreshed' &&
+    ! printf '%s' "$_tui1018b_out" | grep -qF 'exec-time re-walk tripped'; then
+    pass "tui theme block control: chown -h -- both legs + chmod fire, refreshed row (control, #1018)"
+else
+    fail "tui theme block control arm (rc=$_tui1018b_rc out=$_tui1018b_out) (#1018)"
+fi
+_t1018_chown_n=$(printf '%s\n' "$_tui1018b_out" | grep -c '^SUDO: chown ' || true)
+_t1018_chown_hn=$(printf '%s\n' "$_tui1018b_out" | grep -cE '^SUDO: chown -h .+ -- ' || true)
+if [ "${_t1018_chown_n:-0}" -ge 2 ] && [ "${_t1018_chown_n:-0}" = "${_t1018_chown_hn:-0}" ]; then
+    pass "tui theme block: every chown the block issues carries -h and -- (A6 class, #1018)"
+else
+    fail "tui theme chowns must all carry -h -- (${_t1018_chown_hn:-0} guarded of ${_t1018_chown_n:-0}) (#1018)"
+fi
+
 # b) sync_tui_registration: the empty-owner developer entry skips with
 # a row; the agent entry still drives the helper (stubbed — exactly one
 # call, the agent dir). Pre-fix entry two created a root-owned plugins

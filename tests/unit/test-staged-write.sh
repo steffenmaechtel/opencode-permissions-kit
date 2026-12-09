@@ -955,7 +955,7 @@ check_live "gates: install.sh agents-migration operand gate" \
 # so the order key is the d-leg's statement line.
 _mig_blk="$(sed -n '/^    _opk_migrate_one() {/,/^    }$/p' "$INSTALL_CORE" | sed 's/^[[:space:]]*#.*$//')"
 _mig_chmod="$(printf '%s\n' "$_mig_blk" | grep -nF 'find "$_opk_dst" -type d -exec sh -c' | cut -d: -f1)"
-_mig_chown="$(printf '%s\n' "$_mig_blk" | grep -nF 'chown -R "$OPENCODE_USER:$OPENCODE_GROUP" "$_opk_dst"' | cut -d: -f1)"
+_mig_chown="$(printf '%s\n' "$_mig_blk" | grep -nF 'chown -h -R "$OPENCODE_USER:$OPENCODE_GROUP" -- "$_opk_dst"' | cut -d: -f1)"
 if [ -n "$_mig_chmod" ] && [ -n "$_mig_chown" ] && [ "$_mig_chmod" -lt "$_mig_chown" ]; then
     pass "gates: install.sh agents migration chmods before chown -R (W1)"
 else
