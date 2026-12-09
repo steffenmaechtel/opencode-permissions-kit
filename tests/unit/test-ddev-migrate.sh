@@ -38,8 +38,14 @@ TEST_CI="$SCRIPT_DIR/../../.github/workflows/test-unit.yml"
 # AB7 (issue #1012 b AB7, class consistency): the find-fed chowns carry
 # -- — steering is already impossible via the -name pins, the token is
 # the class standard.
-check_live "migrate: the find-fed chowns carry -- (#1012 b AB7)" \
-    "$MIG" -qF '-exec chown --'
+# AB7 + AC4 (issue #1012 b AB7, c AC4): COUNT-based over BOTH find-fed
+# sites — an existence-only needle stays green when one site reverts.
+_mig_ab7_n="$(live_src "$MIG" | grep -cF '-exec chown --')"
+if [ "${_mig_ab7_n:-0}" -eq 2 ]; then
+    pass "migrate: both find-fed chowns carry -- (#1012 b AB7, c AC4)"
+else
+    fail "migrate: both find-fed chowns must carry -- (found ${_mig_ab7_n:-0} of 2) (#1012 b AB7, c AC4)"
+fi
 
 check_fail() {
     local desc="$1"

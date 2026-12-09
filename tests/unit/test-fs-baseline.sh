@@ -340,6 +340,29 @@ check_live "fs-baseline arms the pass rows with a display copy (#1012 b AB11)" \
 check_live "fs-baseline arms the heal rows with a display copy (#1012 b AB11)" \
     "$LIB" -qF '_fsh_root_show="$(printf'
 
+# AC2 (issue #1012 c AC2): the gitdir/module/worktrees render rows arm
+# their own stripped copies — the find-derived population the AB11 pass
+# strips missed.
+check_live "fs-baseline arms the gitdir render rows with a display copy (#1012 c AC2)" \
+    "$LIB" -qF '"$(printf '"'"'%s'"'"' "$_fshg_gd" | tr -d'
+
+# AC1 behavioral pin (issue #1012 c AC1): the heal display copy is armed
+# UNCONDITIONALLY — a slash-less root (the shipped shape) plus a forced
+# mktemp failure must render the degradation row WITH the root path and
+# WITHOUT the callers' set -eu unbound-variable abort. TMPDIR pointing
+# at a nonexistent dir kills every heal mktemp; the row is the AC1 site.
+_ac1_dir="$WORK/ac1-root"
+mkdir -p "$_ac1_dir"
+_ac1_rc=0
+_ac1_out=$(TMPDIR="$_ac1_dir/no-such-tmpdir" FS_SUDO="" sh -c '. "$1" && _fsb_heal_git "$2"' \
+    _ "$LIB" "$_ac1_dir" 2>&1) || _ac1_rc=$?
+if printf '%s' "$_ac1_out" | grep -qF "the git heal cannot run under $_ac1_dir" &&
+    ! printf '%s' "$_ac1_out" | grep -qE 'parameter not set|unbound variable'; then
+    pass "heal degradation row renders with a slash-less root, no unset-variable abort (AC1)"
+else
+    fail "heal degradation row must render the root without an unset-variable abort (AC1, rc=$_ac1_rc out=$_ac1_out)"
+fi
+
 # S2/C7: a `/` root is refused — driver and belt both.
 HG8OUT="$(FS_SUDO="" sh -c '. "$1" && _FSB_ERRORS=0 && _fsb_heal_git / "$2" && echo "ERRS=$_FSB_ERRORS"' \
     _ "$LIB" "$HGGRP" 2>&1)"

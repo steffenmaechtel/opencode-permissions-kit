@@ -77,10 +77,19 @@ CORE="$REPO_FILES/sh/git-protection-core.sh"
 # Shared harness (issue #394): pass/fail/assert_eq + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
 . "$SCRIPT_DIR/lib/harness.sh"
-# AB9 (issue #1012 b AB9, the W9 idiom): the dev-pin chowns carry -h --
-# like their :1105 sibling — a swapped leaf is relabeled itself.
-check_live "protection: the dev-pin chowns carry -h and -- (#1012 b AB9)" \
-    "$CORE" -qF 'chown -h "$(_gp_devuser)" --'
+# AB9 (issue #1012 b AB9, the W9 idiom): the three dev-pin chowns carry
+# -h -- — a swapped leaf is relabeled itself. (Their sibling chown -R at
+# :1100 rides the recorded recursive-walk residual family, not this
+# token class; #1012 c AC7 fixed the stale :1105 citation.)
+# AC4 (issue #1012 c AC4): COUNT-based — an existence-only pin stays
+# green when ONE of the three sibling sites loses its tokens; the count
+# discriminates per site (the A6 argv-pin pattern).
+_gp_ac1_n="$(live_src "$CORE" | grep -cF 'chown -h "$(_gp_devuser)" --')"
+if [ "${_gp_ac1_n:-0}" -eq 3 ]; then
+    pass "protection: all three dev-pin chowns carry -h and -- (#1012 b AB9, c AC4)"
+else
+    fail "protection: all three dev-pin chowns must carry -h and -- (found ${_gp_ac1_n:-0} of 3) (#1012 b AB9, c AC4)"
+fi
 WORK="$(work_new)"
 
 command -v git >/dev/null 2>&1 || {

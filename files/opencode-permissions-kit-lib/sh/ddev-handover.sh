@@ -324,7 +324,7 @@ ddev_devowned_flag() {
             ddf_g=${ddf_g%%:*}
             ddf_mode=${ddf_stat##*:}
             if chmod "$ddf_mode" "$ddf_tmp" && chmod g+w "$ddf_tmp"; then
-                chown "$ddf_u:$ddf_g" "$ddf_tmp" 2>/dev/null || true
+                chown -h "$ddf_u:$ddf_g" -- "$ddf_tmp" 2>/dev/null || true
                 # Exec-time recheck B — directly before the mv (re-check
                 # the operand immediately before acting): links refuse
                 # (0.0.39g S2), and a DIRECTORY cfg would swallow the

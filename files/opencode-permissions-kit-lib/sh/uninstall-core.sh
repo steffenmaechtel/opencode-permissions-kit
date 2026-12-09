@@ -1401,7 +1401,8 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     _unr_show="$(printf '%s' "$_unr_root" | tr -d '\000-\037\177')"
     sudo xargs -0 -r sh -c '
         # $1 = scan root (the component walk bound), $2 = the chown
-        # target, then the batch of NUL-separated operands xargs
+        # target, $3 = the stripped display copy of the scan root
+        # (render-only), then the batch of NUL-separated operands xargs
         # appended. _fail accumulates across the WHOLE batch (0.0.44a
         # V9 shape): a for-loop status alone is the LAST command.
         _root=$1; shift

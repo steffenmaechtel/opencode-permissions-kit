@@ -909,9 +909,10 @@ fi
 # the function is extracted, its KIT_BIN literal rewritten to a scratch
 # stand-in (the wrapper membership is the suffix pattern — no wrapper
 # literal left to rewrite, #1012 a A9), and PATH/SELF pointed at scratch
-# fixtures (#497 d N2 rewrite discipline, hermeticity asserted). Two
-# rewrite arms remain live (KIT_BIN, policy); the third surviving-literal
-# grep leg stays as the reintroduction tripwire (#1012 b AB3).
+# fixtures (#497 d N2 rewrite discipline, hermeticity asserted). This
+# block has ONE live rewrite arm (KIT_BIN); the surviving-literal grep
+# leg stays as the reintroduction tripwire (#1012 b AB3, wording fixed
+# #1012 c AC5 — the two-arm inventory belongs to the openchamber block).
 echo ""
 echo "--- shadow warning chain resolution (#935 W9) ---"
 

@@ -368,9 +368,10 @@ _fsb_pass() {
         _fsb_count_tee "$_fsbp_label" <"$_fsbp_nul" |
             _fsb_sudo xargs -0 -r sh -c '
                 # $1 = arity of the fixed command, $2 = the scan root (for
-                # the component walk below), then the kit-fixed command
-                # words, then the batch of NUL-separated paths xargs
-                # appended.
+                # the component walk below), $3 = the stripped display
+                # copy of the scan root (render-only), then the kit-fixed
+                # command words, then the batch of NUL-separated paths
+                # xargs appended.
                 _n=$1; shift
                 _root=$1; shift
                 _root_show=$1; shift
@@ -751,7 +752,7 @@ _fsb_heal_worktrees() {
     _fsb_heal_sticky "$1" "$_fshw_wt"
     _fshw_hl=$(mktemp "${TMPDIR:-/tmp}/opk-fsb-heal.XXXXXXXX") || {
         printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot scan %s\n' \
-            "$_fshw_wt" >&2
+            "$(printf '%s' "$_fshw_wt" | tr -d '\000-\037\177')" >&2
         _FSB_ERRORS=$((_FSB_ERRORS + 1))
         return 0
     }
@@ -804,7 +805,7 @@ _fsb_heal_gitdir() {
         _fshg_mls=""
     if [ -z "$_fshg_ml" ] || [ -z "$_fshg_mls" ]; then
         printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot scan %s\n' \
-            "$_fshg_gd" >&2
+            "$(printf '%s' "$_fshg_gd" | tr -d '\000-\037\177')" >&2
         _FSB_ERRORS=$((_FSB_ERRORS + 1))
         # #818 b S1: a PARTIAL pair failure strands the survivor (the
         # combined guard sat before registration and removal) —
@@ -830,7 +831,7 @@ _fsb_heal_gitdir() {
     while IFS= read -r _fshg_sl; do
         [ -n "$_fshg_sl" ] || continue
         printf '  warn: git heal: symlinked modules dir not followed — %s (its gitdirs are outside this heal)\n' \
-            "$_fshg_sl" >&2
+            "$(printf '%s' "$_fshg_sl" | tr -d '\000-\037\177')" >&2
     done <"$_fshg_mls"
     rm -f "$_fshg_mls"
     while IFS= read -r _fshg_m; do
@@ -845,7 +846,7 @@ _fsb_heal_gitdir() {
             _fshg_cls=""
         if [ -z "$_fshg_cl" ] || [ -z "$_fshg_cls" ]; then
             printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot scan %s\n' \
-                "$_fshg_m" >&2
+                "$(printf '%s' "$_fshg_m" | tr -d '\000-\037\177')" >&2
             _FSB_ERRORS=$((_FSB_ERRORS + 1))
             # #818 b S1: partial pair failure strands no survivor
             rm -f "$_fshg_cl" "$_fshg_cls" 2>/dev/null
@@ -862,7 +863,8 @@ _fsb_heal_gitdir() {
                 "the scan's own diagnostic is suppressed (vanished mid-scan — churn or an unreadable subtree)"
         while IFS= read -r _fshg_sl; do
             [ -n "$_fshg_sl" ] || continue
-            printf '  warn: git heal: symlinked module entry not followed — %s\n' "$_fshg_sl" >&2
+            printf '  warn: git heal: symlinked module entry not followed — %s\n' \
+                "$(printf '%s' "$_fshg_sl" | tr -d '\000-\037\177')" >&2
         done <"$_fshg_cls"
         rm -f "$_fshg_cls"
         while IFS= read -r _fshg_c; do
@@ -898,12 +900,17 @@ _fsb_heal_git() {
     # the empty string (`/` — the belt admits it, #655 b S2/C7) is the
     # whole filesystem: refuse loud, never heal it.
     _fsh_root=$1
-    # Render strip (issue #1012 b AB11, the #846 idiom): the conf-derived
-    # root prints stripped in every heal row; the raw value stays the
+    # Render strip (issue #1012 b AB11, the #846 idiom; c AC1): the
+    # display copy is armed UNCONDITIONALLY — the slash-less root (what
+    # the stripped readers always pass) never runs the mirror loop
+    # below, and an in-loop arming left the degradation rows referencing
+    # an unset variable under the callers' set -eu. The loop mirrors the
+    # slash-strip on the copy only; the raw value stays the
     # find/chmod/scan operand.
+    _fsh_root_show="$(printf '%s' "$_fsh_root" | tr -d '\000-\037\177')"
     while [ "${_fsh_root%/}" != "$_fsh_root" ]; do
         _fsh_root=${_fsh_root%/}
-        _fsh_root_show="$(printf '%s' "$_fsh_root" | tr -d '\000-\037\177')"
+        _fsh_root_show="${_fsh_root_show%/}"
     done
     if [ -z "$_fsh_root" ]; then
         _fsb_heal_err "/" "the heal root recheck (the whole filesystem is never a heal root)"
@@ -1160,7 +1167,7 @@ fs_baseline_root() {
     # project files" weeks later is the worse failure mode.
     if [ "$_FSB_ERRORS" -gt 0 ]; then
         printf '  error: %s baseline pass(es) failed on %s — the group baseline may be incomplete\n' \
-            "$_FSB_ERRORS" "$fsb_root" >&2
+            "$_FSB_ERRORS" "$fsb_root_show" >&2
         return 1
     fi
     return 0
