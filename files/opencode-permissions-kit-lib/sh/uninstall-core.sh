@@ -1439,7 +1439,7 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
                 done
                 ;;
             esac
-            chown "$_own" "$_p" || _fail=1
+            chown -- "$_own" "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
       ' un-revert-chown "$_unr_root" "$DEFAULT_USER:$UN_DEV_GROUP" <"$_unr_nul" ||
@@ -1470,6 +1470,10 @@ un_projects_revert() {
     _un_devgrp_disp="$(printf '%s' "${UN_DEV_GROUP:-}" | tr -c 'A-Za-z0-9_.-' '?')"
     while IFS= read -r root; do
         [ -z "$root" ] && continue
+        # Render strip (issue #1012 a A8, the #846 idiom): every echo row
+        # below prints the conf-derived root STRIPPED; every gate, case
+        # and op operand keeps the raw value.
+        _un_rootshow="$(printf '%s' "$root" | tr -d '\000-\037\177')"
         # The agent user's own home is never a project root — the
         # writer's dedicated refusal OUTSIDE its case blocklist
         # (sh/path-sane.sh project_path_sane, config.sh's and
@@ -1492,7 +1496,7 @@ un_projects_revert() {
         _un_agent_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
         if [ "${root%/}" = "/home/$OPENCODE_USER" ] ||
             { [ -n "$_un_agent_home" ] && [ "${root%/}" = "$_un_agent_home" ]; }; then
-            echo "  Skipping agent home (never a project root): $root"
+            echo "  Skipping agent home (never a project root): $_un_rootshow"
             continue
         fi
         # Kit-surface refusal (#965, the writer's blacklist in
@@ -1521,7 +1525,7 @@ un_projects_revert() {
             done
         fi
         if [ -n "$_un_kit_surface" ]; then
-            echo "  Skipping the kit's own surface (never a project root): $root"
+            echo "  Skipping the kit's own surface (never a project root): $_un_rootshow"
             continue
         fi
         [ ! -d "$root" ] && continue
@@ -1534,13 +1538,13 @@ un_projects_revert() {
         case "$root" in
             /*) ;;
             *)
-                echo "  Skipping non-absolute project path: $root"
+                echo "  Skipping non-absolute project path: $_un_rootshow"
                 continue
                 ;;
         esac
         case "$root" in
             *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
-                echo "  Skipping malformed project path (dot, empty segment, whitespace, or glob): $root"
+                echo "  Skipping malformed project path (dot, empty segment, whitespace, or glob): $_un_rootshow"
                 continue
                 ;;
         esac
@@ -1559,6 +1563,8 @@ un_projects_revert() {
         _un_root="${root%/}"
         [ -n "$_un_root" ] || _un_root="/"
         root="$_un_root"
+        _un_rootshow="${_un_rootshow%/}"
+        [ -n "$_un_rootshow" ] || _un_rootshow="/"
         # System-path blocklist — writer parity (#243 b X1, completed
         # by the normalization and agent-home refusal above, #243 c
         # X1/Q1): every system path project_path_sane refuses
@@ -1599,7 +1605,7 @@ un_projects_revert() {
                 /var/lib/* | /var/local | /var/local/* | /var/lock | /var/lock/* | /var/log | \
                 /var/log/* | /var/mail | /var/mail/* | /var/opt | /var/opt/* | /var/run | \
                 /var/run/* | /var/spool | /var/spool/* | /var/yp | /var/yp/*)
-                echo "  Skipping system path: $root"
+                echo "  Skipping system path: $_un_rootshow"
                 continue
                 ;;
         esac
@@ -1622,7 +1628,7 @@ un_projects_revert() {
         if [ "${OPK_READER_TMP_ROOTS:-}" != "1" ]; then
             case "$root" in
                 /tmp | /tmp/* | /var/tmp | /var/tmp/*)
-                    echo "  Skipping scratch prefix: $root"
+                    echo "  Skipping scratch prefix: $_un_rootshow"
                     continue
                     ;;
             esac
@@ -1640,7 +1646,7 @@ un_projects_revert() {
         # "path/" ] is false because the kernel resolves through the
         # slash (measured, issue #245).
         if [ -L "$root" ]; then
-            echo "  Skipping symlinked project path (register the target directory instead): $root"
+            echo "  Skipping symlinked project path (register the target directory instead): $_un_rootshow"
             continue
         fi
 
@@ -1651,7 +1657,7 @@ un_projects_revert() {
         # (_un_acl_skipped, 0.0.42h S1) is folded in here.
         _un_partial=""
         _un_revert_failed=0
-        echo "  Reverting kit ownership in: $root"
+        echo "  Reverting kit ownership in: $_un_rootshow"
         if [ -n "$UN_OC_UID" ] && [ -n "$UN_OC_GID" ]; then
             # No -xdev on purpose: project roots are often separate mounts
             # (the e2e bind-mounts them; NFS/overlay in the wild) — the
@@ -1667,7 +1673,7 @@ un_projects_revert() {
             # DRY names the real command shape, not the helper (the
             # un_rc_q [DRY] echo would print "_un_revert_chown <root>").
             if [ "$DRY_RUN" = true ]; then
-                echo "  [DRY] sudo find $root ! -type l \( -uid $UN_OC_UID -o -gid $UN_OC_GID \)""\
+                echo "  [DRY] sudo find $_un_rootshow ! -type l \( -uid $UN_OC_UID -o -gid $UN_OC_GID \)""\
  -print0 | exec-time recheck + chown $DEFAULT_USER:$_un_devgrp_disp"
             else
                 un_rc_q "find-chown" _un_revert_chown "$root"
@@ -1676,7 +1682,7 @@ un_projects_revert() {
             _un_partial="${_un_partial:+$_un_partial, }opencode user unknown (chown skipped)"
             echo "    opencode user unknown — skipped (chown manually if files are locked)"
         fi
-        echo "  Cleaning kit ACLs from: $root"
+        echo "  Cleaning kit ACLs from: $_un_rootshow"
         # Dual-principal targeted removal (0.0.42e C4, corrected
         # 0.0.42g S1): the baseline writes g:<OPENCODE_GROUP> entries
         # (fs_baseline_root hands the opencode group — access traversal
@@ -1729,7 +1735,7 @@ un_projects_revert() {
         else
             log "project revert PARTIALLY completed ($_un_partial): $root"
             if [ "$_un_revert_failed" -eq 1 ]; then
-                echo "WARN: could not fully revert $root ($_un_partial)" >&2
+                echo "WARN: could not fully revert $_un_rootshow ($_un_partial)" >&2
                 log "project revert FAILED for: $root ($_un_partial)"
             fi
         fi

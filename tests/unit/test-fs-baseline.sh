@@ -305,6 +305,31 @@ assert_eq "heal: submodule worktree commondir pinned (b C4)" "644" \
 assert_eq "heal: submodule worktree gitdir pinned (b C4)" "644" \
     "$(stat -c %a "$HG/proj/.git/modules/sub/worktrees/wt2/gitdir")"
 
+# A6 argv pin (issue #1012 a A6, the W9/heal-index-head idiom): the
+# heal-pin chowns carry -h AND -- — a link swapped into the leaf-gate
+# window is relabeled ITSELF, never the dereferenced target, and a
+# planted option-named operand stays an operand error instead of
+# steering chown. Argv capture through the FS_SUDO seam (a logging stub
+# that logs then execs); the class pin asserts EVERY chown logged in the
+# drive carries both tokens (no dereferencing/unguarded chown remains).
+FSBLOG="$WORK/fsb-sudo.log"
+cat >"$WORK/fsb-sudo-log" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$FSBLOG"
+case "\$1" in chown) exit 0 ;; esac
+exec "\$@"
+EOF
+chmod +x "$WORK/fsb-sudo-log"
+FS_SUDO="$WORK/fsb-sudo-log" sh -c '. "$1" && fs_baseline_root "$2" "$3"' \
+    _ "$LIB" "$HG/proj" "$HGGRP" >/dev/null 2>&1
+_fsb_chown_n=$(grep -c '^chown ' "$FSBLOG" || true)
+_fsb_chown_hn=$(grep -c '^chown -h .* -- ' "$FSBLOG" || true)
+if [ "${_fsb_chown_n:-0}" -ge 1 ] && [ "${_fsb_chown_n:-0}" = "${_fsb_chown_hn:-0}" ]; then
+    pass "heal: every chown the heal pins issue carries -h and -- (A6)"
+else
+    fail "heal: every chown must carry -h and -- (${_fsb_chown_hn:-0} guarded of ${_fsb_chown_n:-0}) (A6)"
+fi
+
 # S2/C7: a `/` root is refused — driver and belt both.
 HG8OUT="$(FS_SUDO="" sh -c '. "$1" && _FSB_ERRORS=0 && _fsb_heal_git / "$2" && echo "ERRS=$_FSB_ERRORS"' \
     _ "$LIB" "$HGGRP" 2>&1)"
@@ -2018,6 +2043,20 @@ if printf '%s\n' "$S245L_OUT" | grep -qF "have: [1] $S245/real" &&
 else
     fail "projects_list must not count comment lines as missing roots (#660 M6, out=$S245L_OUT)"
 fi
+# A8 arm (issue #1012 a A8, the #846 idiom): a conf line carrying control
+# bytes prints STRIPPED in the row — the raw line stays the [ -d ]
+# operand, the displayed bytes are cleaned. The ESC-named DIRECTORY must
+# exist: the row is "have" only over an existing root, so the stripped
+# assert exercises the render, not a missing-dir skip.
+mkdir -p "$S245/esc$(printf '\033')inj"
+printf '%b\n' "$S245/esc\033inj" >"$S245/list-conf"
+S245L_OUT=$(PROJECTS_CONF="$S245/list-conf" sh "$S245/run-list.sh" 2>&1)
+if printf '%s\n' "$S245L_OUT" | grep -qF "have: [1] $S245/escinj" &&
+    ! printf '%s\n' "$S245L_OUT" | grep -q "$(printf '\033')"; then
+    pass "config.sh projects_list: a control-byte conf line renders stripped (A8)"
+else
+    fail "projects_list must strip control bytes from the rendered row (A8, out=$S245L_OUT)"
+fi
 if live_src "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/ddev-handover.sh" |
     grep -qF 'if [ -L "${dhr_root%/}" ]; then'; then
     pass "ddev_handover_root carries the root-operand symlink belt (#245, a X2)"
@@ -2088,8 +2127,8 @@ else
     fail "ddev_handover_root belt must refuse every dodge spelling, each arm returning at its own refusal — a dropped return 1 falls through to the lib guard and its warn line shows inside an X* capture (rcs: X2=$S245X2_RC X3=$S245X3_RC X4=$S245X4_RC X5=$S245X5_RC X6=$S245X6_RC X7=$S245X7_RC; $S245X_CAPS) (#245/#665/#728; #791 b A2; #792)"
 fi
 if live_src "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/status-core.sh" |
-    grep -qF 'ui_atten "$root" "symlinked root — register the target directory instead"'; then
-    pass "status.sh reports symlinked roots instead of the dead-end refresh advice (#245, a X4)"
+    grep -qF 'ui_atten "$_st_rootshow" "symlinked root — register the target directory instead"'; then
+    pass "status.sh reports symlinked roots instead of the dead-end refresh advice (#245, a X4; the row key is the #1012 a A8 display copy)"
 else
     fail "status.sh must name symlinked roots, not advise a refresh that skips them (#245, a X4)"
 fi

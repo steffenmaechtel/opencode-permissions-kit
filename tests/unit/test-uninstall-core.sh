@@ -799,8 +799,8 @@ UNR_OUT=$(PATH="$UNRS/bin:$PATH" CHOWN_LOG="$WORK/unr-chown.log" sh -c '
     UN_DEV_GROUP=devgroup
     _un_revert_chown "$2"
 ' _ "$LIB" "$UNR/root" 2>&1) || UNR_RC=$?
-assert_eq "worker: only the regular operand reaches chown (#267)" \
-    "chown devuser:devgroup $UNR/root/regular.conf" "$(cat "$WORK/unr-chown.log")"
+assert_eq "worker: only the regular operand reaches chown (#267; -- since #1012 a A5)" \
+    "chown -- devuser:devgroup $UNR/root/regular.conf" "$(cat "$WORK/unr-chown.log")"
 check_absent "worker: a swapped leaf link never reaches chown (#267)" \
     "$WORK/unr-chown.log" -q leaf-link
 check_absent "worker: an operand behind a symlinked parent never reaches chown (#267)" \
@@ -2078,6 +2078,13 @@ check_live "uninstall arms the group rows with a display copy (#872)" \
     "$LIB" -Fq '_un_grp_disp="$(printf'
 check_live "uninstall arms the [DRY] chown hint with a display copy (#872)" \
     "$LIB" -Fq '_un_devgrp_disp="$(printf'
+# A5 + A8 (issue #1012): the revert-batch chown carries -- (a planted
+# option-named operand must die as an operand error, never steer chown),
+# and the loop's echo rows render the stripped root copy.
+check_live "uninstall revert chown carries -- before the operand (#1012 a A5)" \
+    "$LIB" -Fq 'chown -- "$_own" "$_p"'
+check_live "uninstall arms the conf-root echo rows with a display copy (#1012 a A8)" \
+    "$LIB" -Fq "_un_rootshow=\"\$(printf '%s' \"\$root\" | tr -d"
 _ud872_n="$(live_src "$LIB" | grep -cF '$_un_grp_disp')"
 _udg872_n="$(live_src "$LIB" | grep -cF '$_un_devgrp_disp')"
 if [ "$_ud872_n" -eq 4 ] && [ "$_udg872_n" -eq 1 ]; then

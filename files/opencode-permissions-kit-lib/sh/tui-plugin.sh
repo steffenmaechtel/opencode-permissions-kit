@@ -39,9 +39,10 @@ _tp_sudo() { ${TR_SUDO-sudo} "$@"; }
 # (the git-heal/heal-index-head idiom), so the ownership flip reaches
 # at most a link inode, never the swapped target. The mkdir -p and
 # rm -rf legs stay race-bound in that window — POSIX sh has no atomic
-# check-and-act on a path component, the deterministic twin (the
-# un-gated S6 shape) is closed, and the accepted residual is the
-# recorded disposition. The agent_home_sane walker
+# check-and-act on a path component, the deterministic twin (#959 a S6,
+# fixed as that review's work order WO-1) runs behind the same gates
+# since, and the accepted residual's disposition is recorded on issue
+# #968's wave disposition comment (2026-12-09). The agent_home_sane walker
 # no-ops outside the agent home; the developer entry carries its own
 # dev_home_sane chain gate instead (issue #960 — the blanket
 # "developer side is trusted" narrowed by the whole-home project-root

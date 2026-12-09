@@ -681,7 +681,13 @@ _fsb_heal_pin() {
         _fsb_heal_skip "$_fshp_p"
         return 0
     }
-    _fsb_sudo chown "$2:$3" "$_fshp_p" || _fsb_heal_err "$_fshp_p" "chown $2"
+    # -h + -- (issue #1012 a A6, the W9/heal-index-head idiom): a link
+    # swapped into the leaf-gate window above is relabeled ITSELF, never
+    # the dereferenced target. The chmod/setfacl below still dereference
+    # a swapped link — they stay in the race-bound accepted-residual
+    # family (the W9 mkdir/rm disposition): a mode flip on the target is
+    # integrity noise, not the ownership grant the chown carried.
+    _fsb_sudo chown -h "$2:$3" -- "$_fshp_p" || _fsb_heal_err "$_fshp_p" "chown $2"
     _fsb_sudo chmod "$5" "$_fshp_p" || _fsb_heal_err "$_fshp_p" "chmod $5"
     _fsb_sudo setfacl -b "$_fshp_p" || _fsb_heal_err "$_fshp_p" "setfacl -b"
     return 0

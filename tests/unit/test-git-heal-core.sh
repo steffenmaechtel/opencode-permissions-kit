@@ -484,6 +484,11 @@ else
 fi
 check_live "heal: the chown operand carries the resolved group, not the username (#818 a G1)" \
     "$HEAL" -qF 'chown -h "$_gh_agent:$_gh_group"'
+# A8 (issue #1012 a A8, the #846 idiom): the conf-refusal note prints the
+# refused line STRIPPED — the malformed population is exactly the class
+# wrapper_refusal strips.
+check_live "heal: the conf refusal note renders a stripped copy (#1012 a A8)" \
+    "$CORE" -Fq '_ghc_on_show="$(printf'
 
 # Leg (c) (#860 F20): a flag-shaped agent user must not steer the id
 # probes — `id -gn -n` reports the CALLER's group and the chown spec

@@ -13,13 +13,18 @@
 KIT_WRAPPER="/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode"
 KIT_BIN="/usr/local/bin/opencode"
 
-# Kit-tree membership (issue #968 W10): the suffix pattern covers every
-# instance of the kit tree — the deployed wrapper AND a checkout copy
-# (…/opencode-permissions-kit/bin/opencode-as-opencode under any clone;
-# the checkout-first doctrine: a symlink to a checkout wrapper runs the
-# same UID separation, so it is not a bypass). The literal compares
-# stay for the readlink-failure legs (an unresolvable link keeps its
-# literal bytes — the pre-#935 compare for that leg).
+# Kit-tree membership (issue #968 W10, #1012 a A2): classification is
+# by NAME — the suffix pattern accepts every tree whose tail is
+# opencode-permissions-kit/bin/opencode-as-opencode, the deployed
+# install and checkout copies alike (checkout-first doctrine). The
+# pattern cannot verify content: a name-shaped plant classifies kit
+# too — accepted deliberately, this warning is the developer-side
+# signal, not a gate. The literal compares stay for the
+# readlink-failure legs (an unresolvable link keeps its literal
+# bytes — the pre-#935 compare for that leg) and for the
+# rewrite-hermetic fixture design (#1012 a A4: the KIT_WRAPPER arm is
+# kept deliberately — a resolved deployed path end-matches the suffix,
+# but a literal-bytes fallback or a stand-in may not).
 _opk_is_kit_wrapper() { # <path> -> rc 0 when the path IS a kit wrapper instance
     case "$1" in
         */opencode-permissions-kit/bin/opencode-as-opencode) return 0 ;;

@@ -94,11 +94,13 @@ fi
 # OpenChamber bypass-binary probe (0.0.47a F3): shared semantics with the
 # wrapper's guard — a file at ~/.opencode/bin/<name> that symlinks to the
 # kit wrapper is NOT a bypass binary (never listed, never removed).
-# Kit-tree membership (issue #968 W10) runs on the resolved path's
-# SUFFIX, not a deployed-path literal: a symlink to a checkout copy
-# (…/opencode-permissions-kit/bin/opencode-as-opencode under any clone)
-# is the same wrapper by the kit's checkout-first doctrine and stays
-# unlisted, like the deployed instance.
+# Kit-tree membership (issue #968 W10, #1012 a A2) runs on the resolved
+# path's SUFFIX, not a deployed-path literal: any tree whose tail is
+# opencode-permissions-kit/bin/opencode-as-opencode classifies kit —
+# checkout copies are the intended population (checkout-first
+# doctrine); a name-shaped plant classifies kit too (name-only
+# classification, accepted deliberately — the listing is consent-gated
+# with default n).
 oc_bypass_bin() { # <path> -> rc 0 when the path is a bypass binary
     [ -e "$1" ] || return 1
     if [ -L "$1" ]; then

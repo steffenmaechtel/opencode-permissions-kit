@@ -422,8 +422,11 @@ openchamber_guard() {
         if [ -e "$_oc_path" ]; then
             if [ -L "$_oc_path" ]; then
                 case "$(readlink -f "$_oc_path" 2>/dev/null || echo "$_oc_path")" in
-                    # Kit-tree suffix (issue #968 W10): a checkout copy is the
-                    # same wrapper — kit-owned, not a shadow.
+                    # Kit-tree suffix (issue #968 W10, #1012 a A2): classification
+                    # is name-only — checkout copies are the intended kit
+                    # population; a name-shaped plant classifies kit too
+                    # (accepted deliberately; this guard is a warning surface,
+                    # not a gate).
                     */opencode-permissions-kit/bin/opencode-as-opencode) ;;
                     *) _oc_bins="$_oc_bins $_oc_path" ;;
                 esac
@@ -502,9 +505,9 @@ wrapper_path_shadow_warning() {
     # symlink) -- readlink -f resolves the full chain and the compare runs
     # on the REAL path: against this wrapper's own ($SELF, resolved by the
     # entry before the sections run -- a checkout run accepts its own
-    # checkout wrapper), else the kit-tree suffix pattern (issue #968 W10:
-    # a symlink to a DIFFERENT checkout's wrapper runs the same UID
-    # separation and is kit, not a shadow) and the bare
+    # checkout wrapper), else the kit-tree suffix pattern (issue #968 W10,
+    # #1012 a A2: name-only classification — a checkout-tree wrapper
+    # classifies kit like the deployed instance) and the bare
     # /usr/local/bin/opencode literal (a readlink failure keeps the
     # literal bytes -- the pre-#935 compare for that leg).
     # openchamber_guard's kit-symlink check already resolved this
@@ -515,7 +518,7 @@ wrapper_path_shadow_warning() {
         case "$_psw_real" in
             */opencode-permissions-kit/bin/opencode-as-opencode) _psw_kit=1 ;;
         esac
-        if [ "${_psw_kit:-0}" != 1 ] &&
+        if [ "$_psw_kit" != 1 ] &&
             [ "$_psw_real" != "${SELF:-}" ] &&
             [ "$RESOLVED" != "/usr/local/bin/opencode" ]; then
             note "${YELLOW}WARNING: 'opencode' on this PATH resolves to $RESOLVED, not the kit wrapper.${NC}"

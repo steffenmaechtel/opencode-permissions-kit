@@ -229,7 +229,7 @@ _ho_owalk() {
                 fi
                 ;;
             esac
-            chown -h "$_u:$_g" "$_p" || _fail=1
+            chown -h "$_u:$_g" -- "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
     ' sh "$1" "$2" "$3" {} +

@@ -424,6 +424,10 @@ fi
 # gated site (the opk site already carries one at test-ddev-hosts.sh).
 check_live "handover gate carries the full three-leg charset pattern (#894 a Q4)" "$HOCORE" \
     -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
+# A5 (issue #1012 a A5): the find-fed chown operand list carries -- — a
+# planted option-named file stays an operand error, never an option.
+check_live "handover heal chown carries -- before the operand (#1012 a A5)" \
+    "$HOCORE" -qF 'chown -h "$_u:$_g" -- "$_p"'
 check_live "openchamber gate carries the full three-leg charset pattern (#894 a Q4)" "$OCCORE" \
     -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
 # 0.0.47a F3: the kit-symlink exemption helper exists and is used at the

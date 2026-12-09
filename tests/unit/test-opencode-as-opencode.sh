@@ -688,9 +688,12 @@ mkdir -p "$(dirname "$OC_KIT_WRAPPER")"
 : >"$OC_KIT_WRAPPER"
 : >"$OC_KIT_BIN"
 OC_BLOCK="$(printf '%s\n' "$OC_BLOCK" | sed \
-    -e "s|/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode|$OC_KIT_WRAPPER|g" \
     -e "s|/usr/local/bin/opencode|$OC_KIT_BIN|g" \
     -e "s|/etc/openchamber/policy.json|$OC_POLICY|g")"
+# (#1012 a A9) the deployed-wrapper-literal rewrite arm is GONE: the
+# guard classifies by the kit-tree suffix pattern now — no literal left
+# to rewrite; the KIT_BIN + policy rewrites stay live against their
+# surviving literals.
 # The rewrite is verified, not trusted (#497 d N2 — the sixth
 # trusted-rewrite drive, missed by the #497 c M1 sweep): none of the
 # three rewritten forms may survive — a missed literal leaves real host
@@ -902,13 +905,11 @@ fi
 # --- #935 W9: the shadow warning resolves the full symlink chain --------------
 # wrapper_path_shadow_warning compared `command -v opencode` LITERALLY
 # against the deployed symlink, so a user convenience symlink chained onto
-# the kit wrapper (~/bin/opencode -> /usr/local/bin/opencode) warned on
-# EVERY start although it resolves to the wrapper. The compare now runs on
-# the readlink -f REAL path (the bin/opk oc_bypass_bin rule) against this
-# wrapper's own real path ($SELF) and the deployed-kit real path. Drive:
-# the function is extracted, its two kit literals rewritten to scratch
-# stand-ins, and PATH/SELF pointed at scratch fixtures (#497 d N2
-# rewrite discipline, hermeticity asserted).
+# wrapper's own real path ($SELF) and the kit-tree suffix pattern. Drive:
+# the function is extracted, its KIT_BIN literal rewritten to a scratch
+# stand-in (the wrapper membership is the suffix pattern — no wrapper
+# literal left to rewrite, #1012 a A9), and PATH/SELF pointed at scratch
+# fixtures (#497 d N2 rewrite discipline, hermeticity asserted).
 echo ""
 echo "--- shadow warning chain resolution (#935 W9) ---"
 
@@ -919,8 +920,9 @@ printf '#!/bin/sh\nexit 0\n' >"$PSW_KITWRAPPER"
 chmod 755 "$PSW_KITWRAPPER"           # executable: command -v must FIND the chain fixtures
 ln -s "$PSW_KITWRAPPER" "$PSW_KITBIN" # the deployed shape: a symlink to the wrapper
 PSW_BLOCK="$(printf '%s\n' "$PSW_BLOCK" | sed \
-    -e "s|/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode|$PSW_KITWRAPPER|g" \
     -e "s|/usr/local/bin/opencode|$PSW_KITBIN|g")"
+# (#1012 a A9) the wrapper-literal sed arm is gone: the membership is the
+# kit-tree suffix pattern — no wrapper literal survives to rewrite.
 _psw_lit="$(printf '%s\n' "$PSW_BLOCK" |
     sed 's/^[[:space:]]*#.*$//' |
     grep -F \
