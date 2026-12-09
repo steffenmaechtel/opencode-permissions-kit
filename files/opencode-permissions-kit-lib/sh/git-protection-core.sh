@@ -2265,7 +2265,7 @@ _gp_projects() {
                 3) _gpp_why="system path is never a project root" ;;
                 *) _gpp_why="not an absolute root, or malformed (dot, empty segment, whitespace, or glob)" ;;
             esac
-            printf 'refused-conf %s: %s\n' "$_gpp_why" "$_gpp_root" >&2
+            printf 'refused-conf %s: %s\n' "$_gpp_why" "$(printf '%s' "$_gpp_root" | tr -d '\000-\037\177')" >&2
             continue
         fi
         [ -d "$_gp_root_norm" ] || continue

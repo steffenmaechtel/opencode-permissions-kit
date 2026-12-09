@@ -86,7 +86,7 @@ fs_ensure_traversable() {
  (x only — dir stays non-listable)" >&2
             else
                 printf '%s\n' "  WARNING: could not grant traversal on $(printf '%s' "$fsb_d" | tr -d '\000-\037\177')""\
- (setfacl failed — ACL support?) — the agent may not reach $(printf '%s' "$fsb_root" | tr -d '\000-\037\177')" >&2
+ (setfacl failed — ACL support?) — the agent may not reach $fsb_root_show" >&2
             fi
         fi
         # Fixed-point guard: a relative root would make dirname spin on

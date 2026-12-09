@@ -33,6 +33,17 @@ HANDOVER="$FILES/opencode-permissions-kit-lib/sh/ddev-handover.sh"
 # Shared harness (issue #394): pass/fail, colors, counters
 # (and check/assert_eq where present) live in lib/harness.sh now.
 . "$SCRIPT_DIR/lib/harness.sh"
+# AE1 (issue #1012 e): ddev_handover_root arms the display twin (the
+# #925 D7 sibling idiom) and its four refusal/degradation rows render
+# it — COUNT-based over the function's own range (the AC4 lesson; the
+# rows were the file's raw-render holdout).
+_ae1_n="$(sed -n '/^ddev_handover_root() {/,/^}$/p' "$HANDOVER" | grep -cF 'dhr_show' || true)"
+if [ "${_ae1_n:-0}" -eq 5 ]; then
+    pass "ddev-handover root rows render the display twin (arming + 4 rows) (#1012 e AE1)"
+else
+    fail "ddev-handover: the ddev_handover_root display family found ${_ae1_n:-0} of 5 (#1012 e AE1)"
+fi
+
 # AB8 (issue #1012 b AB8, the W9/heal-index-head idiom): the post-mv
 # owner restore carries -h -- — a link swapped into the Recheck-C window
 # is relabeled itself, never the dereferenced target.

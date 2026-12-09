@@ -40,8 +40,12 @@
 #     never fails -- visibility without CI breakage.
 #
 # Metric note: awk's length() counts bytes in the C locale -- em-dashes
-# and friends count their UTF-8 bytes. That is fine here: the ratchet
-# only ever compares like with like. The leading-whitespace strip and
+# and friends count their UTF-8 bytes. The measure awk pins LC_ALL=C so
+# the byte metric is host-independent (#1012 e AE3): an unpinned awk
+# counted CHARACTERS on a UTF-8-locale host, and the committed baseline
+# encoded that accident -- under the pinned C locale the over-120-byte
+# shipped lines are grandfathered baseline rows (regen diff reviewed).
+# The leading-whitespace strip and
 # the markdown frontmatter strip are applied in ALL three measurements
 # (baseline regen, growth check, trend) via the shared measure() helper
 # so the metric stays consistent everywhere; each metric switch
@@ -146,7 +150,7 @@ measure_file() {
              ok && $0 == "---" { found = 1; exit }
              END { exit !found }' "$_mf" && _strip=1
     fi
-    awk -v lim="$_ml" -v f="$_mf" -v fm="$_strip" '
+    LC_ALL=C awk -v lim="$_ml" -v f="$_mf" -v fm="$_strip" '
         FNR == 1 && fm && $0 == "---" { infm = 1; next }
         fm && infm { if ($0 == "---") infm = 0; next }
         { sub(/^[[:space:]]+/, "") }

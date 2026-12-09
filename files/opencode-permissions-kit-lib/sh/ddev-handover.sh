@@ -1059,6 +1059,10 @@ ddev_handover_root() {
     dhr_user="${2:-}"
     dhr_group="${3:-}"
     dhr_dev="${4:-}"
+    # Display twin of $dhr_root (issue #1012 e AE1, the #925 D7 sibling
+    # idiom): the scrubbed root for the refusal/degradation rows below;
+    # the raw value stays every gate's and op's operand.
+    dhr_show=$(_ddev_handover_show "$dhr_root")
     # Root-form refusal (review c X1, issue #245): ddev's find below
     # gets the UNSTRIPPED operand — in review c's probe `link/.` and
     # `link//` both descended the TARGET through the belt's one-slash
@@ -1070,7 +1074,7 @@ ddev_handover_root() {
     case "$dhr_root" in
         /*) ;;
         *)
-            printf '%s\n' "  warn: $dhr_root is not an absolute path — refusing the ddev handover" >&2
+            printf '%s\n' "  warn: $dhr_show is not an absolute path — refusing the ddev handover" >&2
             return 1
             ;;
     esac
@@ -1109,7 +1113,7 @@ ddev_handover_root() {
     # ([ -L "path/" ] is false); before [ -d ] so a dangling link
     # refuses as a symlink (a S3).
     if [ -L "${dhr_root%/}" ]; then
-        printf '%s\n' "  warn: $dhr_root is a symlink — refusing the ddev handover""\
+        printf '%s\n' "  warn: $dhr_show is a symlink — refusing the ddev handover""\
  (register the target directory instead)" >&2
         return 1
     fi
@@ -1159,7 +1163,7 @@ ddev_handover_root() {
     find "$dhr_root" -type d \( -name vendor -o -name node_modules -o -name testdata -o -name .git \) -prune -o \
         -type d -name .ddev -prune -print0 2>/dev/null >"$_dhr_nul" || _dhr_frc=$?
     if [ "$_dhr_frc" -ne 0 ]; then
-        printf '%s\n' "  warn: the .ddev scan under $dhr_root exited rc=$_dhr_frc — the""\
+        printf '%s\n' "  warn: the .ddev scan under $dhr_show exited rc=$_dhr_frc — the""\
  pass may be incomplete (the next update rescans and heals)" >&2
     fi
     _dhr_xrc=0
@@ -1202,7 +1206,7 @@ ddev_handover_root() {
     if [ "$_dhr_frc" -eq 0 ] && [ "$_dhr_xrc" -eq 0 ]; then
         ddev_handover_stamp_write "$dhr_root" "$dhr_user" "$dhr_group" "$dhr_dev"
     else
-        printf '%s\n' "  warn: handover stamp NOT written for $dhr_root (incomplete""\
+        printf '%s\n' "  warn: handover stamp NOT written for $dhr_show (incomplete""\
  pass) — the next update rescans this root" >&2
     fi
     return 0

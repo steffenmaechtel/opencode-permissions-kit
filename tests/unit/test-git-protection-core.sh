@@ -84,12 +84,18 @@ CORE="$REPO_FILES/sh/git-protection-core.sh"
 # AC4 (issue #1012 c AC4): COUNT-based — an existence-only pin stays
 # green when ONE of the three sibling sites loses its tokens; the count
 # discriminates per site (the A6 argv-pin pattern).
-_gp_ab9_n="$(live_src "$CORE" | grep -cF 'chown -h "$(_gp_devuser)" --')"
+_gp_ab9_n="$(live_src "$CORE" | grep -cF 'chown -h "$(_gp_devuser)" --' || true)"
 if [ "${_gp_ab9_n:-0}" -eq 3 ]; then
     pass "protection: all three dev-pin chowns carry -h and -- (#1012 b AB9, c AC4)"
 else
     fail "protection: all three dev-pin chowns must carry -h and -- (found ${_gp_ab9_n:-0} of 3) (#1012 b AB9, c AC4)"
 fi
+# AE2 (issue #1012 e): the refused-conf row renders the REJECTED root
+# stripped — the one render whose input is malformed by definition
+# (IFS= read -r preserves a trailing CR; _gp_root_ok refuses whitespace
+# forms, not control bytes).
+check_live "protection: refused-conf row renders the stripped root (#1012 e AE2)" \
+    "$CORE" -qF '"$_gpp_why" "$(printf '"'"'%s'"'"' "$_gpp_root" | tr -d'
 WORK="$(work_new)"
 
 command -v git >/dev/null 2>&1 || {

@@ -40,7 +40,7 @@ TEST_CI="$SCRIPT_DIR/../../.github/workflows/test-unit.yml"
 # the class standard.
 # AB7 + AC4 (issue #1012 b AB7, c AC4): COUNT-based over BOTH find-fed
 # sites — an existence-only needle stays green when one site reverts.
-_mig_ab7_n="$(live_src "$MIG" | grep -cF '-exec chown --')"
+_mig_ab7_n="$(live_src "$MIG" | grep -cF '-exec chown --' || true)"
 if [ "${_mig_ab7_n:-0}" -eq 2 ]; then
     pass "migrate: both find-fed chowns carry -- (#1012 b AB7, c AC4)"
 else

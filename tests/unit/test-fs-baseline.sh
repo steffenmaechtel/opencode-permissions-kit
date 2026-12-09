@@ -340,11 +340,25 @@ check_live "fs-baseline arms the pass rows with a display copy (#1012 b AB11)" \
 check_live "fs-baseline arms the heal rows with a display copy (#1012 b AB11)" \
     "$LIB" -qF '_fsh_root_show="$(printf'
 
-# AC2 (issue #1012 c AC2): the gitdir/module/worktrees render rows arm
-# their own stripped copies — the find-derived population the AB11 pass
-# strips missed.
-check_live "fs-baseline arms the gitdir render rows with a display copy (#1012 c AC2)" \
-    "$LIB" -qF '"$(printf '"'"'%s'"'"' "$_fshg_gd" | tr -d'
+# AC2 (issue #1012 c AC2, e AE5): the gitdir/module/worktrees render
+# rows arm their own stripped copies — the find-derived population the
+# AB11 pass strips missed. COUNT-based per function range since AE5
+# (the AC4 lesson: the existence needle covered ONE of the five rows;
+# a single-row revert stayed green). worktrees carries 1 strip, gitdir
+# 4 (mktemp row + modules dir + module pair + module entry). The
+# empty-match guards are the AE4 pattern.
+_ac2_wt_n="$(sed -n '/^_fsb_heal_worktrees() {/,/^}$/p' "$LIB" | grep -cF '| tr -d' || true)"
+if [ "${_ac2_wt_n:-0}" -eq 1 ]; then
+    pass "fs-baseline worktrees render rows carry the strip (1) (#1012 c AC2, e AE5)"
+else
+    fail "fs-baseline: the worktrees strip family found ${_ac2_wt_n:-0} of 1 (#1012 c AC2, e AE5)"
+fi
+_ac2_gd_n="$(sed -n '/^_fsb_heal_gitdir() {/,/^}$/p' "$LIB" | grep -cF '| tr -d' || true)"
+if [ "${_ac2_gd_n:-0}" -eq 4 ]; then
+    pass "fs-baseline gitdir render rows carry the strip (4) (#1012 c AC2, e AE5)"
+else
+    fail "fs-baseline: the gitdir strip family found ${_ac2_gd_n:-0} of 4 (#1012 c AC2, e AE5)"
+fi
 
 # AD1 + AD2 (issue #1012 d): the second heal degradation row (the
 # symlinked-.git scan) renders the armed copy, and the traverse rows in
@@ -358,15 +372,19 @@ if live_src "$LIB" | sed -e ':a' -e '/\\$/N; s/\\\n//; ta' | tr -s ' ' |
 else
     fail "fs-baseline must arm the symlinked-.git scan row with a display copy (#1012 d AD1)"
 fi
-# AD2 + AC4-style count (issue #1012 d AD2, c AC4): COUNT-based over the
-# function's own range — the arming + grant row + both warn-row lines
-# carry the strip (4); an existence-only needle stayed green when ONE
-# row reverted (probed in this wave's sabotage).
-_dm2_n="$(sed -n '/^fs_ensure_traversable() {/,/^}$/p' "$LIB" | grep -cF '| tr -d')"
-if [ "${_dm2_n:-0}" -eq 4 ]; then
-    pass "fs-baseline arms the traverse rows with display copies (#1012 d AD2)"
+# AD2 + AC4-style count (issue #1012 d AD2, e AE7, c AC4): COUNT-based
+# over the function's own range — the arming + the two ancestor strips
+# carry `| tr -d` (3); the warn row's root render reads the ARMED copy
+# since AE7 (which also corrects the fold commit's mechanism wording).
+# An existence-only needle stayed green when ONE row reverted (probed
+# in this wave's sabotage). The empty-match guard follows the suite's
+# own sibling pattern (#1012 e AE4: a set -e count-0 abort would kill
+# the suite pre-tally).
+_fsb_ad2_n="$(sed -n '/^fs_ensure_traversable() {/,/^}$/p' "$LIB" | grep -cF '| tr -d' || true)"
+if [ "${_fsb_ad2_n:-0}" -eq 3 ]; then
+    pass "fs-baseline arms the traverse rows with display copies (#1012 d AD2, e AE7)"
 else
-    fail "fs-baseline: the traverse render family must carry the strip (found ${_dm2_n:-0} of 4) (#1012 d AD2)"
+    fail "fs-baseline: the traverse strip family found ${_fsb_ad2_n:-0} of 3 (#1012 d AD2, e AE7)"
 fi
 
 # AC1 behavioral pin (issue #1012 c AC1): the heal display copy is armed
