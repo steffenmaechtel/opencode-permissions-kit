@@ -330,6 +330,93 @@ else
     fail "heal: every chown must carry -h and -- (${_fsb_chown_hn:-0} guarded of ${_fsb_chown_n:-0}) (A6)"
 fi
 
+# #990 recheck pins (the chmod/setfacl legs of the heal pin): both acts
+# dereference a symlinked operand and carry no no-dereference flag, so
+# each is paired with an immediate [ -L ] recheck. Deterministic swaps
+# through the FS_SUDO seam make the race exact: the first stub replaces
+# the operand with a symlink ON the chown act, the second ON the chmod
+# act — each drive then must NOT issue the act that follows the swap
+# and must fire the skip warn. The control arm (plain logging stub, no
+# swap) proves the absence assertions can green.
+R990A="$WORK/heal990a"
+mkdir -p "$R990A/proj/.git"
+printf 'gitconfig\n' >"$R990A/proj/.git/config"
+printf 'swaptarget\n' >"$R990A/target"
+R990ALOG="$WORK/fsb-990a.log"
+cat >"$WORK/fsb-sudo-swap-chown" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$R990ALOG"
+case "\$1" in
+    chown)
+        for _fsb_990a; do :; done
+        ln -sf "$R990A/target" "\$_fsb_990a"
+        exit 0
+        ;;
+esac
+exec "\$@"
+EOF
+chmod +x "$WORK/fsb-sudo-swap-chown"
+R990AOUT="$(FS_SUDO="$WORK/fsb-sudo-swap-chown" sh -c '. "$1" && _fsb_heal_pin "$2" "$3" "$4" "$5" "$6"' \
+    _ "$LIB" "$R990A/proj" "$(id -un)" "$GRP" "$R990A/proj/.git/config" "644" 2>&1)"
+if [ -L "$R990A/proj/.git/config" ] && printf '%s\n' "$R990AOUT" | grep -qF 'git heal skipped'; then
+    pass "heal: a link swapped on the chown act skips before chmod/setfacl (#990)"
+else
+    fail "heal: the chown-act swap must leave a symlink + fire the skip warn (#990)"
+fi
+if grep -q '^chown ' "$R990ALOG" && ! grep -q '^chmod ' "$R990ALOG" && ! grep -q '^setfacl ' "$R990ALOG"; then
+    pass "heal: no chmod/setfacl follows the chown-act swap (#990)"
+else
+    fail "heal: chmod/setfacl ran on the chown-swapped operand — recheck missing (#990)"
+fi
+
+R990B="$WORK/heal990b"
+mkdir -p "$R990B/proj/.git"
+printf 'gitconfig\n' >"$R990B/proj/.git/config"
+printf 'swaptarget\n' >"$R990B/target"
+R990BLOG="$WORK/fsb-990b.log"
+cat >"$WORK/fsb-sudo-swap-chmod" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$R990BLOG"
+case "\$1" in
+    chmod)
+        for _fsb_990b; do :; done
+        ln -sf "$R990B/target" "\$_fsb_990b"
+        ;;
+esac
+exec "\$@"
+EOF
+chmod +x "$WORK/fsb-sudo-swap-chmod"
+R990BOUT="$(FS_SUDO="$WORK/fsb-sudo-swap-chmod" sh -c '. "$1" && _fsb_heal_pin "$2" "$3" "$4" "$5" "$6"' \
+    _ "$LIB" "$R990B/proj" "$(id -un)" "$GRP" "$R990B/proj/.git/config" "644" 2>&1)"
+if [ -L "$R990B/proj/.git/config" ] && printf '%s\n' "$R990BOUT" | grep -qF 'git heal skipped'; then
+    pass "heal: a link swapped on the chmod act skips before setfacl (#990)"
+else
+    fail "heal: the chmod-act swap must leave a symlink + fire the skip warn (#990)"
+fi
+if grep -q '^chmod ' "$R990BLOG" && ! grep -q '^setfacl ' "$R990BLOG"; then
+    pass "heal: no setfacl follows the chmod-act swap (#990)"
+else
+    fail "heal: setfacl ran on the chmod-swapped operand — recheck missing (#990)"
+fi
+
+R990C="$WORK/heal990c"
+mkdir -p "$R990C/proj/.git"
+printf 'gitconfig\n' >"$R990C/proj/.git/config"
+R990CLOG="$WORK/fsb-990c.log"
+cat >"$WORK/fsb-sudo-plain990" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$R990CLOG"
+exec "\$@"
+EOF
+chmod +x "$WORK/fsb-sudo-plain990"
+FS_SUDO="$WORK/fsb-sudo-plain990" sh -c '. "$1" && _fsb_heal_pin "$2" "$3" "$4" "$5" "$6"' \
+    _ "$LIB" "$R990C/proj" "$(id -un)" "$GRP" "$R990C/proj/.git/config" "644" >/dev/null 2>&1
+if grep -q '^chown ' "$R990CLOG" && grep -q '^chmod ' "$R990CLOG" && grep -q '^setfacl ' "$R990CLOG"; then
+    pass "heal: the unswapped drive carries chown + chmod + setfacl (control, #990)"
+else
+    fail "heal: the control drive must carry all three acts (harness broken, #990)"
+fi
+
 # AB11 pins (issue #1012 b AB11, the #846 idiom): the fs-baseline render
 # family arms stripped display copies at every function boundary — the
 # raw values stay the gates' and passes' operands.

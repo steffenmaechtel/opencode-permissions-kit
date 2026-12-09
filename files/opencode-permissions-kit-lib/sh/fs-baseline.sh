@@ -670,7 +670,12 @@ _fsb_heal_sticky() {
 # of _fsb_heal_sticky with identical gates (component walk + leaf
 # recheck first — L5; missing dirs a no-op), so the same enumeration
 # that once added the bit now takes it back. Symlinked operands skip
-# with the same warn, never a follow.
+# with the same warn — links seen at GATE time; a link swapped into the
+# gate→act window still dereferences the bare chmod (the #990 recheck
+# pairing covers _fsb_heal_pin's acts; these two dir-mode flips stay in
+# the race-bound accepted-residual family (issue #1012 a A6): no
+# ownership grant rides them, only the attacker-chosen dir's sticky
+# bit moves).
 _fsb_heal_unsticky() {
     _fshu_p=$2
     [ -L "$_fshu_p" ] && {
@@ -702,14 +707,26 @@ _fsb_heal_pin() {
         _fsb_heal_skip "$_fshp_p"
         return 0
     }
-    # -h + -- (issue #1012 a A6, the W9/heal-index-head idiom): a link
-    # swapped into the leaf-gate window above is relabeled ITSELF, never
-    # the dereferenced target. The chmod/setfacl below still dereference
-    # a swapped link — they stay in the race-bound accepted-residual
-    # family (the W9 mkdir/rm disposition): a mode flip on the target is
-    # integrity noise, not the ownership grant the chown carried.
+    # chown -h + -- (issue #1012 a A6, the W9/heal-index-head idiom): a
+    # link swapped into the leaf-gate window above is relabeled ITSELF,
+    # never the dereferenced target. chmod and setfacl carry no -h (GNU
+    # chmod has no no-dereference flag at all; setfacl follows links) —
+    # each act is paired with an immediate [ -L ] recheck (issue #990,
+    # the L5 check-paired-with-act doctrine): a link swapped in while
+    # the previous sudo act ran skips with the same warn, never a
+    # re-mode or ACL strip on the dereferenced target. POSIX sh has no
+    # atomic check-and-act, so the microsecond in-process window stays
+    # accepted residual — but the act no longer spans a sudo spawn.
     _fsb_sudo chown -h "$2:$3" -- "$_fshp_p" || _fsb_heal_err "$_fshp_p" "chown $2"
+    [ -L "$_fshp_p" ] && {
+        _fsb_heal_skip "$_fshp_p"
+        return 0
+    }
     _fsb_sudo chmod "$5" "$_fshp_p" || _fsb_heal_err "$_fshp_p" "chmod $5"
+    [ -L "$_fshp_p" ] && {
+        _fsb_heal_skip "$_fshp_p"
+        return 0
+    }
     _fsb_sudo setfacl -b "$_fshp_p" || _fsb_heal_err "$_fshp_p" "setfacl -b"
     return 0
 }
