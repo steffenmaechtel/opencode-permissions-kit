@@ -1486,10 +1486,14 @@ sync_tui_registration() {
 # opt-in. Refusals (all loud, rc 1 = the caller skips the binary upgrade
 # best-effort — the kit update still completes, the update path's
 # documented binary contract):
-#   - no valid developer identity (#1007 b B2): a shape-invalid
-#     DEFAULT_USER empties the variable and /home/ the home fallback —
-#     the dev-home scoping cannot classify paths then (probed glob), so
-#     the gate refuses instead of degrading to pass-through,
+#   - no valid developer identity (#1007 b B2; #1007 c A1 wording): a
+#     shape-invalid DEFAULT_USER empties the variable and /home/ becomes
+#     the home fallback — the WALK then classifies every realistic path
+#     outside-base (probed glob, dash and bash alike). The unscoped
+#     ownership arm would still refuse on the unresolvable identity, but
+#     with an imprecise message; this arm fires first and gives the
+#     precise fail-closed row — the upgrade skips (the kit update still
+#     completes).
 #   - a symlink anywhere in the chain below the developer home
 #     (dev_home_sane walk, final component included; the gate being
 #     unavailable refuses too — fail-closed),
@@ -1504,13 +1508,15 @@ sync_tui_registration() {
 # path-sane warning names, not a gate case.
 update_binary_source_sane() {
     _ubs_loc="$1"
-    # Degenerate-base refusal (#1007 b B2): a shape-invalid DEFAULT_USER
-    # EMPTIES the variable and /home/ becomes the home fallback — the
-    # dev-home scoping below would then classify every realistic path
-    # outside-base and pass it unwalked (probed: the `"$DEFAULT_HOME"/*`
-    # glob matches nothing single-slash, dash and bash alike). Without a
-    # developer identity the gate cannot scope ANY check — fail closed,
-    # the upgrade skips (the kit update still completes).
+    # Degenerate-base refusal (#1007 b B2; #1007 c A1 wording): a
+    # shape-invalid DEFAULT_USER EMPTIES the variable and /home/ becomes
+    # the home fallback — the WALK below would then classify every
+    # realistic path outside-base (probed: the `"$DEFAULT_HOME"/*` glob
+    # matches nothing single-slash, dash and bash alike), and the
+    # ownership arm would refuse on the unresolvable identity with an
+    # imprecise message. This arm fires first and gives the precise
+    # fail-closed row — the upgrade skips (the kit update still
+    # completes).
     if [ -z "$DEFAULT_USER" ]; then
         ui_warn "skip $_ubs_loc — install.conf records no valid developer user, so the""\
  source gate cannot scope its checks; the binary upgrade skips""\

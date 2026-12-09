@@ -2323,11 +2323,11 @@ for _pss_arm in y b; do
     _pss_cp_line="$(printf '%s\n' "$_pss_arm_src" | grep -n 'copy_binary_atomic "\$loc"' | head -1 | cut -d: -f1)"
     if [ -z "$_pss_rc_line" ] || [ -z "$_pss_cp_line" ] || [ "$_pss_rc_line" -ge "$_pss_cp_line" ]; then
         _pss_order_ok=0
-        fail "the $_pss-arm re-check must precede its privileged copy (#1007 b C1)"
+        fail "the ${_pss_arm}-arm re-check must precede its privileged copy (#1007 b C1)"
     fi
-    if ! printf '%s\n' "$_pss_arm_src" | sed -n "1,${_pss_cp_line:-1}p" | grep -q 'continue'; then
+    if ! printf '%s\n' "$_pss_arm_src" | sed -n "1,${_pss_cp_line:-1}p" | grep -qE '^[[:space:]]*continue[[:space:]]*$'; then
         _pss_order_ok=0
-        fail "the $_pss-arm re-check refusal must skip the copy (continue before the copy) (#1007 b C1)"
+        fail "the ${_pss_arm}-arm re-check refusal must skip the copy (continue before the copy) (#1007 b C1)"
     fi
 done
 if [ "$_pss_order_ok" -eq 1 ]; then
@@ -2335,7 +2335,9 @@ if [ "$_pss_order_ok" -eq 1 ]; then
 fi
 # C3: the preview's refusal must SKIP the candidate (the continue inside
 # the captured span) — deleting just that line re-opens round-a C1.
-if printf '%s' "$_c1_prev" | grep -q 'continue'; then
+# Line-anchored (#1007 c A5/B2): the bare-word form would pass vacuously
+# once a comment inside the span mentions the word.
+if printf '%s' "$_c1_prev" | grep -qE '^[[:space:]]*continue[[:space:]]*$'; then
     pass "preview skip-on-refusal carries the continue (#1007 b C3)"
 else
     fail "the preview gate refusal must skip the candidate (continue) (#1007 b C3)"

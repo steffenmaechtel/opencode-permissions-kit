@@ -2351,9 +2351,10 @@ else
     fail "update binary gate must pass dev-owned out-of-base sources (out=$_ubs_out) (#1007 a A1)"
 fi
 # degenerate-base arm (#1007 b B2): an emptied DEFAULT_USER (the shape
-# gate's designed empty arm) must REFUSE — the probed glob makes the
-# dev-home scoping classify everything outside-base, so without this arm
-# the gate degrades to pass-through exactly when the threat applies.
+# gate's designed empty arm) must REFUSE — the probed glob makes the WALK
+# classify everything outside-base, and the arm gives the precise
+# fail-closed row before the walk fires (the unscoped ownership arm would
+# refuse too, with an imprecise message — #1007 c A1 wording).
 _ubs_out="$(_ubs_run "$_ubs_w/home" "" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
 if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
     printf '%s' "$_ubs_out" | grep -qF "no valid developer user"; then
