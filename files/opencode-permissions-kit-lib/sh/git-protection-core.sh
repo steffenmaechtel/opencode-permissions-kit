@@ -368,37 +368,41 @@ _gp_nosym() {
 # whole storage aside (Phase A w11) — warned loud when it is.
 _gp_storage_init() {
     _gpsi_stor=$1
+    # Display twin (issue #1012 g AG2, the #846 idiom): the refusal/warn
+    # rows render the conf-derived storage path STRIPPED; the raw value
+    # stays every case/[ -d ]/mkdir operand below.
+    _gpsi_stor_show="$(printf '%s' "$_gpsi_stor" | tr -d '\000-\037\177')"
     case "$_gpsi_stor" in
         /*) ;;
         *)
-            ui_error "storage path is not absolute: $_gpsi_stor"
+            ui_error "storage path is not absolute: $_gpsi_stor_show"
             return 1
             ;;
     esac
     _gpsi_rk_rc=0
     _gp_root_ok "$_gpsi_stor" || _gpsi_rk_rc=$?
     if [ "$_gpsi_rk_rc" -ne 0 ]; then
-        ui_error "storage path refused (system path, agent home, or malformed): $_gpsi_stor"
+        ui_error "storage path refused (system path, agent home, or malformed): $_gpsi_stor_show"
         return 1
     fi
     if ! _gp_nosym "$_gpsi_stor"; then
-        ui_error "storage path has a symlinked component: $_gpsi_stor"
+        ui_error "storage path has a symlinked component: $_gpsi_stor_show"
         return 1
     fi
     [ -L "$_gpsi_stor" ] && {
-        ui_error "storage path is a symlink: $_gpsi_stor"
+        ui_error "storage path is a symlink: $_gpsi_stor_show"
         return 1
     }
     mkdir -p "$_gpsi_stor" || {
-        ui_error "cannot create $_gpsi_stor"
+        ui_error "cannot create $_gpsi_stor_show"
         return 1
     }
     chown "$(_gp_devuser):$(_gp_group)" "$_gpsi_stor" || {
-        ui_error "cannot chown $_gpsi_stor"
+        ui_error "cannot chown $_gpsi_stor_show"
         return 1
     }
     chmod 3770 "$_gpsi_stor" || {
-        ui_error "cannot set mode 3770 on $_gpsi_stor — the storage shape is load-bearing (sticky+setgid+group-write)"
+        ui_error "cannot set mode 3770 on $_gpsi_stor_show — the storage shape is load-bearing (sticky+setgid+group-write)"
         return 1
     }
     _gpsi_parent=$(dirname "$_gpsi_stor")
@@ -1982,11 +1986,11 @@ _gp_revert_one() {
             ;;
     esac
     [ -f "$_gpr_p/.git" ] || {
-        ui_detail "skip: no pointer file: $_gpr_p"
+        ui_detail "skip: no pointer file: $_gpr_p_show"
         return 0
     }
     [ -L "$_gpr_p/.git" ] && {
-        ui_detail "skip: .git is a symlink (not ours): $_gpr_p"
+        ui_detail "skip: .git is a symlink (not ours): $_gpr_p_show"
         return 0
     }
     # S3 sweep (L5 re-check, #856): the gates above are stale at open
@@ -1994,14 +1998,18 @@ _gp_revert_one() {
     # the blocking sed below (no writer) and with it the whole root
     # pass; the regular-file re-check skips the raced project instead.
     [ -f "$_gpr_p/.git" ] || {
-        ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $_gpr_p"
+        ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $_gpr_p_show"
         return 0
     }
     _gpr_tgt=$(sed -n 's/^gitdir: //p' "$_gpr_p/.git" 2>/dev/null | head -n 1)
+    # Display twin (issue #1012 g AG1, the #846 idiom): the recovery/
+    # failure rows render the pointer target STRIPPED; the raw value
+    # stays the mv/rm operands below.
+    _gpr_tgt_show="$(printf '%s' "$_gpr_tgt" | tr -d '\000-\037\177')"
     case "$_gpr_tgt" in
         /*) ;;
         *)
-            ui_detail "skip: pointer target malformed (not ours): $_gpr_p"
+            ui_detail "skip: pointer target malformed (not ours): $_gpr_p_show"
             return 0
             ;;
     esac
@@ -2014,7 +2022,7 @@ _gp_revert_one() {
         esac
     fi
     if [ "$_gpr_ours" -ne 0 ]; then
-        ui_detail "skip: pointer target outside storage (not ours): $_gpr_p"
+        ui_detail "skip: pointer target outside storage (not ours): $_gpr_p_show"
         return 0
     fi
     # B4/D7: worktree registrations are reverted by their MAIN
@@ -2024,7 +2032,7 @@ _gp_revert_one() {
     # gitdirs.
     case "$_gpr_tgt" in
         *.git/worktrees/*)
-            ui_detail "skip: worktree registration (never moved itself): $_gpr_p"
+            ui_detail "skip: worktree registration (never moved itself): $_gpr_p_show"
             return 0
             ;;
     esac
@@ -2043,7 +2051,7 @@ _gp_revert_one() {
     # classifier twin — anchor-free like the nail twin, #971 b F1).
     case "$_gpr_tgt" in
         *.git/modules/*)
-            ui_detail "skip: submodule registration (never moved itself): $_gpr_p"
+            ui_detail "skip: submodule registration (never moved itself): $_gpr_p_show"
             return 0
             ;;
     esac
@@ -2054,23 +2062,23 @@ _gp_revert_one() {
         return 1
     }
     [ -d "$_gpr_tgt" ] || {
-        ui_error "pointer target missing: $_gpr_tgt"
+        ui_error "pointer target missing: $_gpr_tgt_show"
         return 1
     }
     [ -L "$_gpr_tgt" ] && {
-        ui_error "pointer target is a symlink: $_gpr_tgt"
+        ui_error "pointer target is a symlink: $_gpr_tgt_show"
         return 1
     }
     # A6: ownership parity with the nail gate.
     [ "$(stat -c '%U' "$_gpr_tgt" 2>/dev/null)" = "$(_gp_devuser)" ] || {
-        ui_detail "skip: gitdir not dev-owned (not ours): $_gpr_p"
+        ui_detail "skip: gitdir not dev-owned (not ours): $_gpr_p_show"
         return 0
     }
 
     # C3: a failed chattr -i is named HERE — the manual recovery this
     # path demands starts with exactly this step.
     chattr -i "$_gpr_p/.git" 2>/dev/null ||
-        ui_warn "chattr -i failed on $_gpr_p/.git — an immutable pointer blocks the removal below"
+        ui_warn "chattr -i failed on $_gpr_p_show/.git — an immutable pointer blocks the removal below"
     # #818 a G4, the _gp_rollback/_gp_unnest/D8-migrate template: a
     # DIRECTORY planted at the .git name in the rm→mv window makes mv
     # move the gitdir INSIDE the plant with rc 0 — the trailing
@@ -2081,9 +2089,9 @@ _gp_revert_one() {
     # nested silently under the pre-fix behavior, strictly worse).
     if [ -d "$_gpr_p/.git" ] && [ ! -L "$_gpr_p/.git" ]; then
         rm -rf "$_gpr_p/.git" || {
-            ui_error "revert: cannot remove the planted directory at $_gpr_p/.git"
-            ui_error "(manual recovery: sudo chattr -i $_gpr_p/.git, rm -rf $_gpr_p/.git,"
-            ui_error " mv $_gpr_tgt $_gpr_p/.git)"
+            ui_error "revert: cannot remove the planted directory at $_gpr_p_show/.git"
+            ui_error "(manual recovery: sudo chattr -i $_gpr_p_show/.git, rm -rf $_gpr_p_show/.git,"
+            ui_error " mv $_gpr_tgt_show $_gpr_p_show/.git)"
             return 1
         }
     fi
@@ -2106,25 +2114,26 @@ _gp_revert_one() {
                 rm -rf "${_gpr_p:?}/.git" || _gpr_rmok=1
                 if [ "$_gpr_rmok" -eq 0 ]; then
                     ui_error "removed the failed move-back's partial (the storage"
-                    ui_error "entry $_gpr_tgt is intact and authoritative)"
+                    ui_error "entry $_gpr_tgt_show is intact and authoritative)"
                     ui_error "revert incomplete: the gitdir is stranded in the storage — move it back manually:" # #833 c H1
-                    ui_error "mv $_gpr_tgt -> $_gpr_p/.git (sudo chattr -i $_gpr_p/.git first, if a pointer re-appeared)"
+                    ui_error "mv $_gpr_tgt_show -> $_gpr_p_show/.git (sudo chattr -i $_gpr_p_show/.git first, if a pointer re-appeared)"
                 else
-                    ui_error "could not remove the failed move-back's partial: $_gpr_p/.git"
-                    ui_error "(sudo chattr -i inside it if rm resists, remove it, then mv $_gpr_tgt back)"
+                    ui_error "could not remove the failed move-back's partial: $_gpr_p_show/.git"
+                    ui_error "(sudo chattr -i inside it if rm resists, remove it, then mv $_gpr_tgt_show back)"
                 fi
             elif [ -e "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
-                ui_error "the failed move-back left a window-planted entry at $_gpr_p/.git — kept as evidence;"
-                ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then mv $_gpr_tgt back manually"
+                ui_error "the failed move-back left a window-planted entry at $_gpr_p_show/.git — kept as evidence;"
+                ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then mv $_gpr_tgt_show back manually"
             else
-                ui_error "mv back failed: $_gpr_tgt -> $_gpr_p/.git (manual recovery: sudo chattr -i $_gpr_p/.git, then mv;"
+                ui_error "mv back failed: $_gpr_tgt_show -> ""\
+_gpr_p_show/.git (manual recovery: sudo chattr -i $_gpr_p_show/.git, then mv;"
                 ui_error "if a symlink occupies the name, remove the link first)"
             fi
         elif [ -e "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
-            ui_error "mv back failed: $_gpr_p/.git kept in place — it may be the only complete copy"
-            ui_error "the storage entry $_gpr_tgt may be half-removed (inspect both sides)"
+            ui_error "mv back failed: $_gpr_p_show/.git kept in place — it may be the only complete copy"
+            ui_error "the storage entry $_gpr_tgt_show may be half-removed (inspect both sides)"
         else
-            ui_error "mv back failed: $_gpr_tgt could not be moved back and no usable copy is at $_gpr_p/.git"
+            ui_error "mv back failed: $_gpr_tgt_show could not be moved back and no usable copy is at $_gpr_p_show/.git"
         fi
         return 1
     }
@@ -2134,8 +2143,8 @@ _gp_revert_one() {
     # NESTED one level deep while mv exits 0. The existing trailing
     # status verify stays (it checks the working tree, not the shape).
     if [ ! -d "$_gpr_p/.git" ] || [ -L "$_gpr_p/.git" ] || [ ! -e "$_gpr_p/.git/HEAD" ]; then
-        ui_error "revert verify: $_gpr_p/.git is not the moved-back gitdir —"
-        ui_error "a planted directory may hold it one level deep (inspect: $_gpr_p/.git)"
+        ui_error "revert verify: $_gpr_p_show/.git is not the moved-back gitdir —"
+        ui_error "a planted directory may hold it one level deep (inspect: $_gpr_p_show/.git)"
         return 1
     fi
     _gp_perm_walk "$_gpr_p/.git" d g+rwxs
@@ -2150,7 +2159,7 @@ _gp_revert_one() {
             _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
                 -c core.hooksPath=/dev/null --git-dir="$_gpr_p/.git" \
                 worktree repair "$_gpr_wt" >/dev/null 2>&1 ||
-                ui_warn "worktree repair failed for $_gpr_wt -- check: git --git-dir=$_gpr_p/.git worktree list"
+                ui_warn "worktree repair failed for $_gpr_wt -- check: git --git-dir=$_gpr_p_show/.git worktree list"
         done <<GPR_WTS
 $_gpr_wts
 GPR_WTS
@@ -2160,16 +2169,16 @@ GPR_WTS
     # classic tree carries dangling module pointers (git status dies
     # on them just like the migration's verify did).
     if ! _gp_submodules "$_gpr_p" "$_gpr_tgt" "$_gpr_p/.git"; then
-        ui_error "submodule pointer revert incomplete for $_gpr_p — see above"
+        ui_error "submodule pointer revert incomplete for $_gpr_p_show — see above"
         return 1
     fi
     # revert verify: .git is a DIRECTORY again — plain status check
     _gp_devgit -c safe.directory="$_gpr_p" -c core.fsmonitor=false \
         -c core.hooksPath=/dev/null -C "$_gpr_p" status --porcelain >/dev/null 2>&1 || {
-        ui_warn "verify after revert failed for $_gpr_p -- check manually"
+        ui_warn "verify after revert failed for $_gpr_p_show -- check manually"
         return 1
     }
-    ui_detail "reverted: $_gpr_p"
+    ui_detail "reverted: $_gpr_p_show"
     _gp_reverted=1
     return 0
 }
@@ -2700,6 +2709,10 @@ _git_protection_on() {
         # enables" — finds the feature enabled.
         _gpon_stor_rc=0
         _gpon_stor=$(_gp_storage_derive) || _gpon_stor_rc=$?
+        # Display twin (issue #1012 g AG2, the #846 idiom): the storage kv
+        # row renders the derived path STRIPPED; the raw value stays the
+        # init/persist operands.
+        _gpon_stor_show="$(printf '%s' "$_gpon_stor" | tr -d '\000-\037\177')"
         if [ "$_gpon_stor_rc" -ne 0 ]; then
             ui_error "git-protection is declined on this host (GITDIR_STORAGE=none) and no default"
             ui_error "storage is derivable (no usable projects.conf root)"
@@ -2716,7 +2729,7 @@ _git_protection_on() {
     _gp_storage_init "$_gpon_stor" || exit 1
     _gp_persist_storage "$_gpon_stor" ||
         ui_warn "could not persist GITDIR_STORAGE (install.conf) — the heal hooks read it there"
-    ui_kv "storage" "$_gpon_stor"
+    ui_kv "storage" "$_gpon_stor_show"
     # Temp-file list: the loop stays in the main shell (a pipeline
     # would fork it and swallow the exit codes — the temp-file-list
     # rule, conventions.md "Script output style").

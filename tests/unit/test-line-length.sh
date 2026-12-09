@@ -187,7 +187,14 @@ if [ "${1:-}" = "--regen" ]; then
         echo "line length ratchet: FAILED (--regen measured no files — scope walk broken, or the tree hit zero deliberately: re-baseline by hand)" >&2
         exit 1
     fi
+    _regen_mode=""
+    [ -f "$BASELINE" ] && _regen_mode=$(stat -c %a "$BASELINE" 2>/dev/null)
     mv "$_regen_tmp" "$BASELINE"
+    # Restore the replaced baseline's mode: the regen tmp file inherits
+    # the runner's umask (600 on restrictive hosts) and the mv replaces
+    # the baseline wholesale — without this a maintainer of another
+    # account loses read access (#1012 g, live instance this wave).
+    chmod "${_regen_mode:-664}" "$BASELINE"
     echo "baseline regenerated: $(wc -l <"$BASELINE" | tr -d ' ') entries -> $BASELINE"
     exit 0
 fi
@@ -308,6 +315,28 @@ else
     else
         echo "  PROBE BROKEN: regen refusal rc=$_reg_rc baseline-kept=$(cmp -s "$T1M/tests/unit/line-length-baseline.txt" "$T1M/baseline-orig.txt" && echo y || echo n) out='$(printf '%s' "$_reg_out" | tail -2)' (#818 a T1)" >>"$TMP_PROBE"
     fi
+    # Mode preservation (#1012 g, live instance): the regen tmp file
+    # inherits the runner's umask — on a restrictive host the replaced
+    # baseline came out 600 and a maintainer of another account lost
+    # read access (and the checkout's group-write edit path). The fix
+    # restores the pre-regen mode (the checkout carries 664 so the
+    # agent keeps the group-write edit path); the probe forces umask
+    # 077 so the discrimination is deterministic on any host (without
+    # the restore the mirrored baseline ends 600).
+    chmod 664 "$T1M/files/x/long2.sh"
+    chmod 664 "$T1M/tests/unit/line-length-baseline.txt"
+    (cd "$T1M" && umask 077 && sh tests/unit/test-line-length.sh --regen >/dev/null 2>&1)
+    _m=$(stat -c %a "$T1M/tests/unit/line-length-baseline.txt" 2>/dev/null)
+    if [ "$_m" = "664" ]; then
+        echo "  probe ok: --regen preserves the baseline's group-writable mode under umask 077 (#1012 g)"
+    else
+        echo "  PROBE BROKEN: regen baseline mode=$_m want 664 (#1012 g)" >>"$TMP_PROBE"
+    fi
+    # Restore the mirrored baseline: this probe's successful regen
+    # legitimately replaced it — the downstream empty-scope probe
+    # compares it against baseline-orig and must see the original.
+    cp "$T1M/baseline-orig.txt" "$T1M/tests/unit/line-length-baseline.txt"
+    chmod 664 "$T1M/tests/unit/line-length-baseline.txt"
     chmod 644 "$T1M/files/x/long2.sh"
 fi
 # the empty-scope refusal (any uid): no files/ tree at all → the regen

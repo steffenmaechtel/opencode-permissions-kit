@@ -747,9 +747,9 @@ _git_heal_on() {
                     # detail line names the run, not a per-file result
                     # (#674 a A2 — the audit log carries those; the
                     # failure rows ride it too since #820 G6).
-                    ui_detail "operand set re-pinned for $_ghc_on_gd"
+                    ui_detail "operand set re-pinned for $(printf '%s' "$_ghc_on_gd" | tr -d '\000-\037\177')"
                 else
-                    ui_detail "operand heal skipped for $_ghc_on_gd (see messages above)"
+                    ui_detail "operand heal skipped for $(printf '%s' "$_ghc_on_gd" | tr -d '\000-\037\177') (see messages above)"
                 fi
             done
         # Layer separation (issue #695: the old "heal ran for" wording

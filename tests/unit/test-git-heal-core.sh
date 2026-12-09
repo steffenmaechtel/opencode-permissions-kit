@@ -68,6 +68,15 @@ if [ "${_af2_off_n:-0}" -eq 2 ]; then
 else
     fail "git-heal: the off foreign-value display family found ${_af2_off_n:-0} of 2 (#1012 f AF2)"
 fi
+# AG3 (issue #1012 g): the two find-derived operand rows render the
+# .git path STRIPPED (inline strips — the control-byte skip covers
+# pointer targets only, so classic .git entries need the render net).
+_ag3_n="$(sed -n '/^_git_heal_on() {/,/^}$/p' "$CORE" | grep -cF '$_ghc_on_gd" | tr -d' || true)"
+if [ "${_ag3_n:-0}" -eq 2 ]; then
+    pass "git-heal: find-derived operand rows render the stripped path (2) (#1012 g AG3)"
+else
+    fail "git-heal: the find-derived display family found ${_ag3_n:-0} of 2 (#1012 g AG3)"
+fi
 WORK="$(work_new)"
 
 # The unit overrides every GH_* consumer documents (git-heal-core.sh

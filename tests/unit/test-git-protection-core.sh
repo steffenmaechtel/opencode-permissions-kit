@@ -96,14 +96,40 @@ fi
 # forms, not control bytes).
 check_live "protection: refused-conf row renders the stripped root (#1012 e AE2)" \
     "$CORE" -qF '"$_gpp_why" "$(printf '"'"'%s'"'"' "$_gpp_root" | tr -d'
-# AF4 (issue #1012 f): _gp_revert_one arms the display twin and all
-# THREE refusal rows render it — COUNT-based over the function range
-# (arming + 3 rows), the AC4 pattern.
+# AF4 (issue #1012 f) + AG1 (issue #1012 g): _gp_revert_one arms the
+# display twin and ALL render rows carry it — COUNT-based over the
+# function range (arming + 3 pre-gate rows + the post-gate rows the
+# round-f scrub scoped out; AG1 completed the enumeration: the raw
+# holdout rows were the exact "pin codified an incomplete scrub"
+# pattern the AF1 correction documents).
 _af4_n="$(sed -n '/^_gp_revert_one() {/,/^}$/p' "$CORE" | grep -cF '_gpr_p_show' || true)"
-if [ "${_af4_n:-0}" -eq 4 ]; then
-    pass "protection: revert refusal rows render the stripped operand (arming + 3) (#1012 f AF4)"
+if [ "${_af4_n:-0}" -eq 28 ]; then
+    pass "protection: revert render rows carry the stripped operand (arming + 27) (#1012 f AF4, g AG1)"
 else
-    fail "protection: the revert display family found ${_af4_n:-0} of 4 (#1012 f AF4)"
+    fail "protection: the revert display family found ${_af4_n:-0} of 28 (#1012 f AF4, g AG1)"
+fi
+# AG1 (issue #1012 g): the pointer target twin arms and the recovery/
+# failure rows render it (arming + 10 rows).
+_af1t_n="$(sed -n '/^_gp_revert_one() {/,/^}$/p' "$CORE" | grep -cF '_gpr_tgt_show' || true)"
+if [ "${_af1t_n:-0}" -eq 11 ]; then
+    pass "protection: pointer-target rows render the stripped value (arming + 10) (#1012 g AG1)"
+else
+    fail "protection: the pointer-target display family found ${_af1t_n:-0} of 11 (#1012 g AG1)"
+fi
+# AG2 (issue #1012 g): _gp_storage_init arms the storage twin and its
+# refusal/warn rows render it (arming + 7 rows); _git_protection_on's
+# storage kv row renders its own armed twin.
+_af2s_n="$(sed -n '/^_gp_storage_init() {/,/^}$/p' "$CORE" | grep -cF '_gpsi_stor_show' || true)"
+if [ "${_af2s_n:-0}" -eq 8 ]; then
+    pass "protection: storage rows render the stripped path (arming + 7) (#1012 g AG2)"
+else
+    fail "protection: the storage display family found ${_af2s_n:-0} of 8 (#1012 g AG2)"
+fi
+_af2k_n="$(sed -n '/^_git_protection_on() {/,/^}$/p' "$CORE" | grep -cF '_gpon_stor_show' || true)"
+if [ "${_af2k_n:-0}" -eq 2 ]; then
+    pass "protection: storage kv row renders the stripped path (arming + 1) (#1012 g AG2)"
+else
+    fail "protection: the storage kv display family found ${_af2k_n:-0} of 2 (#1012 g AG2)"
 fi
 # AF5 (issue #1012 f): the scan-incomplete row renders the post-gate
 # root STRIPPED — the gate refuses whitespace forms only, so a control
