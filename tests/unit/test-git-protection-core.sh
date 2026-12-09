@@ -637,7 +637,7 @@ printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/mktemp-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
 if [ "$_rc" = 1 ] &&
-    printf '%s' "$_out" | grep -qF 'cannot persist the storage path' &&
+    printf '%s' "$_out" | grep -qF 'mktemp failed (conf dir unwritable?) — cannot persist the storage path' &&
     [ "$(_leftovers)" = 0 ]; then
     pass "persist: a failing mktemp refuses with its named cause (#1013 a A3)"
 else
@@ -648,7 +648,7 @@ printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/mktemp-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
 if [ "$_rc" = 1 ] &&
-    printf '%s' "$_out" | grep -qF 'cannot drop the storage key' &&
+    printf '%s' "$_out" | grep -qF 'mktemp failed (conf dir unwritable?) — cannot drop the storage key' &&
     [ "$(_leftovers)" = 0 ]; then
     pass "drop: a failing mktemp refuses with its named cause (#1013 a A3)"
 else
