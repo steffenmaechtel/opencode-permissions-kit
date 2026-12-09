@@ -670,7 +670,15 @@ _fsb_heal_sticky() {
 # of _fsb_heal_sticky with identical gates (component walk + leaf
 # recheck first — L5; missing dirs a no-op), so the same enumeration
 # that once added the bit now takes it back. Symlinked operands skip
-# with the same warn, never a follow.
+# with the same warn — links seen at GATE time; a link swapped into the
+# gate→act window still dereferences the bare chmod. These two flips
+# AND the project-root sticky strip in fs_baseline_root stay in the
+# race-bound accepted-residual family (issue #1012 a A6, enumerated
+# pr-01017 a W5): no ownership grant rides a ±t flip, and the strip
+# direction is the weakening one — sticky removed from an
+# attacker-chosen group-writable dir re-enables the unlink-anyone race
+# against OTHER users' files there (pr-01017 a S3), not merely a bit
+# moved on the attacker's own.
 _fsb_heal_unsticky() {
     _fshu_p=$2
     [ -L "$_fshu_p" ] && {
@@ -702,15 +710,38 @@ _fsb_heal_pin() {
         _fsb_heal_skip "$_fshp_p"
         return 0
     }
-    # -h + -- (issue #1012 a A6, the W9/heal-index-head idiom): a link
-    # swapped into the leaf-gate window above is relabeled ITSELF, never
-    # the dereferenced target. The chmod/setfacl below still dereference
-    # a swapped link — they stay in the race-bound accepted-residual
-    # family (the W9 mkdir/rm disposition): a mode flip on the target is
-    # integrity noise, not the ownership grant the chown carried.
+    # chown -h + -- (issue #1012 a A6, the W9/heal-index-head idiom): a
+    # link swapped into the leaf-gate window above is relabeled ITSELF,
+    # never the dereferenced target — no dereference on any swap
+    # timing. chmod has NO no-dereference flag, so its act is paired
+    # with an immediate [ -L ] recheck (issue #990, pr-01017 a S1, the
+    # L5 check-paired-with-act doctrine): a link swapped in while the
+    # PREVIOUS act ran skips with the same warn; a swap landing during
+    # the chmod spawn ITSELF still re-modes the dereferenced target —
+    # the wave narrowed that leg from two sudo spawns to one, the
+    # spawn-length race stays accepted residual (no atomic
+    # check-and-act in POSIX sh). setfacl carries -P (pr-01017 a Q1,
+    # pr-01017 b B1: probed on acl 2.3.2 — `-P -b` on a link operand
+    # leaves the target's ACL intact; 2.2.x-era man pages documented
+    # -P as -R-gated and an accept-and-ignore build is an unverified
+    # boundary, so the no-dereference claim is scoped to the probed
+    # line): its recheck stays for the loud skip instead of a silent
+    # no-op on a swapped link. Component
+    # residual (pr-01017 a S2): the comp walk runs once, above — a
+    # component swapped after it keeps every leaf recheck green (lstat
+    # follows mid-path links) and the acts reach THROUGH it; same
+    # accepted family, pre-existing.
     _fsb_sudo chown -h "$2:$3" -- "$_fshp_p" || _fsb_heal_err "$_fshp_p" "chown $2"
+    [ -L "$_fshp_p" ] && {
+        _fsb_heal_skip "$_fshp_p"
+        return 0
+    }
     _fsb_sudo chmod "$5" "$_fshp_p" || _fsb_heal_err "$_fshp_p" "chmod $5"
-    _fsb_sudo setfacl -b "$_fshp_p" || _fsb_heal_err "$_fshp_p" "setfacl -b"
+    [ -L "$_fshp_p" ] && {
+        _fsb_heal_skip "$_fshp_p"
+        return 0
+    }
+    _fsb_sudo setfacl -P -b "$_fshp_p" || _fsb_heal_err "$_fshp_p" "setfacl -P -b"
     return 0
 }
 
@@ -945,7 +976,10 @@ _fsb_heal_git() {
     # (W1) reopens deliberately — measured everyday costs (#699/#682/
     # #701/#697) outweighed it; the #653/#703 detection row in opk
     # status/doctor reports owner(.git) != owner(project root) as the
-    # compensating control.
+    # compensating control. Unpaired window: same accepted-residual
+    # family as the heal twins' dir-mode flips (comment at
+    # _fsb_heal_unsticky) — the gate→act span here includes the stat
+    # owner probe above; mode bit only, no ownership grant.
     _fsb_sudo chmod -t "$_fsh_root" || _fsb_heal_err "$_fsh_root" "chmod -t (project root strip)"
     _fsh_list=$(mktemp "${TMPDIR:-/tmp}/opk-fsb-heal.XXXXXXXX") || {
         printf '  error: mktemp failed (is $TMPDIR writable?) — the git heal cannot run under %s\n' \
