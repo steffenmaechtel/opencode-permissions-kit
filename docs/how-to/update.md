@@ -176,7 +176,8 @@ fetch through `--binary` (the release channels) instead.
 Every **full** update run (not `--only-binary`, which touches only the
 binary) also writes its other recovery material under
 `/var/backups/opencode-permissions-kit/update-<timestamp>/`: a copy of the
-rc files before the shell-hook rewrites are applied, and — before the
+rc files before the shell-hook rewrites are applied (a symlinked rc file
+is skipped as user-managed and gets no backup copy), and — before the
 library is re-deployed — a full copy of the previous library tree. A
 failed library deploy is rolled back from that copy automatically; the
 directories accumulate (like the install backups) and are safe to delete

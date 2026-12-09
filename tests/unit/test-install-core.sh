@@ -707,21 +707,43 @@ if live_src "$LIB" | grep -qF 'dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR"' &
 else
     fail "install dev TUI block belt wiring incomplete (#960)"
 fi
-# #986 belt wiring: the rc-hook loop gates each rc path BEFORE the backup
-# read and every write arm — the leaf [ -L ] row and the dev-home walker
-# (fail-closed on an unavailable gate). The behavioral twin legs are pinned
-# update-side (update_redeploy_shell_hooks is drivable; do_deploy_phase is
-# not) — these pins hold the wiring.
+# #986 belt wiring: the rc-hook loop gates each rc path before its root
+# writes — the leaf [ -L ] row and the dev-home walker (install.sh's stub
+# fails closed; update keeps its documented fail-open legacy parity). The
+# behavioral twin legs are pinned update-side (update_redeploy_shell_hooks
+# is drivable; do_deploy_phase is not) — these pins hold the wiring, and
+# the ORDER pin below holds the gate-before-backup position (the #1016 a
+# T1/T2 findings: presence pins cannot see position or prove loudness).
 if live_src "$LIB" | grep -qF '[ -L "$cf" ]; then' &&
     live_src "$LIB" | grep -qF 'dev_home_sane "$DEV_HOME" "$cf"' &&
-    live_src "$LIB" | grep -qF 'rc hook writes skipped: $cf is a symlink (user-managed)'; then
-    pass "install rc-hook loop: leaf + chain gates before the writes (#986)"
+    live_src "$LIB" | grep -qF 'rc hook writes skipped: $cf is a symlink (user-managed)' &&
+    live_src "$LIB" | grep -qF 'rc hook writes skipped: symlink in the chain to $cf'; then
+    pass "install rc-hook loop: leaf + chain gates wired, both loud rows present (#986, #1016 a T2)"
 else
-    fail "install rc-hook loop belt wiring incomplete (#986)"
+    fail "install rc-hook loop belt wiring incomplete (#986, #1016 a T2)"
 fi
+# #1016 a T1: the gate's ORDER is load-bearing (a gate below the backup cp
+# reads through a planted link) and invisible to presence greps — pinned by
+# line position in the comment-stripped stream (stripping preserves relative
+# order; both literals unique in the lib).
+_i986_gate_ln="$(live_src "$LIB" | grep -nF 'if [ -L "$cf" ]; then' | head -1 | cut -d: -f1)"
+_i986_backup_ln="$(live_src "$LIB" | grep -nF 'sudo cp "$cf" "$BACKUP_DIR/rc-' | head -1 | cut -d: -f1)"
+if [ -n "$_i986_gate_ln" ] && [ -n "$_i986_backup_ln" ] && [ "$_i986_gate_ln" -lt "$_i986_backup_ln" ]; then
+    pass "install rc-loop gate precedes the backup cp (gate line $_i986_gate_ln < backup line $_i986_backup_ln) (#1016 a T1)"
+else
+    fail "install rc-loop gate must sit before the backup cp (gate=${_i986_gate_ln:-?} backup=${_i986_backup_ln:-?}) (#1016 a T1)"
+fi
+# #1016 a S1: gate-refused rc files get their own honest summary row — the
+# loop is not drivable install-side (do_deploy_phase), so presence holds
+# the row; the update twin carries no counters (verified clean, round a).
+check_live "#1016 a S1: the skipped-links summary row is wired (install)" "$LIB" \
+    -qF 'rc hook writes skipped for $_rc_skipped user-managed symlink rc file(s)'
 # pr-00977 a M1: every gated log row carries the remediation hint the
 # agent rows always had — the class count (PR #733 occurrence shape):
-# any row dropping the hint reds the pin, new gated rows raise it.
+# a FLOOR, not an exact count — it tolerates dropped hint rows while the
+# total stays >= 20 (23 rows since #986's gated rc rows: a refactor
+# dropping one hint narrows the margin, it does not red until the floor
+# is crossed); new gated rows raise it.
 _m1_n="$(live_src "$LIB" | grep -oF 'staged-write.sh incomplete — fix: sudo opk update' | wc -l | tr -d ' ')"
 if [ "${_m1_n:-0}" -ge 20 ]; then
     pass "install-core: gated log rows carry the fix hint (hint rows: $_m1_n, need >= 20 — the #960 dev row included) (#977 a M1)"
@@ -1753,8 +1775,10 @@ else
 fi
 
 # --- #893 WO-B: every sed -i edit arm carries --follow-symlinks --------------
-# A dotfile-manager symlink must survive the edit (the flag edits the target
-# in place and is a no-op on regular files). Continuations are joined before
+# The flag keeps a link swapped in AFTER the rc-loop gate (#986) edit-safe —
+# the target is edited in place; a link AT the rc path is refused before any
+# write since #986, so the dotfile-manager follow-through this rationale once
+# described is retired. Continuations are joined before
 # grepping — the house dq-splice puts payload on the next physical line, so
 # a raw line grep would miss a wrapped flag spelling. Occurrence counting
 # (grep -o | wc -l), not line counting: a second sed glued onto one line

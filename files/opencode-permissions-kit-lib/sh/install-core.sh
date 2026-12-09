@@ -2125,6 +2125,7 @@ do_deploy_phase() {
     # failed cleanup warns too (issue #371 I3).
     _rc_cleaned=0
     _rc_files=0
+    _rc_skipped=0
     for cf in "$DEV_HOME/.bashrc" "$DEV_HOME/.zshrc" "$DEV_HOME/.profile"; do
         if [ -f "$cf" ]; then
             # Dev-side link gate (issue #986 — the #960 wave's policy
@@ -2140,6 +2141,7 @@ do_deploy_phase() {
             if [ -L "$cf" ]; then
                 ui_detail "existing $cf is a symlink — rc hooks NOT written (user-managed link)"
                 log "rc hook writes skipped: $cf is a symlink (user-managed)"
+                _rc_skipped=$((_rc_skipped + 1))
                 continue
             fi
             if ! dev_home_sane "$DEV_HOME" "$cf"; then
@@ -2147,6 +2149,7 @@ do_deploy_phase() {
  — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
                 log "rc hook writes skipped: symlink in the chain to $cf — or the home-sane""\
  gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+                _rc_skipped=$((_rc_skipped + 1))
                 continue
             fi
             _rc_files=$((_rc_files + 1))
@@ -2346,9 +2349,15 @@ do_deploy_phase() {
     done
     # Honest no-op claim (review a S4, #424): with no rc file at all the
     # loop never ran — the log must not claim updates or installed hooks.
+    # Gate-refused rc files (#1016 a S1) are neither: they were found and
+    # skipped loud (per-file rows) — the summary names the skips instead
+    # of asserting the files were absent.
     if [ "$_rc_files" -gt 0 ]; then
         log "shell PATH config updated for $DEFAULT_USER""\
  (stale PATH exports cleaned in $_rc_cleaned rc file(s); wrapper bypass warning + ddev terminal hook installed)"
+    elif [ "$_rc_skipped" -gt 0 ]; then
+        log "rc hook writes skipped for $_rc_skipped user-managed symlink rc file(s)""\
+ — no PATH config written (skip rows above)"
     else
         log "no rc files found for $DEFAULT_USER (.bashrc/.zshrc/.profile) — no PATH config written"
     fi

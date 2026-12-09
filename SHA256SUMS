@@ -19,7 +19,7 @@ a7f909e2a8dab91f075a650ec8b28510753c6c7d1649f0cf682536cafc9a4242  files/opencode
 b3ad447c382be34c2e19d4f7d8b02c9ebc4e76b6a44c6cf1eecb59b0b97eb159  files/opencode-permissions-kit-lib/management/doctor.sh
 b9819973f3939605369d7ee95cceadb835c18618eb6c72ff47d7498b5ae3d416  files/opencode-permissions-kit-lib/management/status.sh
 37de856fc50103590e4d80ae9ccb9d85fb8420579f40dea7ee81044a62ebfc30  files/opencode-permissions-kit-lib/management/uninstall.sh
-04cf4ba420d3045e752868b0c81eee06a6ca018685338bf6be460d71e0e79ed2  files/opencode-permissions-kit-lib/management/update.sh
+c507bf7d237eded0e7d151518aba0bf32362e065aa5f179143c3f75454941652  files/opencode-permissions-kit-lib/management/update.sh
 3a1c23aeec59d985d574bcbc50420f3e318c51ce5c30685e5bb9b54c3615d971  files/opencode-permissions-kit-lib/py/jsonc-parser.py
 a87cd57fa1da53d9a1746e13b0466269095cb19041061b90790408b781503d39  files/opencode-permissions-kit-lib/py/tui-register.py
 dcb8b17188cab386608f95f5e4b2fe3ae0a0cf87e624c4661be08074f32fa1e8  files/opencode-permissions-kit-lib/sh/advisories.sh
@@ -35,7 +35,7 @@ be74e7728e116616d86a22e4ee9ab2a8af17362831d2c81620c8813408cfea88  files/opencode
 ba311c405eba55ea718e6d6f775f2a18ef049c01ef50cb6e39a0fcbf79a0f58d  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 17612345a1787fed8cc6a6532594194c0d4cea54edb36447dc26ccd76d58337f  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 8c55bc957e406fb0a4f5303034fe4356095483e8d31762f30bfaff9102812ee0  files/opencode-permissions-kit-lib/sh/handover-core.sh
-c335df48fb9734b28a4c3516b8412e5916874a4780d10d223592b7c1a6069913  files/opencode-permissions-kit-lib/sh/install-core.sh
+1f5337a9e1d65a6b1a40d1999c8d4c3ea9ece5c5e4578c017e2fa127c44075ae  files/opencode-permissions-kit-lib/sh/install-core.sh
 60e32b8def17612fe2a7ffc8a4988b29af515de565cf88ce76f00f7e2d668d80  files/opencode-permissions-kit-lib/sh/log.sh
 317f66256507b507bb419cf8b1eaf0a5e45ac11c0fdd1c1cf10db42be333b622  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
 0dbe1155f8d0f33add4094f447dc80970c5945c1dde8b0bc0960eac158297dd9  files/opencode-permissions-kit-lib/sh/path-sane.sh

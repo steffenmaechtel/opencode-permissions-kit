@@ -489,8 +489,9 @@ Operational notes:
   (`dev_home_sane`) refuses planted parents (issue #986, the #960 policy
   extended to the rc loops). What stays: the probe→edit windows are
   separate processes and not atomic — a link swapped in after the gate is
-  edited at its target in place (`sed -i --follow-symlinks`, same accepted
-  race class as the handover swaps above); there is no ownership check on
+  edited at its target in place (`sed -i --follow-symlinks`) or appended
+  through (`tee -a`; same accepted race class as the handover swaps
+  above); there is no ownership check on
   the rc target, but the bytes root writes are kit-constant (fixed hook
   lines, line-anchored deletes, constant rewrite strings); and an old
   deployed library without the walker keeps the update side's documented

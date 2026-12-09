@@ -789,7 +789,10 @@ done
 # without the walker — the weeks-old alpha cohort, shrinking with every
 # update) or truncated deployed lib AND an agent-planted parent link to
 # matter, and the ops behind the update-side gates (the tui.json
-# refresh, sync_tui_registration, tui_plugin_sync_user) are kit-side
+# refresh, sync_tui_registration, tui_plugin_sync_user, and since
+# #986 the rc-hook heal loop's root sed/tee writes at developer-home
+# rc paths — kit-constant bytes, leaf-gated even where the walker
+# stub passes) are kit-side
 # fixed-path mkdir/ln/chown/rm -rf, the staged_write family
 # (cp/chown/chmod/mv on a staged temp) and the kit-owned
 # tui-register.py via python3 -I (agent-home paths only as data

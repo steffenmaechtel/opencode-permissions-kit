@@ -2009,11 +2009,11 @@ else
     fail "update has sed -i arms without --follow-symlinks ($_wob_fl of $_wob_all flagged) (#893 WO-B)"
 fi
 # --- #986: the rc-loop link gate is wired --------------------------------------
-# The loop refuses a linked rc (the leaf row) and a walker-refused chain
-# (the fix-hint row) BEFORE the backup and every write arm; the behavioral
-# fixtures above drive both legs through update_redeploy_shell_hooks, these
-# pins hold the wiring itself.
-check_live "#986: rc loop leaf gate — the symlink row precedes every write (update)" "$LIB" \
+# Presence pins hold the wiring itself (each literal unique in the lib);
+# the leaf/chain ORDER and the loud rows' behavior are proven by the
+# behavioral fixtures above (_RCS leaf leg, _RCQ chain leg) — a presence
+# pin cannot see position (the label says "wired", not "precedes").
+check_live "#986: rc loop leaf gate row wired (update)" "$LIB" \
     -qF 'rc hook writes skipped: $cf is a symlink (user-managed)'
 check_live "#986: rc loop chain gate through the dev-home walker (update)" "$LIB" \
     -qF 'dev_home_sane "$DEFAULT_HOME" "$cf"'
