@@ -62,7 +62,7 @@ sudoers_deploy() {
             # the sed below would render a dash-leading owner token into
             # /etc/sudoers.d (visudo accepts those tokens; the deployed
             # grant would silently match no account, pr-00900 a X5).
-            echo "error: invalid DEFAULT_USER '$_sd_user_show' (allowed: letters, digits, '_', '.', '-';""\
+            printf '%s\n' "error: invalid DEFAULT_USER '$_sd_user_show' (allowed: letters, digits, '_', '.', '-';""\
  no leading '-' or '.', no trailing '.'; not 'ALL')" >&2
             return 1
             ;;

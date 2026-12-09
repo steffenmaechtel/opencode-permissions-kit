@@ -587,6 +587,10 @@ _git_heal_on() {
     _ghc_on_cur=""
     _ghc_on_cur_rc=0
     _ghc_on_cur=$(_ghc_dev_hooks_path "$_ghc_on_dev") || _ghc_on_cur_rc=$?
+    # Display twin of the git-config-derived hooksPath value (issue
+    # #1012 f AF2, the #846 idiom): the refusal detail renders STRIPPED;
+    # the raw value stays the comparison operand below.
+    _ghc_on_cur_show="$(printf '%s' "$_ghc_on_cur" | tr -d '\000-\037\177')"
     if [ "$_ghc_on_cur_rc" -eq 2 ]; then
         # #835 W1: refuse BEFORE anything is touched (the foreign-value
         # guard's consent discipline): a multi-valued carrier has no
@@ -600,7 +604,7 @@ _git_heal_on() {
     fi
     if [ -n "$_ghc_on_cur" ] && [ "$_ghc_on_cur" != "$(_ghc_hooksdir)" ]; then
         ui_error "git-heal: core.hooksPath for $_ghc_on_dev holds a foreign value — leaving it untouched"
-        ui_detail "($_ghc_on_cur)"
+        ui_detail "($_ghc_on_cur_show)"
         ui_detail "remove it yourself as $_ghc_on_dev (git config --global --unset core.hooksPath, or"
         ui_detail "delete the core.hooksPath line from ~/.gitconfig / ~/.config/git/config —"
         ui_detail "the unset can miss the XDG carrier on older gits),"
@@ -830,6 +834,9 @@ _git_heal_off() {
     _ghc_off_cur=""
     _ghc_off_cur_rc=0
     _ghc_off_cur=$(_ghc_dev_hooks_path "$_ghc_off_dev") || _ghc_off_cur_rc=$?
+    # Display twin (issue #1012 f AF2, the #846 idiom): the refusal
+    # detail renders STRIPPED; the raw value stays the operands below.
+    _ghc_off_cur_show="$(printf '%s' "$_ghc_off_cur" | tr -d '\000-\037\177')"
     if [ "$_ghc_off_cur_rc" -eq 2 ]; then
         # #835 W1: a multi-valued carrier hides a kit-owned line behind
         # the last value (or behind git's own multi-refusal) — off
@@ -897,7 +904,7 @@ _git_heal_off() {
         _ghc_off_masked=$(_ghc_off_unset_kit "$_ghc_off_dev" "$_ghc_off_home") ||
             _ghc_off_mask_rc=$?
         ui_success "git heal hooks off — core.hooksPath holds a foreign value"
-        ui_detail "($_ghc_off_cur) — left untouched"
+        ui_detail "($_ghc_off_cur_show) — left untouched"
     fi
     if [ -n "$_ghc_off_masked" ]; then
         ui_detail "masked kit-owned copy unset from: $_ghc_off_masked"

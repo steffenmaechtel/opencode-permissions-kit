@@ -39,6 +39,11 @@ check_live "sudoers-deploy refusal row renders the stripped user (#1012 e AE6)" 
     "$LIB" -qF "invalid DEFAULT_USER '\$_sd_user_show'"
 check_live "sudoers-deploy arms the refusal display twin (#1012 e AE6)" \
     "$LIB" -qF '_sd_user_show="$(printf'
+# AF3 (issue #1012 f): the refusal renderer is printf %s (backslash-safe
+# under dash) — a plain echo would re-materialize \033-style escapes
+# the strip deliberately leaves alone.
+check_live "sudoers-deploy refusal row renders via printf %s (#1012 f AF3)" \
+    "$LIB" -qF 'printf '"'"'%s\n'"'"' "error: invalid DEFAULT_USER'
 
 check() {
     _d="$1"

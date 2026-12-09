@@ -52,6 +52,22 @@ if [ "${_ad5_n:-0}" -eq 7 ]; then
 else
     fail "git-heal: the pointer skip display family found ${_ad5_n:-0} of 7 (#1012 d AD5)"
 fi
+# AF2 (issue #1012 f): the foreign-value refusal details render the
+# git-config-derived hooksPath value STRIPPED — twins armed in both
+# functions (#846 idiom). COUNT-based per function range (arming +
+# render = 2), the AC4 pattern.
+_af2_on_n="$(sed -n '/^_git_heal_on() {/,/^}$/p' "$CORE" | grep -cF '_ghc_on_cur_show' || true)"
+if [ "${_af2_on_n:-0}" -eq 2 ]; then
+    pass "git-heal on: foreign-value detail renders the stripped value (#1012 f AF2)"
+else
+    fail "git-heal: the on foreign-value display family found ${_af2_on_n:-0} of 2 (#1012 f AF2)"
+fi
+_af2_off_n="$(sed -n '/^_git_heal_off() {/,/^}$/p' "$CORE" | grep -cF '_ghc_off_cur_show' || true)"
+if [ "${_af2_off_n:-0}" -eq 2 ]; then
+    pass "git-heal off: foreign-value detail renders the stripped value (#1012 f AF2)"
+else
+    fail "git-heal: the off foreign-value display family found ${_af2_off_n:-0} of 2 (#1012 f AF2)"
+fi
 WORK="$(work_new)"
 
 # The unit overrides every GH_* consumer documents (git-heal-core.sh

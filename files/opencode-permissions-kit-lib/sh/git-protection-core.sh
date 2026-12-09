@@ -1954,10 +1954,14 @@ _gp_nail_one() {
 # sanity re-checked at use time (#754 a A5).
 _gp_revert_one() {
     _gpr_p=$1
+    # Display twin (issue #1012 f AF4, the #846 idiom): the refusal rows
+    # render the CLI-typed operand STRIPPED; the raw value stays the
+    # gates' operand below.
+    _gpr_p_show="$(printf '%s' "$_gpr_p" | tr -d '\000-\037\177')"
     case "$_gpr_p" in
         /*) ;;
         *)
-            ui_error "not an absolute path: $_gpr_p"
+            ui_error "not an absolute path: $_gpr_p_show"
             return 1
             ;;
     esac
@@ -1969,11 +1973,11 @@ _gp_revert_one() {
     case "$_gpr_pf_rc" in
         0) ;;
         3)
-            ui_error "project path refused (the whole filesystem is out of scope): $_gpr_p"
+            ui_error "project path refused (the whole filesystem is out of scope): $_gpr_p_show"
             return 1
             ;;
         *)
-            ui_error "malformed project path (dot, empty segment, whitespace, or glob): $_gpr_p"
+            ui_error "malformed project path (dot, empty segment, whitespace, or glob): $_gpr_p_show"
             return 1
             ;;
     esac
@@ -2274,7 +2278,7 @@ _gp_projects() {
         # the note rides stderr, stdout is the data channel.
         find "$_gp_root_norm" -name .git \( -type d -o -type f \) -print0 >>"$_gpp_nul" 2>/dev/null ||
             printf 'git-protection: scan may be incomplete under %s (unreadable)\n' \
-                "$_gp_root_norm" >&2
+                "$(printf '%s' "$_gp_root_norm" | tr -d '\000-\037\177')" >&2
     done <"$_gpp_conf"
     if ! python3 -I -c '
 import sys

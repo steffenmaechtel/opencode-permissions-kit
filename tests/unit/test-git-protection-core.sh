@@ -96,6 +96,23 @@ fi
 # forms, not control bytes).
 check_live "protection: refused-conf row renders the stripped root (#1012 e AE2)" \
     "$CORE" -qF '"$_gpp_why" "$(printf '"'"'%s'"'"' "$_gpp_root" | tr -d'
+# AF4 (issue #1012 f): _gp_revert_one arms the display twin and all
+# THREE refusal rows render it — COUNT-based over the function range
+# (arming + 3 rows), the AC4 pattern.
+_af4_n="$(sed -n '/^_gp_revert_one() {/,/^}$/p' "$CORE" | grep -cF '_gpr_p_show' || true)"
+if [ "${_af4_n:-0}" -eq 4 ]; then
+    pass "protection: revert refusal rows render the stripped operand (arming + 3) (#1012 f AF4)"
+else
+    fail "protection: the revert display family found ${_af4_n:-0} of 4 (#1012 f AF4)"
+fi
+# AF5 (issue #1012 f): the scan-incomplete row renders the post-gate
+# root STRIPPED — the gate refuses whitespace forms only, so a control
+# byte can reach this render (the sudoers post-gate guarantee does not
+# exist here).
+check_live "protection: scan-incomplete row renders the stripped root (#1012 f AF5)" \
+    "$CORE" -qF 'scan may be incomplete under %s (unreadable)'
+check_live "protection: scan-incomplete row strip fragment (#1012 f AF5)" \
+    "$CORE" -qF '"$(printf '"'"'%s'"'"' "$_gp_root_norm" | tr -d'
 WORK="$(work_new)"
 
 command -v git >/dev/null 2>&1 || {

@@ -1096,7 +1096,7 @@ ddev_handover_root() {
     case "$dhr_root" in
         *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
             printf '  warn: %s is a malformed root (dot/empty segment, whitespace, or glob) — refusing the ddev handover\n' \
-                "$dhr_root" >&2
+                "$dhr_show" >&2
             return 1
             ;;
     esac
@@ -1139,7 +1139,7 @@ ddev_handover_root() {
     # _dhr_entry_one per entry, the former loop body verbatim.
     if [ -z "${OPK_DDEV_HANDOVER_LIB:-}" ] || [ ! -f "$OPK_DDEV_HANDOVER_LIB" ]; then
         printf '%s\n' "  warn: OPK_DDEV_HANDOVER_LIB is unset or missing — the .ddev scan""\
- worker cannot run for $dhr_root (broken kit pairing?)" >&2
+ worker cannot run for $dhr_show (broken kit pairing?)" >&2
         return 1
     fi
     # Named-cause mktemp guard (#431 B4 class, the #479 a F18 family):
@@ -1148,7 +1148,7 @@ ddev_handover_root() {
     # entry stubs' refuse-loud contract); the next update rescans.
     _dhr_nul="$(mktemp "${TMPDIR:-/tmp}/opk-dhr-scan.XXXXXXXX")" || {
         printf '%s\n' "  warn: mktemp failed (is \$TMPDIR writable?) — cannot stage the""\
- .ddev scan stream, handover scan refused for $dhr_root" >&2
+ .ddev scan stream, handover scan refused for $dhr_show" >&2
         return 1
     }
     if command -v _tmp_track >/dev/null 2>&1; then
