@@ -4725,13 +4725,13 @@ fi
 # final-state conjunct is link-aware ([ -f ] follows links) and the
 # module twin cleans a link landed at the gitfile name. The stubs
 # inject the swap at a staging fork — the chmod stub lands inside the
-# chown->chmod window (the next act's recheck catches it), the chown
-# stub inside mktemp->chmod (the pre-chmod recheck must fire BEFORE
-# chmod runs for the victim's mode to survive), the mv stub inside
-# the recheck->mv residual window — each passing through to the real
-# binary first (the house stub idiom, the path baked at write time).
-# Control arms first: the same fixtures unstubbed stay green (the
-# stub fires the gate, not the fixture).
+# chmod->setfacl window (the next act's recheck catches it), the
+# chown stub inside chown->chmod (the pre-chmod recheck must fire
+# BEFORE chmod runs for the victim's mode to survive), the mv stub
+# inside the recheck->mv residual window — each passing through to
+# the real binary first (the house stub idiom, the path baked at
+# write time). Control arms first: the same fixtures unstubbed stay
+# green (the stub fires the gate, not the fixture).
 printf '%s\n' "$WORK/roots/r1" "$WORK/roots/r8" >"$CONF"
 
 _mkrepo "$WORK/roots/r1/ptctl"
@@ -4749,8 +4749,8 @@ cat >"$WORK/ptsw-bin/chmod" <<STUB_EOF
 #!/bin/sh
 # test stub: chmod passes through to the real binary, then swaps the
 # staged project pointer temp for a symlink to attacker bytes (#1023
-# swap injection — the swap lands inside the chown->chmod window; the
-# following act's recheck catches it before the mv).
+# swap injection — the swap lands inside the chmod->setfacl window;
+# the following act's recheck catches it before the mv).
 $(command -v chmod) "\$@"
 for a in "\$@"; do
     case "\$a" in
@@ -4769,10 +4769,10 @@ _out=$(_core_run 'PATH="$WORK/ptsw-bin:$PATH" _gp_migrate_one "$WORK/roots/r1/pt
 if [ "$_rc" != 0 ] &&
     printf '%s' "$_out" | grep -qF 'the staged pointer temp turned into a symlink mid-stage' &&
     [ -d "$WORK/roots/r1/ptsw/.git" ] && [ ! -L "$WORK/roots/r1/ptsw/.git" ] &&
-    git -C "$WORK/roots/r1/ptsw" status --porcelain >/dev/null 2>&1 &&
+    git -C "$WORK/roots/r1/ptsw" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
     [ "$(cat "$WORK/ptsw-attacker" 2>/dev/null)" = "attacker bytes" ] &&
     [ -z "$(ls "$WORK/roots/r1/ptsw/".git.opk* 2>/dev/null || true)" ]; then
-    pass "#1023: a swapped project pointer temp refuses loud, rolls back — the swap target survives (rm kept the link)"
+    pass "#1023: a swapped project pointer temp refuses loud, rolls back — the swap target survives (rm removed the link only)"
 else
     fail "#1023 project-pointer swap arm (rc=$_rc out=$_out git=$(ls -ld "$WORK/roots/r1/ptsw/.git" 2>/dev/null))"
 fi
@@ -4864,7 +4864,7 @@ _out=$(_core_run 'PATH="$WORK/ptcw-bin:$PATH" _gp_migrate_one "$WORK/roots/r1/pt
 if [ "$_rc" != 0 ] &&
     printf '%s' "$_out" | grep -qF 'the staged pointer temp turned into a symlink mid-stage' &&
     [ -d "$WORK/roots/r1/ptcw/.git" ] &&
-    git -C "$WORK/roots/r1/ptcw" status --porcelain >/dev/null 2>&1 &&
+    git -C "$WORK/roots/r1/ptcw" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
     [ "$(stat -c %a "$WORK/ptcw-victim")" = 600 ] &&
     [ "$(cat "$WORK/ptcw-victim" 2>/dev/null)" = "attacker bytes" ] &&
     [ -z "$(ls "$WORK/roots/r1/ptcw/".git.opk* 2>/dev/null || true)" ]; then
@@ -4940,7 +4940,7 @@ _out=$(_core_run 'PATH="$WORK/ptmv-bin:$PATH" _gp_migrate_one "$WORK/roots/r1/pt
 if [ "$_rc" != 0 ] &&
     printf '%s' "$_out" | grep -qF 'the .git name is not a regular file after the pointer rename' &&
     [ -d "$WORK/roots/r1/ptmv/.git" ] && [ ! -L "$WORK/roots/r1/ptmv/.git" ] &&
-    git -C "$WORK/roots/r1/ptmv" status --porcelain >/dev/null 2>&1 &&
+    git -C "$WORK/roots/r1/ptmv" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
     [ "$(cat "$WORK/ptmv-attacker" 2>/dev/null)" = "attacker bytes" ]; then
     pass "#1023: a swap inside the recheck->mv residual window fires the link-aware conjunct — rolled back (Q3)"
 else
