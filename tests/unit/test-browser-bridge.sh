@@ -884,6 +884,9 @@ fi
 # so a trailing input-redirect failure would leak the shell's own error line
 # past the probe's 2>/dev/null. On an unreadable conf the probe must come
 # back rc 1 (absent arm) with EMPTY stderr.
+# Root-run suites bypass mode 000 (no open failure) — there this pin passes
+# for an unrelated reason and carries no regression sensitivity; non-root
+# runs (the house norm: CI lanes, sandbox policy) discriminate (#1008 b A7).
 printf '[boot]\nsystemd=true\n' >"$WORK/crlf-unreadable.conf"
 chmod 000 "$WORK/crlf-unreadable.conf"
 _uconf_rc=0
@@ -947,9 +950,9 @@ fi
 # 39. wiring: the external verdicts route through the CRLF-tolerant probe
 # (as-opencode-core sources no bridge lib — its inline tr pass is the one
 # non-helper spelling), plus the fail-safe stub arms at the entries
-check_live "wrapper warning reads the carrier through a CRLF pass (#968 W12)" \
+check_live "wrapper warning reads the carrier through a CRLF pass, seam-driveable (#968 W12, #1008 b A6)" \
     "$REPO/files/opencode-permissions-kit-lib/sh/as-opencode-core.sh" \
-    -Fq "tr -d '\r' 2>/dev/null </etc/wsl.conf"
+    -Fq 'tr -d '\''\r'\'' 2>/dev/null <"${OPK_WSL_CONF-/etc/wsl.conf}"'
 check_live "install wording routes through the CRLF-tolerant probe (#968 W12)" \
     "$REPO/files/opencode-permissions-kit-lib/sh/install-core.sh" \
     -qF 'browser_bridge_carrier_present'
