@@ -720,9 +720,13 @@ _fsb_heal_pin() {
     # the chmod spawn ITSELF still re-modes the dereferenced target —
     # the wave narrowed that leg from two sudo spawns to one, the
     # spawn-length race stays accepted residual (no atomic
-    # check-and-act in POSIX sh). setfacl carries -P (pr-01017 a Q1):
-    # it never dereferences on any timing; its recheck stays for the
-    # loud skip instead of a silent no-op on a swapped link. Component
+    # check-and-act in POSIX sh). setfacl carries -P (pr-01017 a Q1,
+    # pr-01017 b B1: probed on acl 2.3.2 — `-P -b` on a link operand
+    # leaves the target's ACL intact; 2.2.x-era man pages documented
+    # -P as -R-gated and an accept-and-ignore build is an unverified
+    # boundary, so the no-dereference claim is scoped to the probed
+    # line): its recheck stays for the loud skip instead of a silent
+    # no-op on a swapped link. Component
     # residual (pr-01017 a S2): the comp walk runs once, above — a
     # component swapped after it keeps every leaf recheck green (lstat
     # follows mid-path links) and the acts reach THROUGH it; same
@@ -737,7 +741,7 @@ _fsb_heal_pin() {
         _fsb_heal_skip "$_fshp_p"
         return 0
     }
-    _fsb_sudo setfacl -P -b "$_fshp_p" || _fsb_heal_err "$_fshp_p" "setfacl -b"
+    _fsb_sudo setfacl -P -b "$_fshp_p" || _fsb_heal_err "$_fshp_p" "setfacl -P -b"
     return 0
 }
 

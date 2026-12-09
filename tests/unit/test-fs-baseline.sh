@@ -339,8 +339,9 @@ fi
 
 # #990 recheck pins (the chmod/setfacl legs of the heal pin): chmod has
 # no no-dereference flag, so its act is paired with an immediate
-# [ -L ] recheck; setfacl carries -P (never dereferences — pr-01017 a
-# Q1) and keeps its recheck for the loud skip. Deterministic swaps
+# [ -L ] recheck; setfacl carries -P (no dereference, probed on
+# acl 2.3.2 — pr-01017 a Q1, boundary pr-01017 b B1) and keeps its
+# recheck for the loud skip. Deterministic swaps
 # through the FS_SUDO seam make the race exact: the first stub replaces
 # the operand with a symlink ON the chown act, the second ON the chmod
 # act — each drive then must NOT issue the act that follows the swap
