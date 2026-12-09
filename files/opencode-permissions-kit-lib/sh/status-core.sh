@@ -335,14 +335,21 @@ status_section_core() {
     # the stamp) — colliding with the "2 = warnings only" verdict contract.
     _oc_home=$(getent passwd "${DEFAULT_USER:-${USER:-}}" 2>/dev/null | cut -d: -f6 || true)
     _oc_home="${_oc_home:-/home/${DEFAULT_USER:-${USER:-}}}"
-    _oc_kit_wrapper="/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode"
     _oc_bins=""
     for _ocn in opencode opencode2; do
         _ocp="$_oc_home/.opencode/bin/$_ocn"
-        if [ -e "$_ocp" ] && { [ ! -L "$_ocp" ] ||
-            [ "$(readlink -f "$_ocp" 2>/dev/null || echo "$_ocp")" != "$_oc_kit_wrapper" ]; }; then
-            _oc_bins="$_oc_bins ~/.opencode/bin/$_ocn"
+        [ -e "$_ocp" ] || continue
+        if [ -L "$_ocp" ]; then
+            case "$(readlink -f "$_ocp" 2>/dev/null || echo "$_ocp")" in
+                # Kit-tree suffix (issue #968 W10, #1012 a A2): name-only
+                # classification — checkout copies are the intended kit
+                # population; a name-shaped plant classifies kit too
+                # (accepted deliberately; the census row is a warning
+                # surface).
+                */opencode-permissions-kit/bin/opencode-as-opencode) continue ;;
+            esac
         fi
+        _oc_bins="$_oc_bins ~/.opencode/bin/$_ocn"
     done
     _oc_pin=""
     if [ -f "$_oc_home/.config/openchamber/settings.json" ]; then
@@ -625,8 +632,13 @@ status_section_git_heal() {
         # silently loses its lockout rows otherwise — one notice per
         # affected root keeps the section honest. BOTH .git shapes
         # (#777): classic directories and pointer FILES.
-        find "$_st_gh_root" -name .git \( -type d -o -type f \) >>"$_st_gh_raw" 2>/dev/null ||
-            ui_detail "git-heal: lockout rows may be incomplete under $_st_gh_root (unreadable)"
+        find "$_st_gh_root" -name .git \( -type d -o -type f \) >>"$_st_gh_raw" 2>/dev/null || {
+            # Render strip (issue #1012 a A8, the #846 idiom): the notice
+            # prints the conf-derived root stripped; the find operand
+            # above stays raw.
+            _st_gh_show="$(printf '%s' "$_st_gh_root" | tr -d '\000-\037\177')"
+            ui_detail "git-heal: lockout rows may be incomplete under $_st_gh_show (unreadable)"
+        }
     done <"$PROJECTS_CONF"
     # Resolve in the MAIN shell (the on-sweep twin's shape). Dirs land
     # in the lockout list AND the detection list; resolved pointer
@@ -1660,27 +1672,31 @@ status_section_projects() {
             # missing" row (exit 1 over an annotation). Writers emit bare
             # paths only; comments are a reader-side affordance.
             case "$root" in '#'*) continue ;; esac
+            # Render strip (issue #1012 a A8, the #846 idiom): the
+            # conf-derived root prints stripped in every verdict row; the
+            # raw value stays the [ -L ]/[ -d ]/stat/blocker operand.
+            _st_rootshow="$(printf '%s' "$root" | tr -d '\000-\037\177')"
             # Symlinked root (review a X4, issue #245): a link's mode is
             # always 777, so the setgid check below would fire for EVERY
             # link entry and recommend a refresh that now skips links with
             # a warning — an advice loop with no exit. Name the cause.
             # Before [ -d ] so a dangling link reports as a symlink (S3).
             if [ -L "$root" ]; then
-                ui_atten "$root" "symlinked root — register the target directory instead"
+                ui_atten "$_st_rootshow" "symlinked root — register the target directory instead"
                 continue
             fi
             [ -d "$root" ] || {
-                ui_miss "$root" "directory missing"
+                ui_miss "$_st_rootshow" "directory missing"
                 continue
             }
             # setgid on the root is what keeps new files in the sharing group
             root_mode=$(stat -c %a "$root" 2>/dev/null || echo "?")
             if [ "$root_mode" = "?" ]; then
-                ui_atten "$root" "mode unreadable (stat failed) — run config.sh refresh"
+                ui_atten "$_st_rootshow" "mode unreadable (stat failed) — run config.sh refresh"
             elif [ $((0${root_mode} & 02000)) -ne 0 ]; then
-                ui_have "$root" "setgid ($root_mode) + ACLs"
+                ui_have "$_st_rootshow" "setgid ($root_mode) + ACLs"
             else
-                ui_atten "$root" "missing setgid bit — run config.sh refresh"
+                ui_atten "$_st_rootshow" "missing setgid bit — run config.sh refresh"
             fi
             # Ancestor traversal: the baseline fixes the root DOWN, but a
             # blocked ancestor (0750 developer home) keeps the agent from
@@ -1693,12 +1709,12 @@ status_section_projects() {
                     # "blocks traversal" warning over a probe that died.
                     # (#621 a M2) rc 2 fires from stat AND ACL probes —
                     # the row names the class, not one tool.
-                    ui_kv "$root" "traversal unknown — an ancestor probe failed (stat or ACL)"
+                    ui_kv "$_st_rootshow" "traversal unknown — an ancestor probe failed (stat or ACL)"
                     ;;
                 "")
                     ;;
                 *)
-                    ui_atten "$root" "unreachable for $OPENCODE_USER — $_st_block blocks traversal""\
+                    ui_atten "$_st_rootshow" "unreachable for $OPENCODE_USER — $_st_block blocks traversal""\
  (fix: sudo opk config refresh)"
                     ;;
             esac

@@ -515,6 +515,63 @@ else
     fail "refusal list (#735): a well-formed conf must list its root with no skip note (rc=$_rf_rc out=$_rf_out)"
 fi
 
+# 7d+. render strip (issue #968 W11): the listing runs every conf-derived
+# value through the #846 tr-strip before it prints — the form gate
+# refuses whitespace, glob and dot-form bytes but not the remaining
+# controls (ESC, DEL), and a hand-edited line carrying them must not
+# reach the terminal raw. The raw line stays the gate's operand: the
+# ESC root is still LISTED, with its control bytes stripped from the
+# displayed row.
+printf '%s\n' "$WORK/form/root" >"$WORK/form/conf-list-esc"
+printf '%b\n' "$WORK/form/esc\033inj" >>"$WORK/form/conf-list-esc"
+_rf_rc=0
+_rf_out="$(refusal_out "$WORK/form/conf-list-esc")" || _rf_rc=$?
+if [ "$_rf_rc" -eq 1 ] && printf '%s' "$_rf_out" | grep -qF -- "- $WORK/form/escinj"; then
+    pass "refusal render strip (#968 W11): the ESC line is listed with its control bytes stripped"
+else
+    fail "refusal render strip (#968 W11): ESC line missing or unstripped (rc=$_rf_rc out=$_rf_out)"
+fi
+if printf '%s' "$_rf_out" | grep -q "$(printf '\033')"; then
+    fail "refusal render strip (#968 W11): a raw ESC byte reached the refusal screen"
+else
+    pass "refusal render strip (#968 W11): no raw ESC byte on the refusal screen"
+fi
+
+# the serve-fallback notes carry the same strip: a conf-promoted
+# fallback renders tr-stripped, the raw value stays the cd operand
+# (exercised through the same stubbed probe shape as the 7c arms).
+_scf_dir="$WORK/serve/esc$(printf '\033')inj"
+mkdir -p "$_scf_dir"
+printf '%s\n' "$_scf_dir" >"$WORK/serve/conf-esc"
+_scf_rc=0
+_scf_out=$(
+    (
+        . "$LIB"
+        RED='' YELLOW='' NC='' HEADLESS=false
+        CWD="$WORK/serve/unreachable-cwd"
+        cwd_probe() {
+            case "$1" in
+                "$CWD") printf unreadable ;;
+                *) printf readable ;;
+            esac
+        }
+        PROJECTS_CONF="$WORK/serve/conf-esc"
+        wrapper_serve_cwd_fallback serve
+    ) 2>&1
+) || _scf_rc=$?
+if [ "${_scf_rc:-0}" -eq 0 ] &&
+    printf '%s' "$_scf_out" | grep -qF 'Falling back to' &&
+    printf '%s' "$_scf_out" | grep -qF -- "$WORK/serve/escinj"; then
+    pass "serve fallback render strip (#968 W11): the promoted root prints with its control bytes stripped"
+else
+    fail "serve fallback render strip (#968 W11): fallback row missing or unstripped (rc=${_scf_rc:-0} out=$_scf_out)"
+fi
+if printf '%s' "$_scf_out" | grep -q "$(printf '\033')"; then
+    fail "serve fallback render strip (#968 W11): a raw ESC byte reached the fallback notes"
+else
+    pass "serve fallback render strip (#968 W11): no raw ESC byte in the fallback notes"
+fi
+
 # 7e. wiring census: the gate sits in every conf loop -- one call in
 # the validation and in the listing, two in the serve fallback (one
 # per pass) -- and the lib's conf-reading loops number exactly those

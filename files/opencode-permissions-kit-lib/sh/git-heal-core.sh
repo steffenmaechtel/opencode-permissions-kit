@@ -480,6 +480,10 @@ _ghc_root_ok() {
 #     the storage pins hold.
 _ghc_pt_target() {
     _ghc_pt_file=$1
+    # Display twin (issue #1012 d AD5, e close-out, the #846 idiom): the
+    # skip rows render the find-derived pointer path STRIPPED — the raw
+    # value stays every [ -f ]/sed/case operand below.
+    _ghc_pt_show="$(printf '%s' "$_ghc_pt_file" | tr -d '\000-\037\177')"
     [ -f "$_ghc_pt_file" ] || return 1
     # Review a A1 (L5 re-check, #875): the gate above is stale at open
     # time — a pointer name swapped to a FIFO in the window would hang
@@ -489,7 +493,7 @@ _ghc_pt_target() {
     _ghc_pt_t=$(sed -n 's/^gitdir: //p' "$_ghc_pt_file" 2>/dev/null | head -n 1)
     case "$_ghc_pt_t" in
         '')
-            ui_detail "skip (pointer): no gitdir: line: $_ghc_pt_file"
+            ui_detail "skip (pointer): no gitdir: line: $_ghc_pt_show"
             return 1
             ;;
     esac
@@ -497,13 +501,13 @@ _ghc_pt_target() {
         /*) ;;
         *)
             ui_detail "skip (pointer): relative target (submodule form -- .git/modules is developer-pinned,""\
- never healed): $_ghc_pt_file"
+ never healed): $_ghc_pt_show"
             return 1
             ;;
     esac
     case "$_ghc_pt_t" in
         *[[:cntrl:]]*)
-            ui_detail "skip (pointer): target carries a control byte: $_ghc_pt_file"
+            ui_detail "skip (pointer): target carries a control byte: $_ghc_pt_show"
             return 1
             ;;
     esac
@@ -514,12 +518,12 @@ _ghc_pt_target() {
         esac
     done
     [ -n "$_ghc_pt_t" ] || {
-        ui_detail "skip (pointer): target is the filesystem root: $_ghc_pt_file"
+        ui_detail "skip (pointer): target is the filesystem root: $_ghc_pt_show"
         return 1
     }
     case "$_ghc_pt_t" in
         *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
-            ui_detail "skip (pointer): malformed target (dot, empty segment, whitespace, or glob): $_ghc_pt_file"
+            ui_detail "skip (pointer): malformed target (dot, empty segment, whitespace, or glob): $_ghc_pt_show"
             return 1
             ;;
     esac
@@ -561,7 +565,7 @@ _ghc_pt_target() {
                 ;;
         esac
     fi
-    ui_detail "skip (pointer): target outside the storage root and not a .git dir (foreign or planted): $_ghc_pt_file"
+    ui_detail "skip (pointer): target outside the storage root and not a .git dir (foreign or planted): $_ghc_pt_show"
     return 1
 }
 
@@ -583,6 +587,10 @@ _git_heal_on() {
     _ghc_on_cur=""
     _ghc_on_cur_rc=0
     _ghc_on_cur=$(_ghc_dev_hooks_path "$_ghc_on_dev") || _ghc_on_cur_rc=$?
+    # Display twin of the git-config-derived hooksPath value (issue
+    # #1012 f AF2, the #846 idiom): the refusal detail renders STRIPPED;
+    # the raw value stays the comparison operand below.
+    _ghc_on_cur_show="$(printf '%s' "$_ghc_on_cur" | tr -d '\000-\037\177')"
     if [ "$_ghc_on_cur_rc" -eq 2 ]; then
         # #835 W1: refuse BEFORE anything is touched (the foreign-value
         # guard's consent discipline): a multi-valued carrier has no
@@ -596,7 +604,7 @@ _git_heal_on() {
     fi
     if [ -n "$_ghc_on_cur" ] && [ "$_ghc_on_cur" != "$(_ghc_hooksdir)" ]; then
         ui_error "git-heal: core.hooksPath for $_ghc_on_dev holds a foreign value — leaving it untouched"
-        ui_detail "($_ghc_on_cur)"
+        ui_detail "($_ghc_on_cur_show)"
         ui_detail "remove it yourself as $_ghc_on_dev (git config --global --unset core.hooksPath, or"
         ui_detail "delete the core.hooksPath line from ~/.gitconfig / ~/.config/git/config —"
         ui_detail "the unset can miss the XDG carrier on older gits),"
@@ -690,7 +698,14 @@ _git_heal_on() {
                     3) _ghc_on_why="system path is never a project root" ;;
                     *) _ghc_on_why="not an absolute root, or malformed (dot, empty segment, whitespace, or glob)" ;;
                 esac
-                ui_detail "skip (conf): $_ghc_on_why: $_ghc_on_root"
+                # Render strip (issue #1012 a A8/b AB2, the #846 idiom): the
+                # refusal note prints the REFUSED conf line stripped —
+                # the malformed population is exactly the class
+                # wrapper_refusal strips. The raw value was the
+                # normalizer's operand ABOVE; the accepted path continues
+                # on the normalized form.
+                _ghc_on_show="$(printf '%s' "$_ghc_on_root" | tr -d '\000-\037\177')"
+                ui_detail "skip (conf): $_ghc_on_why: $_ghc_on_show"
                 continue
             fi
             _ghc_on_root="$_ghc_root_norm"
@@ -732,9 +747,9 @@ _git_heal_on() {
                     # detail line names the run, not a per-file result
                     # (#674 a A2 — the audit log carries those; the
                     # failure rows ride it too since #820 G6).
-                    ui_detail "operand set re-pinned for $_ghc_on_gd"
+                    ui_detail "operand set re-pinned for $(printf '%s' "$_ghc_on_gd" | tr -d '\000-\037\177')"
                 else
-                    ui_detail "operand heal skipped for $_ghc_on_gd (see messages above)"
+                    ui_detail "operand heal skipped for $(printf '%s' "$_ghc_on_gd" | tr -d '\000-\037\177') (see messages above)"
                 fi
             done
         # Layer separation (issue #695: the old "heal ran for" wording
@@ -819,6 +834,9 @@ _git_heal_off() {
     _ghc_off_cur=""
     _ghc_off_cur_rc=0
     _ghc_off_cur=$(_ghc_dev_hooks_path "$_ghc_off_dev") || _ghc_off_cur_rc=$?
+    # Display twin (issue #1012 f AF2, the #846 idiom): the refusal
+    # detail renders STRIPPED; the raw value stays the operands below.
+    _ghc_off_cur_show="$(printf '%s' "$_ghc_off_cur" | tr -d '\000-\037\177')"
     if [ "$_ghc_off_cur_rc" -eq 2 ]; then
         # #835 W1: a multi-valued carrier hides a kit-owned line behind
         # the last value (or behind git's own multi-refusal) — off
@@ -886,7 +904,7 @@ _git_heal_off() {
         _ghc_off_masked=$(_ghc_off_unset_kit "$_ghc_off_dev" "$_ghc_off_home") ||
             _ghc_off_mask_rc=$?
         ui_success "git heal hooks off — core.hooksPath holds a foreign value"
-        ui_detail "($_ghc_off_cur) — left untouched"
+        ui_detail "($_ghc_off_cur_show) — left untouched"
     fi
     if [ -n "$_ghc_off_masked" ]; then
         ui_detail "masked kit-owned copy unset from: $_ghc_off_masked"

@@ -40,8 +40,12 @@
 #     never fails -- visibility without CI breakage.
 #
 # Metric note: awk's length() counts bytes in the C locale -- em-dashes
-# and friends count their UTF-8 bytes. That is fine here: the ratchet
-# only ever compares like with like. The leading-whitespace strip and
+# and friends count their UTF-8 bytes. The measure awk pins LC_ALL=C so
+# the byte metric is host-independent (#1012 e AE3): an unpinned awk
+# counted CHARACTERS on a UTF-8-locale host, and the committed baseline
+# encoded that accident -- under the pinned C locale the over-120-byte
+# shipped lines are grandfathered baseline rows (regen diff reviewed).
+# The leading-whitespace strip and
 # the markdown frontmatter strip are applied in ALL three measurements
 # (baseline regen, growth check, trend) via the shared measure() helper
 # so the metric stays consistent everywhere; each metric switch
@@ -146,7 +150,7 @@ measure_file() {
              ok && $0 == "---" { found = 1; exit }
              END { exit !found }' "$_mf" && _strip=1
     fi
-    awk -v lim="$_ml" -v f="$_mf" -v fm="$_strip" '
+    LC_ALL=C awk -v lim="$_ml" -v f="$_mf" -v fm="$_strip" '
         FNR == 1 && fm && $0 == "---" { infm = 1; next }
         fm && infm { if ($0 == "---") infm = 0; next }
         { sub(/^[[:space:]]+/, "") }
@@ -183,7 +187,14 @@ if [ "${1:-}" = "--regen" ]; then
         echo "line length ratchet: FAILED (--regen measured no files — scope walk broken, or the tree hit zero deliberately: re-baseline by hand)" >&2
         exit 1
     fi
+    _regen_mode=""
+    [ -f "$BASELINE" ] && _regen_mode=$(stat -c %a "$BASELINE" 2>/dev/null)
     mv "$_regen_tmp" "$BASELINE"
+    # Restore the replaced baseline's mode: the regen tmp file inherits
+    # the runner's umask (600 on restrictive hosts) and the mv replaces
+    # the baseline wholesale — without this a maintainer of another
+    # account loses read access (#1012 g, live instance this wave).
+    chmod "${_regen_mode:-664}" "$BASELINE"
     echo "baseline regenerated: $(wc -l <"$BASELINE" | tr -d ' ') entries -> $BASELINE"
     exit 0
 fi
@@ -306,6 +317,34 @@ else
     fi
     chmod 644 "$T1M/files/x/long2.sh"
 fi
+
+# Mode preservation (#1012 g, live instance; h AH8 moved it out of
+# the non-root branch — the probe has no root dependency): the regen
+# tmp file
+# inherits the runner's umask — on a restrictive host the replaced
+# baseline came out 600 and a maintainer of another account lost
+# read access (and the checkout's group-write edit path). The fix
+# restores the pre-regen mode (the checkout carries 664 so the
+# agent keeps the group-write edit path); the probe forces umask
+# 077 so the discrimination is deterministic on any host (without
+# the restore the mirrored baseline ends 600).
+chmod 664 "$T1M/files/x/long2.sh"
+chmod 664 "$T1M/tests/unit/line-length-baseline.txt"
+(cd "$T1M" && umask 077 && sh tests/unit/test-line-length.sh --regen >/dev/null 2>&1)
+if cmp -s "$T1M/tests/unit/line-length-baseline.txt" "$T1M/baseline-orig.txt"; then
+    echo "  PROBE BROKEN: regen did not change the mirrored baseline — the mode assert would green vacuously (#1012 h AH6)" >>"$TMP_PROBE"
+fi
+_m=$(stat -c %a "$T1M/tests/unit/line-length-baseline.txt" 2>/dev/null)
+if [ "$_m" = "664" ]; then
+    echo "  probe ok: --regen preserves the baseline's group-writable mode under umask 077 (#1012 g)"
+else
+    echo "  PROBE BROKEN: regen baseline mode=$_m want 664 (#1012 g)" >>"$TMP_PROBE"
+fi
+# Restore the mirrored baseline: this probe's successful regen
+# legitimately replaced it — the downstream empty-scope probe
+# compares it against baseline-orig and must see the original.
+cp "$T1M/baseline-orig.txt" "$T1M/tests/unit/line-length-baseline.txt"
+chmod 664 "$T1M/tests/unit/line-length-baseline.txt"
 # the empty-scope refusal (any uid): no files/ tree at all → the regen
 # must refuse loud instead of wiping the baseline to zero rows.
 rm -rf "${T1M:?}/files"

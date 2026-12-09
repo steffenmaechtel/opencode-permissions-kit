@@ -512,10 +512,14 @@ projects_list() {
         # atten row per comment.
         case "$line" in '#'*) continue ;; esac
         num=$((num + 1))
+        # Render strip (issue #1012 a A8, the #846 idiom): the list row
+        # prints the conf line stripped; the raw line stays the [ -d ]
+        # operand.
+        _pl_show="$(printf '%s' "$line" | tr -d '\000-\037\177')"
         if [ -d "$line" ]; then
-            ui_have "[$num] $line" ""
+            ui_have "[$num] $_pl_show" ""
         else
-            ui_atten "[$num] $line" "missing"
+            ui_atten "[$num] $_pl_show" "missing"
         fi
     done <"$PROJECTS_CONF"
     # if (not [ ] &&): a false short-circuit as the function's LAST

@@ -41,6 +41,42 @@ DOCS_FILES_REF="$SCRIPT_DIR/../../docs/reference/files.md"
 # Shared harness (issue #394): pass/fail/assert_eq + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
 . "$SCRIPT_DIR/lib/harness.sh"
+
+# AD5 (issue #1012 d AD5, e close-out): _ghc_pt_target arms the display
+# twin and all SIX skip rows render it — COUNT-based over the function
+# range (the AC4 lesson). Round d recorded the rows as the explicit
+# next-wave scoping decision; this closes it.
+_ad5_n="$(sed -n '/^_ghc_pt_target() {/,/^}$/p' "$CORE" | grep -cF '_ghc_pt_show' || true)"
+if [ "${_ad5_n:-0}" -eq 7 ]; then
+    pass "git-heal pointer skip rows render the stripped path (arming + 6 rows) (#1012 d AD5)"
+else
+    fail "git-heal: the pointer skip display family found ${_ad5_n:-0} of 7 (#1012 d AD5)"
+fi
+# AF2 (issue #1012 f): the foreign-value refusal details render the
+# git-config-derived hooksPath value STRIPPED — twins armed in both
+# functions (#846 idiom). COUNT-based per function range (arming +
+# render = 2), the AC4 pattern.
+_af2_on_n="$(sed -n '/^_git_heal_on() {/,/^}$/p' "$CORE" | grep -cF '_ghc_on_cur_show' || true)"
+if [ "${_af2_on_n:-0}" -eq 2 ]; then
+    pass "git-heal on: foreign-value detail renders the stripped value (#1012 f AF2)"
+else
+    fail "git-heal: the on foreign-value display family found ${_af2_on_n:-0} of 2 (#1012 f AF2)"
+fi
+_af2_off_n="$(sed -n '/^_git_heal_off() {/,/^}$/p' "$CORE" | grep -cF '_ghc_off_cur_show' || true)"
+if [ "${_af2_off_n:-0}" -eq 2 ]; then
+    pass "git-heal off: foreign-value detail renders the stripped value (#1012 f AF2)"
+else
+    fail "git-heal: the off foreign-value display family found ${_af2_off_n:-0} of 2 (#1012 f AF2)"
+fi
+# AG3 (issue #1012 g): the two find-derived operand rows render the
+# .git path STRIPPED (inline strips — the control-byte skip covers
+# pointer targets only, so classic .git entries need the render net).
+_ag3_n="$(sed -n '/^_git_heal_on() {/,/^}$/p' "$CORE" | grep -cF '$_ghc_on_gd" | tr -d' || true)"
+if [ "${_ag3_n:-0}" -eq 2 ]; then
+    pass "git-heal: find-derived operand rows render the stripped path (2) (#1012 g AG3)"
+else
+    fail "git-heal: the find-derived display family found ${_ag3_n:-0} of 2 (#1012 g AG3)"
+fi
 WORK="$(work_new)"
 
 # The unit overrides every GH_* consumer documents (git-heal-core.sh
@@ -484,6 +520,13 @@ else
 fi
 check_live "heal: the chown operand carries the resolved group, not the username (#818 a G1)" \
     "$HEAL" -qF 'chown -h "$_gh_agent:$_gh_group"'
+# A8 (issue #1012 a A8, the #846 idiom): the conf-refusal note arms a
+# stripped display copy — the ARMing pin is site+idiom-specific; the
+# render itself is behaviorally asserted on the config.sh representative
+# (the A8 class's one render-net arm; the asymmetry is the recorded
+# AB4 disposition, #1012 b AB4).
+check_live "heal: the conf refusal note arms a stripped copy (#1012 a A8)" \
+    "$CORE" -Fq '_ghc_on_show="$(printf'
 
 # Leg (c) (#860 F20): a flag-shaped agent user must not steer the id
 # probes — `id -gn -n` reports the CALLER's group and the chown spec

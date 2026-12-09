@@ -29,9 +29,30 @@ CONFIG="$FILES/opencode-permissions-kit-lib/management/config.sh"
 DEPLOYLIB="$FILES/opencode-permissions-kit-lib/sh/deploy-lib.sh"
 KIT="$FILES/opencode-permissions-kit-lib/bin/opk"
 HANDOVER="$FILES/opencode-permissions-kit-lib/sh/ddev-handover.sh"
+
 # Shared harness (issue #394): pass/fail, colors, counters
 # (and check/assert_eq where present) live in lib/harness.sh now.
 . "$SCRIPT_DIR/lib/harness.sh"
+# AE1 (issue #1012 e) + AF1 (issue #1012 f): ddev_handover_root arms
+# the display twin (the #925 D7 sibling idiom) and ALL SEVEN
+# refusal/degradation rows render it — COUNT-based over the function's
+# own range (the AC4 lesson). The round-e pin codified an incomplete
+# scrub (5 = arming + 4 of 7 rows) and its comment claimed the rows
+# were "the file's raw-render holdout" — false at function level
+# (three sibling rows rendered raw beside the scrubbed four); both
+# corrected here (#1012 f AF1).
+_ae1_n="$(sed -n '/^ddev_handover_root() {/,/^}$/p' "$HANDOVER" | grep -cF 'dhr_show' || true)"
+if [ "${_ae1_n:-0}" -eq 8 ]; then
+    pass "ddev-handover root rows render the display twin (arming + 7 rows) (#1012 e AE1, f AF1)"
+else
+    fail "ddev-handover: the ddev_handover_root display family found ${_ae1_n:-0} of 8 (#1012 e AE1, f AF1)"
+fi
+
+# AB8 (issue #1012 b AB8, the W9/heal-index-head idiom): the post-mv
+# owner restore carries -h -- — a link swapped into the Recheck-C window
+# is relabeled itself, never the dereferenced target.
+check_live "handover post-mv restore chown carries -h and -- (#1012 b AB8)" \
+    "$HANDOVER" -qF 'chown -h "$ddf_u:$ddf_g" -- "$ddf_cfg"'
 # Hermetic dev-owned checks: never read this machine's real install.conf
 # (ddev_devowned_enabled falls back to the stamp) — point it at nothing.
 OPK_INSTALL_CONF="/nonexistent-opk-test-install.conf"
@@ -1908,8 +1929,8 @@ check_live "atomic flag write: recheck A guards the dress (#606 a S1)" \
     "$HANDOVER" -qF 'if [ ! -L "$ddf_tmp" ] && [ ! -L "$ddf_cfg" ]; then'
 check_live "atomic flag write: recheck B refuses a directory cfg (#606 a S2)" \
     "$HANDOVER" -qF 'changed to a directory mid-write'
-check_live "atomic flag write: the group restore runs after the mv (#606 a M3)" \
-    "$HANDOVER" -qF 'chgrp "$ddf_g" "$ddf_cfg"'
+check_live "atomic flag write: the group restore runs after the mv (#606 a M3; -- and -h since #1012 b AB8)" \
+    "$HANDOVER" -qF 'chgrp -h "$ddf_g" -- "$ddf_cfg"'
 # Executed drives: an awk stub swaps the staged operand mid-flight —
 # the temp for a symlink to a 0400 victim (S1: without recheck A the
 # dress chmod dereferences the link; the victim's mode is the marker,

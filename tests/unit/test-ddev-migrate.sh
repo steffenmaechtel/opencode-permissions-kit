@@ -35,6 +35,17 @@ TEST_CI="$SCRIPT_DIR/../../.github/workflows/test-unit.yml"
 # Shared harness (issue #394 adoption): pass/fail, colors, counters
 # and the summary gate live in lib/harness.sh now.
 . "$SCRIPT_DIR/lib/harness.sh"
+# AB7 (issue #1012 b AB7, class consistency): the find-fed chowns carry
+# -- — steering is already impossible via the -name pins, the token is
+# the class standard.
+# AB7 + AC4 (issue #1012 b AB7, c AC4): COUNT-based over BOTH find-fed
+# sites — an existence-only needle stays green when one site reverts.
+_mig_ab7_n="$(live_src "$MIG" | grep -cF '-exec chown --' || true)"
+if [ "${_mig_ab7_n:-0}" -eq 2 ]; then
+    pass "migrate: both find-fed chowns carry -- (#1012 b AB7, c AC4)"
+else
+    fail "migrate: both find-fed chowns must carry -- (found ${_mig_ab7_n:-0} of 2) (#1012 b AB7, c AC4)"
+fi
 
 check_fail() {
     local desc="$1"
@@ -975,8 +986,8 @@ if [ -s "$WORK/finblock" ]; then
         "$WORK/finblock" -q 'chown -R'
     check_absent "finalize: the bare manifest operand chown (the S2 dereference shape) is gone" \
         "$WORK/finblock" -qF 'chown "root:$dm_ocg" "$DD_MIG_DUMP_DIR/manifest.conf"'
-    check "finalize: the manifest re-take rides the find gate (S2)" \
-        sh -c "grep -qF -- '-exec chown \"root:\$dm_ocg\" {} +' \"\$1\"" _ "$WORK/finblock"
+    check "finalize: the manifest re-take rides the find gate (S2; -- since #1012 b AB7)" \
+        sh -c "grep -qF -- '-exec chown -- \"root:\$dm_ocg\" {} +' \"\$1\"" _ "$WORK/finblock"
     # round a B1: || true keeps the one-red-row failure path under
     # set -e (see the _dv_m1_src twin in test-ddev-as-opencode).
     _fm_fin_src=$(live_src "$WORK/finblock") || true

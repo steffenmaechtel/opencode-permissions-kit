@@ -305,6 +305,105 @@ assert_eq "heal: submodule worktree commondir pinned (b C4)" "644" \
 assert_eq "heal: submodule worktree gitdir pinned (b C4)" "644" \
     "$(stat -c %a "$HG/proj/.git/modules/sub/worktrees/wt2/gitdir")"
 
+# A6 argv pin (issue #1012 a A6, the W9/heal-index-head idiom): the
+# heal-pin chowns carry -h AND -- — a link swapped into the leaf-gate
+# window is relabeled ITSELF, never the dereferenced target, and a
+# planted option-named operand stays an operand error instead of
+# steering chown. Argv capture through the FS_SUDO seam (a logging stub
+# that logs then execs); the class pin asserts EVERY chown logged in the
+# drive carries both tokens (no dereferencing/unguarded chown remains).
+FSBLOG="$WORK/fsb-sudo.log"
+cat >"$WORK/fsb-sudo-log" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$FSBLOG"
+case "\$1" in chown) exit 0 ;; esac
+exec "\$@"
+EOF
+chmod +x "$WORK/fsb-sudo-log"
+FS_SUDO="$WORK/fsb-sudo-log" sh -c '. "$1" && fs_baseline_root "$2" "$3"' \
+    _ "$LIB" "$HG/proj" "$HGGRP" >/dev/null 2>&1
+_fsb_chown_n=$(grep -c '^chown ' "$FSBLOG" || true)
+_fsb_chown_hn=$(grep -c '^chown -h .* -- ' "$FSBLOG" || true)
+if [ "${_fsb_chown_n:-0}" -ge 1 ] && [ "${_fsb_chown_n:-0}" = "${_fsb_chown_hn:-0}" ]; then
+    pass "heal: every chown the heal pins issue carries -h and -- (A6)"
+else
+    fail "heal: every chown must carry -h and -- (${_fsb_chown_hn:-0} guarded of ${_fsb_chown_n:-0}) (A6)"
+fi
+
+# AB11 pins (issue #1012 b AB11, the #846 idiom): the fs-baseline render
+# family arms stripped display copies at every function boundary — the
+# raw values stay the gates' and passes' operands.
+check_live "fs-baseline arms the root refusal rows with a display copy (#1012 b AB11)" \
+    "$LIB" -qF 'fsb_root_show="$(printf'
+check_live "fs-baseline arms the pass rows with a display copy (#1012 b AB11)" \
+    "$LIB" -qF '_fsbp_show="$(printf'
+check_live "fs-baseline arms the heal rows with a display copy (#1012 b AB11)" \
+    "$LIB" -qF '_fsh_root_show="$(printf'
+
+# AC2 (issue #1012 c AC2, e AE5): the gitdir/module/worktrees render
+# rows arm their own stripped copies — the find-derived population the
+# AB11 pass strips missed. COUNT-based per function range since AE5
+# (the AC4 lesson: the existence needle covered ONE of the five rows;
+# a single-row revert stayed green). worktrees carries 1 strip, gitdir
+# 4 (mktemp row + modules dir + module pair + module entry). The
+# empty-match guards are the AE4 pattern.
+_ac2_wt_n="$(sed -n '/^_fsb_heal_worktrees() {/,/^}$/p' "$LIB" | grep -cF '| tr -d' || true)"
+if [ "${_ac2_wt_n:-0}" -eq 1 ]; then
+    pass "fs-baseline worktrees render rows carry the strip (1) (#1012 c AC2, e AE5)"
+else
+    fail "fs-baseline: the worktrees strip family found ${_ac2_wt_n:-0} of 1 (#1012 c AC2, e AE5)"
+fi
+_ac2_gd_n="$(sed -n '/^_fsb_heal_gitdir() {/,/^}$/p' "$LIB" | grep -cF '| tr -d' || true)"
+if [ "${_ac2_gd_n:-0}" -eq 4 ]; then
+    pass "fs-baseline gitdir render rows carry the strip (4) (#1012 c AC2, e AE5)"
+else
+    fail "fs-baseline: the gitdir strip family found ${_ac2_gd_n:-0} of 4 (#1012 c AC2, e AE5)"
+fi
+
+# AD1 + AD2 (issue #1012 d): the second heal degradation row (the
+# symlinked-.git scan) renders the armed copy, and the traverse rows in
+# fs_ensure_traversable arm their own stripped copies. The AD1 row
+# wraps — the needle greps the JOINED source (the empty-replacement
+# continuation join) with the space run squeezed, so the needle reads
+# the wrap seam as one space.
+if live_src "$LIB" | sed -e ':a' -e '/\\$/N; s/\\\n//; ta' | tr -s ' ' |
+    grep -qF "the symlinked-.git scan' ' under ' \"\$_fsh_root_show\" >&2"; then
+    pass "fs-baseline arms the symlinked-.git scan row with a display copy (#1012 d AD1)"
+else
+    fail "fs-baseline must arm the symlinked-.git scan row with a display copy (#1012 d AD1)"
+fi
+# AD2 + AC4-style count (issue #1012 d AD2, e AE7, c AC4): COUNT-based
+# over the function's own range — the arming + the two ancestor strips
+# carry `| tr -d` (3); the warn row's root render reads the ARMED copy
+# since AE7 (which also corrects the fold commit's mechanism wording).
+# An existence-only needle stayed green when ONE row reverted (probed
+# in this wave's sabotage). The empty-match guard follows the suite's
+# own sibling pattern (#1012 e AE4: a set -e count-0 abort would kill
+# the suite pre-tally).
+_fsb_ad2_n="$(sed -n '/^fs_ensure_traversable() {/,/^}$/p' "$LIB" | grep -cF '| tr -d' || true)"
+if [ "${_fsb_ad2_n:-0}" -eq 3 ]; then
+    pass "fs-baseline arms the traverse rows with display copies (#1012 d AD2, e AE7)"
+else
+    fail "fs-baseline: the traverse strip family found ${_fsb_ad2_n:-0} of 3 (#1012 d AD2, e AE7)"
+fi
+
+# AC1 behavioral pin (issue #1012 c AC1): the heal display copy is armed
+# UNCONDITIONALLY — a slash-less root (the shipped shape) plus a forced
+# mktemp failure must render the degradation row WITH the root path and
+# WITHOUT the callers' set -eu unbound-variable abort. TMPDIR pointing
+# at a nonexistent dir kills every heal mktemp; the row is the AC1 site.
+_ac1_dir="$WORK/ac1-root"
+mkdir -p "$_ac1_dir"
+_ac1_rc=0
+_ac1_out=$(TMPDIR="$_ac1_dir/no-such-tmpdir" FS_SUDO="" sh -c '. "$1" && _fsb_heal_git "$2"' \
+    _ "$LIB" "$_ac1_dir" 2>&1) || _ac1_rc=$?
+if printf '%s' "$_ac1_out" | grep -qF "the git heal cannot run under $_ac1_dir" &&
+    ! printf '%s' "$_ac1_out" | grep -qE 'parameter not set|unbound variable'; then
+    pass "heal degradation row renders with a slash-less root, no unset-variable abort (AC1)"
+else
+    fail "heal degradation row must render the root without an unset-variable abort (AC1, rc=$_ac1_rc out=$_ac1_out)"
+fi
+
 # S2/C7: a `/` root is refused — driver and belt both.
 HG8OUT="$(FS_SUDO="" sh -c '. "$1" && _FSB_ERRORS=0 && _fsb_heal_git / "$2" && echo "ERRS=$_FSB_ERRORS"' \
     _ "$LIB" "$HGGRP" 2>&1)"
@@ -852,14 +951,14 @@ EOS
     # Root arg is deliberately a path that cannot exist (#211 b W27):
     # the W11 drives assert batch rc semantics, not root-relative walks
     # — an absent root keeps the drives about the operands alone.
-    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root "$_bstub/failmid" ok1 midfail ok2 || _brc=$?
+    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root /nonexistent-opk-root "$_bstub/failmid" ok1 midfail ok2 || _brc=$?
     assert_eq "mid-batch failure fails the batch, order-independent (W11)" "1" "$_brc"
     _brc=0
-    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root "$_bstub/failmid" ok1 ok2 || _brc=$?
+    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root /nonexistent-opk-root "$_bstub/failmid" ok1 ok2 || _brc=$?
     assert_eq "all-healthy batch stays green (W11)" "0" "$_brc"
     ln -sf /etc/hostname "$_bstub/lnk"
     _brc=0
-    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root "$_bstub/failmid" ok1 "$_bstub/lnk" || _brc=$?
+    sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root /nonexistent-opk-root "$_bstub/failmid" ok1 "$_bstub/lnk" || _brc=$?
     assert_eq "symlink-last batch stays green (skip is not a failure)" "0" "$_brc"
     rm -rf "$_bstub"
 else
@@ -2018,6 +2117,20 @@ if printf '%s\n' "$S245L_OUT" | grep -qF "have: [1] $S245/real" &&
 else
     fail "projects_list must not count comment lines as missing roots (#660 M6, out=$S245L_OUT)"
 fi
+# A8 arm (issue #1012 a A8, the #846 idiom): a conf line carrying control
+# bytes prints STRIPPED in the row — the raw line stays the [ -d ]
+# operand, the displayed bytes are cleaned. The ESC-named DIRECTORY must
+# exist: the row is "have" only over an existing root, so the stripped
+# assert exercises the render, not a missing-dir skip.
+mkdir -p "$S245/esc$(printf '\033')inj"
+printf '%b\n' "$S245/esc\033inj" >"$S245/list-conf"
+S245L_OUT=$(PROJECTS_CONF="$S245/list-conf" sh "$S245/run-list.sh" 2>&1)
+if printf '%s\n' "$S245L_OUT" | grep -qF "have: [1] $S245/escinj" &&
+    ! printf '%s\n' "$S245L_OUT" | grep -q "$(printf '\033')"; then
+    pass "config.sh projects_list: a control-byte conf line renders stripped (A8)"
+else
+    fail "projects_list must strip control bytes from the rendered row (A8, out=$S245L_OUT)"
+fi
 if live_src "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/ddev-handover.sh" |
     grep -qF 'if [ -L "${dhr_root%/}" ]; then'; then
     pass "ddev_handover_root carries the root-operand symlink belt (#245, a X2)"
@@ -2088,8 +2201,8 @@ else
     fail "ddev_handover_root belt must refuse every dodge spelling, each arm returning at its own refusal — a dropped return 1 falls through to the lib guard and its warn line shows inside an X* capture (rcs: X2=$S245X2_RC X3=$S245X3_RC X4=$S245X4_RC X5=$S245X5_RC X6=$S245X6_RC X7=$S245X7_RC; $S245X_CAPS) (#245/#665/#728; #791 b A2; #792)"
 fi
 if live_src "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/status-core.sh" |
-    grep -qF 'ui_atten "$root" "symlinked root — register the target directory instead"'; then
-    pass "status.sh reports symlinked roots instead of the dead-end refresh advice (#245, a X4)"
+    grep -qF 'ui_atten "$_st_rootshow" "symlinked root — register the target directory instead"'; then
+    pass "status.sh reports symlinked roots instead of the dead-end refresh advice (#245, a X4; the row key is the #1012 a A8 display copy)"
 else
     fail "status.sh must name symlinked roots, not advise a refresh that skips them (#245, a X4)"
 fi

@@ -324,7 +324,7 @@ ddev_devowned_flag() {
             ddf_g=${ddf_g%%:*}
             ddf_mode=${ddf_stat##*:}
             if chmod "$ddf_mode" "$ddf_tmp" && chmod g+w "$ddf_tmp"; then
-                chown "$ddf_u:$ddf_g" "$ddf_tmp" 2>/dev/null || true
+                chown -h "$ddf_u:$ddf_g" -- "$ddf_tmp" 2>/dev/null || true
                 # Exec-time recheck B — directly before the mv (re-check
                 # the operand immediately before acting): links refuse
                 # (0.0.39g S2), and a DIRECTORY cfg would swallow the
@@ -353,8 +353,15 @@ ddev_devowned_flag() {
                         # stayed changed (#606 b B2): a succeeded chgrp
                         # after a failed chown must not read as a lost
                         # group.
-                        chown "$ddf_u:$ddf_g" "$ddf_cfg" 2>/dev/null || true
-                        chgrp "$ddf_g" "$ddf_cfg" 2>/dev/null || true
+                        # -h -- (issue #1012 b AB8, the W9/heal-index-head
+                        # idiom): a link swapped into the Recheck-C window
+                        # is relabeled ITSELF, never the dereferenced
+                        # target; the planted option-named operand dies as
+                        # an operand error. The trailing stat derefs a
+                        # swapped link — compare-vs-note noise only, the
+                        # race-bound residual family (the W9 disposition).
+                        chown -h "$ddf_u:$ddf_g" -- "$ddf_cfg" 2>/dev/null || true
+                        chgrp -h "$ddf_g" -- "$ddf_cfg" 2>/dev/null || true
                         ddf_now=$(stat -c '%u:%g' "$ddf_cfg" 2>/dev/null || printf '?')
                         ddf_nu=${ddf_now%%:*}
                         ddf_ng=${ddf_now#*:}
@@ -1052,6 +1059,10 @@ ddev_handover_root() {
     dhr_user="${2:-}"
     dhr_group="${3:-}"
     dhr_dev="${4:-}"
+    # Display twin of $dhr_root (issue #1012 e AE1, the #925 D7 sibling
+    # idiom): the scrubbed root for the refusal/degradation rows below;
+    # the raw value stays every gate's and op's operand.
+    dhr_show=$(_ddev_handover_show "$dhr_root")
     # Root-form refusal (review c X1, issue #245): ddev's find below
     # gets the UNSTRIPPED operand — in review c's probe `link/.` and
     # `link//` both descended the TARGET through the belt's one-slash
@@ -1063,7 +1074,7 @@ ddev_handover_root() {
     case "$dhr_root" in
         /*) ;;
         *)
-            printf '%s\n' "  warn: $dhr_root is not an absolute path — refusing the ddev handover" >&2
+            printf '%s\n' "  warn: $dhr_show is not an absolute path — refusing the ddev handover" >&2
             return 1
             ;;
     esac
@@ -1085,7 +1096,7 @@ ddev_handover_root() {
     case "$dhr_root" in
         *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
             printf '  warn: %s is a malformed root (dot/empty segment, whitespace, or glob) — refusing the ddev handover\n' \
-                "$dhr_root" >&2
+                "$dhr_show" >&2
             return 1
             ;;
     esac
@@ -1102,7 +1113,7 @@ ddev_handover_root() {
     # ([ -L "path/" ] is false); before [ -d ] so a dangling link
     # refuses as a symlink (a S3).
     if [ -L "${dhr_root%/}" ]; then
-        printf '%s\n' "  warn: $dhr_root is a symlink — refusing the ddev handover""\
+        printf '%s\n' "  warn: $dhr_show is a symlink — refusing the ddev handover""\
  (register the target directory instead)" >&2
         return 1
     fi
@@ -1128,7 +1139,7 @@ ddev_handover_root() {
     # _dhr_entry_one per entry, the former loop body verbatim.
     if [ -z "${OPK_DDEV_HANDOVER_LIB:-}" ] || [ ! -f "$OPK_DDEV_HANDOVER_LIB" ]; then
         printf '%s\n' "  warn: OPK_DDEV_HANDOVER_LIB is unset or missing — the .ddev scan""\
- worker cannot run for $dhr_root (broken kit pairing?)" >&2
+ worker cannot run for $dhr_show (broken kit pairing?)" >&2
         return 1
     fi
     # Named-cause mktemp guard (#431 B4 class, the #479 a F18 family):
@@ -1137,7 +1148,7 @@ ddev_handover_root() {
     # entry stubs' refuse-loud contract); the next update rescans.
     _dhr_nul="$(mktemp "${TMPDIR:-/tmp}/opk-dhr-scan.XXXXXXXX")" || {
         printf '%s\n' "  warn: mktemp failed (is \$TMPDIR writable?) — cannot stage the""\
- .ddev scan stream, handover scan refused for $dhr_root" >&2
+ .ddev scan stream, handover scan refused for $dhr_show" >&2
         return 1
     }
     if command -v _tmp_track >/dev/null 2>&1; then
@@ -1152,7 +1163,7 @@ ddev_handover_root() {
     find "$dhr_root" -type d \( -name vendor -o -name node_modules -o -name testdata -o -name .git \) -prune -o \
         -type d -name .ddev -prune -print0 2>/dev/null >"$_dhr_nul" || _dhr_frc=$?
     if [ "$_dhr_frc" -ne 0 ]; then
-        printf '%s\n' "  warn: the .ddev scan under $dhr_root exited rc=$_dhr_frc — the""\
+        printf '%s\n' "  warn: the .ddev scan under $dhr_show exited rc=$_dhr_frc — the""\
  pass may be incomplete (the next update rescans and heals)" >&2
     fi
     _dhr_xrc=0
@@ -1195,7 +1206,7 @@ ddev_handover_root() {
     if [ "$_dhr_frc" -eq 0 ] && [ "$_dhr_xrc" -eq 0 ]; then
         ddev_handover_stamp_write "$dhr_root" "$dhr_user" "$dhr_group" "$dhr_dev"
     else
-        printf '%s\n' "  warn: handover stamp NOT written for $dhr_root (incomplete""\
+        printf '%s\n' "  warn: handover stamp NOT written for $dhr_show (incomplete""\
  pass) — the next update rescans this root" >&2
     fi
     return 0

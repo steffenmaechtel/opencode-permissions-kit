@@ -137,9 +137,10 @@ note() {
 # runs (the project-dir check is the soft start gate; the permission
 # layer lives in opencode.jsonc). The control-character and backslash
 # refusal (#670 a L2) is writer-only as well -- a hand-edited line
-# carrying them passes this gate and reaches the invoking user's
-# terminal through the refusal listing's raw print, the recorded
-# display residual there, as on the other display-only readers.
+# carrying them passes this gate, and the conf-derived renders below
+# strip the controls at print time (the #846 idiom, issue #968 W11):
+# the raw line stays every gate's and match's operand, only the
+# displayed bytes are cleaned.
 # This gate itself has no output and runs no probes: the cwd
 # validation runs before the wrapper's first user-visible byte, in
 # headless mode too.
@@ -250,7 +251,12 @@ wrapper_refusal() {
                     echo "  ... and more"
                     break
                 fi
-                printf "  - %s\n" "$root"
+                # The #846 strip idiom on the RENDERED line (issue #968 W11):
+                # the form gate refuses whitespace and glob bytes but not
+                # the remaining controls (ESC, DEL, bell) — a hand-edited
+                # line carrying them must not reach the terminal raw. The
+                # raw line stays the gate/count operand above.
+                printf "  - %s\n" "$(printf '%s' "$root" | tr -d '\000-\037\177')"
             done <"$PROJECTS_CONF"
             if [ "$_wr_bad" -gt 0 ]; then
                 # The count covers the lines the loop read: a malformed
@@ -414,9 +420,16 @@ openchamber_guard() {
     for _oc_name in opencode opencode2; do
         _oc_path="$HOME/.opencode/bin/$_oc_name"
         if [ -e "$_oc_path" ]; then
-            if [ -L "$_oc_path" ] && [ "$(readlink -f "$_oc_path" 2>/dev/null || echo "$_oc_path")" \
-                = "/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode" ]; then
-                : # kit-owned symlink — not a shadow
+            if [ -L "$_oc_path" ]; then
+                case "$(readlink -f "$_oc_path" 2>/dev/null || echo "$_oc_path")" in
+                    # Kit-tree suffix (issue #968 W10, #1012 a A2): classification
+                    # is name-only — checkout copies are the intended kit
+                    # population; a name-shaped plant classifies kit too
+                    # (accepted deliberately; this guard is a warning surface,
+                    # not a gate).
+                    */opencode-permissions-kit/bin/opencode-as-opencode) ;;
+                    *) _oc_bins="$_oc_bins $_oc_path" ;;
+                esac
             else
                 _oc_bins="$_oc_bins $_oc_path"
             fi
@@ -492,15 +505,21 @@ wrapper_path_shadow_warning() {
     # symlink) -- readlink -f resolves the full chain and the compare runs
     # on the REAL path: against this wrapper's own ($SELF, resolved by the
     # entry before the sections run -- a checkout run accepts its own
-    # checkout wrapper), else the deployed-kit real path. The bare
-    # /usr/local/bin/opencode literal stays a pass arm too (a readlink
-    # failure keeps the literal bytes -- the pre-#935 compare for that
-    # leg). openchamber_guard's kit-symlink check already resolved this
+    # checkout wrapper), else the kit-tree suffix pattern (issue #968 W10,
+    # #1012 a A2: name-only classification — a checkout-tree wrapper
+    # classifies kit like the deployed instance) and the bare
+    # /usr/local/bin/opencode literal (a readlink failure keeps the
+    # literal bytes -- the pre-#935 compare for that leg).
+    # openchamber_guard's kit-symlink check already resolved this
     # way; this is the PATH twin.
     if [ -n "$RESOLVED" ]; then
+        _psw_kit=0
         _psw_real="$(readlink -f "$RESOLVED" 2>/dev/null || printf '%s' "$RESOLVED")"
-        if [ "$_psw_real" != "${SELF:-}" ] &&
-            [ "$_psw_real" != "/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode" ] &&
+        case "$_psw_real" in
+            */opencode-permissions-kit/bin/opencode-as-opencode) _psw_kit=1 ;;
+        esac
+        if [ "$_psw_kit" != 1 ] &&
+            [ "$_psw_real" != "${SELF:-}" ] &&
             [ "$RESOLVED" != "/usr/local/bin/opencode" ]; then
             note "${YELLOW}WARNING: 'opencode' on this PATH resolves to $RESOLVED, not the kit wrapper.${NC}"
             note ""
@@ -952,8 +971,12 @@ wrapper_serve_cwd_fallback() {
         note "${YELLOW}$CWD${NC}"
         note "${YELLOW}Config load fails there — /session, /config and /project would answer HTTP 500.${NC}"
         if [ -n "$SERVE_FALLBACK" ]; then
-            note "${YELLOW}Falling back to: $SERVE_FALLBACK${NC}"
-            note "${YELLOW}OpenChamber: 'export OPENCHAMBER_OPENCODE_CWD=$SERVE_FALLBACK'""\
+            # The #846 strip idiom on the rendered text (issue #968 W11):
+            # a conf-promoted fallback can carry control bytes past the
+            # form gate; the raw value stays the cd operand below.
+            _scf_show="$(printf '%s' "$SERVE_FALLBACK" | tr -d '\000-\037\177')"
+            note "${YELLOW}Falling back to: $_scf_show${NC}"
+            note "${YELLOW}OpenChamber: 'export OPENCHAMBER_OPENCODE_CWD=$_scf_show'""\
  picks the server directory.${NC}"
             note ""
             # Guarded like the login twin below (0.0.43a F4): the probe ran AS

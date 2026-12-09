@@ -43,6 +43,11 @@ _sd_sudo() { ${SD_SUDO-sudo} "$@"; }
 sudoers_deploy() {
     _sd_template="$1"
     _sd_user="$2"
+    # Display twin (issue #1012 e AE6, the #846 idiom): the REFUSAL row
+    # renders the REJECTED value — the one render whose input is
+    # unvalidated by definition. The post-gate rows below render the
+    # charset-clean value raw by design.
+    _sd_user_show="$(printf '%s' "$_sd_user" | tr -d '\000-\037\177')"
     case "$_sd_user" in
         '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.] | ALL)
             # ALL (0.0.41f S3): renders VALID sudoers ("ALL ALL=(opencode)
@@ -57,7 +62,7 @@ sudoers_deploy() {
             # the sed below would render a dash-leading owner token into
             # /etc/sudoers.d (visudo accepts those tokens; the deployed
             # grant would silently match no account, pr-00900 a X5).
-            echo "error: invalid DEFAULT_USER '$_sd_user' (allowed: letters, digits, '_', '.', '-';""\
+            printf '%s\n' "error: invalid DEFAULT_USER '$_sd_user_show' (allowed: letters, digits, '_', '.', '-';""\
  no leading '-' or '.', no trailing '.'; not 'ALL')" >&2
             return 1
             ;;

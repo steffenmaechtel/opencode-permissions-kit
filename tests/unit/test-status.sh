@@ -111,6 +111,17 @@ else
     fail "status.sh reports the host git via the shared git-check helper"
 fi
 
+# A8 (issue #1012 a A8, the #846 idiom): the conf-derived renders carry
+# stripped display copies — the projects-verdict rows and the
+# lockout-incomplete notice; the raw values stay the filesystem operands.
+# The verdict-row literal is leg-specific: its printf has no trailing \n
+# and reads $root — the two pre-existing share-section strips (#870 a A6)
+# read $_st_root with %s\n and must not satisfy this pin.
+check_live "status arms the projects-verdict rows with a display copy (#1012 a A8)" \
+    "$STATUS_CORE" -qF "_st_rootshow=\"\$(printf '%s' \"\$root\""
+check_live "status arms the lockout notice with a display copy (#1012 a A8)" \
+    "$STATUS_CORE" -qF '_st_gh_show="$(printf'
+
 # --- 0c. division of labor (issue #368): status is the install-wide
 # green-board — read-only by design. It never prompts (no ui_ask /
 # ui_menu / ui_confirm call anywhere in the source) and never repairs
@@ -1610,10 +1621,13 @@ fi
 OCV_ROOT="$WORK/ocv"
 OCV_POLICY="$OCV_ROOT/policy.json"
 OCV_HOME="$OCV_ROOT/home"
-OCV_WRAPPER="$OCV_ROOT/kit-wrapper"
+# Kit-tree suffix shape (#968 W10): the census classifies by the
+# opencode-permissions-kit/bin/opencode-as-opencode SUFFIX — the
+# stand-in must carry it or the kit-symlink exemption never fires.
+OCV_WRAPPER="$OCV_ROOT/opencode-permissions-kit/bin/opencode-as-opencode"
 OCV_KITBIN="$OCV_ROOT/kit-bin"
 OCV_BINDIR="$OCV_ROOT/bin"
-mkdir -p "$OCV_HOME" "$OCV_BINDIR"
+mkdir -p "$OCV_HOME" "$OCV_BINDIR" "$(dirname "$OCV_WRAPPER")"
 : >"$OCV_WRAPPER"
 : >"$OCV_KITBIN"
 # Hermetic PATH for the eval below (0.0.48 release blocker, the 0.0.46a
@@ -1644,9 +1658,11 @@ fi
 # so a sed range on `^fi$` would stop early.
 OCV_BLOCK="$(awk '/^[[:space:]]*_oc_policy=/{_ocv=1} _ocv{ if ($0 ~ /^[[:space:]]*f="\/home/) exit; print }' "$STATUS_CORE" |
     sed -e "s|/etc/openchamber/policy.json|$OCV_POLICY|g" \
-        -e "s|/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode|$OCV_WRAPPER|g" \
         -e "s|/usr/local/bin/opencode|$OCV_KITBIN|g" \
         -e "s|^[[:space:]]*_oc_home=.*|_oc_home=\"$OCV_HOME\"|")"
+# (#1012 a A9) the wrapper-literal rewrite arm is gone — the census
+# classifies by the kit-tree suffix pattern now; OCV_WRAPPER keeps its
+# suffix-shaped scratch name and matches the pattern WITHOUT a rewrite.
 if [ -n "$OCV_BLOCK" ]; then
     pass "openchamber verdict block extractable from sh/status-core.sh"
 else

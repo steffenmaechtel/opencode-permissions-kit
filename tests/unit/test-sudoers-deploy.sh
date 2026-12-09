@@ -27,6 +27,24 @@ TEMPLATE_SRC="$REPO/files/opencode-permissions-kit-lib/templates/sudoers.templat
 # false here).
 . "$SCRIPT_DIR/lib/harness.sh"
 
+# AE6 (issue #1012 e): the REFUSAL row renders the REJECTED value
+# stripped (the #846 idiom) — the one render whose input is unvalidated
+# by definition; the post-gate rows render the charset-clean value raw
+# by design (the gate guarantees printable bytes there). Both legs:
+# the arming and the render spelling. (Placed AFTER the harness source:
+# the first draft sat before it and check_live was not found — the
+# pins died rc 127 and the suite stayed green, the L4 shape caught
+# in this wave's own log review.)
+check_live "sudoers-deploy refusal row renders the stripped user (#1012 e AE6)" \
+    "$LIB" -qF "invalid DEFAULT_USER '\$_sd_user_show'"
+check_live "sudoers-deploy arms the refusal display twin (#1012 e AE6)" \
+    "$LIB" -qF '_sd_user_show="$(printf'
+# AF3 (issue #1012 f): the refusal renderer is printf %s (backslash-safe
+# under dash) — a plain echo would re-materialize \033-style escapes
+# the strip deliberately leaves alone.
+check_live "sudoers-deploy refusal row renders via printf %s (#1012 f AF3)" \
+    "$LIB" -qF 'printf '"'"'%s\n'"'"' "error: invalid DEFAULT_USER'
+
 check() {
     _d="$1"
     shift

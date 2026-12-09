@@ -847,11 +847,11 @@ ddev_migrate_export() {
     # the seed's refusal — the agent cannot forge a root- or dev-OWNED
     # replacement, so anything it plants is refused loudly.
     find "$DD_MIG_DUMP_DIR" -maxdepth 1 ! -type l -name 'manifest.conf' \
-        -exec chown "root:$dm_ocg" {} + 2>/dev/null || true
+        -exec chown -- "root:$dm_ocg" {} + 2>/dev/null || true
     find "$DD_MIG_DUMP_DIR" -maxdepth 1 ! -type l -name 'manifest.conf' \
         -exec chmod 640 {} + 2>/dev/null || true
     find "$DD_MIG_DUMP_DIR" -maxdepth 1 ! -type l -name '*.sql.gz' \
-        -exec chown "$dm_oc:$dm_ocg" {} + 2>/dev/null || true
+        -exec chown -- "$dm_oc:$dm_ocg" {} + 2>/dev/null || true
     chown "$dm_oc:$dm_ocg" "$DD_MIG_DUMP_DIR" 2>/dev/null || true
     [ "${DD_MIG_OK:-0}" -gt 0 ]
 }

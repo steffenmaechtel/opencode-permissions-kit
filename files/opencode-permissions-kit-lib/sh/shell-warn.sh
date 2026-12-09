@@ -13,12 +13,32 @@
 KIT_WRAPPER="/usr/local/lib/opencode-permissions-kit/bin/opencode-as-opencode"
 KIT_BIN="/usr/local/bin/opencode"
 
+# Kit-tree membership (issue #968 W10, #1012 a A2): classification is
+# by NAME — the suffix pattern accepts every tree whose tail is
+# opencode-permissions-kit/bin/opencode-as-opencode, the deployed
+# install and checkout copies alike (checkout-first doctrine). The
+# pattern cannot verify content: a name-shaped plant classifies kit
+# too — accepted deliberately, this warning is the developer-side
+# signal, not a gate (#1012 b AB5: name-only, no verified property).
+# The literal compares stay for the
+# readlink-failure legs (an unresolvable link keeps its literal
+# bytes — the pre-#935 compare for that leg) and for the
+# rewrite-hermetic fixture design (#1012 a A4: the KIT_WRAPPER arm is
+# kept deliberately — a resolved deployed path end-matches the suffix,
+# but a literal-bytes fallback or a stand-in may not).
+_opk_is_kit_wrapper() { # <path> -> rc 0 when the path IS a kit wrapper instance
+    case "$1" in
+        */opencode-permissions-kit/bin/opencode-as-opencode) return 0 ;;
+    esac
+    [ "$1" = "$KIT_WRAPPER" ] || [ "$1" = "$KIT_BIN" ]
+}
+
 warn_path=""
 SHADOW="${HOME}/.opencode/bin/opencode"
 if [ -e "$SHADOW" ]; then
     if [ -L "$SHADOW" ]; then
         target=$(readlink -f "$SHADOW" 2>/dev/null || echo "$SHADOW")
-        [ "$target" = "$KIT_WRAPPER" ] || [ "$target" = "$KIT_BIN" ] || warn_path="$SHADOW"
+        _opk_is_kit_wrapper "$target" || warn_path="$SHADOW"
     else
         warn_path="$SHADOW"
     fi
@@ -38,9 +58,10 @@ if [ -z "$warn_path" ]; then
             # bytes (the pre-#935 compare for that leg). The whole compare stays
             # inside the /*) gate (#972 a B3): a non-absolute command -v result
             # (an alias/function name, a cwd-PATH bare hit) is not a PATH shadow
-            # and stays quiet, as before.
-            [ "$resolved" = "$KIT_BIN" ] || [ "$resolved" = "$KIT_WRAPPER" ] ||
-                [ "$resolved_real" = "$KIT_BIN" ] || [ "$resolved_real" = "$KIT_WRAPPER" ] || warn_path="$resolved"
+            # and stays quiet, as before. The membership rule is the helper's
+            # (issue #968 W10): a checkout-tree wrapper instance is kit, too.
+            _opk_is_kit_wrapper "$resolved" ||
+                _opk_is_kit_wrapper "$resolved_real" || warn_path="$resolved"
             ;;
     esac
 fi
