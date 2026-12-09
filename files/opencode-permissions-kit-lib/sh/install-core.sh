@@ -2127,6 +2127,28 @@ do_deploy_phase() {
     _rc_files=0
     for cf in "$DEV_HOME/.bashrc" "$DEV_HOME/.zshrc" "$DEV_HOME/.profile"; do
         if [ -f "$cf" ]; then
+            # Dev-side link gate (issue #986 — the #960 wave's policy
+            # extended to the rc hooks' own loop): every write below is a
+            # root write at a developer-home path, and the whole-home
+            # project-root opt-in makes that home agent-shared — a planted
+            # .bashrc symlink passes [ -f ] and would steer the tee -a
+            # appends and the sed -i edits into an agent-chosen root-owned
+            # target. A link is user structure, never written through: the
+            # leaf takes the precise user-managed-link row, the chain the
+            # staged-write.sh walker (fail-closed on an unavailable gate),
+            # both skipping loud BEFORE the backup read and every write.
+            if [ -L "$cf" ]; then
+                ui_detail "existing $cf is a symlink — rc hooks NOT written (user-managed link)"
+                log "rc hook writes skipped: $cf is a symlink (user-managed)"
+                continue
+            fi
+            if ! dev_home_sane "$DEV_HOME" "$cf"; then
+                ui_detail "the chain to $cf contains a symlink — rc hooks NOT written (user-managed)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+                log "rc hook writes skipped: symlink in the chain to $cf — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+                continue
+            fi
             _rc_files=$((_rc_files + 1))
             if sudo cp "$cf" "$BACKUP_DIR/rc-$(basename "$cf")" 2>/dev/null; then
                 :
@@ -2134,12 +2156,14 @@ do_deploy_phase() {
                 _bk_fail "rc-$(basename "$cf")"
             fi
             if sudo grep -q '^[[:space:]]*export PATH=.*[.]opencode/bin' "$cf" 2>/dev/null; then
-                # --follow-symlinks edits a dotfile-manager symlink's target in
-                # place (the link survives; the momentary sed temp lands next
-                # to the target, not in the dev home — pinned update-side,
-                # #895 a A9) and is a no-op on regular rc files (#893 WO-B;
-                # every rc-edit arm in this loop carries it, conf-stamp arms
-                # swept for class closure). GNU sed is required for the flag:
+                # --follow-symlinks keeps a link swapped in AFTER the gate
+                # above edit-safe (the target is edited in place, the link
+                # structure survives — no longer a documented dotfile-manager
+                # follow-through: since #986 the loop refuses linked rc files
+                # before any write, the flag is race-window belt) and is a
+                # no-op on regular rc files (#893 WO-B; every rc-edit arm in
+                # this loop carries it, conf-stamp arms swept for class
+                # closure). GNU sed is required for the flag:
                 # busybox/BSD seds error on it and the warn arms fail loud
                 # (the update-side twins were already GNU-dependent via their
                 # 0,/re/ dedupe ranges — #895 a A7).

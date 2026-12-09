@@ -418,6 +418,36 @@ update_redeploy_shell_hooks() {
         elif [ -d "$DEFAULT_HOME" ]; then
             for cf in "$DEFAULT_HOME/.bashrc" "$DEFAULT_HOME/.zshrc" "$DEFAULT_HOME/.profile"; do
                 [ -f "$cf" ] || continue
+                # Dev-side link gate (issue #986 — the install-loop twin,
+                # the #960 policy extended to the rc hooks' own loop): every
+                # write below is a root write at a developer-home path, and
+                # the whole-home project-root opt-in makes that home
+                # agent-shared — a planted .bashrc symlink passes [ -f ] and
+                # would steer the tee -a appends and the sed -i edits into an
+                # agent-chosen root-owned target. A link is user structure,
+                # never written through: the leaf takes the precise
+                # user-managed-link row, the chain the staged-write.sh walker
+                # (the update entry's legacy-parity stub fails OPEN on an
+                # old deployed library without the walker — the documented
+                # pre-0.0.39h contract, update.sh's disclosure block; the
+                # leaf row above still holds there), both skipping loud
+                # BEFORE the backup read and every write. The sed arms'
+                # --follow-symlinks stays race-window belt for a link swapped
+                # in after the gate (target edited in place, the link
+                # survives) — no longer a documented dotfile-manager
+                # follow-through.
+                if [ -L "$cf" ]; then
+                    ui_detail "existing $cf is a symlink — rc hooks NOT written (user-managed link)"
+                    log "rc hook writes skipped: $cf is a symlink (user-managed)"
+                    continue
+                fi
+                if ! dev_home_sane "$DEFAULT_HOME" "$cf"; then
+                    ui_detail "the chain to $cf contains a symlink — rc hooks NOT written (user-managed)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+                    log "rc hook writes skipped: symlink in the chain to $cf — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+                    continue
+                fi
                 # Backup before any edit (#425, review #424 a S3): the
                 # install flow's rc invariant — recovery material for
                 # every pre-change copy — now holds update-side too.

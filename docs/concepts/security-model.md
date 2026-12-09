@@ -482,18 +482,20 @@ Operational notes:
   opencode privilege, while the root-run scan (install/update/
   `opk config` handovers) performs the same write as root, where that
   cap does not apply (see [ddev integration](ddev-integration.md)).
-- **rc-edit writes through developer symlinks (deliberate follow-through):**
-  the install/update shell-hook arms edit a symlinked rc's target in place
-  (`sed -i --follow-symlinks`, the `tee -a` appends) so dotfile-manager
-  links survive. There is no `[ -L ]` gate and no ownership check on the
-  resolved target: a link planted by the requesting developer points the
-  root-run edit at any file. Ceiling: the bytes root writes are
-  kit-constant (fixed hook lines, line-anchored deletes, constant rewrite
-  strings) — no developer-chosen content reaches the target — and the
-  planter is the semi-trusted developer who requested the root run. The
-  probe→edit windows are separate processes and not atomic (same class as
-  the handover swaps above); the momentary sed temp lands next to the
-  resolved target.
+- **rc-edit link gate (narrow residual):** the install/update shell-hook
+  loops refuse a linked rc path before any root write — a symlink at
+  `.bashrc`/`.zshrc`/`.profile` (dotfile-manager or planted) is skipped
+  loud as user-managed structure, and the dev-home chain gate
+  (`dev_home_sane`) refuses planted parents (issue #986, the #960 policy
+  extended to the rc loops). What stays: the probe→edit windows are
+  separate processes and not atomic — a link swapped in after the gate is
+  edited at its target in place (`sed -i --follow-symlinks`, same accepted
+  race class as the handover swaps above); there is no ownership check on
+  the rc target, but the bytes root writes are kit-constant (fixed hook
+  lines, line-anchored deletes, constant rewrite strings); and an old
+  deployed library without the walker keeps the update side's documented
+  fail-open legacy contract (the leaf `[ -L ]` check still holds there;
+  install.sh always runs fresh, fail-closed code).
 - **TMPDIR-rooted scratch re-open windows:** the root-run passes stage
   their work in `${TMPDIR:-/tmp}` and re-open staged files by name —
   the fs-baseline worker and uninstall's chown revert re-read their

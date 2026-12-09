@@ -707,6 +707,18 @@ if live_src "$LIB" | grep -qF 'dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR"' &
 else
     fail "install dev TUI block belt wiring incomplete (#960)"
 fi
+# #986 belt wiring: the rc-hook loop gates each rc path BEFORE the backup
+# read and every write arm — the leaf [ -L ] row and the dev-home walker
+# (fail-closed on an unavailable gate). The behavioral twin legs are pinned
+# update-side (update_redeploy_shell_hooks is drivable; do_deploy_phase is
+# not) — these pins hold the wiring.
+if live_src "$LIB" | grep -qF '[ -L "$cf" ]; then' &&
+    live_src "$LIB" | grep -qF 'dev_home_sane "$DEV_HOME" "$cf"' &&
+    live_src "$LIB" | grep -qF 'rc hook writes skipped: $cf is a symlink (user-managed)'; then
+    pass "install rc-hook loop: leaf + chain gates before the writes (#986)"
+else
+    fail "install rc-hook loop belt wiring incomplete (#986)"
+fi
 # pr-00977 a M1: every gated log row carries the remediation hint the
 # agent rows always had — the class count (PR #733 occurrence shape):
 # any row dropping the hint reds the pin, new gated rows raise it.

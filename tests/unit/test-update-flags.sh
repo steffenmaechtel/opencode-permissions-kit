@@ -1110,6 +1110,10 @@ if [ -n "$_hk_block" ]; then
             ui_detail() { echo "detail: $*"; }
             ui_success() { echo "success: $*"; }
             log() { echo "log: $*"; }
+            # The eval'd section carries the #986 rc-loop link gate; the
+            # walker stub mirrors update.sh's legacy-parity contract (the
+            # walker's own verdicts are pinned in test-staged-write.sh 6b).
+            dev_home_sane() { return 0; }
             eval "$_hk_block"
         ) 2>&1
     }

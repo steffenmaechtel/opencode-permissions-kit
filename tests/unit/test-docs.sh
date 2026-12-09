@@ -312,6 +312,16 @@ done
 # that the unset carries the kit's socket or nothing into the session.
 grep -qF -- 'unsets both variables before the execs' "$REPO_ROOT/docs/concepts/wrapper.md" ||
     echo "FAIL wrapper.md: DOCKER_HOST env_keep closure disclosure missing (#935 W5)" >>"$TMP"
+# --- #986: the rc-loop link gate disclosure stays in the residual list ---
+# the old "deliberate follow-through" entry must not silently return and
+# the narrowed gate + race residual must stay named.
+# Sabotage: restore the old follow-through bullet — this goes red.
+for _i986_lit in \
+    'rc-edit link gate (narrow residual)' \
+    'refuse a linked rc path before any root write'; do
+    grep -qF -- "$_i986_lit" "$REPO_ROOT/docs/concepts/security-model.md" ||
+        echo "FAIL security-model.md: rc-edit link gate disclosure '$_i986_lit' missing (#986)" >>"$TMP"
+done
 # --- #652: the post-heal git-execution residual inventory stays ---
 # disclosed (agent-controlled gitdirs, nuisance arms, pre-heal context
 # + complete closure) and the heal section keeps pointing at it.

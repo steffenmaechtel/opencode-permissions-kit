@@ -247,6 +247,9 @@ being written through — the same rule the agent-side installs
 always enforced (it matters on the developer side too when the
 whole-home project-root opt-in shares the developer home with the
 agent, and it extends to the uninstall-side plugin cleanup). The
+rc-hook writes take the same gate: a symlinked
+`.bashrc`/`.zshrc`/`.profile` is skipped loud as user-managed on install
+and update — hook lines are never appended through a link. The
 deny-all lockout config above is the deliberate exception: it installs
 without the chain gate — documented trust, because skipping the lockout
 install on a planted chain would let the plant defeat the protection
