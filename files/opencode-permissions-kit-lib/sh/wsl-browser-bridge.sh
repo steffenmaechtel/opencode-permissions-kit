@@ -102,6 +102,31 @@ browser_bridge_is_wsl() {
     grep -qi microsoft /proc/version 2>/dev/null
 }
 
+# CRLF-tolerant kit-content probes (issue #968 W12): a Windows-editor
+# re-save of /etc/wsl.conf gives every line a trailing CR, which defeats a
+# plain `$`-anchored grep — the old gates silently missed the kit block,
+# fix re-runs stacked duplicate carriers, and uninstall skipped the conf
+# rewrite while the stand-in tree was still dropped (a dangling carrier).
+# The probes normalize CR bytes on the READ side only — nothing is
+# rewritten. They count with `grep -c` (not -q) and read to EOF: under
+# the bash+pipefail callers (install.sh, update.sh) a -q early-exit could
+# SIGPIPE the tr member and flip the verdict; -c keeps the same rc
+# contract (0 = content found, 1 = absent or no conf).
+browser_bridge_carrier_present() {
+    _bb_probe_conf="${OPK_WSL_CONF-/etc/wsl.conf}"
+    [ -f "$_bb_probe_conf" ] || return 1
+    tr -d '\r' 2>/dev/null <"$_bb_probe_conf" |
+        grep -c '^# opencode permissions kit browser bridge -- begin$' >/dev/null
+}
+
+# Same CRLF pass for the legacy 0.0.36 [opencode-permissions-kit] section.
+browser_bridge_legacy_present() {
+    _bb_probe_conf="${OPK_WSL_CONF-/etc/wsl.conf}"
+    [ -f "$_bb_probe_conf" ] || return 1
+    tr -d '\r' 2>/dev/null <"$_bb_probe_conf" |
+        grep -c '^\[opencode-permissions-kit\]$' >/dev/null
+}
+
 # (Re)insert the kit comment block at the top of /etc/wsl.conf, preserving
 # every other line. An existing kit block (any root = value) and the
 # legacy 0.0.36 [opencode-permissions-kit] section are removed first —
@@ -160,7 +185,7 @@ browser_bridge_write_conf() {
         # dropping every foreign setting. Abort loud, conf untouched.
         if ! awk '
             in_block {
-                if ($0 ~ /^# opencode permissions kit browser bridge -- end$/) { in_block = 0; next }
+                if ($0 ~ /^# opencode permissions kit browser bridge -- end\r?$/) { in_block = 0; next }
                 # Consumption bound (#211 a F18): the kit block is begin
                 # + 7 comments + carrier + end — at most 8 consumed lines
                 # before the end marker. A 9th means the marker was
@@ -175,16 +200,16 @@ browser_bridge_write_conf() {
                 if ($0 !~ /^#/) { in_block = 0; pend_blank = 0; print; next }
                 next
             }
-            /^# opencode permissions kit browser bridge -- begin$/ { in_block = 1; pend_blank = 1; blk_n = 0; next }
+            /^# opencode permissions kit browser bridge -- begin\r?$/ { in_block = 1; pend_blank = 1; blk_n = 0; next }
             pend_blank == 1 {
                 pend_blank = 0
-                if ($0 == "") next
+                if ($0 ~ /^\r?$/) next # blank line may carry a CR after a CRLF re-save (#968 W12)
             }
             in_legacy {
                 if ($0 ~ /^\[/) { in_legacy = 0; print; next }
                 next
             }
-            /^\[opencode-permissions-kit\]$/ { in_legacy = 1; next }
+            /^\[opencode-permissions-kit\]\r?$/ { in_legacy = 1; next }
             { print }
         ' "$_bb_conf" >>"$_bb_tmp"; then
             printf '%s\n' "  WARNING: wsl browser bridge: awk rewrite failed —""\
@@ -252,7 +277,9 @@ xdg_open_real_exists() {
 browser_bridge_strip_legacy() {
     _bb_conf="${OPK_WSL_CONF-/etc/wsl.conf}"
     [ -f "$_bb_conf" ] || return 0
-    grep -q '^\[opencode-permissions-kit\]$' "$_bb_conf" || return 0
+    # CRLF-tolerant via the shared probe (#968 W12) — a Windows-editor
+    # re-save must not hide a legacy section from this strip.
+    browser_bridge_legacy_present || return 0
     # Guarded (#364): install.sh/update.sh call this inside an if-arm —
     # set -e is suppressed in this callee, an empty _bb_tmp would
     # cascade into the awk redirect and the cp below.
@@ -270,7 +297,7 @@ browser_bridge_strip_legacy() {
             if ($0 ~ /^\[/) { in_legacy = 0; print; next }
             next
         }
-        /^\[opencode-permissions-kit\]$/ { in_legacy = 1; next }
+        /^\[opencode-permissions-kit\]\r?$/ { in_legacy = 1; next }
         { print }
     ' "$_bb_conf" >"$_bb_tmp"; then
         printf '%s\n' "  WARNING: wsl browser bridge: awk strip failed —""\
@@ -305,8 +332,11 @@ browser_bridge_install() {
 browser_bridge_remove() {
     _bb_libdir="$1"
     _bb_conf="${OPK_WSL_CONF-/etc/wsl.conf}"
-    if [ -f "$_bb_conf" ] && { grep -q '^# opencode permissions kit browser bridge -- begin$' "$_bb_conf" ||
-        grep -q '^\[opencode-permissions-kit\]$' "$_bb_conf"; }; then
+    # CRLF-tolerant via the shared probes (#968 W12): the old `$`-anchored
+    # greps went FALSE on a Windows-editor re-save — the rewrite arm was
+    # skipped entirely while the tree drop below still ran, leaving a
+    # dangling `root = <libdir>/wsl` carrier pointing at deleted files.
+    if browser_bridge_carrier_present || browser_bridge_legacy_present; then
         # Guarded (#364): the uninstall caller sets no flags at all —
         # nothing aborts here on its own. The tree drop stays
         # best-effort on this failure too (same shape as the
@@ -324,7 +354,7 @@ browser_bridge_remove() {
         # Abort loud, conf untouched, tree drop stays best-effort.
         if ! awk '
             in_block {
-                if ($0 ~ /^# opencode permissions kit browser bridge -- end$/) { in_block = 0; next }
+                if ($0 ~ /^# opencode permissions kit browser bridge -- end\r?$/) { in_block = 0; next }
                 # Consumption bound (#211 a F18): the kit block is begin
                 # + 7 comments + carrier + end — at most 8 consumed lines
                 # before the end marker. A 9th means the marker was
@@ -339,16 +369,16 @@ browser_bridge_remove() {
                 if ($0 !~ /^#/) { in_block = 0; pend_blank = 0; print; next }
                 next
             }
-            /^# opencode permissions kit browser bridge -- begin$/ { in_block = 1; pend_blank = 1; blk_n = 0; next }
+            /^# opencode permissions kit browser bridge -- begin\r?$/ { in_block = 1; pend_blank = 1; blk_n = 0; next }
             pend_blank == 1 {
                 pend_blank = 0
-                if ($0 == "") next
+                if ($0 ~ /^\r?$/) next # blank line may carry a CR after a CRLF re-save (#968 W12)
             }
             in_legacy {
                 if ($0 ~ /^\[/) { in_legacy = 0; print; next }
                 next
             }
-            /^\[opencode-permissions-kit\]$/ { in_legacy = 1; next }
+            /^\[opencode-permissions-kit\]\r?$/ { in_legacy = 1; next }
             { print }
         ' "$_bb_conf" >"$_bb_tmp"; then
             printf '%s\n' "  WARNING: wsl browser bridge: awk rewrite failed —""\

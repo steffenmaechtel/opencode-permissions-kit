@@ -689,6 +689,10 @@ command -v tui_plugin_sync_user >/dev/null 2>&1 ||
 kit_source "$SCRIPT_DIR/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh"
 command -v browser_bridge_is_wsl >/dev/null 2>&1 || browser_bridge_is_wsl() { return 1; }
 command -v browser_bridge_install >/dev/null 2>&1 || browser_bridge_install() { :; }
+# The carrier probe joins the same silent-stub doctrine (#968 W12): a
+# vintage/truncated lib reads as "no carrier" — the wording arm suggests
+# the fix instead of claiming "fully active" over an unprobed conf.
+command -v browser_bridge_carrier_present >/dev/null 2>&1 || browser_bridge_carrier_present() { return 1; }
 
 # === Shared UI helpers ===
 # The kit files sit next to this script (checkout or fully fetched temp

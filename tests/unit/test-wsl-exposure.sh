@@ -298,11 +298,11 @@ if live_src "$UNINSTALL_CORE" | grep -q "Remove the kit's wsl.conf bridge block?
 else
     fail "uninstall.sh asks before removing kit-owned wsl.conf content"
 fi
-if live_src "$UNINSTALL_CORE" | grep -q 'browser bridge -- begin\$' &&
+if live_src "$UNINSTALL_CORE" | grep -qF 'tr -d '\''\r'\'' 2>/dev/null <"${OPK_WSL_CONF-/etc/wsl.conf}"' &&
     live_src "$UNINSTALL_CORE" | grep -q 'left untouched'; then
-    pass "uninstall.sh prints the manual line range when declined"
+    pass "uninstall.sh prints the manual line range when declined (CRLF-tolerant, seam-driveable, #968 W12)"
 else
-    fail "uninstall.sh prints the manual line range when declined"
+    fail "uninstall.sh prints the manual line range when declined (CRLF-tolerant, seam-driveable, #968 W12)"
 fi
 if live_src "$DEPLOYLIB" | grep -q 'opencode-permissions-kit-lib/bin/browser-bridge 755' &&
     live_src "$INSTALL_CORE" | grep -q 'lib_deploy "$SCRIPT_DIR" "$LIBDIR"' &&

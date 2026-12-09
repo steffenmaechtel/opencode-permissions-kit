@@ -562,7 +562,16 @@ wrapper_wsl_checks() {
             if ! [ -x \
                 /usr/local/lib/opencode-permissions-kit/wsl/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe \
                 ] ||
-                ! grep -q '^# opencode permissions kit browser bridge -- begin$' /etc/wsl.conf 2>/dev/null; then
+                # CRLF-tolerant carrier read (#968 W12): a Windows-editor
+                # re-save of /etc/wsl.conf defeats a plain `$`-anchored
+                # grep. The wrapper sources no bridge lib, so this inline
+                # pass is the probe's one non-helper spelling; grep -c
+                # reads to EOF, so the pipeline cannot SIGPIPE.
+                # 2>/dev/null leads: redirections apply left-to-right, a
+                # trailing order would leak the shell's input-redirect
+                # error past the command's own stderr silence (#1008 a A2).
+                ! tr -d '\r' 2>/dev/null <"${OPK_WSL_CONF-/etc/wsl.conf}" |
+                grep -c '^# opencode permissions kit browser bridge -- begin$' >/dev/null; then
                 note "${YELLOW}WARNING: browser bridge missing — 'console login'/'auth login' would fail${NC}"
                 note "${YELLOW}on this restricted /mnt/c. Enable it: sudo opk wsl-add-opencode-1-fix${NC}"
                 note ""

@@ -2280,4 +2280,20 @@ else
     pass "#875 a A2: the status renderer re-checks the worktree pointer before the blocking sed"
 fi
 
+# --- #968 W12: the bridge sourcing precedes the advisories early return ----
+# The bridge verdict (browser_bridge_carrier_present) runs in a LATER
+# section (status_section_wsl2); the sourcing inside
+# status_section_advisories must precede that section's early return, or
+# an advisories-missing host never sources the lib and the verdict
+# degrades to the red "stand-in only" row. Order pin over the extracted
+# function body (inline strip: a commented-out source must not count).
+_w12_fn="$(sed -n '/^status_section_advisories() {/,/^}/p' "$LIB")"
+_w12_src="$(printf '%s\n' "$_w12_fn" | sed 's/^[[:space:]]*#.*$//' | grep -n 'wsl-browser-bridge\.sh' | head -1 | cut -d: -f1)"
+_w12_ret="$(printf '%s\n' "$_w12_fn" | sed 's/^[[:space:]]*#.*$//' | grep -n 'return 0' | head -1 | cut -d: -f1)"
+if [ -n "$_w12_src" ] && [ -n "$_w12_ret" ] && [ "$_w12_src" -lt "$_w12_ret" ]; then
+    pass "#968 W12: the bridge sourcing precedes the advisories early return"
+else
+    fail "#968 W12: bridge sourcing lost its place before the advisories early return (src=$_w12_src ret=$_w12_ret)"
+fi
+
 suite_done "status core tests"
