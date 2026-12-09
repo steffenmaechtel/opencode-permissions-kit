@@ -86,6 +86,20 @@ command -v _tmp_track >/dev/null 2>&1 || _tmp_track() { :; }
 # wsl.conf mode (cp-onto-existing used to preserve the old inode's mode
 # implicitly — the rename replaces the inode, so it is set explicitly).
 _bb_install_conf() {
+    # A user-managed /etc/wsl.conf SYMLINK is never replaced (#965 S3, the
+    # tui.json policy): dotfile managers carry the file as a link, and the
+    # rename below replaces the link's inode — the kit's only site that
+    # silently destroyed such structure (its own policy edits THROUGH a
+    # user link: the rc hooks; or skips it: tui.json). Skip loud, rc 1 =
+    # the conf was NOT written (the 0.0.45c C4 caller contract), so every
+    # route that reaches here — the explicit `opk wsl-add-opencode-1-fix`,
+    # the legacy strip on install/update, the uninstall removal — reports
+    # the skip through its own failure arm.
+    if [ -L "$_bb_conf" ]; then
+        printf '%s\n' "  WARNING: $_bb_conf is a symlink — the kit never replaces a user-managed wsl.conf link""\
+ (no change written; manage the link target yourself)" >&2
+        return 1
+    fi
     _bb_stage="$(dirname "$_bb_conf")/.wsl.conf.opk.$$"
     _tmp_track "$_bb_stage"
     if ${OPK_WSL_SUDO-sudo} cp "$1" "$_bb_stage" &&

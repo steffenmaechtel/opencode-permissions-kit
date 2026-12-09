@@ -1263,7 +1263,7 @@ update_pairing_guard() {
         update_redeploy_project_roots update_redeploy_git_safe \
         update_redeploy_wsl_mntc update_git_protection_consent \
         update_binary_resecure \
-        update_binary_upgrade update_redeploy_xdg_shim \
+        update_binary_source_sane update_binary_upgrade update_redeploy_xdg_shim \
         update_finalize_opencode_home \
         update_finalize_default_config update_finalize_ddev_stamp \
         update_finalize_install_conf update_finalize_tui_files \

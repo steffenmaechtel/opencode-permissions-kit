@@ -912,7 +912,14 @@ update_install_conf_backend() {
         # the script mid-rewrite (docker_host is empty on podman backends)
         if [ -n "$docker_host" ]; then echo "OPENCODE_DOCKER_HOST=$docker_host"; fi
         if [ -n "$podman_socket" ]; then echo "OPENCODE_PODMAN_SOCKET=$podman_socket"; fi
-    } | sort -u | sudo tee "$_ucb_tmp" >/dev/null ||
+        # Stable merge, no sort -u (#965 S7 — the update-core twin): the
+        # old sort reordered the whole hand-editable conf, destroying the
+        # comment structure among the keys; readers take the LAST
+        # occurrence of a key (tail -1 at the sed readers, last assignment
+        # wins in the sourcing readers), so the keep-order never carried
+        # semantics. Keep-lines stay in the operator's order, the owned
+        # keys append once each.
+    } | sudo tee "$_ucb_tmp" >/dev/null ||
         die "cannot stage the install.conf rewrite — $INSTALL_CONF left unchanged"
     sudo chmod 644 "$_ucb_tmp" ||
         die "cannot harden the staged install.conf — $INSTALL_CONF left unchanged"
@@ -1071,6 +1078,32 @@ refresh() {
             if [ "$p" = "/home/$OPENCODE_USER" ] ||
                 { [ -n "$_rf_agent_home" ] && [ "$p" = "$_rf_agent_home" ]; }; then
                 ui_warn "skip $p (agent home — never a project root)"
+                continue
+            fi
+            # Kit-surface refusal (#965, the writer's blacklist in
+            # sh/path-sane.sh, mirrored for the hand-edited-conf class —
+            # the update-core/uninstall-core reader twins): the kit's own
+            # read/write surfaces under the developer home are never
+            # project roots — this loop re-runs the recursive group
+            # baseline over every root. Exact match plus prefix; lexical
+            # on purpose, before the existence gates. Same base as the
+            # writer: PROJECT_TILDE_HOME (path_sane_tilde_home above);
+            # emptiness-gated first — a prefix compare over an empty base
+            # accepts everything.
+            _rf_th="${PROJECT_TILDE_HOME:-$HOME}"
+            _rf_kit_surface=""
+            if [ -n "$_rf_th" ]; then
+                for _rf_ks in .opencode .config/opencode .config/openchamber .ddev; do
+                    case "$p" in
+                        "$_rf_th/$_rf_ks" | "$_rf_th/$_rf_ks"/*)
+                            _rf_kit_surface="$_rf_ks"
+                            break
+                            ;;
+                    esac
+                done
+            fi
+            if [ -n "$_rf_kit_surface" ]; then
+                ui_warn "skip $p (the kit's own $_rf_kit_surface in the developer home — never a project root)"
                 continue
             fi
             # Symlinked root gate (issue #245), before [ -d ] (review
@@ -1248,7 +1281,9 @@ update_install_conf_ddev_owned() {
     {
         if [ -n "$_udd_keep" ]; then printf '%s\n' "$_udd_keep"; fi
         echo "DDEV_DEV_OWNED=$value"
-    } | sort -u | sudo tee "$_udd_tmp" >/dev/null ||
+        # Stable merge, no sort -u (#965 S7 — the update-core twin):
+        # keep-lines stay in the operator's order, the owned key appends.
+    } | sudo tee "$_udd_tmp" >/dev/null ||
         die "cannot stage the install.conf rewrite — $INSTALL_CONF left unchanged"
     sudo chmod 644 "$_udd_tmp" ||
         die "cannot harden the staged install.conf — $INSTALL_CONF left unchanged"

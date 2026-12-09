@@ -166,7 +166,12 @@ npm; 1.x is statically pinned to 1.19.6 — the newest 1.x release when the
 pin was set, since upstream's GitHub releases endpoint answers 2.x; a
 future 1.x drop is re-pinned by hand). Binary upgrades are best-effort: a
 failure leaves the current binary in place, the previous one is kept in
-`/var/backups/opencode-permissions-kit/update-*/bin/`.
+`/var/backups/opencode-permissions-kit/update-*/bin/`. A `--binary-path`
+is checked like the installer's binary pickup: a symlink in the chain
+(or, on a partially deployed kit, an unavailable link gate), a file
+owned neither by you nor root, or an invalid developer identity in
+`install.conf` is refused loud and the current binary stays in place —
+fetch through `--binary` (the release channels) instead.
 
 Every **full** update run (not `--only-binary`, which touches only the
 binary) also writes its other recovery material under

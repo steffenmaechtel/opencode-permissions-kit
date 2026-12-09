@@ -29,11 +29,31 @@ opk config projects add /var/www/vhosts/new-project   # a real directory, not a 
 readlink -f /var/www/vhosts/my-link                   # resolve a link to its target first
 ```
 
+The same refusal covers a path that exists but is **not a directory**
+(a file — for example a dotfile in your home): the baseline would hand
+the agent group-write over that one file. A path that does not exist
+yet is still accepted, so you can register a project directory before
+creating it.
+
+The kit's **own surfaces in your home are never project roots** —
+`~/.opencode` (the binary the installer picks up from there and later
+executes as root), `~/.config/opencode`, `~/.config/openchamber` and
+`~/.ddev` (including everything below them) are refused at
+registration, and `opk update`, `opk config refresh` and the
+uninstaller skip such lines in an existing conf. Registering one would
+give the agent group-write over paths the kit itself trusts. Normal
+home subdirectories (`~/dev` and friends) stay supported.
+
 Roots below your home directory (like `~/dev`) work too: adding or
 refreshing a root also grants **traverse-only** ACLs (`g:opencode:--x`, no
 listing/reading) on ancestors that would otherwise block the agent — a home
 directory is `0750` on Ubuntu 24.04, and without `+x` on every component
 above the root, opencode cannot reach it at all.
+
+Your **whole home** as a root stays allowed but prints a warning: the
+baseline gives the agent group-write over every file in it — including
+`~/.opencode`, whose binary the installer picks up and then executes as
+root. Prefer dedicated subdirectories (`~/dev`).
 
 ### Manual equivalent
 

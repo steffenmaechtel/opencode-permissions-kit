@@ -54,7 +54,7 @@ update_redeploy_cli_links update_redeploy_xdg_shim update_redeploy_sudoers
 update_redeploy_umask update_redeploy_openchamber update_redeploy_shell_hooks
 update_redeploy_project_roots update_redeploy_git_safe update_redeploy_wsl_mntc
 update_git_protection_consent
-update_binary_resecure update_binary_upgrade
+update_binary_resecure update_binary_upgrade update_binary_source_sane
 update_ensure_backup_dir
 detect_target opencode_version_line install_binary version_major
 current_opencode_major resolve_latest_opencode_version fetch_opencode_version
@@ -242,7 +242,7 @@ else
     fail "cli-links section broken (out=$_cl_out)"
 fi
 
-# --- 8. install.conf re-stamp: byte-exact splice lines + sorted content -----------
+# --- 8. install.conf re-stamp: byte-exact splice lines + stable merge -----------
 # The success/log lines carry the file's one remaining dq-splice pair —
 # #346 wave 2 moved them, and a seam mutation passes every substring
 # pin (the #331 a a-1 class): the rendered line must match FULL-LINE.
@@ -270,11 +270,13 @@ _ic_run() {
     ) 2>&1
 }
 _out=$(_ic_run 'DEFAULT_USER=dev
+# my hand-written comment
 OPENCODE_MAJOR=2
 VERSION=0.0.1
 KIT_CHANNEL=old
 OPENCODE_GROUP=oldgrp
-DDEV_VERSION=0.1.0' || true)
+DDEV_VERSION=0.1.0
+DEFAULT_USER=dev' || true)
 if printf '%s\n' "$_out" | grep -qxF 'success: install.conf updated: VERSION=9.9.9 CHANNEL=stable OPENCODE_GROUP=ocgrp DDEV_VERSION=1.2.3' &&
     printf '%s\n' "$_out" | grep -qxF 'log: install.conf updated: VERSION=9.9.9 CHANNEL=stable OPENCODE_GROUP=ocgrp DDEV_VERSION=1.2.3' &&
     printf '%s\n' "$_out" | grep -qF 'TRACK: '"$WORK"'/conf/install.conf.opk-new.'; then
@@ -282,21 +284,29 @@ if printf '%s\n' "$_out" | grep -qxF 'success: install.conf updated: VERSION=9.9
 else
     fail "install.conf re-stamp output broken (out=$_out)"
 fi
-# File content: keep-lines survive, the four owned keys re-stamp. The
-# deployed order follows the HOST sort's collation (pre-existing, the
-# original block sorted the same way) — assert the SET of lines under
-# LC_ALL=C, not the byte order.
+# File content: STABLE MERGE (#965 S7). The old `| sort -u` reordered and
+# deduped the whole hand-editable conf — comment structure destroyed among
+# the keys, duplicate keep-lines collapsed. Readers take the LAST
+# occurrence of a key (`tail -1` at the sed readers, last assignment wins
+# in the sourcing readers), so order and duplicates never carried
+# semantics: the keep-lines now stay in
+# the operator's order (comments and duplicates intact), and the four
+# owned keys append exactly once each, in the fixed write order. The
+# rewrite stays idempotent. Exact byte-order pin (the set-equal form could
+# not see a sort regression).
 _ic_file="$WORK/conf/install.conf"
-if [ "$(LC_ALL=C sort "$_ic_file")" = "$(printf '%s\n' \
+if [ "$(cat "$_ic_file")" = "$(printf '%s\n' \
     'DEFAULT_USER=dev' \
-    'DDEV_VERSION=1.2.3' \
-    'KIT_CHANNEL=stable' \
-    'OPENCODE_GROUP=ocgrp' \
+    '# my hand-written comment' \
     'OPENCODE_MAJOR=2' \
-    'VERSION=9.9.9' | LC_ALL=C sort)" ]; then
-    pass "install.conf re-stamp: keep + four owned keys (set-equal)"
+    'DEFAULT_USER=dev' \
+    'OPENCODE_GROUP=ocgrp' \
+    'KIT_CHANNEL=stable' \
+    'VERSION=9.9.9' \
+    'DDEV_VERSION=1.2.3')" ]; then
+    pass "install.conf re-stamp: stable merge keeps operator order, comments and duplicates (#965 S7)"
 else
-    fail "install.conf re-stamp content broken ($(cat "$_ic_file"))"
+    fail "install.conf re-stamp must stable-merge (got: $(cat "$_ic_file")) (#965 S7)"
 fi
 
 # --- 8b. #842: the major stamp is sanitized at the extraction point -------------
@@ -2264,5 +2274,107 @@ if [ "$_dhb966_rc" -eq 0 ] && [ -z "$_dhb966_out" ] &&
 else
     fail "ddev-handover empty-dev arm (rc=$_dhb966_rc out=[$_dhb966_out] live=[$_dhb966_live]) (pr-00900 a Q4, b B3)"
 fi
+
+# --- update_binary_source_sane (#1007 a A1) ---------------------------------------
+# The --binary-path source gate, driven REAL (the file-level function is
+# defined by sourcing update-core.sh; the driver sources staged-write.sh
+# for dev_home_sane the way update.sh does, sets DEFAULT_HOME/DEFAULT_USER
+# and stubs the report rows). Same arms as the install twin's drive: clean
+# dev-owned source passes, leaf/parent links refuse loud, unresolvable/
+# foreign ownership refuses, out-of-base passes unwalked, missing gate
+# refuses fail-closed.
+_ubs_lib="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/update-core.sh"
+_ubs_sw="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh"
+_ubs_w="$WORK/ubs1007"
+mkdir -p "$_ubs_w/home/.opencode/bin" "$_ubs_w/home/real" "$_ubs_w/outside"
+: >"$_ubs_w/home/real/opencode"
+chmod +x "$_ubs_w/home/real/opencode"
+_ubs_run() { # <default-home> <default-user> <loc> [staged-write-lib]
+    sh -c '
+        [ -z "$4" ] || . "$4"
+        . "$5"
+        ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
+        log() { printf "log: %s\n" "$*" >&2; }
+        DEFAULT_HOME="$1"
+        DEFAULT_USER="$2"
+        if update_binary_source_sane "$3"; then echo GATE-ALLOW; else echo "GATE-REFUSE rc=$?"; fi
+    ' _ "$1" "$2" "$3" "${4:-}" "$_ubs_lib" 2>&1
+}
+cp "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode/bin/opencode"
+_ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-ALLOW$'; then
+    pass "update binary gate: clean dev-owned source passes (#1007 a A1)"
+else
+    fail "update binary gate must allow the clean dev-owned source (out=$_ubs_out) (#1007 a A1)"
+fi
+ln -sf "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode/bin/opencode"
+_ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF "a symlink in the chain to it"; then
+    pass "update binary gate: planted leaf link refuses loud (#1007 a A1)"
+else
+    fail "update binary gate must refuse the planted leaf link (out=$_ubs_out) (#1007 a A1)"
+fi
+rm -rf "${_ubs_w:?}/home/.opencode"
+mkdir -p "$_ubs_w/home/.opencode.real/bin"
+cp "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode.real/bin/opencode"
+ln -s "$_ubs_w/home/.opencode.real" "$_ubs_w/home/.opencode"
+_ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF "a symlink in the chain to it"; then
+    pass "update binary gate: planted parent link refuses loud (#1007 a A1)"
+else
+    fail "update binary gate must refuse the planted parent link (out=$_ubs_out) (#1007 a A1)"
+fi
+rm -rf "${_ubs_w:?}/home/.opencode"
+mkdir -p "$_ubs_w/home/.opencode/bin"
+cp "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode/bin/opencode"
+_ubs_out="$(_ubs_run "$_ubs_w/home" "untest-dev1007" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF "not owned by the developer user"; then
+    pass "update binary gate: unresolvable/foreign ownership refuses loud (#1007 a A1)"
+else
+    fail "update binary gate must refuse foreign ownership (out=$_ubs_out) (#1007 a A1)"
+fi
+_ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF "home-sane gate was unavailable"; then
+    pass "update binary gate: missing home-sane gate refuses fail-closed (#1007 a A1)"
+else
+    fail "update binary gate must refuse when the gate is unavailable (out=$_ubs_out) (#1007 a A1)"
+fi
+cp "$_ubs_w/home/real/opencode" "$_ubs_w/outside/opencode"
+_ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/outside/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-ALLOW$'; then
+    pass "update binary gate: dev-owned source outside the dev home passes the ownership arm (#1007 a A1)"
+else
+    fail "update binary gate must pass dev-owned out-of-base sources (out=$_ubs_out) (#1007 a A1)"
+fi
+# degenerate-base arm (#1007 b B2): an emptied DEFAULT_USER (the shape
+# gate's designed empty arm) must REFUSE — the probed glob makes the WALK
+# classify everything outside-base, and the arm gives the precise
+# fail-closed row before the walk fires (the unscoped ownership arm would
+# refuse too, with an imprecise message — #1007 c A1 wording).
+_ubs_out="$(_ubs_run "$_ubs_w/home" "" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF "no valid developer user"; then
+    pass "update binary gate: emptied DEFAULT_USER refuses fail-closed (#1007 b B2)"
+else
+    fail "update binary gate must refuse the degenerate-base state (out=$_ubs_out) (#1007 b B2)"
+fi
+check_live "the ownership arm runs on EVERY source (#1007 b A2 — the scoping case arm is gone)" "$LIB" \
+    -qF 'not owned by the developer user ($DEFAULT_USER) or root'
+check_live "the degenerate-base arm names the unscoped state (#1007 b B2)" "$LIB" \
+    -qF 'source gate cannot scope its checks'
+check_live "--binary-path arm wires the source gate (#1007 a A1)" "$LIB" \
+    -qF 'if update_binary_source_sane "$BINARY_PATH"; then'
+# The skip row's two source fragments (the house dq-splice wraps the
+# message source; the rendered output is one line — grep the WRAP).
+check_live "gate refusal skip row fragment 1 (#1007 a A1)" "$LIB" \
+    -qF 'refused by the source gate'
+check_live "gate refusal skip row fragment 2 (#1007 a A1)" "$LIB" \
+    -qF 'the current binary stays in place'
+check_live "update binary gate named in the pairing guard (#1007 a A1)" "$UPDATE_ENTRY" \
+    -qF 'update_binary_source_sane'
 
 suite_done "update core tests"

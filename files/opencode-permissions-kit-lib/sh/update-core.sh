@@ -751,6 +751,34 @@ update_redeploy_project_roots() {
                 ui_warn "skip $root (agent home — never a project root)"
                 continue
             fi
+            # Kit-surface refusal (#965, the writer's blacklist in
+            # sh/path-sane.sh, mirrored for the hand-edited-conf class the
+            # blocklist below covers): the kit's own read/write surfaces
+            # under the developer home are never project roots — this loop
+            # runs the recursive group baseline over every root, and a
+            # conf line pointing at ~/.opencode (the binary pickup source),
+            # ~/.config/opencode, ~/.config/openchamber or ~/.ddev would
+            # hand the agent group-write over exactly the paths the kit
+            # itself trusts. Exact match plus prefix; lexical on purpose,
+            # before the existence gates (the agent-home arm's rationale).
+            # DEFAULT_HOME is this reader's developer-home base
+            # (update.sh's getent derivation); emptiness-gated first — a
+            # prefix compare over an empty base accepts everything.
+            _ho_kit_surface=""
+            if [ -n "${DEFAULT_HOME:-}" ]; then
+                for _ho_ks in .opencode .config/opencode .config/openchamber .ddev; do
+                    case "$root" in
+                        "$DEFAULT_HOME/$_ho_ks" | "$DEFAULT_HOME/$_ho_ks"/*)
+                            _ho_kit_surface="$_ho_ks"
+                            break
+                            ;;
+                    esac
+                done
+            fi
+            if [ -n "$_ho_kit_surface" ]; then
+                ui_warn "skip $root (the kit's own $_ho_kit_surface in the developer home — never a project root)"
+                continue
+            fi
             # Symlinked root gate (issue #245), before [ -d ] (review
             # a S3): a dangling link is a symlink first — [ -d ] would
             # swallow it silently under the green summary lines.
@@ -1449,13 +1477,99 @@ sync_tui_registration() {
     return 0
 }
 
+# update_binary_source_sane <path>
+# The update-side twin of install-core's pickup_source_sane (#1007 a A1):
+# `opk update --binary-path <path>` copies any operator-named executable
+# into SYSTEM_BIN, where every root-run --version probe executes it — and
+# the canonical path an operator (or an agent-suggested command) passes is
+# the dev-home binary, agent-writable under the whole-home project-root
+# opt-in. Refusals (all loud, rc 1 = the caller skips the binary upgrade
+# best-effort — the kit update still completes, the update path's
+# documented binary contract):
+#   - no valid developer identity (#1007 b B2; #1007 c A1 wording): a
+#     shape-invalid DEFAULT_USER empties the variable and /home/ becomes
+#     the home fallback — the WALK then classifies every realistic path
+#     outside-base (probed glob, dash and bash alike). The unscoped
+#     ownership arm would still refuse on the unresolvable identity, but
+#     with an imprecise message; this arm fires first and gives the
+#     precise fail-closed row — the upgrade skips (the kit update still
+#     completes).
+#   - a symlink anywhere in the chain below the developer home
+#     (dev_home_sane walk, final component included; the gate being
+#     unavailable refuses too — fail-closed),
+#   - a source neither the developer user nor root owns (#1007 b A2):
+#     --binary-path is operator ARGV, not a fixed candidate set —
+#     agent-writable non-home paths (the scratch prefixes) are exactly
+#     the relay shape this gate narrows, so the ownership check runs on
+#     every source; an agent-owned file is a plant.
+# COVERAGE BOUNDARY (the install twin's wording applies verbatim): the
+# ownership check sees METADATA only — a content swap of a dev-owned or
+# root-owned binary passes by design; that is the whole-home residual the
+# path-sane warning names, not a gate case.
+update_binary_source_sane() {
+    _ubs_loc="$1"
+    # Degenerate-base refusal (#1007 b B2; #1007 c A1 wording): a
+    # shape-invalid DEFAULT_USER EMPTIES the variable and /home/ becomes
+    # the home fallback — the WALK below would then classify every
+    # realistic path outside-base (probed: the `"$DEFAULT_HOME"/*` glob
+    # matches nothing single-slash, dash and bash alike), and the
+    # ownership arm would refuse on the unresolvable identity with an
+    # imprecise message. This arm fires first and gives the precise
+    # fail-closed row — the upgrade skips (the kit update still
+    # completes).
+    if [ -z "$DEFAULT_USER" ]; then
+        ui_warn "skip $_ubs_loc — install.conf records no valid developer user, so the""\
+ source gate cannot scope its checks; the binary upgrade skips""\
+ (fetch through --binary, the release channels)"
+        log "binary upgrade skipped (no valid DEFAULT_USER — gate cannot scope): $_ubs_loc"
+        return 1
+    fi
+    if ! command -v dev_home_sane >/dev/null 2>&1 ||
+        ! dev_home_sane "$DEFAULT_HOME" "$_ubs_loc"; then
+        ui_warn "skip $_ubs_loc — a symlink in the chain to it (user-managed), or the""\
+ home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update);""\
+ not installing an agent-replaceable binary source"
+        log "binary upgrade skipped (link in the chain or gate unavailable): $_ubs_loc"
+        return 1
+    fi
+    # Ownership check for EVERY source (#1007 b A2): --binary-path is
+    # operator argv, not a fixed candidate set — agent-writable non-home
+    # paths (the scratch prefixes agents are steered to) are exactly the
+    # relay shape this gate narrows, so the old out-of-base pass-through
+    # carried a false rationale. The source must be owned by the
+    # developer user or root (a root-owned scratch file is out of the
+    # agent's reach); anything else refuses.
+    _ubs_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
+    _ubs_src_uid="$(stat -c %u "$_ubs_loc" 2>/dev/null || true)"
+    if [ -z "$_ubs_dev_uid" ] || [ -z "$_ubs_src_uid" ] ||
+        { [ "$_ubs_src_uid" != "$_ubs_dev_uid" ] && [ "$_ubs_src_uid" != "0" ]; }; then
+        ui_warn "skip $_ubs_loc — not owned by the developer user ($DEFAULT_USER) or root:""\
+ an agent-owned binary source is a plant; fetch the binary through the""\
+ update channels instead (--binary, no --binary-path)"
+        log "binary upgrade skipped (foreign owner $_ubs_src_uid, expected $_ubs_dev_uid or 0): $_ubs_loc"
+        return 1
+    fi
+    return 0
+}
+
 update_binary_upgrade() {
     ui_section "Upgrading opencode binary"
     SRC=""
     TMP=""
     if [ -n "$BINARY_PATH" ]; then
         if [ -x "$BINARY_PATH" ]; then
-            SRC="$BINARY_PATH"
+            # Source gate (#1007 a A1, the install twin): a dev-home path
+            # under the whole-home opt-in is agent-writable — link chains
+            # and foreign-owned files refuse loud. rc 1 skips the upgrade
+            # best-effort (the kit update still completes); SRC stays
+            # empty and the existing binary stays in place.
+            if update_binary_source_sane "$BINARY_PATH"; then
+                SRC="$BINARY_PATH"
+            else
+                ui_warn "binary upgrade skipped: --binary-path refused by the source gate""\
+ — the current binary stays in place"
+                log "opencode binary upgrade skipped: --binary-path refused by the source gate"
+            fi
         else
             ui_warn "binary path not found or not executable: $BINARY_PATH — left untouched"
             log "opencode binary upgrade skipped: --binary-path not executable"
@@ -1769,6 +1883,18 @@ update_finalize_install_conf() {
     # Per-process suffix (0.0.42f C1): the fixed name let concurrent runs
     # clobber each other's staging file (root-created by the tee below —
     # mktemp cannot create in the root-only conf dir).
+    # Stable merge, no sort -u (#965 S7): the old `| sort -u` reordered
+    # and deduped the WHOLE file — comment structure destroyed among the
+    # keys, duplicate keep-lines collapsed — on bytes the kit itself calls
+    # hand-editable (update_finalize_default_config's words). Readers take
+    # the LAST occurrence of a key (`tail -1` at the sed readers, last
+    # assignment wins in the sourcing readers — status.sh, uninstall-core),
+    # so order and duplicates never carried semantics: the
+    # keep-lines now stay in the operator's order, comments stay where
+    # they were, and the four owned keys (removed from the keep by the
+    # grep above) append exactly once each, in a fixed order. The rewrite
+    # stays idempotent: a re-run re-stamps the same values over the same
+    # keep.
     _INSTALL_CONF_TMP="$CONFDIR/install.conf.opk-new.$$"
     _tmp_track "$_INSTALL_CONF_TMP"
     _ic_rc=0
@@ -1781,7 +1907,7 @@ update_finalize_install_conf() {
         echo "KIT_CHANNEL=$KIT_BRANCH"
         echo "VERSION=$VERSION"
         echo "DDEV_VERSION=$NEW_DDEV_VERSION"
-    } | sort -u | sudo tee "$_INSTALL_CONF_TMP" >/dev/null ||
+    } | sudo tee "$_INSTALL_CONF_TMP" >/dev/null ||
         die "cannot stage the install.conf rewrite — $CONFDIR/install.conf left unchanged"
     sudo chmod 644 "$_INSTALL_CONF_TMP" ||
         die "cannot harden the staged install.conf — $CONFDIR/install.conf left unchanged"

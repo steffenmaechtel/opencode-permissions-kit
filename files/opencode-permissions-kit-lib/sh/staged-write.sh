@@ -107,7 +107,9 @@ staged_write() {
 # (whose leaf policy — skip as user-managed vs. replace by mv — belongs
 # to the caller). Returns 0 silently when the chain is clean or <path>
 # lies outside the agent home (nothing agent-replaceable there; the
-# developer's home is trusted); on the FIRST link prints one loud
+# developer's home is trusted); on the FIRST link — or a '..' segment,
+# refused outright since #965 S5 (the walk tests literal components, so
+# a '..' would walk outside the base silently) — prints one loud
 # user-managed-skip line to stderr and returns 1 — callers skip the
 # privileged write (the g-wave's policy: a link is user structure, never
 # written through). OPK_AGENT_HOME overrides the home base for tests.
@@ -130,6 +132,17 @@ agent_home_sane() {
             */*)
                 _ahs_seg="${_ahs_rest%%/*}"
                 _ahs_rest="${_ahs_rest#*/}"
+                # A '..' segment is refused outright (#965 S5): the walk
+                # tests literal components, so `/home/<oc>/../<victim>`
+                # classified as agent-home-sane — a future conf-derived
+                # caller would bypass the gate silently. No current caller
+                # passes one (fixed literals or the vetted conf set); the
+                # refusal keeps the gate honest for the next caller.
+                if [ "$_ahs_seg" = ".." ]; then
+                    printf '%s\n' "  WARNING: $_ahs_base/../ is a '..' segment inside the agent home""\
+ — the kit never walks through it; the affected write is skipped." >&2
+                    return 1
+                fi
                 _ahs_base="$_ahs_base/$_ahs_seg"
                 if [ -L "$_ahs_base" ]; then
                     printf '%s\n' "  WARNING: $_ahs_base is a symlink inside the agent home — the kit never follows it""\
@@ -138,6 +151,11 @@ agent_home_sane() {
                 fi
                 ;;
             *)
+                if [ "$_ahs_rest" = ".." ]; then
+                    printf '%s\n' "  WARNING: $_ahs_base/.. is a '..' segment inside the agent home""\
+ — the kit never walks through it; the affected write is skipped." >&2
+                    return 1
+                fi
                 if [ -L "$_ahs_path" ]; then
                     printf '%s\n' "  WARNING: $_ahs_path is a symlink inside the agent home — the kit never follows it""\
  (user-managed); the affected write is skipped." >&2
@@ -171,7 +189,9 @@ agent_home_sane() {
 # FINAL component included; returns 0 silently when the chain is clean,
 # when <path> lies outside <dev-home> (nothing home-scoped to gate) or
 # when <dev-home> is empty (no base to walk — callers gate home
-# existence separately); on the FIRST link prints one loud
+# existence separately); on the FIRST link — or a '..' segment, refused
+# outright since #965 S5 (the agent twin's rationale applies verbatim:
+# the walk tests literal components) — prints one loud
 # user-managed-skip line to stderr and returns 1 — callers skip the
 # privileged write.
 dev_home_sane() {
@@ -189,6 +209,14 @@ dev_home_sane() {
             */*)
                 _dhs_seg="${_dhs_rest%%/*}"
                 _dhs_rest="${_dhs_rest#*/}"
+                # Same '..' refusal as the agent twin (#965 S5): literal
+                # components only — a '..' segment walks OUTSIDE the base
+                # silently.
+                if [ "$_dhs_seg" = ".." ]; then
+                    printf '%s\n' "  WARNING: $_dhs_base/../ is a '..' segment inside the developer home""\
+ — the kit never walks through it; the affected write is skipped." >&2
+                    return 1
+                fi
                 _dhs_base="$_dhs_base/$_dhs_seg"
                 if [ -L "$_dhs_base" ]; then
                     printf '%s\n' "  WARNING: $_dhs_base is a symlink inside the developer home — the kit never follows it""\
@@ -197,6 +225,11 @@ dev_home_sane() {
                 fi
                 ;;
             *)
+                if [ "$_dhs_rest" = ".." ]; then
+                    printf '%s\n' "  WARNING: $_dhs_base/.. is a '..' segment inside the developer home""\
+ — the kit never walks through it; the affected write is skipped." >&2
+                    return 1
+                fi
                 if [ -L "$_dhs_path" ]; then
                     printf '%s\n' "  WARNING: $_dhs_path is a symlink inside the developer home — the kit never follows it""\
  (user-managed); the affected write is skipped." >&2

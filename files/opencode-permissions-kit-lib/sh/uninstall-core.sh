@@ -1495,6 +1495,35 @@ un_projects_revert() {
             echo "  Skipping agent home (never a project root): $root"
             continue
         fi
+        # Kit-surface refusal (#965, the writer's blacklist in
+        # sh/path-sane.sh, mirrored for the hand-edited-conf class): the
+        # kit's own read/write surfaces under the developer home are never
+        # project roots — the revert ops below are root-run too, and a conf
+        # line pointing at ~/.opencode (the binary pickup source),
+        # ~/.config/opencode, ~/.config/openchamber or ~/.ddev must not be
+        # processed. Exact match plus prefix; lexical on purpose, before
+        # the existence gates (the agent-home arm's rationale). The
+        # developer-home base: getent on DEFAULT_USER, the running dev's
+        # $HOME as the fallback (uninstall refuses root/opencode, so $HOME
+        # IS the developer home) — emptiness-gated first, a prefix compare
+        # over an empty base accepts everything.
+        _un_dev_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+        [ -n "$_un_dev_home" ] || _un_dev_home="$HOME"
+        _un_kit_surface=""
+        if [ -n "$_un_dev_home" ]; then
+            for _un_ks in .opencode .config/opencode .config/openchamber .ddev; do
+                case "${root%/}" in
+                    "$_un_dev_home/$_un_ks" | "$_un_dev_home/$_un_ks"/*)
+                        _un_kit_surface="$_un_ks"
+                        break
+                        ;;
+                esac
+            done
+        fi
+        if [ -n "$_un_kit_surface" ]; then
+            echo "  Skipping the kit's own surface (never a project root): $root"
+            continue
+        fi
         [ ! -d "$root" ] && continue
 
         # Form gate (#243 a X2): the sanctioned writer validates these

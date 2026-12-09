@@ -486,12 +486,17 @@ do_plan_phase() {
     DDEV_EXPORTED_PRE=$(sed -n 's/^DDEV_EXPORTED=//p' /etc/opencode-permissions-kit/install.conf \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
     if [ -f /etc/opencode-permissions-kit/install.conf ]; then
+        # tail -1 (#1007 a B3): every reader takes the LAST occurrence of a
+        # key — the stable merge (no sort -u) preserves duplicate lines a
+        # hand-edit can leave behind, and without the tail a duplicated key
+        # yields a two-line value the case below cannot match (the backend
+        # detection silently fell to its default arm).
         _be=$(sed -n 's/^CONTAINER_BACKEND=//p' /etc/opencode-permissions-kit/install.conf \
-            2>/dev/null | sed "s/^['\"]//;s/['\"]\$//")
+            2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
         _dh=$(sed -n 's/^OPENCODE_DOCKER_HOST=//p' /etc/opencode-permissions-kit/install.conf \
-            2>/dev/null | sed "s/^['\"]//;s/['\"]\$//")
+            2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
         _ps=$(sed -n 's/^OPENCODE_PODMAN_SOCKET=//p' /etc/opencode-permissions-kit/install.conf \
-            2>/dev/null | sed "s/^['\"]//;s/['\"]\$//")
+            2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
         case "$_be" in
             docker-rootless | podman-rootless)
                 CONTAINER_BACKEND="$_be"
@@ -589,7 +594,8 @@ do_plan_phase() {
         [ -L /usr/local/bin/opencode ]; then
         _ekv="unknown"
         [ -f /etc/opencode-permissions-kit/install.conf ] &&
-            _ekv=$(sed -n 's/^VERSION=//p' /etc/opencode-permissions-kit/install.conf | sed "s/^['\"]//;s/['\"]\$//")
+            _ekv=$(sed -n 's/^VERSION=//p' /etc/opencode-permissions-kit/install.conf |
+                tail -1 | sed "s/^['\"]//;s/['\"]\$//")
         ui_atten "existing kit" "detected (v${_ekv:-?}) — update.sh is the usual upgrade path"
         if [ "$INTERACTIVE" = true ]; then
             # Convention: agent/conventions.md — [Y/n] via ui_confirm.
@@ -620,6 +626,14 @@ do_plan_phase() {
         # binary). A REAL file there (a manual official-installer
         # install) is a valid pickup source (issue #372 I4).
         if [ -x "$loc" ] && { [ "$loc" != "/usr/local/bin/opencode" ] || [ ! -L "$loc" ]; }; then
+            # Same gate the deploy phase runs (#1007 a C1): a source the
+            # deploy will refuse must never be announced here — the
+            # gate's loud skip rows print and the preview moves to the
+            # next candidate, so the announced row matches what the
+            # deploy will actually offer.
+            if ! pickup_source_sane "$loc"; then
+                continue
+            fi
             OC_BINARY_FOUND="$loc"
             ui_have "opencode binary" "$loc — will be secured under the kit"
             break
@@ -1629,6 +1643,75 @@ install_deploy_library() {
 # stale-runtime cleanup. Moved verbatim except the agents-form normalize
 # helper above — see phase 1.
 
+# Pickup-source gate (issue #965 S2, the maintainer decision's primary
+# leg): BEFORE copy_binary_atomic, every dev-home pickup candidate is
+# classification- and ownership-checked. The whole-home project-root
+# opt-in makes the developer home agent-writable — and the fs-baseline
+# g+rw sweep runs in Step 5, BEFORE this Step-6 pickup, so the plant
+# window extends into the install run itself. A planted source would
+# land in SYSTEM_BIN, where every root-run --version probe
+# (install-core here, update-core on every later update) executes it.
+# TWO refusals, both loud, both SKIP the candidate (the #960 theme-arm
+# policy — a planted link is user structure, never copied through):
+#   - a symlink anywhere in the chain below the developer home
+#     (dev_home_sane walk, final component included; the gate being
+#     unavailable refuses too — fail-closed, the theme-arm shape),
+#   - a dev-home source whose owner is not the developer user (a NEW
+#     agent-planted file is foreign-owned; the official installer
+#     leaves the binary owned by the developer).
+# COVERAGE BOUNDARY (#1007 a B1, stated precisely; #1007 b B1): the
+# ownership check sees METADATA only — a content swap of the developer's
+# OWN binary (rewritten in place under the whole-home g+rw baseline,
+# ownership unchanged) passes both arms BY DESIGN. That arm is the
+# whole-home residual, not a gate case: the path-sane whole-home warning
+# names it ("the binary picked up from there is executed as root"), the
+# gate narrows the plant surface (links + foreign-owned files), the
+# warning discloses what the gate cannot see. No digest check exists — 2.x
+# resolves latest at runtime, a pinned digest would pin the version
+# (the update-core trust-model note). The pickup loop RE-CHECKS the source
+# immediately before each privileged copy (#1007 a B2 — the menu latency
+# re-opens the whole-home window; the re-check narrows it to the copy
+# itself; the comment block's coverage statement covers those re-checks
+# verbatim: they run the same function).
+# Candidates OUTSIDE the developer home: /root/.opencode and the system
+# paths (/usr/local/bin, /usr/bin) are root-owned territory the agent
+# cannot write — the walk passes them through and the ownership check is
+# dev-home-scoped. (#1007 a A2's argv concern is the UPDATE twin's;
+# update_binary_source_sane scopes EVERY source below.)
+# The gate runs BEFORE the prompt, so a planted source is never even
+# offered; on a re-install it keeps a re-planted dev-home binary from
+# overwriting the already-secured SYSTEM_BIN (the loop runs
+# unconditionally after the reuse arm). File-level (was nested in
+# do_deploy_phase): the plan-phase inventory preview calls the SAME
+# gate, so the preview can never announce a source the deploy refuses
+# (#1007 a C1).
+pickup_source_sane() {
+    _pss_loc="$1"
+    if ! command -v dev_home_sane >/dev/null 2>&1 ||
+        ! dev_home_sane "$DEV_HOME" "$_pss_loc"; then
+        ui_warn "skip $_pss_loc — a symlink in the chain to it (user-managed), or the""\
+ home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update);""\
+ not picking up an agent-replaceable binary source"
+        log "binary pickup skipped (link in the chain or gate unavailable): $_pss_loc"
+        return 1
+    fi
+    case "$_pss_loc" in
+        "$DEV_HOME"/*)
+            _pss_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
+            _pss_src_uid="$(stat -c %u "$_pss_loc" 2>/dev/null || true)"
+            if [ -z "$_pss_dev_uid" ] || [ -z "$_pss_src_uid" ] ||
+                [ "$_pss_src_uid" != "$_pss_dev_uid" ]; then
+                ui_warn "skip $_pss_loc — not owned by the developer user ($DEFAULT_USER):""\
+ a foreign-owned binary in the developer home is a plant; install opencode manually""\
+ as $DEFAULT_USER and re-run"
+                log "binary pickup skipped (foreign owner $_pss_src_uid, expected $_pss_dev_uid): $_pss_loc"
+                return 1
+            fi
+            ;;
+    esac
+    return 0
+}
+
 do_deploy_phase() {
     # === Step 5: Filesystem (group baseline) ===
 
@@ -1784,6 +1867,9 @@ do_deploy_phase() {
         fi
     }
     opencode_found=false
+    # #1007 a C1: set when the gate refused at least one existing candidate —
+    # the "not found" prompt below must not claim a source was never there.
+    _oc_pickup_refused=false
 
     # Re-install over an existing kit: the secured binary is already in place.
     # Reuse it — do NOT re-run the official installer (its `opencode --version`
@@ -1801,10 +1887,31 @@ do_deploy_phase() {
         # Same symlink-aware /usr/local/bin/opencode exclusion as the
         # inventory loop in do_plan_phase (issue #372 I4): the wrapper
         # symlink is never a pickup source; a real file is.
+        # #965: the pickup-source gate runs BEFORE the prompt — a planted
+        # (linked or foreign-owned) source is skipped loudly and never
+        # offered for copy.
         if [ -x "$loc" ] && { [ "$loc" != "/usr/local/bin/opencode" ] || [ ! -L "$loc" ]; }; then
+            if ! pickup_source_sane "$loc"; then
+                _oc_pickup_refused=true
+                continue
+            fi
             ans=$(_yes_no_backup_menu "opencode binary found at $loc. Copy to system path and secure with wrapper?")
             case "$ans" in
                 y)
+                    # L5 scan-then-act re-check (#1007 a B2): the gate ran
+                    # BEFORE the prompt — the menu's latency re-opens the
+                    # whole-home window, so the operand is re-checked
+                    # IMMEDIATELY before the privileged copy. Refusal here
+                    # skips to the next candidate (the gate's rows are the
+                    # explanation).
+                    if ! pickup_source_sane "$loc"; then
+                        # The flag rides the re-check refusal too (#1007
+                        # b A1): a mid-menu swap-and-refuse leaves
+                        # found=false — the not-found prompt must not
+                        # claim a source was never there.
+                        _oc_pickup_refused=true
+                        continue
+                    fi
                     sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
                     copy_binary_atomic "$loc" "$SYSTEM_BIN" ||
                         {
@@ -1829,6 +1936,15 @@ do_deploy_phase() {
                         _bk_fail "opencode-binary"
                         _ocb_bk="binary backup FAILED — see Backup summary"
                     fi
+                    # L5 scan-then-act re-check (#1007 a B2, the y-arm
+                    # twin): immediately before the privileged copy — the
+                    # backup step (a plain cp into the kit's backup dir)
+                    # is no gate; the re-check is. The flag rides the
+                    # refusal (#1007 b A1, the y-arm twin).
+                    if ! pickup_source_sane "$loc"; then
+                        _oc_pickup_refused=true
+                        continue
+                    fi
                     sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
                     copy_binary_atomic "$loc" "$SYSTEM_BIN" ||
                         {
@@ -1852,7 +1968,15 @@ do_deploy_phase() {
     done
 
     if [ "$opencode_found" = false ]; then
-        if confirm "opencode not found. Run official installer (curl -fsSL https://opencode.ai/v2/install | bash)?"; then
+        # #1007 a C1: a refusal is not a not-found — the prompt must not
+        # claim a source was never there when the gate skipped one loud.
+        if [ "$_oc_pickup_refused" = true ]; then
+            _oc_nf="opencode binary found but refused (see the skip rows above —""\
+ link in the chain, foreign owner, or the gate unavailable). Run official installer"
+        else
+            _oc_nf="opencode not found. Run official installer"
+        fi
+        if confirm "$_oc_nf (curl -fsSL https://opencode.ai/v2/install | bash)?"; then
             # Trust model (#662 S2, same disposition as update-core's
             # install_binary): this operator-consented pipe executes the
             # official upstream installer as root, digest-free — TLS +
@@ -1886,6 +2010,13 @@ do_deploy_phase() {
                 echo "Installed to $SYSTEM_BIN."
                 log "binary installed (official installer): /root/.opencode/bin/opencode -> $SYSTEM_BIN"
             elif [ -x "$DEV_HOME/.opencode/bin/opencode" ]; then
+                # Same gate as the pickup loop above (#965): a planted
+                # dev-home source is refused loud — the install cannot
+                # secure what it refuses to pick up.
+                if ! pickup_source_sane "$DEV_HOME/.opencode/bin/opencode"; then
+                    ui_error "Installation failed. Install opencode manually and re-run."
+                    exit 1
+                fi
                 sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
                 copy_binary_atomic "$DEV_HOME/.opencode/bin/opencode" "$SYSTEM_BIN" ||
                     {
