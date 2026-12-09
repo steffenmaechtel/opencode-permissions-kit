@@ -540,16 +540,119 @@ fi
 # (the old cat-over's inode-preservation rationale, kept under mv).
 # The discriminating shape: a flip WITHOUT the adoption lands mktemp's
 # 600 — the 640 below reddens exactly the deleted adoption legs.
+# %G is the only non-trivial ownership assertion available here: %u
+# passes trivially (fixture conf owner == runner == mktemp owner),
+# so the group leg is the assertion that can actually redden (#1013 a A4).
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 chmod 640 "$IC"
 _out=$(_core_run '_gp_persist_storage "$WORK/new"; grep "^GITDIR_STORAGE=" "$IC"')
 if [ "$_out" = "GITDIR_STORAGE=$WORK/new" ] &&
     [ "$(stat -c '%a' "$IC")" = 640 ] &&
     [ "$(stat -c '%u' "$IC")" = "$(id -u)" ] &&
+    [ "$(stat -c '%G' "$IC")" = "$(id -gn)" ] &&
     [ "$(_leftovers)" = 0 ]; then
     pass "persist: the rewritten conf keeps mode and ownership (staged twin adopted, #985)"
 else
-    fail "persist: adoption arm (out=$_out mode=$(stat -c '%a' "$IC") owner=$(stat -c '%u' "$IC") leftovers=$(_leftovers))"
+    fail "persist: adoption arm (out=$_out mode=$(stat -c '%a' "$IC") owner=$(stat -c '%u' "$IC") grp=$(stat -c '%G' "$IC") leftovers=$(_leftovers))"
+fi
+
+# Drop's adoption twin: the drop flip gets the same success-path
+# ownership assertions — deleting drop's chown/chmod block reddens
+# HERE, the failed-flip pin above never reaches adoption semantics
+# (#1013 a A2).
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+chmod 640 "$IC"
+_out=$(_core_run '_gp_drop_storage; grep -c "^GITDIR_STORAGE=" "$IC" || true')
+if [ "$_out" = 0 ] &&
+    [ "$(stat -c '%a' "$IC")" = 640 ] &&
+    [ "$(stat -c '%u' "$IC")" = "$(id -u)" ] &&
+    [ "$(stat -c '%G' "$IC")" = "$(id -gn)" ] &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "drop: the rewritten conf keeps mode and ownership (drop adoption twin, #1013 a A2)"
+else
+    fail "drop: adoption arm (out=$_out mode=$(stat -c '%a' "$IC") owner=$(stat -c '%u' "$IC") grp=$(stat -c '%G' "$IC") leftovers=$(_leftovers))"
+fi
+
+# chown/chmod/mktemp failure arms: a failing stub forces each arm —
+# rc 1, the original conf intact, the staging file cleaned (the rm -f
+# leg is what the leftover count pins). The mktemp pins discriminate
+# by CAUSE: the failed-flip triple above is also the mktemp-failure
+# observable, so these pins assert the named-cause message instead
+# (#1013 a A2/A3).
+mkdir -p "$WORK/chown-fail-bin" "$WORK/chmod-fail-bin" "$WORK/mktemp-fail-bin"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/chown-fail-bin/chown"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/chmod-fail-bin/chmod"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/mktemp-fail-bin/mktemp"
+chmod 755 "$WORK/chown-fail-bin/chown" "$WORK/chmod-fail-bin/chmod" "$WORK/mktemp-fail-bin/mktemp"
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-chown-persist"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/chown-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    cmp -s "$IC" "$WORK/ic-before-chown-persist" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "persist: a failing chown adoption refuses loud and clean (#1013 a A2)"
+else
+    fail "persist: chown-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chown-persist" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-chown-drop"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/chown-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    cmp -s "$IC" "$WORK/ic-before-chown-drop" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "drop: a failing chown adoption refuses loud and clean (#1013 a A2)"
+else
+    fail "drop: chown-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chown-drop" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-chmod-persist"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/chmod-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    cmp -s "$IC" "$WORK/ic-before-chmod-persist" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "persist: a failing chmod adoption refuses loud and clean (#1013 a A2)"
+else
+    fail "persist: chmod-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chmod-persist" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-chmod-drop"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/chmod-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    cmp -s "$IC" "$WORK/ic-before-chmod-drop" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "drop: a failing chmod adoption refuses loud and clean (#1013 a A2)"
+else
+    fail "drop: chmod-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chmod-drop" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/mktemp-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'cannot persist the storage path' &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "persist: a failing mktemp refuses with its named cause (#1013 a A3)"
+else
+    fail "persist: mktemp-fail arm (rc=$_rc out=$_out leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/mktemp-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'cannot drop the storage key' &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "drop: a failing mktemp refuses with its named cause (#1013 a A3)"
+else
+    fail "drop: mktemp-fail arm (rc=$_rc out=$_out leftovers=$(_leftovers))"
 fi
 
 # #896 (S2 twin), behavioral: _gp_devuser refuses a flag-shaped conf

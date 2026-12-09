@@ -423,7 +423,9 @@ _gp_storage_init() {
 # sit on another filesystem, where mv falls back to copy-over and
 # reopens the truncation window — the functions run elevated (the
 # consented sudo opk git-protection on/off run), so the root-only
-# conf dir accepts the mktemp. Named-cause mktemp guard (#364 class).
+# conf dir accepts the mktemp. mv -f replaces a symlinked conf
+# rather than writing through it — the sibling writers' announced
+# semantics (#211 b W19). Named-cause mktemp guard (#364 class).
 _gp_persist_storage() {
     _gpps_val=$1
     _gpps_ic="${GP_INSTALL_CONF:-${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}}"
@@ -435,6 +437,15 @@ _gp_persist_storage() {
         ui_error "mktemp failed (conf dir unwritable?) — cannot persist the storage path"
         return 1
     }
+    # A stranded staging file in the root-only conf dir is never
+    # cleaned by a later run (the openchamber-core consequence) —
+    # register with the sourcing context's temp registry when one
+    # exists (update.sh's EXIT/INT/TERM trap cleans the decline-
+    # marker path); the guard keeps a trap-less sourcing context
+    # (the git-protection CLI run) a no-op (#1013 a A1).
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_gpps_tmp"
+    fi
     # The value rides the ENVIRONMENT, never `awk -v`: a -v assignment
     # processes backslash escapes, so a storage path holding `\n`
     # would land as two lines in the root-owned install.conf while
@@ -483,6 +494,10 @@ _gp_drop_storage() {
         ui_error "mktemp failed (conf dir unwritable?) — cannot drop the storage key"
         return 1
     }
+    # Same registry registration as _gp_persist_storage above (#1013 a A1).
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_gpds_tmp"
+    fi
     awk '!/^GITDIR_STORAGE=/' "$_gpds_ic" >"$_gpds_tmp" || {
         rm -f "$_gpds_tmp"
         return 1
