@@ -408,7 +408,7 @@ _gp_storage_init() {
     _gpsi_parent=$(dirname "$_gpsi_stor")
     if [ "$(stat -c '%G' "$_gpsi_parent" 2>/dev/null)" = "$(_gp_group)" ] &&
         [ -n "$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>/dev/null)" ]; then
-        ui_warn "storage parent $_gpsi_parent is group-writable for $(_gp_group)"
+        ui_warn "storage parent $(printf '%s' "$_gpsi_parent" | tr -d '\000-\037\177') is group-writable for $(_gp_group)"
         ui_detail "the agent could move the whole storage aside (Phase A w11) — tighten the parent"
     fi
     return 0
@@ -1219,7 +1219,8 @@ _gp_reheal_storage() {
     [ -d "$_gprs_stor" ] || return 0
     if ! _gp_storage_sane "$_gprs_stor"; then
         ui_warn "storage reheal skipped: the use-time sanity check failed""\
- (non-absolute, bare /, dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?): $_gprs_stor"
+ (non-absolute, bare /, dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?): ""\
+$(printf '%s' "$_gprs_stor" | tr -d '\000-\037\177')"
         _gprs_failed=1
         return 0
     fi
@@ -1305,7 +1306,8 @@ _gp_verify() {
     [ "$_gpv_rc" -eq 0 ] && return 0
     _gpv_first=$(printf '%s\n' "$_gpv_err" | sed -n '1p')
     if [ -n "$_gpv_first" ]; then
-        ui_error "verify failed on $_gpv_p (git status rc=$_gpv_rc): $(_gp_disp "$_gpv_first")"
+        ui_error "verify failed on ""\
+        $(printf '%s' "$_gpv_p" | tr -d '\000-\037\177') (git status rc=$_gpv_rc): $(_gp_disp "$_gpv_first")"
     else
         ui_error "verify failed on $_gpv_p (git status rc=$_gpv_rc, no stderr)"
     fi
@@ -1667,7 +1669,8 @@ _gp_migrate_one() {
     # a too-wide window.
     if ! _gp_storage_sane "$_gpm_stor"; then
         ui_error "storage failed the use-time sanity check (non-absolute, bare /,""\
- dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?): $_gpm_stor"
+ dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?): ""\
+$(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
         return 1
     fi
 
@@ -1915,13 +1918,15 @@ _gp_nail_one() {
     case "$_gpn_gd" in
         *.git/modules/*)
             ui_warn "not nailing: submodule registration (git rewrites the gitfile on updates;""\
- the main project's migration owns the repair): $_gpn_gd"
+ the main project's migration owns the repair): ""\
+$(printf '%s' "$_gpn_gd" | tr -d '\000-\037\177')"
             return 1
             ;;
     esac
     _gp_storage_sane "$_gpn_stor" || {
         ui_warn "not nailing: storage failed the use-time sanity check""\
- (non-absolute, bare /, dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?): $_gpn_stor"
+ (non-absolute, bare /, dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?): ""\
+$(printf '%s' "$_gpn_stor" | tr -d '\000-\037\177')"
         return 1
     }
     [ -L "$_gpn_gd" ] && {
@@ -1958,9 +1963,9 @@ _gp_nail_one() {
 # sanity re-checked at use time (#754 a A5).
 _gp_revert_one() {
     _gpr_p=$1
-    # Display twin (issue #1012 f AF4, the #846 idiom): the refusal rows
-    # render the CLI-typed operand STRIPPED; the raw value stays the
-    # gates' operand below.
+    # Display twin (issue #1012 f AF4, g AG1, the #846 idiom): ALL
+    # render rows — pre-gate and post-gate — render the CLI-typed
+    # operand STRIPPED; the raw value stays the gates' operand below.
     _gpr_p_show="$(printf '%s' "$_gpr_p" | tr -d '\000-\037\177')"
     case "$_gpr_p" in
         /*) ;;
@@ -2058,7 +2063,8 @@ _gp_revert_one() {
     # A5: use-time storage sanity.
     _gp_storage_sane "$_gpr_stor" || {
         ui_error "storage failed the use-time sanity check (non-absolute, bare /,""\
- dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?) — not reverting: $_gpr_stor"
+ dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?) — not reverting: ""\
+$(printf '%s' "$_gpr_stor" | tr -d '\000-\037\177')"
         return 1
     }
     [ -d "$_gpr_tgt" ] || {
@@ -2126,7 +2132,7 @@ _gp_revert_one() {
                 ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then mv $_gpr_tgt_show back manually"
             else
                 ui_error "mv back failed: $_gpr_tgt_show -> ""\
-_gpr_p_show/.git (manual recovery: sudo chattr -i $_gpr_p_show/.git, then mv;"
+$_gpr_p_show/.git (manual recovery: sudo chattr -i $_gpr_p_show/.git, then mv;"
                 ui_error "if a symlink occupies the name, remove the link first)"
             fi
         elif [ -e "${_gpr_p:?}/.git" ] && [ ! -L "${_gpr_p:?}/.git" ]; then
@@ -2159,7 +2165,8 @@ _gpr_p_show/.git (manual recovery: sudo chattr -i $_gpr_p_show/.git, then mv;"
             _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
                 -c core.hooksPath=/dev/null --git-dir="$_gpr_p/.git" \
                 worktree repair "$_gpr_wt" >/dev/null 2>&1 ||
-                ui_warn "worktree repair failed for $_gpr_wt -- check: git --git-dir=$_gpr_p_show/.git worktree list"
+                ui_warn "worktree repair failed for ""\
+                $(printf '%s' "$_gpr_wt" | tr -d '\000-\037\177') -- check: git --git-dir=$_gpr_p_show/.git worktree list"
         done <<GPR_WTS
 $_gpr_wts
 GPR_WTS
@@ -2709,10 +2716,6 @@ _git_protection_on() {
         # enables" — finds the feature enabled.
         _gpon_stor_rc=0
         _gpon_stor=$(_gp_storage_derive) || _gpon_stor_rc=$?
-        # Display twin (issue #1012 g AG2, the #846 idiom): the storage kv
-        # row renders the derived path STRIPPED; the raw value stays the
-        # init/persist operands.
-        _gpon_stor_show="$(printf '%s' "$_gpon_stor" | tr -d '\000-\037\177')"
         if [ "$_gpon_stor_rc" -ne 0 ]; then
             ui_error "git-protection is declined on this host (GITDIR_STORAGE=none) and no default"
             ui_error "storage is derivable (no usable projects.conf root)"
@@ -2726,6 +2729,14 @@ _git_protection_on() {
         ui_detail "set one first: edit GITDIR_STORAGE in install.conf, then re-run"
         exit 1
     fi
+    # Display twin (issue #1012 g AG2, h AH1, the #846 idiom): the
+    # storage kv row renders the final storage path STRIPPED — armed at
+    # TOP LEVEL after the rc branch, covering every surviving path (the
+    # round-g placement inside the rc-2 branch left it unset on the
+    # normal rc-0 path and aborted the run under the entries' set -u;
+    # the round-h AH1 finding). The raw value stays the init/persist
+    # operands below.
+    _gpon_stor_show="$(printf '%s' "$_gpon_stor" | tr -d '\000-\037\177')"
     _gp_storage_init "$_gpon_stor" || exit 1
     _gp_persist_storage "$_gpon_stor" ||
         ui_warn "could not persist GITDIR_STORAGE (install.conf) — the heal hooks read it there"

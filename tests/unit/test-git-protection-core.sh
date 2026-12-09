@@ -131,6 +131,45 @@ if [ "${_af2k_n:-0}" -eq 2 ]; then
 else
     fail "protection: the storage kv display family found ${_af2k_n:-0} of 2 (#1012 g AG2)"
 fi
+# AH2 + AH3 + AH4 + AH5 (issue #1012 h): wrap-aware fragment pins —
+# the rows carry the house dq-splice continuation, so a contiguous
+# needle spanning the wrap seam can NEVER match (the first draft of
+# these pins failed exactly that way, caught by the suite before any
+# push). Each row pins TWO fragments: the row's stable text + the
+# strip's unique splice — dropping the strip reds the strip fragment,
+# dropping the row reds both.
+check_live "protection: recovery row keeps both dollars (fragments, #1012 h AH2)" \
+    "$CORE" -qF 'mv back failed: $_gpr_tgt_show -> '
+check_live "protection: recovery row renders the stripped destination (fragments, #1012 h AH2)" \
+    "$CORE" -qF '$_gpr_p_show/.git (manual recovery: sudo chattr -i $_gpr_p_show/.git'
+check_live "protection: storage-sanity refusal renders the stripped root (fragments, #1012 h AH3)" \
+    "$CORE" -qF 'not reverting: '
+check_live "protection: storage-sanity strip fragment (#1012 h AH3)" \
+    "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpr_stor" | tr -d'
+check_live "protection: worktree-repair warn renders the stripped path (fragments, #1012 h AH3)" \
+    "$CORE" -qF 'worktree repair failed for '
+check_live "protection: worktree-repair strip fragment (#1012 h AH3)" \
+    "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpr_wt" | tr -d'
+check_live "protection: parent-warn row renders the stripped dirname (#1012 h AH4)" \
+    "$CORE" -qF 'storage parent $(printf '"'"'%s'"'"' "$_gpsi_parent" | tr -d'
+check_live "protection: reheal-skip row renders the stripped root (fragments, #1012 h AH5)" \
+    "$CORE" -qF 'storage reheal skipped'
+check_live "protection: reheal-skip strip fragment (#1012 h AH5)" \
+    "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gprs_stor" | tr -d'
+check_live "protection: verify-fail row renders the stripped project (fragments, #1012 h AH5)" \
+    "$CORE" -qF 'verify failed on '
+check_live "protection: verify-fail strip fragment (#1012 h AH5)" \
+    "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpv_p" | tr -d'
+check_live "protection: revert-storage row renders the stripped root (fragments, #1012 h AH5)" \
+    "$CORE" -qF 'storage failed the use-time sanity check'
+check_live "protection: revert-storage strip fragment (#1012 h AH5)" \
+    "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpm_stor" | tr -d'
+check_live "protection: nail-decline row renders the stripped gitdir (fragments, #1012 h AH5)" \
+    "$CORE" -qF 'not nailing: submodule registration'
+check_live "protection: nail-decline strip fragment (#1012 h AH5)" \
+    "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpn_gd" | tr -d'
+check_live "protection: nail-storage row renders the stripped root (fragments, #1012 h AH5)" \
+    "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpn_stor" | tr -d'
 # AF5 (issue #1012 f): the scan-incomplete row renders the post-gate
 # root STRIPPED — the gate refuses whitespace forms only, so a control
 # byte can reach this render (the sudoers post-gate guarantee does not
