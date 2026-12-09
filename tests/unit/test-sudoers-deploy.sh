@@ -19,16 +19,6 @@ set -u
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$SCRIPT_DIR/../.." && pwd)"
 LIB="$REPO/files/opencode-permissions-kit-lib/sh/sudoers-deploy.sh"
-
-# AE6 (issue #1012 e): the REFUSAL row renders the REJECTED value
-# stripped (the #846 idiom) — the one render whose input is unvalidated
-# by definition; the post-gate rows render the charset-clean value raw
-# by design (the gate guarantees printable bytes there). Both legs:
-# the arming and the render spelling.
-check_live "sudoers-deploy refusal row renders the stripped user (#1012 e AE6)" \
-    "$LIB" -qF "invalid DEFAULT_USER '\$_sd_user_show'"
-check_live "sudoers-deploy arms the refusal display twin (#1012 e AE6)" \
-    "$LIB" -qF '_sd_user_show="$(printf'
 TEMPLATE_SRC="$REPO/files/opencode-permissions-kit-lib/templates/sudoers.template"
 # Shared harness (issue #394): pass/fail, colors, counters live in
 # lib/harness.sh now. The local check() below deliberately SHADOWS the
@@ -36,6 +26,19 @@ TEMPLATE_SRC="$REPO/files/opencode-permissions-kit-lib/templates/sudoers.templat
 # (review #398 a F2: the shadow is intentional, the generic wording was
 # false here).
 . "$SCRIPT_DIR/lib/harness.sh"
+
+# AE6 (issue #1012 e): the REFUSAL row renders the REJECTED value
+# stripped (the #846 idiom) — the one render whose input is unvalidated
+# by definition; the post-gate rows render the charset-clean value raw
+# by design (the gate guarantees printable bytes there). Both legs:
+# the arming and the render spelling. (Placed AFTER the harness source:
+# the first draft sat before it and check_live was not found — the
+# pins died rc 127 and the suite stayed green, the L4 shape caught
+# in this wave's own log review.)
+check_live "sudoers-deploy refusal row renders the stripped user (#1012 e AE6)" \
+    "$LIB" -qF "invalid DEFAULT_USER '\$_sd_user_show'"
+check_live "sudoers-deploy arms the refusal display twin (#1012 e AE6)" \
+    "$LIB" -qF '_sd_user_show="$(printf'
 
 check() {
     _d="$1"
