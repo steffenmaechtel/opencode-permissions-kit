@@ -1138,7 +1138,7 @@ _O372RS_OUT=$(
 )
 if printf '%s\n' "$_O372RS_OUT" | grep -qF 'perm walk skipped on /home/oc/.agents (resolve)' &&
     printf '%s\n' "$_O372RS_OUT" | grep -qF 're-run the install to normalize it' &&
-    printf '%s\n' "$_O372RS_OUT" | grep -qF 'SUDO: chown -R' &&
+    printf '%s\n' "$_O372RS_OUT" | grep -qF 'SUDO: chown -h -R' &&
     printf '%s\n' "$_O372RS_OUT" | grep -qF 'success: agent resources COPIED: '; then
     pass "resolve-skip: an unresolvable root skips the walks fail-safe, the warn names the re-run remedy, the phase continues (#885 c C1)"
 else
@@ -1221,13 +1221,265 @@ fi
 # block before the chown -R/chmod legs. Count on comment-stripped
 # source between the Step 8 and Step 8a markers: 3 entry gates + 3
 # rechecks = 6 agent_home_sane calls (the migration helper has its own
-# two, outside this range).
+# four, outside this range: the entry gate + three exec-time rechecks —
+# the pre-copy, post-copy, and top/parent-leg rechecks, #1018).
 _O372C3_N=$(sed -n '/=== Step 8: opencode Home ===/,/=== Step 8a:/p' "$_MIG_CORE" |
     sed 's/^[[:space:]]*#.*$//' | grep -c 'agent_home_sane' || true)
 if [ "$_O372C3_N" -eq 6 ]; then
     pass "Step 8 blocks: 3 entry gates + 3 exec-time rechecks (pr-00429 a C3)"
 else
     fail "Step 8 blocks must carry 6 agent_home_sane calls, got $_O372C3_N (pr-00429 a C3)"
+fi
+
+# --- issue #1018: L5 act-time pairing — .ddev handover, install danger
+# theme, migration top/parent legs. Three same-class sites whose
+# dereferencing root acts had only an in-process gate run EARLIER than
+# the act (the check-to-act window spanned sudo spawns — a swapped
+# operand dereferences). Fix shape: an exec-time re-walk immediately
+# before the acts (the pr-00429 a C3 sibling idiom) and -h on every
+# chown (the tui-plugin idiom, issue #968 W9 — a link swapped inside
+# the residual recheck→act instant is relabeled ITSELF, never the
+# dereferenced target; a plain chown dereferences its operand,
+# -R alone lchowns even a swapped top operand, both measured
+# 2026-12-09; chmod has no no-dereference flag).
+# BOUND (#807 w2): the /home/oc spellings in the pins below are the
+# shipped /home/$OPENCODE_USER template with OPENCODE_USER=oc — the
+# literal is the asserted output (the operand the recheck names), never
+# a fixture path.
+
+# W1 (.ddev handover): the block is extracted by line anchors (the
+# section comment that follows it closes the range) and driven with
+# stubbed sudo — walk 1 (entry gate) passes, walk 2 (the exec-time
+# recheck) trips.
+_DDV_W="$(work_new)"
+_ddv_a=$(grep -nF 'if agent_home_sane "$OPENCODE_USER" "/home/$OPENCODE_USER/.ddev"; then' "$_MIG_CORE" | head -1 | cut -d: -f1)
+_ddv_b=$(grep -nF '# docker-rootless + ddev 1.25.0-1.25.2' "$_MIG_CORE" | head -1 | cut -d: -f1)
+if [ -z "$_ddv_a" ] || [ -z "$_ddv_b" ] || [ "$_ddv_a" -ge "$_ddv_b" ]; then
+    fail "ddev handover extraction anchors missing or unordered (a=$_ddv_a b=$_ddv_b) (#1018 W1)"
+else
+    sed -n "${_ddv_a},$((_ddv_b - 1))p" "$_MIG_CORE" >"$_DDV_W/ddev-block.sh"
+    if grep -qF 'ddev home baseline skipped' "$_DDV_W/ddev-block.sh" &&
+        grep -qF 'chown -h' "$_DDV_W/ddev-block.sh" &&
+        grep -qF 'chmod 755' "$_DDV_W/ddev-block.sh"; then
+        pass "ddev handover block extracted, re-walk + -h marks present (#1018 W1)"
+    else
+        fail "ddev handover extraction captured the wrong region (no re-walk/-h marks) (#1018 W1)"
+    fi
+fi
+_DDV_TRIP_OUT=$(
+    OPENCODE_USER=oc OPENCODE_GROUP=ocgrp sh -c '
+        _ahs_calls=0
+        agent_home_sane() {
+            _ahs_calls=$((_ahs_calls + 1))
+            [ "$_ahs_calls" -ge 2 ] && return 1
+            return 0
+        }
+        sudo() { echo "SUDO: $*"; }
+        log() { echo "log: $*"; }
+        . "$1"
+    ' _ "$_DDV_W/ddev-block.sh" 2>&1
+)
+if printf '%s\n' "$_DDV_TRIP_OUT" | grep -qF 'SUDO: mkdir -p /home/oc/.ddev' &&
+    ! printf '%s\n' "$_DDV_TRIP_OUT" | grep -q 'SUDO: chown' &&
+    ! printf '%s\n' "$_DDV_TRIP_OUT" | grep -q 'SUDO: chmod' &&
+    printf '%s\n' "$_DDV_TRIP_OUT" | grep -qF 'log: ddev home baseline skipped: /home/oc/.ddev turned into a symlink' &&
+    printf '%s\n' "$_DDV_TRIP_OUT" | grep -qF 'or the home-sane gate was unavailable'; then
+    pass "ddev handover: the exec-time recheck trips before chown/chmod, loud skip (#1018 W1)"
+else
+    fail "ddev re-walk trip arm (out=$_DDV_TRIP_OUT) (#1018 W1)"
+fi
+_DDV_OK_OUT=$(
+    OPENCODE_USER=oc OPENCODE_GROUP=ocgrp sh -c '
+        agent_home_sane() { return 0; }
+        sudo() { echo "SUDO: $*"; }
+        log() { echo "log: $*"; }
+        . "$1"
+    ' _ "$_DDV_W/ddev-block.sh" 2>&1
+)
+if printf '%s\n' "$_DDV_OK_OUT" | grep -qF 'SUDO: chown -h oc:ocgrp -- /home/oc/.ddev' &&
+    printf '%s\n' "$_DDV_OK_OUT" | grep -qF 'SUDO: chmod 755 /home/oc/.ddev' &&
+    printf '%s\n' "$_DDV_OK_OUT" | grep -qF 'log: ddev home provisioned'; then
+    pass "ddev handover control: chown -h -- + chmod fire, provisioned row (#1018 W1)"
+else
+    fail "ddev happy path broken by the re-walk (out=$_DDV_OK_OUT) (#1018 W1)"
+fi
+_ddv_chown_n=$(printf '%s\n' "$_DDV_OK_OUT" | grep -c '^SUDO: chown ' || true)
+_ddv_chown_hn=$(printf '%s\n' "$_DDV_OK_OUT" | grep -cE '^SUDO: chown -h .+ -- ' || true)
+if [ "${_ddv_chown_n:-0}" -ge 1 ] && [ "${_ddv_chown_n:-0}" = "${_ddv_chown_hn:-0}" ]; then
+    pass "ddev handover: every chown the block issues carries -h and -- (A6 class, #1018 W1)"
+else
+    fail "ddev chowns must all carry -h -- (${_ddv_chown_hn:-0} guarded of ${_ddv_chown_n:-0}) (#1018 W1)"
+fi
+
+# W2 (install danger theme twin): the arm BODY is extracted — from the
+# elif condition's line (+1) to the chain's kept-row anchor (-2 = the
+# re-walk if/else's closing fi) — and driven directly: the re-walk must
+# sit between the copies and the ownership acts, so a tripped walk
+# leaves the copies un-owned and silent on chown/chmod.
+_THA_W="$(work_new)"
+_tha_a=$(grep -nF 'elif [ ! -f "$DEFAULT_TUI_CONF" ]' "$_MIG_CORE" | head -1 | cut -d: -f1)
+_tha_b=$(grep -nF 'existing $DEFAULT_TUI_CONF kept — TUI mode display NOT installed' "$_MIG_CORE" | head -1 | cut -d: -f1)
+if [ -z "$_tha_a" ] || [ -z "$_tha_b" ] || [ "$_tha_b" -le "$_tha_a" ]; then
+    fail "theme arm extraction anchors missing or unordered (a=$_tha_a b=$_tha_b) (#1018 W2)"
+else
+    sed -n "$((_tha_a + 1)),$((_tha_b - 2))p" "$_MIG_CORE" >"$_THA_W/theme-arm.sh"
+    if grep -qF 'chown -h -R' "$_THA_W/theme-arm.sh" &&
+        grep -qF 'exec-time re-walk tripped' "$_THA_W/theme-arm.sh" &&
+        grep -qF 'chmod 664' "$_THA_W/theme-arm.sh"; then
+        pass "theme arm body extracted incl. closing fi, re-walk + -h marks present (#1018 W2)"
+    else
+        fail "theme arm extraction captured the wrong region (no re-walk/-h marks) (#1018 W2)"
+    fi
+fi
+_THA_TRIP_OUT=$(
+    DEV_HOME="$_THA_W/dev" DEFAULT_USER=devuser OPENCODE_GROUP=ocgrp \
+        DEFAULT_TUI_CONF="$_THA_W/home/.config/opencode/tui.json" \
+        DEFAULT_THEME_DIR="$_THA_W/home/.config/opencode/themes" \
+        LIBDIR="$_THA_W/lib" sh -c '
+        dev_home_sane() { return 1; }
+        sudo() { echo "SUDO: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        ui_success() { echo "success: $*"; }
+        log() { echo "log: $*"; }
+        . "$1"
+    ' _ "$_THA_W/theme-arm.sh" 2>&1
+)
+if printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'SUDO: cp' &&
+    ! printf '%s\n' "$_THA_TRIP_OUT" | grep -q 'SUDO: chown' &&
+    ! printf '%s\n' "$_THA_TRIP_OUT" | grep -q 'SUDO: chmod' &&
+    printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'detail: a chain component or destination leaf turned into a symlink mid-step' &&
+    printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'danger theme copied but NOT re-owned' &&
+    printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'log: tui danger theme: exec-time re-walk tripped after the copy' &&
+    ! printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'danger theme installed for'; then
+    pass "install danger theme: the re-walk trips after the copies — no chown/chmod, loud skip (#1018 W2)"
+else
+    fail "install theme re-walk trip arm (out=$_THA_TRIP_OUT) (#1018 W2)"
+fi
+# The re-walk's leaf legs: a REAL planted tui.json link trips even with
+# a passing walker (the [ -L ] legs participate in the re-walk).
+mkdir -p "$_THA_W/leaf/home/.config/opencode"
+printf 'target\n' >"$_THA_W/leaf-target"
+ln -s "$_THA_W/leaf-target" "$_THA_W/leaf/home/.config/opencode/tui.json"
+_THA_LEAF_OUT=$(
+    DEV_HOME="$_THA_W/dev" DEFAULT_USER=devuser OPENCODE_GROUP=ocgrp \
+        DEFAULT_TUI_CONF="$_THA_W/leaf/home/.config/opencode/tui.json" \
+        DEFAULT_THEME_DIR="$_THA_W/leaf/home/.config/opencode/themes" \
+        LIBDIR="$_THA_W/lib" sh -c '
+        dev_home_sane() { return 0; }
+        sudo() { echo "SUDO: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        ui_success() { echo "success: $*"; }
+        log() { echo "log: $*"; }
+        . "$1"
+    ' _ "$_THA_W/theme-arm.sh" 2>&1
+)
+if ! printf '%s\n' "$_THA_LEAF_OUT" | grep -q 'SUDO: chown' &&
+    ! printf '%s\n' "$_THA_LEAF_OUT" | grep -q 'SUDO: chmod' &&
+    printf '%s\n' "$_THA_LEAF_OUT" | grep -qF 'danger theme copied but NOT re-owned' &&
+    ! printf '%s\n' "$_THA_LEAF_OUT" | grep -qF 'danger theme installed for'; then
+    pass "install danger theme: a leaf swapped before the acts trips the re-walk's [ -L ] legs (#1018 W2)"
+else
+    fail "install theme leaf-trip arm (out=$_THA_LEAF_OUT) (#1018 W2)"
+fi
+_THA_OK_OUT=$(
+    DEV_HOME="$_THA_W/dev" DEFAULT_USER=devuser OPENCODE_GROUP=ocgrp \
+        DEFAULT_TUI_CONF="$_THA_W/home/.config/opencode/tui.json" \
+        DEFAULT_THEME_DIR="$_THA_W/home/.config/opencode/themes" \
+        LIBDIR="$_THA_W/lib" sh -c '
+        dev_home_sane() { return 0; }
+        sudo() { echo "SUDO: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        ui_success() { echo "success: $*"; }
+        log() { echo "log: $*"; }
+        . "$1"
+    ' _ "$_THA_W/theme-arm.sh" 2>&1
+)
+if printf '%s\n' "$_THA_OK_OUT" | grep -qF 'SUDO: chown -h -R devuser:ocgrp -- ' &&
+    printf '%s\n' "$_THA_OK_OUT" | grep -qF 'SUDO: chown -h devuser:ocgrp -- ' &&
+    printf '%s\n' "$_THA_OK_OUT" | grep -qF 'SUDO: chmod 664' &&
+    printf '%s\n' "$_THA_OK_OUT" | grep -qF 'success: danger theme installed for devuser' &&
+    ! printf '%s\n' "$_THA_OK_OUT" | grep -qF 'exec-time re-walk tripped'; then
+    pass "install danger theme control: chown -h -- both legs + chmod fire, installed row (#1018 W2)"
+else
+    fail "install theme happy path broken by the re-walk (out=$_THA_OK_OUT) (#1018 W2)"
+fi
+_tha_chown_n=$(printf '%s\n' "$_THA_OK_OUT" | grep -c '^SUDO: chown ' || true)
+_tha_chown_hn=$(printf '%s\n' "$_THA_OK_OUT" | grep -cE '^SUDO: chown -h .+ -- ' || true)
+if [ "${_tha_chown_n:-0}" -ge 2 ] && [ "${_tha_chown_n:-0}" = "${_tha_chown_hn:-0}" ]; then
+    pass "install danger theme: every chown the block issues carries -h and -- (A6 class, #1018 W2)"
+else
+    fail "install theme chowns must all carry -h -- (${_tha_chown_hn:-0} guarded of ${_tha_chown_n:-0}) (#1018 W2)"
+fi
+
+# W3 (migration top/parent legs): the acts sit behind a THIRD exec-time
+# recheck — the dir walk lands g+rwxs on the top dir itself, from then
+# the agent can swap it. Trip on walk 4 (entry, pre-copy and post-copy
+# rechecks pass): the walks + chown -R ran, the chmod/parent acts and
+# the move-mode source removal did not; the source stays the recovery.
+_O372W3_OUT=$(
+    DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=m sh -c '
+        . "$1"
+        _ahs_calls=0
+        agent_home_sane() {
+            _ahs_calls=$((_ahs_calls + 1))
+            [ "$_ahs_calls" -ge 4 ] && return 1
+            return 0
+        }
+        sudo() { echo "SUDO: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        _opk_migrate_one .agents
+    ' _ "$_O372W/migrate-one.sh" 2>&1
+)
+if printf '%s\n' "$_O372W3_OUT" | grep -qF 'SUDO: cp -a' &&
+    printf '%s\n' "$_O372W3_OUT" | grep -qF 'SUDO: chown -h -R' &&
+    printf '%s\n' "$_O372W3_OUT" | grep -qF 'SUDO: find' &&
+    ! printf '%s\n' "$_O372W3_OUT" | grep -q 'SUDO: chmod' &&
+    ! printf '%s\n' "$_O372W3_OUT" | grep -q 'SUDO: rm -rf' &&
+    printf '%s\n' "$_O372W3_OUT" | grep -qF 'warn: agent resources copied but the top-dir/parent baseline was NOT applied:' &&
+    printf '%s\n' "$_O372W3_OUT" | grep -qF 'the original at' &&
+    ! printf '%s\n' "$_O372W3_OUT" | grep -qF 'success: agent resources' &&
+    [ -f "$_O372W/dev/.agents/skill-a/SKILL.md" ]; then
+    pass "third recheck trips before the top/parent acts: no chmod/parent act, rm skipped, source kept (#1018 W3)"
+else
+    fail "migration top/parent recheck trip arm (out=$_O372W3_OUT) (#1018 W3)"
+fi
+# W3 control over the PARENT-bearing entry (.claude/skills): the
+# top-dir and parent acts fire, and the A6 class holds across both
+# chowns (the -R leg and the parent leg).
+mkdir -p "$_O372W/dev/.claude/skills/skill-b"
+printf 'skill body\n' >"$_O372W/dev/.claude/skills/skill-b/SKILL.md"
+_O372W3C_OUT=$(
+    DEV_HOME="$_O372W/dev" OPENCODE_USER=oc OPENCODE_GROUP=ocgrp _opk_ag=c sh -c '
+        . "$1"
+        agent_home_sane() { return 0; }
+        sudo() { echo "SUDO: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        _opk_migrate_one .claude/skills
+    ' _ "$_O372W/migrate-one.sh" 2>&1
+)
+if printf '%s\n' "$_O372W3C_OUT" | grep -qF 'SUDO: chown -h -R oc:ocgrp -- /home/oc/.claude/skills' &&
+    printf '%s\n' "$_O372W3C_OUT" | grep -qF 'SUDO: chown -h oc:ocgrp -- /home/oc/.claude' &&
+    printf '%s\n' "$_O372W3C_OUT" | grep -qF 'SUDO: chmod 2775 /home/oc/.claude/skills' &&
+    printf '%s\n' "$_O372W3C_OUT" | grep -qF 'SUDO: chmod 2775 /home/oc/.claude' &&
+    printf '%s\n' "$_O372W3C_OUT" | grep -qF 'success: agent resources COPIED: '; then
+    pass "migration control: top-dir + parent acts fire with -h -- (control, #1018 W3)"
+else
+    fail "migration parent-bearing happy path broken (out=$_O372W3C_OUT) (#1018 W3)"
+fi
+_w3_chown_n=$(printf '%s\n' "$_O372W3C_OUT" | grep -c '^SUDO: chown ' || true)
+_w3_chown_hn=$(printf '%s\n' "$_O372W3C_OUT" | grep -cE '^SUDO: chown -h .+ -- ' || true)
+if [ "${_w3_chown_n:-0}" -ge 2 ] && [ "${_w3_chown_n:-0}" = "${_w3_chown_hn:-0}" ]; then
+    pass "migration: every chown the helper issues carries -h and -- (A6 class, #1018 W3)"
+else
+    fail "migration chowns must all carry -h -- (${_w3_chown_hn:-0} guarded of ${_w3_chown_n:-0}) (#1018 W3)"
 fi
 
 # --- #257: install gates the xdg shim on the deployed binary's version ------------

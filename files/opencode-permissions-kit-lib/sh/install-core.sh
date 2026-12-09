@@ -1100,9 +1100,28 @@ do_ddev_phase() {
     # pointed tree to the agent or chmod it. Skip loudly (user-managed).
     if agent_home_sane "$OPENCODE_USER" "/home/$OPENCODE_USER/.ddev"; then
         sudo mkdir -p "/home/$OPENCODE_USER/.ddev"
-        sudo chown "$OPENCODE_USER:$OPENCODE_GROUP" "/home/$OPENCODE_USER/.ddev"
-        sudo chmod 755 "/home/$OPENCODE_USER/.ddev"
-        log "ddev home provisioned: /home/$OPENCODE_USER/.ddev"
+        # Exec-time recheck (the .config/.agents sibling idiom, pr-00429
+        # a C3 — the #267 L5 shape): the gate above spans the mkdir
+        # spawn, and ~/.ddev is agent-replaceable after any completed
+        # install — a leaf swapped into that window dereferences under
+        # the acts below. Re-walk immediately before the acts; skip
+        # loudly on a trip (the mkdir leg keeps its accepted residual:
+        # one empty root-owned dir in a swapped parent's target,
+        # pr-00429 a A5). The chown carries -h besides (the tui-plugin
+        # idiom, issue #968 W9): a link swapped inside the residual
+        # recheck→act instant is relabeled ITSELF (lchown), never the
+        # dereferenced target — a plain chown dereferences its operand
+        # (measured 2026-12-09). chmod has no no-dereference flag
+        # (measured, pr-00429 a C2) — its only pairing is the recheck.
+        if agent_home_sane "$OPENCODE_USER" "/home/$OPENCODE_USER/.ddev"; then
+            sudo chown -h "$OPENCODE_USER:$OPENCODE_GROUP" -- "/home/$OPENCODE_USER/.ddev"
+            sudo chmod 755 "/home/$OPENCODE_USER/.ddev"
+            log "ddev home provisioned: /home/$OPENCODE_USER/.ddev"
+        else
+            log "ddev home baseline skipped: /home/$OPENCODE_USER/.ddev turned into a symlink""\
+ mid-step (user-managed) — or the home-sane gate was unavailable""\
+ (staged-write.sh incomplete — fix: sudo opk update)"
+        fi
     else
         log "ddev home provisioning skipped: /home/$OPENCODE_USER/.ddev is a symlink (user-managed)""\
  or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
@@ -2704,8 +2723,9 @@ do_deploy_phase() {
                 # normalize the parent the kit just created (mkdir -p leaves it
                 # root-owned otherwise) — never /home/opencode itself, whose
                 # mode 2750 (no world bit) is by design. The parent legs are
-                # covered by the recheck above: the walk includes every
-                # component of $_opk_dst's chain, $_opk_parent included.
+                # covered by the THIRD recheck below (the L5 pairing for the
+                # operand acts): the walk includes every component of
+                # $_opk_dst's chain, $_opk_parent included.
                 # ORDER (0.0.45e W1, the 0.0.45c S4 class): the chmod walks
                 # run FIRST, while the copied-in entries are still
                 # dev-owned — chown-first would walk a just-re-owned, fully
@@ -2776,12 +2796,42 @@ do_deploy_phase() {
                 else
                     ui_warn "perm walk skipped on $_opk_dst (resolve) — the sharing baseline is partial; re-run the install to normalize it"
                 fi
-                sudo chown -R "$OPENCODE_USER:$OPENCODE_GROUP" "$_opk_dst"
+                sudo chown -h -R "$OPENCODE_USER:$OPENCODE_GROUP" -- "$_opk_dst"
+                # Third exec-time recheck (the pr-00429 a C2/C3 idiom,
+                # the L5 pairing rule this kit closes elsewhere): the
+                # dir walk above lands g+rwxs on $_opk_dst itself, and
+                # from then the agent — owner of /home/opencode — can
+                # swap the top dir (or the parent) for a symlink; the
+                # operand acts below dereference onto an attacker-chosen
+                # dir (chmod 2775 = group-writable + setgid on the
+                # target; a plain chown dereferences its operand,
+                # measured 2026-12-09). Re-walk immediately before the
+                # top/parent acts; on a trip skip them AND the move-mode
+                # source removal loud — the dev's original stays the
+                # recovery (the pr-00429 b D1 shape). The chowns carry
+                # -h besides (the tui-plugin idiom, issue #968 W9): a
+                # link swapped inside the residual recheck→act instant
+                # is relabeled ITSELF (lchown), never the target (-R
+                # alone lchowns even a swapped top operand and never
+                # descends one, measured the same day; -h pins the
+                # lchown explicitly). chmod has no no-dereference flag
+                # (measured, pr-00429 a C2) — its only pairing is the
+                # recheck. The walk covers every component of the
+                # chain, $_opk_parent included.
+                if ! agent_home_sane "$OPENCODE_USER" "$_opk_dst"; then
+                    ui_warn "agent resources copied but the top-dir/parent baseline was NOT applied:""\
+ the chain to $_opk_dst turned into a symlink mid-step (user-managed)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+                    ui_warn "the original at $_opk_src is untouched — re-run the install to normalize""\
+ $_opk_dst"
+                    log "agents migration: exec-time recheck tripped before the top/parent legs for $_opk_dst"
+                    return 0
+                fi
                 sudo chmod 2775 "$_opk_dst"
                 case "$1" in
                     */*)
                         _opk_parent="$(dirname "$_opk_dst")"
-                        sudo chown "$OPENCODE_USER:$OPENCODE_GROUP" "$_opk_parent" 2>/dev/null || true
+                        sudo chown -h "$OPENCODE_USER:$OPENCODE_GROUP" -- "$_opk_parent" 2>/dev/null || true
                         sudo chmod 2775 "$_opk_parent" 2>/dev/null || true
                         ;;
                 esac
@@ -3094,11 +3144,37 @@ do_deploy_phase() {
         sudo mkdir -p "$DEFAULT_THEME_DIR"
         sudo cp "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
         sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
-        sudo chown -R "$DEFAULT_USER:$OPENCODE_GROUP" "$DEFAULT_THEME_DIR"
-        sudo chown "$DEFAULT_USER:$OPENCODE_GROUP" "$DEFAULT_TUI_CONF"
-        sudo chmod 664 "$DEFAULT_TUI_CONF" "$DEFAULT_THEME_DIR/opencode-danger.json"
-        ui_success "danger theme installed for $DEFAULT_USER: red warning look when the original binary runs as you"
-        log "tui danger theme installed: $DEFAULT_TUI_CONF"
+        # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
+        # a C3 — the #267 L5 shape): the chain + leaf gates above precede
+        # five sudo spawns, and under the whole-home project-root opt-in
+        # (issue #960) the dev home is agent-writable — a link swapped
+        # into that window dereferences under the ownership acts below.
+        # Re-walk chain + both leaves immediately before the acts; on a
+        # trip skip loudly (the copies stay un-owned, the re-run is the
+        # remedy — the migration baseline's trip shape, pr-00429 b D1).
+        # The chowns carry -h besides (the tui-plugin idiom, issue #968
+        # W9): a link swapped inside the residual recheck→act instant is
+        # relabeled ITSELF (lchown), never the dereferenced target — a
+        # plain chown dereferences its operand, -R alone lchowns even a
+        # swapped top operand and never descends one (both measured
+        # 2026-12-09); -h pins the lchown explicitly. chmod has no
+        # no-dereference flag (measured, pr-00429 a C2) — its only
+        # pairing is the re-walk.
+        if ! dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR" ||
+            [ -L "$DEFAULT_TUI_CONF" ] ||
+            [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
+            ui_detail "a chain component or destination leaf turned into a symlink mid-step""\
+ — danger theme copied but NOT re-owned (user-managed); re-run the install to normalize""\
+ $DEFAULT_TUI_CONF"
+            log "tui danger theme: exec-time re-walk tripped after the copy —""\
+ ownership baseline skipped for $DEFAULT_TUI_CONF"
+        else
+            sudo chown -h -R "$DEFAULT_USER:$OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
+            sudo chown -h "$DEFAULT_USER:$OPENCODE_GROUP" -- "$DEFAULT_TUI_CONF"
+            sudo chmod 664 "$DEFAULT_TUI_CONF" "$DEFAULT_THEME_DIR/opencode-danger.json"
+            ui_success "danger theme installed for $DEFAULT_USER: red warning look when the original binary runs as you"
+            log "tui danger theme installed: $DEFAULT_TUI_CONF"
+        fi
     else
         ui_detail "existing $DEFAULT_TUI_CONF kept — TUI mode display NOT installed (user-managed file)"
     fi
