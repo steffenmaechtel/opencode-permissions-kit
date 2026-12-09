@@ -705,13 +705,33 @@ for path in paths:
         # (the ACL mask follows the mode) — #909 c A1.
         chmod 664 "$_gpsu_tmp"
         setfacl -b "$_gpsu_tmp" 2>/dev/null
+        # #1023: the temp stages in a kit-managed checkout dir, which
+        # is group-writable — rename needs only directory write, so a
+        # collaborator can swap the 0600 temp during the staging span
+        # (mktemp -> printf -> chown -> chmod -> setfacl) and the mv
+        # would rename the swap INTO the pointer name. Re-check the
+        # temp's identity immediately before acting and refuse loud
+        # (the release-sums/doctor-core house shape): rm removes the
+        # LINK only, never the swap's target. The residual
+        # recheck->mv window is the house shape; the final-state
+        # conjunct below is link-aware for it.
+        if [ -L "$_gpsu_tmp" ]; then
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            rm -f "${_gpsu_tmp:?}"
+            _gpsu_failed=1
+            continue
+        fi
         mv -f "$_gpsu_tmp" "$_gpsu_g" || {
             ui_error "module pointer rename failed: $_gpsu_g"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
         }
-        if [ ! -f "$_gpsu_g" ]; then
+        # #1023: link-aware final state — [ -f ] follows links, so a
+        # link-to-regular-file landing at the name inside the residual
+        # window passes the -f leg; [ -L ] refuses it. The message
+        # stays accurate: a symlink is not a regular file.
+        if [ ! -f "$_gpsu_g" ] || [ -L "$_gpsu_g" ]; then
             ui_error "the .git name is not a regular file after the module pointer rename: $_gpsu_g"
             _gpsu_failed=1
             continue
@@ -1787,6 +1807,20 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
     # exotic-failure shape.
     chmod 664 "$_gpm_tmp"
     setfacl -b "$_gpm_tmp" 2>/dev/null
+    # #1023: twin of the module-pointer recheck — the temp stages in
+    # the agent-writable project dir (A1 above), rename needs only
+    # directory write, so the staging span can swap it; the mv would
+    # rename the swap INTO the .git name. Re-check the temp's identity
+    # immediately before acting and refuse loud (the house shape);
+    # rm removes the LINK only, never the swap's target. The residual
+    # recheck->mv window is the house shape; the final-state conjunct
+    # below is link-aware for it.
+    if [ -L "$_gpm_tmp" ]; then
+        ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
+        rm -f "$_gpm_tmp"
+        _gp_rollback "$_gpm_p" "$_gpm_tgt"
+        return 1
+    fi
     mv -f "$_gpm_tmp" "$_gpm_p/.git" || {
         ui_error "pointer rename failed -- rolling back"
         rm -f "$_gpm_tmp"
@@ -1798,8 +1832,10 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
     # INSIDE it (rc 0, pointer at .git/.git.opk*) — the final state
     # must be a REGULAR FILE at the .git name or we roll back (the
     # dir-aware rollback removes the plant including the temp residue,
-    # #754 c E2).
-    if [ ! -f "$_gpm_p/.git" ]; then
+    # #754 c E2). #1023: the conjunct is link-aware — [ -f ] follows
+    # links, so a symlink landing at the name inside the residual
+    # window passes the -f leg; [ -L ] refuses it.
+    if [ ! -f "$_gpm_p/.git" ] || [ -L "$_gpm_p/.git" ]; then
         ui_error "the .git name is not a regular file after the pointer rename -- rolling back"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1

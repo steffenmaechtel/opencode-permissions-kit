@@ -44,6 +44,11 @@
 #     the #856 race-window re-checks (four pointer reads re-gated
 #     regular-file immediately before their blocking opens, the nail
 #     sweep's behavioral race twin),
+#     the #1023 pointer-staging swap guards (the staged temps
+#     re-checked for a symlink swap immediately before the mv — both
+#     refusal arms executed via the chmod-stub swap injection, the
+#     rolled-back classic layouts and the surviving swap targets
+#     asserted, the link-aware final-state conjuncts source-pinned),
 #     the failure count, the on-pass wiring and its failure
 #     propagation (the #820 G9 aggregate remediation naming the
 #     folder fix), #820 G9: a form-refused path fails the pass while
@@ -4704,5 +4709,130 @@ if [ "$_rc" = 0 ] &&
 else
     fail "#875 a A3: nail symlink arm (rc=$_rc out=$_out)"
 fi
+
+# --- 10e. the #1023 pointer-staging swap guards -------------------------------------
+# The pointer temps stage in kit-managed (group-writable) checkout
+# dirs and are consumed by mv -f: a collaborator can rename over the
+# 0600 mktemp temp during the staging span (rename needs only
+# directory write) and the mv would land attacker-chosen bytes at the
+# .git name. Both spans re-check the temp for a symlink swap
+# immediately before the mv and refuse loud (rm removes the link
+# only); the final-state conjunct is link-aware ([ -f ] follows
+# links). The stub injects the swap at chmod — the staging span's
+# last unconditional fork before the recheck — passing through to the
+# real binary first (the house stub idiom, the path baked at write
+# time). Control arms first: the same fixtures unstubbed stay green
+# (the stub fires the gate, not the fixture).
+printf '%s\n' "$WORK/roots/r1" "$WORK/roots/r8" >"$CONF"
+
+_mkrepo "$WORK/roots/r1/ptctl"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r1/ptctl" yes') || _rc=$?
+if [ "$_rc" = 0 ] &&
+    [ "$(cat "$WORK/roots/r1/ptctl/.git" 2>/dev/null)" = "gitdir: $WORK/storage/ptctl.git" ]; then
+    pass "#1023 control: the plain-pointer fixture migrates green unstubbed"
+else
+    fail "#1023 control arm (rc=$_rc out=$_out)"
+fi
+
+mkdir -p "$WORK/ptsw-bin"
+cat >"$WORK/ptsw-bin/chmod" <<STUB_EOF
+#!/bin/sh
+# test stub: chmod passes through to the real binary, then swaps the
+# staged project pointer temp for a symlink to attacker bytes (#1023
+# swap injection — the staging span's last unconditional fork).
+$(command -v chmod) "\$@"
+for a in "\$@"; do
+    case "\$a" in
+    *.git.opk*)
+        printf 'attacker bytes\n' >"$WORK/ptsw-attacker"
+        ln -sf "$WORK/ptsw-attacker" "\$a"
+        ;;
+    esac
+done
+STUB_EOF
+chmod 755 "$WORK/ptsw-bin/chmod"
+
+_mkrepo "$WORK/roots/r1/ptsw"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/ptsw-bin:$PATH" _gp_migrate_one "$WORK/roots/r1/ptsw" yes') || _rc=$?
+if [ "$_rc" != 0 ] &&
+    printf '%s' "$_out" | grep -qF 'the staged pointer temp turned into a symlink mid-stage' &&
+    [ -d "$WORK/roots/r1/ptsw/.git" ] && [ ! -L "$WORK/roots/r1/ptsw/.git" ] &&
+    git -C "$WORK/roots/r1/ptsw" status --porcelain >/dev/null 2>&1 &&
+    [ "$(cat "$WORK/ptsw-attacker" 2>/dev/null)" = "attacker bytes" ] &&
+    [ -z "$(ls "$WORK/roots/r1/ptsw/".git.opk* 2>/dev/null || true)" ]; then
+    pass "#1023: a swapped project pointer temp refuses loud, rolls back — the swap target survives (rm kept the link)"
+else
+    fail "#1023 project-pointer swap arm (rc=$_rc out=$_out git=$(ls -ld "$WORK/roots/r1/ptsw/.git" 2>/dev/null))"
+fi
+
+# the module-pointer twin: same swap shape at the submodule gitfile
+# staging. The stub matches the MODULE temp only (the project pointer
+# temp stages in the parent dir, the module temp under vendor/pkg),
+# so the project pointer lands untouched and the refusal fires at the
+# module repair leg — the rollback then walks the module gitfile back
+# (the Q3 wiring, #853).
+_mksub "$WORK/roots/r8/ptmc" vendor/pkg "$WORK/srcs/pkg-ptmc"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r8/ptmc" yes') || _rc=$?
+_ptr=$(cat "$WORK/roots/r8/ptmc/vendor/pkg/.git" 2>/dev/null)
+if [ "$_rc" = 0 ] &&
+    [ "$_ptr" = "gitdir: $WORK/storage/ptmc.git/modules/vendor/pkg" ]; then
+    pass "#1023 control: the module-pointer fixture migrates green unstubbed"
+else
+    fail "#1023 module control arm (rc=$_rc ptr=$_ptr out=$_out)"
+fi
+
+mkdir -p "$WORK/ptms-bin"
+cat >"$WORK/ptms-bin/chmod" <<STUB_EOF
+#!/bin/sh
+# test stub: chmod passes through to the real binary, then swaps the
+# staged MODULE pointer temp (the vendor/pkg staging sibling) for a
+# symlink to attacker bytes (#1023 swap injection, the module twin).
+$(command -v chmod) "\$@"
+for a in "\$@"; do
+    case "\$a" in
+    */vendor/pkg/.git.opk*)
+        printf 'attacker bytes\n' >"$WORK/ptms-attacker"
+        ln -sf "$WORK/ptms-attacker" "\$a"
+        ;;
+    esac
+done
+STUB_EOF
+chmod 755 "$WORK/ptms-bin/chmod"
+
+_mksub "$WORK/roots/r8/ptms" vendor/pkg "$WORK/srcs/pkg-ptms"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/ptms-bin:$PATH" _gp_migrate_one "$WORK/roots/r8/ptms" yes') || _rc=$?
+if [ "$_rc" != 0 ] &&
+    printf '%s' "$_out" | grep -qF 'the staged module pointer temp turned into a symlink mid-stage' &&
+    printf '%s' "$_out" | grep -qF 'submodule pointer repair failed' &&
+    [ -d "$WORK/roots/r8/ptms/.git" ] && [ ! -L "$WORK/roots/r8/ptms/.git" ] &&
+    # the refusal fires at the temp stage — the gitfile was never
+    # rewritten, so rollback leaves git's own relative classic
+    # spelling in place (it names the restored .git, never storage):
+    [ "$(cat "$WORK/roots/r8/ptms/vendor/pkg/.git" 2>/dev/null)" = "gitdir: ../../.git/modules/vendor/pkg" ] &&
+    git -C "$WORK/roots/r8/ptms" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
+    git -C "$WORK/roots/r8/ptms" submodule status >/dev/null 2>&1 &&
+    [ "$(cat "$WORK/ptms-attacker" 2>/dev/null)" = "attacker bytes" ] &&
+    [ -z "$(ls "$WORK/roots/r8/ptms/vendor/pkg/".git.opk* 2>/dev/null || true)" ]; then
+    pass "#1023: a swapped module pointer temp refuses loud at the repair leg — rollback walks the gitfile back"
+else
+    fail "#1023 module-pointer swap arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'symlink|repair|roll' | head -3))"
+fi
+
+# The residual recheck->mv window is not stub-executable (the recheck
+# sits immediately before the mv) — the guards and the link-aware
+# final-state conjuncts carry source pins (the comment-strip rider
+# keeps a commented-out guard from counting).
+check_live "#1023: the module-pointer staging rechecks the temp before the mv" \
+    "$CORE" -qF 'if [ -L "$_gpsu_tmp" ]; then'
+check_live "#1023: the project-pointer staging rechecks the temp before the mv" \
+    "$CORE" -qF 'if [ -L "$_gpm_tmp" ]; then'
+check_live "#1023: the module-pointer final-state check is link-aware" \
+    "$CORE" -qF 'if [ ! -f "$_gpsu_g" ] || [ -L "$_gpsu_g" ]; then'
+check_live "#1023: the project-pointer final-state check is link-aware" \
+    "$CORE" -qF 'if [ ! -f "$_gpm_p/.git" ] || [ -L "$_gpm_p/.git" ]; then'
 
 suite_done "git-protection core tests"
