@@ -41,6 +41,17 @@ DOCS_FILES_REF="$SCRIPT_DIR/../../docs/reference/files.md"
 # Shared harness (issue #394): pass/fail/assert_eq + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
 . "$SCRIPT_DIR/lib/harness.sh"
+
+# AD5 (issue #1012 d AD5, e close-out): _ghc_pt_target arms the display
+# twin and all SIX skip rows render it — COUNT-based over the function
+# range (the AC4 lesson). Round d recorded the rows as the explicit
+# next-wave scoping decision; this closes it.
+_ad5_n="$(sed -n '/^_ghc_pt_target() {/,/^}$/p' "$CORE" | grep -cF '_ghc_pt_show' || true)"
+if [ "${_ad5_n:-0}" -eq 7 ]; then
+    pass "git-heal pointer skip rows render the stripped path (arming + 6 rows) (#1012 d AD5)"
+else
+    fail "git-heal: the pointer skip display family found ${_ad5_n:-0} of 7 (#1012 d AD5)"
+fi
 WORK="$(work_new)"
 
 # The unit overrides every GH_* consumer documents (git-heal-core.sh

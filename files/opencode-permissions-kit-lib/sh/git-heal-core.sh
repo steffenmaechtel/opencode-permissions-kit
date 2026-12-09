@@ -480,6 +480,10 @@ _ghc_root_ok() {
 #     the storage pins hold.
 _ghc_pt_target() {
     _ghc_pt_file=$1
+    # Display twin (issue #1012 d AD5, e close-out, the #846 idiom): the
+    # skip rows render the find-derived pointer path STRIPPED — the raw
+    # value stays every [ -f ]/sed/case operand below.
+    _ghc_pt_show="$(printf '%s' "$_ghc_pt_file" | tr -d '\000-\037\177')"
     [ -f "$_ghc_pt_file" ] || return 1
     # Review a A1 (L5 re-check, #875): the gate above is stale at open
     # time — a pointer name swapped to a FIFO in the window would hang
@@ -489,7 +493,7 @@ _ghc_pt_target() {
     _ghc_pt_t=$(sed -n 's/^gitdir: //p' "$_ghc_pt_file" 2>/dev/null | head -n 1)
     case "$_ghc_pt_t" in
         '')
-            ui_detail "skip (pointer): no gitdir: line: $_ghc_pt_file"
+            ui_detail "skip (pointer): no gitdir: line: $_ghc_pt_show"
             return 1
             ;;
     esac
@@ -497,13 +501,13 @@ _ghc_pt_target() {
         /*) ;;
         *)
             ui_detail "skip (pointer): relative target (submodule form -- .git/modules is developer-pinned,""\
- never healed): $_ghc_pt_file"
+ never healed): $_ghc_pt_show"
             return 1
             ;;
     esac
     case "$_ghc_pt_t" in
         *[[:cntrl:]]*)
-            ui_detail "skip (pointer): target carries a control byte: $_ghc_pt_file"
+            ui_detail "skip (pointer): target carries a control byte: $_ghc_pt_show"
             return 1
             ;;
     esac
@@ -514,12 +518,12 @@ _ghc_pt_target() {
         esac
     done
     [ -n "$_ghc_pt_t" ] || {
-        ui_detail "skip (pointer): target is the filesystem root: $_ghc_pt_file"
+        ui_detail "skip (pointer): target is the filesystem root: $_ghc_pt_show"
         return 1
     }
     case "$_ghc_pt_t" in
         *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
-            ui_detail "skip (pointer): malformed target (dot, empty segment, whitespace, or glob): $_ghc_pt_file"
+            ui_detail "skip (pointer): malformed target (dot, empty segment, whitespace, or glob): $_ghc_pt_show"
             return 1
             ;;
     esac
@@ -561,7 +565,7 @@ _ghc_pt_target() {
                 ;;
         esac
     fi
-    ui_detail "skip (pointer): target outside the storage root and not a .git dir (foreign or planted): $_ghc_pt_file"
+    ui_detail "skip (pointer): target outside the storage root and not a .git dir (foreign or planted): $_ghc_pt_show"
     return 1
 }
 
