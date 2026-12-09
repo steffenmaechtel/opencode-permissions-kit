@@ -5,7 +5,9 @@
 #   files/opencode-permissions-kit-lib/sh/git-protection-core.sh --
 #     the `opk git-protection` logic: reader-gate arms, storage
 #     resolution (env / conf / sibling derivation / declined marker),
-#     persist + drop on a scratch install.conf, project
+#     persist + drop on a scratch install.conf (the #985 staged-flip
+#     contract: a failed flip keeps the original conf intact, the
+#     flip adopts mode/ownership), project
 #     classification (classic / nailed / unnailed / foreign-pointer /
 #     worktree-reg), the atomic migrate (happy path, skip arms,
 #     collision suffix, the #820 G7 line-fed worktree repair (a
@@ -495,6 +497,59 @@ if printf '%s' "$_out" | grep -qF 'install.conf not found'; then
     pass "persist: missing install.conf is a loud refusal"
 else
     fail "persist: missing-conf arm (out=$_out)"
+fi
+
+# --- 4a. the staged conf-write contract (#985) --------------------------------------
+
+# The persist/drop writers stage beside the conf and flip with one mv.
+# The class contract (#985, the cat-over shape's defect): a FAILED flip
+# leaves the original conf byte-intact — the earlier cat-over opened
+# the live file O_TRUNC before writing and its failure arm removed the
+# only intact copy — and cleans the staging file. A failing mv stub on
+# PATH forces the exact failure path (kill/ENOSPC standing in).
+mkdir -p "$WORK/mv-fail-bin"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/mv-fail-bin/mv"
+chmod 755 "$WORK/mv-fail-bin/mv"
+_leftovers() { find "$WORK" -maxdepth 1 -name '*.opk-new.*' 2>/dev/null | wc -l | tr -d ' '; }
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-persist"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    cmp -s "$IC" "$WORK/ic-before-persist" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "persist: a failed flip leaves the original conf intact, staging cleaned (#985)"
+else
+    fail "persist: failed-flip arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-persist" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-drop"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    cmp -s "$IC" "$WORK/ic-before-drop" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "drop: a failed flip leaves the original conf intact, staging cleaned (#985)"
+else
+    fail "drop: failed-flip arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-drop" || echo yes) leftovers=$(_leftovers))"
+fi
+
+# The flip adopts the original's mode/ownership onto the staged twin
+# (the old cat-over's inode-preservation rationale, kept under mv).
+# The discriminating shape: a flip WITHOUT the adoption lands mktemp's
+# 600 — the 640 below reddens exactly the deleted adoption legs.
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+chmod 640 "$IC"
+_out=$(_core_run '_gp_persist_storage "$WORK/new"; grep "^GITDIR_STORAGE=" "$IC"')
+if [ "$_out" = "GITDIR_STORAGE=$WORK/new" ] &&
+    [ "$(stat -c '%a' "$IC")" = 640 ] &&
+    [ "$(stat -c '%u' "$IC")" = "$(id -u)" ] &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "persist: the rewritten conf keeps mode and ownership (staged twin adopted, #985)"
+else
+    fail "persist: adoption arm (out=$_out mode=$(stat -c '%a' "$IC") owner=$(stat -c '%u' "$IC") leftovers=$(_leftovers))"
 fi
 
 # #896 (S2 twin), behavioral: _gp_devuser refuses a flag-shaped conf

@@ -411,9 +411,19 @@ _gp_storage_init() {
 }
 
 # _gp_persist_storage <value>: write GITDIR_STORAGE=<value> into
-# install.conf (cat-over keeps the inode: mode/ownership of the
-# root-owned file survive; sed -i would recreate it). Named-cause
-# mktemp guard (the #364 class).
+# install.conf. Staged-then-renamed like the conf-write siblings
+# (config.sh's backend writer, update-core's stamp writer): the awk
+# render lands in a mktemp sibling of the conf, adopts the original's
+# mode/ownership, then one mv flips it in — a kill or write failure
+# between staging and the flip leaves the root-owned conf intact.
+# The earlier cat-over shape opened the LIVE file O_TRUNC before
+# writing, and its failure arm removed the only intact copy (the
+# tmp), so a mid-write interrupt destroyed the conf unrecoverably
+# (#985). Staging happens IN the conf dir: mktemp in $TMPDIR could
+# sit on another filesystem, where mv falls back to copy-over and
+# reopens the truncation window — the functions run elevated (the
+# consented sudo opk git-protection on/off run), so the root-only
+# conf dir accepts the mktemp. Named-cause mktemp guard (#364 class).
 _gp_persist_storage() {
     _gpps_val=$1
     _gpps_ic="${GP_INSTALL_CONF:-${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}}"
@@ -421,8 +431,8 @@ _gp_persist_storage() {
         ui_error "install.conf not found at $_gpps_ic — cannot persist the storage path"
         return 1
     }
-    _gpps_tmp=$(mktemp) || {
-        ui_error "mktemp failed (is \$TMPDIR writable?) — cannot persist the storage path"
+    _gpps_tmp=$(mktemp "$_gpps_ic.opk-new.XXXXXX") || {
+        ui_error "mktemp failed (conf dir unwritable?) — cannot persist the storage path"
         return 1
     }
     # The value rides the ENVIRONMENT, never `awk -v`: a -v assignment
@@ -437,35 +447,58 @@ _gp_persist_storage() {
         rm -f "$_gpps_tmp"
         return 1
     }
-    cat "$_gpps_tmp" >"$_gpps_ic" || {
+    # Adopt the original's mode/ownership onto the staged file BEFORE
+    # the flip (the old cat-over rationale — the root-owned conf keeps
+    # its mode/ownership — now carried by the staged twin; --reference
+    # copies uid/gid numerically, no name resolution). chown first:
+    # a chown can clear setgid/setuid, so the chmod re-applies the
+    # exact mode last. Every failure up to here leaves the original
+    # untouched; the flip is a single rename, the one atomic step.
+    chown --reference="$_gpps_ic" "$_gpps_tmp" || {
         rm -f "$_gpps_tmp"
         return 1
     }
-    rm -f "$_gpps_tmp"
+    chmod --reference="$_gpps_ic" "$_gpps_tmp" || {
+        rm -f "$_gpps_tmp"
+        return 1
+    }
+    mv -f "$_gpps_tmp" "$_gpps_ic" || {
+        rm -f "$_gpps_tmp"
+        return 1
+    }
     return 0
 }
 
 # _gp_drop_storage: remove the GITDIR_STORAGE line from install.conf
-# (same cat-over discipline; kit-owned bytes only).
+# (same staged-then-renamed discipline as _gp_persist_storage — a
+# mid-write failure never truncates the live conf, #985; kit-owned
+# bytes only).
 _gp_drop_storage() {
     _gpds_ic="${GP_INSTALL_CONF:-${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}}"
     [ -f "$_gpds_ic" ] || {
         ui_error "install.conf not found at $_gpds_ic — cannot drop the storage key"
         return 1
     }
-    _gpds_tmp=$(mktemp) || {
-        ui_error "mktemp failed (is \$TMPDIR writable?) — cannot drop the storage key"
+    _gpds_tmp=$(mktemp "$_gpds_ic.opk-new.XXXXXX") || {
+        ui_error "mktemp failed (conf dir unwritable?) — cannot drop the storage key"
         return 1
     }
     awk '!/^GITDIR_STORAGE=/' "$_gpds_ic" >"$_gpds_tmp" || {
         rm -f "$_gpds_tmp"
         return 1
     }
-    cat "$_gpds_tmp" >"$_gpds_ic" || {
+    chown --reference="$_gpds_ic" "$_gpds_tmp" || {
         rm -f "$_gpds_tmp"
         return 1
     }
-    rm -f "$_gpds_tmp"
+    chmod --reference="$_gpds_ic" "$_gpds_tmp" || {
+        rm -f "$_gpds_tmp"
+        return 1
+    }
+    mv -f "$_gpds_tmp" "$_gpds_ic" || {
+        rm -f "$_gpds_tmp"
+        return 1
+    }
     return 0
 }
 
