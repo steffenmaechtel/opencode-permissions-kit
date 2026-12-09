@@ -837,6 +837,7 @@ _rcb_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -864,6 +865,7 @@ _rcb2_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -891,6 +893,7 @@ _rca_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -903,16 +906,18 @@ else
     fail "anchored probes must append despite a path-mentioning comment (sw=$_rca_sw out=$_rca_out) (#893 WO-A)"
 fi
 
-# --- #893 WO-B: a symlinked rc survives the edit ------------------------------
-# Dotfile managers link rc files into a repo; the sed -i rename-over replaced
-# the link with a regular file. The fixture plants a LEGACY hook line so the
-# loop routes into the rewrite sed (the appends are tee -a and natively
-# link-safe — a clean rc would never exercise the flag): --follow-symlinks
-# edits the TARGET in place; the backup reads the same content through the
-# link.
+# --- #893 WO-B → #986: a symlinked rc is skipped, never written through -------
+# The #960 policy (a link is user structure, never written through) covers
+# the rc loops themselves since #986: a link at the rc path — dotfile-manager
+# or planted — takes the loud skip BEFORE the backup read and every write.
+# The link survives, the target keeps its bytes, no backup tree, no hook
+# line anywhere. (The pre-#986 behavior this fixture asserted — the rewrite
+# sed editing the dotfile-manager target in place through --follow-symlinks
+# — is retired with the gate; the #895 a A9 temp-placement fixture below
+# shared that route and is retired with it.)
 _RCS="$(work_new)"
 mkdir -p "$_RCS/home" "$_RCS/dotfiles"
-printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # opencode permissions kit\n' >"$_RCS/dotfiles/bashrc"
+printf 'original target bytes\n' >"$_RCS/dotfiles/bashrc"
 ln -s ../dotfiles/bashrc "$_RCS/home/.bashrc"
 _rcs_out=$(
     DEFAULT_USER=rcdev DEFAULT_HOME="$_RCS/home" OPENCODE_USER=opencode \
@@ -922,17 +927,52 @@ _rcs_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
 )
-_rcs_bdir=$(find "$_RCS/backups" -maxdepth 1 -name 'update-*' -type d 2>/dev/null | head -1)
 if [ -L "$_RCS/home/.bashrc" ] &&
-    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCS/dotfiles/bashrc" &&
-    [ -f "$_rcs_bdir/rc-.bashrc" ]; then
-    pass "shell hooks: symlinked rc stays a link, target edited through it (#893 WO-B)"
+    [ "$(cat "$_RCS/dotfiles/bashrc")" = "original target bytes" ] &&
+    ! grep -qF 'opencode-permissions-kit' "$_RCS/dotfiles/bashrc" &&
+    [ ! -d "$_RCS/backups" ] &&
+    printf '%s' "$_rcs_out" | grep -qF '.bashrc is a symlink (user-managed)' &&
+    ! printf '%s' "$_rcs_out" | grep -qF 'symlink in the chain'; then
+    pass "shell hooks: symlinked rc skipped loud — link survives, target untouched (#986)"
 else
-    fail "symlinked rc must survive the hook edit (link=$([ -L "$_RCS/home/.bashrc" ] && echo yes || echo no) out=$_rcs_out) (#893 WO-B)"
+    fail "symlinked rc must skip, never write through (link=$([ -L "$_RCS/home/.bashrc" ] && echo yes || echo no) out=$_rcs_out) (#986)"
+fi
+
+# --- #986: the walker leg — a refused chain skips the rc loud ------------------
+# The leaf arm above fires before the walker; this arm drives the walker
+# refusal itself (the walker's own verdicts are pinned in
+# test-staged-write.sh): the skip names the chain and the fix hint, no
+# backup tree, no write — and the leaf row must stay out (the skip routes
+# through THIS leg, not the leaf arm).
+_RCQ="$(work_new)"
+mkdir -p "$_RCQ/home"
+printf 'regular rc\n' >"$_RCQ/home/.bashrc"
+_rcq_out=$(
+    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCQ/home" OPENCODE_USER=opencode \
+        UPD_BACKUP_ROOT="$_RCQ/backups" sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { :; }
+        sudo() { "$@"; }
+        dev_home_sane() { return 1; }
+        . "$1"
+        update_redeploy_shell_hooks
+    ' _ "$LIB" 2>&1
+)
+if [ "$(cat "$_RCQ/home/.bashrc")" = "regular rc" ] &&
+    [ ! -d "$_RCQ/backups" ] &&
+    printf '%s' "$_rcq_out" | grep -qF 'log: rc hook writes skipped: symlink in the chain to' &&
+    printf '%s' "$_rcq_out" | grep -qF 'fix: sudo opk update' &&
+    ! printf '%s' "$_rcq_out" | grep -qF 'is a symlink (user-managed)'; then
+    pass "shell hooks: a refused chain skips the rc loud — no write, no backup (#986)"
+else
+    fail "chain-gate refusal must skip the rc write loud (out=$_rcq_out) (#986)"
 fi
 
 # --- #895 a A2: the coexisting-spellings dedupe converges to ONE line ---------
@@ -953,6 +993,7 @@ _rcd_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -965,39 +1006,14 @@ else
     fail "coexisting-spellings dedupe must keep the first current line only (rc=$_rcd_rc cur=$_rcd_cur leg=$_rcd_leg out=$_rcd_out) (#895 a A2)"
 fi
 
-# --- #895 a A9: the temp-file claim is observed, not asserted ------------------
-# install-core's comment says the momentary sed temp lands next to the
-# symlink TARGET, not in the dev home. Observation: make the symlink's
-# directory unwritable — the edit can only succeed if temp and rename live in
-# the target's directory; the ddev append below proves the loop ran past the
-# shell-warn sed instead of aborting.
-_RCT="$(work_new)"
-mkdir -p "$_RCT/home" "$_RCT/dotfiles"
-printf '[ -f /usr/local/lib/opencode-permissions-kit/shell-warn.sh ] && . /usr/local/lib/opencode-permissions-kit/shell-warn.sh  # legacy\n' >"$_RCT/dotfiles/bashrc"
-ln -s ../dotfiles/bashrc "$_RCT/home/.bashrc"
-chmod u-w "$_RCT/home"
-_rct_rc=0
-_rct_out=$(
-    DEFAULT_USER=rcdev DEFAULT_HOME="$_RCT/home" OPENCODE_USER=opencode \
-        UPD_BACKUP_ROOT="$_RCT/backups" sh -c '
-        log() { echo "log: $*"; }
-        ui_warn() { echo "warn: $*"; }
-        ui_success() { echo "success: $*"; }
-        ui_detail() { :; }
-        sudo() { "$@"; }
-        . "$1"
-        update_redeploy_shell_hooks
-    ' _ "$LIB" 2>&1
-) || _rct_rc=$?
-chmod u+w "$_RCT/home"
-if [ "$_rct_rc" -eq 0 ] &&
-    [ -L "$_RCT/home/.bashrc" ] &&
-    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/shell-warn.sh ]' "$_RCT/dotfiles/bashrc" &&
-    grep -qF '[ -f /usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh ]' "$_RCT/dotfiles/bashrc"; then
-    pass "shell hooks: edit succeeds through an unwritable link dir — temp lands next to the target (#895 a A9)"
-else
-    fail "sed temp must land next to the symlink target (rc=$_rct_rc link=$([ -L "$_RCT/home/.bashrc" ] && echo yes || echo no) out=$_rct_out) (#895 a A9)"
-fi
+# --- #895 a A9: RETIRED with the #986 rc-loop link gate ------------------------
+# The fixture proved the momentary sed temp lands next to a LINKED rc's
+# target (the edit succeeds through a symlink from an unwritable home —
+# temp and rename live in the target's directory). #986 refuses linked rc
+# files before any write, so the loop no longer reaches sed through a link
+# and the route this fixture drove is unreachable. The flag itself stays on
+# every sed arm (the WO-B count pin below — race-window belt for a link
+# swapped in after the gate, #986).
 
 # --- #895 b B3: the update-side narrowing-cost claim is pinned ----------------
 # update-core's A4 comment says a hand-written UNguarded hook line misses the
@@ -1015,6 +1031,7 @@ _rcu_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -1052,6 +1069,7 @@ _rcm_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -1093,6 +1111,7 @@ _rcx_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -1128,6 +1147,7 @@ _rcf_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -1160,6 +1180,7 @@ _rcg_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -1196,6 +1217,7 @@ _d4_out=$(
         ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { [ "${1:-}" = tee ] && return 1; "$@"; }
+        dev_home_sane() { return 0; }
         . "$1"
         update_redeploy_shell_hooks
     ' _ "$LIB" 2>&1
@@ -1986,6 +2008,15 @@ if [ "${_wob_all:-0}" -gt 0 ] && [ "${_wob_all:-0}" = "${_wob_fl:-0}" ]; then
 else
     fail "update has sed -i arms without --follow-symlinks ($_wob_fl of $_wob_all flagged) (#893 WO-B)"
 fi
+# --- #986: the rc-loop link gate is wired --------------------------------------
+# Presence pins hold the wiring itself (each literal unique in the lib);
+# the leaf/chain ORDER and the loud rows' behavior are proven by the
+# behavioral fixtures above (_RCS leaf leg, _RCQ chain leg) — a presence
+# pin cannot see position (the label says "wired", not "precedes").
+check_live "#986: rc loop leaf gate row wired (update)" "$LIB" \
+    -qF 'rc hook writes skipped: $cf is a symlink (user-managed)'
+check_live "#986: rc loop chain gate through the dev-home walker (update)" "$LIB" \
+    -qF 'dev_home_sane "$DEFAULT_HOME" "$cf"'
 
 # --- pr-00900 a X1/X2: the designed empty arms for the conf-emptied
 # DEFAULT_USER. The sourced-pipeline gate in update.sh empties a

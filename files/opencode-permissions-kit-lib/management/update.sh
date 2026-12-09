@@ -794,7 +794,10 @@ done
 # (cp/chown/chmod/mv on a staged temp) and the kit-owned
 # tui-register.py via python3 -I (agent-home paths only as data
 # operands, #249 guards the interpreter env) — no root exec of agent
-# content. A fetched/streamed run re-execs
+# content. Since #986 the same fail-open stub also sits under the
+# rc-hook heal loop's root sed/tee writes at developer-home rc paths —
+# kit-constant bytes, leaf-gated even where the walker stub passes, no
+# root exec of agent content either. A fetched/streamed run re-execs
 # from the fresh tree (walker present); the deployed-only shapes (stdin
 # --only-binary, direct deployed invocation) hit the LIBDIR fallback —
 # current libs carry the walker there too, pre-0.0.39g libs refuse via
