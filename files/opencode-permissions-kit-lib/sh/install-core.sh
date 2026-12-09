@@ -2824,7 +2824,8 @@ do_deploy_phase() {
  — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
                     ui_warn "the original at $_opk_src is untouched — re-run the install to normalize""\
  $_opk_dst"
-                    log "agents migration: exec-time recheck tripped before the top/parent legs for $_opk_dst"
+                    log "agents migration: exec-time recheck tripped before the top/parent legs""\
+ for $_opk_dst (source kept)"
                     return 0
                 fi
                 sudo chmod 2775 "$_opk_dst"
@@ -3146,7 +3147,7 @@ do_deploy_phase() {
         sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
         # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
         # a C3 — the #267 L5 shape): the chain + leaf gates above precede
-        # five sudo spawns, and under the whole-home project-root opt-in
+        # six sudo spawns, and under the whole-home project-root opt-in
         # (issue #960) the dev home is agent-writable — a link swapped
         # into that window dereferences under the ownership acts below.
         # Re-walk chain + both leaves immediately before the acts; on a

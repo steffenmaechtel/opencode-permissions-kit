@@ -2029,7 +2029,7 @@ update_finalize_tui_files() {
         sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
         # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
         # a C3 — the #267 L5 shape): the chain + leaf gates above precede
-        # five sudo spawns, and under the whole-home project-root opt-in
+        # six sudo spawns, and under the whole-home project-root opt-in
         # (issue #960) the dev home is agent-writable — a link swapped
         # into that window dereferences under the ownership acts below.
         # Re-walk chain + both leaves immediately before the acts; on a

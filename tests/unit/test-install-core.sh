@@ -1453,7 +1453,7 @@ fi
 mkdir -p "$_O372W/dev/.claude/skills/skill-b"
 printf 'skill body\n' >"$_O372W/dev/.claude/skills/skill-b/SKILL.md"
 _O372W3C_OUT=$(
-    DEV_HOME="$_O372W/dev" OPENCODE_USER=oc OPENCODE_GROUP=ocgrp _opk_ag=c sh -c '
+    DEV_HOME="$_O372W/dev" OPENCODE_USER=oc OPENCODE_GROUP=ocgrp PATH="/usr/bin:/bin" _opk_ag=c sh -c '
         . "$1"
         agent_home_sane() { return 0; }
         sudo() { echo "SUDO: $*"; }
