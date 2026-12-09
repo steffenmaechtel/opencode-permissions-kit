@@ -686,35 +686,62 @@ for path in paths:
             _gpsu_failed=1
             continue
         }
+        # #1023 round a S1: EVERY dereferencing act of the staging span
+        # pairs with its immediately-preceding identity recheck — a
+        # swap landing anywhere in the span (rename needs only
+        # directory write on the group-writable checkout dir) would
+        # redirect the act onto the link target: the redirect truncates
+        # and rewrites the victim, root's chown/chmod/setfacl relabel
+        # it (the doctor-core #356 shape, per act). rm removes the LINK
+        # only, never the swap's target. Each check's own check->act
+        # window stays the house residual.
+        if [ -L "$_gpsu_tmp" ]; then
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            rm -f "${_gpsu_tmp:?}"
+            _gpsu_failed=1
+            continue
+        fi
         printf 'gitdir: %s\n' "$_gpsu_mod" >"$_gpsu_tmp" || {
             ui_error "module pointer write failed: $_gpsu_tmp"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
         }
+        if [ -L "$_gpsu_tmp" ]; then
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            rm -f "${_gpsu_tmp:?}"
+            _gpsu_failed=1
+            continue
+        fi
         chown "$(_gp_devuser):$(_gp_group)" "$_gpsu_tmp" || {
             ui_error "cannot chown the staged module pointer: $_gpsu_g"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
         }
+        if [ -L "$_gpsu_tmp" ]; then
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            rm -f "${_gpsu_tmp:?}"
+            _gpsu_failed=1
+            continue
+        fi
         # Deliberate residual (#909 a B3, re-reported #909 b D3): the
         # temp is this run's own mktemp output, moments old — a failed
         # chmod here is exotic and lands wrong-mode LOUD at the
         # consumer; a failed strip is silent but access-equivalent
         # (the ACL mask follows the mode) — #909 c A1.
         chmod 664 "$_gpsu_tmp"
+        if [ -L "$_gpsu_tmp" ]; then
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            rm -f "${_gpsu_tmp:?}"
+            _gpsu_failed=1
+            continue
+        fi
         setfacl -b "$_gpsu_tmp" 2>/dev/null
-        # #1023: the temp stages in a kit-managed checkout dir, which
-        # is group-writable — rename needs only directory write, so a
-        # collaborator can swap the 0600 temp during the staging span
-        # (mktemp -> printf -> chown -> chmod -> setfacl) and the mv
-        # would rename the swap INTO the pointer name. Re-check the
-        # temp's identity immediately before acting and refuse loud
-        # (the release-sums/doctor-core house shape): rm removes the
-        # LINK only, never the swap's target. The residual
-        # recheck->mv window is the house shape; the final-state
-        # conjunct below is link-aware for it.
+        # the mv-side recheck — same per-act pairing, the rename is the
+        # one act a swap would land INTO the pointer name (#1023). The
+        # residual recheck->mv window is the house shape; the
+        # final-state conjunct below is link-aware for it.
         if [ -L "$_gpsu_tmp" ]; then
             ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
             rm -f "${_gpsu_tmp:?}"
@@ -730,9 +757,16 @@ for path in paths:
         # #1023: link-aware final state — [ -f ] follows links, so a
         # link-to-regular-file landing at the name inside the residual
         # window passes the -f leg; [ -L ] refuses it. The message
-        # stays accurate: a symlink is not a regular file.
+        # stays accurate: a symlink is not a regular file. Round a S2:
+        # the mv has replaced the original gitfile with the link —
+        # remove the LINK only (rm never follows), the twin's rollback
+        # cleans the same state at the project name; a DIRECTORY at the
+        # name stays as evidence (the D8 shape).
         if [ ! -f "$_gpsu_g" ] || [ -L "$_gpsu_g" ]; then
             ui_error "the .git name is not a regular file after the module pointer rename: $_gpsu_g"
+            if [ -L "$_gpsu_g" ]; then
+                rm -f "${_gpsu_g:?}"
+            fi
             _gpsu_failed=1
             continue
         fi
@@ -1790,31 +1824,58 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
+    # #1023 round a S1: twin of the module-pointer per-act pairing —
+    # EVERY dereferencing act of the span re-checks the temp's
+    # identity immediately before acting; a swap in the span would
+    # redirect the act onto the link target (the redirect truncates
+    # the victim, root's chown/chmod/setfacl relabel it). rm removes
+    # the LINK only, never the swap's target; each check's own
+    # check->act window stays the house residual.
+    if [ -L "$_gpm_tmp" ]; then
+        ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
+        rm -f "$_gpm_tmp"
+        _gp_rollback "$_gpm_p" "$_gpm_tgt"
+        return 1
+    fi
     printf 'gitdir: %s\n' "$_gpm_tgt" >"$_gpm_tmp" || {
         ui_error "pointer write failed -- rolling back"
         rm -f "$_gpm_tmp"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
+    if [ -L "$_gpm_tmp" ]; then
+        ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
+        rm -f "$_gpm_tmp"
+        _gp_rollback "$_gpm_p" "$_gpm_tgt"
+        return 1
+    fi
     chown "$(_gp_devuser):$(_gp_group)" "$_gpm_tmp" || {
         ui_error "cannot chown the staged pointer -- rolling back"
         rm -f "$_gpm_tmp"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
+    if [ -L "$_gpm_tmp" ]; then
+        ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
+        rm -f "$_gpm_tmp"
+        _gp_rollback "$_gpm_p" "$_gpm_tgt"
+        return 1
+    fi
     # Deliberate residual (#909 a B3): twin of the module-pointer
     # staging disposition at _gp_submodules — same mktemp temp, same
     # exotic-failure shape.
     chmod 664 "$_gpm_tmp"
+    if [ -L "$_gpm_tmp" ]; then
+        ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
+        rm -f "$_gpm_tmp"
+        _gp_rollback "$_gpm_p" "$_gpm_tgt"
+        return 1
+    fi
     setfacl -b "$_gpm_tmp" 2>/dev/null
-    # #1023: twin of the module-pointer recheck — the temp stages in
-    # the agent-writable project dir (A1 above), rename needs only
-    # directory write, so the staging span can swap it; the mv would
-    # rename the swap INTO the .git name. Re-check the temp's identity
-    # immediately before acting and refuse loud (the house shape);
-    # rm removes the LINK only, never the swap's target. The residual
-    # recheck->mv window is the house shape; the final-state conjunct
-    # below is link-aware for it.
+    # the mv-side recheck — same per-act pairing, the rename is the
+    # one act a swap would land INTO the .git name (#1023). The
+    # residual recheck->mv window is the house shape; the final-state
+    # conjunct below is link-aware for it.
     if [ -L "$_gpm_tmp" ]; then
         ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
         rm -f "$_gpm_tmp"

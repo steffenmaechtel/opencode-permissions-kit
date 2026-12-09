@@ -44,11 +44,14 @@
 #     the #856 race-window re-checks (four pointer reads re-gated
 #     regular-file immediately before their blocking opens, the nail
 #     sweep's behavioral race twin),
-#     the #1023 pointer-staging swap guards (the staged temps
-#     re-checked for a symlink swap immediately before the mv — both
-#     refusal arms executed via the chmod-stub swap injection, the
-#     rolled-back classic layouts and the surviving swap targets
-#     asserted, the link-aware final-state conjuncts source-pinned),
+#     the #1023 pointer-staging swap guards (every staging act
+#     re-checks the temp for a symlink swap immediately before
+#     acting, the final-state conjuncts are link-aware and the module
+#     twin cleans a link landed at the gitfile name — the chmod/chown
+#     window swaps and the mv-stub residual-window injections are
+#     executed behaviorally, the rolled-back classic layouts, the
+#     surviving swap targets and the surviving victim modes asserted,
+#     the conjuncts and the per-act recheck family count/order-pinned),
 #     the failure count, the on-pass wiring and its failure
 #     propagation (the #820 G9 aggregate remediation naming the
 #     folder fix), #820 G9: a form-refused path fails the pass while
@@ -4712,17 +4715,23 @@ fi
 
 # --- 10e. the #1023 pointer-staging swap guards -------------------------------------
 # The pointer temps stage in kit-managed (group-writable) checkout
-# dirs and are consumed by mv -f: a collaborator can rename over the
-# 0600 mktemp temp during the staging span (rename needs only
-# directory write) and the mv would land attacker-chosen bytes at the
-# .git name. Both spans re-check the temp for a symlink swap
-# immediately before the mv and refuse loud (rm removes the link
-# only); the final-state conjunct is link-aware ([ -f ] follows
-# links). The stub injects the swap at chmod — the staging span's
-# last unconditional fork before the recheck — passing through to the
-# real binary first (the house stub idiom, the path baked at write
-# time). Control arms first: the same fixtures unstubbed stay green
-# (the stub fires the gate, not the fixture).
+# dirs and every staging act dereferences the temp's NAME: a
+# collaborator can rename over the 0600 mktemp temp during the span
+# (rename needs only directory write) and redirect the act — the
+# content write truncates the victim, root's chown/chmod/setfacl
+# relabel it, the mv lands attacker-chosen bytes at the .git name.
+# Both spans therefore pair EVERY act with its immediately-preceding
+# symlink recheck and refuse loud (rm removes the link only); the
+# final-state conjunct is link-aware ([ -f ] follows links) and the
+# module twin cleans a link landed at the gitfile name. The stubs
+# inject the swap at a staging fork — the chmod stub lands inside the
+# chown->chmod window (the next act's recheck catches it), the chown
+# stub inside mktemp->chmod (the pre-chmod recheck must fire BEFORE
+# chmod runs for the victim's mode to survive), the mv stub inside
+# the recheck->mv residual window — each passing through to the real
+# binary first (the house stub idiom, the path baked at write time).
+# Control arms first: the same fixtures unstubbed stay green (the
+# stub fires the gate, not the fixture).
 printf '%s\n' "$WORK/roots/r1" "$WORK/roots/r8" >"$CONF"
 
 _mkrepo "$WORK/roots/r1/ptctl"
@@ -4740,7 +4749,8 @@ cat >"$WORK/ptsw-bin/chmod" <<STUB_EOF
 #!/bin/sh
 # test stub: chmod passes through to the real binary, then swaps the
 # staged project pointer temp for a symlink to attacker bytes (#1023
-# swap injection — the staging span's last unconditional fork).
+# swap injection — the swap lands inside the chown->chmod window; the
+# following act's recheck catches it before the mv).
 $(command -v chmod) "\$@"
 for a in "\$@"; do
     case "\$a" in
@@ -4789,7 +4799,8 @@ cat >"$WORK/ptms-bin/chmod" <<STUB_EOF
 #!/bin/sh
 # test stub: chmod passes through to the real binary, then swaps the
 # staged MODULE pointer temp (the vendor/pkg staging sibling) for a
-# symlink to attacker bytes (#1023 swap injection, the module twin).
+# symlink to attacker bytes (#1023 swap injection, the module twin —
+# the following act's recheck catches it).
 $(command -v chmod) "\$@"
 for a in "\$@"; do
     case "\$a" in
@@ -4822,10 +4833,165 @@ else
     fail "#1023 module-pointer swap arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'symlink|repair|roll' | head -3))"
 fi
 
-# The residual recheck->mv window is not stub-executable (the recheck
-# sits immediately before the mv) — the guards and the link-aware
-# final-state conjuncts carry source pins (the comment-strip rider
-# keeps a commented-out guard from counting).
+# the chown-window arm (round a S1's own mechanism): the stub swaps
+# the temp inside the mktemp->chmod span — without the per-act
+# rechecks the chmod would run through the link and relabel the
+# victim; the pre-chmod recheck must refuse first, so the victim's
+# mode survives. The victim's mode IS the discriminator: without the
+# per-act check the arm lands the victim at 664.
+printf 'attacker bytes\n' >"$WORK/ptcw-victim"
+chmod 600 "$WORK/ptcw-victim"
+mkdir -p "$WORK/ptcw-bin"
+cat >"$WORK/ptcw-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown passes through to the real binary, then swaps the
+# staged project pointer temp for a symlink to the pre-staged victim
+# (#1023 round a S1 — the pre-chmod recheck must catch the swap).
+$(command -v chown) "\$@"
+for a in "\$@"; do
+    case "\$a" in
+    *.git.opk*)
+        ln -sf "$WORK/ptcw-victim" "\$a"
+        ;;
+    esac
+done
+STUB_EOF
+chmod 755 "$WORK/ptcw-bin/chown"
+
+_mkrepo "$WORK/roots/r1/ptcw"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/ptcw-bin:$PATH" _gp_migrate_one "$WORK/roots/r1/ptcw" yes') || _rc=$?
+if [ "$_rc" != 0 ] &&
+    printf '%s' "$_out" | grep -qF 'the staged pointer temp turned into a symlink mid-stage' &&
+    [ -d "$WORK/roots/r1/ptcw/.git" ] &&
+    git -C "$WORK/roots/r1/ptcw" status --porcelain >/dev/null 2>&1 &&
+    [ "$(stat -c %a "$WORK/ptcw-victim")" = 600 ] &&
+    [ "$(cat "$WORK/ptcw-victim" 2>/dev/null)" = "attacker bytes" ] &&
+    [ -z "$(ls "$WORK/roots/r1/ptcw/".git.opk* 2>/dev/null || true)" ]; then
+    pass "#1023: a swap inside the chown window is caught by the pre-chmod recheck — the victim's mode survives (S1)"
+else
+    fail "#1023 chown-window arm (rc=$_rc out=$_out victim=$(stat -c %a "$WORK/ptcw-victim" 2>/dev/null))"
+fi
+
+# the module twin of the chown-window arm: same swap at the submodule
+# staging — the refusal fires at the repair leg, the rollback restores
+# the classic parent, the victim's mode survives.
+printf 'attacker bytes\n' >"$WORK/ptmw-victim"
+chmod 600 "$WORK/ptmw-victim"
+mkdir -p "$WORK/ptmw-bin"
+cat >"$WORK/ptmw-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown passes through to the real binary, then swaps the
+# staged MODULE pointer temp for a symlink to the pre-staged victim
+# (#1023 round a S1, the module twin).
+$(command -v chown) "\$@"
+for a in "\$@"; do
+    case "\$a" in
+    */vendor/pkg/.git.opk*)
+        ln -sf "$WORK/ptmw-victim" "\$a"
+        ;;
+    esac
+done
+STUB_EOF
+chmod 755 "$WORK/ptmw-bin/chown"
+
+_mksub "$WORK/roots/r8/ptmw" vendor/pkg "$WORK/srcs/pkg-ptmw"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/ptmw-bin:$PATH" _gp_migrate_one "$WORK/roots/r8/ptmw" yes') || _rc=$?
+if [ "$_rc" != 0 ] &&
+    printf '%s' "$_out" | grep -qF 'the staged module pointer temp turned into a symlink mid-stage' &&
+    printf '%s' "$_out" | grep -qF 'submodule pointer repair failed' &&
+    [ -d "$WORK/roots/r8/ptmw/.git" ] &&
+    [ "$(stat -c %a "$WORK/ptmw-victim")" = 600 ] &&
+    [ "$(cat "$WORK/ptmw-victim" 2>/dev/null)" = "attacker bytes" ] &&
+    [ -z "$(ls "$WORK/roots/r8/ptmw/vendor/pkg/".git.opk* 2>/dev/null || true)" ]; then
+    pass "#1023: the module twin — a chown-window swap is caught before chmod, the victim's mode survives (S1)"
+else
+    fail "#1023 module chown-window arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'symlink|repair' | head -2) victim=$(stat -c %a "$WORK/ptmw-victim" 2>/dev/null))"
+fi
+
+# The residual-window arms: an mv-pass-through stub injects the swap
+# INSIDE the recheck->mv window (round a Q3 — the window is
+# stub-executable exactly because the recheck sits immediately before
+# the mv): the real mv renames the link onto the pointer name and the
+# link-aware final-state conjunct must fire behaviorally.
+mkdir -p "$WORK/ptmv-bin"
+cat >"$WORK/ptmv-bin/mv" <<STUB_EOF
+#!/bin/sh
+# test stub: mv swaps the staged project pointer temp for a symlink to
+# attacker bytes BEFORE exec'ing the real mv (the recheck->mv residual
+# window, #1023 round a Q3); every other call passes through (the path
+# is baked at write time).
+for a in "\$@"; do
+    case "\$a" in
+    *.git.opk*)
+        printf 'attacker bytes\n' >"$WORK/ptmv-attacker"
+        ln -sf "$WORK/ptmv-attacker" "\$a"
+        ;;
+    esac
+done
+exec $(command -v mv) "\$@"
+STUB_EOF
+chmod 755 "$WORK/ptmv-bin/mv"
+
+_mkrepo "$WORK/roots/r1/ptmv"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/ptmv-bin:$PATH" _gp_migrate_one "$WORK/roots/r1/ptmv" yes') || _rc=$?
+if [ "$_rc" != 0 ] &&
+    printf '%s' "$_out" | grep -qF 'the .git name is not a regular file after the pointer rename' &&
+    [ -d "$WORK/roots/r1/ptmv/.git" ] && [ ! -L "$WORK/roots/r1/ptmv/.git" ] &&
+    git -C "$WORK/roots/r1/ptmv" status --porcelain >/dev/null 2>&1 &&
+    [ "$(cat "$WORK/ptmv-attacker" 2>/dev/null)" = "attacker bytes" ]; then
+    pass "#1023: a swap inside the recheck->mv residual window fires the link-aware conjunct — rolled back (Q3)"
+else
+    fail "#1023 residual-window arm (rc=$_rc out=$_out git=$(ls -ld "$WORK/roots/r1/ptmv/.git" 2>/dev/null))"
+fi
+
+# the module twin — and S2's cleanup pin: the link lands at the
+# gitfile NAME (the mv replaced the original), the conjunct refuses
+# AND removes the link (the project twin cleans the same state via
+# its rollback; the #853 rollback walk skips links, so nothing else
+# removes it) — the name must come free.
+mkdir -p "$WORK/ptmm-bin"
+cat >"$WORK/ptmm-bin/mv" <<STUB_EOF
+#!/bin/sh
+# test stub: mv swaps the staged MODULE pointer temp for a symlink to
+# attacker bytes before exec'ing the real mv (#1023 round a Q3/S2 —
+# the residual window at the module span).
+for a in "\$@"; do
+    case "\$a" in
+    */vendor/pkg/.git.opk*)
+        printf 'attacker bytes\n' >"$WORK/ptmm-attacker"
+        ln -sf "$WORK/ptmm-attacker" "\$a"
+        ;;
+    esac
+done
+exec $(command -v mv) "\$@"
+STUB_EOF
+chmod 755 "$WORK/ptmm-bin/mv"
+
+_mksub "$WORK/roots/r8/ptmm" vendor/pkg "$WORK/srcs/pkg-ptmm"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/ptmm-bin:$PATH" _gp_migrate_one "$WORK/roots/r8/ptmm" yes') || _rc=$?
+if [ "$_rc" != 0 ] &&
+    printf '%s' "$_out" | grep -qF 'the .git name is not a regular file after the module pointer rename' &&
+    printf '%s' "$_out" | grep -qF 'submodule pointer repair failed' &&
+    [ ! -e "$WORK/roots/r8/ptmm/vendor/pkg/.git" ] &&
+    [ -d "$WORK/roots/r8/ptmm/.git" ] &&
+    git -C "$WORK/roots/r8/ptmm" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
+    [ "$(cat "$WORK/ptmm-attacker" 2>/dev/null)" = "attacker bytes" ]; then
+    pass "#1023: a residual-window swap at the module gitfile fires the conjunct and the link is removed — the name comes free (S2)"
+else
+    fail "#1023 module residual-window arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'regular file|repair' | head -2) gitfile=$(ls -ld "$WORK/roots/r8/ptmm/vendor/pkg/.git" 2>/dev/null))"
+fi
+
+# The residual window IS stub-executable — the mv-stub arms above
+# execute it behaviorally at both spans (round a Q3 corrected the
+# first draft's inverted claim). The guards additionally carry source
+# pins (the comment-strip rider keeps a commented-out guard from
+# counting), and the pins assert PLACEMENT, not presence alone (round
+# a Q4): the count pins demand all five per-act rechecks per span,
+# the order pins demand the whole family ahead of its mv.
 check_live "#1023: the module-pointer staging rechecks the temp before the mv" \
     "$CORE" -qF 'if [ -L "$_gpsu_tmp" ]; then'
 check_live "#1023: the project-pointer staging rechecks the temp before the mv" \
@@ -4834,5 +5000,30 @@ check_live "#1023: the module-pointer final-state check is link-aware" \
     "$CORE" -qF 'if [ ! -f "$_gpsu_g" ] || [ -L "$_gpsu_g" ]; then'
 check_live "#1023: the project-pointer final-state check is link-aware" \
     "$CORE" -qF 'if [ ! -f "$_gpm_p/.git" ] || [ -L "$_gpm_p/.git" ]; then'
+
+_gpsu_n="$(live_src "$CORE" | grep -cF 'if [ -L "$_gpsu_tmp" ]; then' || true)"
+_gpm_n="$(live_src "$CORE" | grep -cF 'if [ -L "$_gpm_tmp" ]; then' || true)"
+if [ "${_gpsu_n:-0}" -eq 5 ] && [ "${_gpm_n:-0}" -eq 5 ]; then
+    pass "#1023: all five per-act rechecks present in both spans (write/chown/chmod/setfacl/mv) (Q4)"
+else
+    fail "#1023 per-act recheck counts (module ${_gpsu_n:-0}/5, project ${_gpm_n:-0}/5) (Q4)"
+fi
+
+_gpsu_lines="$(live_src "$CORE" | grep -nF -e 'if [ -L "$_gpsu_tmp" ]; then' -e 'mv -f "$_gpsu_tmp" "$_gpsu_g"' || true)"
+_gpm_lines="$(live_src "$CORE" | grep -nF -e 'if [ -L "$_gpm_tmp" ]; then' -e 'mv -f "$_gpm_tmp" "$_gpm_p/.git"' || true)"
+_gpsu_first="$(printf '%s\n' "${_gpsu_lines:-}" | head -1 | cut -d: -f1)"
+_gpsu_last="$(printf '%s\n' "${_gpsu_lines:-}" | grep -F 'if [ -L' | tail -1 | cut -d: -f1)"
+_gpsu_mv="$(printf '%s\n' "${_gpsu_lines:-}" | grep -F 'mv -f' | cut -d: -f1)"
+_gpm_first="$(printf '%s\n' "${_gpm_lines:-}" | head -1 | cut -d: -f1)"
+_gpm_last="$(printf '%s\n' "${_gpm_lines:-}" | grep -F 'if [ -L' | tail -1 | cut -d: -f1)"
+_gpm_mv="$(printf '%s\n' "${_gpm_lines:-}" | grep -F 'mv -f' | cut -d: -f1)"
+if [ -n "${_gpsu_first:-}" ] && [ -n "${_gpsu_mv:-}" ] &&
+    [ "${_gpsu_first:-0}" -lt "${_gpsu_mv:-0}" ] && [ "${_gpsu_last:-0}" -lt "${_gpsu_mv:-0}" ] &&
+    [ -n "${_gpm_first:-}" ] && [ -n "${_gpm_mv:-}" ] &&
+    [ "${_gpm_first:-0}" -lt "${_gpm_mv:-0}" ] && [ "${_gpm_last:-0}" -lt "${_gpm_mv:-0}" ]; then
+    pass "#1023: every per-act recheck sits ahead of its span's mv (order pins, Q4)"
+else
+    fail "#1023 recheck order (module first=${_gpsu_first:-} last=${_gpsu_last:-} mv=${_gpsu_mv:-} / project first=${_gpm_first:-} last=${_gpm_last:-} mv=${_gpm_mv:-}) (Q4)"
+fi
 
 suite_done "git-protection core tests"
