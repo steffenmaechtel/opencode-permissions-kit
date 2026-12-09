@@ -131,13 +131,16 @@ if [ "${_af2k_n:-0}" -eq 2 ]; then
 else
     fail "protection: the storage kv display family found ${_af2k_n:-0} of 2 (#1012 g AG2)"
 fi
-# AH2 + AH3 + AH4 + AH5 (issue #1012 h): wrap-aware fragment pins —
-# the rows carry the house dq-splice continuation, so a contiguous
-# needle spanning the wrap seam can NEVER match (the first draft of
-# these pins failed exactly that way, caught by the suite before any
-# push). Each row pins TWO fragments: the row's stable text + the
-# strip's unique splice — dropping the strip reds the strip fragment,
-# dropping the row reds both.
+# AH2 + AH3 + AH4 + AH5 (issue #1012 h), AI1-AI3 (issue #1012 i):
+# wrap-aware fragment pins — the rows carry the house dq-splice
+# continuation, so a contiguous needle spanning the wrap seam can
+# NEVER match; that is why each row pins FRAGMENTS. Strip-fragment
+# needles are unique per variable; row-text needles are per-row where
+# the row's text is distinctive and SHARED where rows share text (the
+# storage-sanity and worktree-repair phrases each match several rows)
+# — the shared leg asserts the family, the strip leg the strip. A row
+# whose text is shared (nail-storage) is pinned by its strip fragment
+# alone.
 check_live "protection: recovery row keeps both dollars (fragments, #1012 h AH2)" \
     "$CORE" -qF 'mv back failed: $_gpr_tgt_show -> '
 check_live "protection: recovery row renders the stripped destination (fragments, #1012 h AH2)" \
@@ -160,9 +163,9 @@ check_live "protection: verify-fail row renders the stripped project (fragments,
     "$CORE" -qF 'verify failed on '
 check_live "protection: verify-fail strip fragment (#1012 h AH5)" \
     "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpv_p" | tr -d'
-check_live "protection: revert-storage row renders the stripped root (fragments, #1012 h AH5)" \
+check_live "protection: storage-sanity refusal text (shared: migrate/nail/revert rows, #1012 h AH5+AH3)" \
     "$CORE" -qF 'storage failed the use-time sanity check'
-check_live "protection: revert-storage strip fragment (#1012 h AH5)" \
+check_live "protection: migrate-storage strip fragment (#1012 h AH5)" \
     "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpm_stor" | tr -d'
 check_live "protection: nail-decline row renders the stripped gitdir (fragments, #1012 h AH5)" \
     "$CORE" -qF 'not nailing: submodule registration'
@@ -170,6 +173,28 @@ check_live "protection: nail-decline strip fragment (#1012 h AH5)" \
     "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpn_gd" | tr -d'
 check_live "protection: nail-storage row renders the stripped root (fragments, #1012 h AH5)" \
     "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpn_stor" | tr -d'
+# AI1-AI3 (issue #1012 i): the wave-i strips and wrap anchors. The
+# col-0-anchored needles pin the CONTINUATION bytes themselves: an
+# indented continuation puts its indent INSIDE the rendered string
+# (the AI1 defect — the splice drops the backslash-newline but keeps
+# the leading bytes), so a col-0 anchor reds on re-indent while a
+# plain fragment needle stays green.
+check_live "protection: verify-fail continuation sits at column 0 (wrap byte-identity, #1012 i AI1)" \
+    "$CORE" -qE '^\$\(printf '"'"'%s'"'"' "\$_gpv_p"'
+check_live "protection: worktree-repair continuation sits at column 0 (wrap byte-identity, #1012 i AI1)" \
+    "$CORE" -qE '^\$\(printf '"'"'%s'"'"' "\$_gpr_wt"'
+check_live "protection: verify-fail no-stderr arm renders the stripped project (#1012 i AI2)" \
+    "$CORE" -qF 'verify failed on $(printf '"'"'%s'"'"' "$_gpv_p" | tr -d'
+check_live "protection: migrate storage-missing row renders the stripped root (#1012 i AI3)" \
+    "$CORE" -qF 'storage missing: $(printf '"'"'%s'"'"' "$_gpm_stor" | tr -d'
+check_live "protection: nail no-storage-child row renders the stripped gitdir (#1012 i AI3)" \
+    "$CORE" -qF '($(printf '"'"'%s'"'"' "$_gpn_gd" | tr -d'
+check_live "protection: nail worktree-registration row is wrap-stripped (#1012 i AI3)" \
+    "$CORE" -qF 'worktree registration (the main project owns it): ""'
+check_live "protection: nail symlink row renders the stripped gitdir (#1012 i AI3)" \
+    "$CORE" -qF 'gitdir is a symlink: $(printf '"'"'%s'"'"' "$_gpn_gd" | tr -d'
+check_live "protection: nail dev-owned row renders the stripped gitdir (#1012 i AI3)" \
+    "$CORE" -qF 'gitdir not dev-owned: $(printf '"'"'%s'"'"' "$_gpn_gd" | tr -d'
 # AF5 (issue #1012 f): the scan-incomplete row renders the post-gate
 # root STRIPPED — the gate refuses whitespace forms only, so a control
 # byte can reach this render (the sudoers post-gate guarantee does not

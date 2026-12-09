@@ -1307,9 +1307,9 @@ _gp_verify() {
     _gpv_first=$(printf '%s\n' "$_gpv_err" | sed -n '1p')
     if [ -n "$_gpv_first" ]; then
         ui_error "verify failed on ""\
-        $(printf '%s' "$_gpv_p" | tr -d '\000-\037\177') (git status rc=$_gpv_rc): $(_gp_disp "$_gpv_first")"
+$(printf '%s' "$_gpv_p" | tr -d '\000-\037\177') (git status rc=$_gpv_rc): $(_gp_disp "$_gpv_first")"
     else
-        ui_error "verify failed on $_gpv_p (git status rc=$_gpv_rc, no stderr)"
+        ui_error "verify failed on $(printf '%s' "$_gpv_p" | tr -d '\000-\037\177') (git status rc=$_gpv_rc, no stderr)"
     fi
     return 1
 }
@@ -1661,7 +1661,7 @@ _gp_migrate_one() {
         return 1
     fi
     [ -d "$_gpm_stor" ] || {
-        ui_error "storage missing: $_gpm_stor (run: sudo opk git-protection on)"
+        ui_error "storage missing: $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177') (run: sudo opk git-protection on)"
         return 1
     }
     # use-time storage sanity (#754 a A5): form + bare-/ refusal
@@ -1883,7 +1883,8 @@ _gp_nail_one() {
     case "$_gpn_gd" in
         "$_gpn_stor"/*) ;;
         *)
-            ui_warn "not nailing: $_gpn_p/.git does not point at a storage child ($_gpn_gd)"
+            ui_warn "not nailing: $_gpn_p/.git does not point at a storage child ""\
+($(printf '%s' "$_gpn_gd" | tr -d '\000-\037\177'))"
             return 1
             ;;
     esac
@@ -1897,7 +1898,8 @@ _gp_nail_one() {
     # main target then carries the shape; #754 c E5).
     case "$_gpn_gd" in
         *.git/worktrees/*)
-            ui_warn "not nailing: worktree registration (the main project owns it): $_gpn_gd"
+            ui_warn "not nailing: worktree registration (the main project owns it): ""\
+$(printf '%s' "$_gpn_gd" | tr -d '\000-\037\177')"
             return 1
             ;;
     esac
@@ -1930,11 +1932,11 @@ $(printf '%s' "$_gpn_stor" | tr -d '\000-\037\177')"
         return 1
     }
     [ -L "$_gpn_gd" ] && {
-        ui_warn "not nailing: gitdir is a symlink: $_gpn_gd"
+        ui_warn "not nailing: gitdir is a symlink: $(printf '%s' "$_gpn_gd" | tr -d '\000-\037\177')"
         return 1
     }
     [ "$(stat -c '%U' "$_gpn_gd" 2>/dev/null)" = "$(_gp_devuser)" ] || {
-        ui_warn "not nailing: gitdir not dev-owned: $_gpn_gd"
+        ui_warn "not nailing: gitdir not dev-owned: $(printf '%s' "$_gpn_gd" | tr -d '\000-\037\177')"
         return 1
     }
     chattr +i "$_gpn_p/.git" 2>/dev/null || {
@@ -2166,7 +2168,7 @@ $_gpr_p_show/.git (manual recovery: sudo chattr -i $_gpr_p_show/.git, then mv;"
                 -c core.hooksPath=/dev/null --git-dir="$_gpr_p/.git" \
                 worktree repair "$_gpr_wt" >/dev/null 2>&1 ||
                 ui_warn "worktree repair failed for ""\
-                $(printf '%s' "$_gpr_wt" | tr -d '\000-\037\177') -- check: git --git-dir=$_gpr_p_show/.git worktree list"
+$(printf '%s' "$_gpr_wt" | tr -d '\000-\037\177') -- check: git --git-dir=$_gpr_p_show/.git worktree list"
         done <<GPR_WTS
 $_gpr_wts
 GPR_WTS
