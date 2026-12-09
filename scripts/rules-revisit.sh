@@ -212,7 +212,18 @@ sed -n '2,/^---$/p' "$TMP" | grep -qx "next-revisit: $NEXT" ||
 # swaps the inode and re-owns the file to the caller (mktemp 0600,
 # no ACLs) -- on kit-managed checkouts that locks the owner out
 # (2026-11-17 wave). The copy is not atomic, but its content was
-# fully validated above and git holds the history.
+# fully validated above and git holds the history. One thing the
+# validation cannot cover is the temp's own identity: cat resolves
+# the NAME and follows a swapped symlink, and the group-writable
+# checkout lets the validated temp be replaced by a link between
+# the checks above and the write. Re-check immediately before
+# consuming it and refuse loud (#991; the release-sums/Makefile
+# shape -- the residual gate->cat window after this check is the
+# house shape).
+if [ -L "$TMP" ]; then
+    rm -f "$TMP"
+    die "$ID: the rewrite temp turned into a symlink mid-write — not updating $META"
+fi
 cat "$TMP" >"$META" || {
     rm -f "$TMP"
     die "$ID: cannot update $META (write-through failed)"
