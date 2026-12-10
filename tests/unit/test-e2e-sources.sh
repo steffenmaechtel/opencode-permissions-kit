@@ -199,6 +199,8 @@ else
 # fake curl, switched by FAKE_CURL_MODE; the download target is the
 # argument after -o (lib.sh puts -o LAST on the installer fetch):
 #   good    -> a complete installer
+#   v2      -> a complete installer with different bytes (the #969 B7
+#              refresh arms swap it into a warm cache)
 #   partial -> three bytes, then transfer death (exit 1)
 _t=""
 _prev=""

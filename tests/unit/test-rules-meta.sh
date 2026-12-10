@@ -444,6 +444,13 @@ check_live "rules-audit: mv arm present (the order pin's premise, #969 B4)" \
     "$AUDIT_SRC" -qF 'elif mv -f "$stidx" "$ROOT/$METAS/INDEX.md"'
 check_live "rules-audit refuses a directory swapped onto the INDEX name (mv-into-dir, #969 B4)" \
     "$AUDIT_SRC" -qF '[ -d "$ROOT/$METAS/INDEX.md" ]'
+# Line count is the deliberate counter (the conventions decision note,
+# agent/conventions.md "Source-counting pins"): the failure this pin
+# catches is a DELETED recheck arm — line-shaped, reds 2-vs-1 — while
+# extra glued occurrences are harmless additions a line count may
+# ignore; the trailing-comment survivor shape (live_src strips
+# full-line comments only) is that strip's documented residual and
+# contrived as a trigger (pr-01030 round a Q2).
 _stg_rechecks=$(live_src "$AUDIT_SRC" | grep -cF '[ -L "$stidx" ]')
 [ "$_stg_rechecks" -eq 2 ] &&
     pass "rules-audit: exactly two staging-span [ -L ] rechecks (#969 B4)" ||

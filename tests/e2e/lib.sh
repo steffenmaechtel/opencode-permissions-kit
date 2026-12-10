@@ -534,8 +534,10 @@ e2e_resolve_cache() {
         # purpose is only that the container needs no network, which
         # the swap preserves. A failed fetch keeps the cached copy
         # under a named warning — repeat runs must keep working offline
-        # (#224 a W1's contract on this path), so the refresh retries
-        # less aggressively than the cold fetch above.
+        # (the #224 a W1 contract's shape: named degradation, rc stays
+        # 0 — that provenance binds the version-resolve path above, not
+        # this installer cache), so the refresh retries less
+        # aggressively than the cold fetch above.
         _oc_ins_tmp="$(mktemp "$OC_INSTALLER.refresh.XXXXXX")"
         if ! curl -fsSL --retry 2 --retry-delay 2 --retry-all-errors --max-time 60 \
             https://opencode.ai/install -o "$_oc_ins_tmp"; then
