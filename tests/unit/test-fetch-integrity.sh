@@ -14,8 +14,11 @@
 #      no real curl dependency -- check-host keeps curl an e2e-only
 #      tool): success, tampered body, missing manifest, malformed
 #      manifest, missing entry, duplicate entry, KIT_SHA_VERIFY=0
-#      break-glass, missing sha256sum, install.sh twin parity
-#   4. ensure_local_file heal path: verified re-fetch + tamper abort
+#      break-glass, missing sha256sum, failed manifest flip (mv stub,
+#      #1014), install.sh twin parity
+#   4. ensure_local_file heal path: verified re-fetch + tamper abort +
+#      the #1014 staged-flip contract (staging beside the destination,
+#      failed flip aborts named and leaves no twin)
 #   5. update.sh tree verification: the old-fetcher window (_fk_sums_
 #      resolve fetches a manifest the pre-manifest fetcher never pulled,
 #      verify_fetched_tree gates the staged tree) + checkout carve-out
@@ -405,10 +408,18 @@ run_fetch_kit() {
     return 0
 }
 
-# assert_no_leftovers <tmpdir> <label>: after the run's staging base is
-# removed, the per-arm TMPDIR must be EMPTY — no leaked fetch temp ever
-# survives a failure path (issue #478 cleanup criterion).
+# assert_no_leftovers <tmpdir> <label>: no leaked fetch temp survives
+# a failure path (issue #478 cleanup criterion) — in EITHER staging
+# location: the per-arm TMPDIR must be empty, and the fetch tree must
+# hold no stranded `.opk-new.*` staging twin (the beside-destination
+# staging location, issue #1014). The base is removed after the probe.
 assert_no_leftovers() {
+    if [ -n "${RUN_BASE:-}" ] &&
+        [ -n "$(find "$RUN_BASE" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+        fail "$2 (stranded staging twin in the fetch tree: $(find "$RUN_BASE" -name '*.opk-new.*' -print -quit 2>/dev/null))"
+        rm -rf "${RUN_BASE:-}"
+        return 0
+    fi
     rm -rf "${RUN_BASE:-}"
     if [ -z "$(ls -A "${1:?}" 2>/dev/null)" ]; then
         pass "$2 (no temp leftovers)"
@@ -440,6 +451,17 @@ if [ -n "$RUN_BASE" ] && [ -f "$RUN_BASE/SHA256SUMS" ]; then
     pass "the verified manifest itself landed at the staging root"
 else
     fail "the verified manifest itself landed at the staging root"
+fi
+# The flip must carry the staged 644 into the tree (issue #1014): the
+# beside-destination rename swaps the inode, so the explicit chmod on
+# the twin is the only mode source — a mode lost in the flip would
+# land mktemp's 600 in every fetched file. No-regression invariant
+# for the rename flip, not a discriminator (the old TMPDIR mv carried
+# the mode too).
+if [ "$(stat -c %a "$RUN_BASE/files/etc/umask.sh" 2>/dev/null)" = "644" ]; then
+    pass "the flip carries the staged 644 into the tree"
+else
+    fail "staged file mode drifted (want 644, got $(stat -c %a "$RUN_BASE/files/etc/umask.sh" 2>/dev/null))"
 fi
 
 # 3b. tampered remote body: the hash gate fires BEFORE the file stages.
@@ -589,6 +611,29 @@ else
 fi
 assert_no_leftovers "$RUN_TMP" "twin tamper abort cleans its temps"
 
+# 3j. the manifest flip's failure arm (issue #1014): the staged twin
+# flips into the tree root via mv; a failing mv (the ENOSPC/kill race
+# standing in) aborts NAMED, leaves no stranded twin, and fetch_kit
+# exits 1 (no DIR marker). Executed only on the update.sh host — the
+# install.sh twin is byte-identical in this arm (presence pins in
+# section 6 cover both hosts' shape).
+FIX="$WORK/fix-mvfail"
+build_fixture "$FIX"
+mkdir -p "$WORK/mvfail-bin"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/mvfail-bin/mv"
+chmod 755 "$WORK/mvfail-bin/mv"
+run_fetch_kit "$UPDATE" "$FIX" PATH="$WORK/mvfail-bin:$SRVBIN:$PATH"
+if [ "$RUN_RC" -ne 0 ] &&
+    printf '%s' "$RUN_OUT" | grep -q 'could not stage the integrity manifest' &&
+    [ -n "$RUN_BASE" ] &&
+    [ ! -e "$RUN_BASE/SHA256SUMS" ] &&
+    [ -z "$(find "$RUN_BASE" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    pass "a failed manifest flip aborts named, leaves no twin (#1014)"
+else
+    fail "manifest flip failure arm (rc=$RUN_RC out=$(printf '%s' "$RUN_OUT" | tail -3) twin=$(find "${RUN_BASE:-/nonexistent}" -name '*.opk-new.*' -print -quit 2>/dev/null))"
+fi
+assert_no_leftovers "$RUN_TMP" "manifest flip failure cleans its temps"
+
 # --- 4. ensure_local_file heal path ----------------------------------------------
 
 FIX="$WORK/fix-elf"
@@ -641,10 +686,44 @@ if [ "$_fi_rc" -ne 0 ] &&
 else
     fail "ensure_local_file: tampered re-fetch aborts, nothing staged (rc=$_fi_rc out=$(printf '%s' "$_fi_out" | tail -3))"
 fi
-if [ -z "$(ls -A "$_fi_tmpelf" 2>/dev/null)" ]; then
-    pass "ensure_local_file failure path leaves no temp"
+if [ -z "$(ls -A "$_fi_tmpelf" 2>/dev/null)" ] &&
+    [ -z "$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    pass "ensure_local_file failure path leaves no temp (TMPDIR + staging dir)"
 else
-    fail "ensure_local_file failure path leaves no temp ($(ls -A "$_fi_tmpelf"))"
+    fail "ensure_local_file failure path leaves no temp (tmp=$(ls -A "$_fi_tmpelf") tree=$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null))"
+fi
+
+# 4c. the staged-flip contract (issue #1014): the heal stages BESIDE
+# the destination, and a FAILED flip (an mv stub standing in for the
+# ENOSPC/kill race on the rename) aborts with the named cause, leaves
+# the target absent and removes the staging twin. The earlier bare mv
+# shape died unnamed and leaked its temp in a trap-less context; the
+# beside-destination staging location itself is what makes the flip a
+# rename (a TMPDIR stage could cross a filesystem boundary and
+# degenerate to truncate-then-copy onto the live file). The fixture
+# body is restored first — 4b tampered it, and this arm needs a SOUND
+# fetch so the flow reaches the flip.
+printf 'fixture-body opencode-permissions-kit-lib/sh/ui.sh\n' \
+    >"$FIX/files/opencode-permissions-kit-lib/sh/ui.sh"
+mkdir -p "$WORK/mvfail-bin"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/mvfail-bin/mv"
+chmod 755 "$WORK/mvfail-bin/mv"
+rm -f "${ELF_ROOT:?}/files/opencode-permissions-kit-lib/sh/ui.sh"
+_fi_out="$(TMPDIR="$_fi_tmpelf" env KIT_BASE_URL="file://$FIX" \
+    KIT_BASE_ROOT="$FIX" FILES_ROOT="$ELF_ROOT/files" \
+    PATH="$WORK/mvfail-bin:$SRVBIN:$PATH" \
+    sh -c "$_fi_elfscript" elfrun _ "$WORK/helpers.sh" "$WORK/elf.fn" \
+    "$ELF_ROOT/SHA256SUMS" 2>&1)"
+_fi_rc=$?
+if [ "$_fi_rc" -ne 0 ] &&
+    printf '%s' "$_fi_out" | grep -q 'could not stage' &&
+    printf '%s' "$_fi_out" | grep -qF 'opencode-permissions-kit-lib/sh/ui.sh' &&
+    [ ! -e "$ELF_ROOT/files/opencode-permissions-kit-lib/sh/ui.sh" ] &&
+    [ -z "$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null)" ] &&
+    [ -z "$(ls -A "$_fi_tmpelf" 2>/dev/null)" ]; then
+    pass "a failed flip aborts named, leaves no twin (staged beside, #1014)"
+else
+    fail "ensure_local_file failed-flip arm (rc=$_fi_rc out=$(printf '%s' "$_fi_out" | tail -3) tree=$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null))"
 fi
 
 # --- 5. update.sh tree verification (the old-fetcher window) ----------------------
@@ -827,5 +906,14 @@ check_live "update.sh calls the whole-tree verify (call site anchored)" "$UPDATE
 check_live "update.sh heals through the verified path (ensure_local_file gate)" "$UPDATE" -qF 're-fetched $f failed the SHA256SUMS check'
 check_live "update.sh names the break-glass in the abort messages" "$UPDATE" -qF 'KIT_SHA_VERIFY=0 disables verification'
 check_live "install.sh names the break-glass too (twin)" "$INSTALL" -qF 'KIT_SHA_VERIFY=0 disables verification'
+# The #1014 staged-flip shape: every fetch staging mktemp carries a
+# beside-destination template — the same-filesystem property that
+# keeps the flip a rename, pinned structurally per host and leg (the
+# behavioral flip-failure arms in 3j/4c execute the update.sh side).
+check_live "update.sh stages the manifest beside its destination (#1014)" "$UPDATE" -qF 'mktemp "$_ksf_base/SHA256SUMS.opk-new.XXXXXX"'
+check_live "install.sh stages the manifest beside its destination (twin, #1014)" "$INSTALL" -qF 'mktemp "$_ksf_base/SHA256SUMS.opk-new.XXXXXX"'
+check_live "update.sh stages each file beside its destination (#1014)" "$UPDATE" -qF 'mktemp "$_fk_dst.opk-new.XXXXXX"'
+check_live "install.sh stages each file beside its destination (twin, #1014)" "$INSTALL" -qF 'mktemp "$_fk_dst.opk-new.XXXXXX"'
+check_live "ensure_local_file stages beside the live destination (#1014)" "$UPDATE" -qF 'mktemp "$FILES_ROOT/$f.opk-new.XXXXXX"'
 
 suite_done "fetch integrity tests"

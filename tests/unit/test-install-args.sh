@@ -632,8 +632,11 @@ FAKE
     fi
 
     # (b) mktemp stub: call 1 (base -d) answers a scratch path, call 2+
-    # (per-file) fails -> the _fk_tmp guard names mktemp, not curl, and
-    # the pre-create mkdirs landed under the scratch base, never /files
+    # (the manifest staging leg, then the per-file calls) fails -> the
+    # staging guard names mktemp, not curl, and the pre-create mkdirs
+    # landed under the scratch base, never /files. The staging mktemps
+    # carry a beside-destination template since #1014, so the guard's
+    # cause is the staging dir, no longer $TMPDIR.
     cat >"$_fkg_w/b-bin/mktemp" <<FAKE
 #!/bin/sh
 _n=\$(( \$(cat "$_fkg_w/cnt" 2>/dev/null || echo 0) + 1 ))
@@ -651,7 +654,7 @@ FAKE
         KIT_BASE_URL="https://example.test" KIT_FILES="opencode-permissions-kit-lib/sh/ui.sh" \
         fetch_kit 2>&1) || _fkg_rc=$?
     if [ "$_fkg_rc" -ne 0 ] &&
-        printf '%s' "$_fkg_out" | grep -qF 'mktemp failed (is $TMPDIR writable?)' &&
+        printf '%s' "$_fkg_out" | grep -qF 'mktemp failed (staging dir unwritable?)' &&
         ! printf '%s' "$_fkg_out" | grep -q 'could not fetch' &&
         ! grep -q '^/files' "$_fkg_w/b-mkdir.log"; then
         pass "$_fkg_name: dead per-file mktemp names mktemp, not curl (#364)"

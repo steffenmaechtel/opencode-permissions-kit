@@ -159,9 +159,19 @@ _kit_sums_fetch() {
     _ksf_base="$1"
     _ksf_url="$KIT_BASE_URL/SHA256SUMS"
     echo "  fetching SHA256SUMS ..." >&2
-    # Same named-cause guard as the per-file fetch below (#364 class).
-    _ksf_tmp=$(mktemp) || {
-        echo "error: mktemp failed (is \$TMPDIR writable?) — cannot fetch the integrity manifest" >&2
+    # Stage BESIDE the destination — the #985/#1013 staged-flip shape
+    # (issue #1014): mv across a filesystem boundary cannot rename, it
+    # copies onto the destination name (open O_TRUNC, then stream), so
+    # a kill mid-copy (Ctrl-C, OOM, ENOSPC) leaves the target
+    # truncated. The staging tree happens to share $TMPDIR with a bare
+    # mktemp, which keeps this flip a rename today — a coincidence of
+    # defaults, not a pinned contract; staging in the destination's own
+    # directory makes the same-filesystem property structural. The
+    # tree root pre-exists (fetch_kit's mktemp -d), so the mktemp
+    # always has its staging location. Named-cause guard per the #364
+    # class — the cause is the staging dir now, no longer $TMPDIR.
+    _ksf_tmp=$(mktemp "$_ksf_base/SHA256SUMS.opk-new.XXXXXX") || {
+        echo "error: mktemp failed (staging dir unwritable?) — cannot fetch the integrity manifest" >&2
         return 1
     }
     _tmp_track "$_ksf_tmp"
@@ -179,7 +189,16 @@ _kit_sums_fetch() {
         return 1
     fi
     chmod 644 "$_ksf_tmp"
-    mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"
+    # The destination never pre-exists (a fresh mktemp -d tree), so the
+    # explicit 644 above IS the mode contract — no adoption leg. The
+    # failure arm keeps the no-leak contract honest even where errexit
+    # is suppressed (fetch_kit's callee): a bare failing mv would fall
+    # through silently and strand the twin.
+    if ! mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"; then
+        rm -f "$_ksf_tmp"
+        echo "error: could not stage the integrity manifest into $_ksf_base — aborting" >&2
+        return 1
+    fi
 }
 
 # The pinned digest for <name> from <manifest>: stdout, rc 1 when the
@@ -344,9 +363,12 @@ fetch_kit() {
         fi
         # Same class as the base guard above (#364 sweep sibling): a
         # dead per-file mktemp surfaced as a curl "could not fetch" —
-        # name the cause instead.
-        _fk_tmp=$(mktemp) || {
-            echo "error: mktemp failed (is \$TMPDIR writable?) — aborting" >&2
+        # name the cause instead. Stage BESIDE the destination (issue
+        # #1014, the _kit_sums_fetch rationale above): a $TMPDIR stage
+        # can cross a filesystem boundary, where mv degenerates to
+        # truncate-then-copy onto the target; same-dir staging renames.
+        _fk_tmp=$(mktemp "$_fk_dst.opk-new.XXXXXX") || {
+            echo "error: mktemp failed (staging dir unwritable?) — aborting" >&2
             return 1
         }
         _tmp_track "$_fk_tmp"
@@ -362,7 +384,11 @@ fetch_kit() {
             return 1
         fi
         chmod 644 "$_fk_tmp"
-        mv "$_fk_tmp" "$_fk_dst"
+        if ! mv "$_fk_tmp" "$_fk_dst"; then
+            rm -f "$_fk_tmp"
+            echo "error: could not stage $f into the fetch tree — aborting" >&2
+            return 1
+        fi
     done
     # Global, NOT stdout — see install.sh's copy (subshell registrations
     # would void the cleanup trap; wave-f review).
@@ -386,9 +412,12 @@ ensure_local_file() {
     # guarded both fetch_kit mktemps with kit diagnostics but left this
     # one bare — set -e aborts on the raw failure; the guard names the
     # file that could not be re-fetched (same wording family as the
-    # fetch_kit siblings above).
-    if ! _elf_tmp="$(mktemp)"; then
-        echo "error: mktemp failed (is \$TMPDIR writable?) — cannot re-fetch $f" >&2
+    # fetch_kit siblings above). Stage BESIDE the destination (issue
+    # #1014): the target is live tree content, so the staging file is
+    # created in the destination's own directory — the cause is that
+    # dir's writability, no longer $TMPDIR.
+    if ! _elf_tmp="$(mktemp "$FILES_ROOT/$f.opk-new.XXXXXX")"; then
+        echo "error: mktemp failed (staging dir unwritable?) — cannot re-fetch $f" >&2
         return 1
     fi
     _tmp_track "$_elf_tmp"
@@ -405,7 +434,19 @@ ensure_local_file() {
         return 1
     fi
     chmod 644 "$_elf_tmp"
-    mv "$_elf_tmp" "$FILES_ROOT/$f"
+    # Stage BESIDE the destination (issue #1014): this leg's target IS
+    # live tree content — in the checkout shape $FILES_ROOT sits on the
+    # developer's disk while a bare mktemp lands in $TMPDIR (commonly
+    # tmpfs), so mv degenerated to truncate-then-copy onto the live
+    # file and an interrupt mid-copy truncated it. Same-dir staging
+    # keeps the flip a pure rename; the mkdir -p above guarantees the
+    # staging dir exists, and any run able to land the file at all can
+    # create the twin beside it.
+    if ! mv "$_elf_tmp" "$FILES_ROOT/$f"; then
+        rm -f "$_elf_tmp"
+        echo "error: could not stage $f into $FILES_ROOT — aborting (partial files are never deployed)" >&2
+        return 1
+    fi
 }
 
 # The readlink fallback (#437 a B1) keeps a degraded readlink from

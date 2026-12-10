@@ -144,9 +144,15 @@ _kit_sums_fetch() {
     _ksf_base="$1"
     _ksf_url="$KIT_BASE_URL/SHA256SUMS"
     echo "  fetching SHA256SUMS ..." >&2
-    # Same named-cause guard as the per-file fetch below (#364 class).
-    _ksf_tmp=$(mktemp) || {
-        echo "error: mktemp failed (is \$TMPDIR writable?) — cannot fetch the integrity manifest" >&2
+    # Stage BESIDE the destination — the #985/#1013 staged-flip shape
+    # (issue #1014, update.sh's _kit_sums_fetch twin carries the full
+    # rationale): mv across a filesystem boundary cannot rename, it
+    # copies onto the destination name (open O_TRUNC, then stream), so
+    # a kill mid-copy leaves the target truncated. Same-directory
+    # staging keeps the flip a pure rename(2). Named-cause guard per
+    # the #364 class — the cause is the staging dir, no longer $TMPDIR.
+    _ksf_tmp=$(mktemp "$_ksf_base/SHA256SUMS.opk-new.XXXXXX") || {
+        echo "error: mktemp failed (staging dir unwritable?) — cannot fetch the integrity manifest" >&2
         return 1
     }
     _tmp_track "$_ksf_tmp"
@@ -164,7 +170,15 @@ _kit_sums_fetch() {
         return 1
     fi
     chmod 644 "$_ksf_tmp"
-    mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"
+    # The destination never pre-exists (a fresh mktemp -d tree), so the
+    # explicit 644 above IS the mode contract — no adoption leg. The
+    # failure arm keeps the no-leak contract honest even where errexit
+    # is suppressed (fetch_kit's callee).
+    if ! mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"; then
+        rm -f "$_ksf_tmp"
+        echo "error: could not stage the integrity manifest into $_ksf_base — aborting" >&2
+        return 1
+    fi
 }
 
 # The pinned digest for <name> from <manifest>: stdout, rc 1 when the
@@ -314,9 +328,12 @@ fetch_kit() {
         fi
         # Same class as the base guard above (#364 sweep sibling): a
         # dead per-file mktemp surfaced as a curl "could not fetch" —
-        # name the cause instead.
-        _fk_tmp=$(mktemp) || {
-            echo "error: mktemp failed (is \$TMPDIR writable?) — aborting" >&2
+        # name the cause instead. Stage BESIDE the destination (issue
+        # #1014, the _kit_sums_fetch rationale above): a $TMPDIR stage
+        # can cross a filesystem boundary, where mv degenerates to
+        # truncate-then-copy onto the target; same-dir staging renames.
+        _fk_tmp=$(mktemp "$_fk_dst.opk-new.XXXXXX") || {
+            echo "error: mktemp failed (staging dir unwritable?) — aborting" >&2
             return 1
         }
         _tmp_track "$_fk_tmp"
@@ -332,7 +349,11 @@ fetch_kit() {
             return 1
         fi
         chmod 644 "$_fk_tmp"
-        mv "$_fk_tmp" "$_fk_dst"
+        if ! mv "$_fk_tmp" "$_fk_dst"; then
+            rm -f "$_fk_tmp"
+            echo "error: could not stage $f into the fetch tree — aborting" >&2
+            return 1
+        fi
     done
     # Global, NOT stdout: the caller must not run this function inside a
     # command substitution — a subshell's variable writes (incl. the
