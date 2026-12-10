@@ -303,7 +303,7 @@ INSTCURL
         [ -z "$_ref_tmp_leftover" ]; then
         pass "installer cache: changed upstream bytes swap into the warm cache (#969 B7)"
     else
-        fail "installer cache: refresh must swap changed upstream bytes into the cache (rc=$_rc, leftover: $_ref_tmp_leftover)"
+        fail "installer cache: refresh must swap changed upstream bytes into the cache (rc=$_rc, leftover: $_ref_tmp_leftover) (#969 B7)"
     fi
     printf '#!/bin/sh\necho "fake installer v1"\n' >"$INSTWORK/cache/install.sh"
     chmod 644 "$INSTWORK/cache/install.sh"

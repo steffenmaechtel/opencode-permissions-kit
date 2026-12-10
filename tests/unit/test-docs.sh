@@ -626,6 +626,7 @@ if [ -z "$_le_cites" ]; then
     echo "FAIL test-docs itself: the learnings.md path-citation sweep found zero tests/ citations -- the sweep never ran (#969 B8)" >>"$TMP"
 fi
 while IFS= read -r _le_path; do
+    [ -n "$_le_path" ] || continue
     [ -e "$_le_path" ] ||
         echo "FAIL agent/learnings.md cites a tree path that does not resolve: $_le_path (#969 B8)" >>"$TMP"
 done <<EOF
