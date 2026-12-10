@@ -612,6 +612,26 @@ else
     echo "FAIL test-docs itself: an empty fence scope must fail loud (rc=$_fp_rc err=$_fp_err) (#542)" >>"$TMP"
 fi
 
+# --- #969 B8: backticked tree paths cited in agent/learnings.md ---------------
+# The checklist's exemplar citations are paths a reader follows: the
+# history-dependent-pin marker cited the pre-move fixture path while
+# the fixture itself had moved (tests/e2e/fixtures/ since 3d164807,
+# #928 B1) — a dead grep at the authoritative checklist. Every
+# backticked path that starts with tests/ in learnings.md must resolve
+# in the tree; a future fixture move that forgets the citation reds
+# here. Scoped to tests/-leading tokens — prose mentions of shipped
+# files, commands and doc-page names stay out of the sweep.
+_le_cites="$(grep -oE '`tests/[A-Za-z0-9_./-]+`' agent/learnings.md | tr -d '`' | sort -u)"
+if [ -z "$_le_cites" ]; then
+    echo "FAIL test-docs itself: the learnings.md path-citation sweep found zero tests/ citations -- the sweep never ran (#969 B8)" >>"$TMP"
+fi
+while IFS= read -r _le_path; do
+    [ -e "$_le_path" ] ||
+        echo "FAIL agent/learnings.md cites a tree path that does not resolve: $_le_path (#969 B8)" >>"$TMP"
+done <<EOF
+$_le_cites
+EOF
+
 if [ -s "$TMP" ]; then
     echo "docs link check: FAILED"
     cat "$TMP"
