@@ -2652,6 +2652,25 @@ do_deploy_phase() {
     _opk_migrate_one() {
         _opk_src="$DEV_HOME/$1"
         _opk_dst="/home/$OPENCODE_USER/$1"
+        # Dev-side SOURCE gate (issue #1026 S2 — the destination gate's
+        # twin on the other operand): [ -d ] follows a link and the
+        # cp -a "$_opk_src/." below dereferences a linked source dir
+        # (probed: the trailing /. copies the pointed tree's contents),
+        # so a STANDING link at the dev-side path — the agent has
+        # group-write over the dev home under the whole-home project-root
+        # opt-in (issue #960) — would have root copy the pointed tree
+        # into the agent home and hand it over with the chown -R:
+        # cross-UID disclosure, no race needed. Same never-follows-a-link
+        # policy as every other privileged operand: skip loud BEFORE any
+        # check dereferences the path.
+        if ! dev_home_sane "$DEV_HOME" "$_opk_src"; then
+            ui_warn "agent resources not migrated: the chain to $_opk_src contains a symlink""\
+ (user-managed) — or the home-sane gate was unavailable""\
+ (staged-write.sh incomplete — fix: sudo opk update) — $_opk_dst left untouched"
+            log "agents migration skipped: symlink in the chain to $_opk_src — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+            return 0
+        fi
         [ -d "$_opk_src" ] || return 0
         [ -n "$(ls -A "$_opk_src" 2>/dev/null)" ] || return 0
         # Operand gate (review 0.0.39h F1), covering the whole chain incl. the
@@ -2692,6 +2711,21 @@ do_deploy_phase() {
  before the copy (user-managed) — or the home-sane gate was unavailable""\
  (staged-write.sh incomplete — fix: sudo opk update) — $_opk_src left untouched"
             log "agents migration skipped: exec-time recheck tripped for $_opk_dst"
+            return 0
+        fi
+        # Exec-time SOURCE recheck (issue #1026 S2 — the destination
+        # recheck's twin mirrored onto the source operand, the same L5
+        # rule): the entry gate classified the dev-side chain ONCE, and
+        # the gate→cp window spans sudo spawns — under the #960 opt-in a
+        # link swapped into it dereferences under cp -a src/. (the
+        # pointed tree copied into the agent home). Re-walk immediately
+        # before the copy and skip loud on a trip; the dev-side original
+        # stays the recovery (the pr-00429 b D1 shape).
+        if ! dev_home_sane "$DEV_HOME" "$_opk_src"; then
+            ui_warn "agent resources not migrated: the chain to $_opk_src turned into a symlink""\
+ before the copy (user-managed) — or the home-sane gate was unavailable""\
+ (staged-write.sh incomplete — fix: sudo opk update) — $_opk_dst left untouched"
+            log "agents migration skipped: exec-time source recheck tripped for $_opk_src"
             return 0
         fi
         # cp -a (not mv): merges into the existing target and works when src
@@ -3143,16 +3177,30 @@ do_deploy_phase() {
         log "tui danger theme skipped: $DEFAULT_THEME_DIR/opencode-danger.json is a symlink (user-managed)"
     elif [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
         sudo mkdir -p "$DEFAULT_THEME_DIR"
-        sudo cp "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
-        sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
+        # The destination writes route through staged_write (issue #1026
+        # S1 — the mkcert CA legs' shape): GNU cp writes THROUGH a
+        # destination symlink (leaves the link a link, overwrites the
+        # pointed file's content — probed 2026-12-09), so a link swapped
+        # into the gate→cp window would take the kit-constant theme
+        # content at an attacker-chosen path. staged_write's mv REPLACES
+        # a planted link instead of following it (the 0.0.39g S1
+        # contract); the leaf POLICY (a user-managed link is skipped,
+        # never destroyed) is decided by the [ -L ] checks above — the
+        # agent-side twin's exact shape (the OC_TUI_CONF arm above).
+        staged_write 664 "$DEFAULT_USER:$OPENCODE_GROUP" \
+            "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
+        staged_write 664 "$DEFAULT_USER:$OPENCODE_GROUP" \
+            "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
         # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
         # a C3 — the #267 L5 shape): the chain + leaf gates above precede
         # six sudo spawns, and under the whole-home project-root opt-in
         # (issue #960) the dev home is agent-writable — a link swapped
         # into that window dereferences under the ownership acts below.
         # Re-walk chain + both leaves immediately before the acts; on a
-        # trip skip loudly (the copies stay un-owned, the re-run is the
-        # remedy — the migration baseline's trip shape, pr-00429 b D1).
+        # trip skip loudly — the staged files arrive owner-correct (mode
+        # and owner applied on the staged file), what stays un-owned is
+        # the mkdir-created themes dir, and the re-run is the remedy
+        # (the migration baseline's trip shape, pr-00429 b D1).
         # The chowns carry -h besides (the tui-plugin idiom, issue #968
         # W9): a link swapped inside the residual recheck→act instant is
         # relabeled ITSELF (lchown), never the dereferenced target — a
@@ -3165,10 +3213,10 @@ do_deploy_phase() {
             [ -L "$DEFAULT_TUI_CONF" ] ||
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
             ui_detail "a chain component or destination leaf turned into a symlink mid-step""\
- — danger theme copied but NOT re-owned (user-managed); re-run the install to normalize""\
- $DEFAULT_TUI_CONF"
-            log "tui danger theme: exec-time re-walk tripped after the copy —""\
- ownership baseline skipped for $DEFAULT_TUI_CONF"
+ — danger theme staged but the themes dir ownership was NOT applied (user-managed);""\
+ re-run the install to normalize $DEFAULT_TUI_CONF"
+            log "tui danger theme: exec-time re-walk tripped after the staged writes""\
+ — dir ownership skipped for $DEFAULT_THEME_DIR"
         else
             sudo chown -h -R "$DEFAULT_USER:$OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
             sudo chown -h "$DEFAULT_USER:$OPENCODE_GROUP" -- "$DEFAULT_TUI_CONF"

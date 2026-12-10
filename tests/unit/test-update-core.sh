@@ -2215,10 +2215,15 @@ fi
 # --- issue #1018: exec-time re-walk between the copies and the
 # ownership acts (the update twin of the install theme block, the L5
 # pairing). The walker passes the ENTRY gate (call 1) and trips the
-# re-walk (call 2): the copies ran, the chowns/chmod did not, the trip
-# rows fired. The control drive captures the sudo argv — both chowns
-# must carry -h AND -- (the A6 class: a swapped link is relabeled
-# ITSELF, never the dereferenced target).
+# re-walk (call 2): the staged writes ran, the chowns/chmod did not, the
+# trip rows fired. Issue #1026 S1: the destination writes route through
+# staged_write — the stub is a LOGGING no-op, so the arm asserts the two
+# staged_write calls carried 664 + the owner + both destinations, and
+# that NO raw sudo cp remains (a re-added cp leg would dereference its
+# destination operand — the exact gap this closes). The control drive
+# below captures the sudo argv — both chowns must carry -h AND -- (the
+# A6 class: a swapped link is relabeled ITSELF, never the dereferenced
+# target).
 _tui1018a_rc=0
 _tui1018a_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$WORK/dev960" \
 OPENCODE_USER="agentfix1018" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib1018" \
@@ -2234,23 +2239,25 @@ OPENCODE_USER="agentfix1018" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib101
         ui_warn() { echo "WARN: $*" >&2; }
         ui_detail() { echo "DETAIL: $*" >&2; }
         log() { echo "LOG: $*" >&2; }
-        staged_write() { :; }
+        staged_write() { echo "STAGED: $*"; }
         tui_plugin_sync_user() { :; }
         . "$1"
         update_finalize_tui_files
     ' _ "$LIB" 2>&1)" || _tui1018a_rc=$?
 if [ "$_tui1018a_rc" -eq 0 ] &&
     printf '%s' "$_tui1018a_out" | grep -qF 'SUDO: mkdir -p' &&
-    printf '%s' "$_tui1018a_out" | grep -qF 'SUDO: cp' &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'STAGED: 664 '"$(id -un):$(id -gn) $WORK/lib1018/tui/opencode-danger.theme.json $WORK/dev960/.config/opencode/themes/opencode-danger.json" &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'STAGED: 664 '"$(id -un):$(id -gn) $WORK/lib1018/tui/tui-danger.json $WORK/dev960/.config/opencode/tui.json" &&
+    ! printf '%s' "$_tui1018a_out" | grep -q 'SUDO: cp' &&
     ! printf '%s' "$_tui1018a_out" | grep -q 'SUDO: chown' &&
     ! printf '%s' "$_tui1018a_out" | grep -q 'SUDO: chmod' &&
     printf '%s' "$_tui1018a_out" | grep -qF 'DETAIL: a chain component or destination leaf turned into a symlink mid-step' &&
-    printf '%s' "$_tui1018a_out" | grep -qF 'danger theme copied but NOT re-owned' &&
-    printf '%s' "$_tui1018a_out" | grep -qF 'LOG: tui danger theme: exec-time re-walk tripped after the copy' &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'themes dir ownership was NOT applied' &&
+    printf '%s' "$_tui1018a_out" | grep -qF 'LOG: tui danger theme: exec-time re-walk tripped after the staged writes' &&
     ! printf '%s' "$_tui1018a_out" | grep -qF 'tui danger theme refreshed'; then
-    pass "tui theme block: the re-walk trips after the copies — no chown/chmod, loud skip (#1018)"
+    pass "tui theme block: the re-walk trips after the staged writes — no chown/chmod, no raw cp, loud skip (#1018, #1026 S1)"
 else
-    fail "tui theme block re-walk trip arm (rc=$_tui1018a_rc out=$_tui1018a_out) (#1018)"
+    fail "tui theme block re-walk trip arm (rc=$_tui1018a_rc out=$_tui1018a_out) (#1018, #1026 S1)"
 fi
 
 _tui1018b_rc=0

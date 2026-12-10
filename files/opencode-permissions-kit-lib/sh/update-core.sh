@@ -2025,16 +2025,30 @@ update_finalize_tui_files() {
         log "tui danger theme skipped: $DEFAULT_THEME_DIR/opencode-danger.json is a symlink (user-managed)"
     elif [ ! -f "$DEFAULT_TUI_CONF" ] || grep -q '"_opencode_permissions_kit"' "$DEFAULT_TUI_CONF" 2>/dev/null; then
         sudo mkdir -p "$DEFAULT_THEME_DIR"
-        sudo cp "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
-        sudo cp "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
+        # The destination writes route through staged_write (issue #1026
+        # S1 — the install twin's shape): GNU cp writes THROUGH a
+        # destination symlink (leaves the link a link, overwrites the
+        # pointed file's content — probed 2026-12-09), so a link swapped
+        # into the gate→cp window would take the kit-constant theme
+        # content at an attacker-chosen path. staged_write's mv REPLACES
+        # a planted link instead of following it (the 0.0.39g S1
+        # contract); the leaf POLICY (a user-managed link is skipped,
+        # never destroyed) is decided by the [ -L ] checks above — the
+        # agent-side OC_TUI_CONF arm's exact shape.
+        staged_write 664 "$DEFAULT_USER:$NEW_OPENCODE_GROUP" \
+            "$LIBDIR/tui/opencode-danger.theme.json" "$DEFAULT_THEME_DIR/opencode-danger.json"
+        staged_write 664 "$DEFAULT_USER:$NEW_OPENCODE_GROUP" \
+            "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
         # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
         # a C3 — the #267 L5 shape): the chain + leaf gates above precede
         # six sudo spawns, and under the whole-home project-root opt-in
         # (issue #960) the dev home is agent-writable — a link swapped
         # into that window dereferences under the ownership acts below.
         # Re-walk chain + both leaves immediately before the acts; on a
-        # trip skip loudly (the copies stay un-owned, the re-run is the
-        # remedy — the migration baseline's trip shape, pr-00429 b D1).
+        # trip skip loudly — the staged files arrive owner-correct (mode
+        # and owner applied on the staged file), what stays un-owned is
+        # the mkdir-created themes dir, and the re-run is the remedy
+        # (the migration baseline's trip shape, pr-00429 b D1).
         # The chowns carry -h besides (the tui-plugin idiom, issue #968
         # W9): a link swapped inside the residual recheck→act instant is
         # relabeled ITSELF (lchown), never the dereferenced target — a
@@ -2047,10 +2061,10 @@ update_finalize_tui_files() {
             [ -L "$DEFAULT_TUI_CONF" ] ||
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
             ui_detail "a chain component or destination leaf turned into a symlink mid-step""\
- — danger theme copied but NOT re-owned (user-managed); re-run the update to normalize""\
- $DEFAULT_TUI_CONF"
-            log "tui danger theme: exec-time re-walk tripped after the copy —""\
- ownership baseline skipped for $DEFAULT_TUI_CONF"
+ — danger theme staged but the themes dir ownership was NOT applied (user-managed);""\
+ re-run the update to normalize $DEFAULT_TUI_CONF"
+            log "tui danger theme: exec-time re-walk tripped after the staged writes""\
+ — dir ownership skipped for $DEFAULT_THEME_DIR"
         else
             sudo chown -h -R "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
             sudo chown -h "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_TUI_CONF"
