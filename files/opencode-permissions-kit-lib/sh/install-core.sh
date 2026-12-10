@@ -2724,7 +2724,8 @@ do_deploy_phase() {
         if ! dev_home_sane "$DEV_HOME" "$_opk_src"; then
             ui_warn "agent resources not migrated: the chain to $_opk_src turned into a symlink""\
  before the copy (user-managed) — or the home-sane gate was unavailable""\
- (staged-write.sh incomplete — fix: sudo opk update) — $_opk_dst left untouched"
+ (staged-write.sh incomplete — fix: sudo opk update) — the copy skipped,""\
+ only the empty $_opk_dst the mkdir created remains"
             log "agents migration skipped: exec-time source recheck tripped for $_opk_src"
             return 0
         fi
@@ -3193,14 +3194,20 @@ do_deploy_phase() {
             "$LIBDIR/tui/tui-danger.json" "$DEFAULT_TUI_CONF"
         # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
         # a C3 — the #267 L5 shape): the chain + leaf gates above precede
-        # six sudo spawns, and under the whole-home project-root opt-in
-        # (issue #960) the dev home is agent-writable — a link swapped
-        # into that window dereferences under the ownership acts below.
-        # Re-walk chain + both leaves immediately before the acts; on a
-        # trip skip loudly — the staged files arrive owner-correct (mode
-        # and owner applied on the staged file), what stays un-owned is
-        # the mkdir-created themes dir, and the re-run is the remedy
-        # (the migration baseline's trip shape, pr-00429 b D1).
+        # sixteen sudo spawns (mkdir, two staged_write calls at six each,
+        # then the ownership acts), and under the whole-home project-root
+        # opt-in (issue #960) the dev home is agent-writable — a link
+        # swapped into that window dereferences under the ownership acts
+        # below, and a swap on a chain COMPONENT redirects the staged
+        # writes themselves into the planted target (rename follows
+        # linked components — probed 2026-12-10), landing kit-constant,
+        # owner-correct files there — a residual the re-walk cannot
+        # undo. Re-walk chain + both leaves immediately before the acts;
+        # on a trip skip loudly — the staged files arrive owner-correct
+        # (mode and owner applied on the staged file), what stays
+        # un-owned is the mkdir-created themes dir, and the re-run — the
+        # migration baseline's trip shape (pr-00429 b D1) — is the
+        # remedy once the plant is gone.
         # The chowns carry -h besides (the tui-plugin idiom, issue #968
         # W9): a link swapped inside the residual recheck→act instant is
         # relabeled ITSELF (lchown), never the dereferenced target — a
@@ -3214,7 +3221,7 @@ do_deploy_phase() {
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
             ui_detail "a chain component or destination leaf turned into a symlink mid-step""\
  — danger theme staged but the themes dir ownership was NOT applied (user-managed);""\
- re-run the install to normalize $DEFAULT_TUI_CONF"
+ re-run the install to normalize $DEFAULT_THEME_DIR (the symlink must go first)"
             log "tui danger theme: exec-time re-walk tripped after the staged writes""\
  — dir ownership skipped for $DEFAULT_THEME_DIR"
         else
