@@ -59,9 +59,9 @@ Leave it as it is: plain git commands work unchanged. Never write into
 A second checkout is not always plain git: a ddev project needs its
 own containers and database, and submodules complicate a worktree. So
 when git stays locked, do not create one on your own — report what
-failed and ask the developer how to handle it. A worktree the
-developer sanctions is yours alone — no developer operation can lock
-you out there:
+failed and ask the developer how to handle it. A worktree you create
+on the developer's sanction is yours alone — no developer operation
+can lock you out there:
 
 ```sh
 git worktree add <dir> -b <branch>

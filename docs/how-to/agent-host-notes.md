@@ -26,7 +26,7 @@ main checkout, what to do instead, and a few environment notes for
 the session's own user — no script, nothing that executes. It is not
 the full cost list of the `.git` heal — that lives in the
 [security model](../concepts/security-model.md). Read it yourself with
-`cat` (it fits on one screen). `sudo opk update` keeps it current; on an
+`cat` (a short read). `sudo opk update` keeps it current; on an
 install that predates it, it appears with the first update that carries
 it.
 
