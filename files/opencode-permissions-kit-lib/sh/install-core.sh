@@ -2725,7 +2725,7 @@ do_deploy_phase() {
             ui_warn "agent resources not migrated: the chain to $_opk_src turned into a symlink""\
  before the copy (user-managed) — or the home-sane gate was unavailable""\
  (staged-write.sh incomplete — fix: sudo opk update) — the copy skipped,""\
- only the empty $_opk_dst the mkdir created remains"
+ $_opk_dst is as mkdir -p left it"
             log "agents migration skipped: exec-time source recheck tripped for $_opk_src"
             return 0
         fi
