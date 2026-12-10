@@ -417,7 +417,8 @@ empty-match greps (`grep … || true` where empty output is rc 1), `IFS= read
   unit lane dies loud on its fallback while an e2e plant pipeline
   ending in `tr` planted an empty file silently (round b S1, HIGH).
   Sanctioned shapes: committed fixtures
-  (`tests/fixtures/opencode-deny-all-pre570.jsonc`, commit 5ec21c02)
+  (`tests/e2e/fixtures/opencode-deny-all-pre570.jsonc`, born 5ec21c02
+  under tests/fixtures/, moved by 3d164807)
   or a weighed `fetch-depth: 0` (rejected there for cost); sweep
   marker: "history-dependent pin".
 - **Walk process proposals through the incident's states, not beside

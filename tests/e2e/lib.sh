@@ -488,8 +488,8 @@ e2e_resolve_cache() {
     # curl -o writes through a symlink planted at a predictable name —
     # the tui-register mkstemp standard), and every failure edge,
     # mv included (#509 a S3), cleans its temp and exits loud.
+    local _oc_ins_tmp
     if [ ! -s "$OC_INSTALLER" ]; then
-        local _oc_ins_tmp
         _oc_ins_tmp="$(mktemp "$OC_INSTALLER.tmp.XXXXXX")"
         curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors --max-time 60 \
             https://opencode.ai/install -o "$_oc_ins_tmp" ||
@@ -522,6 +522,40 @@ e2e_resolve_cache() {
                 echo "  ${RED}FAIL${NC}  cannot move fetched installer into place"
                 exit 1
             }
+    else
+        # #969 B7: the cache pins the installer bytes until eviction —
+        # CI keys are opencode-version-only and restore-key prefixes
+        # re-serve a stale copy, so the daily drift cron re-tested stale
+        # https://opencode.ai/install bytes. A content hash cannot key
+        # the cache (circular — knowable only after fetching), so the
+        # refresh runs runner-side: fetch a fresh copy to a mktemp temp
+        # and swap it in only when the bytes changed (cmp — the swap
+        # decision needs equality, not the digest). The cache's stated
+        # purpose is only that the container needs no network, which
+        # the swap preserves. A failed fetch keeps the cached copy
+        # under a named warning — repeat runs must keep working offline
+        # (the #224 a W1 contract's shape: named degradation, rc stays
+        # 0 — that provenance binds the version-resolve path above, not
+        # this installer cache), so the refresh retries less
+        # aggressively than the cold fetch above.
+        _oc_ins_tmp="$(mktemp "$OC_INSTALLER.refresh.XXXXXX")"
+        if ! curl -fsSL --retry 2 --retry-delay 2 --retry-all-errors --max-time 60 \
+            https://opencode.ai/install -o "$_oc_ins_tmp"; then
+            rm -f "$_oc_ins_tmp"
+            echo "  ${YELLOW}WARNING: cannot fetch a fresh installer (offline?) - using the cached copy${NC}"
+        elif ! chmod 644 "$_oc_ins_tmp"; then
+            rm -f "$_oc_ins_tmp"
+            echo "  ${RED}FAIL${NC}  cannot make the refreshed installer readable"
+            exit 1
+        elif cmp -s "$_oc_ins_tmp" "$OC_INSTALLER"; then
+            rm -f "$_oc_ins_tmp" # upstream unchanged: cached copy stays
+        elif mv -f "$_oc_ins_tmp" "$OC_INSTALLER"; then
+            echo "  Refreshed the cached installer (upstream bytes changed)"
+        else
+            rm -f "$_oc_ins_tmp"
+            echo "  ${RED}FAIL${NC}  cannot move the refreshed installer into place"
+            exit 1
+        fi
     fi
 
     echo "  Using opencode $OC_VERSION (cache: $OC_BIN)"

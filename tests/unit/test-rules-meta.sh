@@ -422,6 +422,160 @@ else
     fail "inv8 failed regen: INDEX damaged or audit red (rc=$RC)"
 fi
 
+# --- #969 B4 (pr-01025 a M1): the INDEX staging span's swap guards ------------
+# The staged temp used to be PID-predictable in this group-writable
+# checkout and the span carried NO [ -L ] recheck: a swap planted at
+# the temp's name during the generator run let chmod relabel the
+# victim and mv -f land the LINK at INDEX.md. The guard mirrors the
+# #1023 pointer-span standard (mktemp-random name, per-act rechecks,
+# the destination-shape conjunct). Source pins hold the family's
+# count and order; the behavioral pins drive the real audit against
+# scratch trees whose generator/chmod perform the collaborator's swap
+# mid-span. REPO carries the $REPO/ registration spelling (REPO_ROOT's
+# dirname value does not match the rider detector's RE_REGISTERED).
+SCRIPT_DIR=$(cd -- "$(dirname -- "$0")" && pwd) || exit 1
+REPO="$(cd "$SCRIPT_DIR/../.." && pwd)" || exit 1
+AUDIT_SRC="$REPO/scripts/rules-audit.sh"
+check_live "rules-audit stages the INDEX regen at an mktemp-random name (#969 B4)" \
+    "$AUDIT_SRC" -qF 'mktemp "$ROOT/$METAS/.INDEX.staged.XXXXXX"'
+check_live "rules-audit: chmod arm present (the order pin's premise, #969 B4)" \
+    "$AUDIT_SRC" -qF 'elif ! chmod "$_idx_mode" "$stidx"'
+check_live "rules-audit: mv arm present (the order pin's premise, #969 B4)" \
+    "$AUDIT_SRC" -qF 'elif mv -f "$stidx" "$ROOT/$METAS/INDEX.md"'
+check_live "rules-audit refuses a directory swapped onto the INDEX name (mv-into-dir, #969 B4)" \
+    "$AUDIT_SRC" -qF '[ -d "$ROOT/$METAS/INDEX.md" ]'
+# Line count is the deliberate counter (the conventions decision note,
+# agent/conventions.md "Source-counting pins"): the failure this pin
+# catches is a DELETED recheck arm — line-shaped, reds 2-vs-1 — while
+# extra glued occurrences are harmless additions a line count may
+# ignore; the trailing-comment survivor shape (live_src strips
+# full-line comments only) is that strip's documented residual and
+# contrived as a trigger (pr-01030 round a Q2).
+_stg_rechecks=$(live_src "$AUDIT_SRC" | grep -cF '[ -L "$stidx" ]')
+[ "$_stg_rechecks" -eq 2 ] &&
+    pass "rules-audit: exactly two staging-span [ -L ] rechecks (#969 B4)" ||
+    fail "rules-audit: expected 2 staging-span [ -L ] rechecks, got $_stg_rechecks (#969 B4)"
+_stg_r1=$(live_src "$AUDIT_SRC" | grep -nF '[ -L "$stidx" ]' | sed -n 1p | cut -d: -f1)
+_stg_r2=$(live_src "$AUDIT_SRC" | grep -nF '[ -L "$stidx" ]' | sed -n 2p | cut -d: -f1)
+_stg_chk=$(live_src "$AUDIT_SRC" | grep -nF 'elif ! chmod "$_idx_mode" "$stidx"' | cut -d: -f1)
+_stg_mv=$(live_src "$AUDIT_SRC" | grep -nF 'elif mv -f "$stidx" "$ROOT/$METAS/INDEX.md"' | cut -d: -f1)
+if [ "${_stg_r1:-0}" -lt "${_stg_chk:-99999}" ] &&
+    [ "${_stg_r2:-0}" -gt "${_stg_chk:-0}" ] &&
+    [ "${_stg_r2:-0}" -lt "${_stg_mv:-99999}" ]; then
+    pass "rules-audit: recheck family ordered recheck < chmod < recheck < mv (#969 B4)"
+else
+    fail "rules-audit: staging rechecks misplaced (r1=$_stg_r1 chmod=$_stg_chk r2=$_stg_r2 mv=$_stg_mv) (#969 B4)"
+fi
+
+# 10o. (#969 B4) -- a symlink planted at the staged temp DURING the
+#      generator span is refused before the chmod/mv acts dereference
+#      the name. The scratch generator writes its staged bytes and
+#      then performs the collaborator's swap (unlink the temp, link
+#      the victim at the name). The victim must keep content AND mode,
+#      the real INDEX must survive as a regular file, the warning must
+#      fire, and no staged temp may leak.
+new_scratch n10o
+printf 'victim sentinel\n' >"$SCRATCH/internal/rules-meta/victim.md"
+chmod 600 "$SCRATCH/internal/rules-meta/victim.md"
+printf 'sentinel INDEX -- must survive a planted swap\n' \
+    >"$SCRATCH/internal/rules-meta/INDEX.md"
+cat >"$SCRATCH/scripts/gen-rules-index.py" <<'PYEOF'
+import os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+out = os.path.join(ROOT, 'internal', 'rules-meta', 'INDEX.md')
+if '--output' in sys.argv:
+    out = sys.argv[sys.argv.index('--output') + 1]
+open(out, 'w').write('staged bytes\n')  # the generator's own write
+os.unlink(out)  # ...then the collaborator swaps the name for a link
+os.symlink(os.path.join(ROOT, 'internal', 'rules-meta', 'victim.md'), out)
+sys.exit(0)
+PYEOF
+run_audit
+_vmode=$(stat -c %a "$SCRATCH/internal/rules-meta/victim.md" 2>/dev/null || echo missing)
+_leftover=$(find "$SCRATCH/internal/rules-meta" -name '.INDEX.staged.*' 2>/dev/null || true)
+if [ "$RC" -eq 0 ] &&
+    printf '%s' "$OUT" | grep -q 'staged INDEX temp turned into a symlink' &&
+    [ -f "$SCRATCH/internal/rules-meta/INDEX.md" ] &&
+    [ ! -L "$SCRATCH/internal/rules-meta/INDEX.md" ] &&
+    grep -qxF 'sentinel INDEX -- must survive a planted swap' "$SCRATCH/internal/rules-meta/INDEX.md" &&
+    grep -qxF 'victim sentinel' "$SCRATCH/internal/rules-meta/victim.md" &&
+    [ "$_vmode" = "600" ] &&
+    [ -z "$_leftover" ]; then
+    pass "INDEX staging: a mid-generator symlink swap is refused, victim and INDEX survive (#969 B4)"
+else
+    fail "INDEX staging: mid-generator swap guard broke (rc=$RC victim-mode=$_vmode leftover=$_leftover) (#969 B4)"
+fi
+
+# 10p. (#969 B4) -- a swap landing in the chmod->mv window: the
+#      pre-chmod recheck already passed (the temp was still regular),
+#      so the SECOND recheck must catch the planted link before mv
+#      lands it at INDEX.md. The chmod PATH-stub performs the swap
+#      right before exec'ing the real chmod -- which follows the link
+#      and relabels the victim (that relabel is the check->act
+#      residual the house shape accepts; the pin does not assert the
+#      victim's mode). It asserts the LINK never reaches INDEX.md.
+new_scratch n10p
+printf 'victim sentinel\n' >"$SCRATCH/internal/rules-meta/victim.md"
+chmod 600 "$SCRATCH/internal/rules-meta/victim.md"
+printf 'sentinel INDEX -- must survive a planted swap\n' \
+    >"$SCRATCH/internal/rules-meta/INDEX.md"
+_chmod_real=$(command -v chmod)
+mkdir -p "$WORK/bin10p"
+cat >"$WORK/bin10p/chmod" <<EOF
+#!/bin/sh
+# fake chmod (#969 B4 10p): performs the collaborator's swap on its
+# operand, then execs the real chmod -- which follows the planted
+# link onto the victim.
+for _f; do :; done
+rm -f "\$_f"
+ln -s "\$(dirname "\$_f")/victim.md" "\$_f"
+exec $_chmod_real "\$@"
+EOF
+chmod +x "$WORK/bin10p/chmod"
+PATH="$WORK/bin10p:$PATH"
+run_audit
+PATH="${PATH#*:}"
+if [ "$RC" -eq 0 ] &&
+    printf '%s' "$OUT" | grep -q 'staged INDEX temp changed shape mid-stage' &&
+    [ -f "$SCRATCH/internal/rules-meta/INDEX.md" ] &&
+    [ ! -L "$SCRATCH/internal/rules-meta/INDEX.md" ] &&
+    grep -qxF 'sentinel INDEX -- must survive a planted swap' "$SCRATCH/internal/rules-meta/INDEX.md" &&
+    grep -qxF 'victim sentinel' "$SCRATCH/internal/rules-meta/victim.md"; then
+    pass "INDEX staging: a chmod-window swap is caught by the pre-mv recheck (#969 B4)"
+else
+    fail "INDEX staging: chmod-window swap reached INDEX.md or broke the run (rc=$RC) (#969 B4)"
+fi
+
+# 10q. (#969 B4) -- a failing mktemp refuses the regen with a named
+#      warning and keeps the previous INDEX (the fail-loud pin for the
+#      new failure arm): the stub passes the audit's own WORK mktemp
+#      (-d) through and fails only the staging call.
+new_scratch n10q
+printf 'sentinel INDEX -- must survive a failed mktemp\n' \
+    >"$SCRATCH/internal/rules-meta/INDEX.md"
+_mktemp_real=$(command -v mktemp)
+mkdir -p "$WORK/bin10q"
+cat >"$WORK/bin10q/mktemp" <<EOF
+#!/bin/sh
+# fake mktemp (#969 B4 10q): the audit's own workdir (-d) passes
+# through; the staging call fails (a full or forbidden staging dir).
+if [ "\${1:-}" = "-d" ]; then
+    exec $_mktemp_real "\$@"
+fi
+exit 1
+EOF
+chmod +x "$WORK/bin10q/mktemp"
+PATH="$WORK/bin10q:$PATH"
+run_audit
+PATH="${PATH#*:}"
+if [ "$RC" -eq 0 ] &&
+    printf '%s' "$OUT" | grep -q 'cannot create the INDEX staging temp' &&
+    grep -qxF 'sentinel INDEX -- must survive a failed mktemp' "$SCRATCH/internal/rules-meta/INDEX.md"; then
+    pass "INDEX staging: a failing mktemp refuses named and keeps the previous INDEX (#969 B4)"
+else
+    fail "INDEX staging: mktemp failure arm broke (rc=$RC) (#969 B4)"
+fi
+
 # 6a. inv 6 -- next-revisit before created
 new_scratch n6a
 sed -i 's/^next-revisit: 2026-11-16/next-revisit: 2026-10-01/' "$(meta_file RM-9001)"
