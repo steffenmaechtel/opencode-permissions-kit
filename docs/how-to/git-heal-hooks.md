@@ -198,7 +198,8 @@ the no-pack; no lockout).
 
 - Worktrees the agent created are unaffected (their gitdirs stay
   agent-manageable by heal design) — worktree use stays optional, not
-  required.
+  required, and the option is the developer's to grant (the ask-first
+  rule in the [host notes](agent-host-notes.md)).
 - The heal re-pins ownership only; it does not touch file contents.
 - If you share the machine with more than one developer user, each who
   wants the protection runs `opk git-heal on` for their own global

@@ -341,6 +341,13 @@ for _i652_lit in \
     grep -qF -- "$_i652_lit" "$REPO_ROOT/docs/concepts/security-model.md" ||
         echo "FAIL security-model.md: post-heal residual disclosure '$_i652_lit' missing (#652)" >>"$TMP"
 done
+# --- #1029: the git-fallback rule sentence stays aligned with the host
+# notes' ask-first contract (test-agents-host-notes.sh pins the notes
+# themselves): the parenthetical must not drift back to the
+# agent-unilateral form. Sabotage: restore the old parenthetical --
+# this goes red.
+grep -qF -- 'a worktree the developer sanctioned' "$REPO_ROOT/docs/concepts/security-model.md" ||
+    echo "FAIL security-model.md: worktree fallback no longer developer-sanctioned (#1029)" >>"$TMP"
 # The F13 siblings (the class sweep carried the evasion list into the
 # how-to and the glossary too) -- pinned since #506 round a A1.
 grep -qF -- 'planted git diff driver' "$REPO_ROOT/docs/how-to/customize-deny-list.md" ||

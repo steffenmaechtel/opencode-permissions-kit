@@ -44,9 +44,9 @@ remote-tracking branch with `--no-track`. Keep your settings in
 `unable to write new index file`, `couldn't set 'HEAD'` or
 `update_ref failed`** — a developer git operation in the same checkout
 flipped the owner of the metadata these commands rewrite.
-Do not repair ownership. Work in a worktree of your own (below) and ask
-the developer for `sudo opk git-heal on`: its hooks hand the metadata
-back to you after every developer git operation.
+Do not repair ownership. Ask the developer for `sudo opk git-heal on`:
+its hooks hand the metadata back to you after every developer git
+operation. Until then, the fallback below applies.
 
 **Moving, deleting or replacing a project's `.git` fails with
 `Operation not permitted`** — `opk git-protection` seals a project's
@@ -54,16 +54,24 @@ back to you after every developer git operation.
 Leave it as it is: plain git commands work unchanged. Never write into
 `.git/` by hand.
 
-## Fallback: a worktree of your own
+## Fallback: ask the developer
 
-A worktree you created is yours alone — no developer operation can lock
-you out there:
+A second checkout is not always plain git: a ddev project needs its
+own containers and database, and submodules complicate a worktree. So
+when git stays locked, do not create one on your own — report what
+failed and ask the developer how to handle it. A worktree you create
+on the developer's sanction is yours alone — no developer operation
+can lock you out there:
 
 ```sh
 git worktree add <dir> -b <branch>
 ```
 
 Commit and push from it as usual (without `-u`).
+
+Where the developer's own instructions — a project's `AGENTS.md`, a
+session prompt — already handle this, follow those instead: this
+fallback applies only when nothing else does.
 
 Background, and the developer's manual:
 https://github.com/steffenmaechtel/opencode-permissions-kit/blob/master/docs/how-to/agent-host-notes.md
