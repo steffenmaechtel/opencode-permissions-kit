@@ -297,8 +297,8 @@ Operational notes:
     developer via the global `core.hooksPath`, but the opt-in is off
     by default and the repointed gitdir's config arms stay armed).
     Rule: the developer works in the protected main checkout, not in
-    agent worktrees (the agent's own worktree use is the designed
-    fallback while the git heal hooks are off).
+    agent worktrees (a worktree the developer sanctioned is the
+    designed fallback while the git heal hooks are off).
   - an **agent-owned tree as a whole** (a root the agent created):
     the heal pins to the tree's owner — it buys nothing there.
   - **state created between heal runs:** the heal re-runs with the

@@ -30,7 +30,8 @@
 # entry from one fetch list -> the list-drift guards in
 # tests/unit/test-kit-files.sh AND section 1 go red; rename the file
 # -> sections 1, 2 and 4 go red; delete a pair from the notes ->
-# section 3 goes red.
+# section 3 goes red; reintroduce one of the removed #1029 worktree
+# sentences -> the absence pins at the end of section 3 go red.
 # Run: sh tests/unit/test-agents-host-notes.sh
 set -u
 
@@ -208,7 +209,9 @@ echo "-- 3. the notes carry every failure-mode -> workaround pair --"
 # against the file's wrap. The list is the notes' content contract, in
 # file order: every symptom and each workaround sentence of the three
 # failure pairs, plus the safety line, the scope line, the first stop,
-# the fallback command and the version note's symptom and workaround
+# the fallback's ask-first sentences (#1029: the reasons, the ask, the
+# pair's pointer to the fallback, the sanctioned worktree command, the
+# soft-default line) and the version note's symptom and workaround
 # (#904). Other instruction sentences -- the report
 # line, the push note -- are not pinned (#770 b F1, c G1 G3).
 for _lit in \
@@ -226,13 +229,30 @@ for _lit in \
     'update_ref failed' \
     'Do not repair ownership' \
     'sudo opk git-heal on' \
+    'Until then, the fallback below applies' \
     'Moving, deleting or replacing' \
     'git-protection' \
     'plain git commands work unchanged' \
     'Never write into' \
-    'git worktree add <dir> -b <branch>'; do
+    'A second checkout is not always plain git' \
+    'own containers and database' \
+    'submodules complicate a worktree' \
+    'ask the developer how to handle it' \
+    'git worktree add <dir> -b <branch>' \
+    'applies only when nothing else does'; do
     check "host notes carry: $_lit" grep -qF -- "$_lit" "$NOTES_MD"
 done
+
+# #1029: the fallback is ask-first and a soft default -- the two
+# unilateral shapes it carried before must stay gone. The positive
+# pins above cannot see an old sentence surviving beside the new ones
+# (both would pass); these absence pins can (raw on purpose -- the
+# conventions' absence semantics; check_absent fails loud on a dead
+# operand).
+check_absent "host notes dropped: the unconditional worktree opener" \
+    "$NOTES_MD" -qF -- 'A worktree you created'
+check_absent "host notes dropped: the pair's direct worktree order" \
+    "$NOTES_MD" -qF -- 'Work in a worktree of your own'
 
 # --- 4. the pointer block names the shipped file ----------------------------
 
