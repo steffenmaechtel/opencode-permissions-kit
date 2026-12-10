@@ -632,8 +632,14 @@ fi
 # restore shape. A hard kill between stage and mv leaves at most a
 # stray dot-temp the walks never see (find -name 'RM-*.md'; the
 # generator's digit-dir walk; no gen-sums roots) -- it is NOT
-# self-cleaning: each run stages under its own PID suffix (the
-# concurrency guard), so remove strays manually after a kill.
+# self-cleaning: each run stages at its own mktemp-random name
+# (unguessable -- the concurrency guard), so remove strays manually
+# after a kill. (#969 B4, pr-01025 a M1): the old PID-suffix name was
+# predictable in this group-writable checkout -- a symlink-plant
+# target the whole staging span wrote through (the #356 shape, the
+# sibling sites' guard). mktemp closes the name; the two [ -L ]
+# rechecks below close the span's dereferencing acts (per-act
+# pairing, the #1023 pointer-span standard).
 # (#527): the regen runs BARE, no FORCE_TODAY -- the committed INDEX
 # is the date-invariant variant the parity gate pins (bare generator
 # run). Passing TODAY here wrote the Overdue variant whenever metas
@@ -642,7 +648,7 @@ fi
 if [ -s "$WORK/finderr" ]; then
     echo "INDEX not regenerated (meta-tree walk reported errors)"
 elif [ -x "$(command -v python3)" ] && [ -f "$ROOT/scripts/gen-rules-index.py" ]; then
-    stidx="$ROOT/$METAS/.INDEX.staged.$$"
+    stidx=""
     # Mode preservation (#976 a S1, the #819 class): the staged rename
     # must not ride the invoker umask past the committed INDEX's mode --
     # record it now, chmod the staging temp before the mv. A stat
@@ -656,15 +662,35 @@ elif [ -x "$(command -v python3)" ] && [ -f "$ROOT/scripts/gen-rules-index.py" ]
     fi
     if [ -z "$_idx_mode" ]; then
         : # stat failure already warned above -- previous INDEX kept
+    elif ! stidx="$(mktemp "$ROOT/$METAS/.INDEX.staged.XXXXXX")"; then
+        stidx=""
+        echo "warning: cannot create the INDEX staging temp (mktemp failed) -- INDEX not regenerated" >&2
     elif ! python3 "$ROOT/scripts/gen-rules-index.py" --output "$stidx" \
         >/dev/null 2>&1; then
         rm -f "$stidx"
         echo "warning: INDEX regeneration failed (structural meta errors or write failure) -- INDEX untouched" >&2
     elif cmp -s "$stidx" "$ROOT/$METAS/INDEX.md" 2>/dev/null; then
         rm -f "$stidx" # byte-identical: nothing to replace
+    elif [ -L "$stidx" ]; then
+        # #969 B4: the generator span is a whole-interpreter window --
+        # a swap planted at the temp's name during it must be refused
+        # before the chmod/mv acts dereference the name (chmod
+        # relabels the victim, mv -f lands the LINK at INDEX.md). rm
+        # removes the LINK only (rm never follows); this check's own
+        # check->act window stays the house residual (the Makefile
+        # sums recipe / doctor-core pairing).
+        rm -f "$stidx"
+        echo "warning: the staged INDEX temp turned into a symlink mid-write -- not replacing INDEX.md" >&2
     elif ! chmod "$_idx_mode" "$stidx"; then
         rm -f "$stidx"
         echo "warning: cannot set mode $_idx_mode on the staged INDEX -- previous INDEX kept" >&2
+    elif [ -L "$stidx" ] || [ -d "$ROOT/$METAS/INDEX.md" ]; then
+        # #969 B4: the second recheck pairs the chmod->mv residual
+        # window and the destination's shape -- a directory swapped
+        # onto the INDEX name makes mv succeed by moving the temp
+        # INSIDE it (POSIX rename, the doctor-core #356 a B2 shape).
+        rm -f "$stidx" # removes the LINK only, never the swap's target
+        echo "warning: the staged INDEX temp changed shape mid-stage -- not replacing INDEX.md" >&2
     elif mv -f "$stidx" "$ROOT/$METAS/INDEX.md"; then
         echo "INDEX regenerated (was stale)"
     else
