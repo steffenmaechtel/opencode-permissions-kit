@@ -983,6 +983,7 @@ fi
 _O372_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=c sh -c '
         . "$1"
+        dev_home_sane() { return 0; }
         _ahs_calls=0
         agent_home_sane() {
             _ahs_calls=$((_ahs_calls + 1))
@@ -1014,6 +1015,7 @@ fi
 _O372C_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=c sh -c '
         . "$1"
+        dev_home_sane() { return 0; }
         agent_home_sane() { return 0; }
         sudo() { echo "SUDO: $*"; }
         ui_warn() { echo "warn: $*"; }
@@ -1038,6 +1040,7 @@ fi
 _O372C2_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=c sh -c '
         . "$1"
+        dev_home_sane() { return 0; }
         _ahs_calls=0
         agent_home_sane() {
             _ahs_calls=$((_ahs_calls + 1))
@@ -1067,6 +1070,7 @@ fi
 _O372D1_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=m sh -c '
         . "$1"
+        dev_home_sane() { return 0; }
         _ahs_calls=0
         agent_home_sane() {
             _ahs_calls=$((_ahs_calls + 1))
@@ -1094,6 +1098,7 @@ fi
 _O372D1C_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=m sh -c '
         . "$1"
+        dev_home_sane() { return 0; }
         agent_home_sane() { return 0; }
         sudo() { echo "SUDO: $*"; }
         ui_warn() { echo "warn: $*"; }
@@ -1123,6 +1128,7 @@ fi
 _O372RS_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=c sh -c '
         . "$1"
+        dev_home_sane() { return 0; }
         agent_home_sane() { return 0; }
         sudo() {
             [ "$1" = sh ] && return 1
@@ -1313,9 +1319,14 @@ fi
 
 # W2 (install danger theme twin): the arm BODY is extracted — from the
 # elif condition's line (+1) to the chain's kept-row anchor (-2 = the
-# re-walk if/else's closing fi) — and driven directly: the re-walk must
-# sit between the copies and the ownership acts, so a tripped walk
-# leaves the copies un-owned and silent on chown/chmod.
+# re-walk if/else's closing fi) — and driven directly. Issue #1026 S1:
+# the destination writes route through staged_write, so the drive runs
+# the REAL helper under a sudo stub that executes everything except
+# chown (unownable as non-root) and logs every call's argv —
+# SW_STAGE_DIR points into the scratch (the default stage is the
+# deployed CONFDIR, sandbox policy). The pins assert real file outcomes
+# plus the argv split: the destination paths are only ever touched by
+# mv (rename replaces a planted link, never follows it), never by a cp.
 _THA_W="$(work_new)"
 _tha_a=$(grep -nF 'elif [ ! -f "$DEFAULT_TUI_CONF" ]' "$_MIG_CORE" | head -1 | cut -d: -f1)
 _tha_b=$(grep -nF 'existing $DEFAULT_TUI_CONF kept — TUI mode display NOT installed' "$_MIG_CORE" | head -1 | cut -d: -f1)
@@ -1325,88 +1336,148 @@ else
     sed -n "$((_tha_a + 1)),$((_tha_b - 2))p" "$_MIG_CORE" >"$_THA_W/theme-arm.sh"
     if grep -qF 'chown -h -R' "$_THA_W/theme-arm.sh" &&
         grep -qF 'exec-time re-walk tripped' "$_THA_W/theme-arm.sh" &&
-        grep -qF 'chmod 664' "$_THA_W/theme-arm.sh"; then
-        pass "theme arm body extracted incl. closing fi, re-walk + -h marks present (#1018 W2)"
+        grep -qF 'chmod 664' "$_THA_W/theme-arm.sh" &&
+        grep -qF 'staged_write 664' "$_THA_W/theme-arm.sh"; then
+        pass "theme arm body extracted incl. closing fi, staged_write + re-walk + -h marks present (#1018 W2, #1026 S1)"
     else
-        fail "theme arm extraction captured the wrong region (no re-walk/-h marks) (#1018 W2)"
+        fail "theme arm extraction captured the wrong region (no staged_write/re-walk/-h marks) (#1018 W2, #1026 S1)"
     fi
 fi
+mkdir -p "$_THA_W/lib/tui" "$_THA_W/stage" "$_THA_W/bin"
+printf 'theme payload\n' >"$_THA_W/lib/tui/opencode-danger.theme.json"
+printf '{"_opencode_permissions_kit": true}\n' >"$_THA_W/lib/tui/tui-danger.json"
+cat >"$_THA_W/bin/sudo" <<'EOF'
+#!/bin/sh
+# test sudo stub: log the argv, execute everything except chown
+printf '%s\n' "SUDO: $*" >>"$_THA_LOG"
+case "$1" in chown) exit 0 ;; esac
+exec "$@"
+EOF
+chmod +x "$_THA_W/bin/sudo"
 _THA_TRIP_OUT=$(
     DEV_HOME="$_THA_W/dev" DEFAULT_USER=devuser OPENCODE_GROUP=ocgrp \
         DEFAULT_TUI_CONF="$_THA_W/home/.config/opencode/tui.json" \
         DEFAULT_THEME_DIR="$_THA_W/home/.config/opencode/themes" \
-        LIBDIR="$_THA_W/lib" sh -c '
+        LIBDIR="$_THA_W/lib" SW_STAGE_DIR="$_THA_W/stage" \
+        _THA_LOG="$_THA_W/trip.log" PATH="$_THA_W/bin:/usr/bin:/bin" \
+        sh -c '
+        . "$2"
         dev_home_sane() { return 1; }
-        sudo() { echo "SUDO: $*"; }
         ui_detail() { echo "detail: $*"; }
         ui_success() { echo "success: $*"; }
         log() { echo "log: $*"; }
         . "$1"
-    ' _ "$_THA_W/theme-arm.sh" 2>&1
+    ' _ "$_THA_W/theme-arm.sh" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh" 2>&1
 )
-if printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'SUDO: cp' &&
-    ! printf '%s\n' "$_THA_TRIP_OUT" | grep -q 'SUDO: chown' &&
-    ! printf '%s\n' "$_THA_TRIP_OUT" | grep -q 'SUDO: chmod' &&
+if grep -qF 'SUDO: mv -f ' "$_THA_W/trip.log" &&
+    ! grep -q 'SUDO: chown -h' "$_THA_W/trip.log" &&
+    [ -z "$(grep '^SUDO: chmod ' "$_THA_W/trip.log" | grep -v '\.opk-stage\.')" ] &&
     printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'detail: a chain component or destination leaf turned into a symlink mid-step' &&
-    printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'danger theme copied but NOT re-owned' &&
-    printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'log: tui danger theme: exec-time re-walk tripped after the copy' &&
-    ! printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'danger theme installed for'; then
-    pass "install danger theme: the re-walk trips after the copies — no chown/chmod, loud skip (#1018 W2)"
+    printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'themes dir ownership was NOT applied' &&
+    printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'log: tui danger theme: exec-time re-walk tripped after the staged writes' &&
+    ! printf '%s\n' "$_THA_TRIP_OUT" | grep -qF 'danger theme installed for' &&
+    grep -q '_opencode_permissions_kit' "$_THA_W/home/.config/opencode/tui.json" &&
+    test -f "$_THA_W/home/.config/opencode/themes/opencode-danger.json"; then
+    pass "install danger theme: the re-walk trips after the staged writes — no chown/chmod, staged files land owner-correct (#1018 W2, #1026 S1)"
 else
-    fail "install theme re-walk trip arm (out=$_THA_TRIP_OUT) (#1018 W2)"
+    fail "install theme re-walk trip arm (out=$_THA_TRIP_OUT log=$(cat "$_THA_W/trip.log" 2>/dev/null)) (#1018 W2, #1026 S1)"
 fi
-# The re-walk's leaf legs: a REAL planted tui.json link trips even with
-# a passing walker (the [ -L ] legs participate in the re-walk).
+# S1 mechanism, REAL link planted at a destination leaf: staged_write's
+# mv REPLACES the link (never follows it) — the pointed victim keeps its
+# bytes, the destination becomes a regular kit file, and the install
+# completes (the re-walk's [ -L ] legs see the replaced regular file).
 mkdir -p "$_THA_W/leaf/home/.config/opencode"
-printf 'target\n' >"$_THA_W/leaf-target"
-ln -s "$_THA_W/leaf-target" "$_THA_W/leaf/home/.config/opencode/tui.json"
+printf 'victim bytes\n' >"$_THA_W/leaf-victim"
+ln -s "$_THA_W/leaf-victim" "$_THA_W/leaf/home/.config/opencode/tui.json"
 _THA_LEAF_OUT=$(
     DEV_HOME="$_THA_W/dev" DEFAULT_USER=devuser OPENCODE_GROUP=ocgrp \
         DEFAULT_TUI_CONF="$_THA_W/leaf/home/.config/opencode/tui.json" \
         DEFAULT_THEME_DIR="$_THA_W/leaf/home/.config/opencode/themes" \
-        LIBDIR="$_THA_W/lib" sh -c '
+        LIBDIR="$_THA_W/lib" SW_STAGE_DIR="$_THA_W/stage" \
+        _THA_LOG="$_THA_W/leaf.log" PATH="$_THA_W/bin:/usr/bin:/bin" \
+        sh -c '
+        . "$2"
         dev_home_sane() { return 0; }
-        sudo() { echo "SUDO: $*"; }
         ui_detail() { echo "detail: $*"; }
         ui_success() { echo "success: $*"; }
         log() { echo "log: $*"; }
         . "$1"
-    ' _ "$_THA_W/theme-arm.sh" 2>&1
+    ' _ "$_THA_W/theme-arm.sh" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh" 2>&1
 )
-if ! printf '%s\n' "$_THA_LEAF_OUT" | grep -q 'SUDO: chown' &&
-    ! printf '%s\n' "$_THA_LEAF_OUT" | grep -q 'SUDO: chmod' &&
-    printf '%s\n' "$_THA_LEAF_OUT" | grep -qF 'danger theme copied but NOT re-owned' &&
-    ! printf '%s\n' "$_THA_LEAF_OUT" | grep -qF 'danger theme installed for'; then
-    pass "install danger theme: a leaf swapped before the acts trips the re-walk's [ -L ] legs (#1018 W2)"
+if grep -qF 'victim bytes' "$_THA_W/leaf-victim" &&
+    [ ! -L "$_THA_W/leaf/home/.config/opencode/tui.json" ] &&
+    grep -q '_opencode_permissions_kit' "$_THA_W/leaf/home/.config/opencode/tui.json" &&
+    test -f "$_THA_W/leaf/home/.config/opencode/themes/opencode-danger.json" &&
+    printf '%s\n' "$_THA_LEAF_OUT" | grep -qF 'success: danger theme installed for devuser' &&
+    [ -n "$(grep '^SUDO: mv ' "$_THA_W/leaf.log" | grep -F "$_THA_W/leaf/home/.config/opencode/tui.json")" ] &&
+    [ -z "$(grep 'SUDO: cp ' "$_THA_W/leaf.log" | grep -F "$_THA_W/leaf/home")" ]; then
+    pass "install danger theme: a destination leaf link is REPLACED by mv, the victim is never written through (#1026 S1)"
 else
-    fail "install theme leaf-trip arm (out=$_THA_LEAF_OUT) (#1018 W2)"
+    fail "install theme leaf-replace arm (out=$_THA_LEAF_OUT log=$(cat "$_THA_W/leaf.log" 2>/dev/null)) (#1026 S1)"
+fi
+# The [ -d ] refuse + the re-walk's leaf legs: a REAL planted tui.json
+# LINK-TO-DIR passes the marker grep as a directory would — staged_write
+# refuses loud (mv would move the staged file INSIDE it), and the
+# re-walk's [ -L ] leg trips the ownership baseline.
+mkdir -p "$_THA_W/leafd/home/.config/opencode" "$_THA_W/leafd-victim"
+printf 'dir marker\n' >"$_THA_W/leafd-victim/inside.md"
+ln -s "$_THA_W/leafd-victim" "$_THA_W/leafd/home/.config/opencode/tui.json"
+_THA_LEAFD_OUT=$(
+    DEV_HOME="$_THA_W/dev" DEFAULT_USER=devuser OPENCODE_GROUP=ocgrp \
+        DEFAULT_TUI_CONF="$_THA_W/leafd/home/.config/opencode/tui.json" \
+        DEFAULT_THEME_DIR="$_THA_W/leafd/home/.config/opencode/themes" \
+        LIBDIR="$_THA_W/lib" SW_STAGE_DIR="$_THA_W/stage" \
+        _THA_LOG="$_THA_W/leafd.log" PATH="$_THA_W/bin:/usr/bin:/bin" \
+        sh -c '
+        . "$2"
+        dev_home_sane() { return 0; }
+        ui_detail() { echo "detail: $*"; }
+        ui_success() { echo "success: $*"; }
+        log() { echo "log: $*"; }
+        . "$1"
+    ' _ "$_THA_W/theme-arm.sh" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh" 2>&1
+)
+if printf '%s\n' "$_THA_LEAFD_OUT" | grep -qF "error: staged_write: destination '$_THA_W/leafd/home/.config/opencode/tui.json' is a directory" &&
+    test -L "$_THA_W/leafd/home/.config/opencode/tui.json" &&
+    test -f "$_THA_W/leafd-victim/inside.md" &&
+    printf '%s\n' "$_THA_LEAFD_OUT" | grep -qF 'themes dir ownership was NOT applied' &&
+    ! grep -q 'SUDO: chown -h' "$_THA_W/leafd.log" &&
+    [ -z "$(grep '^SUDO: chmod ' "$_THA_W/leafd.log" | grep -v '\.opk-stage\.')" ] &&
+    test -f "$_THA_W/leafd/home/.config/opencode/themes/opencode-danger.json"; then
+    pass "install danger theme: a leaf swapped for a link-to-dir is refused by staged_write and trips the re-walk (#1018 W2, #1026 S1)"
+else
+    fail "install theme leaf-dir arm (out=$_THA_LEAFD_OUT log=$(cat "$_THA_W/leafd.log" 2>/dev/null)) (#1018 W2, #1026 S1)"
 fi
 _THA_OK_OUT=$(
     DEV_HOME="$_THA_W/dev" DEFAULT_USER=devuser OPENCODE_GROUP=ocgrp \
         DEFAULT_TUI_CONF="$_THA_W/home/.config/opencode/tui.json" \
         DEFAULT_THEME_DIR="$_THA_W/home/.config/opencode/themes" \
-        LIBDIR="$_THA_W/lib" sh -c '
+        LIBDIR="$_THA_W/lib" SW_STAGE_DIR="$_THA_W/stage" \
+        _THA_LOG="$_THA_W/ok.log" PATH="$_THA_W/bin:/usr/bin:/bin" \
+        sh -c '
+        . "$2"
         dev_home_sane() { return 0; }
-        sudo() { echo "SUDO: $*"; }
         ui_detail() { echo "detail: $*"; }
         ui_success() { echo "success: $*"; }
         log() { echo "log: $*"; }
         . "$1"
-    ' _ "$_THA_W/theme-arm.sh" 2>&1
+    ' _ "$_THA_W/theme-arm.sh" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh" 2>&1
 )
-if printf '%s\n' "$_THA_OK_OUT" | grep -qF 'SUDO: chown -h -R devuser:ocgrp -- ' &&
-    printf '%s\n' "$_THA_OK_OUT" | grep -qF 'SUDO: chown -h devuser:ocgrp -- ' &&
-    printf '%s\n' "$_THA_OK_OUT" | grep -qF 'SUDO: chmod 664' &&
+if grep -qF 'SUDO: chown -h -R devuser:ocgrp -- ' "$_THA_W/ok.log" &&
+    grep -qF 'SUDO: chown -h devuser:ocgrp -- ' "$_THA_W/ok.log" &&
+    [ -n "$(grep '^SUDO: chmod 664 ' "$_THA_W/ok.log" | grep -v '\.opk-stage\.')" ] &&
     printf '%s\n' "$_THA_OK_OUT" | grep -qF 'success: danger theme installed for devuser' &&
-    ! printf '%s\n' "$_THA_OK_OUT" | grep -qF 'exec-time re-walk tripped'; then
-    pass "install danger theme control: chown -h -- both legs + chmod fire, installed row (#1018 W2)"
+    ! printf '%s\n' "$_THA_OK_OUT" | grep -qF 'exec-time re-walk tripped' &&
+    [ -n "$(grep '^SUDO: mv ' "$_THA_W/ok.log")" ] &&
+    [ -z "$(grep 'SUDO: cp ' "$_THA_W/ok.log" | grep -F "$_THA_W/home")" ]; then
+    pass "install danger theme control: chown -h -- both legs + chmod fire, installed row; destinations only ever touched by mv (#1018 W2, #1026 S1)"
 else
-    fail "install theme happy path broken by the re-walk (out=$_THA_OK_OUT) (#1018 W2)"
+    fail "install theme happy path broken by the re-walk (out=$_THA_OK_OUT log=$(cat "$_THA_W/ok.log" 2>/dev/null)) (#1018 W2, #1026 S1)"
 fi
-_tha_chown_n=$(printf '%s\n' "$_THA_OK_OUT" | grep -c '^SUDO: chown ' || true)
-_tha_chown_hn=$(printf '%s\n' "$_THA_OK_OUT" | grep -cE '^SUDO: chown -h .+ -- ' || true)
+_tha_chown_n=$(grep '^SUDO: chown ' "$_THA_W/ok.log" | grep -vc '\.opk-stage\.' || true)
+_tha_chown_hn=$(grep -cE '^SUDO: chown -h .+ -- ' "$_THA_W/ok.log" || true)
 if [ "${_tha_chown_n:-0}" -ge 2 ] && [ "${_tha_chown_n:-0}" = "${_tha_chown_hn:-0}" ]; then
-    pass "install danger theme: every chown the block issues carries -h and -- (A6 class, #1018 W2)"
+    pass "install danger theme: every non-stage chown the block issues carries -h and -- (A6 class, #1018 W2)"
 else
     fail "install theme chowns must all carry -h -- (${_tha_chown_hn:-0} guarded of ${_tha_chown_n:-0}) (#1018 W2)"
 fi
@@ -1419,6 +1490,7 @@ fi
 _O372W3_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=m sh -c '
         . "$1"
+        dev_home_sane() { return 0; }
         _ahs_calls=0
         agent_home_sane() {
             _ahs_calls=$((_ahs_calls + 1))
@@ -1455,6 +1527,7 @@ printf 'skill body\n' >"$_O372W/dev/.claude/skills/skill-b/SKILL.md"
 _O372W3C_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc OPENCODE_GROUP=ocgrp PATH="/usr/bin:/bin" _opk_ag=c sh -c '
         . "$1"
+        dev_home_sane() { return 0; }
         agent_home_sane() { return 0; }
         sudo() { echo "SUDO: $*"; }
         ui_warn() { echo "warn: $*"; }
@@ -1480,6 +1553,118 @@ if [ "${_w3_chown_n:-0}" -ge 2 ] && [ "${_w3_chown_n:-0}" = "${_w3_chown_hn:-0}"
     pass "migration: every chown the helper issues carries -h and -- (A6 class, #1018 W3)"
 else
     fail "migration chowns must all carry -h -- (${_w3_chown_hn:-0} guarded of ${_w3_chown_n:-0}) (#1018 W3)"
+fi
+
+# --- issue #1026 S2: the migration's dev-side SOURCE operand -------------
+# cp -a "$_opk_src/." dereferences a linked source dir ([ -d ] and
+# ls -A follow links too), and every pre-existing recheck walked only
+# $_opk_dst's chain. Two gates close it, both driven here: the entry
+# gate (before any check dereferences the path) and the exec-time
+# source recheck immediately before the copy — the destination side's
+# own idiom, mirrored onto the source operand. The real-link arm runs
+# the REAL walker (staged-write.sh sourced) against a planted standing
+# link; the control proves the real walker passes a clean chain.
+_O1026E_OUT=$(
+    DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=c sh -c '
+        . "$1"
+        agent_home_sane() { return 0; }
+        dev_home_sane() { return 1; }
+        sudo() { echo "SUDO: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        _opk_migrate_one .agents
+    ' _ "$_O372W/migrate-one.sh" 2>&1
+)
+if printf '%s\n' "$_O1026E_OUT" | grep -qF "warn: agent resources not migrated: the chain to $_O372W/dev/.agents contains a symlink" &&
+    printf '%s\n' "$_O1026E_OUT" | grep -qF 'log: agents migration skipped: symlink in the chain to' &&
+    ! printf '%s\n' "$_O1026E_OUT" | grep -q 'SUDO: mkdir' &&
+    ! printf '%s\n' "$_O1026E_OUT" | grep -q 'SUDO: cp -a' &&
+    [ -f "$_O372W/dev/.agents/skill-a/SKILL.md" ]; then
+    pass "S2 entry gate trips before any dereference: no mkdir, no copy, loud skip, source untouched (#1026 S2)"
+else
+    fail "S2 source entry gate arm (out=$_O1026E_OUT) (#1026 S2)"
+fi
+_O1026R_OUT=$(
+    DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=c sh -c '
+        . "$1"
+        agent_home_sane() { return 0; }
+        _dhs_calls=0
+        dev_home_sane() {
+            _dhs_calls=$((_dhs_calls + 1))
+            [ "$_dhs_calls" -ge 2 ] && return 1
+            return 0
+        }
+        sudo() { echo "SUDO: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        _opk_migrate_one .agents
+    ' _ "$_O372W/migrate-one.sh" 2>&1
+)
+if printf '%s\n' "$_O1026R_OUT" | grep -qF 'SUDO: mkdir -p /home/oc/.agents' &&
+    ! printf '%s\n' "$_O1026R_OUT" | grep -q 'SUDO: cp -a' &&
+    printf '%s\n' "$_O1026R_OUT" | grep -qF "warn: agent resources not migrated: the chain to $_O372W/dev/.agents turned into a symlink" &&
+    printf '%s\n' "$_O1026R_OUT" | grep -qF 'before the copy' &&
+    printf '%s\n' "$_O1026R_OUT" | grep -qF "log: agents migration skipped: exec-time source recheck tripped for $_O372W/dev/.agents" &&
+    [ -f "$_O372W/dev/.agents/skill-a/SKILL.md" ]; then
+    pass "S2 exec-time source recheck trips between mkdir and cp: no copy, loud skip (#1026 S2)"
+else
+    fail "S2 source recheck arm (out=$_O1026R_OUT) (#1026 S2)"
+fi
+mkdir -p "$_O372W/dev3/private/sub"
+printf 'secret\n' >"$_O372W/dev3/private/sub/data.txt"
+ln -s "$_O372W/dev3/private" "$_O372W/dev3/.agents"
+_O1026L_OUT=$(
+    DEV_HOME="$_O372W/dev3" OPENCODE_USER=oc _opk_ag=c OPK_AGENT_HOME="$_O372W/agent-home" \
+        sh -c '
+                . "$2"
+. "$1"
+        sudo() { echo "SUDO: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        _opk_migrate_one .agents
+    ' _ "$_O372W/migrate-one.sh" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh" 2>&1
+)
+if printf '%s\n' "$_O1026L_OUT" | grep -qF 'is a symlink inside the developer home' &&
+    printf '%s\n' "$_O1026L_OUT" | grep -qF "warn: agent resources not migrated: the chain to $_O372W/dev3/.agents contains a symlink" &&
+    ! printf '%s\n' "$_O1026L_OUT" | grep -q 'SUDO: mkdir' &&
+    ! printf '%s\n' "$_O1026L_OUT" | grep -q 'SUDO: cp -a' &&
+    test -L "$_O372W/dev3/.agents" &&
+    test -f "$_O372W/dev3/private/sub/data.txt"; then
+    pass "S2 real walker: a standing link at the dev-side source skips the migration loud, the link and its target stay untouched (#1026 S2)"
+else
+    fail "S2 real-link arm (out=$_O1026L_OUT) (#1026 S2)"
+fi
+mkdir -p "$_O372W/dev4/.agents/skill-c"
+printf 'body\n' >"$_O372W/dev4/.agents/skill-c/SKILL.md"
+_O1026LC_OUT=$(
+    DEV_HOME="$_O372W/dev4" OPENCODE_USER=oc _opk_ag=c OPK_AGENT_HOME="$_O372W/agent-home" \
+        sh -c '
+                . "$2"
+. "$1"
+        sudo() { echo "SUDO: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        _opk_migrate_one .agents
+    ' _ "$_O372W/migrate-one.sh" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh" 2>&1
+)
+if printf '%s\n' "$_O1026LC_OUT" | grep -qF 'SUDO: cp -a' &&
+    printf '%s\n' "$_O1026LC_OUT" | grep -qF 'success: agent resources COPIED: ' &&
+    ! printf '%s\n' "$_O1026LC_OUT" | grep -qF 'contains a symlink'; then
+    pass "S2 real-walker control: a clean dev-side chain copies as before (#1026 S2)"
+else
+    fail "S2 real-walker control arm (out=$_O1026LC_OUT) (#1026 S2)"
 fi
 
 # --- #257: install gates the xdg shim on the deployed binary's version ------------

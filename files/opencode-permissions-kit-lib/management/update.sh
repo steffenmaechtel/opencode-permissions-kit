@@ -812,11 +812,13 @@ command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() { return 0; }
 # same precondition family (a legacy/truncated deployed staged-write.sh
 # AND an agent-planted parent link). One boundary the disclosure does
 # NOT extend: its "writes above still refuse via staged_write itself"
-# backstop covers the agent tui.json refresh only — the dev-theme arms
-# behind this gate are raw kit-constant cp/chown (no staged_write), so
-# a stubbed-open walker leaves them with the leaf [ -L ] skips as the
-# remaining gate. The fail-open choice is the same legacy-parity
-# decision as above, not a backstop equivalence.
+# backstop now covers the dev-theme arms too — they route through
+# staged_write (the mv replaces a planted leaf link, never follows
+# it) — but the DEV-side CHAIN gate is still this stubbed-open
+# walker: a planted parent link redirects the staged mv into its
+# target (rename follows linked components), and the leaf [ -L ]
+# skips remain the other gate. The fail-open choice is the same
+# legacy-parity decision as above, not a backstop equivalence.
 command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() { return 0; }
 
 # Shared sudoers pipeline (render + visudo validation + install): one
