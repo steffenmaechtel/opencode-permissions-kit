@@ -940,30 +940,42 @@ ddev_migrate_import() {
     # discards the capture (#1036 d U1). The republish adoption
     # applies the verified literals to the twin in the root-only
     # stage and never re-resolves any dump-dir path at publish time
-    # (#1036 b R2's chain, closed at the publish site). Residual,
+    # (#1036 b R2's chain, closed at the publish site). LC_ALL=C on
+    # both reads: %F is gettext-translated — under a non-C locale a
+    # regular file never matches the canonical text and the adoption
+    # silently disarms (#1036 e W1; the house scrub idiom). Residual,
     # disclosed: the capture inherits the staging read's import-start
-    # trust — values are as trusted as the content (the file's
-    # documented S6 stat-to-read residual, once per import; anything
-    # but a regular file at the name publishes the kit-default mktemp
-    # mode).
+    # trust — values captured at import start, beside the content
+    # read; a swap in the cat→capture window pairs legit content with
+    # foreign owner/mode, bounded by the ino re-read (capture↔re-read)
+    # and by the manifest being a data file in a dir the agent can
+    # already replace outright (the documented S6 stat-to-read
+    # residual, once per import; anything but a regular — including
+    # regular empty — file at the name publishes the kit-default
+    # mktemp mode).
     dm_ref_type=
     dm_ref_own=
     dm_ref_mode=
     if [ -n "$dm_found" ]; then
-        _dm_cap=$(stat -c '%F|%d:%i|%u:%g|%a' "$dm_found" 2>/dev/null) || _dm_cap=
+        _dm_cap=$(LC_ALL=C stat -c '%F|%d:%i|%u:%g|%a' "$dm_found" 2>/dev/null) || _dm_cap=
         dm_ref_type=${_dm_cap%%|*}
         _dm_rest=${_dm_cap#*|}
         _dm_ref_ino=${_dm_rest%%|*}
         _dm_rest=${_dm_rest#*|}
         dm_ref_own=${_dm_rest%%|*}
         dm_ref_mode=${_dm_rest##*|}
-        [ "$dm_ref_type" = "regular file" ] || {
-            dm_ref_type=
-            dm_ref_own=
-            dm_ref_mode=
-        }
+        # "regular empty file" is GNU %F's shape for a zero-byte file —
+        # the resume contract publishes empty manifests (#1036 e W3).
+        case "$dm_ref_type" in
+            "regular file" | "regular empty file") ;;
+            *)
+                dm_ref_type=
+                dm_ref_own=
+                dm_ref_mode=
+                ;;
+        esac
         if [ -n "$dm_ref_own" ]; then
-            _dm_now=$(stat -c '%d:%i|%F' "$dm_found" 2>/dev/null) || _dm_now=
+            _dm_now=$(LC_ALL=C stat -c '%d:%i|%F' "$dm_found" 2>/dev/null) || _dm_now=
             { [ "${_dm_now%%|*}" = "$_dm_ref_ino" ] &&
                 [ "${_dm_now##*|}" = "regular file" ]; } || {
                 dm_ref_type=

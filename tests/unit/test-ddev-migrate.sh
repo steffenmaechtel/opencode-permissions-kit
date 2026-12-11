@@ -1123,6 +1123,12 @@ check_live "W1: the adoption applies captured values, never re-resolving the dum
     "$MIG" -qF 'chown -- "$dm_ref_own" "$_ddp_p"'
 check_absent "W1: no --reference dereference of the manifest.conf operand (#1036 b R2, #1036 c T1)" \
     "$MIG" -q -e '--reference="${dm_dir:?}/manifest.conf"'
+check_live "W1: the capture stats run under LC_ALL=C (%F is gettext-translated, #1036 e W1)" \
+    "$MIG" -qF "LC_ALL=C stat -c '%F|%d:%i|%u:%g|%a'"
+check_live "W1: the capture re-read runs under LC_ALL=C too (#1036 e W1)" \
+    "$MIG" -qF "LC_ALL=C stat -c '%d:%i|%F'"
+check_live "W1: the type gate arms the adoption only for canonical regular files (#1036 e W2)" \
+    "$MIG" -qF '[ "${dm_ref_type:-}" = "regular file" ] &&'
 # d W2 (maintainer steer, 2026-11-16): the two export guards share
 # their warn text byte-for-byte, so the statics above are union-shaped
 # — per-arm pins scope the grep to each function body, and reverting
@@ -1401,7 +1407,8 @@ else
 fi
 
 # W1 functional (#1035), helper-level drives — the republish staging.
-# Seven legs, each driving _dmi_drop_publish directly on scratch
+# Eight legs, each driving the republish (helper or capture block)
+# directly on scratch operands
 # operands (real mktemp/cat/mv, no root needed at this layer):
 #   a) the staging TEMPLATE is the root-only stage form — the
 #      recording mktemp logs the template it is called with, and the
@@ -1423,7 +1430,11 @@ fi
 #      the line, and cleans twin and stage;
 #   g) the captured-value adoption: a planted manifest.conf symlink
 #      cannot steer the published owner/mode (the prelude's captured
-#      values win) — the setuid-copy chain of #1036 b R2.
+#      values win) — the setuid-copy chain of #1036 b R2;
+#   h) the capture block itself (drive of the extraction, #1036 e
+#      W2): a planted symlink CLEARS the capture (the lstat-default
+#      discriminator — a future stat -L would keep the values and red
+#      here), a regular file lands the canonical LC_ALL=C %F values.
 _w1drv() { # $1 = scratch dir; $2.. = prelude lines; stdout+stderr
     _w1d="$1"
     shift
@@ -1562,6 +1573,35 @@ if [ "$(stat -c %a "$_w1g/dump/manifest.conf")" = "640" ] &&
     pass "W1 g: a planted manifest.conf link cannot steer the adoption (captured values win)"
 else
     fail "W1 g: adoption capture leg (mode=$(stat -c %a "$_w1g/dump/manifest.conf" 2>/dev/null) out=$(printf '%s\n' "$_w1g_out" | head -2))"
+fi
+# h) the capture block behavioral drive (#1036 e W2: the gate's
+# refusal arm had no executing leg — the harness drives only the
+# helper, never the capture). The block is extracted and driven
+# twice: a planted SYMLINK at dm_found must CLEAR the capture (the
+# lstat-default discriminator — a future stat -L/--dereference would
+# resolve the link, keep the values, and red here), and a regular
+# file must land the canonical LC_ALL=C %F values.
+_w1h="$(work_new)"
+mkdir -p "$_w1h/dump"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1h/plant-target"
+chmod 4755 "$_w1h/plant-target"
+ln -s "$_w1h/plant-target" "$_w1h/dump/manifest.conf"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1h/regular-manifest"
+chmod 640 "$_w1h/regular-manifest"
+{
+    printf '%s\n' 'dm_found=$1'
+    sed -n '/^    dm_ref_type=$/,/^    fi$/p' "$MIG"
+    printf '%s\n' 'printf "type=[%s] own=[%s] mode=[%s]\n" "${dm_ref_type:-}" "${dm_ref_own:-}" "${dm_ref_mode:-}"'
+} >"$_w1h/run.sh"
+_w1h_out="$(sh "$_w1h/run.sh" "$_w1h/dump/manifest.conf" 2>&1)" || true
+_w1hr_out="$(sh "$_w1h/run.sh" "$_w1h/regular-manifest" 2>&1)" || true
+if printf '%s\n' "$_w1h_out" | grep -q 'type=\[\] own=\[\] mode=\[\]' &&
+    printf '%s\n' "$_w1hr_out" | grep -q 'type=\[regular file\] own=\[' &&
+    printf '%s\n' "$_w1hr_out" | grep -q 'mode=\[640\]' &&
+    [ "$(stat -c %a "$_w1h/plant-target")" = "4755" ]; then
+    pass "W1 h: the capture clears on a planted symlink (lstat-default) and lands canonical values on a regular file"
+else
+    fail "W1 h: capture block drive (planted=$_w1h_out regular=$_w1hr_out)"
 fi
 # c V2 functional: the mktemp failure arm — a dead TMPDIR fails the
 # helper's staging mktemp; warn and keep (never a silent skip).
