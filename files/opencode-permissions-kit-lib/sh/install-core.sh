@@ -926,8 +926,9 @@ do_plan_phase() {
         # relocates the twin INSIDE it, rc 0 — the flip "succeeds"
         # with no conf at the name, the failure arm never fires.
         # Refuse loud before staging (the gate->op window is the
-        # accepted house shape).
-        if [ -d /etc/opencode-permissions-kit/projects.conf ]; then
+        # accepted house shape); the probe rides the write's
+        # authority (sudo — the #164 rule, #1036 a V3).
+        if sudo test -d /etc/opencode-permissions-kit/projects.conf; then
             echo "  error: /etc/opencode-permissions-kit/projects.conf is a directory — cannot write it" >&2
             exit 1
         fi
@@ -1009,8 +1010,9 @@ do_plan_phase() {
     # shape): mv with a DIRECTORY at the destination relocates the
     # twin INSIDE it, rc 0 — the flip "succeeds" with no conf at the
     # name, the failure arm never fires. Refuse loud before staging
-    # (the gate->op window is the accepted house shape).
-    if [ -d /etc/opencode-permissions-kit/install.conf ]; then
+    # (the gate->op window is the accepted house shape); the probe
+    # rides the write's authority (sudo — the #164 rule, #1036 a V3).
+    if sudo test -d /etc/opencode-permissions-kit/install.conf; then
         echo "  error: /etc/opencode-permissions-kit/install.conf is a directory — cannot write it" >&2
         exit 1
     fi

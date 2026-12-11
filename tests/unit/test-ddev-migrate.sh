@@ -1096,12 +1096,18 @@ check_live "c U1: export-side add arm carries the same guard (class sweep)" \
 # (V3 layer 2) is only guaranteed while the mv renames. Same-directory
 # staging makes it a rename by construction. The twin adopts the
 # manifest's mode/ownership when it pre-exists (#985 adoption pattern).
-check_live "W1: the republish stages beside the live manifest (#1035)" \
-    "$MIG" -qF 'mktemp "${dm_dir:?}/manifest.conf.opk-new.XXXXXX"'
+check_live "W1: the republish stages in a root-only dir under the dump dir's parent (#1036 a V1)" \
+    "$MIG" -qF 'mktemp -d "$(dirname "${dm_dir:?}")/.root-stage-import.XXXXXX"'
+check_live "W1: the republish twin is staged inside the root-only stage (#1036 a V1)" \
+    "$MIG" -qF 'mktemp "${_ddp_stage}/manifest.conf.opk-new.XXXXXX"'
+check_absent "W1: no staging twin directly inside the agent-owned dump dir (#1036 a V1)" \
+    "$MIG" -qF 'mktemp "${dm_dir:?}/manifest.conf.opk-new'
 check_absent "W1: no bare-TMPDIR staging twin for the republish (#1035)" \
     "$MIG" -qF '_ddp_p=$(mktemp 2>/dev/null)'
 check_live "W1: the staging guard names the staging dir (the #364 class)" \
     "$MIG" -qF '(staging dir unwritable?)'
+check_live "W1: the stage-dir guard names the backup root (the #364 class, #1036 a V1)" \
+    "$MIG" -qF '(backup root unwritable?)'
 check_live "W1: the twin adopts the manifest's mode/ownership before the flip (#985 pattern)" \
     "$MIG" -qF 'chown --reference="${dm_dir:?}/manifest.conf" "$_ddp_p"'
 # d W2 (maintainer steer, 2026-11-16): the two export guards share
@@ -1346,7 +1352,7 @@ printf 'A\n' >"$_w5v2/dumps/a.sql.gz"
 _w5v2_out="$(TMPDIR="$_w5v2/tmp" sh "$_w5v2/run.sh" "$_w5v2/dumps" 2>&1)" || true
 if printf '%s\n' "$_w5v2_out" | grep -q 'could not republish the dump manifest' &&
     grep -q '^OK|projA|' "$_w5v2/dumps/manifest.conf" &&
-    [ -z "$(find "$_w5v2/dumps" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    [ -z "$(find "$_w5v2" \( -name '*.opk-new.*' -o -name '.root-stage-import.*' \) -print -quit 2>/dev/null)" ]; then
     pass "X3: failed publish warns and keeps the line (publish-mv arm executed)"
 else
     fail "X3: publish failure must warn and keep (out=$(printf '%s\n' "$_w5v2_out" | head -4))"
@@ -1380,26 +1386,31 @@ else
 fi
 
 # W1 functional (#1035), helper-level drives — the republish staging.
-# Four legs, each driving _dmi_drop_publish directly on scratch
+# Five legs, each driving _dmi_drop_publish directly on scratch
 # operands (real mktemp/cat/mv, no root needed at this layer):
-#   a) the staging TEMPLATE is the beside-destination form — the
+#   a) the staging TEMPLATE is the root-only stage form — the
 #      recording mktemp logs the template it is called with, and the
 #      bare-TMPDIR call of the pre-fix shape logs none, so this leg is
-#      the fix's discriminator on a same-fs host;
+#      the fix's discriminator on a same-fs host; the run must also
+#      leave no stage residue (the twin consumed, the stage removed);
 #   b) the rename-only contract: a planted manifest.conf SYMLINK is
 #      replaced by the flip, the victim keeps its bytes (never opened);
 #   c) the #985 adoption: a pre-existing manifest's mode survives the
 #      republish (without adoption the twin flips at mktemp's 600);
 #   d) the staging-mktemp failure arm: a mktemp refusing exactly the
-#      beside-destination template warns with the named staging cause
-#      and keeps the line (the pre-fix bare call slips past the stub
-#      and publishes, so the leg reds on the old shape, root included).
+#      twin template warns with the named staging cause, keeps the
+#      line, and cleans the stage dir (the pre-fix bare call slips
+#      past the stub and publishes, so the leg reds on the old shape,
+#      root included);
+#   e) the adoption-failure arm: a refusing chown warns and SKIPS the
+#      flip (the line stays unpublished, no twin, no stage residue).
 _w1drv() { # $1 = scratch dir; $2.. = prelude lines; stdout+stderr
     _w1d="$1"
     shift
     {
         printf '%s\n' \
-            'dm_dir=$1' \
+            'mkdir -p "$1/dump"' \
+            'dm_dir=$1/dump' \
             'dm_resid=$1/resid' \
             'MKTEMP_LOG=$1/mktemp.log'
         printf '%s\n' "$@"
@@ -1410,60 +1421,65 @@ _w1drv() { # $1 = scratch dir; $2.. = prelude lines; stdout+stderr
     } >"$_w1d/run.sh"
     sh "$_w1d/run.sh" "$_w1d" 2>&1
 }
-# a) the beside-destination staging template (the fix discriminator).
-# The recording mktemp logs to a MARKER FILE, not stderr: both helper
-# mktemp calls carry 2>/dev/null at the call site, so stderr logging
-# would be swallowed by the very redirection the shape guard carries
-# (the marker-file proof is the #1033 b B3 recurl idiom).
+# a) the root-only staging template (the fix discriminator, #1036 a
+# V1). The recording mktemp logs to a MARKER FILE, not stderr: both
+# helper mktemp calls carry 2>/dev/null at the call site, so stderr
+# logging would be swallowed by the very redirection the shape guard
+# carries (the marker-file proof is the #1033 b B3 recurl idiom). The
+# logged template must name the root-only stage dir under the scratch
+# root (dm_dir's parent) — the random stage suffix makes this a
+# pattern assert, not a fixed string.
 _w1a="$(work_new)"
 mkdir -p "$_w1a"
 _w1a_out="$(_w1drv "$_w1a" \
     'mktemp() { printf "%s\n" "$*" >>"$MKTEMP_LOG"; command mktemp "$@"; }')" || true
-if grep -qF "$_w1a/manifest.conf.opk-new.XXXXXX" "$_w1a/mktemp.log" 2>/dev/null &&
-    grep -q '^OK|projB|' "$_w1a/manifest.conf" &&
-    ! grep -q '^OK|projA|' "$_w1a/manifest.conf" &&
-    [ -z "$(find "$_w1a" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
-    pass "W1 a: the republish stages beside the destination (template logged), flip renames"
+if grep -qE '\.root-stage-import\.[A-Za-z0-9]{6}/manifest\.conf\.opk-new\.XXXXXX' "$_w1a/mktemp.log" 2>/dev/null &&
+    grep -q '^OK|projB|' "$_w1a/dump/manifest.conf" &&
+    ! grep -q '^OK|projA|' "$_w1a/dump/manifest.conf" &&
+    [ -z "$(find "$_w1a" \( -name '*.opk-new.*' -o -name '.root-stage-import.*' \) -print -quit 2>/dev/null)" ]; then
+    pass "W1 a: the republish stages in the root-only stage dir (template logged), flip renames, stage cleaned"
 else
-    fail "W1 a: staging template leg (log=$(cat "$_w1a/mktemp.log" 2>/dev/null | tr '\n' ';') manifest=$(cat "$_w1a/manifest.conf" 2>/dev/null | tr '\n' ';'))"
+    fail "W1 a: staging template leg (log=$(cat "$_w1a/mktemp.log" 2>/dev/null | tr '\n' ';') manifest=$(cat "$_w1a/dump/manifest.conf" 2>/dev/null | tr '\n' ';') out=$(printf '%s\n' "$_w1a_out" | head -2))"
 fi
 # b) the rename-only contract against a planted link.
 _w1b="$(work_new)"
 mkdir -p "$_w1b"
 printf 'PRECIOUS\n' >"$_w1b/victim"
-ln -s victim "$_w1b/manifest.conf"
+mkdir -p "$_w1b/dump"
+ln -s "$_w1b/victim" "$_w1b/dump/manifest.conf"
 _w1b_out="$(_w1drv "$_w1b")" || true
 if [ "$(cat "$_w1b/victim")" = "PRECIOUS" ] &&
-    [ -f "$_w1b/manifest.conf" ] && [ ! -L "$_w1b/manifest.conf" ] &&
-    grep -q '^OK|projB|' "$_w1b/manifest.conf" &&
-    ! grep -q '^OK|projA|' "$_w1b/manifest.conf"; then
+    [ -f "$_w1b/dump/manifest.conf" ] && [ ! -L "$_w1b/dump/manifest.conf" ] &&
+    grep -q '^OK|projB|' "$_w1b/dump/manifest.conf" &&
+    ! grep -q '^OK|projA|' "$_w1b/dump/manifest.conf"; then
     pass "W1 b: a planted manifest.conf symlink is replaced by the rename, victim intact"
 else
-    fail "W1 b: rename-only contract leg (victim=$(cat "$_w1b/victim" 2>/dev/null) link=$([ -L "$_w1b/manifest.conf" ] && echo yes || echo no))"
+    fail "W1 b: rename-only contract leg (victim=$(cat "$_w1b/victim" 2>/dev/null) link=$([ -L "$_w1b/dump/manifest.conf" ] && echo yes || echo no) out=$(printf '%s\n' "$_w1b_out" | head -2))"
 fi
 # c) the #985 adoption leg: the pre-existing manifest's mode survives.
 _w1c="$(work_new)"
-mkdir -p "$_w1c"
-printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1c/manifest.conf"
-chmod 640 "$_w1c/manifest.conf"
+mkdir -p "$_w1c/dump"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1c/dump/manifest.conf"
+chmod 640 "$_w1c/dump/manifest.conf"
 _w1c_out="$(_w1drv "$_w1c")" || true
-if [ "$(stat -c %a "$_w1c/manifest.conf")" = "640" ] &&
-    ! grep -q '^OK|projA|' "$_w1c/manifest.conf"; then
+if [ "$(stat -c %a "$_w1c/dump/manifest.conf")" = "640" ] &&
+    ! grep -q '^OK|projA|' "$_w1c/dump/manifest.conf"; then
     pass "W1 c: the republished manifest keeps the pre-existing mode (#985 adoption)"
 else
-    fail "W1 c: adoption leg (mode=$(stat -c %a "$_w1c/manifest.conf" 2>/dev/null) out=$(printf '%s\n' "$_w1c_out" | head -2))"
+    fail "W1 c: adoption leg (mode=$(stat -c %a "$_w1c/dump/manifest.conf" 2>/dev/null) out=$(printf '%s\n' "$_w1c_out" | head -2))"
 fi
-# d) the staging-mktemp failure arm (root-safe, template-scoped stub).
+# d) the staging-mktemp failure arm (root-safe, template-scoped stub):
+# the twin twin template refuses, the stage dir is cleaned with it.
 _w1d="$(work_new)"
-mkdir -p "$_w1d"
-printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1d/manifest.conf"
+mkdir -p "$_w1d/dump"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1d/dump/manifest.conf"
 _w1d_out="$(_w1drv "$_w1d" \
     'mktemp() { case "${1:-}" in *manifest.conf.opk-new*) return 1 ;; esac; command mktemp "$@"; }')" || true
 if printf '%s\n' "$_w1d_out" | grep -q 'cannot stage the manifest republish' &&
     printf '%s\n' "$_w1d_out" | grep -q '(staging dir unwritable?)' &&
-    grep -q '^OK|projA|' "$_w1d/manifest.conf" &&
-    [ -z "$(find "$_w1d" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
-    pass "W1 d: staging-mktemp failure warns with the named staging cause, line kept"
+    grep -q '^OK|projA|' "$_w1d/dump/manifest.conf" &&
+    [ -z "$(find "$_w1d" \( -name '*.opk-new.*' -o -name '.root-stage-import.*' \) -print -quit 2>/dev/null)" ]; then
+    pass "W1 d: staging-mktemp failure warns with the named staging cause, line kept, stage cleaned"
 else
     fail "W1 d: staging failure arm (out=$(printf '%s\n' "$_w1d_out" | head -3))"
 fi
@@ -1472,13 +1488,13 @@ fi
 # manifest keeps its line (the drop stays unpublished), no twin leaks,
 # never an un-adopted flip.
 _w1e="$(work_new)"
-mkdir -p "$_w1e"
-printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1e/manifest.conf"
+mkdir -p "$_w1e/dump"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1e/dump/manifest.conf"
 _w1e_out="$(_w1drv "$_w1e" \
     'chown() { return 1; }')" || true
 if printf '%s\n' "$_w1e_out" | grep -q 'could not adopt the manifest' &&
-    grep -q '^OK|projA|' "$_w1e/manifest.conf" &&
-    [ -z "$(find "$_w1e" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    grep -q '^OK|projA|' "$_w1e/dump/manifest.conf" &&
+    [ -z "$(find "$_w1e" \( -name '*.opk-new.*' -o -name '.root-stage-import.*' \) -print -quit 2>/dev/null)" ]; then
     pass "W1 e: failed adoption warns and keeps the line, no un-adopted flip"
 else
     fail "W1 e: adoption failure arm (out=$(printf '%s\n' "$_w1e_out" | head -3))"

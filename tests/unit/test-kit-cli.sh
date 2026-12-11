@@ -434,7 +434,7 @@ _ocw2_block="$(sed -n '/^    mkdir -p \/etc\/openchamber$/,/^    ui_success "pol
 _ocw2_leak="$(printf '%s' "$_ocw2_block" | grep -F '/etc/openchamber' || true)"
 if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
     pass "openchamber policy block extractable + scratch-prefixed (#1035 W2)"
-    _ocw2_drv() { # $1 = extra prelude; drives the block in a child sh
+    _ocw2_drv() { # drives the policy block in a child sh (ui stubs echo)
         sh -c '
             ui_error() { echo "error: $*" >&2; }
             ui_info() { :; }

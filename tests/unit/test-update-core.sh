@@ -1387,6 +1387,11 @@ if [ "$_w1n_rc" -ne 0 ] &&
 else
     fail "group re-stamp newline arm broken (rc=$_w1n_rc out=$_w1n_out) (#932 W1+S2)"
 fi
+# V3 (#1036 a V3): the finalize gate probes at the write's authority —
+# see the test-install-core authority note (cross-authority property,
+# source-form pin).
+check_live "install.conf rewrite gate probes at the write's authority (#1036 a V3)" \
+    "$LIB" -qF 'if sudo test -d "$CONFDIR/install.conf"; then'
 
 # --- W2 (#1035): planted-directory gates on the root-owned conf flips -------
 # A DIRECTORY swapped onto a flip destination makes GNU mv relocate the

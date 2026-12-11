@@ -2307,6 +2307,17 @@ _s902_eval() { # $1 = fragment; sets _s902_out / _s902_rc
     ' sh "$1" 2>&1) || _s902_rc=$?
 }
 
+# V3 (#1036 a V3): the probe must ride the write's authority (sudo) —
+# the wave's plain [ -d ] forms stat below their own sudo writes and
+# read false under the #164 scenario (non-root caller + non-searchable
+# parent), passing the gate into the silent rc 0 absorption. Source
+# form pins: the property is cross-authority, a same-user sandbox
+# drive cannot discriminate it.
+check_live "projects.conf gate probes at the write's authority (#1036 a V3)" \
+    "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/projects.conf; then'
+check_live "install.conf stamp gate probes at the write's authority (#1036 a V3)" \
+    "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/install.conf; then'
+
 # Root-safe failure injection (#902 a A7): the legs fail a write by stubbing
 # the sudo'd tool (tee/sed) instead of file modes — root reads/writes through
 # modes, so mode-based legs would red spuriously on a root runner. Absent

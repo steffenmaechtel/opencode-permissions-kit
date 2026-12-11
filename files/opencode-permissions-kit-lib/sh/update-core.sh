@@ -1948,8 +1948,9 @@ update_finalize_install_conf() {
     # shape): mv with a DIRECTORY at the destination relocates the
     # twin INSIDE it, rc 0 — the flip "succeeds" with no conf at the
     # name, the failure arm never fires. Refuse loud before staging
-    # (the gate->op window is the accepted house shape).
-    if [ -d "$CONFDIR/install.conf" ]; then
+    # (the gate->op window is the accepted house shape); the probe
+    # rides the write's authority (sudo — the #164 rule, #1036 a V3).
+    if sudo test -d "$CONFDIR/install.conf"; then
         die "cannot rewrite $CONFDIR/install.conf (it is a directory) — install.conf left untouched"
     fi
     _INSTALL_CONF_TMP="$CONFDIR/install.conf.opk-new.$$"

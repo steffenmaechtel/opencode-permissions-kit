@@ -950,14 +950,16 @@ fi
 OC164_BLOCK="$(sed -n '/^        _oc_expected=/,/^        fi$/p' "$UPDATE_CORE")"
 # #198 a W5: a drifted end anchor over-captures to EOF — bound the block
 # so anchor drift fails HERE, loudly, instead of surfacing later as a
-# confusing S1/S2 'got:' dump (the block is 41 lines: 21 after #211 a
-# F17's atomic stage+mv, +7 from #211 b W8's trap registration and mv
-# -semantics comments, +1 from the #346 wave-2 area comment shape, +12
-# from #902's observed staging if/else — the tee/chmod/mv arms branch,
-# +10 from #1035 W2's planted-directory gate — the sudo test -d refusal
-# arm rides inside the cut, its stub flows through test's rc).
+# confusing S1/S2 'got:' dump (the block is 52 lines at the #1035 wave:
+# 41 before it — 21 after #211 a F17's atomic stage+mv, +7 from #211 b
+# W8's trap registration and mv-semantics comments, +1 from the #346
+# wave-2 area comment shape, +12 from #902's observed staging if/else —
+# the tee/chmod/mv arms branch — then +11 from #1035 W2's
+# planted-directory gate, whose sudo test -d refusal arm rides inside
+# the cut with the stub flowing through test's rc; bound = block + 4,
+# the slack the ledger has carried since the 41-line era).
 if [ -n "$OC164_BLOCK" ] &&
-    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 62 ] &&
+    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 56 ] &&
     printf '%s' "$OC164_BLOCK" | grep -qF 'sudo test -f /etc/openchamber/policy.json'; then
     pass "openchamber gate block extractable from update-core.sh (issue #164)"
 else

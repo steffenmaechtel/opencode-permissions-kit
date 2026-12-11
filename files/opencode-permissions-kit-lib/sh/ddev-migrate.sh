@@ -937,9 +937,11 @@ ddev_migrate_import() {
     # the staged manifest — the loop's drops edit IT, never a path in
     # the dump dir. The dump dir is agent-owned 750/no-sticky (the
     # operand gate's own words below), and root must never open a path
-    # inside it for reading OR writing — the one sanctioned exception
-    # is the gated staging read below (regular-file gate + bounded
-    # cat, S6: never through a name that can be a link)
+    # inside it for reading OR writing — the sanctioned exceptions are
+    # the gated staging read below (regular-file gate + bounded
+    # cat, S6: never through a name that can be a link) and the
+    # republish twin's root-only staging dir under the dump dir's
+    # parent (a 700 mktemp -d dir the agent cannot reach — #1036 a V1)
     # (0.0.44a V3 / 0.0.45c S6 in this file): the wave-a drop shape
     # (grep from + redirect into the
     # dump dir) re-opened both symlink holes those invariants ban.
@@ -997,19 +999,31 @@ ddev_migrate_import() {
  a re-run will re-import it" >&2
             return 0
         }
-        # Stage BESIDE the destination (the #985/#1013 staged-flip
-        # shape, #1035 W1): mktemp in $TMPDIR could sit on another
-        # filesystem, where mv cannot rename — it replaces the
-        # destination with a fresh streamed copy (probed on GNU
-        # coreutils 9.4: a kill mid-copy left the live manifest a
-        # truncated partial, the pre-copy content gone), and the flip
-        # stops BEING a rename(2) — the rename-only contract this
-        # block announces (V3 layer 2) holds only while the mv is a
-        # rename. Same-directory staging makes the flip a pure
-        # rename(2) by construction. Named-cause guard per the #364
-        # class — the cause is the staging dir (the dump dir), no
-        # longer $TMPDIR.
-        _ddp_p=$(mktemp "${dm_dir:?}/manifest.conf.opk-new.XXXXXX" 2>/dev/null) || {
+        # Stage in a ROOT-ONLY directory (mktemp -d 700) under the dump
+        # dir's PARENT — the backup root for the default flow (root-owned
+        # 755: the agent traverses, never writes; a custom dump-dir
+        # operand keeps its own parent's exposure — root chose that
+        # operand). Staging INSIDE the agent-owned dump dir handed the
+        # agent a create→open race (#1036 a V1): rename the fresh twin
+        # aside, plant a symlink at the now-known name, and root streams
+        # the residual through it — the redirect and the --reference
+        # legs follow the link (probed). The parent-rooted stage is
+        # agent-untouchable, and dm_dir lives inside the same tree, so
+        # the flip stays a same-filesystem rename(2) (the #985/#1013
+        # staged-flip shape — a $TMPDIR stage could cross a filesystem
+        # boundary, where mv replaces the destination with a fresh
+        # streamed copy: probed on GNU coreutils 9.4, a kill mid-copy
+        # left the live manifest a truncated partial, the pre-copy
+        # content gone). Named-cause guards per the #364 class — each
+        # cause names its staging location.
+        _ddp_stage=$(mktemp -d "$(dirname "${dm_dir:?}")/.root-stage-import.XXXXXX" 2>/dev/null) || {
+            echo "    warn: cannot create a root-only staging dir for $_ddp_show""\
+ (backup root unwritable?) — a re-run will re-import it" >&2
+            return 0
+        }
+        command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$_ddp_stage"
+        _ddp_p=$(mktemp "${_ddp_stage}/manifest.conf.opk-new.XXXXXX" 2>/dev/null) || {
+            rm -rf "$_ddp_stage" 2>/dev/null || true
             echo "    warn: cannot stage the manifest republish for $_ddp_show""\
  (staging dir unwritable?) — a re-run will re-import it" >&2
             return 0
@@ -1017,6 +1031,7 @@ ddev_migrate_import() {
         command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$_ddp_p"
         cat "$dm_resid" >"$_ddp_p" 2>/dev/null || {
             rm -f "$_ddp_p" 2>/dev/null || true
+            rm -rf "$_ddp_stage" 2>/dev/null || true
             echo "    warn: could not copy the residual manifest for $_ddp_show —""\
  a re-run will re-import it" >&2
             return 0
@@ -1034,6 +1049,7 @@ ddev_migrate_import() {
                     chmod --reference="${dm_dir:?}/manifest.conf" "$_ddp_p" 2>/dev/null
             }; then
                 rm -f "$_ddp_p" 2>/dev/null || true
+                rm -rf "$_ddp_stage" 2>/dev/null || true
                 echo "    warn: could not adopt the manifest's mode/ownership for $_ddp_show —""\
  a re-run will re-import it" >&2
                 return 0
@@ -1045,19 +1061,24 @@ ddev_migrate_import() {
         # into a silent no-op plus a stray root file in the dump dir.
         if [ -d "${dm_dir:?}/manifest.conf" ]; then
             rm -f "$_ddp_p" 2>/dev/null || true
+            rm -rf "$_ddp_stage" 2>/dev/null || true
             echo "    warn: dump manifest path is a directory — could not republish""\
  after dropping $_ddp_show — a re-run will re-import it" >&2
             return 0
         fi
         # Rename-only publish: replaces a planted manifest.conf link
         # itself, never opens its target (V3 layer 2). dm_dir rides :?
-        # (L5 belt — this runs as root).
+        # (L5 belt — this runs as root). The twin is stage-side, so the
+        # mv renames across the dump dir boundary (same filesystem —
+        # the stage sits under the dump dir's parent).
         mv -f "$_ddp_p" "${dm_dir:?}/manifest.conf" 2>/dev/null || {
             rm -f "$_ddp_p" 2>/dev/null || true
+            rm -rf "$_ddp_stage" 2>/dev/null || true
             echo "    warn: could not republish the dump manifest after""\
  dropping $_ddp_show — a re-run will re-import it" >&2
             return 0
         }
+        rm -rf "$_ddp_stage" 2>/dev/null || true
         return 0
     }
 
