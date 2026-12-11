@@ -999,14 +999,16 @@ ddev_migrate_import() {
         }
         # Stage BESIDE the destination (the #985/#1013 staged-flip
         # shape, #1035 W1): mktemp in $TMPDIR could sit on another
-        # filesystem, where mv cannot rename — it copies onto the
-        # destination name (open O_TRUNC, then stream), so a kill
-        # mid-copy truncates the live resume manifest and the
-        # truncate-open FOLLOWS a planted manifest.conf link —
-        # silently inverting the rename-only property the block's own
-        # contract announces. Same-directory staging keeps the flip a
-        # pure rename(2). Named-cause guard per the #364 class — the
-        # cause is the staging dir (the dump dir), no longer $TMPDIR.
+        # filesystem, where mv cannot rename — it replaces the
+        # destination with a fresh streamed copy (probed on GNU
+        # coreutils 9.4: a kill mid-copy left the live manifest a
+        # truncated partial, the pre-copy content gone), and the flip
+        # stops BEING a rename(2) — the rename-only contract this
+        # block announces (V3 layer 2) holds only while the mv is a
+        # rename. Same-directory staging makes the flip a pure
+        # rename(2) by construction. Named-cause guard per the #364
+        # class — the cause is the staging dir (the dump dir), no
+        # longer $TMPDIR.
         _ddp_p=$(mktemp "${dm_dir:?}/manifest.conf.opk-new.XXXXXX" 2>/dev/null) || {
             echo "    warn: cannot stage the manifest republish for $_ddp_show""\
  (staging dir unwritable?) — a re-run will re-import it" >&2

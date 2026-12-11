@@ -1090,12 +1090,12 @@ check_live "c U1: export-side add arm carries the same guard (class sweep)" \
 # W1 (#1035): the republish stages BESIDE the live manifest — the
 # #985/#1013 staged-flip shape. The bare $TMPDIR stage of the pre-fix
 # shape could sit on another filesystem, where mv degenerates to
-# copy-over onto the live name (open O_TRUNC, then stream): a kill
-# mid-copy truncates the resume manifest and the truncate-open follows
-# a planted manifest.conf link — inverting the rename-only property
-# the block's contract announces exactly on the hosts where it was
-# claimed. The twin now adopts the manifest's mode/ownership when it
-# pre-exists (#985 adoption pattern).
+# copy-over onto the live name: a kill mid-copy leaves the resume
+# manifest a truncated partial (probed on GNU coreutils 9.4), and the
+# flip stops being a rename(2) — the block's rename-only contract
+# (V3 layer 2) is only guaranteed while the mv renames. Same-directory
+# staging makes it a rename by construction. The twin adopts the
+# manifest's mode/ownership when it pre-exists (#985 adoption pattern).
 check_live "W1: the republish stages beside the live manifest (#1035)" \
     "$MIG" -qF 'mktemp "${dm_dir:?}/manifest.conf.opk-new.XXXXXX"'
 check_absent "W1: no bare-TMPDIR staging twin for the republish (#1035)" \
@@ -1466,6 +1466,22 @@ if printf '%s\n' "$_w1d_out" | grep -q 'cannot stage the manifest republish' &&
     pass "W1 d: staging-mktemp failure warns with the named staging cause, line kept"
 else
     fail "W1 d: staging failure arm (out=$(printf '%s\n' "$_w1d_out" | head -3))"
+fi
+# e) the adoption failure arm (L1: the fail-soft spot executed): a
+# chown stub refusing the adoption warns and SKIPS the flip — the
+# manifest keeps its line (the drop stays unpublished), no twin leaks,
+# never an un-adopted flip.
+_w1e="$(work_new)"
+mkdir -p "$_w1e"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1e/manifest.conf"
+_w1e_out="$(_w1drv "$_w1e" \
+    'chown() { return 1; }')" || true
+if printf '%s\n' "$_w1e_out" | grep -q 'could not adopt the manifest' &&
+    grep -q '^OK|projA|' "$_w1e/manifest.conf" &&
+    [ -z "$(find "$_w1e" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    pass "W1 e: failed adoption warns and keeps the line, no un-adopted flip"
+else
+    fail "W1 e: adoption failure arm (out=$(printf '%s\n' "$_w1e_out" | head -3))"
 fi
 # c V2 functional: the mktemp failure arm — a dead TMPDIR fails the
 # helper's staging mktemp; warn and keep (never a silent skip).
