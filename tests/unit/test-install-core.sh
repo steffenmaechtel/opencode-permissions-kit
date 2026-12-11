@@ -1824,6 +1824,46 @@ if [ -n "$_f17i_block" ]; then
     else
         fail "install.sh: chown fail-soft arm must still flip (out=$_f17i_out2) (#482 F17)"
     fi
+    # W2 (#1035): a DIRECTORY swapped onto the policy.json name refuses
+    # loud BEFORE staging — GNU mv relocates the twin INSIDE the dir,
+    # rc 0, the flip "succeeds" with no pin at the name and the failure
+    # arm never fires. The stub's test answers rc 0 (the planted-dir
+    # shape); the extract flows through the divergent gate (the cat
+    # stub returns the kit-shaped bytes, so the != fails into the else
+    # arm) and trips the new -d gate before the staging tee. No TEE/MV
+    # row proves the ordering: the gate sits before every staging op.
+    _f17i_dir_rc=0
+    _f17i_dir_out=$(
+        sh -c '
+            _tmp_track() { echo "TRACK $1" >&2; }
+            ui_success() { :; }
+            ui_info() { :; }
+            ui_warn() { :; }
+            ui_detail() { :; }
+            log() { :; }
+            sudo() {
+                case "$1" in
+                    mkdir | chown | chmod) return 0 ;;
+                    test) return 0 ;;
+                    cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
+                        printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
+                    tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+                    mv) shift; case "$1" in -*) shift ;; esac
+                        printf "MV %s -> %s\n" "$1" "$2" ;;
+                    *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+                esac
+            }
+            eval "$1"
+        ' sh "$_f17i_block" 2>&1
+    ) || _f17i_dir_rc=$?
+    if [ "$_f17i_dir_rc" -ne 0 ] &&
+        printf '%s' "$_f17i_dir_out" | grep -qF '/etc/openchamber/policy.json is a directory — cannot write the pin' &&
+        ! printf '%s' "$_f17i_dir_out" | grep -q 'TEE /etc/openchamber/policy.json' &&
+        ! printf '%s' "$_f17i_dir_out" | grep -q 'TRACK /etc/openchamber/policy.json'; then
+        pass "install.sh: a directory at the policy.json name refuses loud before staging (#1035 W2)"
+    else
+        fail "install.sh: planted-directory gate (rc=$_f17i_dir_rc out=$_f17i_dir_out) (#1035 W2)"
+    fi
 else
     fail "openchamber install block extractable (#482 F17)"
 fi
@@ -2267,6 +2307,17 @@ _s902_eval() { # $1 = fragment; sets _s902_out / _s902_rc
     ' sh "$1" 2>&1) || _s902_rc=$?
 }
 
+# V3 (#1036 a V3): the probe must ride the write's authority (sudo) —
+# the wave's plain [ -d ] forms stat below their own sudo writes and
+# read false under the #164 scenario (non-root caller + non-searchable
+# parent), passing the gate into the silent rc 0 absorption. Source
+# form pins: the property is cross-authority, a same-user sandbox
+# drive cannot discriminate it.
+check_live "projects.conf gate probes at the write's authority (#1036 a V3)" \
+    "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/projects.conf; then'
+check_live "install.conf stamp gate probes at the write's authority (#1036 a V3)" \
+    "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/install.conf; then'
+
 # Root-safe failure injection (#902 a A7): the legs fail a write by stubbing
 # the sudo'd tool (tee/sed) instead of file modes — root reads/writes through
 # modes, so mode-based legs would red spuriously on a root runner. Absent
@@ -2487,6 +2538,25 @@ if [ "$_s902_rc" -ne 0 ] &&
 else
     fail "install.conf stamp newline-socket arm (rc=$_s902_rc out=$_s902_out) (#932 S3)"
 fi
+# W2 (#1035): a DIRECTORY at the install.conf name refuses loud BEFORE
+# the staging tee — GNU mv relocates the twin INSIDE the dir, rc 0, the
+# flip arm never fires, the staged tee lands inside the plant. The gate
+# rides inside the S3 cut, so every drive above exercised its green
+# path (dir absent, the stamp flows through).
+rm -f "${_s902_conf:?}"
+mkdir -p "$_s902_conf"
+_s932_drv "OPENCODE_GROUP=grp932
+OPENCODE_DOCKER_HOST=unix:///run/user/1000/docker.sock
+OPENCODE_PODMAN_SOCKET="
+if [ "$_s902_rc" -ne 0 ] &&
+    printf '%s' "$_s902_out" | grep -qF "$_s902_conf is a directory — cannot write it" &&
+    [ -d "$_s902_conf" ] &&
+    [ -z "$(find "$_s902_conf" -mindepth 1 -print -quit 2>/dev/null)" ]; then
+    pass "install.conf stamp: a directory at the conf name refuses loud before staging (#1035 W2)"
+else
+    fail "install.conf stamp planted-directory arm (rc=$_s902_rc out=$_s902_out) (#1035 W2)"
+fi
+rm -rf "${_s902_conf:?}"
 # The re-stamp acceptance is the same write surface (the provisioner
 # output interpolates through sed into the root-sourced conf): a valid
 # value adopts, a garbage value keeps the variable at its stamped form

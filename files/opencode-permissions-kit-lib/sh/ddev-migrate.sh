@@ -932,20 +932,82 @@ ddev_migrate_import() {
         echo "ddev-migrate: manifest found but unreadable (timeout or permissions) — refusing to import from $dm_dir"
         return 1
     fi
+    # Capture the manifest's type/inode/owner/mode for the republish
+    # adoption (#985 pattern, #1036 c T1): ONE stat beside the gated
+    # staging read (GNU stat defaults to lstat — a planted symlink
+    # reports as "symbolic link", never its target's 4755), and a
+    # second stat re-reads type+inode so a swap between the two reads
+    # discards the capture (#1036 d U1). The republish adoption
+    # applies the verified literals to the twin in the root-only
+    # stage and never re-resolves any dump-dir path at publish time
+    # (#1036 b R2's chain, closed at the publish site). LC_ALL=C on
+    # both reads: %F is gettext-translated — under a non-C locale a
+    # regular file never matches the canonical text and the adoption
+    # silently disarms (#1036 e W1; the house scrub idiom). Residual,
+    # disclosed: the capture inherits the staging read's import-start
+    # trust — values captured at import start, beside the content
+    # read; a swap in the cat→capture window pairs legit content with
+    # foreign owner/mode, bounded by the ino re-read (capture↔re-read)
+    # and by the manifest being a data file in a dir the agent can
+    # already replace outright (the documented S6 stat-to-read
+    # residual, once per import; anything but a regular — including
+    # regular empty — file at the name publishes the kit-default
+    # mktemp mode).
+    dm_ref_type=
+    dm_ref_own=
+    dm_ref_mode=
+    if [ -n "$dm_found" ]; then
+        _dm_cap=$(LC_ALL=C stat -c '%F|%d:%i|%u:%g|%a' "$dm_found" 2>/dev/null) || _dm_cap=
+        dm_ref_type=${_dm_cap%%|*}
+        _dm_rest=${_dm_cap#*|}
+        _dm_ref_ino=${_dm_rest%%|*}
+        _dm_rest=${_dm_rest#*|}
+        dm_ref_own=${_dm_rest%%|*}
+        dm_ref_mode=${_dm_rest##*|}
+        # "regular empty file" is GNU %F's shape for a zero-byte file —
+        # the resume contract publishes empty manifests (#1036 e W3).
+        case "$dm_ref_type" in
+            "regular file" | "regular empty file") ;;
+            *)
+                dm_ref_type=
+                dm_ref_own=
+                dm_ref_mode=
+                ;;
+        esac
+        if [ -n "$dm_ref_own" ]; then
+            _dm_now=$(LC_ALL=C stat -c '%d:%i|%F' "$dm_found" 2>/dev/null) || _dm_now=
+            { [ "${_dm_now%%|*}" = "$_dm_ref_ino" ] &&
+                [ "${_dm_now##*|}" = "regular file" ]; } || {
+                dm_ref_type=
+                dm_ref_own=
+                dm_ref_mode=
+            }
+        fi
+    fi
 
     # The residual manifest (#568 b Y1): a root-owned working copy of
     # the staged manifest — the loop's drops edit IT, never a path in
     # the dump dir. The dump dir is agent-owned 750/no-sticky (the
     # operand gate's own words below), and root must never open a path
-    # inside it for reading OR writing — the one sanctioned exception
-    # is the gated staging read below (regular-file gate + bounded
-    # cat, S6: never through a name that can be a link)
+    # inside it for reading OR writing — the sanctioned exceptions are
+    # the gated staging read below (regular-file gate + bounded
+    # cat, S6: never through a name that can be a link) and the
+    # republish twin's root-only staging dir under the dump dir's
+    # parent (a 700 mktemp -d dir the agent cannot reach — #1036 a V1)
     # (0.0.44a V3 / 0.0.45c S6 in this file): the wave-a drop shape
     # (grep from + redirect into the
     # dump dir) re-opened both symlink holes those invariants ban.
-    # Publication goes through cat-into-root-temp + mv only — rename
-    # replaces a planted link, never follows it (V3 layer 2, the
-    # export side's _dma_pub discipline).
+    # Publication goes through cat-into-staging-twin + mv only — the
+    # staging twin lives in the root-only stage dir under the dump
+    # dir's parent (same filesystem as dm_dir, so the mv is a pure
+    # rename — unless the dump-dir operand crosses a filesystem
+    # boundary itself (a mountpoint or a symlinked operand — dm_dir is
+    # used as-is, no canonicalization), where the copy-over window
+    # returns: #1036 b M5, #1036 c T3):
+    # rename replaces a planted link, never follows it — V3 layer 2,
+    # the export side's _dma_pub discipline; a $TMPDIR stage could
+    # cross a filesystem boundary, where mv degenerates to copy-over
+    # onto the live name, #1035 W1.
     dm_resid=$(mktemp) || {
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
         echo "ddev-migrate: cannot create a residual manifest temp (disk full?)"
@@ -994,37 +1056,94 @@ ddev_migrate_import() {
  a re-run will re-import it" >&2
             return 0
         }
-        _ddp_p=$(mktemp 2>/dev/null) || {
-            echo "    warn: cannot stage the manifest republish for $_ddp_show —""\
- a re-run will re-import it" >&2
+        # Stage in a ROOT-ONLY directory (mktemp -d 700) under the dump
+        # dir's PARENT — the backup root for the default flow (root-owned
+        # 755: the agent traverses, never writes; a custom dump-dir
+        # operand keeps its own parent's exposure — root chose that
+        # operand). Staging INSIDE the agent-owned dump dir handed the
+        # agent a create→open race (#1036 a V1): rename the fresh twin
+        # aside, plant a symlink at the now-known name, and root streams
+        # the residual through it — the redirect and the --reference
+        # legs follow the link (probed). The parent-rooted stage is
+        # agent-untouchable, and dm_dir lives inside the same tree, so
+        # the flip stays a same-filesystem rename(2) (the #985/#1013
+        # staged-flip shape — a $TMPDIR stage could cross a filesystem
+        # boundary, where mv replaces the destination with a fresh
+        # streamed copy: probed on GNU coreutils 9.4, a kill mid-copy
+        # left the live manifest a truncated partial, the pre-copy
+        # content gone). Named-cause guards per the #364 class — each
+        # cause names its staging location.
+        _ddp_stage=$(mktemp -d "$(dirname "${dm_dir:?}")/.root-stage-import.XXXXXX" 2>/dev/null) || {
+            echo "    warn: cannot create a root-only staging dir for $_ddp_show""\
+ (backup root unwritable?) — a re-run will re-import it" >&2
+            return 0
+        }
+        command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$_ddp_stage"
+        _ddp_p=$(mktemp "${_ddp_stage}/manifest.conf.opk-new.XXXXXX" 2>/dev/null) || {
+            rm -rf "$_ddp_stage" 2>/dev/null || true
+            echo "    warn: cannot stage the manifest republish for $_ddp_show""\
+ (staging dir unwritable?) — a re-run will re-import it" >&2
             return 0
         }
         command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$_ddp_p"
         cat "$dm_resid" >"$_ddp_p" 2>/dev/null || {
             rm -f "$_ddp_p" 2>/dev/null || true
+            rm -rf "$_ddp_stage" 2>/dev/null || true
             echo "    warn: could not copy the residual manifest for $_ddp_show —""\
  a re-run will re-import it" >&2
             return 0
         }
+        # Adopt the manifest's owner/mode CAPTURED at the gated
+        # staging read (#985 adoption pattern, #1036 c T1): the values
+        # come from the verified regular file — the apply targets the
+        # twin in the root-only stage and never re-resolves any
+        # dump-dir path, so a mid-loop plant at manifest.conf cannot
+        # inject a setuid mode (the R2 chain stays closed; a symlinked
+        # or special manifest.conf at publish time is simply replaced
+        # by the rename — V3 layer 2). No captured values = the
+        # kit-default mktemp mode publishes. Best-effort like every
+        # arm in this helper: a failed adoption skips the flip (the
+        # drop stays unpublished, a re-run re-imports), never flips an
+        # un-adopted twin.
+        if [ "${dm_ref_type:-}" = "regular file" ] &&
+            [ -n "$dm_ref_own" ] && [ -n "$dm_ref_mode" ]; then
+            if ! {
+                chown -- "$dm_ref_own" "$_ddp_p" 2>/dev/null &&
+                    chmod -- "$dm_ref_mode" "$_ddp_p" 2>/dev/null
+            }; then
+                rm -f "$_ddp_p" 2>/dev/null || true
+                rm -rf "$_ddp_stage" 2>/dev/null || true
+                echo "    warn: could not adopt the manifest's mode/ownership for $_ddp_show —""\
+ a re-run will re-import it" >&2
+                return 0
+            fi
+        fi
         # Directory-destination guard (#568 c U1): mv -f into an
         # existing DIRECTORY moves the temp INTO it (rc 0, silent) —
         # an agent-owned dir swap mid-run must not turn the publish
         # into a silent no-op plus a stray root file in the dump dir.
         if [ -d "${dm_dir:?}/manifest.conf" ]; then
             rm -f "$_ddp_p" 2>/dev/null || true
+            rm -rf "$_ddp_stage" 2>/dev/null || true
             echo "    warn: dump manifest path is a directory — could not republish""\
  after dropping $_ddp_show — a re-run will re-import it" >&2
             return 0
         fi
         # Rename-only publish: replaces a planted manifest.conf link
         # itself, never opens its target (V3 layer 2). dm_dir rides :?
-        # (L5 belt — this runs as root).
+        # (L5 belt — this runs as root). The twin is stage-side, so the
+        # mv renames across the dump dir boundary (same filesystem —
+        # the stage sits under the dump dir's parent; mountpoint or
+        # symlinked dump-dir operands are the cross-fs edges,
+        # #1036 b M5, #1036 c T3).
         mv -f "$_ddp_p" "${dm_dir:?}/manifest.conf" 2>/dev/null || {
             rm -f "$_ddp_p" 2>/dev/null || true
+            rm -rf "$_ddp_stage" 2>/dev/null || true
             echo "    warn: could not republish the dump manifest after""\
  dropping $_ddp_show — a re-run will re-import it" >&2
             return 0
         }
+        rm -rf "$_ddp_stage" 2>/dev/null || true
         return 0
     }
 

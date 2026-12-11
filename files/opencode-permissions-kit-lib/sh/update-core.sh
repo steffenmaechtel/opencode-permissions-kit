@@ -356,6 +356,17 @@ update_redeploy_openchamber() {
             ui_detail "force it with: sudo opk openchamber-secure (replaces the file)"
             log "openchamber policy pin NOT re-applied: existing file diverges (admin-owned)"
         else
+            # Planted-directory gate (#1035 W2, the ensure_local_file
+            # gate's shape): mv with a DIRECTORY at the destination
+            # relocates the twin INSIDE it, rc 0 — the flip "succeeds"
+            # with no pin at the name, the failure arm never fires.
+            # Refuse loud before staging; the probe rides the write's
+            # authority (sudo, the #164 rule).
+            if sudo test -d /etc/openchamber/policy.json; then
+                ui_warn "openchamber policy pin NOT re-applied: /etc/openchamber/policy.json is a directory — left untouched"
+                log "openchamber policy pin NOT re-applied: policy.json is a directory"
+                return 0
+            fi
             sudo mkdir -p /etc/openchamber
             # Atomic stage+mv (#211 a F17, opk twin): the live policy.json
             # flips via rename only — a kill mid-tee used to leave a
@@ -1933,6 +1944,15 @@ update_finalize_install_conf() {
     # grep above) append exactly once each, in a fixed order. The rewrite
     # stays idempotent: a re-run re-stamps the same values over the same
     # keep.
+    # Planted-directory gate (#1035 W2, the ensure_local_file gate's
+    # shape): mv with a DIRECTORY at the destination relocates the
+    # twin INSIDE it, rc 0 — the flip "succeeds" with no conf at the
+    # name, the failure arm never fires. Refuse loud before staging
+    # (the gate->op window is the accepted house shape); the probe
+    # rides the write's authority (sudo — the #164 rule, #1036 a V3).
+    if sudo test -d "$CONFDIR/install.conf"; then
+        die "cannot rewrite $CONFDIR/install.conf (it is a directory) — install.conf left untouched"
+    fi
     _INSTALL_CONF_TMP="$CONFDIR/install.conf.opk-new.$$"
     _tmp_track "$_INSTALL_CONF_TMP"
     _ic_rc=0
