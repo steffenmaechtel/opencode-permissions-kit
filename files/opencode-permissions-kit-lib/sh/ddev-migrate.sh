@@ -943,9 +943,12 @@ ddev_migrate_import() {
     # (0.0.44a V3 / 0.0.45c S6 in this file): the wave-a drop shape
     # (grep from + redirect into the
     # dump dir) re-opened both symlink holes those invariants ban.
-    # Publication goes through cat-into-root-temp + mv only — rename
-    # replaces a planted link, never follows it (V3 layer 2, the
-    # export side's _dma_pub discipline).
+    # Publication goes through cat-into-staging-twin + mv only — the
+    # staging twin lives BESIDE the destination (same filesystem, so
+    # the mv is a pure rename: rename replaces a planted link, never
+    # follows it — V3 layer 2, the export side's _dma_pub discipline;
+    # a $TMPDIR stage could cross a filesystem boundary, where mv
+    # degenerates to copy-over onto the live name, #1035 W1).
     dm_resid=$(mktemp) || {
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
         echo "ddev-migrate: cannot create a residual manifest temp (disk full?)"
@@ -994,9 +997,19 @@ ddev_migrate_import() {
  a re-run will re-import it" >&2
             return 0
         }
-        _ddp_p=$(mktemp 2>/dev/null) || {
-            echo "    warn: cannot stage the manifest republish for $_ddp_show —""\
- a re-run will re-import it" >&2
+        # Stage BESIDE the destination (the #985/#1013 staged-flip
+        # shape, #1035 W1): mktemp in $TMPDIR could sit on another
+        # filesystem, where mv cannot rename — it copies onto the
+        # destination name (open O_TRUNC, then stream), so a kill
+        # mid-copy truncates the live resume manifest and the
+        # truncate-open FOLLOWS a planted manifest.conf link —
+        # silently inverting the rename-only property the block's own
+        # contract announces. Same-directory staging keeps the flip a
+        # pure rename(2). Named-cause guard per the #364 class — the
+        # cause is the staging dir (the dump dir), no longer $TMPDIR.
+        _ddp_p=$(mktemp "${dm_dir:?}/manifest.conf.opk-new.XXXXXX" 2>/dev/null) || {
+            echo "    warn: cannot stage the manifest republish for $_ddp_show""\
+ (staging dir unwritable?) — a re-run will re-import it" >&2
             return 0
         }
         command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$_ddp_p"
@@ -1006,6 +1019,24 @@ ddev_migrate_import() {
  a re-run will re-import it" >&2
             return 0
         }
+        # Adopt the manifest's mode/ownership onto the staged twin
+        # BEFORE the flip when the manifest pre-exists (the #985
+        # adoption pattern): the flip must not silently re-mode the
+        # live manifest to the mktemp default. Best-effort like every
+        # arm in this helper: a failed adoption skips the flip (the
+        # drop stays unpublished, a re-run re-imports), never flips an
+        # un-adopted twin.
+        if [ -e "${dm_dir:?}/manifest.conf" ]; then
+            if ! {
+                chown --reference="${dm_dir:?}/manifest.conf" "$_ddp_p" 2>/dev/null &&
+                    chmod --reference="${dm_dir:?}/manifest.conf" "$_ddp_p" 2>/dev/null
+            }; then
+                rm -f "$_ddp_p" 2>/dev/null || true
+                echo "    warn: could not adopt the manifest's mode/ownership for $_ddp_show —""\
+ a re-run will re-import it" >&2
+                return 0
+            fi
+        fi
         # Directory-destination guard (#568 c U1): mv -f into an
         # existing DIRECTORY moves the temp INTO it (rc 0, silent) —
         # an agent-owned dir swap mid-run must not turn the publish

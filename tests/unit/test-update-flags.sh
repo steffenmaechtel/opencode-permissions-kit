@@ -953,9 +953,11 @@ OC164_BLOCK="$(sed -n '/^        _oc_expected=/,/^        fi$/p' "$UPDATE_CORE")
 # confusing S1/S2 'got:' dump (the block is 41 lines: 21 after #211 a
 # F17's atomic stage+mv, +7 from #211 b W8's trap registration and mv
 # -semantics comments, +1 from the #346 wave-2 area comment shape, +12
-# from #902's observed staging if/else — the tee/chmod/mv arms branch).
+# from #902's observed staging if/else — the tee/chmod/mv arms branch,
+# +10 from #1035 W2's planted-directory gate — the sudo test -d refusal
+# arm rides inside the cut, its stub flows through test's rc).
 if [ -n "$OC164_BLOCK" ] &&
-    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 45 ] &&
+    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 62 ] &&
     printf '%s' "$OC164_BLOCK" | grep -qF 'sudo test -f /etc/openchamber/policy.json'; then
     pass "openchamber gate block extractable from update-core.sh (issue #164)"
 else

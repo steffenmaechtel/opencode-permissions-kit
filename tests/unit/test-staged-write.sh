@@ -1212,6 +1212,37 @@ else
     fail "projects.conf block extraction/sandbox (empty or unrewritten absolute path:$_f19p_leak) (#482 F19, #497 a S3, #497 b B1)"
 fi
 
+# W2 (#1035): a DIRECTORY swapped onto the projects.conf name refuses
+# loud BEFORE staging — GNU mv relocates the twin INSIDE the dir, rc 0,
+# the flip "succeeds" with no conf at the name and the failure arm
+# never fires. The gate rides inside the cut, so the green drive above
+# exercised its pass-through (dir absent). Planted leg: the refusal
+# fires, the dir stays, and no TRACK row proves nothing was staged —
+# the gate sits before the temp registration, the first staging op.
+if [ -n "$_f19p_block" ] && [ -z "$_f19p_leak" ]; then
+    rm -f "${_F19P:?}/etc/projects.conf"
+    mkdir -p "$_F19P/etc/projects.conf"
+    _f19pd_rc=0
+    _f19pd_out=$(
+        sh -c '
+            sudo() { "$@"; }
+            _tmp_track() { echo "TRACK $1" >&2; }
+            log() { echo "log: $*"; }
+            PROJECTS_ROOTS="root-a root-b"
+            eval "$1"
+        ' _ "$_f19p_block" 2>&1
+    ) || _f19pd_rc=$?
+    if [ "$_f19pd_rc" -ne 0 ] &&
+        printf '%s' "$_f19pd_out" | grep -qF "$_F19P/etc/projects.conf is a directory — cannot write it" &&
+        [ -d "$_F19P/etc/projects.conf" ] &&
+        [ -z "$(find "$_F19P/etc/projects.conf" -mindepth 1 -print -quit 2>/dev/null)" ] &&
+        ! printf '%s' "$_f19pd_out" | grep -qF 'TRACK'; then
+        pass "projects.conf: a directory at the conf name refuses loud before staging (#1035 W2)"
+    else
+        fail "projects.conf planted-directory arm (rc=$_f19pd_rc out=$_f19pd_out) (#1035 W2)"
+    fi
+fi
+
 # Sandbox scanner firing pin (#497 c M3): the SAME scanner the drive
 # guards gate on stays exercised in-suite — a synthetic foreign
 # absolute path must surface as a leak (leak arm) and a scratch-bound

@@ -1087,6 +1087,23 @@ check_live "c U1: directory-destination guard warns, import side (static presenc
     "$MIG" -qF 'dump manifest path is a directory'
 check_live "c U1: export-side add arm carries the same guard (class sweep)" \
     "$MIG" -qF 'the stage copy stays authoritative'
+# W1 (#1035): the republish stages BESIDE the live manifest — the
+# #985/#1013 staged-flip shape. The bare $TMPDIR stage of the pre-fix
+# shape could sit on another filesystem, where mv degenerates to
+# copy-over onto the live name (open O_TRUNC, then stream): a kill
+# mid-copy truncates the resume manifest and the truncate-open follows
+# a planted manifest.conf link — inverting the rename-only property
+# the block's contract announces exactly on the hosts where it was
+# claimed. The twin now adopts the manifest's mode/ownership when it
+# pre-exists (#985 adoption pattern).
+check_live "W1: the republish stages beside the live manifest (#1035)" \
+    "$MIG" -qF 'mktemp "${dm_dir:?}/manifest.conf.opk-new.XXXXXX"'
+check_absent "W1: no bare-TMPDIR staging twin for the republish (#1035)" \
+    "$MIG" -qF '_ddp_p=$(mktemp 2>/dev/null)'
+check_live "W1: the staging guard names the staging dir (the #364 class)" \
+    "$MIG" -qF '(staging dir unwritable?)'
+check_live "W1: the twin adopts the manifest's mode/ownership before the flip (#985 pattern)" \
+    "$MIG" -qF 'chown --reference="${dm_dir:?}/manifest.conf" "$_ddp_p"'
 # d W2 (maintainer steer, 2026-11-16): the two export guards share
 # their warn text byte-for-byte, so the statics above are union-shaped
 # — per-arm pins scope the grep to each function body, and reverting
@@ -1300,11 +1317,14 @@ fi
 if [ ! -f "$_w5x2/dumps/manifest.conf" ]; then
     fail "D3/X2: the published manifest vanished (must be present-and-empty)"
 fi
-# c V2 functional: the publish-mv failure arm — a read-only dump dir
-# makes the final rename fail (EACCES on the dest dir); the drop must
-# WARN (b X3's whole point), never silently keep. User-run by policy:
-# under root, CAP_DAC_OVERRIDE defeats the 555 mode, the publish mv
-# succeeds and this leg reds spuriously (same caveat as the 5c leg).
+# c V2 functional: the publish-mv failure arm — the publish rename
+# fails (a prelude mv stub refuses exactly the flip onto the live
+# manifest, everything else passes through); the drop must WARN (b X3's
+# whole point), never silently keep. Reworked for #1035 W1: the old
+# read-only-dir leg fails the NEW beside-destination staging mktemp
+# first (the staging now lives in the dump dir), and the 555 mode is
+# defeated by root's CAP_DAC_OVERRIDE anyway — the mv stub drives the
+# publish arm root-safe and independent of where the twin is staged.
 _w5v2="$(work_new)"
 mkdir -p "$_w5v2/dumps" "$_w5v2/tmp"
 printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w5v2/dumps/manifest.conf"
@@ -1315,18 +1335,18 @@ printf 'A\n' >"$_w5v2/dumps/a.sql.gz"
         'dm_extra=' 'dm_ok=0' 'dm_failed=""' \
         '_ddev_migrate_run_as() { return 0; }' \
         'dm_manifest=$(mktemp)' \
-        'dm_resid=$(mktemp)'
+        'dm_resid=$(mktemp)' \
+        'mv() { if [ "$3" = "$dm_dir/manifest.conf" ]; then return 1; fi; command mv "$@"; }'
     printf 'cat "$1/manifest.conf" >"$dm_manifest" && cat "$dm_manifest" >"$dm_resid"\n'
     sed -n '/^_ddev_migrate_show()/,/^}/p' "$MIG"
     sed -n '/^    _dmi_drop_publish()/,/^    }/p' "$MIG"
     sed -n "/while IFS='|' read -r dm_st dm_n dm_ar dm_f; do/,/done <\"\$dm_manifest\"/p" "$MIG"
     printf 'rm -f "$dm_manifest" "$dm_resid"\n'
 } >"$_w5v2/run.sh"
-chmod 555 "$_w5v2/dumps"
 _w5v2_out="$(TMPDIR="$_w5v2/tmp" sh "$_w5v2/run.sh" "$_w5v2/dumps" 2>&1)" || true
-chmod 755 "$_w5v2/dumps"
 if printf '%s\n' "$_w5v2_out" | grep -q 'could not republish the dump manifest' &&
-    grep -q '^OK|projA|' "$_w5v2/dumps/manifest.conf"; then
+    grep -q '^OK|projA|' "$_w5v2/dumps/manifest.conf" &&
+    [ -z "$(find "$_w5v2/dumps" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
     pass "X3: failed publish warns and keeps the line (publish-mv arm executed)"
 else
     fail "X3: publish failure must warn and keep (out=$(printf '%s\n' "$_w5v2_out" | head -4))"
@@ -1357,6 +1377,95 @@ if printf '%s\n' "$_w5u1_out" | grep -q 'dump manifest path is a directory' &&
     pass "U1: directory-shaped manifest trips the guard, nothing absorbed into it"
 else
     fail "U1: dir swap must warn and absorb nothing (out=$(printf '%s\n' "$_w5u1_out" | head -3))"
+fi
+
+# W1 functional (#1035), helper-level drives — the republish staging.
+# Four legs, each driving _dmi_drop_publish directly on scratch
+# operands (real mktemp/cat/mv, no root needed at this layer):
+#   a) the staging TEMPLATE is the beside-destination form — the
+#      recording mktemp logs the template it is called with, and the
+#      bare-TMPDIR call of the pre-fix shape logs none, so this leg is
+#      the fix's discriminator on a same-fs host;
+#   b) the rename-only contract: a planted manifest.conf SYMLINK is
+#      replaced by the flip, the victim keeps its bytes (never opened);
+#   c) the #985 adoption: a pre-existing manifest's mode survives the
+#      republish (without adoption the twin flips at mktemp's 600);
+#   d) the staging-mktemp failure arm: a mktemp refusing exactly the
+#      beside-destination template warns with the named staging cause
+#      and keeps the line (the pre-fix bare call slips past the stub
+#      and publishes, so the leg reds on the old shape, root included).
+_w1drv() { # $1 = scratch dir; $2.. = prelude lines; stdout+stderr
+    _w1d="$1"
+    shift
+    {
+        printf '%s\n' \
+            'dm_dir=$1' \
+            'dm_resid=$1/resid' \
+            'MKTEMP_LOG=$1/mktemp.log'
+        printf '%s\n' "$@"
+        printf 'printf "OK|projA|127.0.0.1|a.sql.gz\\nOK|projB|127.0.0.1|b.sql.gz\\n" >"$dm_resid"\n'
+        sed -n '/^_ddev_migrate_show()/,/^}/p' "$MIG"
+        sed -n '/^    _dmi_drop_publish()/,/^    }/p' "$MIG"
+        printf '_dmi_drop_publish projA\n'
+    } >"$_w1d/run.sh"
+    sh "$_w1d/run.sh" "$_w1d" 2>&1
+}
+# a) the beside-destination staging template (the fix discriminator).
+# The recording mktemp logs to a MARKER FILE, not stderr: both helper
+# mktemp calls carry 2>/dev/null at the call site, so stderr logging
+# would be swallowed by the very redirection the shape guard carries
+# (the marker-file proof is the #1033 b B3 recurl idiom).
+_w1a="$(work_new)"
+mkdir -p "$_w1a"
+_w1a_out="$(_w1drv "$_w1a" \
+    'mktemp() { printf "%s\n" "$*" >>"$MKTEMP_LOG"; command mktemp "$@"; }')" || true
+if grep -qF "$_w1a/manifest.conf.opk-new.XXXXXX" "$_w1a/mktemp.log" 2>/dev/null &&
+    grep -q '^OK|projB|' "$_w1a/manifest.conf" &&
+    ! grep -q '^OK|projA|' "$_w1a/manifest.conf" &&
+    [ -z "$(find "$_w1a" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    pass "W1 a: the republish stages beside the destination (template logged), flip renames"
+else
+    fail "W1 a: staging template leg (log=$(cat "$_w1a/mktemp.log" 2>/dev/null | tr '\n' ';') manifest=$(cat "$_w1a/manifest.conf" 2>/dev/null | tr '\n' ';'))"
+fi
+# b) the rename-only contract against a planted link.
+_w1b="$(work_new)"
+mkdir -p "$_w1b"
+printf 'PRECIOUS\n' >"$_w1b/victim"
+ln -s victim "$_w1b/manifest.conf"
+_w1b_out="$(_w1drv "$_w1b")" || true
+if [ "$(cat "$_w1b/victim")" = "PRECIOUS" ] &&
+    [ -f "$_w1b/manifest.conf" ] && [ ! -L "$_w1b/manifest.conf" ] &&
+    grep -q '^OK|projB|' "$_w1b/manifest.conf" &&
+    ! grep -q '^OK|projA|' "$_w1b/manifest.conf"; then
+    pass "W1 b: a planted manifest.conf symlink is replaced by the rename, victim intact"
+else
+    fail "W1 b: rename-only contract leg (victim=$(cat "$_w1b/victim" 2>/dev/null) link=$([ -L "$_w1b/manifest.conf" ] && echo yes || echo no))"
+fi
+# c) the #985 adoption leg: the pre-existing manifest's mode survives.
+_w1c="$(work_new)"
+mkdir -p "$_w1c"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1c/manifest.conf"
+chmod 640 "$_w1c/manifest.conf"
+_w1c_out="$(_w1drv "$_w1c")" || true
+if [ "$(stat -c %a "$_w1c/manifest.conf")" = "640" ] &&
+    ! grep -q '^OK|projA|' "$_w1c/manifest.conf"; then
+    pass "W1 c: the republished manifest keeps the pre-existing mode (#985 adoption)"
+else
+    fail "W1 c: adoption leg (mode=$(stat -c %a "$_w1c/manifest.conf" 2>/dev/null) out=$(printf '%s\n' "$_w1c_out" | head -2))"
+fi
+# d) the staging-mktemp failure arm (root-safe, template-scoped stub).
+_w1d="$(work_new)"
+mkdir -p "$_w1d"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1d/manifest.conf"
+_w1d_out="$(_w1drv "$_w1d" \
+    'mktemp() { case "${1:-}" in *manifest.conf.opk-new*) return 1 ;; esac; command mktemp "$@"; }')" || true
+if printf '%s\n' "$_w1d_out" | grep -q 'cannot stage the manifest republish' &&
+    printf '%s\n' "$_w1d_out" | grep -q '(staging dir unwritable?)' &&
+    grep -q '^OK|projA|' "$_w1d/manifest.conf" &&
+    [ -z "$(find "$_w1d" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    pass "W1 d: staging-mktemp failure warns with the named staging cause, line kept"
+else
+    fail "W1 d: staging failure arm (out=$(printf '%s\n' "$_w1d_out" | head -3))"
 fi
 # c V2 functional: the mktemp failure arm — a dead TMPDIR fails the
 # helper's staging mktemp; warn and keep (never a silent skip).

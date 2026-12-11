@@ -921,6 +921,16 @@ do_plan_phase() {
         # the file is absent and leaves a pre-existing mode as-is on
         # re-install — neither branch ever loosens; config.sh's
         # projects_remove twin shares the contract (#508 a A6).
+        # Planted-directory gate (#1035 W2, the ensure_local_file
+        # gate's shape): mv with a DIRECTORY at the destination
+        # relocates the twin INSIDE it, rc 0 — the flip "succeeds"
+        # with no conf at the name, the failure arm never fires.
+        # Refuse loud before staging (the gate->op window is the
+        # accepted house shape).
+        if [ -d /etc/opencode-permissions-kit/projects.conf ]; then
+            echo "  error: /etc/opencode-permissions-kit/projects.conf is a directory — cannot write it" >&2
+            exit 1
+        fi
         _PRJ_CONF_TMP="/etc/opencode-permissions-kit/projects.conf.opk-new.$$"
         _tmp_track "$_PRJ_CONF_TMP"
         # Observed staging chain (#902 sweep): a failing tee/mv died un-named
@@ -995,6 +1005,15 @@ do_plan_phase() {
             exit 1
             ;;
     esac
+    # Planted-directory gate (#1035 W2, the ensure_local_file gate's
+    # shape): mv with a DIRECTORY at the destination relocates the
+    # twin INSIDE it, rc 0 — the flip "succeeds" with no conf at the
+    # name, the failure arm never fires. Refuse loud before staging
+    # (the gate->op window is the accepted house shape).
+    if [ -d /etc/opencode-permissions-kit/install.conf ]; then
+        echo "  error: /etc/opencode-permissions-kit/install.conf is a directory — cannot write it" >&2
+        exit 1
+    fi
     sudo tee "$_INSTALL_CONF_TMP" >/dev/null <<EOF || {
 DEFAULT_USER=$DEFAULT_USER
 OPENCODE_USER=$OPENCODE_USER
@@ -2433,6 +2452,17 @@ do_deploy_phase() {
         else
             ui_info "Pinning OpenChamber to the kit wrapper ..."
             sudo mkdir -p /etc/openchamber
+            # Planted-directory gate (#1035 W2, the ensure_local_file
+            # gate's shape): mv with a DIRECTORY at the destination
+            # relocates the twin INSIDE it, rc 0 — the flip "succeeds"
+            # with no pin at the name, the failure arm never fires.
+            # Refuse loud before staging; the probe rides the write's
+            # authority (sudo, the #164 rule — the F17 extract's stub
+            # answers test with rc 1, so the drives flow through).
+            if sudo test -d /etc/openchamber/policy.json; then
+                echo "  error: /etc/openchamber/policy.json is a directory — cannot write the pin" >&2
+                exit 1
+            fi
             # Atomic stage+mv (#482 F17, install twin of #211 a F17): the
             # live policy.json flips via rename only — a kill mid-tee used
             # to leave a truncated file and a silently inactive pin.

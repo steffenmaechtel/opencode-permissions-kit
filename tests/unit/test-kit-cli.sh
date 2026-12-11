@@ -419,6 +419,56 @@ else
     fail "openchamber-secure: flag-shaped DEFAULT_USER not refused (rc=$_ocr_rc got: $_ocr_out) (#892)"
 fi
 
+# W2 (#1035): a DIRECTORY swapped onto the policy.json name refuses loud
+# BEFORE staging — GNU mv relocates the twin INSIDE the dir, rc 0, the
+# flip "succeeds" with no pin at the name and the failure arm never
+# fires. Functional: the policy block is extracted with the scratch
+# path substituted (every /etc/openchamber operand rewritten — the
+# sandbox assert below verifies the rewrite, not trusting it), then
+# driven both ways on real fs: a clean destination flips through, a
+# planted directory refuses with the staging untouched.
+_ocw2="$WORK/oc-w2"
+mkdir -p "$_ocw2"
+_ocw2_block="$(sed -n '/^    mkdir -p \/etc\/openchamber$/,/^    ui_success "policy pin active/p' "$OCCORE" |
+    sed "s|/etc/openchamber|$_ocw2|g")"
+_ocw2_leak="$(printf '%s' "$_ocw2_block" | grep -F '/etc/openchamber' || true)"
+if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
+    pass "openchamber policy block extractable + scratch-prefixed (#1035 W2)"
+    _ocw2_drv() { # $1 = extra prelude; drives the block in a child sh
+        sh -c '
+            ui_error() { echo "error: $*" >&2; }
+            ui_info() { :; }
+            ui_success() { :; }
+            eval "$1"
+        ' sh "$_ocw2_block" 2>&1
+    }
+    # Green leg: the flip lands the pin, nothing stranded beside it.
+    _ocw2g_out="$(_ocw2_drv)" || true
+    if [ "$(cat "$_ocw2/policy.json" 2>/dev/null)" = '{ "opencodeBinary": "/usr/local/bin/opencode" }' ] &&
+        [ "$(ls -A "$_ocw2")" = "policy.json" ] &&
+        ! printf '%s' "$_ocw2g_out" | grep -qF 'error:'; then
+        pass "openchamber: the planted-directory gate passes a clean destination (green flow)"
+    else
+        fail "openchamber green leg broken (out=$_ocw2g_out ls=$(ls -A "$_ocw2")) (#1035 W2)"
+    fi
+    # Planted leg: refusal named, the dir stays empty (no twin inside).
+    rm -f "${_ocw2:?}/policy.json"
+    mkdir -p "$_ocw2/policy.json"
+    _ocw2p_rc=0
+    _ocw2p_out="$(_ocw2_drv)" || _ocw2p_rc=$?
+    if [ "$_ocw2p_rc" -ne 0 ] &&
+        printf '%s' "$_ocw2p_out" | grep -qF "$_ocw2/policy.json is a directory — cannot install the policy pin into it" &&
+        [ -z "$(find "$_ocw2/policy.json" -mindepth 1 -print -quit 2>/dev/null)" ]; then
+        pass "openchamber: a directory at the pin name refuses loud before staging (#1035 W2)"
+    else
+        fail "openchamber planted-directory arm (rc=$_ocw2p_rc out=$_ocw2p_out) (#1035 W2)"
+    fi
+else
+    fail "openchamber policy block extraction/sandbox (empty or unrewritten path:$_ocw2_leak) (#1035 W2)"
+fi
+check_live "openchamber: the planted-directory gate names the pin path (#1035 W2)" \
+    "$OCCORE" -qF 'is a directory — cannot install the policy pin into it'
+
 # (#894 a Q4): the three charset legs are one construct — a leg-only
 # deletion must flip a pin. Source half: the full pattern line at every
 # gated site (the opk site already carries one at test-ddev-hosts.sh).

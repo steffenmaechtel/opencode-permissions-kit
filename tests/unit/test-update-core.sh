@@ -1388,6 +1388,102 @@ else
     fail "group re-stamp newline arm broken (rc=$_w1n_rc out=$_w1n_out) (#932 W1+S2)"
 fi
 
+# --- W2 (#1035): planted-directory gates on the root-owned conf flips -------
+# A DIRECTORY swapped onto a flip destination makes GNU mv relocate the
+# twin INSIDE it, rc 0 — the flip "succeeds" with no conf at the name
+# and the failure arm never fires. Both gates refuse loud BEFORE
+# staging (the gate->op window is the accepted house shape).
+# Leg 1 — update_finalize_install_conf: the die fires on a planted dir
+# at $CONFDIR/install.conf, the live dir stays, nothing staged. Own
+# scratch conf (the later drives reuse $WORK/conf with a FILE there).
+_w2dir="$WORK/conf-w2-dir"
+mkdir -p "$_w2dir/install.conf"
+_w2d_rc=0
+_w2d_out=$(CONFDIR="$_w2dir" INSTALL_CONF="$_w2dir/install.conf" sh -c '
+    NEW_OPENCODE_GROUP=ocgrp KIT_BRANCH=stable VERSION=9.9.9 NEW_DDEV_VERSION=1.2.3
+    export NEW_OPENCODE_GROUP KIT_BRANCH VERSION NEW_DDEV_VERSION
+    die() { echo "die: $*"; exit 1; }
+    _tmp_track() { echo "TRACK $1" >&2; }
+    ui_success() { :; }
+    log() { :; }
+    sudo() { "$@"; }
+    . "$1"
+    update_finalize_install_conf
+' _ "$LIB" 2>&1) || _w2d_rc=$?
+if [ "$_w2d_rc" -ne 0 ] &&
+    printf '%s\n' "$_w2d_out" | grep -qF "cannot rewrite $_w2dir/install.conf (it is a directory)" &&
+    [ -d "$_w2dir/install.conf" ] &&
+    [ -z "$(find "$_w2dir/install.conf" -mindepth 1 -print -quit 2>/dev/null)" ] &&
+    ! printf '%s' "$_w2d_out" | grep -qF 'TRACK'; then
+    pass "install.conf rewrite: a directory at the conf name dies named before staging (#1035 W2)"
+else
+    fail "install.conf rewrite planted-directory arm (rc=$_w2d_rc out=$_w2d_out) (#1035 W2)"
+fi
+# Leg 2 — the openchamber re-apply twin, both directions through the
+# real function (extract_func; sudo stubbed — the fixed /etc path is
+# never touched, the stub's test IS the simulated filesystem).
+_w2oc_fn="$(extract_func "$LIB" update_redeploy_openchamber)"
+# Green leg: no directory planted (test answers 1) — the gate must NOT
+# fire; the flow reaches the staging tee and the flip.
+_w2ocg_out=$(OPENCHAMBER_POLICY=yes sh -c '
+    ui_warn() { echo "warn: $*"; }
+    ui_info() { :; }
+    ui_detail() { :; }
+    ui_success() { :; }
+    log() { echo "log: $*"; }
+    sudo() {
+        case "$1" in
+            test) return 1 ;;
+            mkdir | chown | chmod) return 0 ;;
+            tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+            mv) shift; case "$1" in -*) shift ;; esac
+                printf "MV %s -> %s\n" "$1" "$2" >&2 ;;
+            *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+        esac
+    }
+    eval "$1"
+    update_redeploy_openchamber
+' sh "$_w2oc_fn" 2>&1) || true
+if printf '%s' "$_w2ocg_out" | grep -q 'TEE /etc/openchamber/policy.json.opk-new\.' &&
+    printf '%s' "$_w2ocg_out" | grep -q 'MV /etc/openchamber/policy.json.opk-new\.[0-9]* -> /etc/openchamber/policy.json' &&
+    ! printf '%s' "$_w2ocg_out" | grep -qF 'is a directory'; then
+    pass "openchamber re-apply: the planted-directory gate passes a clean destination (green flow)"
+else
+    fail "openchamber re-apply green leg broken (out=$_w2ocg_out) (#1035 W2)"
+fi
+# Planted leg: the stub's test answers 0 — the simulated directory at
+# the policy.json name — and the gate refuses before any staging op
+# (no TEE/MV row), loud, as a NOT re-applied pair.
+_w2ocp_out=$(OPENCHAMBER_POLICY=yes sh -c '
+    ui_warn() { echo "warn: $*"; }
+    ui_info() { :; }
+    ui_detail() { :; }
+    ui_success() { :; }
+    log() { echo "log: $*"; }
+    sudo() {
+        case "$1" in
+            test) return 0 ;;
+            cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
+                printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
+            mkdir | chown | chmod) return 0 ;;
+            tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+            mv) shift; case "$1" in -*) shift ;; esac
+                printf "MV %s -> %s\n" "$1" "$2" >&2 ;;
+            *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+        esac
+    }
+    eval "$1"
+    update_redeploy_openchamber
+' sh "$_w2oc_fn" 2>&1) || true
+if printf '%s' "$_w2ocp_out" | grep -qF '/etc/openchamber/policy.json is a directory — left untouched' &&
+    printf '%s' "$_w2ocp_out" | grep -qF 'log: openchamber policy pin NOT re-applied: policy.json is a directory' &&
+    ! printf '%s' "$_w2ocp_out" | grep -qF 'TEE' &&
+    ! printf '%s' "$_w2ocp_out" | grep -qF 'MV'; then
+    pass "openchamber re-apply: a directory at the pin name skips loud before staging (#1035 W2)"
+else
+    fail "openchamber re-apply planted-directory arm (out=$_w2ocp_out) (#1035 W2)"
+fi
+
 # --- timeout two-class probe (#248) ----------------------------------------------
 # `command -v timeout` proves findability, not function: a broken-but-
 # findable timeout must degrade to the unguarded arm, not fail the

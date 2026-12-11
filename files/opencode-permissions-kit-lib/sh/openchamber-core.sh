@@ -88,6 +88,17 @@ openchamber_core() {
         ui_info "existing /etc/openchamber/policy.json diverges from the kit pin — replacing it"
     fi
     mkdir -p /etc/openchamber
+    # Planted-directory gate (#1035 W2, the ensure_local_file gate's
+    # shape): GNU mv with an existing DIRECTORY at the destination
+    # relocates the twin INSIDE it, rc 0 — the flip "succeeds" with no
+    # file at the name, the failure arm never fires, the staged twin
+    # strands inside the planted dir. Refuse loud before staging; the
+    # surviving gate->op window is the accepted house shape
+    # (doctor-core's own comment).
+    if [ -d /etc/openchamber/policy.json ]; then
+        ui_error "/etc/openchamber/policy.json is a directory — cannot install the policy pin into it"
+        exit 1
+    fi
     # Atomic stage+mv (#211 a F17, the 0.0.44a V10 sibling gap): a
     # kill mid-redirect used to leave a truncated/empty policy.json
     # and silently deactivate the pin — the live file now flips via
