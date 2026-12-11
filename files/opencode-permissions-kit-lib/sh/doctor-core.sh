@@ -2139,7 +2139,8 @@ PYEOF
         chmod "$_dt_mode" "$_dt_tmp" ||
             ui_kv_warn "detect" "could not set mode $_dt_mode on opk.json (mktemp default remains)"
         # (#356 a B2): a DIRECTORY swapped onto the opk.json name makes
-        # mv succeed by moving the temp INSIDE it (POSIX rename) -- the
+        # mv succeed by moving the temp INSIDE it (GNU mv's dest-is-dir
+        # handling; rename(2) itself fails EISDIR file->dir) -- the
         # -d conjunct refuses that loudly instead of letting the success
         # row claim a declaration that never happened
         if [ ! -L "$_dt_tmp" ] && [ ! -L "$DOCTOR_ROOT/opk.json" ] && [ ! -d "$DOCTOR_ROOT/opk.json" ]; then
