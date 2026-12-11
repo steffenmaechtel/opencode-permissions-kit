@@ -932,17 +932,46 @@ ddev_migrate_import() {
         echo "ddev-migrate: manifest found but unreadable (timeout or permissions) — refusing to import from $dm_dir"
         return 1
     fi
-    # Capture the manifest's owner/mode for the republish adoption
-    # (#985 pattern, #1036 c T1): ONE stat beside the gated staging
-    # read — dm_found is find's -type f match (regular; a symlink
-    # never matches), so the captured values come from the same
-    # verified inode the content read uses. The republish adoption
-    # later applies these CAPTURED values to the twin in the
-    # root-only stage and never re-resolves any dump-dir path, so a
-    # mid-loop plant at manifest.conf cannot inject a setuid mode
-    # (#1036 b R2's chain, closed at the publish site).
-    dm_ref_own=$(stat -c %u:%g "$dm_found" 2>/dev/null) || true
-    dm_ref_mode=$(stat -c %a "$dm_found" 2>/dev/null) || true
+    # Capture the manifest's type/inode/owner/mode for the republish
+    # adoption (#985 pattern, #1036 c T1): ONE stat beside the gated
+    # staging read (GNU stat defaults to lstat — a planted symlink
+    # reports as "symbolic link", never its target's 4755), and a
+    # second stat re-reads type+inode so a swap between the two reads
+    # discards the capture (#1036 d U1). The republish adoption
+    # applies the verified literals to the twin in the root-only
+    # stage and never re-resolves any dump-dir path at publish time
+    # (#1036 b R2's chain, closed at the publish site). Residual,
+    # disclosed: the capture inherits the staging read's import-start
+    # trust — values are as trusted as the content (the file's
+    # documented S6 stat-to-read residual, once per import; anything
+    # but a regular file at the name publishes the kit-default mktemp
+    # mode).
+    dm_ref_type=
+    dm_ref_own=
+    dm_ref_mode=
+    if [ -n "$dm_found" ]; then
+        _dm_cap=$(stat -c '%F|%d:%i|%u:%g|%a' "$dm_found" 2>/dev/null) || _dm_cap=
+        dm_ref_type=${_dm_cap%%|*}
+        _dm_rest=${_dm_cap#*|}
+        _dm_ref_ino=${_dm_rest%%|*}
+        _dm_rest=${_dm_rest#*|}
+        dm_ref_own=${_dm_rest%%|*}
+        dm_ref_mode=${_dm_rest##*|}
+        [ "$dm_ref_type" = "regular file" ] || {
+            dm_ref_type=
+            dm_ref_own=
+            dm_ref_mode=
+        }
+        if [ -n "$dm_ref_own" ]; then
+            _dm_now=$(stat -c '%d:%i|%F' "$dm_found" 2>/dev/null) || _dm_now=
+            { [ "${_dm_now%%|*}" = "$_dm_ref_ino" ] &&
+                [ "${_dm_now##*|}" = "regular file" ]; } || {
+                dm_ref_type=
+                dm_ref_own=
+                dm_ref_mode=
+            }
+        fi
+    fi
 
     # The residual manifest (#568 b Y1): a root-owned working copy of
     # the staged manifest — the loop's drops edit IT, never a path in
@@ -1052,7 +1081,6 @@ ddev_migrate_import() {
  a re-run will re-import it" >&2
             return 0
         }
-        # Adopt the manifest's mode/ownership onto the staged twin
         # Adopt the manifest's owner/mode CAPTURED at the gated
         # staging read (#985 adoption pattern, #1036 c T1): the values
         # come from the verified regular file — the apply targets the
@@ -1065,7 +1093,8 @@ ddev_migrate_import() {
         # arm in this helper: a failed adoption skips the flip (the
         # drop stays unpublished, a re-run re-imports), never flips an
         # un-adopted twin.
-        if [ -n "$dm_ref_own" ] && [ -n "$dm_ref_mode" ]; then
+        if [ "${dm_ref_type:-}" = "regular file" ] &&
+            [ -n "$dm_ref_own" ] && [ -n "$dm_ref_mode" ]; then
             if ! {
                 chown -- "$dm_ref_own" "$_ddp_p" 2>/dev/null &&
                     chmod -- "$dm_ref_mode" "$_ddp_p" 2>/dev/null

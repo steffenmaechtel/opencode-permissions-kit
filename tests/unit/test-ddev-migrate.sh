@@ -1099,8 +1099,10 @@ check_live "c U1: export-side add arm carries the same guard (class sweep)" \
 # (both live under the backup root) — the cross-fs edges are a
 # mountpoint or symlinked dump-dir operand (#1036 b M5, #1036 c T3).
 # The twin adopts the
-# manifest's mode/ownership when it pre-exists as a regular non-link
-# file (#985 adoption pattern, gated — #1036 b R2).
+# manifest's owner/mode captured at the gated staging read (#985
+# adoption pattern, #1036 c T1) — publish-time paths are never
+# re-resolved (#1036 d U1); the capture inherits the staging read's
+# import-start trust (the documented S6 stat-to-read residual).
 check_live "W1: the republish stages in a root-only dir under the dump dir's parent (#1036 a V1)" \
     "$MIG" -qF 'mktemp -d "$(dirname "${dm_dir:?}")/.root-stage-import.XXXXXX"'
 check_live "W1: the republish twin is staged inside the root-only stage (#1036 a V1)" \
@@ -1113,11 +1115,13 @@ check_live "W1: the staging guard names the staging dir (the #364 class)" \
     "$MIG" -qF '(staging dir unwritable?)'
 check_live "W1: the stage-dir guard names the backup root (the #364 class, #1036 a V1)" \
     "$MIG" -qF '(backup root unwritable?)'
-check_live "W1: the adoption values are captured at the gated staging read (#1036 c T1)" \
-    "$MIG" -qF 'dm_ref_own=$(stat -c %u:%g "$dm_found" 2>/dev/null) || true'
+check_live "W1: the adoption values are captured in one lstat-default stat beside the gated read (#1036 c T1, #1036 d U1)" \
+    "$MIG" -qF "stat -c '%F|%d:%i|%u:%g|%a' \"\$dm_found\""
+check_live "W1: the capture is bound by an inode/type re-read (#1036 d U1)" \
+    "$MIG" -qF "stat -c '%d:%i|%F' \"\$dm_found\""
 check_live "W1: the adoption applies captured values, never re-resolving the dump path (#1036 c T1)" \
     "$MIG" -qF 'chown -- "$dm_ref_own" "$_ddp_p"'
-check_absent "W1: no --reference dereference of any dump-dir path (#1036 b R2, #1036 c T1)" \
+check_absent "W1: no --reference dereference of the manifest.conf operand (#1036 b R2, #1036 c T1)" \
     "$MIG" -q -e '--reference="${dm_dir:?}/manifest.conf"'
 # d W2 (maintainer steer, 2026-11-16): the two export guards share
 # their warn text byte-for-byte, so the statics above are union-shaped
@@ -1417,9 +1421,9 @@ fi
 #      flip (the line stays unpublished, no twin, no stage residue);
 #   f) the cat-failure arm: a failing cat into the twin warns, keeps
 #      the line, and cleans twin and stage;
-#   g) the adoption gate: a planted manifest.conf symlink skips the
-#      adoption (kit-default mode published, warn fires) — the
-#      setuid-copy chain of #1036 b R2.
+#   g) the captured-value adoption: a planted manifest.conf symlink
+#      cannot steer the published owner/mode (the prelude's captured
+#      values win) — the setuid-copy chain of #1036 b R2.
 _w1drv() { # $1 = scratch dir; $2.. = prelude lines; stdout+stderr
     _w1d="$1"
     shift
@@ -1478,6 +1482,7 @@ mkdir -p "$_w1c/dump"
 printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1c/dump/manifest.conf"
 chmod 640 "$_w1c/dump/manifest.conf"
 _w1c_out="$(_w1drv "$_w1c" \
+    'dm_ref_type="regular file"' \
     'dm_ref_own=$(id -u):$(id -g)' \
     'dm_ref_mode=640')" || true
 if [ "$(stat -c %a "$_w1c/dump/manifest.conf")" = "640" ] &&
@@ -1509,6 +1514,7 @@ _w1e="$(work_new)"
 mkdir -p "$_w1e/dump"
 printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1e/dump/manifest.conf"
 _w1e_out="$(_w1drv "$_w1e" \
+    'dm_ref_type="regular file"' \
     'dm_ref_own=$(id -u):$(id -g)' \
     'dm_ref_mode=640' \
     'chown() { return 1; }')" || true
@@ -1547,6 +1553,7 @@ printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1g/plant-target"
 chmod 4755 "$_w1g/plant-target"
 ln -s "$_w1g/plant-target" "$_w1g/dump/manifest.conf"
 _w1g_out="$(_w1drv "$_w1g" \
+    'dm_ref_type="regular file"' \
     'dm_ref_own=$(id -u):$(id -g)' \
     'dm_ref_mode=640')" || true
 if [ "$(stat -c %a "$_w1g/dump/manifest.conf")" = "640" ] &&
