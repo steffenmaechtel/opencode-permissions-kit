@@ -173,7 +173,10 @@ _kit_sums_fetch() {
     # The destination never pre-exists (a fresh mktemp -d tree), so the
     # explicit 644 above IS the mode contract — no adoption leg. The
     # failure arm keeps the no-leak contract honest even where errexit
-    # is suppressed (fetch_kit's callee).
+    # is suppressed (fetch_kit's callee): a bare failing mv would fall
+    # through silently and unnamed; the registered twin is still
+    # reclaimed by the EXIT trap in every shipped flow — in a trap-less
+    # context it would leak, which is what the arm's rm -f covers.
     if ! mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"; then
         rm -f "$_ksf_tmp"
         echo "error: could not stage the integrity manifest into $_ksf_base — aborting" >&2

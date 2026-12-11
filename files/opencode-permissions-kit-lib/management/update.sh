@@ -405,11 +405,14 @@ ensure_local_file() {
     local f="$1"
     [ -f "$FILES_ROOT/$f" ] && return 0
     # A directory swapped onto a kit-file name makes the flip succeed
-    # by relocating the twin INSIDE it (GNU mv, rc 0) — the failure arm
-    # never fires, the twin strands inside the dir, and no kit file
-    # lands at the name (#1033 a A3; the doctor-core opk.json gate is
-    # the house shape for this — its own comment names the surviving
-    # gate->op window as the house shape). Refuse loud before staging.
+    # by relocating the twin INSIDE it — GNU mv's dest-is-dir handling,
+    # rc 0 (rename(2) itself would fail EISDIR file->dir) — so the
+    # failure arm never fires, the twin strands inside the dir, and no
+    # kit file lands at the name (#1033 a A3). The doctor-core
+    # opk.json gate's DIRECTORY conjunct is the analogue here (its
+    # gate->op note rides that gate's symlink conjunct); this gate's
+    # own surviving gate->op window is the same house shape. Refuse
+    # loud before staging.
     if [ -d "$FILES_ROOT/$f" ]; then
         echo "error: $FILES_ROOT/$f is a directory — cannot re-fetch into it" >&2
         return 1

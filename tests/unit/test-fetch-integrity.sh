@@ -15,10 +15,12 @@
 #      tool): success, tampered body, missing manifest, malformed
 #      manifest, missing entry, duplicate entry, KIT_SHA_VERIFY=0
 #      break-glass, missing sha256sum, install.sh twin parity, failed
-#      manifest flip (mv stub, #1014)
+#      manifest flip (mv stub, #1014), the per-file staging guard
+#      (counting mktemp stub, #1033 a A7)
 #   4. ensure_local_file heal path: verified re-fetch + tamper abort +
 #      the #1014 staged-flip contract (staging beside the destination,
-#      failed flip aborts named and leaves no twin)
+#      failed flip aborts named and leaves no twin) + the planted-
+#      directory refuse gate (#1033 a A3)
 #   5. update.sh tree verification: the old-fetcher window (_fk_sums_
 #      resolve fetches a manifest the pre-manifest fetcher never pulled,
 #      verify_fetched_tree gates the staged tree) + checkout carve-out
@@ -756,30 +758,44 @@ if [ "$_fi_rc" -ne 0 ] &&
     [ ! -e "$ELF_ROOT/files/opencode-permissions-kit-lib/sh/ui.sh" ] &&
     [ -z "$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null)" ] &&
     [ -z "$(ls -A "$_fi_tmpelf" 2>/dev/null)" ]; then
-    pass "a failed flip aborts named, leaves no twin (staged beside, #1014)"
+    pass "a failed flip aborts named and leaves no temp (TMPDIR + staging dir, #1014)"
 else
-    fail "ensure_local_file failed-flip arm (rc=$_fi_rc out=$(printf '%s' "$_fi_out" | tail -3) tree=$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null))"
+    fail "ensure_local_file failed-flip arm (rc=$_fi_rc out=$(printf '%s' "$_fi_out" | tail -3) tmp=$(ls -A "$_fi_tmpelf" 2>/dev/null) tree=$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null))"
 fi
 
 # 4d. the planted-directory gate (#1033 a A3): a DIRECTORY at the
 # destination name must refuse loud BEFORE any staging — the flip
 # would otherwise relocate the twin INSIDE the dir and report success
-# (GNU mv, rc 0; probed in the round-a verification scratch). The dir
-# stays, no twin ever exists, curl never runs (the gate precedes it).
+# (GNU mv's dest-is-dir handling, rc 0; probed in the round-a
+# verification scratch). The ordering clauses are pinned, not just
+# claimed (#1033 b B3): the curl on this arm's PATH is a RECORDING
+# stub — it drops a marker file, then serves the fixture — so a gate
+# relocated below curl reddens on the marker assert. The dir stays,
+# no twin ever exists, curl never runs (the gate precedes it).
 rm -f "${ELF_ROOT:?}/files/opencode-permissions-kit-lib/sh/ui.sh"
 mkdir -p "$ELF_ROOT/files/opencode-permissions-kit-lib/sh/ui.sh"
+mkdir -p "$WORK/recurl-bin"
+cat >"$WORK/recurl-bin/curl" <<FAKE
+#!/bin/sh
+: >"$WORK/recurl-marker"
+exec "$SRVBIN/curl" "\$@"
+FAKE
+chmod 755 "$WORK/recurl-bin/curl"
+rm -f "${WORK:?}/recurl-marker"
 _fi_out="$(TMPDIR="$_fi_tmpelf" env KIT_BASE_URL="file://$FIX" \
-    KIT_BASE_ROOT="$FIX" FILES_ROOT="$ELF_ROOT/files" PATH="$SRVBIN:$PATH" \
+    KIT_BASE_ROOT="$FIX" FILES_ROOT="$ELF_ROOT/files" \
+    PATH="$WORK/recurl-bin:$SRVBIN:$PATH" \
     sh -c "$_fi_elfscript" elfrun _ "$WORK/helpers.sh" "$WORK/elf.fn" \
     "$ELF_ROOT/SHA256SUMS" 2>&1)"
 _fi_rc=$?
 if [ "$_fi_rc" -ne 0 ] &&
     printf '%s' "$_fi_out" | grep -q 'is a directory — cannot re-fetch into it' &&
     [ -d "$ELF_ROOT/files/opencode-permissions-kit-lib/sh/ui.sh" ] &&
-    [ -z "$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    [ -z "$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null)" ] &&
+    [ ! -e "$WORK/recurl-marker" ]; then
     pass "a directory at the destination name refuses loud before staging (#1033 a A3)"
 else
-    fail "ensure_local_file planted-directory arm (rc=$_fi_rc out=$(printf '%s' "$_fi_out" | tail -3))"
+    fail "ensure_local_file planted-directory arm (rc=$_fi_rc marker=$([ -e "$WORK/recurl-marker" ] && echo set || echo unset) out=$(printf '%s' "$_fi_out" | tail -3))"
 fi
 
 # --- 5. update.sh tree verification (the old-fetcher window) ----------------------

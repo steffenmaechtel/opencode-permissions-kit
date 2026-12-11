@@ -2172,8 +2172,15 @@ fi
 # induction plants a FILE at the staging dir's path (ENOTDIR): unlike
 # a chmod 555 dir (#1033 a A6) this fails under EVERY uid, so the arm
 # stays deterministic under a root runner — the guard fires before any
-# curl can run. The healthy arm re-fetches beside the target and
-# renames it in (fake curl on PATH — the suite's established pattern).
+# curl can run. Reachability note (#1033 b B1): the harness runs the
+# extracted function WITHOUT set -e, so it reaches the guard; the
+# shipped caller (set -eu, heal loop) aborts un-named at the bare
+# `mkdir -p` above the guard for this exact trigger — the guard's
+# real-flow reachability is the existing-staging-dir failure class
+# (ROFS, ENOSPC). The arm pins the guard's message contract, not the
+# real flow's trigger path. The healthy arm re-fetches beside the
+# target and renames it in (fake curl on PATH — the suite's
+# established pattern).
 mkdir -p "$_VSG/elfroot" "$_VSG/tmp" "$_VSG/bin"
 extract_func "$UPDATE" ensure_local_file >"$_VSG/elf.sh"
 printf '#!/bin/sh\n_prev=\nwhile [ $# -gt 0 ]; do\n  if [ "$_prev" = "-o" ]; then printf "fetched-body\\n" >"$1"; exit 0; fi\n  _prev="$1"\n  shift\ndone\nexit 0\n' >"$_VSG/bin/curl"
@@ -2192,7 +2199,6 @@ case "$_elf_out" in
         fail "ensure_local_file mktemp guard missing (out=$_elf_out) (#376 B4)"
         ;;
 esac
-chmod 755 "$_VSG/elfroot/sub" 2>/dev/null || true
 rm -f "${_VSG:?}/elfroot/sub"
 mkdir -p "$_VSG/elfroot/sub"
 _elf_ok=$(PATH="$_VSG/bin:$PATH" TMPDIR="$_VSG/tmp" FILES_ROOT="$_VSG/elfroot" sh -c '

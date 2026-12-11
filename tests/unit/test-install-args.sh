@@ -659,7 +659,7 @@ FAKE
         ! grep -q '^/files' "$_fkg_w/b-mkdir.log"; then
         pass "$_fkg_name: dead staging mktemp (manifest leg) names mktemp, not curl (#364)"
     else
-        fail "$_fkg_name: per-file mktemp diagnostics (rc=$_fkg_rc out=$_fkg_out)"
+        fail "$_fkg_name: manifest staging mktemp diagnostics (rc=$_fkg_rc out=$_fkg_out)"
     fi
 done
 unset _fkg_host _fkg_w _fkg_bin _fkg_name _fkg_out _fkg_rc _fkg_i
