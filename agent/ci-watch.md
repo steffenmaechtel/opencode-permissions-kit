@@ -32,7 +32,8 @@ commit's run identity — is the assertion contract and stays in
   registration lag, exactly as on a failed check (the wrapper and
   interpreter rules directly below). The native watch keys on the
   PR's current head, never on one pinned commit: run-identity claims
-  over a specific full sha (the CI-fields rule in review-concept.md,
+  over a specific full sha (the CI status fields rule in
+  review-concept.md,
   "The round comment contract"), per-lane verdicts with
   tolerated-red lanes excluded, and continuation past an accepted red
   lane keep the hand-rolled polling loop as the documented FALLBACK.
@@ -197,7 +198,7 @@ commit's run identity — is the assertion contract and stays in
   inviting exactly the wrong diagnosis. The same mechanical form
   governs every `--commit` value a session types — the
   tolerated-red run selection, the fallback polls, the
-  closing-phase registration check — and where the emptiness stays
+  closing-phase registration-lag re-probe — and where the emptiness stays
   ambiguous the identity assertion quotes the run object's own
   `headSha` (`gh run view <run-id> --json headSha`) against `git
   rev-parse HEAD`, the settling probe the empty-run-list rule
