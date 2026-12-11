@@ -1096,8 +1096,9 @@ check_live "c U1: export-side add arm carries the same guard (class sweep)" \
 # (probed on GNU coreutils 9.4), and the flip stops being a rename(2)
 # — the block's rename-only contract (V3 layer 2) is only guaranteed
 # while the mv renames. The parent-rooted stage is same-fs with dm_dir
-# (both live under the backup root) — the one cross-fs edge is a
-# mountpoint dump-dir operand (#1036 b M5). The twin adopts the
+# (both live under the backup root) — the cross-fs edges are a
+# mountpoint or symlinked dump-dir operand (#1036 b M5, #1036 c T3).
+# The twin adopts the
 # manifest's mode/ownership when it pre-exists as a regular non-link
 # file (#985 adoption pattern, gated — #1036 b R2).
 check_live "W1: the republish stages in a root-only dir under the dump dir's parent (#1036 a V1)" \
@@ -1112,12 +1113,12 @@ check_live "W1: the staging guard names the staging dir (the #364 class)" \
     "$MIG" -qF '(staging dir unwritable?)'
 check_live "W1: the stage-dir guard names the backup root (the #364 class, #1036 a V1)" \
     "$MIG" -qF '(backup root unwritable?)'
-check_live "W1: the twin adopts the manifest's mode/ownership before the flip (#985 pattern)" \
-    "$MIG" -qF 'chown --reference="${dm_dir:?}/manifest.conf" "$_ddp_p"'
-check_live "W1: the adoption adopts only a regular non-link reference (#1036 b R2)" \
-    "$MIG" -qF '[ ! -f "${dm_dir:?}/manifest.conf" ] ||'
-check_live "W1: a mid-loop identity change warns instead of adopting (#1036 b R2)" \
-    "$MIG" -qF 'changed identity mid-loop'
+check_live "W1: the adoption values are captured at the gated staging read (#1036 c T1)" \
+    "$MIG" -qF 'dm_ref_own=$(stat -c %u:%g "$dm_found" 2>/dev/null) || true'
+check_live "W1: the adoption applies captured values, never re-resolving the dump path (#1036 c T1)" \
+    "$MIG" -qF 'chown -- "$dm_ref_own" "$_ddp_p"'
+check_absent "W1: no --reference dereference of any dump-dir path (#1036 b R2, #1036 c T1)" \
+    "$MIG" -q -e '--reference="${dm_dir:?}/manifest.conf"'
 # d W2 (maintainer steer, 2026-11-16): the two export guards share
 # their warn text byte-for-byte, so the statics above are union-shaped
 # — per-arm pins scope the grep to each function body, and reverting
@@ -1476,7 +1477,9 @@ _w1c="$(work_new)"
 mkdir -p "$_w1c/dump"
 printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1c/dump/manifest.conf"
 chmod 640 "$_w1c/dump/manifest.conf"
-_w1c_out="$(_w1drv "$_w1c")" || true
+_w1c_out="$(_w1drv "$_w1c" \
+    'dm_ref_own=$(id -u):$(id -g)' \
+    'dm_ref_mode=640')" || true
 if [ "$(stat -c %a "$_w1c/dump/manifest.conf")" = "640" ] &&
     ! grep -q '^OK|projA|' "$_w1c/dump/manifest.conf"; then
     pass "W1 c: the republished manifest keeps the pre-existing mode (#985 adoption)"
@@ -1506,6 +1509,8 @@ _w1e="$(work_new)"
 mkdir -p "$_w1e/dump"
 printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1e/dump/manifest.conf"
 _w1e_out="$(_w1drv "$_w1e" \
+    'dm_ref_own=$(id -u):$(id -g)' \
+    'dm_ref_mode=640' \
     'chown() { return 1; }')" || true
 if printf '%s\n' "$_w1e_out" | grep -q 'could not adopt the manifest' &&
     grep -q '^OK|projA|' "$_w1e/dump/manifest.conf" &&
@@ -1529,25 +1534,27 @@ if printf '%s\n' "$_w1f_out" | grep -q 'could not copy the residual manifest' &&
 else
     fail "W1 f: cat-failure arm (out=$(printf '%s\n' "$_w1f_out" | head -3))"
 fi
-# g) the adoption gate (#1036 b R2): a manifest.conf SYMLINK planted
-# mid-loop must not adopt the link target's mode/ownership — the flip
-# publishes the kit-default mktemp mode (600) and the identity-change
-# warn fires. The plant-target carries a distinctive mode an ungated
-# adoption would copy onto the published manifest (4755 — the
-# setuid-exec shape the gate exists to break).
+# g) the adoption uses the CAPTURED values (#1036 b R2, #1036 c T1):
+# a manifest.conf symlink planted mid-loop must not influence the
+# published manifest — the twin carries the owner/mode captured at the
+# gated staging read (the drive prelude stands in for that capture),
+# never the plant target's. The plant-target carries a distinctive
+# 4755 mode an on-path dereference would copy (the setuid-exec shape
+# the capture design exists to break).
 _w1g="$(work_new)"
 mkdir -p "$_w1g/dump"
 printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1g/plant-target"
 chmod 4755 "$_w1g/plant-target"
 ln -s "$_w1g/plant-target" "$_w1g/dump/manifest.conf"
-_w1g_out="$(_w1drv "$_w1g")" || true
-if printf '%s\n' "$_w1g_out" | grep -q 'changed identity mid-loop' &&
-    [ "$(stat -c %a "$_w1g/dump/manifest.conf")" = "600" ] &&
+_w1g_out="$(_w1drv "$_w1g" \
+    'dm_ref_own=$(id -u):$(id -g)' \
+    'dm_ref_mode=640')" || true
+if [ "$(stat -c %a "$_w1g/dump/manifest.conf")" = "640" ] &&
     [ -f "$_w1g/dump/manifest.conf" ] && [ ! -L "$_w1g/dump/manifest.conf" ] &&
     ! grep -q '^OK|projA|' "$_w1g/dump/manifest.conf"; then
-    pass "W1 g: a planted manifest.conf link skips the adoption (kit-default mode published), warn fires"
+    pass "W1 g: a planted manifest.conf link cannot steer the adoption (captured values win)"
 else
-    fail "W1 g: adoption gate leg (mode=$(stat -c %a "$_w1g/dump/manifest.conf" 2>/dev/null) out=$(printf '%s\n' "$_w1g_out" | grep -e 'changed identity' -e 'warn' | head -2))"
+    fail "W1 g: adoption capture leg (mode=$(stat -c %a "$_w1g/dump/manifest.conf" 2>/dev/null) out=$(printf '%s\n' "$_w1g_out" | head -2))"
 fi
 # c V2 functional: the mktemp failure arm — a dead TMPDIR fails the
 # helper's staging mktemp; warn and keep (never a silent skip).
