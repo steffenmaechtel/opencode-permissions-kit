@@ -14,8 +14,8 @@
 #      no real curl dependency -- check-host keeps curl an e2e-only
 #      tool): success, tampered body, missing manifest, malformed
 #      manifest, missing entry, duplicate entry, KIT_SHA_VERIFY=0
-#      break-glass, missing sha256sum, failed manifest flip (mv stub,
-#      #1014), install.sh twin parity
+#      break-glass, missing sha256sum, install.sh twin parity, failed
+#      manifest flip (mv stub, #1014)
 #   4. ensure_local_file heal path: verified re-fetch + tamper abort +
 #      the #1014 staged-flip contract (staging beside the destination,
 #      failed flip aborts named and leaves no twin)
@@ -410,21 +410,23 @@ run_fetch_kit() {
 
 # assert_no_leftovers <tmpdir> <label>: no leaked fetch temp survives
 # a failure path (issue #478 cleanup criterion) — in EITHER staging
-# location: the per-arm TMPDIR must be empty, and the fetch tree must
-# hold no stranded `.opk-new.*` staging twin (the beside-destination
-# staging location, issue #1014). The base is removed after the probe.
+# location: the fetch tree must hold no stranded `.opk-new.*` staging
+# twin (the beside-destination staging location, issue #1014), and the
+# per-arm TMPDIR must be empty once the staging base itself is removed
+# (the base lives under TMPDIR — the removal order is load-bearing).
+# Both faults report together (#1033 a A9). The base is removed after
+# the twin probe, before the TMPDIR probe.
 assert_no_leftovers() {
-    if [ -n "${RUN_BASE:-}" ] &&
-        [ -n "$(find "$RUN_BASE" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
-        fail "$2 (stranded staging twin in the fetch tree: $(find "$RUN_BASE" -name '*.opk-new.*' -print -quit 2>/dev/null))"
-        rm -rf "${RUN_BASE:-}"
-        return 0
+    _al_twin=""
+    if [ -n "${RUN_BASE:-}" ]; then
+        _al_twin="$(find "$RUN_BASE" -name '*.opk-new.*' -print -quit 2>/dev/null)"
     fi
     rm -rf "${RUN_BASE:-}"
-    if [ -z "$(ls -A "${1:?}" 2>/dev/null)" ]; then
-        pass "$2 (no temp leftovers)"
+    _al_tmp="$(ls -A "${1:?}" 2>/dev/null)"
+    if [ -n "$_al_twin" ] || [ -n "$_al_tmp" ]; then
+        fail "$2 (temp leftovers: twin=$_al_twin tmp=$_al_tmp)"
     else
-        fail "$2 (temp leftovers: $(ls -A "$1"))"
+        pass "$2 (no temp leftovers)"
     fi
 }
 
@@ -634,6 +636,39 @@ else
 fi
 assert_no_leftovers "$RUN_TMP" "manifest flip failure cleans its temps"
 
+# 3k. the per-file staging guard's behavioral arm (the #1033 a A7
+# coverage note): a counting mktemp stub passes calls 1-2 through to
+# the real tool (the fetch tree base, then the manifest staging twin —
+# proven consumed by the SHA256SUMS assert below) and fails from call
+# 3, the first per-file twin. The per-file guard's own message tail
+# ("— aborting") is leg-specific: the manifest leg's guard ends
+# "cannot fetch the integrity manifest" instead.
+FIX="$WORK/fix-callfail"
+build_fixture "$FIX"
+mkdir -p "$WORK/callfail-bin"
+rm -f "${WORK:?}/callfail-cnt"
+cat >"$WORK/callfail-bin/mktemp" <<FAKE
+#!/bin/sh
+_n=\$(( \$(cat "$WORK/callfail-cnt" 2>/dev/null || echo 0) + 1 ))
+echo "\$_n" >"$WORK/callfail-cnt"
+if [ "\$_n" -ge 3 ]; then
+    echo "mktemp: stubbed per-file failure" >&2
+    exit 1
+fi
+exec "$(command -v mktemp)" "\$@"
+FAKE
+chmod 755 "$WORK/callfail-bin/mktemp"
+run_fetch_kit "$UPDATE" "$FIX" PATH="$WORK/callfail-bin:$SRVBIN:$PATH"
+if [ "$RUN_RC" -ne 0 ] &&
+    printf '%s' "$RUN_OUT" | grep -q 'mktemp failed (staging dir unwritable?) — aborting' &&
+    [ -n "$RUN_BASE" ] &&
+    [ -f "$RUN_BASE/SHA256SUMS" ]; then
+    pass "the per-file staging guard fires on call 3 (manifest twin flipped first)"
+else
+    fail "per-file staging guard arm (rc=$RUN_RC out=$(printf '%s' "$RUN_OUT" | tail -3))"
+fi
+assert_no_leftovers "$RUN_TMP" "per-file guard abort cleans its temps"
+
 # --- 4. ensure_local_file heal path ----------------------------------------------
 
 FIX="$WORK/fix-elf"
@@ -724,6 +759,27 @@ if [ "$_fi_rc" -ne 0 ] &&
     pass "a failed flip aborts named, leaves no twin (staged beside, #1014)"
 else
     fail "ensure_local_file failed-flip arm (rc=$_fi_rc out=$(printf '%s' "$_fi_out" | tail -3) tree=$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null))"
+fi
+
+# 4d. the planted-directory gate (#1033 a A3): a DIRECTORY at the
+# destination name must refuse loud BEFORE any staging — the flip
+# would otherwise relocate the twin INSIDE the dir and report success
+# (GNU mv, rc 0; probed in the round-a verification scratch). The dir
+# stays, no twin ever exists, curl never runs (the gate precedes it).
+rm -f "${ELF_ROOT:?}/files/opencode-permissions-kit-lib/sh/ui.sh"
+mkdir -p "$ELF_ROOT/files/opencode-permissions-kit-lib/sh/ui.sh"
+_fi_out="$(TMPDIR="$_fi_tmpelf" env KIT_BASE_URL="file://$FIX" \
+    KIT_BASE_ROOT="$FIX" FILES_ROOT="$ELF_ROOT/files" PATH="$SRVBIN:$PATH" \
+    sh -c "$_fi_elfscript" elfrun _ "$WORK/helpers.sh" "$WORK/elf.fn" \
+    "$ELF_ROOT/SHA256SUMS" 2>&1)"
+_fi_rc=$?
+if [ "$_fi_rc" -ne 0 ] &&
+    printf '%s' "$_fi_out" | grep -q 'is a directory — cannot re-fetch into it' &&
+    [ -d "$ELF_ROOT/files/opencode-permissions-kit-lib/sh/ui.sh" ] &&
+    [ -z "$(find "$ELF_ROOT" -name '*.opk-new.*' -print -quit 2>/dev/null)" ]; then
+    pass "a directory at the destination name refuses loud before staging (#1033 a A3)"
+else
+    fail "ensure_local_file planted-directory arm (rc=$_fi_rc out=$(printf '%s' "$_fi_out" | tail -3))"
 fi
 
 # --- 5. update.sh tree verification (the old-fetcher window) ----------------------

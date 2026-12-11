@@ -193,7 +193,9 @@ _kit_sums_fetch() {
     # explicit 644 above IS the mode contract — no adoption leg. The
     # failure arm keeps the no-leak contract honest even where errexit
     # is suppressed (fetch_kit's callee): a bare failing mv would fall
-    # through silently and strand the twin.
+    # through silently and unnamed; the registered twin is still
+    # reclaimed by the EXIT trap in every shipped flow — in a trap-less
+    # context it would leak, which is what the arm's rm -f covers.
     if ! mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"; then
         rm -f "$_ksf_tmp"
         echo "error: could not stage the integrity manifest into $_ksf_base — aborting" >&2
@@ -402,6 +404,16 @@ fetch_kit() {
 ensure_local_file() {
     local f="$1"
     [ -f "$FILES_ROOT/$f" ] && return 0
+    # A directory swapped onto a kit-file name makes the flip succeed
+    # by relocating the twin INSIDE it (GNU mv, rc 0) — the failure arm
+    # never fires, the twin strands inside the dir, and no kit file
+    # lands at the name (#1033 a A3; the doctor-core opk.json gate is
+    # the house shape for this — its own comment names the surviving
+    # gate->op window as the house shape). Refuse loud before staging.
+    if [ -d "$FILES_ROOT/$f" ]; then
+        echo "error: $FILES_ROOT/$f is a directory — cannot re-fetch into it" >&2
+        return 1
+    fi
     mkdir -p "$(dirname "$FILES_ROOT/$f")"
     echo "  re-fetching missing $f ..." >&2
     # A failed fetch must never leave a partial (empty or HTML-error-body)

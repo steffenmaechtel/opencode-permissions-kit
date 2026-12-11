@@ -657,7 +657,7 @@ FAKE
         printf '%s' "$_fkg_out" | grep -qF 'mktemp failed (staging dir unwritable?)' &&
         ! printf '%s' "$_fkg_out" | grep -q 'could not fetch' &&
         ! grep -q '^/files' "$_fkg_w/b-mkdir.log"; then
-        pass "$_fkg_name: dead per-file mktemp names mktemp, not curl (#364)"
+        pass "$_fkg_name: dead staging mktemp (manifest leg) names mktemp, not curl (#364)"
     else
         fail "$_fkg_name: per-file mktemp diagnostics (rc=$_fkg_rc out=$_fkg_out)"
     fi
