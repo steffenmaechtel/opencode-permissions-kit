@@ -1087,15 +1087,19 @@ check_live "c U1: directory-destination guard warns, import side (static presenc
     "$MIG" -qF 'dump manifest path is a directory'
 check_live "c U1: export-side add arm carries the same guard (class sweep)" \
     "$MIG" -qF 'the stage copy stays authoritative'
-# W1 (#1035): the republish stages BESIDE the live manifest — the
-# #985/#1013 staged-flip shape. The bare $TMPDIR stage of the pre-fix
-# shape could sit on another filesystem, where mv degenerates to
-# copy-over onto the live name: a kill mid-copy leaves the resume
-# manifest a truncated partial (probed on GNU coreutils 9.4), and the
-# flip stops being a rename(2) — the block's rename-only contract
-# (V3 layer 2) is only guaranteed while the mv renames. Same-directory
-# staging makes it a rename by construction. The twin adopts the
-# manifest's mode/ownership when it pre-exists (#985 adoption pattern).
+# W1 (#1035, restaged by #1036 a V1): the republish stages in a
+# ROOT-ONLY dir under the dump dir's parent — a twin inside the
+# agent-owned dump dir handed the agent a create→open race (round a
+# V1). The bare $TMPDIR stage of the pre-#1035 shape could sit on
+# another filesystem, where mv degenerates to copy-over onto the live
+# name: a kill mid-copy leaves the resume manifest a truncated partial
+# (probed on GNU coreutils 9.4), and the flip stops being a rename(2)
+# — the block's rename-only contract (V3 layer 2) is only guaranteed
+# while the mv renames. The parent-rooted stage is same-fs with dm_dir
+# (both live under the backup root) — the one cross-fs edge is a
+# mountpoint dump-dir operand (#1036 b M5). The twin adopts the
+# manifest's mode/ownership when it pre-exists as a regular non-link
+# file (#985 adoption pattern, gated — #1036 b R2).
 check_live "W1: the republish stages in a root-only dir under the dump dir's parent (#1036 a V1)" \
     "$MIG" -qF 'mktemp -d "$(dirname "${dm_dir:?}")/.root-stage-import.XXXXXX"'
 check_live "W1: the republish twin is staged inside the root-only stage (#1036 a V1)" \
@@ -1110,6 +1114,10 @@ check_live "W1: the stage-dir guard names the backup root (the #364 class, #1036
     "$MIG" -qF '(backup root unwritable?)'
 check_live "W1: the twin adopts the manifest's mode/ownership before the flip (#985 pattern)" \
     "$MIG" -qF 'chown --reference="${dm_dir:?}/manifest.conf" "$_ddp_p"'
+check_live "W1: the adoption adopts only a regular non-link reference (#1036 b R2)" \
+    "$MIG" -qF '[ ! -f "${dm_dir:?}/manifest.conf" ] ||'
+check_live "W1: a mid-loop identity change warns instead of adopting (#1036 b R2)" \
+    "$MIG" -qF 'changed identity mid-loop'
 # d W2 (maintainer steer, 2026-11-16): the two export guards share
 # their warn text byte-for-byte, so the statics above are union-shaped
 # — per-arm pins scope the grep to each function body, and reverting
@@ -1327,10 +1335,11 @@ fi
 # fails (a prelude mv stub refuses exactly the flip onto the live
 # manifest, everything else passes through); the drop must WARN (b X3's
 # whole point), never silently keep. Reworked for #1035 W1: the old
-# read-only-dir leg fails the NEW beside-destination staging mktemp
-# first (the staging now lives in the dump dir), and the 555 mode is
-# defeated by root's CAP_DAC_OVERRIDE anyway — the mv stub drives the
-# publish arm root-safe and independent of where the twin is staged.
+# read-only-dir leg fails the staging mktemp first (since #1036 a V1
+# the twin stages in the root-only stage dir under the dump dir's
+# parent), and the 555 mode is defeated by root's CAP_DAC_OVERRIDE
+# anyway — the mv stub drives the publish arm root-safe and
+# independent of where the twin is staged.
 _w5v2="$(work_new)"
 mkdir -p "$_w5v2/dumps" "$_w5v2/tmp"
 printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w5v2/dumps/manifest.conf"
@@ -1379,14 +1388,15 @@ printf 'A\n' >"$_w5u1/dumps/a.sql.gz"
 } >"$_w5u1/run.sh"
 _w5u1_out="$(TMPDIR="$_w5u1/tmp" sh "$_w5u1/run.sh" "$_w5u1/dumps" 2>&1)" || true
 if printf '%s\n' "$_w5u1_out" | grep -q 'dump manifest path is a directory' &&
-    [ -z "$(ls -A "$_w5u1/dumps/manifest.conf")" ]; then
-    pass "U1: directory-shaped manifest trips the guard, nothing absorbed into it"
+    [ -z "$(ls -A "$_w5u1/dumps/manifest.conf")" ] &&
+    [ -z "$(find "$_w5u1" \( -name '*.opk-new.*' -o -name '.root-stage-import.*' \) -print -quit 2>/dev/null)" ]; then
+    pass "U1: directory-shaped manifest trips the guard, nothing absorbed into it, stage cleaned"
 else
     fail "U1: dir swap must warn and absorb nothing (out=$(printf '%s\n' "$_w5u1_out" | head -3))"
 fi
 
 # W1 functional (#1035), helper-level drives — the republish staging.
-# Five legs, each driving _dmi_drop_publish directly on scratch
+# Seven legs, each driving _dmi_drop_publish directly on scratch
 # operands (real mktemp/cat/mv, no root needed at this layer):
 #   a) the staging TEMPLATE is the root-only stage form — the
 #      recording mktemp logs the template it is called with, and the
@@ -1403,7 +1413,12 @@ fi
 #      past the stub and publishes, so the leg reds on the old shape,
 #      root included);
 #   e) the adoption-failure arm: a refusing chown warns and SKIPS the
-#      flip (the line stays unpublished, no twin, no stage residue).
+#      flip (the line stays unpublished, no twin, no stage residue);
+#   f) the cat-failure arm: a failing cat into the twin warns, keeps
+#      the line, and cleans twin and stage;
+#   g) the adoption gate: a planted manifest.conf symlink skips the
+#      adoption (kit-default mode published, warn fires) — the
+#      setuid-copy chain of #1036 b R2.
 _w1drv() { # $1 = scratch dir; $2.. = prelude lines; stdout+stderr
     _w1d="$1"
     shift
@@ -1498,6 +1513,41 @@ if printf '%s\n' "$_w1e_out" | grep -q 'could not adopt the manifest' &&
     pass "W1 e: failed adoption warns and keeps the line, no un-adopted flip"
 else
     fail "W1 e: adoption failure arm (out=$(printf '%s\n' "$_w1e_out" | head -3))"
+fi
+# f) the cat-failure arm (#1036 b M4: the arm had no functional leg):
+# a failing cat into the twin warns, keeps the line, and cleans twin
+# and stage.
+_w1f="$(work_new)"
+mkdir -p "$_w1f/dump"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1f/dump/manifest.conf"
+_w1f_out="$(_w1drv "$_w1f" \
+    'cat() { return 1; }')" || true
+if printf '%s\n' "$_w1f_out" | grep -q 'could not copy the residual manifest' &&
+    grep -q '^OK|projA|' "$_w1f/dump/manifest.conf" &&
+    [ -z "$(find "$_w1f" \( -name '*.opk-new.*' -o -name '.root-stage-import.*' \) -print -quit 2>/dev/null)" ]; then
+    pass "W1 f: cat failure warns and keeps the line, twin and stage cleaned"
+else
+    fail "W1 f: cat-failure arm (out=$(printf '%s\n' "$_w1f_out" | head -3))"
+fi
+# g) the adoption gate (#1036 b R2): a manifest.conf SYMLINK planted
+# mid-loop must not adopt the link target's mode/ownership — the flip
+# publishes the kit-default mktemp mode (600) and the identity-change
+# warn fires. The plant-target carries a distinctive mode an ungated
+# adoption would copy onto the published manifest (4755 — the
+# setuid-exec shape the gate exists to break).
+_w1g="$(work_new)"
+mkdir -p "$_w1g/dump"
+printf 'OK|projA|127.0.0.1|a.sql.gz\n' >"$_w1g/plant-target"
+chmod 4755 "$_w1g/plant-target"
+ln -s "$_w1g/plant-target" "$_w1g/dump/manifest.conf"
+_w1g_out="$(_w1drv "$_w1g")" || true
+if printf '%s\n' "$_w1g_out" | grep -q 'changed identity mid-loop' &&
+    [ "$(stat -c %a "$_w1g/dump/manifest.conf")" = "600" ] &&
+    [ -f "$_w1g/dump/manifest.conf" ] && [ ! -L "$_w1g/dump/manifest.conf" ] &&
+    ! grep -q '^OK|projA|' "$_w1g/dump/manifest.conf"; then
+    pass "W1 g: a planted manifest.conf link skips the adoption (kit-default mode published), warn fires"
+else
+    fail "W1 g: adoption gate leg (mode=$(stat -c %a "$_w1g/dump/manifest.conf" 2>/dev/null) out=$(printf '%s\n' "$_w1g_out" | grep -e 'changed identity' -e 'warn' | head -2))"
 fi
 # c V2 functional: the mktemp failure arm — a dead TMPDIR fails the
 # helper's staging mktemp; warn and keep (never a silent skip).

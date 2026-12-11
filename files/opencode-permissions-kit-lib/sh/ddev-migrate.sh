@@ -946,11 +946,14 @@ ddev_migrate_import() {
     # (grep from + redirect into the
     # dump dir) re-opened both symlink holes those invariants ban.
     # Publication goes through cat-into-staging-twin + mv only — the
-    # staging twin lives BESIDE the destination (same filesystem, so
-    # the mv is a pure rename: rename replaces a planted link, never
-    # follows it — V3 layer 2, the export side's _dma_pub discipline;
-    # a $TMPDIR stage could cross a filesystem boundary, where mv
-    # degenerates to copy-over onto the live name, #1035 W1).
+    # staging twin lives in the root-only stage dir under the dump
+    # dir's parent (same filesystem as dm_dir, so the mv is a pure
+    # rename — unless the dump-dir operand is itself a mountpoint, an
+    # operator layout where the copy-over window returns, #1036 b M5):
+    # rename replaces a planted link, never follows it — V3 layer 2,
+    # the export side's _dma_pub discipline; a $TMPDIR stage could
+    # cross a filesystem boundary, where mv degenerates to copy-over
+    # onto the live name, #1035 W1.
     dm_resid=$(mktemp) || {
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
         echo "ddev-migrate: cannot create a residual manifest temp (disk full?)"
@@ -1037,14 +1040,25 @@ ddev_migrate_import() {
             return 0
         }
         # Adopt the manifest's mode/ownership onto the staged twin
-        # BEFORE the flip when the manifest pre-exists (the #985
-        # adoption pattern): the flip must not silently re-mode the
-        # live manifest to the mktemp default. Best-effort like every
-        # arm in this helper: a failed adoption skips the flip (the
-        # drop stays unpublished, a re-run re-imports), never flips an
-        # un-adopted twin.
+        # BEFORE the flip — and only when the reference is a REGULAR
+        # non-link file (#985 adoption pattern, gated — #1036 b R2):
+        # the --reference legs dereference their argument, and
+        # manifest.conf is agent-swappable in the finalized dir — a
+        # mid-loop planted symlink to a root:root 4755 file would have
+        # the adoption stamp the twin 4755 and the flip publish
+        # setuid-exec agent bytes. A link/special file at the name is
+        # tampering: skip the adoption (the flip publishes the
+        # kit-default root:root 0600 — the pre-#1035 shape — and the
+        # rename still replaces the plant) and warn. Best-effort like
+        # every arm in this helper: a failed adoption skips the flip
+        # (the drop stays unpublished, a re-run re-imports), never
+        # flips an un-adopted twin.
         if [ -e "${dm_dir:?}/manifest.conf" ]; then
-            if ! {
+            if [ ! -f "${dm_dir:?}/manifest.conf" ] ||
+                [ -L "${dm_dir:?}/manifest.conf" ]; then
+                echo "    warn: the dump manifest path changed identity mid-loop (link or special file) —""\
+ republishing $_ddp_show with the kit-default mode" >&2
+            elif ! {
                 chown --reference="${dm_dir:?}/manifest.conf" "$_ddp_p" 2>/dev/null &&
                     chmod --reference="${dm_dir:?}/manifest.conf" "$_ddp_p" 2>/dev/null
             }; then
@@ -1070,7 +1084,8 @@ ddev_migrate_import() {
         # itself, never opens its target (V3 layer 2). dm_dir rides :?
         # (L5 belt — this runs as root). The twin is stage-side, so the
         # mv renames across the dump dir boundary (same filesystem —
-        # the stage sits under the dump dir's parent).
+        # the stage sits under the dump dir's parent; a mountpoint
+        # dump-dir operand is the one cross-fs edge, #1036 b M5).
         mv -f "$_ddp_p" "${dm_dir:?}/manifest.conf" 2>/dev/null || {
             rm -f "$_ddp_p" 2>/dev/null || true
             rm -rf "$_ddp_stage" 2>/dev/null || true
