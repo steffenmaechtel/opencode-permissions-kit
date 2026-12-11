@@ -151,8 +151,9 @@ commit's run identity — is the assertion contract and stays in
   immediately on the still-red lane — so watch each run by id,
   `gh run watch <run-id>` WITHOUT `--exit-status`, and read the final
   `gh pr checks` table after. Run selection iterates ALL ids: `gh
-  run list --commit <full-sha> --jq '.[0].databaseId'` returns one
-  run per WORKFLOW — an `.[0]` pick watches only the unit run while
+  run list --commit "$(git rev-parse HEAD)" --jq
+  '.[0].databaseId'` returns one run per WORKFLOW — an `.[0]` pick
+  watches only the unit run while
   e2e lanes still pend (PR #899). (RM-0234)
 
 ## The empty run list
@@ -183,3 +184,23 @@ commit's run identity — is the assertion contract and stays in
   for the lanes, then `gh run view <run-id> --json headSha` — the
   full sha in the RUN object is the identity, and the CI line waits
   for that re-probe instead of concluding no runs. (RM-0207)
+- The identity probe's sha is DERIVED, never typed: the canonical
+  form is `gh run list --commit "$(git rev-parse HEAD)"` — the
+  command substitution resolves the full 40-char sha mechanically
+  and closes both typing failure directions the full-sha prose
+  rule leaves open (the CI status fields rule, review-concept.md).
+  The short-sha reflex is one (an empty list over registered runs);
+  the memory-reconstructed full sha is the other, strictly worse —
+  a 40-char spelling whose tail bytes come from recall queries a
+  commit that does not exist, and the empty list it serves is
+  indistinguishable from registration lag while the lag lasts,
+  inviting exactly the wrong diagnosis. The same mechanical form
+  governs every `--commit` value a session types — the
+  tolerated-red run selection, the fallback polls, the
+  closing-phase registration check — and where the emptiness stays
+  ambiguous the identity assertion quotes the run object's own
+  `headSha` (`gh run view <run-id> --json headSha`) against `git
+  rev-parse HEAD`, the settling probe the empty-run-list rule
+  above names. (opk-agent-feedback#96, four sessions: PR #839
+  round b, PR #875 rounds a/b, PR #1012 round j, PR #1030's
+  closing phase) (RM-0238)
