@@ -2164,27 +2164,43 @@ else
     fi
 fi
 
-# B4 behavioral: ensure_local_file with an uncreatable TMPDIR fails
-# with the NAMED cause (file + TMPDIR hint) instead of set -e's raw
-# mktemp diagnostic; the healthy arm re-fetches to the temp and moves
-# it in (fake curl on PATH — the suite's established pattern).
-mkdir -p "$_VSG/elfroot/sub" "$_VSG/tmp" "$_VSG/bin"
+# B4 behavioral: ensure_local_file with an uncreatable STAGING location
+# fails with the NAMED cause (file + staging hint) instead of set -e's
+# raw mktemp diagnostic. Since #1014 the leg stages BESIDE the
+# destination, so the staging location is the target's own directory —
+# a dead $TMPDIR no longer reaches this leg's mktemp at all. The
+# induction plants a FILE at the staging dir's path (ENOTDIR): unlike
+# a chmod 555 dir (#1033 a A6) this fails under EVERY uid, so the arm
+# stays deterministic under a root runner — the guard fires before any
+# curl can run. Reachability note (#1033 b B1): the harness runs the
+# extracted function WITHOUT set -e, so it reaches the guard; the
+# shipped caller (set -eu, heal loop) aborts un-named at the bare
+# `mkdir -p` above the guard for this exact trigger — the guard's
+# real-flow reachability is the existing-staging-dir failure class
+# (ROFS, ENOSPC). The arm pins the guard's message contract, not the
+# real flow's trigger path. The healthy arm re-fetches beside the
+# target and renames it in (fake curl on PATH — the suite's
+# established pattern).
+mkdir -p "$_VSG/elfroot" "$_VSG/tmp" "$_VSG/bin"
 extract_func "$UPDATE" ensure_local_file >"$_VSG/elf.sh"
 printf '#!/bin/sh\n_prev=\nwhile [ $# -gt 0 ]; do\n  if [ "$_prev" = "-o" ]; then printf "fetched-body\\n" >"$1"; exit 0; fi\n  _prev="$1"\n  shift\ndone\nexit 0\n' >"$_VSG/bin/curl"
 chmod +x "$_VSG/bin/curl"
-_elf_out=$(TMPDIR="$_VSG/nonexistent" FILES_ROOT="$_VSG/elfroot" sh -c '
+printf 'not-a-dir\n' >"$_VSG/elfroot/sub"
+_elf_out=$(TMPDIR="$_VSG/tmp" FILES_ROOT="$_VSG/elfroot" sh -c '
     _tmp_track() { :; }
     . "$1"
     if ensure_local_file "sub/missing.txt"; then echo "BAD rc0"; else echo "rc=$?"; fi
 ' _ "$_VSG/elf.sh" 2>&1)
 case "$_elf_out" in
-    *"error: mktemp failed (is \$TMPDIR writable?) — cannot re-fetch sub/missing.txt"*rc=1*)
+    *"error: mktemp failed (staging dir unwritable?) — cannot re-fetch sub/missing.txt"*rc=1*)
         pass "ensure_local_file mktemp failure names file + cause (#376 B4)"
         ;;
     *)
         fail "ensure_local_file mktemp guard missing (out=$_elf_out) (#376 B4)"
         ;;
 esac
+rm -f "${_VSG:?}/elfroot/sub"
+mkdir -p "$_VSG/elfroot/sub"
 _elf_ok=$(PATH="$_VSG/bin:$PATH" TMPDIR="$_VSG/tmp" FILES_ROOT="$_VSG/elfroot" sh -c '
     _tmp_track() { :; }
     . "$1"

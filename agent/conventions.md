@@ -687,7 +687,13 @@ named in the rule below.
 - A `mktemp` receiver in shipped code carries a named-cause guard:
   `tmp=$(mktemp) || { echo "… mktemp failed (is \$TMPDIR writable?) —
   <what cannot proceed now>" >&2; return 1; }` — the message names the
-  consequence for the user, never the bare call. The scope boundary
+  consequence for the user, never the bare call. The cause names the
+  staging location's failure, and it moves with the template: a
+  staging mktemp created BESIDE the destination (the staged-flip
+  shape) sits in the destination's own directory, so its guard names
+  that directory (`mktemp failed (staging dir unwritable?) — …`) —
+  `$TMPDIR` is then only the fetch tree's own `mktemp -d` business
+  (#1033 a A5). The scope boundary
   rides the same rule: e2e/test scaffolding keeps its lighter sibling
   shape (PR #532 round a S1, disposition deliberately-not-done —
   sanctioned in writing here; the shipped-code class work stays with
