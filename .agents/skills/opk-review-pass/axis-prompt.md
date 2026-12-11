@@ -27,6 +27,14 @@ ref or checkout movement is disclosed in your checkpoint's process
 note — one line naming the movement, beside your launch/return
 timestamp lines.
 
+A verification tool that writes as a side effect (the rules-meta
+audit's INDEX regeneration writes into the tree it audits) runs
+against a COPY of the
+tree under your session scratch with the tool's root override —
+`RM_AUDIT_ROOT=<copy> sh scripts/rules-audit.sh` — never against
+the shared tree (the sanctioned arm: agent/review-concept.md,
+"Parallel reviewer agents").
+
 ## Your axis
 
 <AXIS BRIEF — what this axis hunts first. Mechanical sweep: carry the

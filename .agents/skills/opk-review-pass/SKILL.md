@@ -145,7 +145,10 @@ BEFORE the fan-out launches.
 - **The tree is a shared read substrate while reviewers run**: no
   sabotage spot-checks, no fixes, no writes into the reviewed tree.
   Sabotage windows are before launch, after all reviewers returned,
-  or in a scratch worktree.
+  or in a scratch worktree. A verification tool that writes as a
+  side effect (the rules-meta audit regenerating INDEX.md) runs
+  against a scratch copy via its root override — the sanctioned
+  arm and its rule: review-concept, "Parallel reviewer agents".
 
 ## 5. Curation
 

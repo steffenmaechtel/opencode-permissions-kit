@@ -26,6 +26,7 @@ dedup #627 item 1). House form — per-command logs, rc and a three-line
 tail echoed AFTER the chain (diagnostics, not gate members):
 
 ```sh
+mkdir -p /tmp/opencode/<case> &&
 make sums >/tmp/opencode/<case>/sums.log 2>&1 &&
 make lint >/tmp/opencode/<case>/lint.log 2>&1 &&
 make test >/tmp/opencode/<case>/test.log 2>&1 &&
@@ -35,6 +36,27 @@ rc=$?; tail -3 /tmp/opencode/<case>/test.log; echo "RC=$rc"
 
 Diagnosis only on red: `tail -40 /tmp/opencode/<case>/<offender>.log`.
 Check-then-commit is only protection if the check can fail the chain.
+
+- Chain step zero is a `mkdir -p` naming every directory the
+  chain's redirects write into — the case dir AND any per-wave or
+  `gates/` subdir the log paths use; where a fix wave's chain
+  opens with the posted.log seam check (review-concept.md, "The
+  PR-native loop"), the mkdir rides immediately after it, still
+  before the first redirected member. A missing redirect
+  target fails that member's redirect before its command runs and
+  kills the whole chain (probed in scratch, dash and bash): rc 1
+  under bash, rc 2 under dash, the shell's "No such file or
+  directory" / "Directory nonexistent" on the log path, no log
+  written — the post-chain diagnosis tail fails on the same missing
+  path. It reads like a gate failure, but no gate ran and nothing
+  was measured. Five aborted chains across three sessions, every
+  one paid a re-run: pr-0800's fix waves (the a wave's securing
+  commit retrofitted an `|| mkdir -p` fallback after its abort; the
+  b wave's chain paid the full miss), PR #917's round-c extension
+  chain (the audit member's redirect preceded the case's `c/`
+  scratch dir), PR #1005's wave chains a and b (the `gates/` subdir
+  existed under `a/` only, never re-created under `b/`).
+  (opk-agent-feedback#61, three sessions)
 
 ### Chain scope: the full gate, mid-run edits, shared lists
 

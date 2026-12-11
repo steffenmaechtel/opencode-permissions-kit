@@ -83,6 +83,36 @@ sweep grep missed the two lib comments wrapping it,
 opk-agent-feedback#24; the arm's home is the sibling-read bullet of
 docs-loop.md's self-application sweep).
 
+The sweep PATTERN's own boundary assumptions are a further blind
+spot: a pattern keyed on the incident's example form — space-bounded
+` -- `, tool+flag spellings (`tee -a`), a verb followed by
+space+quote (`mv ".*tmp`) — cannot match the sibling forms where
+the construct meets a quote, paren, pipe or flag instead of the
+assumed boundary (` --"`, `--|`, a bare-`tee` stage chain, `mv -f
+"$_gpm_tmp"`), and a completeness claim derived from the
+boundary-bounded grep inherits the pattern's blind spot verbatim.
+The robust order is loose-scan-first: run the LOOSE character-class
+scan over the class's token with boundaries that accept every
+non-member boundary — `(^|[^A-Za-z0-9-])--([^A-Za-z0-9-]|$)` for
+dash-like constructs, negated classes in the shell-security
+allowlist idiom's spirit (conventions.md, "Shell security
+(untrusted input)") — classify every hit (construct, comment,
+quoted string), and only then convert or fix. Probed 2026-12-11:
+over a probe corpus the space-bounded grep finds 1 of 5 member
+sites, the loose scan all 5 while skipping the glued non-members
+(`a--b`, `flag--value`); the flag-spelled misses reproduce the same
+way (`mv "` misses `mv -f`, `tee -a` misses the bare stage-chain
+`tee`). Three waves paid for boundary-bounded sweeps
+(2026-11 → 2026-12, opk-agent-feedback#52, three sessions): PR
+#795's em-dash conversion swept ` -- ` and missed the `--"`-form
+e2e pins (run.sh:1804/:1808/:1992, round a's M1/M2/M3 — three
+e2e lanes red on the push); PR #915's anti-pattern
+sweep grepped tool+flag spellings and could not see the bare-`tee`
+stage-chain arms the round-a review then found (a A2, MED); PR
+#1022's temp-consumption sweep grepped verb+space+quote and missed
+both `mv -f` consumers, its completeness sentence inheriting the
+blind spot (round a S1, the round's MED).
+
 A correction's sweep key is the claim's MEANING, not its literal
 token: a claim's substance — a notice's lifetime, a state machine's
 bounds — lives in many wordings, so a claim-correction fix lists the

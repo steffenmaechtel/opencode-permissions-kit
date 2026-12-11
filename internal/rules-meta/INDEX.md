@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**237 metas · 232 active · 5 retired · 17 review-pending · next due 2026-12-06**
+**239 metas · 234 active · 5 retired · 19 review-pending · next due 2026-12-06**
 
 ## Actionable
 
-- **Review pending:** RM-0235, RM-0236, RM-0237
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0154 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0234 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0183 (2026-12-08)
+- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0183 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11)
 
 ## AGENTS.md
 
@@ -63,6 +63,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0207](0/2/0/RM-0207.md) | An EMPTY run list | active | **amended — pending** | 1m | 2027-01-05 |
+| [RM-0238](0/2/3/RM-0238.md) | The identity probe's sha is | active | **pending** | 1m | 2027-01-11 |
 
 ## agent/conventions.md
 
@@ -421,6 +422,7 @@
 | [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
 | [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | approved | 1m | 2027-01-05 |
 | [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | **pending** | 1m | 2027-01-08 |
+| [RM-0239](0/2/3/RM-0239.md) | A verification tool that WRITES | active | **pending** | 1m | 2027-01-11 |
 
 ### The pre-release review cycle
 
