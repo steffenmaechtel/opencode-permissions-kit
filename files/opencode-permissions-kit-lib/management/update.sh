@@ -745,19 +745,24 @@ done
 if [ -n "$UI_LIB" ]; then
     . "$UI_LIB"
 else
-    ui_info() { echo "  info     $1"; }
-    ui_success() { echo "  success  $1"; }
-    ui_warn() { echo "  warn     $1"; }
-    ui_error() { echo "  error    $1" >&2; }
-    ui_detail() { echo "     $1"; }
+    # Every interpolated row renders through printf '%s' with the whole
+    # line as ONE argument (#953, the bin/opk fallback twin): dash echo
+    # re-materializes backslash sequences in the operand — the #925 D7
+    # class — printf never interprets it. The constant prefixes stay
+    # verbatim (no label normalization here); ui_kv was already printf.
+    ui_info() { printf '%s\n' "  info     $1"; }
+    ui_success() { printf '%s\n' "  success  $1"; }
+    ui_warn() { printf '%s\n' "  warn     $1"; }
+    ui_error() { printf '%s\n' "  error    $1" >&2; }
+    ui_detail() { printf '%s\n' "     $1"; }
     ui_section() {
         echo ""
-        echo "  --- $1 ---"
+        printf '%s\n' "  --- $1 ---"
         echo ""
     }
     ui_banner() {
         echo ""
-        echo "  opencode permissions kit  v${1:-}"
+        printf '%s\n' "  opencode permissions kit  v${1:-}"
         echo ""
     }
     ui_kv() { printf '  %-14s %s\n' "$1" "$2"; }

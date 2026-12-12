@@ -47,7 +47,7 @@ trap _trap_cleanup EXIT INT TERM
 # library) died rc 127 at the confirm instead of failing with the
 # re-deploy hint — the exact class 0.0.45c C9 fixed in config.sh (the
 # C9 sweep missed this fallback). The fallback must fail loudly.
-_updfb="$(sed -n '/^    ui_info() { echo "  info     $1"; }$/,/^    UI_GREEN=/p' "$UPDATE")"
+_updfb="$(sed -n '/^    ui_info() {/,/^    UI_GREEN=/p' "$UPDATE")"
 if [ -n "$_updfb" ]; then
     if printf '%s\n' "$_updfb" | grep -q '_ui_no_prompt()' &&
         printf '%s\n' "$_updfb" | grep -q 'ui_confirm()'; then
@@ -57,6 +57,30 @@ if [ -n "$_updfb" ]; then
     fi
 else
     fail "update.sh ui.sh fallback block extractable (W4)"
+fi
+
+# --- #953: the fallback renders hostile operands literally -------------------
+# Extract the shipped fallback block (live_src: comment-strip ridden) and
+# source it in a scratch sh; a literal backslash-n operand must show its
+# bytes in the stdout row AND the stderr row. The old dash echo
+# re-materialized the bytes into forged transcript rows (#953, the #925
+# D7 class). SHELL-FLAVOR disclosure (L4): discriminates under dash
+# (whose echo interprets the operand) only -- under a bash-as-sh /bin/sh
+# both spellings print the backslash literally and the arm stays green.
+_up953="$(live_src "$UPDATE" | sed -n '/^    ui_info() {/,/^    UI_GREEN=/p')"
+if [ -n "$_up953" ]; then
+    _up953_fb="$WORK/up-953-fb.sh"
+    printf '%s\n' "$_up953" >"$_up953_fb"
+    _up953_out="$(sh -c '. "$1"; ui_info "esc\\nme"' _ "$_up953_fb")"
+    _up953_err="$(sh -c '. "$1"; ui_error "esc\\nme"' _ "$_up953_fb" 2>&1 1>/dev/null)"
+    if printf '%s' "$_up953_out" | grep -qF 'esc\nme' &&
+        printf '%s' "$_up953_err" | grep -qF 'esc\nme'; then
+        pass "update.sh fallback renders a backslash operand literally (#953)"
+    else
+        fail "update.sh fallback must not re-materialize escapes (out=$_up953_out err=$_up953_err) (#953)"
+    fi
+else
+    fail "update.sh fallback block extractable (#953)"
 fi
 
 # --- 1. flag parsing (static extraction, same pattern as test-install-args) ------

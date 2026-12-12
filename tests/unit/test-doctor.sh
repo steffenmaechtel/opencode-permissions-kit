@@ -2381,6 +2381,15 @@ else
     fail "readability joins: doctor.sh site count drifted (pos=$_dr946_pos want=8) (#946)"
 fi
 
+# --- #953: the unreadable-ui.sh arm renders through printf -------------------
+# Construct leg (a revert of the row reds it): the printf call and the
+# message fragment share the physical line. The behavioral twin lives in
+# test-status.sh (the #953 block there exercises the same row shape
+# end to end under dash).
+live_src "$DOCTOR" | grep -F "printf" | grep -qF 'ui.sh exists but is not readable' &&
+    pass "unreadable-ui.sh row renders through printf (#953)" ||
+    fail "unreadable-ui.sh row must render through printf (#953)"
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1
