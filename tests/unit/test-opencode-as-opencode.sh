@@ -1601,7 +1601,7 @@ fi
 # the whole ADV_* family, ADV_HITS included). Pin: every init literal
 # exists (comment-strip-ridden) and sits BEFORE the advisories.sh gate.
 _b220_gate_ln="$(live_src "$CORE_LIB" |
-    grep -nF '[ -f /usr/local/lib/opencode-permissions-kit/sh/advisories.sh ]; then' | head -1 | cut -d: -f1)"
+    grep -nF '[ -f /usr/local/lib/opencode-permissions-kit/sh/advisories.sh ] &&' | head -1 | cut -d: -f1)"
 _b220_init_n=0
 for _v in ADV_LINE ADV_VERSION ADV_HITS; do
     _ln="$(live_src "$CORE_LIB" | grep -nF "${_v}=\"\"" | head -1 | cut -d: -f1)"

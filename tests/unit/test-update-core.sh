@@ -2537,12 +2537,13 @@ OPENCODE_USER="agentfix1018" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib101
         update_finalize_tui_files
     ' _ "$LIB" 2>&1)" || _tui1018b_rc=$?
 if [ "$_tui1018b_rc" -eq 0 ] &&
-    printf '%s' "$_tui1018b_out" | grep -qF "SUDO: chown -h -R $(id -un):$(id -gn) -- $WORK/dev960/.config/opencode/themes" &&
+    ! printf '%s' "$_tui1018b_out" | grep -qF 'chown -h -R' &&
+    printf '%s' "$_tui1018b_out" | grep -qF "SUDO: chown -h $(id -un):$(id -gn) -- $WORK/dev960/.config/opencode/themes" &&
     printf '%s' "$_tui1018b_out" | grep -qF "SUDO: chown -h $(id -un):$(id -gn) -- $WORK/dev960/.config/opencode/tui.json" &&
     printf '%s' "$_tui1018b_out" | grep -qF 'SUDO: chmod 664' &&
     printf '%s' "$_tui1018b_out" | grep -qF 'LOG: tui danger theme refreshed' &&
     ! printf '%s' "$_tui1018b_out" | grep -qF 'exec-time re-walk tripped'; then
-    pass "tui theme block control: chown -h -- both legs + chmod fire, refreshed row (control, #1018)"
+    pass "tui theme block control: targeted chown -h -- legs (no -R recursion, #995 W9) + chmod fire, refreshed row (control, #1018)"
 else
     fail "tui theme block control arm (rc=$_tui1018b_rc out=$_tui1018b_out) (#1018)"
 fi

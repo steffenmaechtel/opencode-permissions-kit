@@ -218,6 +218,22 @@ else
 fi
 check "update.sh refreshes and heals the xdg-open shim (stands back for a real one)" \
     sh -c "grep -q 'opencode-permissions-kit-lib/bin/xdg-open' \"\$2\" && grep -qF 'xdg_open_real_exists' \"\$1\" && ! grep -qF '/usr/bin/xdg-open' \"\$1\" && ! grep -qF '/usr/bin/xdg-open' \"\$2\"" _ "$UPDATE_CORE" "$UPDATE"
+# #995 W2: the install arm classifies through the SHARED walker (the
+# update twin's probe — a raw `command -v xdg-open` resolved a
+# cwd-installed binary as "real" and skipped a shim a restricted-/mnt/c
+# binary still needs), and install.sh arms the never-shadow fail-safe
+# stub: with the probe unavailable (truncated lib) rc 0 ("a real one
+# might exist") withholds the deploy arm — a missing shim degrades
+# browser opening, a wrong one breaks every other xdg-open user.
+check_live "install-core classifies the xdg arm through the shared walker (#995 W2)" \
+    "$INSTALL_CORE" \
+    -qF '! xdg_open_real_exists'
+check_absent "install-core's xdg arm carries no raw command -v classification (#995 W2)" \
+    "$INSTALL_CORE" \
+    -qF '! command -v xdg-open >/dev/null 2>&1 &&'
+check_live "install.sh arms the never-shadow fail-safe stub (#995 W2)" \
+    "$INSTALL" \
+    -qF 'xdg_open_real_exists() { return 0; }'
 check_live "status.sh reports the xdg-open fallback state" "$STATUS_CORE" -qF 'xdg-open fallback'
 check_live "status.sh never-shadow verdict uses the shared PATH probe (0.0.42d S1)" \
     "$STATUS_CORE" \

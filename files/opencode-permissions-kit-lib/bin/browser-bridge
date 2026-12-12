@@ -47,7 +47,12 @@ set -e
 
 _bb_dbg() {
     if [ "${OPK_BROWSER_BRIDGE_DEBUG:-}" = "1" ]; then
-        echo "browser-bridge[debug]: $*" >&2
+        # printf, not echo: a resolved mount root may legitimately carry
+        # "\040" bytes (the unescape below leaves a literal-backslash
+        # name as-is), and dash's echo interprets those octal escapes
+        # in the rendered line — the trace would lie about the path
+        # (issue #995 W6 probe).
+        printf 'browser-bridge[debug]: %s\n' "$*" >&2
     fi
 }
 
@@ -62,6 +67,46 @@ else
     ' /proc/mounts 2>/dev/null || true) /mnt/c"
 fi
 for _opk_root in $_opk_roots; do
+    # Kernel escaping (issue #995 W6): /proc/mounts escapes the bytes
+    # that would break the mount-table format — a space in the mount
+    # point prints as \040 (a tab \011, a literal backslash \134) — so
+    # the raw $2 above never matches a space-bearing root and the
+    # stand-in degraded to the /mnt/c fallback. The list keeps the
+    # ESCAPED form (no raw whitespace, so the word-split above stays
+    # true); each item unescapes AFTER the split. \012 (newline) stays
+    # escaped: a newline-bearing root cannot survive the line-based
+    # unescape or this loop, it keeps the fallback (fail-safe). The
+    # backslash rule is a SINGLE-PASS scan that builds the decode in a
+    # separate variable, never a gsub and never a rescan of its own
+    # output: gsub's replacement-string backslash handling is
+    # POSIX-undefined and mode-dependent (default gawk 5.2.1 and mawk
+    # 1.3.4 both emit the escaped pair literally, gawk --posix folds it
+    # to one — measured 2026-12-12, #1049 a C1), and a rescan loop
+    # over-decodes a name whose literal bytes contain "\134" (kernel
+    # \134134 — a literal-name backslash followed by 134 — decoded to
+    # "\" by the naive loop, #1049 a B1). Scanning rest and appending
+    # to out re-matches only against INPUT bytes. A decode-first
+    # spelling would additionally let the planted backslash re-match
+    # the \040 rule (a root whose literal name is "\040" would decode
+    # as a space).
+    _opk_root=$(printf '%s' "$_opk_root" | awk '
+        {
+            gsub(/\\040/, " ")
+            gsub(/\\011/, "\t")
+            out = ""
+            rest = $0
+            while ((i = index(rest, "\\134")) > 0) {
+                out = out substr(rest, 1, i - 1) "\\"
+                rest = substr(rest, i + 4)
+            }
+            print out rest
+        }
+    ' 2>/dev/null) || true
+    # Serves the raw-empty case AND a dead awk (|| true above yields
+    # empty — the item is skipped). Under a dead awk the /mnt/c
+    # fallback flows through the same dead decode and is skipped too:
+    # the run degrades to the no-op path, nothing carries on
+    # (#1049 b A1).
     [ -n "$_opk_root" ] || continue
     _opk_candidate="$_opk_root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
     if [ -x "$_opk_candidate" ]; then

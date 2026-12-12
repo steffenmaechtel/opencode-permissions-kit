@@ -717,6 +717,13 @@ command -v browser_bridge_install >/dev/null 2>&1 || browser_bridge_install() { 
 # vintage/truncated lib reads as "no carrier" — the wording arm suggests
 # the fix instead of claiming "fully active" over an unprobed conf.
 command -v browser_bridge_carrier_present >/dev/null 2>&1 || browser_bridge_carrier_present() { return 1; }
+# The never-shadow probe joins the same fail-safe doctrine as
+# update-core's own stub: rc 0 ("a real one might exist") WITHHOLDS the
+# shim — install-core's deploy arm classifies through it (#995 W2), so
+# a truncated lib must never open the deploy arm and shadow a real
+# xdg-open (a missing shim degrades browser opening; a wrong one breaks
+# every other xdg-open user).
+command -v xdg_open_real_exists >/dev/null 2>&1 || xdg_open_real_exists() { return 0; }
 
 # === Shared UI helpers ===
 # The kit files sit next to this script (checkout or fully fetched temp

@@ -2117,11 +2117,25 @@ update_finalize_tui_files() {
         # The chowns carry -h besides (the tui-plugin idiom, issue #968
         # W9): a link swapped inside the residual recheck→act instant is
         # relabeled ITSELF (lchown), never the dereferenced target — a
-        # plain chown dereferences its operand, -R alone lchowns even a
-        # swapped top operand and never descends one (both measured
-        # 2026-12-09); -h pins the lchown explicitly. chmod has no
-        # no-dereference flag (measured, pr-00429 a C2) — its only
-        # pairing is the re-walk.
+        # plain chown dereferences its operand (measured 2026-12-09);
+        # -h pins the lchown explicitly. chmod has no no-dereference
+        # flag (measured, pr-00429 a C2) — its only pairing is the
+        # re-walk. The acts stay TARGETED (issue #995 W9, the install
+        # arm's shape): the recursion of a `chown -h -R` over the
+        # themes dir re-owned every pre-existing custom theme in it —
+        # the agent group gains whatever those file modes grant (a
+        # group-writable theme hands over write access; ownership
+        # mutates either way) against the user-managed policy.
+        # Measured (GNU chown, default -P): a linked operand
+        # is lchowned ITSELF and never descended, but the recursion
+        # over a real operand dir re-owns every file inside —
+        # re-owned now are the themes dir inode (by kit design, so
+        # the developer manages their own themes) and the two
+        # kit-written files (staged_write plus the belt legs below);
+        # pre-existing custom themes keep their owners. A run from an
+        # older kit vintage may already have re-owned custom themes;
+        # the original owners are unknowable, that damage cannot be
+        # undone here — this run stops applying it.
         if ! dev_home_sane "$DEFAULT_HOME" "$DEFAULT_THEME_DIR" ||
             [ -L "$DEFAULT_TUI_CONF" ] ||
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
@@ -2131,7 +2145,7 @@ update_finalize_tui_files() {
             log "tui danger theme: exec-time re-walk tripped after the staged writes""\
  — dir ownership skipped for $DEFAULT_THEME_DIR"
         else
-            sudo chown -h -R "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
+            sudo chown -h "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
             sudo chown -h "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_TUI_CONF"
             sudo chmod 664 "$DEFAULT_TUI_CONF" "$DEFAULT_THEME_DIR/opencode-danger.json"
             log "tui danger theme refreshed: $DEFAULT_TUI_CONF"

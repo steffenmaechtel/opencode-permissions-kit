@@ -370,7 +370,16 @@ wrapper_advisories() {
     ADV_LINE=""
     ADV_VERSION=""
     ADV_HITS=""
-    if [ -f /usr/local/lib/opencode-permissions-kit/sh/advisories.sh ]; then
+    if [ -f /usr/local/lib/opencode-permissions-kit/sh/advisories.sh ] &&
+        sh -n /usr/local/lib/opencode-permissions-kit/sh/advisories.sh 2>/dev/null; then
+        # The sh -n pre-validation joins the fail-open contract (#1049
+        # a B3): a version-skewed or truncated lib with a SYNTAX error
+        # makes the `.` itself fatal (probed under dash: the source
+        # dies rc 2 mid-run and takes the wrapper with it — even
+        # `. file || true` cannot catch a sourced syntax error), the
+        # same partial-output death the guard above cannot see. The
+        # probe skips the check on a broken lib — the row degrades to
+        # empty exactly like a missing lib, the start survives.
         # shellcheck disable=SC1091  # deployed lib, guarded above
         . /usr/local/lib/opencode-permissions-kit/sh/advisories.sh
         if _opk_timeout_ok; then
@@ -380,7 +389,15 @@ wrapper_advisories() {
             ADV_LINE=$(/usr/bin/sudo -n -u opencode \
                 /usr/local/lib/opencode-permissions-kit/bin/opencode --version 2>/dev/null | head -1 || true)
         fi
-        ADV_VERSION=$(advisories_version_of "$ADV_LINE")
+        # Fail-open like the advisories_matching twin below (issue
+        # #995 W7): a version-skewed deployed advisories.sh missing
+        # the helper died rc 127 here under the entry's set -e —
+        # EVERY wrapper start, headless included, with the
+        # partial-output death the wrapper's pairing guard exists to
+        # prevent (the guard lists only as-opencode-core functions;
+        # the cross-lib stub doctrine for advisories is no-op). An
+        # empty version matches nothing — the row degrades to empty.
+        ADV_VERSION=$(advisories_version_of "$ADV_LINE" || true)
         # An unparseable version (empty) matches nothing — the lib fails safe.
         ADV_HITS=$(advisories_matching opencode "$ADV_VERSION" standalone || true)
     fi

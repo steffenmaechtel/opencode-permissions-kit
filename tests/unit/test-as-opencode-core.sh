@@ -590,4 +590,81 @@ else
     fail "form gate (#735): conf-loop wiring drift ($_fg loops=$_fg_loops; want validate=1 refusal=1 serve=2 loops=4)"
 fi
 
+# --- 8. the advisories version probe is fail-open (#995 W7) ----------------------
+# wrapper_advisories runs UNCONDITIONALLY on every wrapper start; the
+# deployed advisories.sh is a cross-lib surface (the pairing guard lists
+# only as-opencode-core functions). A version-skewed deployed lib missing
+# advisories_version_of used to die rc 127 right here under the entry's
+# set -e — EVERY wrapper start, headless included, with the
+# partial-output death the pairing guard exists to prevent. The probe is
+# fail-open now (the advisories_matching twin's shape): the missing
+# helper degrades the row to empty and the start survives. Behavioral:
+# the extracted function with the deployed-path seam rewritten to a
+# scratch lib (sandbox) and a sudo fake answering the version line, run
+# under the entry's set -e.
+check_live "the advisories version probe carries the fail-open guard (#995 W7)" \
+    "$LIB" -qF 'ADV_VERSION=$(advisories_version_of "$ADV_LINE" || true)'
+_w7_dir="$WORK/w7-advisories"
+mkdir -p "$_w7_dir/bin"
+printf '#!/bin/sh\n# sudo fake: the version line the wrapper probes\necho "opencode v2.0.11"\n' \
+    >"$_w7_dir/bin/sudo"
+chmod 755 "$_w7_dir/bin/sudo"
+{
+    echo "# skewed advisories stub: advisories_matching defined, the helper missing"
+    echo "advisories_matching() { :; }"
+} >"$_w7_dir/advisories.sh"
+extract_func "$LIB" wrapper_advisories |
+    sed -e "s|/usr/local/lib/opencode-permissions-kit/sh/advisories.sh|$_w7_dir/advisories.sh|" \
+        -e "s|/usr/bin/sudo|$_w7_dir/bin/sudo|g" >"$_w7_dir/block.sh"
+# D1 (#1049 a D1): the seam rewrite must have landed — without this
+# assert a future rename of the deployed advisories path silently
+# un-rewrites the extraction and the drive runs against the real host
+# lib (vacuous green on kit-less hosts, misleading red on kit hosts).
+if [ -n "$(grep -F "$_w7_dir/advisories.sh" "$_w7_dir/block.sh")" ] &&
+    [ -n "$(grep -F "$_w7_dir/bin/sudo" "$_w7_dir/block.sh")" ] &&
+    ! grep -qF '/usr/local/lib/opencode-permissions-kit/sh/advisories.sh' "$_w7_dir/block.sh"; then
+    pass "W7 drive seam: the deployed paths are rewritten to the scratch lib (extraction valid)"
+else
+    fail "W7 drive seam broken — block.sh still names the deployed paths; the behavioral pin below would not execute the scratch lib"
+fi
+_w7_rc=0
+_w7_out="$(sh -c '
+    set -e
+    note() { :; }
+    _opk_timeout_ok() { return 1; }
+    . "$1"
+    wrapper_advisories
+    printf "SURVIVED ADV_VERSION=[%s]\n" "$ADV_VERSION"
+' _ "$_w7_dir/block.sh" 2>&1)" || _w7_rc=$?
+if [ "$_w7_rc" -eq 0 ] &&
+    printf '%s' "$_w7_out" | grep -qF 'SURVIVED ADV_VERSION=[]'; then
+    pass "a skewed advisories.sh missing the helper degrades the row to empty, never kills the start (#995 W7)"
+else
+    fail "skewed-advisories start must survive rc 0 (rc=$_w7_rc out=$_w7_out)"
+fi
+# #1049 a B3: a SYNTAX-broken deployed lib must not kill the start
+# either — the source of a file with a syntax error dies rc 2 mid-run
+# (probed under dash: even `. file || true` cannot catch it), so the
+# gate validates with sh -n BEFORE sourcing; a broken lib degrades the
+# row to empty exactly like a missing one.
+printf 'advisories_matching() { :; }\nif ( {\n' >"$_w7_dir/broken.sh"
+extract_func "$LIB" wrapper_advisories |
+    sed -e "s|/usr/local/lib/opencode-permissions-kit/sh/advisories.sh|$_w7_dir/broken.sh|" \
+        -e "s|/usr/bin/sudo|$_w7_dir/bin/sudo|g" >"$_w7_dir/broken-block.sh"
+_w7b_rc=0
+_w7b_out="$(sh -c '
+    set -e
+    note() { :; }
+    _opk_timeout_ok() { return 1; }
+    . "$1"
+    wrapper_advisories
+    printf "SURVIVED-BROKEN\n"
+' _ "$_w7_dir/broken-block.sh" 2>&1)" || _w7b_rc=$?
+if [ "$_w7b_rc" -eq 0 ] &&
+    printf '%s' "$_w7b_out" | grep -qF 'SURVIVED-BROKEN'; then
+    pass "a syntax-broken advisories.sh degrades the check to empty, never kills the start (#1049 a B3)"
+else
+    fail "broken-advisories start must survive rc 0 (rc=$_w7b_rc out=$_w7b_out)"
+fi
+
 suite_done "as-opencode-core lib tests"
