@@ -89,10 +89,19 @@ install_reuse_group_guard() {
 # standalone), and the agent-user arm stays loud regardless
 # (install_reuse_home_guard refuses an empty capture too). The row
 # quotes the resolved DEV_HOME, so it names the value the install
-# actually uses — call it after the DEV_HOME assignment.
+# actually uses — call it after the DEV_HOME assignment. Usable means
+# presence AND executability: the shells disagree on a broken getent
+# (bash's command -v reports a non-executable PATH file, dash's returns
+# nothing) and either way the DEV_HOME resolution stays dead (rc
+# 126/127, swallowed by || true at the assignment site) — a broken
+# getent fires the row exactly like an absent one (#1046 a S1).
 install_getent_home_warn() {
-    if command -v getent >/dev/null 2>&1; then
-        return 0
+    _gw_bin="$(command -v getent 2>/dev/null || true)"
+    if [ -n "$_gw_bin" ]; then
+        case "$_gw_bin" in
+            */*) [ -x "$_gw_bin" ] && return 0 ;;
+            *) return 0 ;;
+        esac
     fi
     ui_warn "getent not found — developer home falls back to '$DEV_HOME' without a passwd lookup."
     ui_detail "if the developer home is relocated, ddev discovery, rc hooks, the deny-all config and""\

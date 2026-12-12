@@ -232,13 +232,14 @@ fi
 # under a CONTROLLED PATH (tests/AGENTS.md "Test sandbox"): the real
 # `command -v getent` probe keeps executing — the absent arm's bin dir
 # is empty (the leg runs on builtins alone), the present arm's bin
-# carries a getent symlink. Output observed the way a terminal sees it
-# (ui_warn/ui_detail stubs print plain rows; the stubs use echo —
-# builtin in dash and bash alike, so the absent arm runs on builtins
-# alone over its empty PATH).
+# carries a getent symlink, and the broken arm's bin carries a 644
+# getent shim (BASH-explicit — only bash's command -v reports a
+# non-executable PATH file, and the install runs under bash). Output
+# observed the way a terminal sees it (ui_warn/ui_detail stubs print
+# plain rows; the stubs use echo — builtin in dash and bash alike, so
+# the absent arm runs on builtins alone over its empty PATH).
 _gw_w="$(work_new)"
-mkdir -p "$_gw_w/no-getent" "$_gw_w/with-getent"
-ln -s "$(command -v getent)" "$_gw_w/with-getent/getent"
+mkdir -p "$_gw_w/no-getent" "$_gw_w/with-getent" "$_gw_w/broken-getent"
 # absent -> rc 0 (warn-only, never aborts) + the row: names the fallback
 # (the resolved DEV_HOME), the relocation consequence and the remediation
 _rc=0
@@ -260,27 +261,75 @@ if [ "$_rc" -eq 0 ] &&
 else
     fail "getent absent row drifted (rc=$_rc out=$_out) (#958)"
 fi
-# present -> silent
-_rc=0
-_out=$(sh -c '
-    . "$1"
-    PATH="$2"
-    DEFAULT_USER="octest"
-    DEV_HOME="/home/octest"
-    ui_warn() { echo "ui_warn: $*"; }
-    ui_detail() { echo "ui_detail: $*"; }
-    install_getent_home_warn
-' _ "$LIB" "$_gw_w/with-getent" 2>&1) || _rc=$?
-if [ "$_rc" -eq 0 ] && [ -z "$_out" ]; then
-    pass "getent present: no row, rc 0 (#958)"
+# present -> silent. Host-getent guard (#1046 a S2+Q1): the suite lands
+# a counted SKIP row on a getent-less host instead of aborting uncounted
+# at the arm setup (`ln -s ""` dies rc 1 under set -e; check-host.sh
+# lists getent as required, but the suite stays reportable out of
+# contract)
+_gw_getent="$(command -v getent 2>/dev/null || true)"
+if [ -n "$_gw_getent" ]; then
+    ln -s "$_gw_getent" "$_gw_w/with-getent/getent"
+    _rc=0
+    _out=$(sh -c '
+        . "$1"
+        PATH="$2"
+        DEFAULT_USER="octest"
+        DEV_HOME="/home/octest"
+        ui_warn() { echo "ui_warn: $*"; }
+        ui_detail() { echo "ui_detail: $*"; }
+        install_getent_home_warn
+    ' _ "$LIB" "$_gw_w/with-getent" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 0 ] && [ -z "$_out" ]; then
+        pass "getent present: no row, rc 0 (#958)"
+    else
+        fail "getent present must stay silent (rc=$_rc out=$_out) (#958)"
+    fi
 else
-    fail "getent present must stay silent (rc=$_rc out=$_out) (#958)"
+    echo "  SKIP  getent present-arm: no host getent (check-host.sh requires it) (#958)"
+fi
+# broken getent — present but non-executable — fires the row like the
+# absent case (#1046 a S1). BASH-explicit: bash's command -v reports a
+# non-executable PATH file where dash's returns nothing, so only the
+# bash leg can reach the executability check (the install runs under
+# bash — the documented curl|bash invocation). The 644 shim lives in
+# the arm's scratch bin; the host getent stays untouched.
+if command -v bash >/dev/null 2>&1; then
+    printf '#!/bin/sh\n' >"$_gw_w/broken-getent/getent"
+    chmod 644 "$_gw_w/broken-getent/getent"
+    _rc=0
+    _out=$(bash -c '
+        . "$1"
+        PATH="$2"
+        DEFAULT_USER="octest"
+        DEV_HOME="/home/octest"
+        ui_warn() { echo "ui_warn: $*"; }
+        ui_detail() { echo "ui_detail: $*"; }
+        install_getent_home_warn
+    ' _ "$LIB" "$_gw_w/broken-getent" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 0 ] && printf '%s' "$_out" | grep -q 'getent not found'; then
+        pass "getent broken (non-executable, bash probe): the row fires like the absent case (#1046 a S1)"
+    else
+        fail "getent broken arm drifted (rc=$_rc out=$_out) (#1046 a S1)"
+    fi
+else
+    echo "  SKIP  broken-getent arm needs bash (shell-family pin) (#1046 a S1)"
 fi
 # the pre-flight wires the row (presence-of-CALL, indented anchor — the
 # bare name also matches the definition; the description claims
 # presence, not order — the #493 a C4 rule)
 check_live "pre-flight wires the getent row (call site anchored, #958)" \
     "$LIB" -Eq '^[[:space:]]+install_getent_home_warn$'
+# the helper header's call-site rule carries its pin (#1046 a Q2): the
+# call follows the DEV_HOME resolution — a hoisted call aborts under the
+# caller's set -u ("DEV_HOME: parameter not set"), and the presence pin
+# above deliberately does not check order
+_dh_ln=$(live_src "$LIB" | grep -Fn 'DEV_HOME="/home/$DEFAULT_USER"' | head -1 | cut -d: -f1)
+_gwc_ln=$(live_src "$LIB" | grep -n '^    install_getent_home_warn$' | head -1 | cut -d: -f1)
+if [ -n "$_dh_ln" ] && [ -n "$_gwc_ln" ] && [ "$_dh_ln" -lt "$_gwc_ln" ]; then
+    pass "getent row call site follows the DEV_HOME resolution (order pin, #1046 a Q2)"
+else
+    fail "getent row call-site order (devhome=$_dh_ln call=$_gwc_ln) (#1046 a Q2)"
+fi
 
 # --- 6. install_project_roots_select: EOF bails + resolution ----------------------
 # ui_* stubs (the lib never runs without install.sh's ui.sh in
