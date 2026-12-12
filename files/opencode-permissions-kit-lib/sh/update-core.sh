@@ -1713,7 +1713,8 @@ update_binary_upgrade() {
             # been replaced yet — abort leaves the binary untouched.
             copy_binary_atomic "$SYSTEM_BIN" "$BACKUP_DIR/opencode.current" ||
                 {
-                    echo "error: pre-upgrade backup of $SYSTEM_BIN failed — binary upgrade aborted, nothing changed" >&2
+                    echo "error: pre-upgrade backup of $SYSTEM_BIN failed — binary upgrade aborted,""\
+ the binary was left unchanged; earlier update steps have already applied changes" >&2
                     log "opencode binary upgrade aborted: pre-upgrade backup copy FAILED"
                     return 1
                 }

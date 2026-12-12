@@ -557,8 +557,11 @@ fi
 if live_src "$LIB" |
     grep -qF 'error: pre-upgrade backup of $SYSTEM_BIN failed' &&
     live_src "$LIB" |
-    grep -A2 -F 'error: pre-upgrade backup of $SYSTEM_BIN failed' |
+    grep -A3 -F 'error: pre-upgrade backup of $SYSTEM_BIN failed' |
         grep -qF 'return 1'; then
+    # -A3 (was -A2): the message rides the house dq-splice wrap since
+    # the R-c1 scoping (#1040) — the splice continuation line sits
+    # between the message and the return, one line further out.
     pass "pre-upgrade binary backup failure aborts cause-loud (#371 A5 sweep)"
 else
     fail "pre-upgrade binary backup still bare or cause-less (#371 A5 sweep)"
