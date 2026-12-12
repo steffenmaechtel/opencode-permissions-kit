@@ -386,12 +386,14 @@ if [ "$_1043_rc" -ne 0 ] &&
 else
     fail "projects remove planted-directory arm broken (rc=$_1043_rc out=$_1043_out) (#1043)"
 fi
-# Leg 3b — the per-flip re-probe (#1045 a S1): a plant landing INSIDE
-# the loop window (after the entry gate passed clean) dies named at
-# the re-probe, BEFORE this target's staging. The stateful sudo
-# answers the entry gate rc 1 (clean) and the second probe rc 0
-# (planted mid-loop); "NOT removed" fires only on the re-probe arm —
-# the entry gate's message names the file, not the target.
+# Leg 3b — the per-flip re-probe (#1045 a S1): the stateful sudo
+# answers "planted" only for a probe that runs AFTER the interactive
+# confirm answered (#1045 b B2 — the pin discriminates the placement,
+# not just the existence: a re-probe hoisted above the confirm runs
+# clean and the flow reaches staging, tripping TRACK/rc/content). The
+# entry gate passes clean, confirm answers, then the re-probe dies
+# named BEFORE this target's staging; the entry gate cannot fire the
+# planted answer by construction.
 _1043_lw="$(work_new)"
 printf '%s\n' '/home/some-user-max-mustermann/proj' >"$_1043_lw/projects.conf"
 _1043_rc=0
@@ -402,12 +404,12 @@ _1043_out=$(sh -c '
     ui_detail() { :; }
     ui_warn() { :; }
     log() { :; }
-    confirm() { return 0; }
-    _1043_n=0
+    _1043_c=0
+    confirm() { _1043_c=$((_1043_c + 1)); return 0; }
     sudo() {
         if [ "$1" = test ]; then
-            _1043_n=$((_1043_n + 1))
-            [ "$_1043_n" -eq 2 ] && return 0
+            # planted only for a probe running after the confirm
+            [ "$_1043_c" -ge 1 ] && return 0
             return 1
         fi
         "$@"
@@ -426,10 +428,11 @@ if [ "$_1043_rc" -ne 0 ] &&
 else
     fail "projects remove mid-loop re-probe arm broken (rc=$_1043_rc out=$_1043_out) (#1045 a S1)"
 fi
-# Leg 4 — green control: a FILE conf flows through the gate and the
-# remove rewrite up to the flip (real grep/tee/mv through the sudo
-# passthrough; confirm stubbed to yes — production defaults to n, the
-# gate precedes confirm in every flow).
+# Leg 4 — green control: a FILE conf flows through the gate, the
+# confirm stub and the whole remove rewrite INCLUDING the flip — the
+# asserts pin the post-flip emptied conf (real grep/tee/mv through the
+# sudo passthrough; confirm stubbed to yes — production defaults to n;
+# the entry gate precedes confirm, the re-probe follows it).
 _1043_gw="$(work_new)"
 mkdir -p "$_1043_gw/proj"
 printf '%s\n' "$_1043_gw/proj" >"$_1043_gw/projects.conf"
