@@ -1836,11 +1836,12 @@ update_finalize_default_config() {
                 # Backup-name pre-gate (issue #1038): a directory planted
                 # at the generated _BAK_ name absorbs the mv — the live
                 # config nests INSIDE it, rc 0, "backed up" claimed while
-                # the file is gone from its name. [ -d ] refuses exactly
-                # that case (a stale _BAK_ file still gets overwritten,
-                # unchanged); the trip lands in the arm below, the config
-                # stays at its path. The probe rides the write's
-                # authority (sudo test — the #164 rule, #1036 a V3).
+                # the file is gone from its name. A directory at the name
+                # is refused exactly (a stale _BAK_ file still gets
+                # overwritten, unchanged); the trip lands in the arm
+                # below, the config stays at its path. The probe rides
+                # the write's authority (sudo test — the #164 rule,
+                # #1036 a V3).
                 if ! sudo test -d "${DEFAULT_OC_CONF}_BAK_$_da_stamp" &&
                     sudo mv "$DEFAULT_OC_CONF" "${DEFAULT_OC_CONF}_BAK_$_da_stamp"; then
                     # (#822 U10) backup and write are a PAIR: after a

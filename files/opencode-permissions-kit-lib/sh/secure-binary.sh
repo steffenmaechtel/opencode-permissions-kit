@@ -80,10 +80,11 @@ copy_binary_atomic() {
     # [ -d ] refuse (the staged_write gate shape, issue #1038): `mv -f`
     # onto a DIRECTORY at the destination moves the staged file INSIDE
     # it and returns 0 — the deploy would report success with nothing at
-    # the path, and this destination is a binary the kit itself executes
-    # (SYSTEM_BIN, the kit bin dir). [ -d ] follows a link-to-directory,
-    # so that variant is refused too; a link to a FILE is still replaced
-    # (the staged_write S1 contract).
+    # the path, and this destination carries the kit's managed binary
+    # (SYSTEM_BIN, the kit bin dir) or its pre-upgrade backup copy.
+    # [ -d ] follows a link-to-directory, so that variant is refused
+    # too; a link to a FILE is still replaced (the staged_write S1
+    # contract).
     if _sb_sudo [ -d "$_cba_dst" ]; then
         echo "error: copy_binary_atomic: destination '$_cba_dst' is a directory""\
  — refusing (mv would move the staged binary inside it)" >&2
