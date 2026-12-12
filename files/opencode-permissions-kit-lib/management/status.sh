@@ -135,7 +135,7 @@ fi
 # status-core would drift from the command's rows. Checkout-first like
 # ui.sh above (a checkout status.sh renders its own sections). The
 # core is cross-lib here, NOT part of the status_pairing_guard below
-# (that pins the status-core pairing): a missing or outdated copy
+# (that pins the status-core pairing): a missing, outdated or unreadable copy
 # keeps the report fail-soft — the section's call site renders a
 # COUNTED warn row (conventions.md "Lib pairing and cross-lib guards"),
 # never a silently dropped section.
@@ -151,7 +151,7 @@ fi
 # like the `opk git-heal` sweeps do — a re-implemented resolver in
 # status-core would drift from the command's enumeration. Sourced for
 # _ghc_pt_target only (a definitions-only lib, no top-level side
-# effects); fail-soft on a missing or outdated copy — the call site
+# effects); fail-soft on a missing, outdated or unreadable copy — the call site
 # degrades to the classic-dir scan with a COUNTED warn row.
 GIT_HEAL_CORE="$ST_CALL_DIR/../sh/git-heal-core.sh"
 [ -f "$GIT_HEAL_CORE" ] && [ -r "$GIT_HEAL_CORE" ] || GIT_HEAL_CORE="$LIBDIR/sh/git-heal-core.sh"
@@ -164,7 +164,7 @@ fi
 # exactly like install/update's deploy gate — xdg_shim_needed_for and
 # XDG_SHIM_FIX_VERSION are THE one definition (a re-implemented copy in
 # status-core would drift from the gate). Definitions-only lib (no
-# top-level side effects); fail-soft on a missing or outdated copy —
+# top-level side effects); fail-soft on a missing, outdated or unreadable copy —
 # the call site degrades to the red "missing" verdict, never to a
 # false green (the xdg_open_real_exists probe's documented direction).
 DEPLOY_LIB="$ST_CALL_DIR/../sh/deploy-lib.sh"

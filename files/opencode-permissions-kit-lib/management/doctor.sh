@@ -169,8 +169,8 @@ if [ -f "$PS_LIB" ] && [ -r "$PS_LIB" ]; then
     # shellcheck disable=SC1090
     . "$PS_LIB"
 elif [ -f "$PS_LIB" ]; then
-    ui_error "doctor: path-sane.sh exists but is not readable for this user — \
-a damaged or half-deployed kit (fix: sudo opk update)"
+    ui_error "doctor: path-sane.sh exists but is not readable for this user \
+(expected $PS_LIB) — a damaged or half-deployed kit (fix: sudo opk update)"
     exit 1
 else
     ui_error "doctor: path-sane.sh not found (expected it next to doctor.sh in a checkout, or in the kit library)"
@@ -191,8 +191,8 @@ if [ -f "$DOCTOR_CORE" ] && [ -r "$DOCTOR_CORE" ]; then
     # shellcheck disable=SC1090
     . "$DOCTOR_CORE"
 elif [ -f "$DOCTOR_CORE" ]; then
-    ui_error "doctor: doctor-core.sh exists but is not readable for this user — \
-a damaged or half-deployed kit (fix: sudo opk update)"
+    ui_error "doctor: doctor-core.sh exists but is not readable for this user \
+(expected $DOCTOR_CORE) — a damaged or half-deployed kit (fix: sudo opk update)"
     exit 1
 else
     ui_error "doctor: doctor-core.sh not found (expected it next to doctor.sh in a checkout, or in the kit library)"
@@ -202,8 +202,8 @@ fi
 # per-project git-heal row classifies POINTER-FILE checkouts through
 # the same resolver the `opk git-heal` sweeps use — a re-implemented
 # copy in doctor-core would drift. Sourced for _ghc_pt_target only
-# (definitions-only lib); fail-soft on a missing or outdated copy —
-# the call site degrades to a counted warn row.
+# (definitions-only lib); fail-soft on a missing, outdated or unreadable
+# copy — the call site degrades to a counted warn row.
 GIT_HEAL_CORE="$DR_CALL_DIR/../sh/git-heal-core.sh"
 [ -f "$GIT_HEAL_CORE" ] && [ -r "$GIT_HEAL_CORE" ] ||
     GIT_HEAL_CORE="/usr/local/lib/opencode-permissions-kit/sh/git-heal-core.sh"

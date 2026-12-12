@@ -795,7 +795,11 @@ exists but is not readable for this user" names the cause, with the
 collision closed for the missing shape. Sites whose executor is root
 by construction (the dispatcher's auto-sudo `config`/`update` arms) carry no
 readability probe on purpose: root reads any mode bits, so a
-caller-side probe could only wrong-refuse working deploys. Rows the
+caller-side probe could only wrong-refuse working deploys. The report's
+own install.conf-unreadable shape degrades to a counted warn row ("install.conf
+exists but is not readable for this user" — rows fall back to defaults;
+`fix: sudo opk update`), so a conf-damaged cron `--short` run exits 2
+instead of a silent green. Rows the
 caller cannot judge at their own
 privilege ("unknown — needs root to check") and optional-feature rows never
 count toward the verdict: `sudo opk status` resolves the privilege

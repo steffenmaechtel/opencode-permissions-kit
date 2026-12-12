@@ -2367,11 +2367,11 @@ else
 fi
 
 # --- #946: readability joins in the resolver/source guards ------------------
-# Construct pin over the shipped entry (root-independent): ui.sh,
-# path-sane, doctor-core (two-message blocks count their if-leg), the
-# fail-soft git-heal resolver, and the four resolver switches (round b
-# of the #946 wave: each switch keys the fallback candidate on
-# -f && -r) = 8. LINE counting is the explicit per-pin decision (all
+# Construct pin over the shipped entry (root-independent): four
+# resolver sites -- ui.sh, path-sane, doctor-core (two-message blocks:
+# switch leg + if-leg each) and the fail-soft git-heal resolver
+# (switch leg + source gate) -- contributing their switch and gate
+# joins = 8 lines. LINE counting is the explicit per-pin decision (all
 # sites single-join lines, 1:1 verified). A deletion of any single
 # join drops the count and reds.
 _dr946_pos="$(live_src "$DOCTOR" | grep -c '\[ -r "' || true)"

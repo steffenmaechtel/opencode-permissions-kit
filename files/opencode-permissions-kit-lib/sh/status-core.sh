@@ -581,7 +581,7 @@ status_section_git_heal() {
     }
     # Pointer-file resolution (#777, the `opk git-heal` sweeps' twin):
     # the resolver is cross-lib (git-heal-core, sourced by the entry)
-    # and call-site-guarded — a missing or outdated copy degrades to
+    # and call-site-guarded — a missing, outdated or unreadable copy degrades to
     # the classic-dir scan with ONE counted warn row, never silently
     # back to the pointer blindness. _ghc_pt_out is the resolver's
     # out-param (assigned in git-heal-core on its rc-0 path).

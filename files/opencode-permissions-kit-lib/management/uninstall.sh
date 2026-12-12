@@ -207,7 +207,8 @@ fi
 # drops. Unlike install.sh's kit_source there IS a $LIBDIR fallback here
 # -- uninstall.sh runs from the deployed tree, install.sh never does.
 UNINSTALL_CORE="$UN_CALL_DIR/../sh/uninstall-core.sh"
-[ -f "$UNINSTALL_CORE" ] || UNINSTALL_CORE="/usr/local/lib/opencode-permissions-kit/sh/uninstall-core.sh"
+[ -f "$UNINSTALL_CORE" ] && [ -r "$UNINSTALL_CORE" ] ||
+    UNINSTALL_CORE="/usr/local/lib/opencode-permissions-kit/sh/uninstall-core.sh"
 # Two-message precision (#946 round a C2): a mode-000 core passed -f and
 # dash died raw at the source (rc 2) mid-uninstall -- the elif names the
 # found-but-unreadable cause.
@@ -215,8 +216,8 @@ if [ -f "$UNINSTALL_CORE" ] && [ -r "$UNINSTALL_CORE" ]; then
     # shellcheck disable=SC1090
     . "$UNINSTALL_CORE"
 elif [ -f "$UNINSTALL_CORE" ]; then
-    echo "error: uninstall-core.sh exists but is not readable for this user — \
-a damaged or half-deployed kit (fix: sudo opk update)" >&2
+    echo "error: uninstall-core.sh exists but is not readable for this user \
+(expected $UNINSTALL_CORE) — a damaged or half-deployed kit (fix: sudo opk update)" >&2
     exit 1
 else
     echo "error: uninstall-core.sh not found (expected ../sh/uninstall-core.sh next to uninstall.sh or deployed)" >&2

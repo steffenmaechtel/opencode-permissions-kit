@@ -4210,6 +4210,12 @@ if [ "$_st946_pos" -eq 13 ]; then
 else
     fail "readability joins: status.sh site count drifted (pos=$_st946_pos want=13) (#946)"
 fi
+# the conf-unreadable degradation renders as a COUNTED row (round b R1):
+# ui_kv_warn bumps UI_ROWS_WARN, so a conf-damaged cron --short run
+# exits 2 instead of a silent green. Construct pin (the behavioral leg
+# has no sandbox-legal seam: install.conf's path is hardcoded /etc).
+check_live "conf-unreadable arm renders the counted row (#946 round b R1)" "$STATUS" \
+    -qF 'ui_kv_warn "install.conf" "exists but is not readable'
 
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"

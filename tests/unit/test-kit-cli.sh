@@ -799,7 +799,9 @@ fi
 # missing shape. Probed (pr-00944 round a, re-probed this wave under
 # dash AND bash-as-sh): a failed source is a special-builtin fatality
 # under dash (rc 2, "cannot open ... Permission denied"), rc 1 under
-# bash-as-sh; a failed exec-of-script dies rc 2 on both. The dispatcher
+# bash-as-sh; a failed exec-of-script dies rc 2 under dash-as-sh (and
+# rc 126 under a bash-as-sh /bin/sh, which opens the file itself --
+# round b T5). The dispatcher
 # now refuses with its own named message and exit 1. Root reads any
 # mode bits (DAC bypass), so a mode-000 fixture cannot red on a root
 # runner -- these behavioral arms skip as root, marked
@@ -849,8 +851,13 @@ if [ "$(id -u)" != 0 ]; then
     # bash-as-sh /bin/sh the pre-fix failed dot was NON-fatal (rc 1,
     # execution continued) and this arm's rc-0 assert would stay green
     # with the guard deleted -- the arm discriminates under dash (the
-    # special-builtin fatality) only; the ui.sh and git-heal arms
-    # discriminate under BOTH shells (message + rc legs).
+    # special-builtin fatality) only. The git-heal arm discriminates
+    # under BOTH shells (dash: rc-2 rc-leg; bash-as-sh: the pairing
+    # guard fires rc 1 with a different message -- message leg). The
+    # ui.sh arm -- like path-sane -- discriminates under dash only
+    # (round b T4: under bash-as-sh the guard-deleted form still exits
+    # 1 with the not-found substring in the shell's command-not-found
+    # stderr, so all three legs stay green).
     printf '# path-sane stub\n' >"$SD_NOUI/sh/path-sane.sh"
     chmod 000 "$SD_NOUI/sh/path-sane.sh"
     _rv_rc=0
@@ -901,9 +908,16 @@ check "docs: cli.md names the found-but-unreadable refusal family (#946)" \
 # forms -- the cores CALL helpers, they never define them) must have a
 # stub definition in bin/opk's fallback block. Deleting any stub reds.
 _kg_missing=""
-for _kgf in openchamber-core.sh ddev-hosts.sh wsl-browser-bridge.sh \
-    git-heal-core.sh git-protection-core.sh handover-core.sh; do
-    _kgc="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/$_kgf"
+# The core set derives from bin/opk's OWN sh/*.sh literals (round b T1:
+# a hardcoded list silently dropped a renamed or newly sourced core --
+# empty extraction, zero iterations, vacuous green). The broad literal
+# sweep catches the variable-assigned cores AND the dotted sources; the
+# management/*.sh paths carry no sh/ prefix and fall out. A lib calling
+# no ui_ helpers (path-sane, ddev-hosts, wsl-browser-bridge) extracts
+# zero names and iterates zero times.
+for _kgf in $(live_src "$KIT" | grep -oE 'sh/[a-z-]+\.sh' | LC_ALL=C sort -u |
+    grep -v '^sh/ui.sh$'); do
+    _kgc="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/${_kgf}"
     # UNQUOTED substitution: the names must word-split into individual
     # iterations (a quoted for-list makes the whole newline-joined list
     # ONE word, and GNU grep then treats the multi-line grep pattern as
@@ -925,8 +939,10 @@ fi
 # --- round a C1: config.sh carries the readability joins ---------------------
 # config.sh's own header sanctions the non-root direct call, so its
 # executor is the developer -- the candidate loops and the conf read
-# carry the joins (9 lines: the ui.sh loop, the log.sh loop, the six
-# sibling-lib loops, the ddev-handover loop, the install.conf gate).
+# carry the joins (9 lines: the ui.sh loop, the log.sh loop, the five
+# sibling-lib loops -- fs-baseline, staged-write, sudoers-deploy,
+# render-agent-config, path-sane --, the ddev-handover loop, and the
+# install.conf gate).
 # LINE counting is the explicit per-pin decision (all sites
 # single-join lines, 1:1 verified). A deletion of any single join reds.
 _cfg946_pos="$(live_src "$CONFIG_ENTRY" | grep -c '\[ -r "' || true)"
