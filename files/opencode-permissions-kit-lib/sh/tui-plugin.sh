@@ -26,7 +26,8 @@ _tp_sudo() { ${TR_SUDO-sudo} "$@"; }
 # Return codes:
 #   0 = applied (registered or removed)
 #   2 = skipped: a symlink in the parent chain of <user_dir> (user-managed)
-#   3 = skipped: <user_dir>/plugins (or the plugin dir) is a symlink
+#   3 = skipped: <user_dir>/plugins (or the plugin dir) is a symlink, or a
+#       directory is planted at the plugin entrypoint name
 # Skip reasons are LOGGED here (audit trail); the caller decides whether
 # to surface them in the UI as well.
 # Security gates (reviews 0.0.39h F2 + 0.0.39g S1): mkdir -p passes
@@ -77,6 +78,21 @@ tui_plugin_sync_user() {
         return 3
     fi
     if [ "$_tp_major" = 2 ]; then
+        # Planted-directory gate (#1039 a M1, the staged_write [ -d ]
+        # shape): ln -sfn with a real DIRECTORY at the entrypoint name
+        # creates the link INSIDE it and returns 0 — the flip
+        # "succeeds" with no entrypoint at the name and the failure arm
+        # never fires. The gates above see only symlinks ([ -L ]); a
+        # real directory passes them. Refuse loud before any root-side
+        # act; the probe rides the write's authority (_tp_sudo). [ -d ]
+        # follows a link-to-directory (that variant refuses too); a
+        # link to a FILE is replaced by ln -sfn (the staged_write S1
+        # contract — the leaf name is link-replaceable by design).
+        if _tp_sudo test -d "$_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx"; then
+            log "tui plugin registration skipped: $_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx""\
+ is a directory (planted) — left untouched"
+            return 3
+        fi
         _tp_sudo mkdir -p "$_tp_user_dir/plugins/opencode-permissions-kit" || return 1
         _tp_sudo ln -sfn "$_tp_libdir/tui/kit-mode-2x.tsx" \
             "$_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx" || return 1

@@ -496,6 +496,39 @@ _tps_out=$(_tps_run "plugins-skip" 3 2 "$TUIWORK/tps/ah/real2/.config/opencode" 
 unset _tps_ah
 case "$_tps_out" in *rc=3*) check "plugins gate: rc=3 (user-managed skip)" true ;; *) check "plugins gate: rc=3 (got [$_tps_out])" false ;; esac
 
+# planted-directory gate (#1039 a M1): a real DIRECTORY at the tui.tsx
+# entrypoint name absorbs the flip — ln -sfn creates the link INSIDE it
+# and returns 0, "tui mode registered" claimed with nothing at the name.
+# The [ -L ] gates above see only links; the leaf -d gate must refuse
+# BEFORE any root-side act (rc 3, the skip family): the log row names
+# the planted path, the plant stays empty (no link inside), no
+# entrypoint lands at the name and no "registered" row is claimed.
+mkdir -p "$TUIWORK/tps/ah/real3/.config/opencode/plugins/opencode-permissions-kit/tui.tsx"
+_tps_plant_out=$(
+    TR_SUDO="$TUIWORK/tps/bin/sudo-stub"
+    OPK_AGENT_HOME="$TUIWORK/tps/ah/real3"
+    export TR_SUDO OPK_AGENT_HOME
+    log() { echo "LOG $*" >&2; }
+    # shellcheck disable=SC2030,SC2031
+    . "$TUIPLUGIN"
+    # shellcheck disable=SC2030,SC2031
+    . "$STAGEDWRITE"
+    tui_plugin_sync_user 2 "$TUIWORK/tps/ah/real3/.config/opencode" ocuser ocgroup "$_LIBROOT" opencode 2>&1
+    echo "rc=$?"
+)
+case "$_tps_plant_out" in
+    *rc=3*) check "planted-leaf gate: rc=3 (skip, #1039 a M1)" true ;;
+    *) check "planted-leaf gate: rc=3 (got [$_tps_plant_out]) (#1039 a M1)" false ;;
+esac
+check "planted-leaf gate: the refusal is named (log row, #1039 a M1)" \
+    sh -c 'printf "%s" "$1" | grep -qF "is a directory (planted) — left untouched"' _ "$_tps_plant_out"
+check "planted-leaf gate: no registered row is claimed (#1039 a M1)" \
+    sh -c '! printf "%s" "$1" | grep -q "tui mode registered"' _ "$_tps_plant_out"
+check "planted-leaf gate: the plant stays empty (no link inside, #1039 a M1)" \
+    test -z "$(find "$TUIWORK/tps/ah/real3/.config/opencode/plugins/opencode-permissions-kit/tui.tsx" -mindepth 1 -print -quit 2>/dev/null)"
+check "planted-leaf gate: the name holds no symlink (state assertion, #1039 a M1)" \
+    test ! -L "$TUIWORK/tps/ah/real3/.config/opencode/plugins/opencode-permissions-kit/tui.tsx"
+
 # dev-entry chain gate (#960): the dir sits OUTSIDE the agent home (the
 # agent walker above passes it) — a link planted below the passed DEV
 # home base must trip the dev walker instead (rc 2, never followed).

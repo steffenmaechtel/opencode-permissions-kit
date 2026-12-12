@@ -477,6 +477,25 @@ _gp_persist_storage() {
         rm -f "$_gpps_tmp"
         return 1
     }
+    # Planted-directory gate (#1037, the #1035 W2 class, staged_write's
+    # [ -d ] shape): the [ -f ] entry check refuses a PRE-planted dir
+    # ("install.conf not found"), but one planted in the staging WINDOW
+    # is absorbed by the flip — mv with a DIRECTORY at the destination
+    # relocates the twin INSIDE it, rc 0, success claimed with no conf
+    # at the name. The gate sits immediately before the mv (the
+    # staged_write placement) so the surviving window is the
+    # recheck->mv gap, the accepted house shape; the probe rides the
+    # flip's authority (the function runs elevated — the consented
+    # `sudo opk git-protection` run — so no sudo prefix). [ -d ] follows
+    # a link-to-directory (that variant refuses too); a link to a FILE
+    # is replaced by the flip's mv -f (the staged_write S1 contract) —
+    # a pre-planted link-to-dir never reaches here (the [ -f ] entry
+    # check above refuses it).
+    if [ -d "$_gpps_ic" ]; then
+        ui_error "$_gpps_ic is a directory — cannot persist the storage path"
+        rm -f "$_gpps_tmp"
+        return 1
+    fi
     mv -f "$_gpps_tmp" "$_gpps_ic" || {
         rm -f "$_gpps_tmp"
         return 1
@@ -514,6 +533,19 @@ _gp_drop_storage() {
         rm -f "$_gpds_tmp"
         return 1
     }
+    # Planted-directory gate (#1037, the _gp_persist_storage twin's
+    # comment above): the [ -f ] entry check refuses a PRE-planted dir,
+    # an IN-WINDOW plant is absorbed by the flip (mv relocates the twin
+    # INSIDE a directory at the destination, rc 0). Gate immediately
+    # before the mv, the probe rides the flip's authority (the elevated
+    # consented run — no sudo prefix). [ -d ] follows a link-to-directory
+    # (that variant refuses too); a link to a FILE is replaced by the
+    # flip's mv -f (the staged_write S1 contract).
+    if [ -d "$_gpds_ic" ]; then
+        ui_error "$_gpds_ic is a directory — cannot drop the storage key"
+        rm -f "$_gpds_tmp"
+        return 1
+    fi
     mv -f "$_gpds_tmp" "$_gpds_ic" || {
         rm -f "$_gpds_tmp"
         return 1

@@ -949,6 +949,15 @@ do_plan_phase() {
         echo "Project roots: $PROJECTS_ROOTS"
         log "projects.conf written: $PROJECTS_ROOTS"
     else
+        # Planted-directory gate (#1037, the touch twin of the write
+        # arm's gate above): touch on a DIRECTORY succeeds rc 0 (mtime
+        # bump) — an empty-write success row would be claimed with no
+        # conf at the name. Refuse loud; the probe rides the write's
+        # authority (sudo — the #164 rule).
+        if sudo test -d /etc/opencode-permissions-kit/projects.conf; then
+            echo "  error: /etc/opencode-permissions-kit/projects.conf is a directory — cannot write it" >&2
+            exit 1
+        fi
         sudo touch /etc/opencode-permissions-kit/projects.conf
         echo "No project roots configured."
         log "projects.conf written: (empty)"
@@ -3306,8 +3315,9 @@ do_deploy_phase() {
  — TUI plugin registration skipped (user-managed) — or the home-sane gate was unavailable""\
  (staged-write.sh incomplete — fix: sudo opk update)"
                 elif [ "$_oc_tps_rc" -eq 3 ]; then
-                    ui_detail "existing $_oc_user_dir/plugins is a symlink""\
- — TUI plugin registration skipped (user-managed link)"
+                    ui_detail "a user-managed shape at $_oc_user_dir/plugins""\
+ (a symlink, or a planted directory at the entrypoint name — see the log)""\
+ — TUI plugin registration skipped"
                 fi
             fi
         done

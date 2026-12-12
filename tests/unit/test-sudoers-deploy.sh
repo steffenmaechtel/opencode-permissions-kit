@@ -402,6 +402,40 @@ else
     fail "sudoers mktemp failure must name the render (rc=$SD_RC out=$SD_OUT) (#479 a F18 sweep)"
 fi
 
+# --- #1037: planted-directory gate at the sudoers flip ----------------------
+# GNU mv with an existing DIRECTORY at the destination relocates the twin
+# INSIDE it and returns 0 — the flip "succeeds" with no sudoers at the name
+# and the failure arm never fires (#1035 W2 class). The gate must refuse
+# loud BEFORE staging: a real dir is planted at the conf name (SD_SUDO=""
+# probes with the real test builtin — the same authority the unprivileged
+# drive writes through), and the deploy must answer rc 1 with the named
+# refusal, leave the plant empty (the twin never relocates inside), stage
+# nothing (no .sudoers.* beside it) and never flip the sudoers.d link.
+rm -rf "$CONF"
+mkdir -p "$CONF/sudoers"
+mkdir -p "$WORK/plant-sdd"
+_sd_rc=0
+_sd_out=$(
+    SD_SUDO="" SD_VISUDO="$VISUDO" SD_CONF_DIR="$CONF" SD_SUDOERS_D="$WORK/plant-sdd"
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" alice 2>&1
+    echo "rc=$?"
+)
+case "$_sd_out" in *rc=1*) pass "planted dir: rc=1 (#1037)" ;; *) fail "planted dir: rc (got [$_sd_out]) (#1037)" ;; esac
+case "$_sd_out" in *"is a directory — cannot install sudoers there"*) pass "planted dir: loud message (#1037)" ;; *) fail "planted dir: message (got [$_sd_out]) (#1037)" ;; esac
+check "planted dir: the plant stays a directory" test -d "$CONF/sudoers"
+check "planted dir: the plant stays empty (no twin inside)" \
+    test -z "$(find "$CONF/sudoers" -mindepth 1 -print -quit 2>/dev/null)"
+check "planted dir: no stage file beside the plant" \
+    test -z "$(find "$CONF" -maxdepth 1 -name '.sudoers.*' -print -quit 2>/dev/null)"
+check "planted dir: no sudoers.d link flipped" test ! -e "$WORK/plant-sdd/opencode-permissions-kit"
+# Authority pin (the #1036 a V3 shape): the probe rides the write's
+# authority — the same _sd_sudo wrapper the flip's mv runs under.
+check_live "sudoers gate probes at the write's authority (#1037)" \
+    "$LIB" -qF 'if _sd_sudo test -d "$_sd_conf/sudoers"; then'
+
 # --- summary ---------------------------------------------------------------
 
 echo ""
