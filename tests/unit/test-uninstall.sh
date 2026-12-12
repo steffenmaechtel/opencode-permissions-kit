@@ -452,6 +452,18 @@ fi
 # tests/unit/test-uninstall-core.sh with the section (wave 4): they drive
 # un_sudoers_remove there as a sourcing pin.
 
+# --- #946: readability joins in the candidate loops -------------------------
+# Construct pin over the shipped entry (root-independent): uninstall.sh
+# runs as the plain caller (it refuses root), its three candidate loops
+# (log.sh, wsl-browser-bridge.sh, staged-write.sh) carry the readability
+# join = 3. A deletion of any single join drops the count and reds.
+_un946_pos="$(live_src "$UNINSTALL" | grep -c '\[ -r "' || true)"
+if [ "$_un946_pos" -eq 3 ]; then
+    pass "readability joins: all 3 uninstall.sh candidate loops present (#946)"
+else
+    fail "readability joins: uninstall.sh site count drifted (pos=$_un946_pos want=3) (#946)"
+fi
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

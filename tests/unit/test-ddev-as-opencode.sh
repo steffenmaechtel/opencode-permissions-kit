@@ -3251,6 +3251,20 @@ else
 fi
 rm -f -- "$_orc_plant" "${TMPDIR:?}/recv-probe-err.$$"
 
+# --- #946: readability joins (helper conf/lib, terminal resolvers) ----------
+# Construct pins over the shipped files (root-independent): the helper
+# runs as the agent user (its own uid gate), so the caller-side joins
+# are exact -- install.conf + the ddev-handover lib = 2; the
+# ddev-terminal resolvers (developer's interactive shell) = 2. A
+# deletion of any single join drops its count and reds.
+_dao946_pos="$(live_src "$HELPER" | grep -c '\[ -r "' || true)"
+_dt946_pos="$(live_src "$FUNC" | grep -c '\[ -r "' || true)"
+if [ "$_dao946_pos" -eq 2 ] && [ "$_dt946_pos" -eq 2 ]; then
+    pass "readability joins: ddev-as-opencode (2) + ddev-terminal (2) present (#946)"
+else
+    fail "readability joins: site count drifted (helper=$_dao946_pos want=2, terminal=$_dt946_pos want=2) (#946)"
+fi
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}Failed: $failures${NC}"
     exit 1

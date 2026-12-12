@@ -2782,9 +2782,9 @@ fi
 # way production observes it).
 
 # a) advisories: negated-guard fallback, complete block
-_a165="$(sed -n '/^    if \[ ! -f "\$LIBDIR\/sh\/advisories.sh" \]; then$/,/^    fi$/p' "$STATUS_CORE")"
+_a165="$(sed -n '/^    if \[ ! -f "\$LIBDIR\/sh\/advisories.sh" \] || \[ ! -r "\$LIBDIR\/sh\/advisories.sh" \]; then$/,/^    fi$/p' "$STATUS_CORE")"
 if printf '%s' "$_a165" | grep -qF 'if [ ! -f "$LIBDIR/sh/advisories.sh" ]' &&
-    printf '%s' "$_a165" | grep -qF 'ui_kv_warn "advisories database" "missing — security checks skipped (fix: sudo opk update)"'; then
+    printf '%s' "$_a165" | grep -qF 'ui_kv_warn "advisories database" "missing or unreadable — security checks skipped (fix: sudo opk update)"'; then
     pass "#165: advisories fallback block extractable (negated guard + counted row)"
 else
     fail "#165: advisories fallback block not extractable (anchor drift?)"
@@ -2800,7 +2800,7 @@ _a165_run() {
 _a165_dir=$(mktemp -d "$WORK/a165.XXXXXX")
 _a165_out=$(_a165_run "$_a165_dir" || true)
 if printf '%s' "$_a165_out" | grep -q '^SECTION|Security advisories$' &&
-    printf '%s' "$_a165_out" | grep -q '^WARN|advisories database|missing — security checks skipped'; then
+    printf '%s' "$_a165_out" | grep -q '^WARN|advisories database|missing or unreadable — security checks skipped'; then
     pass "#165: missing advisories lib renders the counted row, section named"
 else
     fail "#165: missing advisories lib must warn loudly (got: $_a165_out)"
@@ -2823,7 +2823,7 @@ fi
 # truncation gate inserted between sourcing and body carries its own
 # 12sp ui_section — the extraction must span past the gate to the
 # body's real section header.
-_a165_head="$(sed -n '/^[[:space:]]*if \[ -f "\$LIBDIR\/sh\/advisories.sh" \]; then$/,/^        ui_section "Security advisories"$/p' "$STATUS_CORE")"
+_a165_head="$(sed -n '/^[[:space:]]*if \[ -f "\$LIBDIR\/sh\/advisories.sh" \] && \[ -r "\$LIBDIR\/sh\/advisories.sh" \]; then$/,/^        ui_section "Security advisories"$/p' "$STATUS_CORE")"
 if [ -n "$_a165_head" ]; then
     _a165_out=$(
         (
@@ -2914,8 +2914,10 @@ if [ -n "$_t165" ]; then
 fi
 
 # c) ddev-migrate: compound guard + elif — complete block
-_m165="$(sed -n '/^[[:space:]]*if \[ -n "\$DEFAULT_USER" \] && \[ -f "\$LIBDIR\/sh\/ddev-migrate.sh" \]; then$/,/^    fi$/p' "$STATUS_CORE")"
-if printf '%s' "$_m165" | grep -qF 'ui_kv_warn "db dumps" "not checked — kit file sh/ddev-migrate.sh missing (fix: sudo opk update)"'; then
+# The #946 join moved the guard's tail onto a continuation line — the
+# start anchor matches the FIRST physical line (ending in &&).
+_m165="$(sed -n '/^[[:space:]]*if \[ -n "\$DEFAULT_USER" \] && \[ -f "\$LIBDIR\/sh\/ddev-migrate.sh" \] &&$/,/^    fi$/p' "$STATUS_CORE")"
+if printf '%s' "$_m165" | grep -qF 'ui_kv_warn "db dumps" "not checked — kit file sh/ddev-migrate.sh missing or unreadable (fix: sudo opk update)"'; then
     pass "#165: ddev-migrate block extractable (elif row present)"
 else
     fail "#165: ddev-migrate block not extractable (anchor drift?)"
@@ -2981,8 +2983,10 @@ if printf '%s' "$_h165pre" | grep -qF '[ -d /mnt/c ]' &&
 else
     fail "#165: hosts readiness block not extractable (anchor drift?)"
 fi
-_h165="$(sed -n '/^[[:space:]]*if \[ "\$_st_hosts_ready" = true \] && \[ -f "\$LIBDIR\/sh\/ddev-hosts.sh" \]; then$/,/^    fi$/p' "$STATUS_CORE")"
-if printf '%s' "$_h165" | grep -qF 'ui_kv_warn "hosts (win)" "not checked — kit file sh/ddev-hosts.sh missing (fix: sudo opk update)"'; then
+# The #946 join moved the guard's tail onto a continuation line — the
+# start anchor matches the FIRST physical line (ending in &&).
+_h165="$(sed -n '/^[[:space:]]*if \[ "\$_st_hosts_ready" = true \] && \[ -f "\$LIBDIR\/sh\/ddev-hosts.sh" \] &&$/,/^    fi$/p' "$STATUS_CORE")"
+if printf '%s' "$_h165" | grep -qF 'ui_kv_warn "hosts (win)" "not checked — kit file sh/ddev-hosts.sh missing or unreadable (fix: sudo opk update)"'; then
     pass "#165: hosts guard block extractable (flag + lib + elif row)"
 else
     fail "#165: hosts guard block not extractable (anchor drift?)"
@@ -3120,7 +3124,7 @@ esac
 # real scan (control). The harness runs from tests/, so the checkout-first
 # candidate never exists and the deployed LIBDIR fixture decides.
 _s165="$(sed -n '/^    _st_dhl=/,/^    fi$/p' "$STATUS_CORE")"
-if printf '%s' "$_s165" | grep -qF 'ui_kv_warn "ddev share" "not checked — kit file sh/ddev-handover.sh missing (fix: sudo opk update)"'; then
+if printf '%s' "$_s165" | grep -qF 'ui_kv_warn "ddev share" "not checked — kit file sh/ddev-handover.sh missing or unreadable (fix: sudo opk update)"'; then
     pass "#165: ddev-handover block extractable (elif row present)"
 else
     fail "#165: ddev-handover block not extractable (anchor drift?)"
@@ -3159,7 +3163,7 @@ _s165_run() {
 }
 if [ -n "$_s165" ]; then
     _s165_out=$(_s165_run 1000 1500 "$_s165_dir" "$_s165_dir/no-projects.conf" || true)
-    if printf '%s' "$_s165_out" | grep -q '^WARN|ddev share|not checked — kit file sh/ddev-handover.sh missing'; then
+    if printf '%s' "$_s165_out" | grep -q '^WARN|ddev share|not checked — kit file sh/ddev-handover.sh missing or unreadable'; then
         pass "#165: missing ddev-handover lib warns on developer-uid runs (counted)"
     else
         fail "#165: missing ddev-handover lib must warn (got: $_s165_out)"
@@ -4187,6 +4191,19 @@ else
 fi
 
 echo ""
+# --- #946: readability joins in the resolver/source guards ------------------
+# Construct pin over the shipped entry (root-independent): the wave's
+# readability joins counted against the sanctioned sites -- ui.sh and
+# status-core (two-message blocks count their if-leg), the four
+# fail-soft cross-libs, install.conf, and the STATUS_CORE block = 7.
+# A deletion of any single join drops the count and reds.
+_st946_pos="$(live_src "$STATUS" | grep -c '\[ -r "' || true)"
+if [ "$_st946_pos" -eq 7 ]; then
+    pass "readability joins: all 7 status.sh resolver sites present (#946)"
+else
+    fail "readability joins: status.sh site count drifted (pos=$_st946_pos want=7) (#946)"
+fi
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

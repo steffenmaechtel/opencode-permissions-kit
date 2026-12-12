@@ -2634,6 +2634,36 @@ check_live "export arm: the shape gate precedes the id gate (#844 c S1)" \
 check_live "import arm: the shape gate precedes the id gate (#844 c S1)" \
     "$MIG" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
 
+# --- #946: readability guard on the lib source ------------------------------
+# The dispatcher execs `list` as the plain caller: a mode-000
+# ddev-migrate.sh passed the old -f guard and dash died raw at the
+# source (rc 2) -- the new guard refuses rc 1 with its own message.
+# Root reads any mode bits, so the behavioral leg skips as root
+# (environment-dependent, learnings L4); the construct pin covers the
+# site root-independently.
+_mig946_neg="$(live_src "$BIN_MIG" | grep -c '\[ ! -r "' || true)"
+if [ "$_mig946_neg" -eq 1 ]; then
+    pass "readability guard: the ddev-migrate lib source carries it (#946)"
+else
+    fail "readability guard: ddev-migrate site count drifted (neg=$_mig946_neg want=1) (#946)"
+fi
+if [ "$(id -u)" != 0 ]; then
+    _mig946_w="$(work_new)"
+    mkdir -p "$_mig946_w/bin" "$_mig946_w/sh"
+    cp "$BIN_MIG" "$_mig946_w/bin/ddev-migrate"
+    printf '# lib stub\n' >"$_mig946_w/sh/ddev-migrate.sh"
+    chmod 000 "$_mig946_w/sh/ddev-migrate.sh"
+    _mig946_rc=0
+    _mig946_out=$("$_mig946_w/bin/ddev-migrate" list 2>&1 >/dev/null) || _mig946_rc=$?
+    chmod 644 "$_mig946_w/sh/ddev-migrate.sh"
+    if [ "$_mig946_rc" -eq 1 ] &&
+        printf '%s' "$_mig946_out" | grep -qF "exists but is not readable for this user"; then
+        pass "readability guard: a mode-000 ddev-migrate.sh refuses with exit 1 (#946)"
+    else
+        fail "readability guard: mode-000 ddev-migrate.sh must refuse exit 1 (rc=$_mig946_rc got: $_mig946_out) (#946)"
+    fi
+fi
+
 # --- Summary ------------------------------------------------------------------------
 
 # Cleanup the fixture sandbox root. Unit-test policy (0.0.42e C1): suites

@@ -786,7 +786,17 @@ same way: a missing entry script fails with the not-found line ("…
 not found — is the kit installed?" is the message family, not
 status.sh's internal repair hint) and exit `1` — never the shell's raw
 missing-script failure, whose exit code (2 under dash) would collide
-with the warnings verdict. Rows the caller cannot judge at their own
+with the warnings verdict. The same guards cover the
+found-but-unreadable shape (issue #946): an existing-but-unreadable
+entry script or sourced library (e.g. a half-deployed kit leaving a
+file root-owned 0600) refuses with the readable-guard line ("…
+exists but is not readable for this user" names the cause, with the
+`fix: sudo opk update` repair hint) and exit `1` — the same raw rc-2
+collision closed for the missing shape. Sites whose executor is root
+by construction (the auto-sudo `config`/`update` family) carry no
+readability probe on purpose: root reads any mode bits, so a
+caller-side probe could only wrong-refuse working deploys. Rows the
+caller cannot judge at their own
 privilege ("unknown — needs root to check") and optional-feature rows never
 count toward the verdict: `sudo opk status` resolves the privilege
 unknowns. Exceptions that always count include a managed binary that is missing,

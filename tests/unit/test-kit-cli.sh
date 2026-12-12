@@ -790,6 +790,102 @@ else
     fail "not-found guard: a missing doctor.sh must refuse exit 1 (rc=$_do_rc got: $_do_out) (#927)"
 fi
 
+# --- #946: the readability twins (found-but-unreadable kit scripts) --------
+# The #927 guards test existence only: an existing-but-unreadable kit
+# script (the interrupted-deploy trigger -- a half-deploy leaving a file
+# root-owned 0600) passes the guard and the raw interpreter failure
+# leaks with rc 2 -- the same verdict collision #927 closed for the
+# missing shape. Probed (pr-00944 round a, re-probed this wave under
+# dash AND bash-as-sh): a failed source is a special-builtin fatality
+# under dash (rc 2, "cannot open ... Permission denied"), rc 1 under
+# bash-as-sh; a failed exec-of-script dies rc 2 on both. The dispatcher
+# now refuses with its own named message and exit 1. Root reads any
+# mode bits (DAC bypass), so a mode-000 fixture cannot red on a root
+# runner -- these behavioral arms skip as root, marked
+# environment-dependent (learnings L4).
+if [ "$(id -u)" != 0 ]; then
+    # Exec arm (the status arm as the class representative; the doctor
+    # twin is construct-pinned by the count pin below): mode-000
+    # status.sh must refuse rc 1 with the readable-guard message.
+    SD_UNREAD="$WORK/sd-unread"
+    mkdir -p "$SD_UNREAD/bin" "$SD_UNREAD/management" "$SD_UNREAD/sh"
+    cp "$KIT" "$SD_UNREAD/bin/opk"
+    printf '# status stub\n' >"$SD_UNREAD/management/status.sh"
+    chmod 000 "$SD_UNREAD/management/status.sh"
+    _sr_rc=0
+    _sr_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_UNREAD/bin/opk" status --short 2>&1 >/dev/null)" || _sr_rc=$?
+    chmod 644 "$SD_UNREAD/management/status.sh"
+    if [ "$_sr_rc" -eq 1 ] &&
+        printf '%s' "$_sr_out" | grep -qF "exists but is not readable for this user"; then
+        pass "readability guard: a mode-000 status.sh refuses with exit 1, not rc 2 (#946)"
+    else
+        fail "readability guard: a mode-000 status.sh must refuse exit 1 (rc=$_sr_rc got: $_sr_out) (#946)"
+    fi
+
+    # Resolver degradation (the ui.sh resolver): a mode-000 ui.sh must
+    # engage the designed fallback stubs -- the dispatcher survives to
+    # its own not-found guard (rc 1, our message) instead of dash's raw
+    # special-builtin death (rc 2, "cannot open") at the source. The
+    # "cannot open" absence leg is the raw-death discriminator.
+    SD_NOUI="$WORK/sd-noui"
+    mkdir -p "$SD_NOUI/bin" "$SD_NOUI/management" "$SD_NOUI/sh"
+    cp "$KIT" "$SD_NOUI/bin/opk"
+    printf '# ui stub\n' >"$SD_NOUI/sh/ui.sh"
+    chmod 000 "$SD_NOUI/sh/ui.sh"
+    _ru_rc=0
+    _ru_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" status --short 2>&1 >/dev/null)" || _ru_rc=$?
+    if [ "$_ru_rc" -eq 1 ] &&
+        printf '%s' "$_ru_out" | grep -qF "not found" &&
+        ! printf '%s' "$_ru_out" | grep -qF "cannot open"; then
+        pass "resolver degradation: a mode-000 ui.sh engages the fallback stubs (#946)"
+    else
+        fail "resolver degradation: a mode-000 ui.sh must degrade to the fallback stubs (rc=$_ru_rc got: $_ru_out) (#946)"
+    fi
+
+    # The path-sane resolver twin: mode-000 lib, no function needed --
+    # --version must complete (rc 0) where the pre-fix dash death gave
+    # rc 2 at the source.
+    printf '# path-sane stub\n' >"$SD_NOUI/sh/path-sane.sh"
+    chmod 000 "$SD_NOUI/sh/path-sane.sh"
+    _rv_rc=0
+    _rv_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" --version 2>&1)" || _rv_rc=$?
+    if [ "$_rv_rc" -eq 0 ] && printf '%s' "$_rv_out" | grep -q "^opk "; then
+        pass "resolver degradation: a mode-000 path-sane.sh keeps --version alive (#946)"
+    else
+        fail "resolver degradation: --version must survive a mode-000 path-sane.sh (rc=$_rv_rc got: $_rv_out) (#946)"
+    fi
+
+    # Source arm (the git-heal arm as the class representative): a
+    # mode-000 core must hit the readability elif (rc 1 + message), not
+    # dash's raw death before the pairing guard.
+    printf '# git-heal stub\n' >"$SD_NOUI/sh/git-heal-core.sh"
+    chmod 000 "$SD_NOUI/sh/git-heal-core.sh"
+    _gh_rc=0
+    _gh_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" git-heal status 2>&1 >/dev/null)" || _gh_rc=$?
+    if [ "$_gh_rc" -eq 1 ] &&
+        printf '%s' "$_gh_out" | grep -qF "exists but is not readable for this user"; then
+        pass "readability guard: a mode-000 git-heal-core.sh refuses with exit 1 (#946)"
+    else
+        fail "readability guard: a mode-000 git-heal-core.sh must refuse exit 1 (rc=$_gh_rc got: $_gh_out) (#946)"
+    fi
+fi
+# Construct pins over the shipped dispatcher (root-independent): every
+# readability guard the wave added, counted against the sanctioned
+# sites -- positive joins `[ -r "` = 9 (ui.sh + path-sane resolvers;
+# openchamber, ddev-hosts, wsl, git-heal, git-protection, handover
+# source arms; the ddev-hosts worker pre-check), negated post-guard
+# forms `[ ! -r "` = 2 (the status/doctor exec arms). A deletion of any
+# single guard drops its count and reds.
+_kr_pos="$(live_src "$KIT" | grep -c '\[ -r "' || true)"
+_kr_neg="$(live_src "$KIT" | grep -c '\[ ! -r "' || true)"
+if [ "$_kr_pos" -eq 9 ] && [ "$_kr_neg" -eq 2 ]; then
+    pass "readability guards: all 11 dispatcher sites present (#946)"
+else
+    fail "readability guards: dispatcher site count drifted (pos=$_kr_pos want=9, neg=$_kr_neg want=2) (#946)"
+fi
+check "docs: cli.md names the found-but-unreadable refusal family (#946)" \
+    grep -qF -- 'exists but is not readable for this user' "$CLI_MD"
+
 # (#370 a E3): the bypass-removal prompt defaults to n (the
 # conventions' system-change default, agent/conventions.md
 # "Interactive prompts"; under the old y default an unattended EOF

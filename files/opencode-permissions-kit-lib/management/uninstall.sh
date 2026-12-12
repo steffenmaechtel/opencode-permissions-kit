@@ -81,7 +81,10 @@ fi
 log() { :; }
 for cand in "$UN_CALL_DIR/../sh/log.sh" \
     "/usr/local/lib/opencode-permissions-kit/sh/log.sh" "/usr/local/lib/opencode/log.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 candidate passed
+    # existence and dash died raw at the source -- extending the
+    # condition walks to the next candidate / the designed stub.
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
@@ -101,7 +104,10 @@ browser_bridge_carrier_present() { return 1; }
 browser_bridge_legacy_present() { return 1; }
 for cand in "$UN_CALL_DIR/../sh/wsl-browser-bridge.sh" \
     "/usr/local/lib/opencode-permissions-kit/sh/wsl-browser-bridge.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 candidate passed
+    # existence and dash died raw at the source -- extending the
+    # condition walks to the next candidate / the designed stub.
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
@@ -132,7 +138,10 @@ agent_home_sane() { return 0; }
 # REDEFINES it via the candidate loop below.
 dev_home_sane() { return 0; }
 for cand in "$UN_CALL_DIR/../sh/staged-write.sh" "/usr/local/lib/opencode-permissions-kit/sh/staged-write.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 candidate passed
+    # existence and dash died raw at the source -- extending the
+    # condition walks to the next candidate / the designed stub.
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi

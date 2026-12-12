@@ -1494,6 +1494,25 @@ if printf '%s' "$_out" | grep -q 'missing or not executable — advisory check s
 else
     fail "advisories: missing-binary gate broken (out=$(printf '%s' "$_out" | head -5))"
 fi
+# mode-000 lib (#946, the resolver class): an existing-but-unreadable
+# advisories.sh passed the old -f guard and dash died raw at the source
+# (special-builtin fatality, rc 2) -- with -r joined, the truncation
+# gate below the source renders its counted warn row instead and the
+# section completes. Root reads any mode bits, so the leg skips as root
+# (environment-dependent, learnings L4). The "Permission denied"
+# absence leg is the raw-death discriminator.
+if [ "$(id -u)" != 0 ]; then
+    chmod 000 "${ADV:?}/sh/advisories.sh"
+    _out=$(_adv_run || true)
+    chmod 644 "${ADV:?}/sh/advisories.sh"
+    if printf '%s' "$_out" | grep -q 'missing or unreadable — security checks skipped' &&
+        printf '%s' "$_out" | grep -q 'COUNTS warn=1' &&
+        ! printf '%s' "$_out" | grep -qF 'Permission denied'; then
+        pass "advisories: a mode-000 lib engages the counted warn row, no raw death (#946)"
+    else
+        fail "advisories: mode-000 lib must degrade to the counted warn row (out=$(printf '%s' "$_out" | head -5)) (#946)"
+    fi
+fi
 
 # --- 6b. advisory feed parse under the hostile locale (#510 M4) ---------------------
 # The freshness check decodes the whole advisory feed document; under a
@@ -2294,6 +2313,23 @@ if [ -n "$_w12_src" ] && [ -n "$_w12_ret" ] && [ "$_w12_src" -lt "$_w12_ret" ]; 
     pass "#968 W12: the bridge sourcing precedes the advisories early return"
 else
     fail "#968 W12: bridge sourcing lost its place before the advisories early return (src=$_w12_src ret=$_w12_ret)"
+fi
+
+# --- #946: the readability joins in the resolver guards ---------------------
+# Construct pins over the shipped lib (root-independent): the wave's
+# readability joins counted against the sanctioned sites -- positive
+# `[ -r "` = 8 (advisories, wsl-browser-bridge, ddev-handover,
+# ddev-migrate, ddev-hosts, log.sh -- plus the two PRE-EXISTING
+# git-config probes at the _st_gh_* sites, kept in the count so the
+# composition stays explicit), negated `[ ! -r "` = 2 (the wave's
+# update-check + advisories fallback gates + the PRE-EXISTING leak-scan
+# root probe). A deletion of any single join drops its count and reds.
+_scp_pos="$(live_src "$LIB" | grep -c '\[ -r "' || true)"
+_scp_neg="$(live_src "$LIB" | grep -c '\[ ! -r "' || true)"
+if [ "$_scp_pos" -eq 8 ] && [ "$_scp_neg" -eq 3 ]; then
+    pass "readability joins: all 11 status-core resolver sites present (#946)"
+else
+    fail "readability joins: status-core site count drifted (pos=$_scp_pos want=8, neg=$_scp_neg want=3) (#946)"
 fi
 
 suite_done "status core tests"

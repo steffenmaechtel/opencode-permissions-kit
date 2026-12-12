@@ -125,9 +125,16 @@ if [ "$_opk_stdin" = true ]; then
 fi
 UI_LIB="$DR_CALL_DIR/../sh/ui.sh"
 [ -f "$UI_LIB" ] || UI_LIB="/usr/local/lib/opencode-permissions-kit/sh/ui.sh"
-if [ -f "$UI_LIB" ]; then
+# Two-message precision (#946, the source-arm class): a mode-000 ui.sh
+# passed -f and dash died raw at the source (rc 2) -- the elif names the
+# found-but-unreadable cause.
+if [ -f "$UI_LIB" ] && [ -r "$UI_LIB" ]; then
     # shellcheck disable=SC1090
     . "$UI_LIB"
+elif [ -f "$UI_LIB" ]; then
+    echo "error: ui.sh exists but is not readable for this user (expected $UI_LIB) — \
+a damaged or half-deployed kit (fix: sudo opk update)" >&2
+    exit 1
 else
     echo "error: ui.sh not found (expected it next to doctor.sh in a checkout, or in the kit library)" >&2
     exit 1
@@ -157,9 +164,14 @@ doctor_ui_pairing_guard || exit 1
 # broken, and the default root needs the walker.
 PS_LIB="$DR_CALL_DIR/../sh/path-sane.sh"
 [ -f "$PS_LIB" ] || PS_LIB="/usr/local/lib/opencode-permissions-kit/sh/path-sane.sh"
-if [ -f "$PS_LIB" ]; then
+# Two-message precision (#946, the ui.sh block's shape above).
+if [ -f "$PS_LIB" ] && [ -r "$PS_LIB" ]; then
     # shellcheck disable=SC1090
     . "$PS_LIB"
+elif [ -f "$PS_LIB" ]; then
+    ui_error "doctor: path-sane.sh exists but is not readable for this user — \
+a damaged or half-deployed kit (fix: sudo opk update)"
+    exit 1
 else
     ui_error "doctor: path-sane.sh not found (expected it next to doctor.sh in a checkout, or in the kit library)"
     exit 1
@@ -173,9 +185,14 @@ fi
 # broken kit (issue #165 class): loud error, no silent section drops.
 DOCTOR_CORE="$DR_CALL_DIR/../sh/doctor-core.sh"
 [ -f "$DOCTOR_CORE" ] || DOCTOR_CORE="/usr/local/lib/opencode-permissions-kit/sh/doctor-core.sh"
-if [ -f "$DOCTOR_CORE" ]; then
+# Two-message precision (#946, the ui.sh block's shape above).
+if [ -f "$DOCTOR_CORE" ] && [ -r "$DOCTOR_CORE" ]; then
     # shellcheck disable=SC1090
     . "$DOCTOR_CORE"
+elif [ -f "$DOCTOR_CORE" ]; then
+    ui_error "doctor: doctor-core.sh exists but is not readable for this user — \
+a damaged or half-deployed kit (fix: sudo opk update)"
+    exit 1
 else
     ui_error "doctor: doctor-core.sh not found (expected it next to doctor.sh in a checkout, or in the kit library)"
     exit 1
@@ -188,7 +205,10 @@ fi
 # the call site degrades to a counted warn row.
 GIT_HEAL_CORE="$DR_CALL_DIR/../sh/git-heal-core.sh"
 [ -f "$GIT_HEAL_CORE" ] || GIT_HEAL_CORE="/usr/local/lib/opencode-permissions-kit/sh/git-heal-core.sh"
-if [ -f "$GIT_HEAL_CORE" ]; then
+# -r joins -f (#946, the resolver class): a mode-000 lib passed
+# existence and dash died raw at the source -- extending the condition
+# engages the designed warn-row degradation at the call site.
+if [ -f "$GIT_HEAL_CORE" ] && [ -r "$GIT_HEAL_CORE" ]; then
     # shellcheck disable=SC1090
     . "$GIT_HEAL_CORE"
 fi

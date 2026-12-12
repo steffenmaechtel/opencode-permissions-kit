@@ -2365,6 +2365,18 @@ else
     failures=$((failures + 1))
 fi
 
+# --- #946: readability joins in the resolver/source guards ------------------
+# Construct pin over the shipped entry (root-independent): ui.sh,
+# path-sane, doctor-core (two-message blocks count their if-leg) and
+# the fail-soft git-heal resolver = 4. A deletion of any single join
+# drops the count and reds.
+_dr946_pos="$(live_src "$DOCTOR" | grep -c '\[ -r "' || true)"
+if [ "$_dr946_pos" -eq 4 ]; then
+    pass "readability joins: all 4 doctor.sh resolver sites present (#946)"
+else
+    fail "readability joins: doctor.sh site count drifted (pos=$_dr946_pos want=4) (#946)"
+fi
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1
