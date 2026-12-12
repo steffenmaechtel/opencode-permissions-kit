@@ -107,6 +107,19 @@ lib_deploy() {
             _dl_sudo rm -f "$_dl_tmp"
             return 1
         fi
+        # [ -d ] refuse (the staged_write gate shape, issue #1038 sweep
+        # find): `mv -f` onto a DIRECTORY at the entry destination moves
+        # the staged file INSIDE it and returns 0 — the deploy would
+        # report success with nothing at the path the kit executes by
+        # name. Same link semantics as the secure-binary twins: a
+        # link-to-directory is refused too, a link to a FILE is still
+        # replaced.
+        if _dl_sudo [ -d "$_dl_dst" ]; then
+            echo "error: lib_deploy: destination '$_dl_dst' is a directory""\
+ — refusing (mv would move the staged entry inside it)" >&2
+            _dl_sudo rm -f "$_dl_tmp"
+            return 1
+        fi
         if ! _dl_sudo mv -f "$_dl_tmp" "$_dl_dst"; then
             _dl_sudo rm -f "$_dl_tmp"
             return 1

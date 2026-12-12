@@ -2014,6 +2014,56 @@ else
     fail "fresh-install arm drive (rc=$_f44f_rc out=$_f44f_out) (#482 F44, #497 a Q5)"
 fi
 
+# Planted directory at the generated lib-failed.$$ name (issue #1038):
+# rename(2) onto an existing DIRECTORY nests the tree INSIDE it and
+# returns 0 — the restore arm would claim the mixed state was moved
+# aside while it sat inside the plant. The [ -d ] pre-gate must refuse:
+# the tree stays at $LIBDIR (the mv never ran), the plant stays EMPTY,
+# the manual-restore arm names the recovery material. The plant rides
+# the driver's OWN $$ — the same pid the generated name will use (the
+# lib_deploy stub plants it on failure, the gate->mv window shape).
+_F44P_out=$(
+    sh -c '
+        SCRIPT_DIR="$1/froot"
+        LIBDIR="$1/ldirP"
+        BACKUP_DIR="$1/backups-p"
+        mkdir -p "$LIBDIR" "$BACKUP_DIR"
+        printf "old-lib\n" >"$LIBDIR/marker-old.txt"
+        ui_section() { :; }
+        ui_success() { :; }
+        ui_detail() { :; }
+        ui_warn() { echo "warn: $*"; }
+        ui_error() { echo "error: $*"; }
+        log() { echo "log: $*"; }
+        lib_deploy() {
+            # the window plant: a directory at the generated name,
+            # created between the backup leg and the failed deploy
+            mkdir "$BACKUP_DIR/lib-failed.$$"
+            return 1
+        }
+        . "$2"
+        install_deploy_library
+    ' _ "$_F44W" "$LIB" 2>&1
+) || true
+_F44P_plant="$(find "$_F44W/backups-p" -maxdepth 1 -name 'lib-failed.*' -type d 2>/dev/null | head -1)"
+if printf '%s\n' "$_F44P_out" | grep -qF 'library deploy FAILED and the automatic restore did not complete' &&
+    printf '%s\n' "$_F44P_out" | grep -qF 'recoverable at' &&
+    printf '%s\n' "$_F44P_out" | grep -qF 'error: library deploy failed — install aborted' &&
+    [ -n "$_F44P_plant" ] &&
+    [ -z "$(ls -A "$_F44P_plant")" ] &&
+    [ -f "$_F44W/ldirP/marker-old.txt" ]; then
+    pass "planted lib-failed dir: move-aside refused, nothing nested, manual arm names the material (issue #1038)"
+else
+    fail "planted lib-failed dir must refuse the move-aside (out=$_F44P_out) (issue #1038)"
+fi
+# Step-8b backup-name gate (issue #1038): presence pin — the arm sits
+# inside do_deploy_phase (a full-phase drive exceeds the LOW-severity
+# pin-cost budget); the identical update-twin shape is behaviorally
+# driven in test-update-core.sh (A5/A6), the secure-binary pair in
+# test-secure-binary.sh (5d/6e).
+check_live "step-8b backup gate: planted-dir refusal wired (issue #1038)" "$LIB" \
+    -qF 'cannot back up the default-user config — a directory sits at'
+
 # --- #881 WO-1: install_deploy_library prunes the old layout (update twin) ------
 # The install side previously never removed retired entries, so a re-install
 # over a pre-0.0.29 lineage kept the top-level ddev-as-opencode.sh (and the
@@ -2317,6 +2367,8 @@ check_live "projects.conf gate probes at the write's authority (#1036 a V3)" \
     "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/projects.conf; then'
 check_live "install.conf stamp gate probes at the write's authority (#1036 a V3)" \
     "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/install.conf; then'
+check_live "step-8b backup gate probes at the write's authority (#1036 a V3, #1040 a R-a7)" \
+    "$LIB" -qF 'if sudo test -d "$DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"; then'
 
 # The touch twin (#1037, the #1035 W2 class): the empty-selection arm
 # writes the same name via a different syscall — touch on a DIRECTORY

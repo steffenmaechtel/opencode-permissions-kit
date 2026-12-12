@@ -1625,13 +1625,22 @@ install_agents_form_normalize() {
 # symlinks are only created after this call).
 install_deploy_library() {
     if [ -d "$LIBDIR" ] && ! cp -a "$LIBDIR" "$BACKUP_DIR/lib"; then
-        ui_error "cannot back up the existing library tree ($LIBDIR) — install aborted, nothing changed"
+        ui_error "cannot back up the existing library tree ($LIBDIR) — install aborted,""\
+ the library was left unchanged; earlier install steps have already applied changes"
         exit 1
     fi
     if ! lib_deploy "$SCRIPT_DIR" "$LIBDIR"; then
         if [ -d "$BACKUP_DIR/lib" ]; then
             _ilb_failed="$BACKUP_DIR/lib-failed.$$"
-            if mv "$LIBDIR" "$_ilb_failed" 2>/dev/null &&
+            # Generated-name pre-gate (issue #1038): a directory planted
+            # at the predictable lib-failed.$$ name absorbs the mv —
+            # rename(2) nests the tree INSIDE it and returns 0, the run
+            # would claim the mixed state was moved aside. [ -d ] refuses
+            # exactly that case (a file at the name already fails the mv
+            # rc 1, the else arm below); the trip lands in the manual-
+            # restore arm with the pre-install backup named.
+            if [ ! -d "$_ilb_failed" ] &&
+                mv "$LIBDIR" "$_ilb_failed" 2>/dev/null &&
                 cp -a "$BACKUP_DIR/lib" "$LIBDIR"; then
                 ui_warn "library deploy FAILED — previous library tree restored"
                 ui_detail "the mixed tree is kept for inspection: $_ilb_failed"
@@ -3107,6 +3116,22 @@ do_deploy_phase() {
             ui_confirm "Default-user config $DEFAULT_OC_CONF already exists.""\
  Back it up as opencode.jsonc_BAK_<timestamp> and install the deny-all config?" "y"; then
             BAK_STAMP=$(date +%Y%m%d-%H%M%S)
+            # Backup-name pre-gate (issue #1038): a directory planted at
+            # the generated _BAK_ name absorbs the mv — the live config
+            # nests INSIDE it, rc 0, "backed up" claimed while the file
+            # is gone from its name. Fail-closed BEFORE the flip (the
+            # install_deploy_library backup doctrine): the config stays
+            # at its path, nothing is lost, the install aborts named.
+            # The probe rides the write's authority (sudo test — the
+            # #164 rule, #1036 a V3).
+            if sudo test -d "$DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"; then
+                ui_error "cannot back up the default-user config — a directory sits at""\
+ $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP: install aborted — the existing""\
+ config is left untouched (deny-all update not applied); earlier install steps""\
+ have already applied changes"
+                log "default-user config backup aborted: a directory sits at $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"
+                exit 1
+            fi
             sudo mv "$DEFAULT_OC_CONF" "$DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"
             ui_success "default-user config backed up: $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"
             log "default-user config backed up: $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"

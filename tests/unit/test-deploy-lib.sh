@@ -223,6 +223,29 @@ check "atomic: capturing-mv run leaves the deployed mode correct" \
 check "atomic: capturing-mv run leaves no temp behind" \
     sh -c '[ -z "$(find "$1" -name "*.tmp.*" -print)" ]' _ "$ATD2"
 
+# 4d. planted directory at an entry destination (issue #1038 sweep
+# find): `mv -f` onto a DIRECTORY at an entry name moves the staged
+# file INSIDE it and returns 0 — the deploy would report success with
+# nothing at the path the kit executes. The [ -d ] pre-gate must refuse
+# on the FIRST such entry: rc=1, the refusal names the destination, the
+# planted dir stays EMPTY (nothing nested into it), no temp left. The
+# plant sits at the FIRST manifest entry's destination name.
+mkdir -p "$WORK/pdlib/management/config.sh"
+_pd_out=$(
+    DL_SUDO=""
+    export DL_SUDO
+    # shellcheck disable=SC2031
+    . "$LIB"
+    lib_deploy "$REPO/files" "$WORK/pdlib" 2>&1
+    echo "rc=$?"
+)
+case "$_pd_out" in *rc=1*) pass "planted dir: fails the deploy rc=1" ;; *) fail "planted dir: rc (got [$_pd_out])" ;; esac
+case "$_pd_out" in *"management/config.sh' is a directory"*) pass "planted dir: names the entry destination" ;; *) fail "planted dir: message" ;; esac
+check "planted dir: absorbed nothing" \
+    sh -c '[ -d "$1" ] && [ -z "$(ls -A "$1")" ]' _ "$WORK/pdlib/management/config.sh"
+check "planted dir: leaves no temp behind" \
+    sh -c '[ -z "$(find "$1" -name "*.tmp.*" -print)" ]' _ "$WORK/pdlib"
+
 # --- xdg_shim_needed_for (issue #257) --------------------------------------------
 # The version gate behind the shim deploy/withhold decisions in
 # install-core.sh and update-core.sh: 2.x at or above the upstream fix

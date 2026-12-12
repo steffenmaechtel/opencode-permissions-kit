@@ -179,7 +179,10 @@ binary) also writes its other recovery material under
 rc files before the shell-hook rewrites are applied (a symlinked rc file
 is skipped as user-managed and gets no backup copy), and — before the
 library is re-deployed — a full copy of the previous library tree. A
-failed library deploy is rolled back from that copy automatically; the
+failed library deploy is rolled back from that copy automatically; if
+the automatic restore itself cannot run (for example because a
+directory sits at the generated `lib-failed` name), the run aborts and
+names the copy for a manual restore. The
 directories accumulate (like the install backups) and are safe to delete
 once an update has proven itself.
 

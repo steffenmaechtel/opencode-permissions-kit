@@ -182,6 +182,29 @@ check "atomic: failing mv leaves the OLD binary byte-identical" \
 check "atomic: failing mv cleans its temp up" \
     sh -c '[ -z "$(find "$1" -maxdepth 1 -name "cba-installed.tmp.*" -print)" ]' _ "$WORK"
 
+# --- 5d. planted directory at the destination (issue #1038) --------------------
+# `mv -f` onto a DIRECTORY at the destination name moves the staged file
+# INSIDE it and returns 0 — the deploy would report success with nothing
+# at the path (a root-only plant, same uid runs the flip). The [ -d ]
+# pre-gate (the staged_write gate shape) must refuse before the mv: rc=1,
+# the planted dir stays EMPTY (nothing nested into it), the temp is
+# cleaned, and the refusal names the cause.
+mkdir -p "$WORK/cba-dir-dst"
+_sd_out=$(
+    SB_SUDO=""
+    export SB_SUDO
+    # shellcheck disable=SC2030
+    . "$LIB"
+    copy_binary_atomic "$CBA_SRC" "$WORK/cba-dir-dst" 2>&1
+    echo "rc=$?"
+)
+case "$_sd_out" in *rc=1*) pass "atomic: directory destination refused rc=1" ;; *) fail "atomic: directory destination rc (got [$_sd_out])" ;; esac
+case "$_sd_out" in *"is a directory"*) pass "atomic: directory destination names the refusal" ;; *) fail "atomic: directory destination message" ;; esac
+check "atomic: directory destination absorbed nothing" \
+    sh -c '[ -d "$1" ] && [ -z "$(ls -A "$1")" ]' _ "$WORK/cba-dir-dst"
+check "atomic: directory destination leaves no temp behind" \
+    sh -c '[ -z "$(find "$1" -maxdepth 1 -name "cba-dir-dst.tmp.*" -print)" ]' _ "$WORK"
+
 # --- 6. copy_file_atomic: mode-atomic file deploys (0.0.49b C1) ---------------
 # The umask profile's helper (install.sh + update.sh route their
 # /etc/profile.d/ deploys through it — wiring pinned in
@@ -295,6 +318,25 @@ check "file atomic: capturing-mv run leaves the deployed mode correct" \
     sh -c '[ "$(stat -c %a "$1")" = 640 ]' _ "$CFA_DST"
 check "file atomic: capturing-mv run leaves no temp behind" \
     sh -c '[ -z "$(find "$1" -maxdepth 1 -name "cfa-profile.tmp.*" -print)" ]' _ "$WORK"
+
+# 6e. planted directory at the destination (issue #1038, the binary
+# twin's drive): the [ -d ] pre-gate refuses after cp+chmod staged the
+# temp — rc=1, the planted dir stays empty, the temp is cleaned.
+mkdir -p "$WORK/cfa-dir-dst"
+_sd_out=$(
+    SB_SUDO=""
+    export SB_SUDO
+    # shellcheck disable=SC2031
+    . "$LIB"
+    copy_file_atomic "$CFA_SRC" "$WORK/cfa-dir-dst" 640 2>&1
+    echo "rc=$?"
+)
+case "$_sd_out" in *rc=1*) pass "file atomic: directory destination refused rc=1" ;; *) fail "file atomic: directory destination rc (got [$_sd_out])" ;; esac
+case "$_sd_out" in *"is a directory"*) pass "file atomic: directory destination names the refusal" ;; *) fail "file atomic: directory destination message" ;; esac
+check "file atomic: directory destination absorbed nothing" \
+    sh -c '[ -d "$1" ] && [ -z "$(ls -A "$1")" ]' _ "$WORK/cfa-dir-dst"
+check "file atomic: directory destination leaves no temp behind" \
+    sh -c '[ -z "$(find "$1" -maxdepth 1 -name "cfa-dir-dst.tmp.*" -print)" ]' _ "$WORK"
 
 # pr-00263 a F25: chmod runs before chown in secure_binary — no
 # cp-natural-755 window on the live name between the two (the atomic

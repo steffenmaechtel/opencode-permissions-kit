@@ -84,7 +84,15 @@ update_redeploy_library() {
     if ! lib_deploy "$FILES_ROOT" "$LIBDIR"; then
         if [ -d "$UPD_BACKUP_DIR/lib" ]; then
             _ulb_failed="$UPD_BACKUP_DIR/lib-failed.$$"
-            if mv "$LIBDIR" "$_ulb_failed" 2>/dev/null &&
+            # Generated-name pre-gate (issue #1038, the install twin's
+            # shape): a directory planted at the predictable
+            # lib-failed.$$ name absorbs the mv — rename(2) nests the
+            # tree INSIDE it and returns 0, the run would claim the
+            # mixed state was moved aside. [ -d ] refuses exactly that
+            # case (a file at the name already fails the mv rc 1, the
+            # else arm below); the trip lands in the manual-restore arm.
+            if [ ! -d "$_ulb_failed" ] &&
+                mv "$LIBDIR" "$_ulb_failed" 2>/dev/null &&
                 cp -a "$UPD_BACKUP_DIR/lib" "$LIBDIR"; then
                 ui_warn "library re-deploy FAILED — previous library tree restored"
                 ui_detail "the mixed tree is kept for inspection: $_ulb_failed"
@@ -1705,7 +1713,18 @@ update_binary_upgrade() {
             # been replaced yet — abort leaves the binary untouched.
             copy_binary_atomic "$SYSTEM_BIN" "$BACKUP_DIR/opencode.current" ||
                 {
-                    echo "error: pre-upgrade backup of $SYSTEM_BIN failed — binary upgrade aborted, nothing changed" >&2
+                    # Mode-true tail (round d, #1040): a full update has
+                    # re-deployed the kit phases by now; --only-binary
+                    # skips every kit step by design (its contract is
+                    # "kit files untouched") and `opk upgrade-opencode`
+                    # runs that mode — one truthful tail per mode.
+                    if [ "$ONLY_BINARY" = true ]; then
+                        _ubu_tail="nothing changed"
+                    else
+                        _ubu_tail="the binary was left unchanged;""\
+ earlier update steps have already applied changes"
+                    fi
+                    echo "error: pre-upgrade backup of $SYSTEM_BIN failed — binary upgrade aborted, $_ubu_tail" >&2
                     log "opencode binary upgrade aborted: pre-upgrade backup copy FAILED"
                     return 1
                 }
@@ -1825,7 +1844,17 @@ update_finalize_default_config() {
                 # keeps the dev owner, and staged_write re-creates the
                 # file itself. A failed backup must NOT lose the user's
                 # file — heal aborts loud instead.
-                if sudo mv "$DEFAULT_OC_CONF" "${DEFAULT_OC_CONF}_BAK_$_da_stamp"; then
+                # Backup-name pre-gate (issue #1038): a directory planted
+                # at the generated _BAK_ name absorbs the mv — the live
+                # config nests INSIDE it, rc 0, "backed up" claimed while
+                # the file is gone from its name. A directory at the name
+                # is refused exactly (a stale _BAK_ file still gets
+                # overwritten, unchanged); the trip lands in the arm
+                # below, the config stays at its path. The probe rides
+                # the write's authority (sudo test — the #164 rule,
+                # #1036 a V3).
+                if ! sudo test -d "${DEFAULT_OC_CONF}_BAK_$_da_stamp" &&
+                    sudo mv "$DEFAULT_OC_CONF" "${DEFAULT_OC_CONF}_BAK_$_da_stamp"; then
                     # (#822 U10) backup and write are a PAIR: after a
                     # successful backup mv the file exists only as _BAK_
                     # until staged_write lands — a bare staged_write
@@ -1841,7 +1870,17 @@ update_finalize_default_config() {
                         ui_success "stale kit deny-all healed for default user"
                         ui_detail "backup: ${DEFAULT_OC_CONF}_BAK_$_da_stamp"
                         log "deny-all config healed for default user: $DEFAULT_OC_CONF"
-                    elif sudo mv "${DEFAULT_OC_CONF}_BAK_$_da_stamp" "$DEFAULT_OC_CONF"; then
+                    # Restore-name pre-gate (issue #1038): a directory
+                    # planted at the live conf name between the backup mv
+                    # and this restore absorbs the mv — the _BAK_ file
+                    # nests INSIDE it, rc 0, "restored" claimed with the
+                    # config absent from its path. The probe rides the
+                    # write's authority (sudo test — the #164 rule,
+                    # #1036 a V3); the trip lands in the arm below, which
+                    # then names the _BAK_ file accurately (the mv never
+                    # ran).
+                    elif ! sudo test -d "$DEFAULT_OC_CONF" &&
+                        sudo mv "${DEFAULT_OC_CONF}_BAK_$_da_stamp" "$DEFAULT_OC_CONF"; then
                         ui_warn "stale deny-all heal failed (staged_write) — the original""\
  config is restored, left untouched"
                         log "deny-all heal aborted: staged_write failed for $DEFAULT_OC_CONF (original restored)"
