@@ -1713,8 +1713,18 @@ update_binary_upgrade() {
             # been replaced yet — abort leaves the binary untouched.
             copy_binary_atomic "$SYSTEM_BIN" "$BACKUP_DIR/opencode.current" ||
                 {
-                    echo "error: pre-upgrade backup of $SYSTEM_BIN failed — binary upgrade aborted,""\
- the binary was left unchanged; earlier update steps have already applied changes" >&2
+                    # Mode-true tail (round d, #1040): a full update has
+                    # re-deployed the kit phases by now; --only-binary
+                    # skips every kit step by design (its contract is
+                    # "kit files untouched") and `opk upgrade-opencode`
+                    # runs that mode — one truthful tail per mode.
+                    if [ "$ONLY_BINARY" = true ]; then
+                        _ubu_tail="nothing changed"
+                    else
+                        _ubu_tail="the binary was left unchanged;""\
+ earlier update steps have already applied changes"
+                    fi
+                    echo "error: pre-upgrade backup of $SYSTEM_BIN failed — binary upgrade aborted, $_ubu_tail" >&2
                     log "opencode binary upgrade aborted: pre-upgrade backup copy FAILED"
                     return 1
                 }

@@ -557,14 +557,71 @@ fi
 if live_src "$LIB" |
     grep -qF 'error: pre-upgrade backup of $SYSTEM_BIN failed' &&
     live_src "$LIB" |
-    grep -A3 -F 'error: pre-upgrade backup of $SYSTEM_BIN failed' |
+    grep -A2 -F 'error: pre-upgrade backup of $SYSTEM_BIN failed' |
         grep -qF 'return 1'; then
-    # -A3 (was -A2): the message rides the house dq-splice wrap since
-    # the R-c1 scoping (#1040) — the splice continuation line sits
-    # between the message and the return, one line further out.
     pass "pre-upgrade binary backup failure aborts cause-loud (#371 A5 sweep)"
 else
     fail "pre-upgrade binary backup still bare or cause-less (#371 A5 sweep)"
+fi
+
+# --- 16b. mode-true abort tail (#1040 R-d1) -----------------------------------
+# The pre-upgrade backup failure's tail is mode-conditioned: a full update
+# has re-deployed the kit phases by the time the binary upgrade runs (its
+# tail names them); --only-binary skips every kit step by contract ("kit
+# files untouched") and `opk upgrade-opencode` runs that mode (its tail is
+# "nothing changed"). Both modes driven through the REAL update_binary_
+# upgrade abort arm: SRC resolves through stubs, the durable backup dir
+# comes from a scratch UPD_BACKUP_ROOT, SYSTEM_BIN is an executable scratch
+# file (the :1117 assignment lives in update_binary_resecure, never called
+# here), copy_binary_atomic stubbed to fail post-source (stubs sit AFTER
+# sourcing — the 0.0.46a F2 class note above).
+_ubm_bin="$WORK/ubm-bin-opencode"
+printf '#!/bin/sh\n' >"$_ubm_bin"
+chmod 755 "$_ubm_bin"
+_ubm_out=$(
+    sh -c '
+        ONLY_BINARY=true
+        SYSTEM_BIN="$1/ubm-bin-opencode"
+        UPD_BACKUP_ROOT="$1/updbackups-m"
+        ui_section() { :; }
+        ui_detail() { :; }
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        . "$2"
+        copy_binary_atomic() { return 1; }
+        current_opencode_major() { echo 1; }
+        resolve_latest_opencode_version() { echo "1.9.9"; }
+        fetch_opencode_version() { echo /dev/null; }
+        install_binary() { echo "INSTALL_BIN"; return 0; }
+        update_binary_upgrade
+    ' _ "$WORK" "$LIB" 2>&1
+) || true
+_ubm_full_out=$(
+    sh -c '
+        ONLY_BINARY=false
+        SYSTEM_BIN="$1/ubm-bin-opencode"
+        UPD_BACKUP_ROOT="$1/updbackups-f"
+        ui_section() { :; }
+        ui_detail() { :; }
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        . "$2"
+        copy_binary_atomic() { return 1; }
+        current_opencode_major() { echo 1; }
+        resolve_latest_opencode_version() { echo "1.9.9"; }
+        fetch_opencode_version() { echo /dev/null; }
+        install_binary() { echo "INSTALL_BIN"; return 0; }
+        update_binary_upgrade
+    ' _ "$WORK" "$LIB" 2>&1
+) || true
+if printf '%s\n' "$_ubm_out" | grep -qF 'binary upgrade aborted, nothing changed' &&
+    ! printf '%s\n' "$_ubm_out" | grep -qF 'earlier update steps' &&
+    printf '%s\n' "$_ubm_full_out" | grep -qF 'earlier update steps have already applied changes' &&
+    ! printf '%s\n' "$_ubm_full_out" | grep -qF 'aborted, nothing changed' &&
+    ! printf '%s\n' "$_ubm_out" | grep -qF 'INSTALL_BIN'; then
+    pass "binary abort tail is mode-true: --only-binary says nothing changed, full update names the applied steps (#1040 R-d1)"
+else
+    fail "binary abort tail must be mode-true (only-binary out=$_ubm_out full out=$_ubm_full_out) (#1040 R-d1)"
 fi
 
 # --- 17. update_ensure_backup_dir (#376 B5/B3'): durable root, lazy, fail-loud ----
