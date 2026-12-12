@@ -302,9 +302,13 @@ rm -rf "${_udd965w:?}"
 # BEFORE any read or staging; the probe rides the write's authority
 # (sudo — the #164 rule). Driven through the REAL functions (the
 # extraction idiom of #932/#965 above; planted scratch dirs, stubs).
-_1043_ucb="$(sed -n '/^update_install_conf_backend() {/,/^}/p' "$CONFIG_SH")"
-_1043_udd="$(sed -n '/^update_install_conf_ddev_owned() {/,/^}$/p' "$CONFIG_SH")"
-_1043_pr="$(sed -n '/^projects_remove() {/,/^}$/p' "$CONFIG_SH")"
+# Captures strip comment lines at capture (the conventions
+# "Source-counting pins" block-strip sanction; #1045 a Q1 — a
+# commented-out gate must not keep the canary row green) and end at
+# the function's own column-0 closing brace.
+_1043_ucb="$(sed -n '/^update_install_conf_backend() {/,/^}$/p' "$CONFIG_SH" | sed 's/^[[:space:]]*#.*$//')"
+_1043_udd="$(sed -n '/^update_install_conf_ddev_owned() {/,/^}$/p' "$CONFIG_SH" | sed 's/^[[:space:]]*#.*$//')"
+_1043_pr="$(sed -n '/^projects_remove() {/,/^}$/p' "$CONFIG_SH" | sed 's/^[[:space:]]*#.*$//')"
 if [ -n "$_1043_ucb" ] && [ -n "$_1043_udd" ] && [ -n "$_1043_pr" ] &&
     printf '%s' "$_1043_ucb" | grep -qF 'is a directory' &&
     printf '%s' "$_1043_udd" | grep -qF 'is a directory' &&
@@ -362,10 +366,11 @@ if [ "$_1043_rc" -ne 0 ] &&
 else
     fail "ddev-settings rewrite planted-directory arm broken (rc=$_1043_rc out=$_1043_out) (#1043)"
 fi
-# Leg 3 — projects_remove: the gate sits before the -f probe too (on
-# the plant the probe would claim "No projects.conf — nothing to
-# remove." rc 0) and before the membership grep (the old flow would
-# have read "not found: …").
+# Leg 3 — projects_remove: the gate sits before the -f probe too. On
+# the plant, with ONLY the gate deleted, the flow returns at the -f
+# probe ("No projects.conf — nothing to remove." rc 0); "not found: …"
+# fires only when gate AND probe are both gone (grep rc 2 routes into
+# the not-found arm).
 _1043_pw="$(work_new)"
 mkdir -p "$_1043_pw/projects.conf"
 _1043_drv "$_1043_pw/projects.conf" "$_1043_pr" \
@@ -381,8 +386,50 @@ if [ "$_1043_rc" -ne 0 ] &&
 else
     fail "projects remove planted-directory arm broken (rc=$_1043_rc out=$_1043_out) (#1043)"
 fi
+# Leg 3b — the per-flip re-probe (#1045 a S1): a plant landing INSIDE
+# the loop window (after the entry gate passed clean) dies named at
+# the re-probe, BEFORE this target's staging. The stateful sudo
+# answers the entry gate rc 1 (clean) and the second probe rc 0
+# (planted mid-loop); "NOT removed" fires only on the re-probe arm —
+# the entry gate's message names the file, not the target.
+_1043_lw="$(work_new)"
+printf '%s\n' '/home/some-user-max-mustermann/proj' >"$_1043_lw/projects.conf"
+_1043_rc=0
+_1043_out=$(sh -c '
+    die() { echo "die: $*"; exit 1; }
+    _tmp_track() { echo "TRACK $1" >&2; }
+    ui_success() { :; }
+    ui_detail() { :; }
+    ui_warn() { :; }
+    log() { :; }
+    confirm() { return 0; }
+    _1043_n=0
+    sudo() {
+        if [ "$1" = test ]; then
+            _1043_n=$((_1043_n + 1))
+            [ "$_1043_n" -eq 2 ] && return 0
+            return 1
+        fi
+        "$@"
+    }
+    PROJECTS_CONF="$1"
+    eval "$2"
+' sh "$_1043_lw/projects.conf" "$_1043_pr
+TARGETS=/home/some-user-max-mustermann/proj
+projects_remove" 2>&1) || _1043_rc=$?
+if [ "$_1043_rc" -ne 0 ] &&
+    printf '%s\n' "$_1043_out" | grep -qF "cannot rewrite $_1043_lw/projects.conf (it is a directory)" &&
+    printf '%s\n' "$_1043_out" | grep -qF 'NOT removed' &&
+    [ "$(cat "$_1043_lw/projects.conf")" = "$(printf '%s\n' '/home/some-user-max-mustermann/proj')" ] &&
+    ! printf '%s' "$_1043_out" | grep -qF 'TRACK'; then
+    pass "projects remove: a mid-loop plant dies named at the re-probe, before staging (#1045 a S1)"
+else
+    fail "projects remove mid-loop re-probe arm broken (rc=$_1043_rc out=$_1043_out) (#1045 a S1)"
+fi
 # Leg 4 — green control: a FILE conf flows through the gate and the
-# whole remove rewrite (real grep/tee/mv through the sudo passthrough).
+# remove rewrite up to the flip (real grep/tee/mv through the sudo
+# passthrough; confirm stubbed to yes — production defaults to n, the
+# gate precedes confirm in every flow).
 _1043_gw="$(work_new)"
 mkdir -p "$_1043_gw/proj"
 printf '%s\n' "$_1043_gw/proj" >"$_1043_gw/projects.conf"

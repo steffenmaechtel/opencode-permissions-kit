@@ -627,6 +627,15 @@ projects_remove() {
             ui_detail "skip $p"
             continue
         fi
+        # Per-flip re-probe (#1045 a S1): the entry gate is stale by the
+        # time an interactive confirm returns — this loop's gate->flip
+        # window is human-scale, unlike the twins' microsecond one (each
+        # twin flips once per run). Re-check the operand immediately
+        # before acting: a directory planted inside the window would
+        # absorb the staged file at the flip, rc 0, success row.
+        if sudo test -d "$PROJECTS_CONF"; then
+            die "cannot rewrite $PROJECTS_CONF (it is a directory) — '$p' NOT removed"
+        fi
         # grep -v rc 1 (empty result — removing the LAST registered
         # project, 0.0.39g C3) is benign; rc 2 is a REAL read error and
         # must die BEFORE the staging temp is mv'd over projects.conf:
