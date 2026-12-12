@@ -811,7 +811,7 @@ printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_persist_storage "$WORK/new"') || _rc=$?
 if [ "$_rc" = 1 ] &&
-    printf '%s' "$_out" | grep -qF 'is a directory — cannot persist the storage path' &&
+    printf '%s' "$_out" | grep -qF "$IC is a directory — cannot persist the storage path" &&
     [ -d "$IC" ] &&
     [ -z "$(find "$IC" -mindepth 1 -print -quit 2>/dev/null)" ] &&
     [ "$(_leftovers)" = 0 ]; then
@@ -828,7 +828,7 @@ printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_drop_storage') || _rc=$?
 if [ "$_rc" = 1 ] &&
-    printf '%s' "$_out" | grep -qF 'is a directory — cannot drop the storage key' &&
+    printf '%s' "$_out" | grep -qF "$IC is a directory — cannot drop the storage key" &&
     [ -d "$IC" ] &&
     [ -z "$(find "$IC" -mindepth 1 -print -quit 2>/dev/null)" ] &&
     [ "$(_leftovers)" = 0 ]; then
@@ -848,6 +848,14 @@ check_live "persist gate probes under the flip's authority (#1037)" \
     "$CORE" -qF 'if [ -d "$_gpps_ic" ]; then'
 check_live "drop gate probes under the flip's authority (#1037)" \
     "$CORE" -qF 'if [ -d "$_gpds_ic" ]; then'
+# The two-tier row naming (#1039 b B1, the #1035 model at test-kit-cli.sh):
+# the behavioral legs above carry the FULL interpolated row (a reversion
+# to the pre-fix constant rows reds them); these source pins anchor the
+# suffix family itself.
+check_live "persist refusal row names the resolved conf path (#1039 b B1)" \
+    "$CORE" -qF 'is a directory — cannot persist the storage path'
+check_live "drop refusal row names the resolved conf path (#1039 b B1)" \
+    "$CORE" -qF 'is a directory — cannot drop the storage key'
 
 # #896 (S2 twin), behavioral: _gp_devuser refuses a flag-shaped conf
 # DEFAULT_USER — the empty-only refusal passed such a value verbatim

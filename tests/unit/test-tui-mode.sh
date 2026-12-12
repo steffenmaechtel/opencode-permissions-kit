@@ -526,7 +526,7 @@ check "planted-leaf gate: no registered row is claimed (#1039 a M1)" \
     sh -c '! printf "%s" "$1" | grep -q "tui mode registered"' _ "$_tps_plant_out"
 check "planted-leaf gate: the plant stays empty (no link inside, #1039 a M1)" \
     test -z "$(find "$TUIWORK/tps/ah/real3/.config/opencode/plugins/opencode-permissions-kit/tui.tsx" -mindepth 1 -print -quit 2>/dev/null)"
-check "planted-leaf gate: no entrypoint at the name (#1039 a M1)" \
+check "planted-leaf gate: the name holds no symlink (state assertion, #1039 a M1)" \
     test ! -L "$TUIWORK/tps/ah/real3/.config/opencode/plugins/opencode-permissions-kit/tui.tsx"
 
 # dev-entry chain gate (#960): the dir sits OUTSIDE the agent home (the
