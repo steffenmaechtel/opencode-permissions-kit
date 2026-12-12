@@ -2367,6 +2367,8 @@ check_live "projects.conf gate probes at the write's authority (#1036 a V3)" \
     "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/projects.conf; then'
 check_live "install.conf stamp gate probes at the write's authority (#1036 a V3)" \
     "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/install.conf; then'
+check_live "step-8b backup gate probes at the write's authority (#1036 a V3, #1040 a R-a7)" \
+    "$LIB" -qF 'if sudo test -d "$DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"; then'
 
 # The touch twin (#1037, the #1035 W2 class): the empty-selection arm
 # writes the same name via a different syscall — touch on a DIRECTORY

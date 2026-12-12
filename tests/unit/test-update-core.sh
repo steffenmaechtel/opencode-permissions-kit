@@ -1435,6 +1435,10 @@ fi
 # source-form pin).
 check_live "install.conf rewrite gate probes at the write's authority (#1036 a V3)" \
     "$LIB" -qF 'if sudo test -d "$CONFDIR/install.conf"; then'
+check_live "deny-all heal backup gate probes at the write's authority (#1036 a V3, #1040 a R-a7)" \
+    "$LIB" -qF 'if ! sudo test -d "${DEFAULT_OC_CONF}_BAK_$_da_stamp" &&'
+check_live "deny-all heal restore gate probes at the write's authority (#1036 a V3, #1040 a R-a7)" \
+    "$LIB" -qF 'elif ! sudo test -d "$DEFAULT_OC_CONF" &&'
 
 # --- W2 (#1035): planted-directory gates on the root-owned conf flips -------
 # A DIRECTORY swapped onto a flip destination makes GNU mv relocate the
@@ -2051,7 +2055,7 @@ _da_reset
 _da_hash="$(sha256sum "$WORK/da/home/.config/opencode/opencode.jsonc" | cut -d" " -f1)"
 # the list lines sit INDENTED inside the function — keep the prefix
 sed -i "s/^\([[:space:]]*\)_da_stale=.*$/\1_da_stale=\"$_da_hash\"/" "$WORK/da/da-fn.sh"
-_da_run() { # <stage-dir> <sudo-mode: ok|failbackup|failrestore> -> output
+_da_run() { # <stage-dir> <sudo-mode: ok|failbackup|plantbackup|plantrestore|failrestore> -> output
     (
         PATH="$WORK/da/bin:$PATH"
         export PATH

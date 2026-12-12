@@ -89,7 +89,8 @@ update_redeploy_library() {
             # lib-failed.$$ name absorbs the mv — rename(2) nests the
             # tree INSIDE it and returns 0, the run would claim the
             # mixed state was moved aside. [ -d ] refuses exactly that
-            # case; the trip lands in the manual-restore arm below.
+            # case (a file at the name already fails the mv rc 1, the
+            # else arm below); the trip lands in the manual-restore arm.
             if [ ! -d "$_ulb_failed" ] &&
                 mv "$LIBDIR" "$_ulb_failed" 2>/dev/null &&
                 cp -a "$UPD_BACKUP_DIR/lib" "$LIBDIR"; then
@@ -1838,8 +1839,9 @@ update_finalize_default_config() {
                 # the file is gone from its name. [ -d ] refuses exactly
                 # that case (a stale _BAK_ file still gets overwritten,
                 # unchanged); the trip lands in the arm below, the config
-                # stays at its path.
-                if [ ! -d "${DEFAULT_OC_CONF}_BAK_$_da_stamp" ] &&
+                # stays at its path. The probe rides the write's
+                # authority (sudo test — the #164 rule, #1036 a V3).
+                if ! sudo test -d "${DEFAULT_OC_CONF}_BAK_$_da_stamp" &&
                     sudo mv "$DEFAULT_OC_CONF" "${DEFAULT_OC_CONF}_BAK_$_da_stamp"; then
                     # (#822 U10) backup and write are a PAIR: after a
                     # successful backup mv the file exists only as _BAK_
@@ -1860,10 +1862,12 @@ update_finalize_default_config() {
                     # planted at the live conf name between the backup mv
                     # and this restore absorbs the mv — the _BAK_ file
                     # nests INSIDE it, rc 0, "restored" claimed with the
-                    # config absent from its path. [ -d ] refuses it; the
-                    # trip lands in the arm below, which then names the
-                    # _BAK_ file accurately (the mv never ran).
-                    elif [ ! -d "$DEFAULT_OC_CONF" ] &&
+                    # config absent from its path. The probe rides the
+                    # write's authority (sudo test — the #164 rule,
+                    # #1036 a V3); the trip lands in the arm below, which
+                    # then names the _BAK_ file accurately (the mv never
+                    # ran).
+                    elif ! sudo test -d "$DEFAULT_OC_CONF" &&
                         sudo mv "${DEFAULT_OC_CONF}_BAK_$_da_stamp" "$DEFAULT_OC_CONF"; then
                         ui_warn "stale deny-all heal failed (staged_write) — the original""\
  config is restored, left untouched"

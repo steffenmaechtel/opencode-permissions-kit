@@ -3121,9 +3121,12 @@ do_deploy_phase() {
             # is gone from its name. Fail-closed BEFORE the flip (the
             # install_deploy_library backup doctrine): the config stays
             # at its path, nothing is lost, the install aborts named.
-            if [ -d "$DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP" ]; then
+            # The probe rides the write's authority (sudo test — the
+            # #164 rule, #1036 a V3).
+            if sudo test -d "$DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"; then
                 ui_error "cannot back up the default-user config — a directory sits at""\
- $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP: install aborted, nothing changed"
+ $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP: install aborted — the deny-all""\
+ config was NOT installed; earlier install steps have already applied changes"
                 log "default-user config backup aborted: a directory sits at $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"
                 exit 1
             fi
