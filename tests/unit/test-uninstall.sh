@@ -454,14 +454,17 @@ fi
 
 # --- #946: readability joins in the candidate loops -------------------------
 # Construct pin over the shipped entry (root-independent): uninstall.sh
-# runs as the plain caller (it refuses root), its three candidate loops
-# (log.sh, wsl-browser-bridge.sh, staged-write.sh) carry the readability
-# join = 3. A deletion of any single join drops the count and reds.
+# runs as the plain caller (it refuses root); its three candidate loops
+# (log.sh, wsl-browser-bridge.sh, staged-write.sh) and the
+# UNINSTALL_CORE two-message block (round a C2 fix) carry the
+# readability join = 4. LINE counting is the explicit per-pin decision
+# (all sites single-join lines). A deletion of any single join drops
+# the count and reds.
 _un946_pos="$(live_src "$UNINSTALL" | grep -c '\[ -r "' || true)"
-if [ "$_un946_pos" -eq 3 ]; then
-    pass "readability joins: all 3 uninstall.sh candidate loops present (#946)"
+if [ "$_un946_pos" -eq 4 ]; then
+    pass "readability joins: all 4 uninstall.sh sites present (#946)"
 else
-    fail "readability joins: uninstall.sh site count drifted (pos=$_un946_pos want=3) (#946)"
+    fail "readability joins: uninstall.sh site count drifted (pos=$_un946_pos want=4) (#946)"
 fi
 
 if [ "$failures" -gt 0 ]; then

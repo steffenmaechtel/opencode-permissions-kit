@@ -769,7 +769,7 @@ doctor_git_heal() {
     if [ -f "$_dgh_gd" ] && [ ! -L "$_dgh_gd" ]; then
         if ! command -v _ghc_pt_target >/dev/null 2>&1; then
             ui_kv_warn "git-heal" "pointer-file checkout not classified — kit file""\
- sh/git-heal-core.sh missing or outdated (fix: sudo opk update)"
+ sh/git-heal-core.sh missing, outdated or unreadable (fix: sudo opk update)"
             _dgh_skip=1
         elif ! _ghc_pt_target "$_dgh_gd"; then
             # The resolver's skip note named the reason (submodule

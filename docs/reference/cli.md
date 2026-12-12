@@ -793,7 +793,7 @@ file root-owned 0600) refuses with the readable-guard line ("…
 exists but is not readable for this user" names the cause, with the
 `fix: sudo opk update` repair hint) and exit `1` — the same raw rc-2
 collision closed for the missing shape. Sites whose executor is root
-by construction (the auto-sudo `config`/`update` family) carry no
+by construction (the dispatcher's auto-sudo `config`/`update` arms) carry no
 readability probe on purpose: root reads any mode bits, so a
 caller-side probe could only wrong-refuse working deploys. Rows the
 caller cannot judge at their own

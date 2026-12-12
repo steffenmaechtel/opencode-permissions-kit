@@ -8,6 +8,7 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KIT="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/bin/opk"
+CONFIG_ENTRY="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/config.sh"
 HOCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/handover-core.sh"
 CLI_MD="$SCRIPT_DIR/../../docs/reference/cli.md"
 OCCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/openchamber-core.sh"
@@ -844,7 +845,12 @@ if [ "$(id -u)" != 0 ]; then
 
     # The path-sane resolver twin: mode-000 lib, no function needed --
     # --version must complete (rc 0) where the pre-fix dash death gave
-    # rc 2 at the source.
+    # rc 2 at the source. SHELL-FLAVOR disclosure (L4): under a
+    # bash-as-sh /bin/sh the pre-fix failed dot was NON-fatal (rc 1,
+    # execution continued) and this arm's rc-0 assert would stay green
+    # with the guard deleted -- the arm discriminates under dash (the
+    # special-builtin fatality) only; the ui.sh and git-heal arms
+    # discriminate under BOTH shells (message + rc legs).
     printf '# path-sane stub\n' >"$SD_NOUI/sh/path-sane.sh"
     chmod 000 "$SD_NOUI/sh/path-sane.sh"
     _rv_rc=0
@@ -885,6 +891,50 @@ else
 fi
 check "docs: cli.md names the found-but-unreadable refusal family (#946)" \
     grep -qF -- 'exists but is not readable for this user' "$CLI_MD"
+
+# --- round a G1: the fallback stub set covers every sourced core -------------
+# A damaged ui.sh engages the six-stub fallback; the dispatcher's sourced
+# cores then render through the stub set -- a helper missing from it died
+# rc-127 mid-run (the exact leak family the wave closes; G1 found
+# git-protection-core's ui_section/ui_kv family). Census: every ui_* name
+# the six sourced cores call (comment-strip ridden, word-boundary call
+# forms -- the cores CALL helpers, they never define them) must have a
+# stub definition in bin/opk's fallback block. Deleting any stub reds.
+_kg_missing=""
+for _kgf in openchamber-core.sh ddev-hosts.sh wsl-browser-bridge.sh \
+    git-heal-core.sh git-protection-core.sh handover-core.sh; do
+    _kgc="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/$_kgf"
+    # UNQUOTED substitution: the names must word-split into individual
+    # iterations (a quoted for-list makes the whole newline-joined list
+    # ONE word, and GNU grep then treats the multi-line grep pattern as
+    # alternative patterns -- reducing the census to its last sorted
+    # name, probed: the ui_kv_warn stub deletion stayed green that way).
+    # Safe splitting: the extraction yields bare ui_identifiers.
+    for _kgu in $(live_src "$_kgc" | grep -oE '\bui_[a-z_]+\b' | LC_ALL=C sort -u); do
+        [ -n "$_kgu" ] || continue
+        live_src "$KIT" | grep -q "^[[:space:]]*${_kgu}()" ||
+            _kg_missing="$_kg_missing $_kgu($_kgf)"
+    done
+done
+if [ -z "$_kg_missing" ]; then
+    pass "fallback stub census: every sourced core's ui_* calls are stubbed (G1)"
+else
+    fail "fallback stub census: unstubbed core ui_* helpers:$_kg_missing (G1)"
+fi
+
+# --- round a C1: config.sh carries the readability joins ---------------------
+# config.sh's own header sanctions the non-root direct call, so its
+# executor is the developer -- the candidate loops and the conf read
+# carry the joins (9 lines: the ui.sh loop, the log.sh loop, the six
+# sibling-lib loops, the ddev-handover loop, the install.conf gate).
+# LINE counting is the explicit per-pin decision (all sites
+# single-join lines, 1:1 verified). A deletion of any single join reds.
+_cfg946_pos="$(live_src "$CONFIG_ENTRY" | grep -c '\[ -r "' || true)"
+if [ "$_cfg946_pos" -eq 9 ]; then
+    pass "readability joins: all 9 config.sh resolver sites present (#946 round a C1)"
+else
+    fail "readability joins: config.sh site count drifted (pos=$_cfg946_pos want=9) (#946 round a C1)"
+fi
 
 # (#370 a E3): the bypass-removal prompt defaults to n (the
 # conventions' system-change default, agent/conventions.md

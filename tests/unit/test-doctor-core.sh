@@ -571,7 +571,7 @@ fi
 # the fix hint, the state row still renders.
 _out=$(DGH_NO_GHC=1 _dgh_run "$WORK/dgh/ptproj" 2>&1 || true)
 if printf '%s' "$_out" | grep -qF "pointer-file checkout not classified — kit file" &&
-    printf '%s' "$_out" | grep -qF "sh/git-heal-core.sh missing or outdated (fix: sudo opk update)" &&
+    printf '%s' "$_out" | grep -qF "sh/git-heal-core.sh missing, outdated or unreadable (fix: sudo opk update)" &&
     printf '%s' "$_out" | grep -q "git-heal.*ON — developer git ops re-pin"; then
     pass "doctor git-heal: resolver unavailable degrades to a counted warn row (#777)"
 else

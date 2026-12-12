@@ -124,7 +124,7 @@ if [ "$_opk_stdin" = true ]; then
     DR_CALL_DIR="/usr/local/lib/opencode-permissions-kit/management"
 fi
 UI_LIB="$DR_CALL_DIR/../sh/ui.sh"
-[ -f "$UI_LIB" ] || UI_LIB="/usr/local/lib/opencode-permissions-kit/sh/ui.sh"
+[ -f "$UI_LIB" ] && [ -r "$UI_LIB" ] || UI_LIB="/usr/local/lib/opencode-permissions-kit/sh/ui.sh"
 # Two-message precision (#946, the source-arm class): a mode-000 ui.sh
 # passed -f and dash died raw at the source (rc 2) -- the elif names the
 # found-but-unreadable cause.
@@ -163,7 +163,7 @@ doctor_ui_pairing_guard || exit 1
 # Hard fail like ui.sh: a missing sibling means the deployment is
 # broken, and the default root needs the walker.
 PS_LIB="$DR_CALL_DIR/../sh/path-sane.sh"
-[ -f "$PS_LIB" ] || PS_LIB="/usr/local/lib/opencode-permissions-kit/sh/path-sane.sh"
+[ -f "$PS_LIB" ] && [ -r "$PS_LIB" ] || PS_LIB="/usr/local/lib/opencode-permissions-kit/sh/path-sane.sh"
 # Two-message precision (#946, the ui.sh block's shape above).
 if [ -f "$PS_LIB" ] && [ -r "$PS_LIB" ]; then
     # shellcheck disable=SC1090
@@ -184,7 +184,8 @@ fi
 # resolves both candidates to the same path, so a missing lib is a
 # broken kit (issue #165 class): loud error, no silent section drops.
 DOCTOR_CORE="$DR_CALL_DIR/../sh/doctor-core.sh"
-[ -f "$DOCTOR_CORE" ] || DOCTOR_CORE="/usr/local/lib/opencode-permissions-kit/sh/doctor-core.sh"
+[ -f "$DOCTOR_CORE" ] && [ -r "$DOCTOR_CORE" ] ||
+    DOCTOR_CORE="/usr/local/lib/opencode-permissions-kit/sh/doctor-core.sh"
 # Two-message precision (#946, the ui.sh block's shape above).
 if [ -f "$DOCTOR_CORE" ] && [ -r "$DOCTOR_CORE" ]; then
     # shellcheck disable=SC1090
@@ -204,7 +205,8 @@ fi
 # (definitions-only lib); fail-soft on a missing or outdated copy —
 # the call site degrades to a counted warn row.
 GIT_HEAL_CORE="$DR_CALL_DIR/../sh/git-heal-core.sh"
-[ -f "$GIT_HEAL_CORE" ] || GIT_HEAL_CORE="/usr/local/lib/opencode-permissions-kit/sh/git-heal-core.sh"
+[ -f "$GIT_HEAL_CORE" ] && [ -r "$GIT_HEAL_CORE" ] ||
+    GIT_HEAL_CORE="/usr/local/lib/opencode-permissions-kit/sh/git-heal-core.sh"
 # -r joins -f (#946, the resolver class): a mode-000 lib passed
 # existence and dash died raw at the source -- extending the condition
 # engages the designed warn-row degradation at the call site.

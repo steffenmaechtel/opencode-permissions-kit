@@ -227,7 +227,7 @@ status_section_core() {
     # (this lib shares the entry's $0 — a bare dirname would resolve
     # against the invoking cwd again).
     _ku_lib="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/update-check.sh"
-    [ -f "$_ku_lib" ] || _ku_lib="$LIBDIR/sh/update-check.sh"
+    [ -f "$_ku_lib" ] && [ -r "$_ku_lib" ] || _ku_lib="$LIBDIR/sh/update-check.sh"
     # -r joins -f (#946, the resolver class): a mode-000 lib passed
     # existence and dash died raw at the source -- the warn row is the
     # designed degradation, its message names both causes now.
@@ -414,7 +414,7 @@ status_section_core() {
     if command -v git_status_row >/dev/null 2>&1; then
         git_status_row
     else
-        ui_kv_warn "git" "not checked — kit file sh/git-check.sh missing or outdated (fix: sudo opk update)"
+        ui_kv_warn "git" "not checked — kit file sh/git-check.sh missing, outdated or unreadable (fix: sudo opk update)"
     fi
 }
 
@@ -679,7 +679,7 @@ status_section_git_heal() {
             # fragment stays contiguous — the #165 census in
             # test-status.sh greps it raw.
             ui_kv_warn "git-heal" "pointer-file checkouts not checked —""\
- kit file sh/git-heal-core.sh missing or outdated (fix: sudo opk update)"
+ kit file sh/git-heal-core.sh missing, outdated or unreadable (fix: sudo opk update)"
         fi
     done <"$_st_gh_raw"
     rm -f "$_st_gh_raw"
@@ -1236,7 +1236,7 @@ status_section_git_protection() {
         ! command -v _gp_projects >/dev/null 2>&1 || ! command -v _gp_rows >/dev/null 2>&1 ||
         ! command -v _gp_orphan_rows >/dev/null 2>&1 ||
         ! command -v _gp_declined_rows >/dev/null 2>&1; then
-        ui_kv_warn "git-protection" "not checked — kit file sh/git-protection-core.sh missing or outdated""\
+        ui_kv_warn "git-protection" "not checked — kit file sh/git-protection-core.sh missing, outdated or unreadable""\
  (fix: sudo opk update)"
         return 0
     fi
@@ -1836,7 +1836,12 @@ _st_ddev_basic() {
     # (never exists): the row degraded to a permanent "not hooked — run opk
     # update" warning that opk update could not heal. A uid-0 developer is
     # reported as the install defect it is, with the reinstall fix.
-    if [ -n "$DEFAULT_USER" ] && [ -f "$LIBDIR/sh/ddev-terminal.sh" ]; then
+    # -r joins -f (round a D1): a mode-000 lib passed existence and the
+    # row asserted green "active" over a hook that dies at source on
+    # every login -- the join routes the unreadable case into the
+    # counted fallback row below.
+    if [ -n "$DEFAULT_USER" ] && [ -f "$LIBDIR/sh/ddev-terminal.sh" ] &&
+        [ -r "$LIBDIR/sh/ddev-terminal.sh" ]; then
         _st_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || echo 1)"
         _st_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
         [ -n "$_st_home" ] || _st_home="/home/$DEFAULT_USER"
@@ -1876,7 +1881,7 @@ _st_ddev_basic() {
         # developer plus a missing lib is a damaged tree (broken kit), not an
         # unconfigured feature. Counted warn, never a silently skipped row;
         # the guard stays compound so an unstamped install stays row-free.
-        ui_kv_warn "ddev() hook" "not checked — kit file sh/ddev-terminal.sh missing (fix: sudo opk update)"
+        ui_kv_warn "ddev() hook" "not checked — kit file sh/ddev-terminal.sh missing or unreadable (fix: sudo opk update)"
     fi
     # Dev-owned mode (internal/records/ddev-dev-owned-projects.md): on = the kit
     # writes disable_settings_management: true into projects' .ddev/config.yaml
@@ -1917,7 +1922,7 @@ _st_ddev_share_scan() {
     # (#405, review a A1/C1) — same stdin-run discipline as ui.sh and
     # update-check.sh above.
     _st_dhl="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/ddev-handover.sh"
-    [ -f "$_st_dhl" ] || _st_dhl="$LIBDIR/sh/ddev-handover.sh"
+    [ -f "$_st_dhl" ] && [ -r "$_st_dhl" ] || _st_dhl="$LIBDIR/sh/ddev-handover.sh"
     # -r joins -f on the lib leg (#946, the resolver class): the raw
     # dash death would kill the whole scan mid-section.
     if [ -f "$_st_dhl" ] && [ -r "$_st_dhl" ] &&

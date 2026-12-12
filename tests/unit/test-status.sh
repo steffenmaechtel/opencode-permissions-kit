@@ -2844,9 +2844,11 @@ else
 fi
 
 # b) ddev-terminal: compound guard + elif — complete block
-_t165="$(sed -n '/^[[:space:]]*if \[ -n "\$DEFAULT_USER" \] && \[ -f "\$LIBDIR\/sh\/ddev-terminal.sh" \]; then$/,/^    fi$/p' "$STATUS_CORE")"
+# The D1 join moved the gate's tail onto a continuation line -- the start
+# anchor matches the FIRST physical line (ending in &&).
+_t165="$(sed -n '/^[[:space:]]*if \[ -n "\$DEFAULT_USER" \] && \[ -f "\$LIBDIR\/sh\/ddev-terminal.sh" \] &&$/,/^    fi$/p' "$STATUS_CORE")"
 if printf '%s' "$_t165" | grep -qF 'elif [ -n "$DEFAULT_USER" ]; then' &&
-    printf '%s' "$_t165" | grep -qF 'ui_kv_warn "ddev() hook" "not checked — kit file sh/ddev-terminal.sh missing (fix: sudo opk update)"'; then
+    printf '%s' "$_t165" | grep -qF 'ui_kv_warn "ddev() hook" "not checked — kit file sh/ddev-terminal.sh missing or unreadable (fix: sudo opk update)"'; then
     pass "#165: ddev-terminal block extractable (compound guard + elif row)"
 else
     fail "#165: ddev-terminal block not extractable (anchor drift?)"
@@ -3193,7 +3195,7 @@ fi
 # counted warn row at the call site; control with the helper defined
 # renders its row and stays row-free.
 _g165="$(sed -n '/^[[:space:]]*if command -v git_status_row >\/dev\/null 2>&1; then$/,/^    fi$/p' "$STATUS_CORE")"
-if printf '%s' "$_g165" | grep -qF 'ui_kv_warn "git" "not checked — kit file sh/git-check.sh missing or outdated (fix: sudo opk update)"'; then
+if printf '%s' "$_g165" | grep -qF 'ui_kv_warn "git" "not checked — kit file sh/git-check.sh missing, outdated or unreadable (fix: sudo opk update)"'; then
     pass "#165: git-floor fallback block extractable (helper check + counted row)"
 else
     fail "#165: git-floor fallback block not extractable (anchor drift?)"
@@ -4192,16 +4194,21 @@ fi
 
 echo ""
 # --- #946: readability joins in the resolver/source guards ------------------
-# Construct pin over the shipped entry (root-independent): the wave's
-# readability joins counted against the sanctioned sites -- ui.sh and
-# status-core (two-message blocks count their if-leg), the four
-# fail-soft cross-libs, install.conf, and the STATUS_CORE block = 7.
-# A deletion of any single join drops the count and reds.
+# Construct pin over the shipped entry (root-independent). Count = 13
+# lines: the six resolver switches (UI_LIB, GIT_CHECK_LIB,
+# GIT_PROTECTION_CORE, GIT_HEAL_CORE, DEPLOY_LIB, STATUS_CORE -- each
+# switch keys the fallback candidate on -f && -r), the four fail-soft
+# cross-lib source gates, the install.conf gate, and the two-message
+# if-legs of ui.sh + STATUS_CORE. LINE counting is the explicit per-pin
+# decision (conventions.md "Source-counting pins"): every site is a
+# single-join line (1:1 lines-to-occurrences verified at pin time), so
+# a rogue glued join would grow the count and red. A deletion of any
+# single join drops the count and reds.
 _st946_pos="$(live_src "$STATUS" | grep -c '\[ -r "' || true)"
-if [ "$_st946_pos" -eq 7 ]; then
-    pass "readability joins: all 7 status.sh resolver sites present (#946)"
+if [ "$_st946_pos" -eq 13 ]; then
+    pass "readability joins: all 13 status.sh resolver sites present (#946)"
 else
-    fail "readability joins: status.sh site count drifted (pos=$_st946_pos want=7) (#946)"
+    fail "readability joins: status.sh site count drifted (pos=$_st946_pos want=13) (#946)"
 fi
 
 if [ "$failures" -gt 0 ]; then

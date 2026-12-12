@@ -49,6 +49,19 @@ else
     ui_success() { echo "  ok       $1"; }
     ui_warn() { echo "  warn     $1" >&2; }
     ui_detail() { echo "           $1"; }
+    # The sourced cores call helpers beyond opk's own six (round a G1:
+    # git-protection-core's status/on/off paths render ui_section/ui_kv/
+    # ui_kv_ok/ui_kv_warn/ui_kv_bad) -- the stub set mirrors them plain,
+    # so a damaged ui.sh degrades every dispatcher arm to parseable
+    # output instead of rc-127 "not found" garbage mid-run.
+    ui_section() {
+        echo ""
+        echo "  -- $1 --"
+    }
+    ui_kv() { echo "  $1 $2"; }
+    ui_kv_ok() { echo "  ok       $1 $2"; }
+    ui_kv_warn() { echo "  warn     $1 $2"; }
+    ui_kv_bad() { echo "  error    $1 $2"; }
     ui_confirm() { # <question> <y|n default> — reads /dev/tty; an
         # unarrived answer (a FAILED read — EOF) declines, never
         # consent (#924 U3: the same semantics as sh/ui.sh's
@@ -501,7 +514,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
                         exit 1
                     }
                     [ -r "$1" ] || {
-                        printf "  error    %s exists but is not readable for this user — the kit library changed mid-run\n" "$1" >&2
+                        printf "  error    %s exists but is not readable for this user\n" "$1" >&2
                         exit 1
                     }
                     . "$1"
@@ -775,7 +788,8 @@ OPENCODE_USER is empty or missing (fell back to 'opencode')"
         # need an extra sudo call the sudoers grant does not cover
         # (`test` is not the granted binary -- a password prompt). The
         # unreadable case is already observed: the kernel EACCES
-        # surfaces as sudo rc 126, captured by the _es_rc handler below
+        # surfaces as sudo's exec-failure rc (126-class, version-
+        # dependent), captured by the _es_rc handler below
         # (named message + rc propagation) -- no verdict-code collision.
         [ -d "$_es_dir" ] || _es_err "ensure-shared: no such directory: $_es_dir (pass the project's .ddev tree)"
         if [ "$(id -u)" = "$(id -u "$_es_user" 2>/dev/null || echo x)" ]; then
