@@ -213,7 +213,7 @@ UNINSTALL_CORE="$UN_CALL_DIR/../sh/uninstall-core.sh"
 # round b J1 switch join): the elif fires when the RESOLVED core --
 # after the walk-to-deployed above -- is found-but-unreadable; a
 # mode-000 sibling with a readable deployed copy walks and proceeds
-# (the pairing guard below refuses any function-set skew). Pre-#946
+# (the pairing guard below refuses a missing-pinned-function skew). Pre-#946
 # the same input died raw at the source (dash rc 2) mid-uninstall.
 if [ -f "$UNINSTALL_CORE" ] && [ -r "$UNINSTALL_CORE" ]; then
     # shellcheck disable=SC1090
