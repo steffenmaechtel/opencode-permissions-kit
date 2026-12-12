@@ -333,7 +333,10 @@ _opk_devowned_flag() {
     # without a deployed kit (0.0.46a F2; the sudo call itself stays
     # static-pinned: it uses the absolute /usr/bin/sudo).
     _opk_dhl="${OPK_DDEV_HANDOVER_LIB:-/usr/local/lib/opencode-permissions-kit/sh/ddev-handover.sh}"
-    [ -f "$_opk_dhl" ] || return 0
+    # -r joins -f (#946, the resolver class): this runs in the developer's
+    # interactive shell -- a mode-000 lib passed existence and dash died
+    # raw at the source; extending keeps the designed silent skip.
+    [ -f "$_opk_dhl" ] && [ -r "$_opk_dhl" ] || return 0
     # shellcheck disable=SC1090  # test override / deployed kit path, checked above
     . "$_opk_dhl"
     ddev_devowned_enabled || return 0
@@ -390,7 +393,9 @@ _opk_bootstrap_hint() {
     # OPK_DDEV_HANDOVER_LIB: test override like in _opk_devowned_flag
     # above (0.0.46a F2/F6 — functional hint-arm pins need it).
     _opk_dhl="${OPK_DDEV_HANDOVER_LIB:-/usr/local/lib/opencode-permissions-kit/sh/ddev-handover.sh}"
-    [ -f "$_opk_dhl" ] || return 0
+    # -r joins -f (#946, the resolver class -- the _opk_devowned_flag
+    # shape above): the designed silent skip instead of a raw dash death.
+    [ -f "$_opk_dhl" ] && [ -r "$_opk_dhl" ] || return 0
     [ -f "$PWD/.ddev/config.yaml" ] || return 0
     # Same yaml-subset shapes as the handover readers (issue #843): a
     # quoted key read EMPTY (the hint was suppressed) and a

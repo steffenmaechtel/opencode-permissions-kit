@@ -578,7 +578,7 @@ command -v fs_baseline_root >/dev/null 2>&1 || fs_baseline_root() {
 kit_source "$SCRIPT_DIR/opencode-permissions-kit-lib/sh/path-sane.sh"
 command -v project_path_sane >/dev/null 2>&1 ||
     project_path_sane() {
-        echo "error: project_path_sane unavailable (path-sane.sh missing) — refusing every project path" >&2
+        echo "error: project_path_sane unavailable (path-sane.sh missing or unreadable) — refusing every project path" >&2
         return 1
     }
 # Same present-but-incomplete-copy coverage for the tilde-home setup

@@ -759,7 +759,8 @@ fi
 # rider on every conjunct (conventions.md "Source-counting pins",
 # #451 a Q3): a commented-out resolver block must not satisfy the pin.
 if live_src "$DOCTOR" | grep -qF 'DOCTOR_CORE="$DR_CALL_DIR/../sh/doctor-core.sh"' &&
-    live_src "$DOCTOR" | grep -qF '|| DOCTOR_CORE="/usr/local/lib/opencode-permissions-kit/sh/doctor-core.sh"' &&
+    live_src "$DOCTOR" | grep -qF '[ -f "$DOCTOR_CORE" ] && [ -r "$DOCTOR_CORE" ] ||' &&
+    live_src "$DOCTOR" | grep -qF 'DOCTOR_CORE="/usr/local/lib/opencode-permissions-kit/sh/doctor-core.sh"' &&
     live_src "$DOCTOR" | grep -qF 'doctor-core.sh not found' &&
     live_src "$DOCTOR" | grep -qF 'doctor_pairing_guard || exit 1'; then
     pass "entry sources doctor-core.sh checkout-first + pairing guard (#448)"
@@ -2363,6 +2364,21 @@ if [ "${_doc_pi:-0}" -ge 4 ]; then
 else
     echo "  ${RED}FAIL${NC}  doctor must run its python decoders with -I (found ${_doc_pi:-0}) (#249)"
     failures=$((failures + 1))
+fi
+
+# --- #946: readability joins in the resolver/source guards ------------------
+# Construct pin over the shipped entry (root-independent): four
+# resolver sites -- ui.sh, path-sane, doctor-core (two-message blocks:
+# switch leg + if-leg each) and the fail-soft git-heal resolver
+# (switch leg + source gate) -- contributing their switch and gate
+# joins = 8 lines. LINE counting is the explicit per-pin decision (all
+# sites single-join lines, 1:1 verified). A deletion of any single
+# join drops the count and reds.
+_dr946_pos="$(live_src "$DOCTOR" | grep -c '\[ -r "' || true)"
+if [ "$_dr946_pos" -eq 8 ]; then
+    pass "readability joins: all 8 doctor.sh resolver sites present (#946)"
+else
+    fail "readability joins: doctor.sh site count drifted (pos=$_dr946_pos want=8) (#946)"
 fi
 
 if [ "$failures" -gt 0 ]; then

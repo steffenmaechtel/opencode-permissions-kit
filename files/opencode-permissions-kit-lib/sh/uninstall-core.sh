@@ -202,9 +202,15 @@ un_developer_user_gate() {
 un_context_load() {
     # Source install.conf (canonical path since 0.0.10).
     INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
-    if [ -f "$INSTALL_CONF" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 conf passed
+    # existence and dash died raw at the source before the user gates
+    # below -- the unreadable arm warns and the defaults apply (the
+    # maximally-robust uninstall doctrine).
+    if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
         trace "sourcing $INSTALL_CONF"
         . "$INSTALL_CONF"
+    elif [ -f "$INSTALL_CONF" ]; then
+        echo "WARN: install.conf exists but is not readable for this user — proceeding with defaults" >&2
     fi
     OPENCODE_USER="${OPENCODE_USER:-opencode}"
     un_opencode_user_gate

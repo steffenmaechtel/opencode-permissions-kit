@@ -16,6 +16,16 @@ if [ -z "$OPK_MIG_LIB" ] || [ ! -f "$OPK_MIG_LIB/ddev-migrate.sh" ]; then
     echo "ddev-migrate: ddev-migrate.sh not found next to bin/ — is the kit installed?" >&2
     exit 1
 fi
+# Readability twin (#946, the exec-arm class): a mode-000 lib passed the
+# existence test and dash died raw at the source (rc 2) -- its own guard
+# refuses with the cause. The `list` subcommand runs as the plain caller,
+# so the caller-side probe is the right shape here (the export/import
+# arms demand uid 0 below, where the probe is trivially true anyway).
+if [ ! -r "$OPK_MIG_LIB/ddev-migrate.sh" ]; then
+    echo "ddev-migrate: ddev-migrate.sh exists but is not readable for this user — \
+a damaged or half-deployed kit (fix: sudo opk update)" >&2
+    exit 1
+fi
 # shellcheck disable=SC1090
 . "$OPK_MIG_LIB/ddev-migrate.sh"
 

@@ -8,6 +8,7 @@ set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 KIT="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/bin/opk"
+CONFIG_ENTRY="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/config.sh"
 HOCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/handover-core.sh"
 CLI_MD="$SCRIPT_DIR/../../docs/reference/cli.md"
 OCCORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/openchamber-core.sh"
@@ -788,6 +789,178 @@ if [ "$_do_rc" -eq 1 ] &&
     pass "not-found guard: a missing doctor.sh refuses with exit 1, not rc 2 (#927)"
 else
     fail "not-found guard: a missing doctor.sh must refuse exit 1 (rc=$_do_rc got: $_do_out) (#927)"
+fi
+
+# --- #946: the readability twins (found-but-unreadable kit scripts) --------
+# The #927 guards test existence only: an existing-but-unreadable kit
+# script (the interrupted-deploy trigger -- a half-deploy leaving a file
+# root-owned 0600) passes the guard and the raw interpreter failure
+# leaks with rc 2 -- the same verdict collision #927 closed for the
+# missing shape. Probed (pr-00944 round a, re-probed this wave under
+# dash AND bash-as-sh): a failed source is a special-builtin fatality
+# under dash (rc 2, "cannot open ... Permission denied"), rc 1 under
+# bash-as-sh; a failed exec-of-script dies rc 2 under dash-as-sh (and
+# rc 126 under a bash-as-sh /bin/sh, which opens the file itself --
+# round b T5). The dispatcher
+# now refuses with its own named message and exit 1. Root reads any
+# mode bits (DAC bypass), so a mode-000 fixture cannot red on a root
+# runner -- these behavioral arms skip as root, marked
+# environment-dependent (learnings L4).
+if [ "$(id -u)" != 0 ]; then
+    # Exec arm (the status arm as the class representative; the doctor
+    # twin is construct-pinned by the count pin below): mode-000
+    # status.sh must refuse rc 1 with the readable-guard message.
+    SD_UNREAD="$WORK/sd-unread"
+    mkdir -p "$SD_UNREAD/bin" "$SD_UNREAD/management" "$SD_UNREAD/sh"
+    cp "$KIT" "$SD_UNREAD/bin/opk"
+    printf '# status stub\n' >"$SD_UNREAD/management/status.sh"
+    chmod 000 "$SD_UNREAD/management/status.sh"
+    _sr_rc=0
+    _sr_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_UNREAD/bin/opk" status --short 2>&1 >/dev/null)" || _sr_rc=$?
+    chmod 644 "$SD_UNREAD/management/status.sh"
+    if [ "$_sr_rc" -eq 1 ] &&
+        printf '%s' "$_sr_out" | grep -qF "exists but is not readable for this user"; then
+        pass "readability guard: a mode-000 status.sh refuses with exit 1, not rc 2 (#946)"
+    else
+        fail "readability guard: a mode-000 status.sh must refuse exit 1 (rc=$_sr_rc got: $_sr_out) (#946)"
+    fi
+
+    # Resolver degradation (the ui.sh resolver): a mode-000 ui.sh must
+    # engage the designed fallback stubs -- the dispatcher survives to
+    # its own not-found guard (rc 1, our message) instead of dash's raw
+    # special-builtin death (rc 2, "cannot open") at the source. The
+    # "cannot open" absence leg is the raw-death discriminator.
+    SD_NOUI="$WORK/sd-noui"
+    mkdir -p "$SD_NOUI/bin" "$SD_NOUI/management" "$SD_NOUI/sh"
+    cp "$KIT" "$SD_NOUI/bin/opk"
+    printf '# ui stub\n' >"$SD_NOUI/sh/ui.sh"
+    chmod 000 "$SD_NOUI/sh/ui.sh"
+    _ru_rc=0
+    _ru_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" status --short 2>&1 >/dev/null)" || _ru_rc=$?
+    if [ "$_ru_rc" -eq 1 ] &&
+        printf '%s' "$_ru_out" | grep -qF "not found" &&
+        ! printf '%s' "$_ru_out" | grep -qF "cannot open"; then
+        pass "resolver degradation: a mode-000 ui.sh engages the fallback stubs (#946)"
+    else
+        fail "resolver degradation: a mode-000 ui.sh must degrade to the fallback stubs (rc=$_ru_rc got: $_ru_out) (#946)"
+    fi
+
+    # The path-sane resolver twin: mode-000 lib, no function needed --
+    # --version must complete (rc 0) where the pre-fix dash death gave
+    # rc 2 at the source. SHELL-FLAVOR disclosure (L4): under a
+    # bash-as-sh /bin/sh the pre-fix failed dot was NON-fatal (rc 1,
+    # execution continued) and this arm's rc-0 assert would stay green
+    # with the guard deleted -- the arm discriminates under dash (the
+    # special-builtin fatality) only. The git-heal arm discriminates
+    # under BOTH shells (dash: rc-2 rc-leg; bash-as-sh: the pairing
+    # guard fires rc 1 with a different message -- message leg). The
+    # ui.sh arm -- like path-sane -- discriminates under dash only
+    # (round b T4: under bash-as-sh the guard-deleted form still exits
+    # 1 with the not-found substring in the shell's command-not-found
+    # stderr, so all three legs stay green).
+    printf '# path-sane stub\n' >"$SD_NOUI/sh/path-sane.sh"
+    chmod 000 "$SD_NOUI/sh/path-sane.sh"
+    _rv_rc=0
+    _rv_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" --version 2>&1)" || _rv_rc=$?
+    if [ "$_rv_rc" -eq 0 ] && printf '%s' "$_rv_out" | grep -q "^opk "; then
+        pass "resolver degradation: a mode-000 path-sane.sh keeps --version alive (#946)"
+    else
+        fail "resolver degradation: --version must survive a mode-000 path-sane.sh (rc=$_rv_rc got: $_rv_out) (#946)"
+    fi
+
+    # Source arm (the git-heal arm as the class representative): a
+    # mode-000 core must hit the readability elif (rc 1 + message), not
+    # dash's raw death before the pairing guard.
+    printf '# git-heal stub\n' >"$SD_NOUI/sh/git-heal-core.sh"
+    chmod 000 "$SD_NOUI/sh/git-heal-core.sh"
+    _gh_rc=0
+    _gh_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" git-heal status 2>&1 >/dev/null)" || _gh_rc=$?
+    if [ "$_gh_rc" -eq 1 ] &&
+        printf '%s' "$_gh_out" | grep -qF "exists but is not readable for this user"; then
+        pass "readability guard: a mode-000 git-heal-core.sh refuses with exit 1 (#946)"
+    else
+        fail "readability guard: a mode-000 git-heal-core.sh must refuse exit 1 (rc=$_gh_rc got: $_gh_out) (#946)"
+    fi
+fi
+# Construct pins over the shipped dispatcher (root-independent): every
+# readability guard the wave added, counted against the sanctioned
+# sites -- positive joins `[ -r "` = 9 (ui.sh + path-sane resolvers;
+# openchamber, ddev-hosts, wsl, git-heal, git-protection, handover
+# source arms; the ddev-hosts worker pre-check), negated post-guard
+# forms `[ ! -r "` = 2 (the status/doctor exec arms). A deletion of any
+# single guard drops its count and reds.
+_kr_pos="$(live_src "$KIT" | grep -c '\[ -r "' || true)"
+_kr_neg="$(live_src "$KIT" | grep -c '\[ ! -r "' || true)"
+if [ "$_kr_pos" -eq 9 ] && [ "$_kr_neg" -eq 2 ]; then
+    pass "readability guards: all 11 dispatcher sites present (#946)"
+else
+    fail "readability guards: dispatcher site count drifted (pos=$_kr_pos want=9, neg=$_kr_neg want=2) (#946)"
+fi
+check "docs: cli.md names the found-but-unreadable refusal family (#946)" \
+    grep -qF -- 'exists but is not readable for this user' "$CLI_MD"
+
+# --- round a G1: the fallback stub set covers every sourced core -------------
+# A damaged ui.sh engages the six-stub fallback; the dispatcher's sourced
+# cores then render through the stub set -- a helper missing from it died
+# rc-127 mid-run (the exact leak family the wave closes; G1 found
+# git-protection-core's ui_section/ui_kv family). Census: every ui_* name
+# the six sourced cores call (comment-strip ridden, word-boundary call
+# forms -- the cores CALL helpers, they never define them) must have a
+# stub definition in bin/opk's fallback block. Deleting any stub reds.
+_kg_missing=""
+# The core set derives from bin/opk's OWN sh/*.sh literals (round b T1:
+# a hardcoded list silently dropped a renamed or newly sourced core --
+# empty extraction, zero iterations, vacuous green). The broad literal
+# sweep catches the variable-assigned cores AND the dotted sources; the
+# management/*.sh paths carry no sh/ prefix and fall out. A lib calling
+# no ui_ helpers (path-sane, ddev-hosts, wsl-browser-bridge) extracts
+# zero names and iterates zero times. sh/ui.sh is EXCLUDED as the stub
+# SOURCE (its definitions are not calls-through-stubs); if ui.sh is
+# renamed, the filter misses, ui.sh enters the census and reds with its
+# definition-only names -- honest direction, though the fail message
+# then mislabels ui.sh as an unstubbed core (round b B2 disclosure).
+for _kgf in $(live_src "$KIT" | grep -oE 'sh/[a-z-]+\.sh' | LC_ALL=C sort -u |
+    grep -v '^sh/ui.sh$'); do
+    _kgc="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/${_kgf}"
+    # B1 (round c): a literal whose file is absent must not iterate
+    # vacuously -- the same empty-extraction disease the T1 comment
+    # names for the hardcoded form. The guard fails the census loud.
+    [ -f "$_kgc" ] || {
+        fail "fallback stub census: censused lib missing on disk: $_kgf (B1)"
+        continue
+    }
+    # UNQUOTED substitution: the names must word-split into individual
+    # iterations (a quoted for-list makes the whole newline-joined list
+    # ONE word, and GNU grep then treats the multi-line grep pattern as
+    # alternative patterns -- reducing the census to its last sorted
+    # name, probed: the ui_kv_warn stub deletion stayed green that way).
+    # Safe splitting: the extraction yields bare ui_identifiers.
+    for _kgu in $(live_src "$_kgc" | grep -oE '\bui_[a-z_]+\b' | LC_ALL=C sort -u); do
+        [ -n "$_kgu" ] || continue
+        live_src "$KIT" | grep -q "^[[:space:]]*${_kgu}()" ||
+            _kg_missing="$_kg_missing $_kgu($_kgf)"
+    done
+done
+if [ -z "$_kg_missing" ]; then
+    pass "fallback stub census: every sourced core's ui_* calls are stubbed (G1)"
+else
+    fail "fallback stub census: unstubbed core ui_* helpers:$_kg_missing (G1)"
+fi
+
+# --- round a C1: config.sh carries the readability joins ---------------------
+# config.sh's own header sanctions the non-root direct call, so its
+# executor is the developer -- the candidate loops and the conf read
+# carry the joins (9 lines: the ui.sh loop, the log.sh loop, the five
+# sibling-lib loops -- fs-baseline, staged-write, sudoers-deploy,
+# render-agent-config, path-sane --, the ddev-handover loop, and the
+# install.conf gate).
+# LINE counting is the explicit per-pin decision (all sites
+# single-join lines, 1:1 verified). A deletion of any single join reds.
+_cfg946_pos="$(live_src "$CONFIG_ENTRY" | grep -c '\[ -r "' || true)"
+if [ "$_cfg946_pos" -eq 9 ]; then
+    pass "readability joins: all 9 config.sh resolver sites present (#946 round a C1)"
+else
+    fail "readability joins: config.sh site count drifted (pos=$_cfg946_pos want=9) (#946 round a C1)"
 fi
 
 # (#370 a E3): the bypass-removal prompt defaults to n (the

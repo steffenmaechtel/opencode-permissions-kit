@@ -35,7 +35,11 @@ LIBDIR="$(cd "$(dirname "$SELF")/.." && pwd -P)"
 
 # Shared UI helpers — same visual language as every kit script (labeled
 # error lines, colors off when piped). $LIBDIR is resolved above.
-if [ -f "$LIBDIR/sh/ui.sh" ]; then
+# -r joins -f (#946, the resolver class): a mode-000 ui.sh (the
+# interrupted-deploy trigger) passed the existence test and dash died raw
+# (rc 2, the special-builtin fatality) at the source, before any guard —
+# extending the condition engages the designed fallback below.
+if [ -f "$LIBDIR/sh/ui.sh" ] && [ -r "$LIBDIR/sh/ui.sh" ]; then
     . "$LIBDIR/sh/ui.sh"
 else
     # Minimal fallbacks: plain, colorless, same argument shapes — every
@@ -45,6 +49,19 @@ else
     ui_success() { echo "  ok       $1"; }
     ui_warn() { echo "  warn     $1" >&2; }
     ui_detail() { echo "           $1"; }
+    # The sourced cores call helpers beyond opk's own six (round a G1:
+    # git-protection-core's status/on/off paths render ui_section/ui_kv/
+    # ui_kv_ok/ui_kv_warn/ui_kv_bad) -- the stub set mirrors them plain,
+    # so a damaged ui.sh degrades every dispatcher arm to parseable
+    # output instead of rc-127 "not found" garbage mid-run.
+    ui_section() {
+        echo ""
+        echo "  -- $1 --"
+    }
+    ui_kv() { echo "  $1 $2"; }
+    ui_kv_ok() { echo "  ok       $1 $2"; }
+    ui_kv_warn() { echo "  warn     $1 $2"; }
+    ui_kv_bad() { echo "  error    $1 $2"; }
     ui_confirm() { # <question> <y|n default> — reads /dev/tty; an
         # unarrived answer (a FAILED read — EOF) declines, never
         # consent (#924 U3: the same semantics as sh/ui.sh's
@@ -83,9 +100,11 @@ fi
 # declared-tree warning. A damaged library degrades that warning to v1
 # strict-cwd (a SUBSET: it then only sees a policy in the cwd itself)
 # — advisory-only, so the dispatcher keeps working; every other
-# subcommand is unaffected.
+# subcommand is unaffected. -r joins -f (#946, the ui.sh resolver's
+# shape): a mode-000 lib passed existence and dash died raw at the
+# source — extending the condition keeps the advisory degradation.
 _OPK_POLICY_ROOT=0
-if [ -f "$LIBDIR/sh/path-sane.sh" ]; then
+if [ -f "$LIBDIR/sh/path-sane.sh" ] && [ -r "$LIBDIR/sh/path-sane.sh" ]; then
     # shellcheck disable=SC1090
     . "$LIBDIR/sh/path-sane.sh"
     _OPK_POLICY_ROOT=1
@@ -260,9 +279,17 @@ case "$cmd" in
         # exits 2, which the documented verdict contract (0 green,
         # 1 alerts, 2 warnings) reads as the tolerable "warnings"
         # verdict; the guard hands the operator the ui_error line and
-        # exit 1 instead.
+        # exit 1 instead. The readability twin (#946): a mode-000 script
+        # (the interrupted-deploy trigger) passes existence and dash's
+        # raw interpreter failure leaks rc 2 the same way -- its own
+        # guard refuses with exit 1 before the exec.
         if [ ! -f "$LIBDIR/management/status.sh" ]; then
             ui_error "$LIBDIR/management/status.sh not found — is the kit installed?"
+            exit 1
+        fi
+        if [ ! -r "$LIBDIR/management/status.sh" ]; then
+            ui_error "$LIBDIR/management/status.sh exists but is not readable for this \
+user — a damaged or half-deployed kit (fix: sudo opk update)"
             exit 1
         fi
         exec sh "$LIBDIR/management/status.sh" "$@"
@@ -281,9 +308,15 @@ case "$cmd" in
         # Not-found guard (the status arm's shape, issue #927): a
         # missing doctor.sh refuses loud -- the exit-code contract
         # mirrors status's, so dash's raw rc-2 failure would collide
-        # with the warnings verdict the same way.
+        # with the warnings verdict the same way. The readability twin
+        # rides too (#946, the status arm's shape).
         if [ ! -f "$LIBDIR/management/doctor.sh" ]; then
             ui_error "$LIBDIR/management/doctor.sh not found — is the kit installed?"
+            exit 1
+        fi
+        if [ ! -r "$LIBDIR/management/doctor.sh" ]; then
+            ui_error "$LIBDIR/management/doctor.sh exists but is not readable for this \
+user — a damaged or half-deployed kit (fix: sudo opk update)"
             exit 1
         fi
         exec sh "$LIBDIR/management/doctor.sh" "$@"
@@ -293,6 +326,14 @@ case "$cmd" in
             ui_error "$LIBDIR/management/$cmd.sh not found — is the kit installed?"
             exit 1
         fi
+        # Deliberately NO readability guard (#946, per-arm semantics): this
+        # arm's executor is root either way -- the direct root branch, or
+        # the sudo hop reading the script as root (DAC bypass) -- so a
+        # caller-side `[ -r ]` could never observe a real failure, but
+        # WOULD wrong-refuse working deploys: a root-owned 0600 management
+        # script runs fine under sudo, and `-r` is unconditionally true
+        # for a root caller. The class stays closed by the execution
+        # semantics, not by a guard.
         if [ "$(id -u)" -eq 0 ]; then
             exec sh "$LIBDIR/management/$cmd.sh" "$@"
         fi
@@ -315,6 +356,9 @@ case "$cmd" in
             ui_error "$LIBDIR/management/update.sh not found — is the kit installed?"
             exit 1
         fi
+        # Deliberately NO readability guard (#946, the config|update arm's
+        # why-not): the executor is root either way, a caller-side
+        # `[ -r ]` would wrong-refuse working sudo deploys.
         if [ "$(id -u)" -eq 0 ]; then
             exec sh "$LIBDIR/management/update.sh" --yes --only-binary "$@"
         fi
@@ -341,9 +385,17 @@ case "$cmd" in
         # refuses loud instead of printing not-found and continuing --
         # bin/opk sets no set -e.
         OPENCHAMBER_CORE="$LIBDIR/sh/openchamber-core.sh"
-        if [ -f "$OPENCHAMBER_CORE" ]; then
+        # Two-message precision (#946, the source-arm class): a mode-000
+        # core passed -f and dash died raw at the source (rc 2, the
+        # special-builtin fatality) before the pairing guard below could
+        # ever run -- the elif names the found-but-unreadable cause.
+        if [ -f "$OPENCHAMBER_CORE" ] && [ -r "$OPENCHAMBER_CORE" ]; then
             # shellcheck disable=SC1090
             . "$OPENCHAMBER_CORE"
+        elif [ -f "$OPENCHAMBER_CORE" ]; then
+            ui_error "openchamber-secure: openchamber-core.sh exists but is not readable for this \
+user — a damaged or half-deployed kit (fix: sudo opk update)"
+            exit 1
         else
             ui_error "openchamber-secure: openchamber-core.sh not found (expected \
 $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
@@ -368,9 +420,18 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         # Windows hosts bridge: must run AS THE DEVELOPER (interop + the
         # Windows user's drvfs access), never as root/opencode. Sourced
         # lib, functions called inline — argument passing stays simple.
+        # The readability twin (#946, the source-arm class): a mode-000
+        # lib passed -f and dash died raw at the source before the
+        # pairing guards below — its own guard refuses with the cause.
         [ -f "$LIBDIR/sh/ddev-hosts.sh" ] ||
             {
                 ui_error "$LIBDIR/sh/ddev-hosts.sh not found — is the kit installed?"
+                exit 1
+            }
+        [ -r "$LIBDIR/sh/ddev-hosts.sh" ] ||
+            {
+                ui_error "$LIBDIR/sh/ddev-hosts.sh exists but is not readable for this \
+user — a damaged or half-deployed kit (fix: sudo opk update)"
                 exit 1
             }
         # shellcheck disable=SC1090
@@ -439,12 +500,30 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
             # must still give it the real registry/config.
             _kit_home=$(getent passwd "$_kitsu" 2>/dev/null | cut -d: -f6 || true)
             [ -n "$_kit_home" ] || _kit_home="/home/$_kitsu"
+            # The worker checks readability BEFORE sourcing (#946): `.` is
+            # a special builtin -- a failed source ABORTS the worker shell
+            # outright under dash (rc 2, ENOENT and EACCES both), so the
+            # old dot-then-guard ordering was unreachable there (probed:
+            # dash never prints the guard message, bash-as-sh does). The
+            # pre-checks fire on both shells; the missing and unreadable
+            # causes each get their own message.
             exec sudo -u "$_kitsu" env HOME="$_kit_home" \
-                sh -c '. "$1" && command -v "$2" >/dev/null 2>&1 || {
-                    printf "  error    %s missing from %s — the kit library changed mid-run\n" "$2" "$1" >&2
-                    exit 1
-                }
-                "$2" "$3"' _ "$LIBDIR/sh/ddev-hosts.sh" "$_kitfn" "${1:-$PWD}"
+                sh -c '
+                    [ -f "$1" ] || {
+                        printf "  error    %s not found — the kit library changed mid-run\n" "$1" >&2
+                        exit 1
+                    }
+                    [ -r "$1" ] || {
+                        printf "  error    %s exists but is not readable for this user\n" "$1" >&2
+                        exit 1
+                    }
+                    . "$1"
+                    command -v "$2" >/dev/null 2>&1 || {
+                        printf "  error    %s missing from %s — the kit library changed mid-run\n" "$2" "$1" >&2
+                        exit 1
+                    }
+                    "$2" "$3"
+                ' _ "$LIBDIR/sh/ddev-hosts.sh" "$_kitfn" "${1:-$PWD}"
         fi
         case "$cmd" in
             ddev-hosts-check)
@@ -470,10 +549,19 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         # the stand-in tree from the library and writes the kit comment
         # block (pure comments for WSL, issue #100); a legacy 0.0.36
         # section is cleaned up on the way, and only kit content is ever
-        # removed or added. Auto-sudo like config/update.
+        # removed or added. Auto-sudo like config/update. The readability
+        # twin (#946, the source-arm class): the source runs HERE, as the
+        # invoking user, before the sudo hop -- a mode-000 lib passed -f
+        # and dash died raw before the pairing loop below.
         [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ] ||
             {
                 ui_error "$LIBDIR/sh/wsl-browser-bridge.sh not found — is the kit installed?"
+                exit 1
+            }
+        [ -r "$LIBDIR/sh/wsl-browser-bridge.sh" ] ||
+            {
+                ui_error "$LIBDIR/sh/wsl-browser-bridge.sh exists but is not readable for this \
+user — a damaged or half-deployed kit (fix: sudo opk update)"
                 exit 1
             }
         # shellcheck disable=SC1090
@@ -554,9 +642,16 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         # version-skewed lib (the function missing) refuses loud instead
         # of printing not-found and continuing -- bin/opk sets no set -e.
         GIT_HEAL_CORE="$LIBDIR/sh/git-heal-core.sh"
-        if [ -f "$GIT_HEAL_CORE" ]; then
+        # Two-message precision (#946, the openchamber arm's shape): the
+        # elif names found-but-unreadable, the raw dash death would
+        # otherwise leak rc 2 before the pairing guard below.
+        if [ -f "$GIT_HEAL_CORE" ] && [ -r "$GIT_HEAL_CORE" ]; then
             # shellcheck disable=SC1090
             . "$GIT_HEAL_CORE"
+        elif [ -f "$GIT_HEAL_CORE" ]; then
+            ui_error "git-heal: git-heal-core.sh exists but is not readable for this \
+user — a damaged or half-deployed kit (fix: sudo opk update)"
+            exit 1
         else
             ui_error "git-heal: git-heal-core.sh not found (expected $LIBDIR/sh/git-heal-core.sh) — is the kit installed?"
             exit 1
@@ -584,9 +679,14 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         # (the function missing) refuses loud instead of printing
         # not-found and continuing -- bin/opk sets no set -e.
         GIT_PROTECTION_CORE="$LIBDIR/sh/git-protection-core.sh"
-        if [ -f "$GIT_PROTECTION_CORE" ]; then
+        # Two-message precision (#946, the openchamber arm's shape).
+        if [ -f "$GIT_PROTECTION_CORE" ] && [ -r "$GIT_PROTECTION_CORE" ]; then
             # shellcheck disable=SC1090
             . "$GIT_PROTECTION_CORE"
+        elif [ -f "$GIT_PROTECTION_CORE" ]; then
+            ui_error "git-protection: core exists but is not readable for this \
+user — a damaged or half-deployed kit (fix: sudo opk update)"
+            exit 1
         else
             ui_error "git-protection: core not found ($LIBDIR/sh/git-protection-core.sh) — is the kit installed?"
             exit 1
@@ -610,9 +710,14 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         # missing) refuses loud instead of printing not-found and
         # continuing -- bin/opk sets no set -e.
         HANDOVER_CORE="$LIBDIR/sh/handover-core.sh"
-        if [ -f "$HANDOVER_CORE" ]; then
+        # Two-message precision (#946, the openchamber arm's shape).
+        if [ -f "$HANDOVER_CORE" ] && [ -r "$HANDOVER_CORE" ]; then
             # shellcheck disable=SC1090
             . "$HANDOVER_CORE"
+        elif [ -f "$HANDOVER_CORE" ]; then
+            ui_error "handover: handover-core.sh exists but is not readable for this \
+user — a damaged or half-deployed kit (fix: sudo opk update)"
+            exit 1
         else
             ui_error "handover: handover-core.sh not found (expected $LIBDIR/sh/handover-core.sh) — is the kit installed?"
             exit 1
@@ -676,6 +781,16 @@ OPENCODE_USER is empty or missing (fell back to 'opencode')"
         fi
         _es_helper="$LIBDIR/bin/ddev-as-opencode"
         [ -f "$_es_helper" ] || _es_err "ensure-shared: $_es_helper not found — is the kit installed?"
+        # Deliberately NO readability/exec guard (#946, per-arm semantics):
+        # the helper executes as the TARGET user (`sudo -u`), so a
+        # caller-side probe would wrong-refuse (the developer may lack
+        # the -x the agent user holds), and a target-side probe would
+        # need an extra sudo call the sudoers grant does not cover
+        # (`test` is not the granted binary -- a password prompt). The
+        # unreadable case is already observed: the kernel EACCES
+        # surfaces as sudo's exec-failure rc (126-class, version-
+        # dependent), captured by the _es_rc handler below
+        # (named message + rc propagation) -- no verdict-code collision.
         [ -d "$_es_dir" ] || _es_err "ensure-shared: no such directory: $_es_dir (pass the project's .ddev tree)"
         if [ "$(id -u)" = "$(id -u "$_es_user" 2>/dev/null || echo x)" ]; then
             # Already the agent user (e.g. an agent session running the

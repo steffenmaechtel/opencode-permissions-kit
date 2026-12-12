@@ -51,8 +51,14 @@ VERSION="0.0.0"
 # install/update and is the only legitimate source for these).
 unset CONTAINER_BACKEND OPENCODE_DOCKER_HOST OPENCODE_PODMAN_SOCKET \
     OPENCODE_MAJOR KIT_CHANNEL
-if [ -f "$INSTALL_CONF" ]; then
+# -r joins -f (#946, the resolver class): the wrapper runs as the
+# INVOKING user (the sudo hop happens later, inside the core) -- a
+# mode-000 conf passed existence and dash died raw at the source before
+# the defaults and the unset block below.
+if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
     . "$INSTALL_CONF"
+elif [ -f "$INSTALL_CONF" ]; then
+    echo "WARN: install.conf exists but is not readable for this user — proceeding with defaults" >&2
 fi
 # The sudoers env_keep carries DOCKER_HOST/XDG_RUNTIME_DIR into EVERY
 # exec this wrapper makes -- the version/help passthrough arms included
@@ -86,9 +92,16 @@ esac
 SELF="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
 LIBDIR="$(cd "$(dirname "$SELF")/.." && pwd -P)"
 WRAPPER_CORE="$LIBDIR/sh/as-opencode-core.sh"
-if [ -f "$WRAPPER_CORE" ]; then
+# Two-message precision (#946, the source-arm class): a mode-000 core
+# passed -f and dash died raw at the source (rc 2) -- the elif names the
+# found-but-unreadable cause.
+if [ -f "$WRAPPER_CORE" ] && [ -r "$WRAPPER_CORE" ]; then
     # shellcheck disable=SC1090  # resolved above
     . "$WRAPPER_CORE"
+elif [ -f "$WRAPPER_CORE" ]; then
+    echo "error: as-opencode-core.sh exists but is not readable for this user — \
+a damaged or half-deployed kit (fix: sudo opk update)" >&2
+    exit 1
 else
     echo "error: as-opencode-core.sh not found (expected $WRAPPER_CORE) — is the kit installed?" >&2
     exit 1

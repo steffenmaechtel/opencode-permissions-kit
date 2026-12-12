@@ -1643,4 +1643,33 @@ else
     fail "the refusal list must skip '#'-lines (#670 a L1, out=$_l1_out)"
 fi
 
+# --- #946: readability guards on the wrapper's conf/core sources ------------
+# The wrapper runs as the INVOKING user (the sudo hop happens inside the
+# core), so the caller-side joins are exact. Construct pin: conf + core
+# = 2. Behavioral leg (root-gated): a mode-000 core must hit the
+# readability elif (rc 1 + message) instead of dash's raw special-
+# builtin death (rc 2) -- marked environment-dependent, learnings L4.
+_w946_pos="$(live_src "$WRAPPER_FILE" | grep -c '\[ -r "' || true)"
+if [ "$_w946_pos" -eq 2 ]; then
+    pass "readability joins: both wrapper sources carry them (#946)"
+else
+    fail "readability joins: wrapper site count drifted (pos=$_w946_pos want=2) (#946)"
+fi
+if [ "$(id -u)" != 0 ]; then
+    _w946_w="$(work_new)"
+    mkdir -p "$_w946_w/bin" "$_w946_w/sh"
+    cp "$WRAPPER_FILE" "$_w946_w/bin/opencode-as-opencode"
+    printf '# core stub\n' >"$_w946_w/sh/as-opencode-core.sh"
+    chmod 000 "$_w946_w/sh/as-opencode-core.sh"
+    _w946_rc=0
+    _w946_out=$("$_w946_w/bin/opencode-as-opencode" version 2>&1 >/dev/null) || _w946_rc=$?
+    chmod 644 "$_w946_w/sh/as-opencode-core.sh"
+    if [ "$_w946_rc" -eq 1 ] &&
+        printf '%s' "$_w946_out" | grep -qF "exists but is not readable for this user"; then
+        pass "readability guard: a mode-000 as-opencode-core.sh refuses with exit 1 (#946)"
+    else
+        fail "readability guard: mode-000 core must refuse exit 1 (rc=$_w946_rc got: $_w946_out) (#946)"
+    fi
+fi
+
 suite_done "wrapper tests"

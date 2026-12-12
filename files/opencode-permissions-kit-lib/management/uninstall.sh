@@ -81,7 +81,10 @@ fi
 log() { :; }
 for cand in "$UN_CALL_DIR/../sh/log.sh" \
     "/usr/local/lib/opencode-permissions-kit/sh/log.sh" "/usr/local/lib/opencode/log.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 candidate passed
+    # existence and dash died raw at the source -- extending the
+    # condition walks to the next candidate / the designed stub.
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
@@ -101,7 +104,10 @@ browser_bridge_carrier_present() { return 1; }
 browser_bridge_legacy_present() { return 1; }
 for cand in "$UN_CALL_DIR/../sh/wsl-browser-bridge.sh" \
     "/usr/local/lib/opencode-permissions-kit/sh/wsl-browser-bridge.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 candidate passed
+    # existence and dash died raw at the source -- extending the
+    # condition walks to the next candidate / the designed stub.
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
@@ -112,7 +118,10 @@ done
 # ~/.config/opencode — agent-replaceable). The stub stands before the
 # candidate loop, so a current staged-write.sh REDEFINES it (the later
 # definition wins) — it stays standing only on a pre-0.0.39h or truncated
-# deployed library. That fail-open is deliberate and disclosed (#662 S1):
+# deployed library — plus (round a D4) a present-but-unreadable one, the
+# #946 resolver join's third standing case, same disclosed fail-open
+# direction (uninstall stays maximally robust). That fail-open is
+# deliberate and disclosed (#662 S1):
 # it needs that legacy lib (the weeks-old alpha cohort, shrinking with
 # every update) AND an agent-planted parent link to matter, and the ops
 # behind the uninstall-side gate are a fixed-suffix rm -rf plus the
@@ -132,7 +141,10 @@ agent_home_sane() { return 0; }
 # REDEFINES it via the candidate loop below.
 dev_home_sane() { return 0; }
 for cand in "$UN_CALL_DIR/../sh/staged-write.sh" "/usr/local/lib/opencode-permissions-kit/sh/staged-write.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 candidate passed
+    # existence and dash died raw at the source -- extending the
+    # condition walks to the next candidate / the designed stub.
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
@@ -195,10 +207,21 @@ fi
 # drops. Unlike install.sh's kit_source there IS a $LIBDIR fallback here
 # -- uninstall.sh runs from the deployed tree, install.sh never does.
 UNINSTALL_CORE="$UN_CALL_DIR/../sh/uninstall-core.sh"
-[ -f "$UNINSTALL_CORE" ] || UNINSTALL_CORE="/usr/local/lib/opencode-permissions-kit/sh/uninstall-core.sh"
-if [ -f "$UNINSTALL_CORE" ]; then
+[ -f "$UNINSTALL_CORE" ] && [ -r "$UNINSTALL_CORE" ] ||
+    UNINSTALL_CORE="/usr/local/lib/opencode-permissions-kit/sh/uninstall-core.sh"
+# Two-message precision (#946 round a C2, reachability narrowed by the
+# round b J1 switch join): the elif fires when the RESOLVED core --
+# after the walk-to-deployed above -- is found-but-unreadable; a
+# mode-000 sibling with a readable deployed copy walks and proceeds
+# (the pairing guard below refuses a missing-pinned-function skew). Pre-#946
+# the same input died raw at the source (dash rc 2) mid-uninstall.
+if [ -f "$UNINSTALL_CORE" ] && [ -r "$UNINSTALL_CORE" ]; then
     # shellcheck disable=SC1090
     . "$UNINSTALL_CORE"
+elif [ -f "$UNINSTALL_CORE" ]; then
+    echo "error: uninstall-core.sh exists but is not readable for this user \
+(expected $UNINSTALL_CORE) — a damaged or half-deployed kit (fix: sudo opk update)" >&2
+    exit 1
 else
     echo "error: uninstall-core.sh not found (expected ../sh/uninstall-core.sh next to uninstall.sh or deployed)" >&2
     exit 1

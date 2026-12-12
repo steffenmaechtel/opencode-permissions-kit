@@ -153,7 +153,7 @@ _core_run() {
 }
 _out=$(_core_run || true)
 if printf '%s' "$_out" | grep -q 'kit update.*not checked — kit file sh/update-check.sh missing' &&
-    printf '%s' "$_out" | grep -q 'git.*not checked — kit file sh/git-check.sh missing or outdated'; then
+    printf '%s' "$_out" | grep -q 'git.*not checked — kit file sh/git-check.sh missing, outdated or unreadable'; then
     pass "core: missing kit libs render their broken-kit warn rows"
 else
     fail "core: missing-lib fallback rows broken (out=$(printf '%s' "$_out" | head -4))"
@@ -383,7 +383,7 @@ fi
 # the section never dies.
 _out=$(GHS_NO_GHC=1 _ghs_run || true)
 if printf '%s' "$_out" | grep -qF "pointer-file checkouts not checked — kit file sh/git-heal-core.sh" &&
-    printf '%s' "$_out" | grep -qF "missing or outdated (fix: sudo opk update)" &&
+    printf '%s' "$_out" | grep -qF "missing, outdated or unreadable (fix: sudo opk update)" &&
     printf '%s' "$_out" | grep -q "lockout.*$WORK/ghs/scan/deep/repo/.git/index is $(id -un)-owned"; then
     pass "git-heal section: resolver unavailable degrades to a counted warn, classic rows stay (#777)"
 else
@@ -1494,6 +1494,25 @@ if printf '%s' "$_out" | grep -q 'missing or not executable — advisory check s
 else
     fail "advisories: missing-binary gate broken (out=$(printf '%s' "$_out" | head -5))"
 fi
+# mode-000 lib (#946, the resolver class): an existing-but-unreadable
+# advisories.sh passed the old -f guard and dash died raw at the source
+# (special-builtin fatality, rc 2) -- with -r joined, the truncation
+# gate below the source renders its counted warn row instead and the
+# section completes. Root reads any mode bits, so the leg skips as root
+# (environment-dependent, learnings L4). The "Permission denied"
+# absence leg is the raw-death discriminator.
+if [ "$(id -u)" != 0 ]; then
+    chmod 000 "${ADV:?}/sh/advisories.sh"
+    _out=$(_adv_run || true)
+    chmod 644 "${ADV:?}/sh/advisories.sh"
+    if printf '%s' "$_out" | grep -q 'missing or unreadable — security checks skipped' &&
+        printf '%s' "$_out" | grep -q 'COUNTS warn=1' &&
+        ! printf '%s' "$_out" | grep -qF 'Permission denied'; then
+        pass "advisories: a mode-000 lib engages the counted warn row, no raw death (#946)"
+    else
+        fail "advisories: mode-000 lib must degrade to the counted warn row (out=$(printf '%s' "$_out" | head -5)) (#946)"
+    fi
+fi
 
 # --- 6b. advisory feed parse under the hostile locale (#510 M4) ---------------------
 # The freshness check decodes the whole advisory feed document; under a
@@ -1967,7 +1986,7 @@ _gpc_tag() { # <tag> -> number of rows carrying it
 # call would rc-127 under status.sh's set -u without set -e). The
 # literal spans the row's dq-splice wrap: the unwrapped phrase pinned
 # whole is the execution proof that the wrap is byte-identical.
-_gpc_full='not checked — kit file sh/git-protection-core.sh missing or outdated (fix: sudo opk update)'
+_gpc_full='not checked — kit file sh/git-protection-core.sh missing, outdated or unreadable (fix: sudo opk update)'
 _gpc_out=$(_gpc_run none "$_gpc_work/install.conf" || true)
 if printf '%s' "$_gpc_out" | grep -qF "kv-warn: git-protection $_gpc_full" &&
     [ "$(_gpc_tag kv-warn)" = 1 ] && [ "$(_gpc_tag kv-bad)" = 0 ]; then
@@ -2294,6 +2313,29 @@ if [ -n "$_w12_src" ] && [ -n "$_w12_ret" ] && [ "$_w12_src" -lt "$_w12_ret" ]; 
     pass "#968 W12: the bridge sourcing precedes the advisories early return"
 else
     fail "#968 W12: bridge sourcing lost its place before the advisories early return (src=$_w12_src ret=$_w12_ret)"
+fi
+
+# --- #946: the readability joins in the resolver guards ---------------------
+# Construct pins over the shipped lib (root-independent): the wave's
+# readability joins counted against the sanctioned sites -- positive
+# `[ -r "` = 11 LINES (round a joins: advisories, wsl-browser-bridge,
+# ddev-handover, ddev-migrate, ddev-hosts, log.sh; fix-wave joins: the
+# update-check and ddev-handover candidate-switch legs + the
+# ddev-terminal section gate; plus the two PRE-EXISTING git-config
+# probe lines at the _st_gh_* sites, kept in the count so the
+# composition stays explicit), negated `[ ! -r "` = 3 (the update-check
+# and advisories fallback gates + the PRE-EXISTING leak-scan root
+# probe). LINE counting is the explicit per-pin decision, with ONE
+# disclosed composition caveat: the _st_gh_gc||xgc probe line carries
+# TWO joins on one line -- deleting ONE clause of that pair keeps the
+# line matching and the count green; the pin reds on deleting the
+# whole line or any single-join site.
+_scp_pos="$(live_src "$LIB" | grep -c '\[ -r "' || true)"
+_scp_neg="$(live_src "$LIB" | grep -c '\[ ! -r "' || true)"
+if [ "$_scp_pos" -eq 11 ] && [ "$_scp_neg" -eq 3 ]; then
+    pass "readability joins: all 14 status-core resolver sites present (#946)"
+else
+    fail "readability joins: status-core site count drifted (pos=$_scp_pos want=11, neg=$_scp_neg want=3) (#946)"
 fi
 
 suite_done "status core tests"

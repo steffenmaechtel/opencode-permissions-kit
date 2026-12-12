@@ -3443,6 +3443,17 @@ else
     fail "podman reset wiring: gate must precede the assignment + bare arm present (gate=$_un_w3_gate_ln env=$_un_w3_env_ln) (#881 WO-3)"
 fi
 
+# --- #946: readability join in the conf read --------------------------------
+# Construct pin over the shipped lib (root-independent): un_context_load
+# sources install.conf as the plain caller -- the readability join = 1.
+# A deletion drops the count and reds.
+_uc946_pos="$(live_src "$LIB" | grep -c '\[ -r "' || true)"
+if [ "$_uc946_pos" -eq 1 ]; then
+    pass "readability join: the uninstall-core conf read carries it (#946)"
+else
+    fail "readability join: uninstall-core site count drifted (pos=$_uc946_pos want=1) (#946)"
+fi
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

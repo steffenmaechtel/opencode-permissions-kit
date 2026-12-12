@@ -93,7 +93,11 @@ LIBDIR="/usr/local/lib/opencode-permissions-kit"
 # config.sh working on an install whose library predates ui.sh.
 UI_LIB=""
 for _cand in "$SCRIPT_DIR/../sh/ui.sh" "$LIBDIR/sh/ui.sh"; do
-    if [ -f "$_cand" ]; then
+    # -r joins -f (#946 round a C1): this entry's own header sanctions the
+    # non-root direct call, so the executor is the developer -- a mode-000
+    # candidate passed existence and dash died raw at the source; the join
+    # walks to the next candidate / the designed inline stubs.
+    if [ -f "$_cand" ] && [ -r "$_cand" ]; then
         UI_LIB="$_cand"
         break
     fi
@@ -167,7 +171,7 @@ PROJECTS_CONF="/etc/opencode-permissions-kit/projects.conf"
 # both a repo checkout and the installed library.
 log() { :; }
 for cand in "$SCRIPT_DIR/../sh/log.sh" "$LIBDIR/sh/log.sh"; do
-    if [ -f "$cand" ]; then
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
@@ -179,8 +183,12 @@ INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
 DEFAULT_USER=""
 OPENCODE_USER="opencode"
 OPENCODE_GROUP="opencode"
-if [ -f "$INSTALL_CONF" ]; then
+# -r joins -f (#946 round a C1, the sibling-loop shape): the unreadable
+# conf warns and the defaults below apply.
+if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
     . "$INSTALL_CONF"
+elif [ -f "$INSTALL_CONF" ]; then
+    ui_warn "install.conf exists but is not readable for this user — falling back to defaults"
 fi
 # The stamp prints SANITIZED (hand-edited conf bytes — the #842 class;
 # the bin/opk banner sibling, #846 sweep / F23): every byte outside
@@ -372,7 +380,8 @@ need_install() {
 # installed library — same lookup order as everywhere else.
 _handover=""
 for cand in "$SCRIPT_DIR/../sh/ddev-handover.sh" "$LIBDIR/sh/ddev-handover.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946 round a C1, the sibling-loop shape).
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         _handover="$cand"
         # Worker lib path (#479 a F12, the install.sh twin): the scan
@@ -390,11 +399,11 @@ done
 # their callers — config.sh no longer stamps, ddev_handover_root owns
 # the completed-pass stamp itself.)
 [ -n "$_handover" ] || ddev_handover_root() {
-    echo "error: ddev_handover_root unavailable (ddev-handover.sh missing)" >&2
+    echo "error: ddev_handover_root unavailable (ddev-handover.sh missing or unreadable)" >&2
     return 1
 }
 [ -n "$_handover" ] || ddev_rootless_bindmounts() {
-    echo "error: ddev_rootless_bindmounts unavailable (ddev-handover.sh missing)" >&2
+    echo "error: ddev_rootless_bindmounts unavailable (ddev-handover.sh missing or unreadable)" >&2
     # rc 2 = the caller's "could not set" arm: the backend switch warns
     # with the manual fix instead of reporting an unevaluated gate as
     # success.
@@ -407,20 +416,21 @@ done
 # die, not return 1: the condition context swallows the rc and would
 # print the wrong verdict row again.
 [ -n "$_handover" ] || ddev_devowned_enabled() {
-    echo "error: ddev_devowned_enabled unavailable (ddev-handover.sh missing) -- cannot report ddev-settings" >&2
+    echo "error: ddev_devowned_enabled unavailable (ddev-handover.sh missing or \
+unreadable) -- cannot report ddev-settings" >&2
     exit 1
 }
 
 # Shared group-baseline helper with live progress (issue #14). Same
 # lookup order as ddev-handover.sh above.
 for cand in "$SCRIPT_DIR/../sh/fs-baseline.sh" "$LIBDIR/sh/fs-baseline.sh"; do
-    if [ -f "$cand" ]; then
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
 done
 command -v fs_baseline_root >/dev/null 2>&1 || fs_baseline_root() {
-    echo "error: fs_baseline_root unavailable (fs-baseline.sh missing)" >&2
+    echo "error: fs_baseline_root unavailable (fs-baseline.sh missing or unreadable)" >&2
     return 1
 }
 
@@ -429,14 +439,14 @@ command -v fs_baseline_root >/dev/null 2>&1 || fs_baseline_root() {
 # cp/chown must never follow a planted symlink there. Same lookup order
 # as ddev-handover.sh above.
 for cand in "$SCRIPT_DIR/../sh/staged-write.sh" "$LIBDIR/sh/staged-write.sh"; do
-    if [ -f "$cand" ]; then
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
 done
 command -v staged_write >/dev/null 2>&1 ||
     staged_write() {
-        echo "error: staged_write unavailable (staged-write.sh missing)" >&2
+        echo "error: staged_write unavailable (staged-write.sh missing or unreadable)" >&2
         return 1
     }
 
@@ -444,14 +454,14 @@ command -v staged_write >/dev/null 2>&1 ||
 # implementation for install.sh, config.sh and update.sh. Same lookup
 # order as staged-write.sh above.
 for cand in "$SCRIPT_DIR/../sh/sudoers-deploy.sh" "$LIBDIR/sh/sudoers-deploy.sh"; do
-    if [ -f "$cand" ]; then
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
 done
 command -v sudoers_deploy >/dev/null 2>&1 ||
     sudoers_deploy() {
-        echo "error: sudoers_deploy unavailable (sudoers-deploy.sh missing)" >&2
+        echo "error: sudoers_deploy unavailable (sudoers-deploy.sh missing or unreadable)" >&2
         return 1
     }
 
@@ -459,14 +469,14 @@ command -v sudoers_deploy >/dev/null 2>&1 ||
 # implementation for config.sh's git-config toggle and install.sh's
 # _oc_install_agent_config. Same lookup order as staged-write.sh.
 for cand in "$SCRIPT_DIR/../sh/render-agent-config.sh" "$LIBDIR/sh/render-agent-config.sh"; do
-    if [ -f "$cand" ]; then
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
 done
 command -v agent_config_render >/dev/null 2>&1 ||
     agent_config_render() {
-        echo "error: agent_config_render unavailable (render-agent-config.sh missing)" >&2
+        echo "error: agent_config_render unavailable (render-agent-config.sh missing or unreadable)" >&2
         return 1
     }
 
@@ -479,14 +489,14 @@ command -v agent_config_render >/dev/null 2>&1 ||
 # it as "refuse", so a damaged library can never widen into allow
 # (#338 a Q2).
 for cand in "$SCRIPT_DIR/../sh/path-sane.sh" "$LIBDIR/sh/path-sane.sh"; do
-    if [ -f "$cand" ]; then
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
 done
 command -v project_path_sane >/dev/null 2>&1 ||
     project_path_sane() {
-        echo "error: project_path_sane unavailable (path-sane.sh missing) — refusing every project path" >&2
+        echo "error: project_path_sane unavailable (path-sane.sh missing or unreadable) — refusing every project path" >&2
         return 1
     }
 # PROJECT_TILDE_HOME setup, ONE implementation with install.sh (issue

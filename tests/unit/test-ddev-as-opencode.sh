@@ -1457,7 +1457,7 @@ check "reshare detect: status.sh fix line is the short form only (no raw helper 
     sh -c "! grep -q -- '--opk-ensure-shared' \"\$1\" && ! grep -q -- '--opk-ensure-shared' \"\$2\"" _ "$STATUS" "$STATUS_CORE"
 if live_src "$STATUS_CORE" |
     grep -qF '_st_dhl="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/ddev-handover.sh"' &&
-    live_src "$STATUS_CORE" | grep -qF '[ -f "$_st_dhl" ] || _st_dhl="$LIBDIR/sh/ddev-handover.sh"'; then
+    live_src "$STATUS_CORE" | grep -qF '[ -f "$_st_dhl" ] && [ -r "$_st_dhl" ] || _st_dhl="$LIBDIR/sh/ddev-handover.sh"'; then
     pass "reshare detect: status.sh resolves the lib checkout-first (0.0.46a F4; rides the entry's ST_CALL_DIR anchor #405)"
 else
     fail "reshare detect: status.sh resolves the lib checkout-first (0.0.46a F4; rides the entry's ST_CALL_DIR anchor #405)"
@@ -3250,6 +3250,20 @@ else
     fi
 fi
 rm -f -- "$_orc_plant" "${TMPDIR:?}/recv-probe-err.$$"
+
+# --- #946: readability joins (helper conf/lib, terminal resolvers) ----------
+# Construct pins over the shipped files (root-independent): the helper
+# runs as the agent user (its own uid gate), so the caller-side joins
+# are exact -- install.conf + the ddev-handover lib = 2; the
+# ddev-terminal resolvers (developer's interactive shell) = 2. A
+# deletion of any single join drops its count and reds.
+_dao946_pos="$(live_src "$HELPER" | grep -c '\[ -r "' || true)"
+_dt946_pos="$(live_src "$FUNC" | grep -c '\[ -r "' || true)"
+if [ "$_dao946_pos" -eq 2 ] && [ "$_dt946_pos" -eq 2 ]; then
+    pass "readability joins: ddev-as-opencode (2) + ddev-terminal (2) present (#946)"
+else
+    fail "readability joins: site count drifted (helper=$_dao946_pos want=2, terminal=$_dt946_pos want=2) (#946)"
+fi
 
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}Failed: $failures${NC}"

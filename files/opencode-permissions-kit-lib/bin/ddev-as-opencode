@@ -31,8 +31,14 @@ OPENCODE_USER="opencode"
 CONTAINER_BACKEND=""
 OPENCODE_DOCKER_HOST=""
 OPENCODE_PODMAN_SOCKET=""
-if [ -f "$INSTALL_CONF" ]; then
+# -r joins -f (#946, the resolver class): the caller is the agent user
+# (the uid gate below), so the caller-side probe is exact -- a mode-000
+# conf passed existence and dash died raw at the source before the
+# canonical fallbacks.
+if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
     . "$INSTALL_CONF"
+elif [ -f "$INSTALL_CONF" ]; then
+    echo "WARN: install.conf exists but is not readable for this user — proceeding with defaults" >&2
 fi
 OPENCODE_USER="${OPENCODE_USER:-opencode}"
 # Shape-gate the conf/env value (#670 a M2, the status.sh/update.sh/
@@ -143,7 +149,11 @@ if [ "${1:-}" = "--opk-devowned-flag" ]; then
         */*) _opk_lib="$(dirname "$0")/../sh/ddev-handover.sh" ;;
         *) _opk_lib="/usr/local/lib/opencode-permissions-kit/sh/ddev-handover.sh" ;;
     esac
-    if [ -n "$_opk_proj" ] && [ -f "$_opk_proj/.ddev/config.yaml" ] && [ -f "$_opk_lib" ]; then
+    # -r joins -f on the lib leg (#946, the resolver class): the caller
+    # is the agent user, the flag write is best-effort -- the extension
+    # keeps the designed silent skip instead of a raw dash death.
+    if [ -n "$_opk_proj" ] && [ -f "$_opk_proj/.ddev/config.yaml" ] &&
+        [ -f "$_opk_lib" ] && [ -r "$_opk_lib" ]; then
         # shellcheck disable=SC1091  # sibling lib, checked above
         . "$_opk_lib"
         if ddev_devowned_enabled; then

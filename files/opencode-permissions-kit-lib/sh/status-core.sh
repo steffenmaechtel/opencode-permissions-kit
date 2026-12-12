@@ -227,9 +227,12 @@ status_section_core() {
     # (this lib shares the entry's $0 — a bare dirname would resolve
     # against the invoking cwd again).
     _ku_lib="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/update-check.sh"
-    [ -f "$_ku_lib" ] || _ku_lib="$LIBDIR/sh/update-check.sh"
-    if [ ! -f "$_ku_lib" ]; then
-        ui_kv_warn "kit update" "not checked — kit file sh/update-check.sh missing (fix: sudo opk update)"
+    [ -f "$_ku_lib" ] && [ -r "$_ku_lib" ] || _ku_lib="$LIBDIR/sh/update-check.sh"
+    # -r joins -f (#946, the resolver class): a mode-000 lib passed
+    # existence and dash died raw at the source -- the warn row is the
+    # designed degradation, its message names both causes now.
+    if [ ! -f "$_ku_lib" ] || [ ! -r "$_ku_lib" ]; then
+        ui_kv_warn "kit update" "not checked — kit file sh/update-check.sh missing or unreadable (fix: sudo opk update)"
     elif [ "${OPK_UPDATE_CHECK:-1}" = 0 ]; then
         ui_kv "kit update" "checks disabled (OPK_UPDATE_CHECK=0)"
     else
@@ -411,7 +414,7 @@ status_section_core() {
     if command -v git_status_row >/dev/null 2>&1; then
         git_status_row
     else
-        ui_kv_warn "git" "not checked — kit file sh/git-check.sh missing or outdated (fix: sudo opk update)"
+        ui_kv_warn "git" "not checked — kit file sh/git-check.sh missing, outdated or unreadable (fix: sudo opk update)"
     fi
 }
 
@@ -578,7 +581,7 @@ status_section_git_heal() {
     }
     # Pointer-file resolution (#777, the `opk git-heal` sweeps' twin):
     # the resolver is cross-lib (git-heal-core, sourced by the entry)
-    # and call-site-guarded — a missing or outdated copy degrades to
+    # and call-site-guarded — a missing, outdated or unreadable copy degrades to
     # the classic-dir scan with ONE counted warn row, never silently
     # back to the pointer blindness. _ghc_pt_out is the resolver's
     # out-param (assigned in git-heal-core on its rc-0 path).
@@ -676,7 +679,7 @@ status_section_git_heal() {
             # fragment stays contiguous — the #165 census in
             # test-status.sh greps it raw.
             ui_kv_warn "git-heal" "pointer-file checkouts not checked —""\
- kit file sh/git-heal-core.sh missing or outdated (fix: sudo opk update)"
+ kit file sh/git-heal-core.sh missing, outdated or unreadable (fix: sudo opk update)"
         fi
     done <"$_st_gh_raw"
     rm -f "$_st_gh_raw"
@@ -1233,7 +1236,7 @@ status_section_git_protection() {
         ! command -v _gp_projects >/dev/null 2>&1 || ! command -v _gp_rows >/dev/null 2>&1 ||
         ! command -v _gp_orphan_rows >/dev/null 2>&1 ||
         ! command -v _gp_declined_rows >/dev/null 2>&1; then
-        ui_kv_warn "git-protection" "not checked — kit file sh/git-protection-core.sh missing or outdated""\
+        ui_kv_warn "git-protection" "not checked — kit file sh/git-protection-core.sh missing, outdated or unreadable""\
  (fix: sudo opk update)"
         return 0
     fi
@@ -1333,16 +1336,24 @@ status_section_git_protection() {
 # instead of a vanished section: the verdict can never stay green over
 # security checks that never ran.
 status_section_advisories() {
-    if [ ! -f "$LIBDIR/sh/advisories.sh" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 lib passed the
+    # existence gate, skipped the readable-source block below with its
+    # truncation gate, and the section would vanish silently behind a
+    # green summary -- the fallback row covers both causes.
+    if [ ! -f "$LIBDIR/sh/advisories.sh" ] || [ ! -r "$LIBDIR/sh/advisories.sh" ]; then
         ui_section "Security advisories"
-        ui_kv_warn "advisories database" "missing — security checks skipped (fix: sudo opk update)"
+        ui_kv_warn "advisories database" "missing or unreadable — security checks skipped (fix: sudo opk update)"
     fi
     # Truncation gate (#456 class sweep, #461 a Q3): a present-but-
     # truncated advisories.sh leaves ADV_HITS empty behind the
     # `|| true` arms and renders the FALSE-GREEN "no known advisory
     # affects this install" row; a missing advisories_ids empties
     # ADV_KNOWN and inflates the upstream-new warn over nothing.
-    if [ -f "$LIBDIR/sh/advisories.sh" ]; then
+    # -r joins -f (#946, the resolver class): a mode-000 lib passed
+    # existence and dash died raw at the source -- extending the
+    # condition lets the truncation gate below render its counted warn
+    # row instead.
+    if [ -f "$LIBDIR/sh/advisories.sh" ] && [ -r "$LIBDIR/sh/advisories.sh" ]; then
         # shellcheck disable=SC1090
         . "$LIBDIR/sh/advisories.sh"
         # Truncation gate (#456 class sweep, #461 a Q3), INSERTED after
@@ -1362,7 +1373,10 @@ status_section_advisories() {
         # Sourced BEFORE the advisories guards: the bridge verdict runs in a
         # LATER section (status_section_wsl2), so the early advisories
         # return below must not skip this source.
-        if [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ]; then
+        # -r joins -f (#946, the resolver class -- the advisories block's
+        # shape above): the used-set probes downstream keep the verdict
+        # on its red "missing" branch instead of a raw dash death.
+        if [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ] && [ -r "$LIBDIR/sh/wsl-browser-bridge.sh" ]; then
             # shellcheck disable=SC1090
             . "$LIBDIR/sh/wsl-browser-bridge.sh"
         fi
@@ -1822,7 +1836,12 @@ _st_ddev_basic() {
     # (never exists): the row degraded to a permanent "not hooked — run opk
     # update" warning that opk update could not heal. A uid-0 developer is
     # reported as the install defect it is, with the reinstall fix.
-    if [ -n "$DEFAULT_USER" ] && [ -f "$LIBDIR/sh/ddev-terminal.sh" ]; then
+    # -r joins -f (round a D1): a mode-000 lib passed existence and the
+    # row asserted green "active" over a hook that dies at source on
+    # every login -- the join routes the unreadable case into the
+    # counted fallback row below.
+    if [ -n "$DEFAULT_USER" ] && [ -f "$LIBDIR/sh/ddev-terminal.sh" ] &&
+        [ -r "$LIBDIR/sh/ddev-terminal.sh" ]; then
         _st_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || echo 1)"
         _st_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
         [ -n "$_st_home" ] || _st_home="/home/$DEFAULT_USER"
@@ -1862,7 +1881,7 @@ _st_ddev_basic() {
         # developer plus a missing lib is a damaged tree (broken kit), not an
         # unconfigured feature. Counted warn, never a silently skipped row;
         # the guard stays compound so an unstamped install stays row-free.
-        ui_kv_warn "ddev() hook" "not checked — kit file sh/ddev-terminal.sh missing (fix: sudo opk update)"
+        ui_kv_warn "ddev() hook" "not checked — kit file sh/ddev-terminal.sh missing or unreadable (fix: sudo opk update)"
     fi
     # Dev-owned mode (internal/records/ddev-dev-owned-projects.md): on = the kit
     # writes disable_settings_management: true into projects' .ddev/config.yaml
@@ -1903,8 +1922,11 @@ _st_ddev_share_scan() {
     # (#405, review a A1/C1) — same stdin-run discipline as ui.sh and
     # update-check.sh above.
     _st_dhl="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/ddev-handover.sh"
-    [ -f "$_st_dhl" ] || _st_dhl="$LIBDIR/sh/ddev-handover.sh"
-    if [ -f "$_st_dhl" ] && [ "$(id -u)" != "$(id -u "$OPENCODE_USER" 2>/dev/null || echo 1)" ]; then
+    [ -f "$_st_dhl" ] && [ -r "$_st_dhl" ] || _st_dhl="$LIBDIR/sh/ddev-handover.sh"
+    # -r joins -f on the lib leg (#946, the resolver class): the raw
+    # dash death would kill the whole scan mid-section.
+    if [ -f "$_st_dhl" ] && [ -r "$_st_dhl" ] &&
+        [ "$(id -u)" != "$(id -u "$OPENCODE_USER" 2>/dev/null || echo 1)" ]; then
         # shellcheck disable=SC1090  # checkout or deployed lib, resolved above
         . "$_st_dhl"
         # Truncation gate (#456, the db-dump gate's pattern): a
@@ -1972,7 +1994,7 @@ _st_ddev_share_scan() {
         # realistic callers) with the detection lib gone is a damaged tree
         # and the resharde scan must not vanish silently behind its guard.
         # The guard stays compound so agent-uid runs stay row-free.
-        ui_kv_warn "ddev share" "not checked — kit file sh/ddev-handover.sh missing (fix: sudo opk update)"
+        ui_kv_warn "ddev share" "not checked — kit file sh/ddev-handover.sh missing or unreadable (fix: sudo opk update)"
     fi
 }
 _st_ddev_router_ports() {
@@ -2110,7 +2132,10 @@ _st_ddev_db_dumps() {
     # manifest — warns when databases are still missing, with or without a
     # manifest. Needs the deployed lib's parser; silently skipped when the
     # registry is unreadable for the caller.
-    if [ -n "$DEFAULT_USER" ] && [ -f "$LIBDIR/sh/ddev-migrate.sh" ]; then
+    # -r joins -f (#946, the resolver class -- the ddev-handover shape):
+    # the raw dash death would kill the section mid-report.
+    if [ -n "$DEFAULT_USER" ] && [ -f "$LIBDIR/sh/ddev-migrate.sh" ] &&
+        [ -r "$LIBDIR/sh/ddev-migrate.sh" ]; then
         # shellcheck disable=SC1090
         . "$LIBDIR/sh/ddev-migrate.sh"
         # Truncation gate (#456, the git_status_row pattern above): a
@@ -2159,7 +2184,7 @@ _st_ddev_db_dumps() {
         # migration-gap check must not vanish silently behind its guard; a
         # stamped developer plus a missing lib is a damaged tree. The row
         # stays away for unstamped installs (guard stays compound).
-        ui_kv_warn "db dumps" "not checked — kit file sh/ddev-migrate.sh missing (fix: sudo opk update)"
+        ui_kv_warn "db dumps" "not checked — kit file sh/ddev-migrate.sh missing or unreadable (fix: sudo opk update)"
     fi
 }
 _st_ddev_version() {
@@ -2230,7 +2255,10 @@ _st_ddev_win_hosts() {
         [ -n "${DEFAULT_USER:-}" ] && [ "$(id -u)" != "$(id -u "$OPENCODE_USER" 2>/dev/null || echo 1)" ]; then
         _st_hosts_ready=true
     fi
-    if [ "$_st_hosts_ready" = true ] && [ -f "$LIBDIR/sh/ddev-hosts.sh" ]; then
+    # -r joins -f (#946, the resolver class -- the ddev-handover shape):
+    # the raw dash death would kill the section mid-report.
+    if [ "$_st_hosts_ready" = true ] && [ -f "$LIBDIR/sh/ddev-hosts.sh" ] &&
+        [ -r "$LIBDIR/sh/ddev-hosts.sh" ]; then
         # shellcheck disable=SC1091  # deployed lib, checked above
         . "$LIBDIR/sh/ddev-hosts.sh"
         # Truncation gate (#456 class sweep, #461 a Q3): a present-but-
@@ -2292,7 +2320,7 @@ _st_ddev_win_hosts() {
     elif [ "$_st_hosts_ready" = true ]; then
         # Issue #165: readiness held, only the kit file is missing — broken
         # kit, counted warn (see the readiness split above).
-        ui_kv_warn "hosts (win)" "not checked — kit file sh/ddev-hosts.sh missing (fix: sudo opk update)"
+        ui_kv_warn "hosts (win)" "not checked — kit file sh/ddev-hosts.sh missing or unreadable (fix: sudo opk update)"
     fi
 }
 
@@ -2730,7 +2758,9 @@ status_section_root_equiv() {
 # it) is already gone — the scan itself never depends on it.
 status_section_leak_scan() {
     log() { :; }
-    [ -f "$LIBDIR/sh/log.sh" ] && . "$LIBDIR/sh/log.sh"
+    # -r joins -f (#946, the resolver class): the noop stub above stays
+    # standing instead of a raw dash death at the source.
+    [ -f "$LIBDIR/sh/log.sh" ] && [ -r "$LIBDIR/sh/log.sh" ] && . "$LIBDIR/sh/log.sh"
     LEAK_DIRS="${LEAK_SCAN_DIRS:-/tmp /var/tmp /dev/shm}"
     PARSER="$LIBDIR/py/jsonc-parser.py"
     SCAN_CFG="/home/$OPENCODE_USER/.config/opencode/opencode.jsonc"

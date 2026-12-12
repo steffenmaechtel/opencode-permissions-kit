@@ -69,10 +69,17 @@ if [ "$_opk_stdin" = true ]; then
     ST_CALL_DIR="/usr/local/lib/opencode-permissions-kit/management"
 fi
 UI_LIB="$ST_CALL_DIR/../sh/ui.sh"
-[ -f "$UI_LIB" ] || UI_LIB="/usr/local/lib/opencode-permissions-kit/sh/ui.sh"
-if [ -f "$UI_LIB" ]; then
+[ -f "$UI_LIB" ] && [ -r "$UI_LIB" ] || UI_LIB="/usr/local/lib/opencode-permissions-kit/sh/ui.sh"
+# Two-message precision (#946, the source-arm class): a mode-000 ui.sh
+# passed -f and dash died raw at the source (rc 2, the special-builtin
+# fatality) -- the elif names the found-but-unreadable cause.
+if [ -f "$UI_LIB" ] && [ -r "$UI_LIB" ]; then
     # shellcheck disable=SC1090
     . "$UI_LIB"
+elif [ -f "$UI_LIB" ]; then
+    echo "error: ui.sh exists but is not readable for this user (expected $UI_LIB) — \
+a damaged or half-deployed kit (fix: sudo opk update)" >&2
+    exit 1
 else
     echo "error: ui.sh not found (expected $LIBDIR/sh/ui.sh or next to status.sh in a checkout)" >&2
     exit 1
@@ -115,8 +122,8 @@ status_ui_pairing_guard || exit 1
 # missing file is a broken kit; the call site below renders a counted
 # warn row instead of silently dropping the Core git row.
 GIT_CHECK_LIB="$ST_CALL_DIR/../sh/git-check.sh"
-[ -f "$GIT_CHECK_LIB" ] || GIT_CHECK_LIB="$LIBDIR/sh/git-check.sh"
-if [ -f "$GIT_CHECK_LIB" ]; then
+[ -f "$GIT_CHECK_LIB" ] && [ -r "$GIT_CHECK_LIB" ] || GIT_CHECK_LIB="$LIBDIR/sh/git-check.sh"
+if [ -f "$GIT_CHECK_LIB" ] && [ -r "$GIT_CHECK_LIB" ]; then
     # shellcheck disable=SC1090
     . "$GIT_CHECK_LIB"
 fi
@@ -128,13 +135,14 @@ fi
 # status-core would drift from the command's rows. Checkout-first like
 # ui.sh above (a checkout status.sh renders its own sections). The
 # core is cross-lib here, NOT part of the status_pairing_guard below
-# (that pins the status-core pairing): a missing or outdated copy
+# (that pins the status-core pairing): a missing, outdated or unreadable copy
 # keeps the report fail-soft — the section's call site renders a
 # COUNTED warn row (conventions.md "Lib pairing and cross-lib guards"),
 # never a silently dropped section.
 GIT_PROTECTION_CORE="$ST_CALL_DIR/../sh/git-protection-core.sh"
-[ -f "$GIT_PROTECTION_CORE" ] || GIT_PROTECTION_CORE="$LIBDIR/sh/git-protection-core.sh"
-if [ -f "$GIT_PROTECTION_CORE" ]; then
+[ -f "$GIT_PROTECTION_CORE" ] && [ -r "$GIT_PROTECTION_CORE" ] ||
+    GIT_PROTECTION_CORE="$LIBDIR/sh/git-protection-core.sh"
+if [ -f "$GIT_PROTECTION_CORE" ] && [ -r "$GIT_PROTECTION_CORE" ]; then
     # shellcheck disable=SC1090
     . "$GIT_PROTECTION_CORE"
 fi
@@ -143,11 +151,11 @@ fi
 # like the `opk git-heal` sweeps do — a re-implemented resolver in
 # status-core would drift from the command's enumeration. Sourced for
 # _ghc_pt_target only (a definitions-only lib, no top-level side
-# effects); fail-soft on a missing or outdated copy — the call site
+# effects); fail-soft on a missing, outdated or unreadable copy — the call site
 # degrades to the classic-dir scan with a COUNTED warn row.
 GIT_HEAL_CORE="$ST_CALL_DIR/../sh/git-heal-core.sh"
-[ -f "$GIT_HEAL_CORE" ] || GIT_HEAL_CORE="$LIBDIR/sh/git-heal-core.sh"
-if [ -f "$GIT_HEAL_CORE" ]; then
+[ -f "$GIT_HEAL_CORE" ] && [ -r "$GIT_HEAL_CORE" ] || GIT_HEAL_CORE="$LIBDIR/sh/git-heal-core.sh"
+if [ -f "$GIT_HEAL_CORE" ] && [ -r "$GIT_HEAL_CORE" ]; then
     # shellcheck disable=SC1090
     . "$GIT_HEAL_CORE"
 fi
@@ -156,12 +164,12 @@ fi
 # exactly like install/update's deploy gate — xdg_shim_needed_for and
 # XDG_SHIM_FIX_VERSION are THE one definition (a re-implemented copy in
 # status-core would drift from the gate). Definitions-only lib (no
-# top-level side effects); fail-soft on a missing or outdated copy —
+# top-level side effects); fail-soft on a missing, outdated or unreadable copy —
 # the call site degrades to the red "missing" verdict, never to a
 # false green (the xdg_open_real_exists probe's documented direction).
 DEPLOY_LIB="$ST_CALL_DIR/../sh/deploy-lib.sh"
-[ -f "$DEPLOY_LIB" ] || DEPLOY_LIB="$LIBDIR/sh/deploy-lib.sh"
-if [ -f "$DEPLOY_LIB" ]; then
+[ -f "$DEPLOY_LIB" ] && [ -r "$DEPLOY_LIB" ] || DEPLOY_LIB="$LIBDIR/sh/deploy-lib.sh"
+if [ -f "$DEPLOY_LIB" ] && [ -r "$DEPLOY_LIB" ]; then
     # shellcheck disable=SC1090
     . "$DEPLOY_LIB"
 fi
@@ -170,9 +178,15 @@ VERSION="0.0.0"
 DEFAULT_USER=""
 OPENCODE_USER="opencode"
 OPENCODE_GROUP=""
-if [ -f "$INSTALL_CONF" ]; then
+# -r joins -f (#946, the resolver class): a mode-000 conf passed
+# existence and dash died raw at the source before any shape gate --
+# the unreadable arm warns and degrades to the defaults below.
+if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
     # shellcheck disable=SC1090
     . "$INSTALL_CONF"
+elif [ -f "$INSTALL_CONF" ]; then
+    ui_kv_warn "install.conf" "exists but is not readable for this user — rows \
+degrade to defaults (fix: sudo opk update)"
 fi
 # Shape-gate the sourced value (#243 e X1 mirror, pr-00263 a F2b): a
 # shape-invalid value feeds id -gn and the report rows below — fall
@@ -256,10 +270,17 @@ fi
 # candidates to the same path, so a missing lib is a broken kit (issue
 # #165 class): loud error, no silent section drops.
 STATUS_CORE="$ST_CALL_DIR/../sh/status-core.sh"
-[ -f "$STATUS_CORE" ] || STATUS_CORE="$LIBDIR/sh/status-core.sh"
-if [ -f "$STATUS_CORE" ]; then
+[ -f "$STATUS_CORE" ] && [ -r "$STATUS_CORE" ] || STATUS_CORE="$LIBDIR/sh/status-core.sh"
+# Two-message precision (#946, the ui.sh block's shape): the elif names
+# found-but-unreadable, the raw dash death would otherwise leak rc 2
+# into the verdict contract.
+if [ -f "$STATUS_CORE" ] && [ -r "$STATUS_CORE" ]; then
     # shellcheck disable=SC1090
     . "$STATUS_CORE"
+elif [ -f "$STATUS_CORE" ]; then
+    echo "error: status-core.sh exists but is not readable for this user (expected \
+$STATUS_CORE) — a damaged or half-deployed kit (fix: sudo opk update)" >&2
+    exit 1
 else
     echo "error: status-core.sh not found (expected $LIBDIR/sh/status-core.sh or next to status.sh in a checkout)" >&2
     exit 1
