@@ -103,7 +103,10 @@ for _opk_root in $_opk_roots; do
         }
     ' 2>/dev/null) || true
     # Serves the raw-empty case AND a dead awk (|| true above yields
-    # empty — the item is skipped, the fallback roots carry on).
+    # empty — the item is skipped). Under a dead awk the /mnt/c
+    # fallback flows through the same dead decode and is skipped too:
+    # the run degrades to the no-op path, nothing carries on
+    # (#1049 b A1).
     [ -n "$_opk_root" ] || continue
     _opk_candidate="$_opk_root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
     if [ -x "$_opk_candidate" ]; then

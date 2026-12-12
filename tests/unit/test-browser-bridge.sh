@@ -768,8 +768,11 @@ else
 fi
 # D2 (#1049 a D2): the debug trace renders the escaped name FAITHFULLY —
 # grep pins the literal backslash-0-4-0 bytes; a revert of the printf
-# _bb_dbg to dash echo re-interprets \040 as an octal escape and the
-# trace line loses the backslash, redden this leg.
+# _bb_dbg to echo reds this leg on a dash-as-sh host (dash echo
+# re-interprets \040 as an octal escape). On a bash-as-sh host echo
+# renders the bytes literally too — the revert is green there because
+# the shipped behavior is not broken on that host class; the pin's
+# claim is scoped to where it breaks (#1049 b B1).
 _trc="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$WORK/bs\134040lit" "$BRIDGE_BIN" -EncodedCommand BS 2>&1 >/dev/null)"
 if printf '%s' "$_trc" | grep -qF 'forwarding to '"$WORK/bs\\040lit"'/Windows'; then
     pass "debug trace renders the escaped root bytes faithfully (printf _bb_dbg, #1049 a D2)"
