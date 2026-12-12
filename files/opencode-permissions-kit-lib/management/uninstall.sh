@@ -209,9 +209,12 @@ fi
 UNINSTALL_CORE="$UN_CALL_DIR/../sh/uninstall-core.sh"
 [ -f "$UNINSTALL_CORE" ] && [ -r "$UNINSTALL_CORE" ] ||
     UNINSTALL_CORE="/usr/local/lib/opencode-permissions-kit/sh/uninstall-core.sh"
-# Two-message precision (#946 round a C2): a mode-000 core passed -f and
-# dash died raw at the source (rc 2) mid-uninstall -- the elif names the
-# found-but-unreadable cause.
+# Two-message precision (#946 round a C2, reachability narrowed by the
+# round b J1 switch join): the elif fires when the RESOLVED core --
+# after the walk-to-deployed above -- is found-but-unreadable; a
+# mode-000 sibling with a readable deployed copy walks and proceeds
+# (the pairing guard below refuses any function-set skew). Pre-#946
+# the same input died raw at the source (dash rc 2) mid-uninstall.
 if [ -f "$UNINSTALL_CORE" ] && [ -r "$UNINSTALL_CORE" ]; then
     # shellcheck disable=SC1090
     . "$UNINSTALL_CORE"

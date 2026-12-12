@@ -914,10 +914,21 @@ _kg_missing=""
 # sweep catches the variable-assigned cores AND the dotted sources; the
 # management/*.sh paths carry no sh/ prefix and fall out. A lib calling
 # no ui_ helpers (path-sane, ddev-hosts, wsl-browser-bridge) extracts
-# zero names and iterates zero times.
+# zero names and iterates zero times. sh/ui.sh is EXCLUDED as the stub
+# SOURCE (its definitions are not calls-through-stubs); if ui.sh is
+# renamed, the filter misses, ui.sh enters the census and reds with its
+# definition-only names -- honest direction, though the fail message
+# then mislabels ui.sh as an unstubbed core (round b B2 disclosure).
 for _kgf in $(live_src "$KIT" | grep -oE 'sh/[a-z-]+\.sh' | LC_ALL=C sort -u |
     grep -v '^sh/ui.sh$'); do
     _kgc="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/${_kgf}"
+    # B1 (round c): a literal whose file is absent must not iterate
+    # vacuously -- the same empty-extraction disease the T1 comment
+    # names for the hardcoded form. The guard fails the census loud.
+    [ -f "$_kgc" ] || {
+        fail "fallback stub census: censused lib missing on disk: $_kgf (B1)"
+        continue
+    }
     # UNQUOTED substitution: the names must word-split into individual
     # iterations (a quoted for-list makes the whole newline-joined list
     # ONE word, and GNU grep then treats the multi-line grep pattern as
