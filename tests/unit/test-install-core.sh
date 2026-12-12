@@ -3,14 +3,16 @@
 # run's phase functions, sourced from the lib the way install.sh sources
 # them (kit_source) — the log.sh pin pattern (source the lib, call the
 # function, stub the environment). This suite is the #396 payoff: the
-# four helpers below used to be indentation-anchored block extractions
+# wrapped helpers below used to be indentation-anchored block extractions
 # in test-install-args.sh (0.0.44a V15, 0.0.44b W6/W14, 0.0.44a V1) —
-# the wave-3 wrap makes them real function pins. The root-run phase
+# the wave-3 wrap makes them real function pins (issue #958 later adds
+# install_getent_home_warn, born as a function, not an extraction). The
+# root-run phase
 # flows (user creation, provisioning, deploys) stay with e2e (category
 # 3, no coverage promise). This suite pins what only the DECOMPOSED
 # shape can pin:
 #   - sourcing purity: definitions only, zero top-level side effects
-#   - the three phases + the four wrapped helpers are defined by sourcing
+#   - the three phases + the wrapped helpers are defined by sourcing
 #   - the pairing guard (#413, #452): real lib passes, truncated lib dies
 #     loud, and both completeness riders (every phase the entry calls
 #     AND every function the lib defines — comment-stripped,
@@ -51,6 +53,7 @@ fi
 # --- 2. every phase function + wrapped helper is defined by sourcing -------------
 _defs="do_plan_phase do_ddev_phase do_deploy_phase
 install_reuse_home_guard install_reuse_group_guard
+install_getent_home_warn
 install_project_roots_select install_agents_form_normalize
 install_deploy_library pickup_source_sane"
 _missing=""
@@ -59,7 +62,9 @@ for _fn in $_defs; do
         _missing="$_missing $_fn"
 done
 if [ -z "$_missing" ]; then
-    pass "all 3 phases + 4 helpers defined by sourcing"
+    # the count derives from the list (the section-lib registration rule,
+    # agent/gates.md) — a new helper updates the row by construction
+    pass "all $(printf '%s' "$_defs" | wc -w) phase/helper functions defined by sourcing"
 else
     fail "functions missing after sourcing:$_missing"
 fi
@@ -218,6 +223,120 @@ if [ "$_rc" -eq 0 ] && [ -z "$_out" ]; then
     pass "reuse guard: own primary group passes silently (V15)"
 else
     fail "reuse guard: own primary group passes silently (rc=$_rc out=$_out)"
+fi
+
+# --- 5b. install_getent_home_warn (issue #958): the getent-less dev-home row -------
+# The DEV_HOME fallback is silent by design (the resolution site's
+# comment); the pre-flight row makes the getent-less host loud without
+# blocking the hosts that install correctly on default homes. Arms run
+# under a CONTROLLED PATH (tests/AGENTS.md "Test sandbox"): the real
+# `command -v getent` probe keeps executing — the absent arm's bin dir
+# is empty (the leg runs on builtins alone), the present arm's bin
+# carries a getent symlink, and the broken arm's bin carries a 644
+# getent shim (BASH-explicit — only bash's command -v reports a
+# non-executable PATH file, and the install runs under bash). Output
+# observed the way a terminal sees it (ui_warn/ui_detail stubs print
+# plain rows; the stubs use echo — builtin in dash and bash alike, so
+# the absent arm runs on builtins alone over its empty PATH).
+_gw_w="$(work_new)"
+mkdir -p "$_gw_w/no-getent" "$_gw_w/with-getent" "$_gw_w/broken-getent"
+# absent -> rc 0 (warn-only, never aborts) + the row: names the fallback
+# (the resolved DEV_HOME), the relocation consequence and the remediation
+_rc=0
+_out=$(sh -c '
+    . "$1"
+    PATH="$2"
+    DEFAULT_USER="octest"
+    DEV_HOME="/home/octest"
+    ui_warn() { echo "ui_warn: $*"; }
+    ui_detail() { echo "ui_detail: $*"; }
+    install_getent_home_warn
+' _ "$LIB" "$_gw_w/no-getent" 2>&1) || _rc=$?
+if [ "$_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -q 'getent not found' &&
+    printf '%s' "$_out" | grep -q "falls back to '/home/octest'" &&
+    printf '%s' "$_out" | grep -q 'relocated' &&
+    printf '%s' "$_out" | grep -q 'install getent'; then
+    pass "getent absent: the row warns with fallback, consequence, remediation — rc 0 (#958)"
+else
+    fail "getent absent row drifted (rc=$_rc out=$_out) (#958)"
+fi
+# present -> silent. Host-getent guard (#1046 a S2+Q1): the suite lands
+# a counted SKIP row on a getent-less host instead of aborting uncounted
+# at the arm setup (`ln -s ""` dies rc 1 under set -e). check-host.sh
+# TOLERATES a getent-less host (#955: getent rides check_opt there,
+# informational, never blocking — it only renders under the "Required"
+# section heading) — the SKIP row is the expected path on such a host,
+# not an out-of-contract anomaly (#1046 b U1)
+_gw_getent="$(command -v getent 2>/dev/null || true)"
+if [ -n "$_gw_getent" ]; then
+    ln -s "$_gw_getent" "$_gw_w/with-getent/getent"
+    _rc=0
+    _out=$(sh -c '
+        . "$1"
+        PATH="$2"
+        DEFAULT_USER="octest"
+        DEV_HOME="/home/octest"
+        ui_warn() { echo "ui_warn: $*"; }
+        ui_detail() { echo "ui_detail: $*"; }
+        install_getent_home_warn
+    ' _ "$LIB" "$_gw_w/with-getent" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 0 ] && [ -z "$_out" ]; then
+        pass "getent present: no row, rc 0 (#958)"
+    else
+        fail "getent present must stay silent (rc=$_rc out=$_out) (#958)"
+    fi
+else
+    echo "  SKIP  getent present-arm: no host getent (tolerated by check-host.sh, #955) (#1046 b U1)"
+fi
+# broken getent — present but non-executable — fires the row like the
+# absent case (#1046 a S1). BASH-explicit: bash's command -v reports a
+# non-executable PATH file where dash's returns nothing, so only the
+# bash leg can reach the executability check (the install runs under
+# bash — the documented curl|bash invocation). The 644 shim lives in
+# the arm's scratch bin; the host getent stays untouched.
+if command -v bash >/dev/null 2>&1; then
+    printf '#!/bin/sh\n' >"$_gw_w/broken-getent/getent"
+    chmod 644 "$_gw_w/broken-getent/getent"
+    _rc=0
+    _out=$(bash -c '
+        . "$1"
+        PATH="$2"
+        DEFAULT_USER="octest"
+        DEV_HOME="/home/octest"
+        ui_warn() { echo "ui_warn: $*"; }
+        ui_detail() { echo "ui_detail: $*"; }
+        install_getent_home_warn
+    ' _ "$LIB" "$_gw_w/broken-getent" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 0 ] && printf '%s' "$_out" | grep -q 'getent not found'; then
+        pass "getent broken (non-executable, bash probe): the row fires like the absent case (#1046 a S1)"
+    else
+        fail "getent broken arm drifted (rc=$_rc out=$_out) (#1046 a S1)"
+    fi
+else
+    echo "  SKIP  broken-getent arm needs bash (shell-family pin) (#1046 a S1)"
+fi
+# the pre-flight wires the row (presence-of-CALL, indented anchor — the
+# bare name also matches the definition; the description claims
+# presence, not order — the #493 a C4 rule)
+check_live "pre-flight wires the getent row (call site anchored, #958)" \
+    "$LIB" -Eq '^[[:space:]]+install_getent_home_warn$'
+# the helper header's call-site rule carries its pin (#1046 a Q2): the
+# call sits after the DEV_HOME fallback assignment line — a hoist above
+# it aborts under the caller's set -u ("DEV_HOME: parameter not set"),
+# and the presence pin above deliberately does not check order. Scoped
+# deliberately (#1046 b U2/T2): the pin is LINE order only — it encodes
+# no same-function containment (a cross-function hoist below the
+# assignment still passes) and no completed-resolution anchor (a call
+# between the fallback assignment and the getent capture line would
+# pass while quoting a stale DEV_HOME); both residuals need a future
+# edit to fire and are recorded dispositions
+_dh_ln=$(live_src "$LIB" | grep -Fn 'DEV_HOME="/home/$DEFAULT_USER"' | head -1 | cut -d: -f1)
+_gwc_ln=$(live_src "$LIB" | grep -n '^    install_getent_home_warn$' | head -1 | cut -d: -f1)
+if [ -n "$_dh_ln" ] && [ -n "$_gwc_ln" ] && [ "$_dh_ln" -lt "$_gwc_ln" ]; then
+    pass "getent row call site follows the DEV_HOME resolution (order pin, #1046 a Q2)"
+else
+    fail "getent row call-site order (devhome=$_dh_ln call=$_gwc_ln) (#1046 a Q2)"
 fi
 
 # --- 6. install_project_roots_select: EOF bails + resolution ----------------------

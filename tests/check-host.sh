@@ -114,7 +114,9 @@ check getfacl "ACL fixtures in test-fs-baseline — same acl package as setfacl 
 
 # getent — the unit suite TOLERATES its absence (#955: the stub
 # builds shrink and the product's getent | cut pipelines degrade to
-# empty homes, rc-blind — no named skip row renders anywhere):
+# empty homes, rc-blind — since #1046 b U3 the one suite arm that
+# needs a host getent (test-install-core 5b's present arm) renders a
+# named SKIP row on such hosts):
 # informational, never blocking. Absence is rare (probed
 # 2026-12-06: Alpine 3.12/3.20 and debian-slim all carry it), so no
 # install hint — no single distro command fits the hosts that trim
