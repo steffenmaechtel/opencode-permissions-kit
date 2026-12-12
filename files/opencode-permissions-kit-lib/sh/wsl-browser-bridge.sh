@@ -107,7 +107,11 @@ _bb_install_conf() {
     # planted dir. A directory is not a symlink, so the [ -L ] gate
     # above does not see it. Refuse loud before staging (the gate->op
     # window is the accepted house shape); the probe rides the write's
-    # authority (OPK_WSL_SUDO — the #164 rule).
+    # authority (OPK_WSL_SUDO — the #164 rule). No symlink reaches this
+    # probe: the [ -L ] gate above refuses every link at the name (the
+    # #965 S3 contract), so the [ -d ] link-following semantics — a
+    # link-to-directory refuses, a link-to-FILE is replaced (the
+    # staged_write S1 contract) — are unreachable here.
     if ${OPK_WSL_SUDO-sudo} test -d "$_bb_conf"; then
         printf '%s\n' "  WARNING: $_bb_conf is a directory — cannot write the wsl.conf carrier into it""\
  (no change written)" >&2

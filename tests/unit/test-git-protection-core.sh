@@ -811,7 +811,7 @@ printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_persist_storage "$WORK/new"') || _rc=$?
 if [ "$_rc" = 1 ] &&
-    printf '%s' "$_out" | grep -qF 'install.conf is a directory — cannot persist the storage path' &&
+    printf '%s' "$_out" | grep -qF 'is a directory — cannot persist the storage path' &&
     [ -d "$IC" ] &&
     [ -z "$(find "$IC" -mindepth 1 -print -quit 2>/dev/null)" ] &&
     [ "$(_leftovers)" = 0 ]; then
@@ -828,7 +828,7 @@ printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_drop_storage') || _rc=$?
 if [ "$_rc" = 1 ] &&
-    printf '%s' "$_out" | grep -qF 'install.conf is a directory — cannot drop the storage key' &&
+    printf '%s' "$_out" | grep -qF 'is a directory — cannot drop the storage key' &&
     [ -d "$IC" ] &&
     [ -z "$(find "$IC" -mindepth 1 -print -quit 2>/dev/null)" ] &&
     [ "$(_leftovers)" = 0 ]; then

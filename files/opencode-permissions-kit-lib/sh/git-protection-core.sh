@@ -486,9 +486,13 @@ _gp_persist_storage() {
     # staged_write placement) so the surviving window is the
     # recheck->mv gap, the accepted house shape; the probe rides the
     # flip's authority (the function runs elevated — the consented
-    # `sudo opk git-protection` run — so no sudo prefix).
+    # `sudo opk git-protection` run — so no sudo prefix). [ -d ] follows
+    # a link-to-directory (that variant refuses too); a link to a FILE
+    # is replaced by the flip's mv -f (the staged_write S1 contract) —
+    # a pre-planted link-to-dir never reaches here (the [ -f ] entry
+    # check above refuses it).
     if [ -d "$_gpps_ic" ]; then
-        ui_error "install.conf is a directory — cannot persist the storage path"
+        ui_error "$_gpps_ic is a directory — cannot persist the storage path"
         rm -f "$_gpps_tmp"
         return 1
     fi
@@ -534,9 +538,11 @@ _gp_drop_storage() {
     # an IN-WINDOW plant is absorbed by the flip (mv relocates the twin
     # INSIDE a directory at the destination, rc 0). Gate immediately
     # before the mv, the probe rides the flip's authority (the elevated
-    # consented run — no sudo prefix).
+    # consented run — no sudo prefix). [ -d ] follows a link-to-directory
+    # (that variant refuses too); a link to a FILE is replaced by the
+    # flip's mv -f (the staged_write S1 contract).
     if [ -d "$_gpds_ic" ]; then
-        ui_error "install.conf is a directory — cannot drop the storage key"
+        ui_error "$_gpds_ic is a directory — cannot drop the storage key"
         rm -f "$_gpds_tmp"
         return 1
     fi

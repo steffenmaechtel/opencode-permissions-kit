@@ -108,7 +108,9 @@ sudoers_deploy() {
     # arm never fires, the staged twin strands inside the planted dir.
     # Refuse loud before staging (the gate->op window is the accepted
     # house shape); the probe rides the write's authority (_sd_sudo —
-    # the #164 rule).
+    # the #164 rule). [ -d ] follows a link-to-directory (that variant
+    # refuses too); a link to a FILE is replaced by the flip's mv -f
+    # (the staged_write S1 contract).
     if _sd_sudo test -d "$_sd_conf/sudoers"; then
         rm -f "$_sd_tmp"
         echo "error: $_sd_conf/sudoers is a directory — cannot install sudoers there (user '$_sd_user')." >&2

@@ -3315,8 +3315,9 @@ do_deploy_phase() {
  — TUI plugin registration skipped (user-managed) — or the home-sane gate was unavailable""\
  (staged-write.sh incomplete — fix: sudo opk update)"
                 elif [ "$_oc_tps_rc" -eq 3 ]; then
-                    ui_detail "existing $_oc_user_dir/plugins is a symlink""\
- — TUI plugin registration skipped (user-managed link)"
+                    ui_detail "a user-managed shape at $_oc_user_dir/plugins""\
+ (a symlink, or a planted directory at the entrypoint name — see the log)""\
+ — TUI plugin registration skipped"
                 fi
             fi
         done
