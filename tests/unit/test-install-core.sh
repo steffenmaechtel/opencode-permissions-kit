@@ -263,9 +263,11 @@ else
 fi
 # present -> silent. Host-getent guard (#1046 a S2+Q1): the suite lands
 # a counted SKIP row on a getent-less host instead of aborting uncounted
-# at the arm setup (`ln -s ""` dies rc 1 under set -e; check-host.sh
-# lists getent as required, but the suite stays reportable out of
-# contract)
+# at the arm setup (`ln -s ""` dies rc 1 under set -e). check-host.sh
+# TOLERATES a getent-less host (#955: getent rides check_opt there,
+# informational, never blocking — it only renders under the "Required"
+# section heading) — the SKIP row is the expected path on such a host,
+# not an out-of-contract anomaly (#1046 b U1)
 _gw_getent="$(command -v getent 2>/dev/null || true)"
 if [ -n "$_gw_getent" ]; then
     ln -s "$_gw_getent" "$_gw_w/with-getent/getent"
@@ -285,7 +287,7 @@ if [ -n "$_gw_getent" ]; then
         fail "getent present must stay silent (rc=$_rc out=$_out) (#958)"
     fi
 else
-    echo "  SKIP  getent present-arm: no host getent (check-host.sh requires it) (#958)"
+    echo "  SKIP  getent present-arm: no host getent (tolerated by check-host.sh, #955) (#1046 b U1)"
 fi
 # broken getent — present but non-executable — fires the row like the
 # absent case (#1046 a S1). BASH-explicit: bash's command -v reports a
@@ -320,9 +322,15 @@ fi
 check_live "pre-flight wires the getent row (call site anchored, #958)" \
     "$LIB" -Eq '^[[:space:]]+install_getent_home_warn$'
 # the helper header's call-site rule carries its pin (#1046 a Q2): the
-# call follows the DEV_HOME resolution — a hoisted call aborts under the
-# caller's set -u ("DEV_HOME: parameter not set"), and the presence pin
-# above deliberately does not check order
+# call sits after the DEV_HOME fallback assignment line — a hoist above
+# it aborts under the caller's set -u ("DEV_HOME: parameter not set"),
+# and the presence pin above deliberately does not check order. Scoped
+# deliberately (#1046 b U2/T2): the pin is LINE order only — it encodes
+# no same-function containment (a cross-function hoist below the
+# assignment still passes) and no completed-resolution anchor (a call
+# between the fallback assignment and the getent capture line would
+# pass while quoting a stale DEV_HOME); both residuals need a future
+# edit to fire and are recorded dispositions
 _dh_ln=$(live_src "$LIB" | grep -Fn 'DEV_HOME="/home/$DEFAULT_USER"' | head -1 | cut -d: -f1)
 _gwc_ln=$(live_src "$LIB" | grep -n '^    install_getent_home_warn$' | head -1 | cut -d: -f1)
 if [ -n "$_dh_ln" ] && [ -n "$_gwc_ln" ] && [ "$_dh_ln" -lt "$_gwc_ln" ]; then
