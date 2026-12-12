@@ -77,6 +77,19 @@ copy_binary_atomic() {
         _sb_sudo rm -f "$_cba_tmp"
         return 1
     fi
+    # [ -d ] refuse (the staged_write gate shape, issue #1038): `mv -f`
+    # onto a DIRECTORY at the destination moves the staged file INSIDE
+    # it and returns 0 — the deploy would report success with nothing at
+    # the path, and this destination is a binary the kit itself executes
+    # (/usr/local/bin). [ -d ] follows a link-to-directory, so that
+    # variant is refused too; a link to a FILE is still replaced (the
+    # staged_write S1 contract).
+    if _sb_sudo [ -d "$_cba_dst" ]; then
+        echo "error: copy_binary_atomic: destination '$_cba_dst' is a directory""\
+ — refusing (mv would move the staged binary inside it)" >&2
+        _sb_sudo rm -f "$_cba_tmp"
+        return 1
+    fi
     if ! _sb_sudo mv -f "$_cba_tmp" "$_cba_dst"; then
         _sb_sudo rm -f "$_cba_tmp"
         return 1
@@ -108,6 +121,17 @@ copy_file_atomic() {
         return 1
     fi
     if ! _sb_sudo chmod "$_cfa_mode" "$_cfa_tmp"; then
+        _sb_sudo rm -f "$_cfa_tmp"
+        return 1
+    fi
+    # [ -d ] refuse (the staged_write gate shape, issue #1038): `mv -f`
+    # onto a DIRECTORY at the destination moves the staged file INSIDE
+    # it and returns 0 — the deploy would report success with nothing at
+    # the path (e.g. /etc/profile.d, sourced by every login shell). Same
+    # link semantics as the binary twin above.
+    if _sb_sudo [ -d "$_cfa_dst" ]; then
+        echo "error: copy_file_atomic: destination '$_cfa_dst' is a directory""\
+ — refusing (mv would move the staged file inside it)" >&2
         _sb_sudo rm -f "$_cfa_tmp"
         return 1
     fi

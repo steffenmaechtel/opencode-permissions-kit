@@ -84,7 +84,14 @@ update_redeploy_library() {
     if ! lib_deploy "$FILES_ROOT" "$LIBDIR"; then
         if [ -d "$UPD_BACKUP_DIR/lib" ]; then
             _ulb_failed="$UPD_BACKUP_DIR/lib-failed.$$"
-            if mv "$LIBDIR" "$_ulb_failed" 2>/dev/null &&
+            # Generated-name pre-gate (issue #1038, the install twin's
+            # shape): a directory planted at the predictable
+            # lib-failed.$$ name absorbs the mv — rename(2) nests the
+            # tree INSIDE it and returns 0, the run would claim the
+            # mixed state was moved aside. [ -d ] refuses exactly that
+            # case; the trip lands in the manual-restore arm below.
+            if [ ! -d "$_ulb_failed" ] &&
+                mv "$LIBDIR" "$_ulb_failed" 2>/dev/null &&
                 cp -a "$UPD_BACKUP_DIR/lib" "$LIBDIR"; then
                 ui_warn "library re-deploy FAILED — previous library tree restored"
                 ui_detail "the mixed tree is kept for inspection: $_ulb_failed"
@@ -1825,7 +1832,15 @@ update_finalize_default_config() {
                 # keeps the dev owner, and staged_write re-creates the
                 # file itself. A failed backup must NOT lose the user's
                 # file — heal aborts loud instead.
-                if sudo mv "$DEFAULT_OC_CONF" "${DEFAULT_OC_CONF}_BAK_$_da_stamp"; then
+                # Backup-name pre-gate (issue #1038): a directory planted
+                # at the generated _BAK_ name absorbs the mv — the live
+                # config nests INSIDE it, rc 0, "backed up" claimed while
+                # the file is gone from its name. [ -d ] refuses exactly
+                # that case (a stale _BAK_ file still gets overwritten,
+                # unchanged); the trip lands in the arm below, the config
+                # stays at its path.
+                if [ ! -d "${DEFAULT_OC_CONF}_BAK_$_da_stamp" ] &&
+                    sudo mv "$DEFAULT_OC_CONF" "${DEFAULT_OC_CONF}_BAK_$_da_stamp"; then
                     # (#822 U10) backup and write are a PAIR: after a
                     # successful backup mv the file exists only as _BAK_
                     # until staged_write lands — a bare staged_write
@@ -1841,7 +1856,15 @@ update_finalize_default_config() {
                         ui_success "stale kit deny-all healed for default user"
                         ui_detail "backup: ${DEFAULT_OC_CONF}_BAK_$_da_stamp"
                         log "deny-all config healed for default user: $DEFAULT_OC_CONF"
-                    elif sudo mv "${DEFAULT_OC_CONF}_BAK_$_da_stamp" "$DEFAULT_OC_CONF"; then
+                    # Restore-name pre-gate (issue #1038): a directory
+                    # planted at the live conf name between the backup mv
+                    # and this restore absorbs the mv — the _BAK_ file
+                    # nests INSIDE it, rc 0, "restored" claimed with the
+                    # config absent from its path. [ -d ] refuses it; the
+                    # trip lands in the arm below, which then names the
+                    # _BAK_ file accurately (the mv never ran).
+                    elif [ ! -d "$DEFAULT_OC_CONF" ] &&
+                        sudo mv "${DEFAULT_OC_CONF}_BAK_$_da_stamp" "$DEFAULT_OC_CONF"; then
                         ui_warn "stale deny-all heal failed (staged_write) — the original""\
  config is restored, left untouched"
                         log "deny-all heal aborted: staged_write failed for $DEFAULT_OC_CONF (original restored)"

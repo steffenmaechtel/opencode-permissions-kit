@@ -71,6 +71,16 @@ log_init() {
 }
 
 log_rotate() {
+    # Generated-name disposition (issue #1038, deliberately not done):
+    # the rotation mv's below are best-effort by design — a directory
+    # planted at a LOG_FILE.N rotation name absorbs the mv (rc 0, that
+    # generation nested inside it, one generation of log lost) and the
+    # 2>/dev/null / || true chain stays inert on the failure. Planting
+    # requires root (LOG_DIR is root-owned 750; the same uid runs the
+    # rotation), the loss self-heals (log_init recreates the file on the
+    # next log() call), and a [ -d ] pre-gate per generation name would
+    # put root-privilege probes on the log() hot path for a root-only,
+    # no-exec-vector, log-loss-only hazard — accepted residual.
     [ -f "$LOG_FILE" ] || return 0
     size=$(wc -c <"$LOG_FILE" 2>/dev/null || echo "0")
     [ "${size:-0}" -lt "$LOG_MAX_BYTES" ] && return 0

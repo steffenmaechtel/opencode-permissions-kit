@@ -650,6 +650,49 @@ else
     fail "recovery copy missing after failed deploy (#376 B5)"
 fi
 
+# --- 18c. planted directory at the generated lib-failed.$$ name (issue #1038) ------
+# The §18 drive's shape with a directory planted at the generated name
+# (the driver's OWN $$ — the pid the name will use; the lib_deploy stub
+# plants it on failure, the gate->mv window shape): rename(2) onto an
+# existing DIRECTORY nests the tree INSIDE it and returns 0 — the run
+# would claim the mixed state was moved aside. The [ -d ] pre-gate must
+# refuse: the tree stays at $LIBDIR, the plant stays EMPTY, the
+# manual-restore arm names the recovery material.
+mkdir -p "$WORK/ldir5"
+printf 'old-lib-5\n' >"$WORK/ldir5/marker-old.txt"
+_lrp_out=$(
+    UPD_BACKUP_ROOT="$WORK/updbackups5" sh -c '
+        FILES_ROOT="$1/froot"
+        LIBDIR="$1/ldir5"
+        log() { echo "log: $*"; }
+        ui_section() { :; }
+        ui_success() { :; }
+        ui_detail() { :; }
+        ui_warn() { echo "warn: $*"; }
+        die() { echo "die: $*"; exit 1; }
+        lib_deploy() {
+            # the window plant: a directory at the generated name,
+            # created between the backup leg and the failed deploy
+            mkdir "$UPD_BACKUP_DIR/lib-failed.$$"
+            return 1
+        }
+        sudo() { echo "SUDO: $*"; }
+        . "$2"
+        update_redeploy_library
+    ' _ "$WORK" "$LIB" 2>&1
+) || true
+_lrp_plant="$(find "$WORK/updbackups5" -maxdepth 3 -name 'lib-failed.*' -type d 2>/dev/null | head -1)"
+if printf '%s\n' "$_lrp_out" | grep -qF 'library re-deploy FAILED and the automatic restore did not complete' &&
+    printf '%s\n' "$_lrp_out" | grep -qF 'recoverable at' &&
+    printf '%s\n' "$_lrp_out" | grep -qF 'die: library re-deploy failed — update aborted' &&
+    [ -n "$_lrp_plant" ] &&
+    [ -z "$(ls -A "$_lrp_plant")" ] &&
+    [ -f "$WORK/ldir5/marker-old.txt" ]; then
+    pass "planted lib-failed dir: move-aside refused, nothing nested, manual arm names the material (issue #1038)"
+else
+    fail "planted lib-failed dir must refuse the move-aside (out=$_lrp_out) (issue #1038)"
+fi
+
 # --- 18b. old-layout prune failure + dangling-symlink arms (pr-891 a F1) ---------
 # The install twin's executed drive (test-install-core.sh) covers the same
 # fix there; this drive covers the update side: an rm that FAILS must warn
@@ -2027,6 +2070,25 @@ _da_run() { # <stage-dir> <sudo-mode: ok|failbackup|failrestore> -> output
         case "$2" in
             ok) sudo() { "$@"; } ;;
             failbackup) sudo() { return 1; } ;;
+            plantbackup)
+                # issue #1038 A5: a date stub pins the stamp, the plant
+                # pre-creates a DIRECTORY at the exact generated name
+                date() { echo "20260101000000"; }
+                sudo() { "$@"; }
+                mkdir "$DEFAULT_HOME/.config/opencode/opencode.jsonc_BAK_20260101000000"
+                ;;
+            plantrestore)
+                # issue #1038 A6: the backup leg's real mv is followed by
+                # a plant at the now-absent live name (the gate->mv
+                # window shape); the restore leg runs the real mv
+                sudo() {
+                    case "$1:$2" in
+                        mv:*_BAK_*) "$@" ;;
+                        mv:*) "$@" && mkdir "$2" ;;
+                        *) "$@" ;;
+                    esac
+                }
+                ;;
             failrestore)
                 sudo() {
                     case "$2" in
@@ -2095,6 +2157,40 @@ if printf '%s' "$_da_out" | grep -qF 'AUTOMATIC RESTORE INCOMPLETE' &&
     pass "deny-all heal: failed restore attempted + names the recovery material (#822 U10, #838 a B1)"
 else
     fail "deny-all heal: restore-failure arm must attempt the restore and name the backup (out=$_da_out)"
+fi
+
+# A5 backup-name plant (issue #1038): a directory planted at the
+# generated _BAK_ name absorbs the backup mv — the live config nests
+# INSIDE it, rc 0, "backed up" claimed while the file is gone from its
+# name. The [ -d ] pre-gate must refuse; a date stub pins the stamp so
+# the fixture can plant at the exact generated name.
+_da_reset
+_da_out=$(_da_run "$WORK/da/swstage" plantbackup) || true
+if printf '%s' "$_da_out" | grep -qF 'cannot back up the stale deny-all config — left untouched' &&
+    [ "$(cat "$WORK/da/home/.config/opencode/opencode.jsonc")" = 'stale deny-all template shape' ] &&
+    [ -d "$WORK/da/home/.config/opencode/opencode.jsonc_BAK_20260101000000" ] &&
+    [ -z "$(ls -A "$WORK/da/home/.config/opencode/opencode.jsonc_BAK_20260101000000")" ]; then
+    pass "deny-all heal: planted _BAK_ directory refuses the backup mv, config stays at its path (issue #1038)"
+else
+    fail "deny-all heal: planted _BAK_ dir must refuse the backup (out=$_da_out) (issue #1038)"
+fi
+# A6 restore-name plant (issue #1038): a directory planted at the LIVE
+# conf name between the backup mv and the restore absorbs the restore
+# mv — the _BAK_ file nests INSIDE it, rc 0, "restored" claimed with the
+# config absent from its path. The backup leg's sudo stub plants the
+# dir at the now-absent live name after the real mv (the gate->mv
+# window shape); the [ -d ] pre-gate on the restore leg must refuse and
+# land in the manual-material arm with the _BAK_ file still intact.
+_da_reset
+_da_out=$(_da_run "$WORK/da/nostage" plantrestore) || true
+if printf '%s' "$_da_out" | grep -qF 'AUTOMATIC RESTORE INCOMPLETE' &&
+    printf '%s' "$_da_out" | grep -qF 'restore manually' &&
+    [ -d "$WORK/da/home/.config/opencode/opencode.jsonc" ] &&
+    [ -z "$(ls -A "$WORK/da/home/.config/opencode/opencode.jsonc")" ] &&
+    [ -n "$(find "$WORK/da/home/.config/opencode" -name '*_BAK_*' -type f 2>/dev/null)" ]; then
+    pass "deny-all heal: planted live-name directory refuses the restore mv, backup intact (issue #1038)"
+else
+    fail "deny-all heal: planted live-name dir must refuse the restore (out=$_da_out) (issue #1038)"
 fi
 
 # --- #893 WO-B: every sed -i edit arm carries --follow-symlinks --------------
