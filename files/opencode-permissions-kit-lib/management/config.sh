@@ -603,6 +603,16 @@ projects_add() {
 
 projects_remove() {
     [ -z "$TARGETS" ] && die "Usage: config.sh projects remove <path...>"
+    # Planted-directory gate (#1043, the #1035 W2 twin's shape): mv with
+    # a DIRECTORY at the conf name relocates the staged file INSIDE it,
+    # rc 0 — the flip "succeeds" with no conf at the name, the failure
+    # arm never fires (and the -f probe below would claim "nothing to
+    # remove" on the same plant). Refuse loud before any read or staging
+    # (the gate->op window is the accepted house shape); the probe rides
+    # the write's authority (sudo — the #164 rule).
+    if sudo test -d "$PROJECTS_CONF"; then
+        die "cannot rewrite $PROJECTS_CONF (it is a directory) — projects.conf left unchanged"
+    fi
     [ -f "$PROJECTS_CONF" ] || {
         echo "No projects.conf — nothing to remove."
         return
@@ -874,6 +884,15 @@ render_sudoers() {
 # Update install.conf: rewrite the backend keys while preserving everything else.
 update_install_conf_backend() {
     local backend="$1" docker_host="$2" podman_socket="$3"
+    # Planted-directory gate (#1043, the update-core twin's shape): mv -f
+    # with a DIRECTORY at the conf name relocates the staged file INSIDE
+    # it, rc 0 — the flip "succeeds" with no conf at the name, the
+    # failure arm never fires. Refuse loud before the keep-read and any
+    # staging (the gate->op window is the accepted house shape); the
+    # probe rides the write's authority (sudo — the #164 rule).
+    if sudo test -d "$INSTALL_CONF"; then
+        die "cannot rewrite $INSTALL_CONF (it is a directory) — install.conf left unchanged"
+    fi
     # rc-narrowed guard (review 0.0.39h F4 — the old `|| true` masked a
     # real read error into a conf keeping only the re-stamped keys) +
     # atomic deploy (0.0.39h F6): render the sibling temp BESIDE the
@@ -1274,6 +1293,11 @@ ddev_settings_status() {
 
 update_install_conf_ddev_owned() {
     local value="$1"
+    # Planted-directory gate (#1043 — see update_install_conf_backend,
+    # the same twin shape). Refuse loud before the keep-read and staging.
+    if sudo test -d "$INSTALL_CONF"; then
+        die "cannot rewrite $INSTALL_CONF (it is a directory) — install.conf left unchanged"
+    fi
     # Same rc-narrowed + atomic shape as update_install_conf_backend
     # (review 0.0.39h F4/F6).
     _udd_rc=0
