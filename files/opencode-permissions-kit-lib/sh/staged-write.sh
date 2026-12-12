@@ -97,10 +97,15 @@ staged_write() {
 #   - a replaced PARENT (~/.config, ~/.config/opencode, ~/.local/share,
 #     ~/.agents, ...) passes `sudo mkdir -p` SILENTLY and redirects every
 #     privileged write below it into the link target,
-#   - chown -R/chmod/cp -a on an agent-home OPERAND dereference a
-#     planted link (a linked ~/.config recursively hands an arbitrary
-#     tree to the agent), and staged_write's mv lands inside a linked
-#     parent directory.
+#   - chmod on an agent-home OPERAND dereferences a planted link (no
+#     no-dereference flag — a linked ~/.config/opencode re-modes an
+#     arbitrary dir), and staged_write's mv lands inside a linked
+#     parent directory. chown -R and cp -a do NOT dereference a linked
+#     operand (GNU -P / -a's --no-dereference: the link itself is
+#     acted on, never descended — measured 2026-12-12, issue #995
+#     rider); chown -R's recursion still re-owns every file inside a
+#     real operand dir, and the parent redirect above reaches every
+#     act behind the gate — which is why the chown sites walk too.
 # Walks every component of <path> below /home/<oc-user>, [ -L ] on each,
 # the FINAL component included — pass the OPERAND itself for
 # chown/chmod/cp gates, or the PARENT of a staged_write destination

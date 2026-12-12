@@ -1453,13 +1453,14 @@ if [ -z "$_tha_a" ] || [ -z "$_tha_b" ] || [ "$_tha_b" -le "$_tha_a" ]; then
     fail "theme arm extraction anchors missing or unordered (a=$_tha_a b=$_tha_b) (#1018 W2)"
 else
     sed -n "$((_tha_a + 1)),$((_tha_b - 2))p" "$_MIG_CORE" >"$_THA_W/theme-arm.sh"
-    if grep -qF 'chown -h -R' "$_THA_W/theme-arm.sh" &&
+    if grep -qF 'sudo chown -h "$DEFAULT_USER:$OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"' "$_THA_W/theme-arm.sh" &&
+        ! grep -qF 'sudo chown -h -R' "$_THA_W/theme-arm.sh" &&
         grep -qF 'exec-time re-walk tripped' "$_THA_W/theme-arm.sh" &&
         grep -qF 'chmod 664' "$_THA_W/theme-arm.sh" &&
         grep -qF 'staged_write 664' "$_THA_W/theme-arm.sh"; then
-        pass "theme arm body extracted incl. closing fi, staged_write + re-walk + -h marks present (#1018 W2, #1026 S1)"
+        pass "theme arm body extracted incl. closing fi, targeted chowns (no -R, #995 W9) + re-walk marks present (#1018 W2, #1026 S1)"
     else
-        fail "theme arm extraction captured the wrong region (no staged_write/re-walk/-h marks) (#1018 W2, #1026 S1)"
+        fail "theme arm extraction captured the wrong region (no staged_write/targeted chowns/re-walk marks) (#1018 W2, #1026 S1)"
     fi
 fi
 mkdir -p "$_THA_W/lib/tui" "$_THA_W/stage" "$_THA_W/bin"
@@ -1582,14 +1583,15 @@ _THA_OK_OUT=$(
         . "$1"
     ' _ "$_THA_W/theme-arm.sh" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh" 2>&1
 )
-if grep -qF 'SUDO: chown -h -R devuser:ocgrp -- ' "$_THA_W/ok.log" &&
-    grep -qF 'SUDO: chown -h devuser:ocgrp -- ' "$_THA_W/ok.log" &&
+if ! grep -qF 'chown -h -R' "$_THA_W/ok.log" &&
+    grep -qF "SUDO: chown -h devuser:ocgrp -- $_THA_W/home/.config/opencode/themes" "$_THA_W/ok.log" &&
+    grep -qF "SUDO: chown -h devuser:ocgrp -- $_THA_W/home/.config/opencode/tui.json" "$_THA_W/ok.log" &&
     [ -n "$(grep '^SUDO: chmod 664 ' "$_THA_W/ok.log" | grep -v '\.opk-stage\.')" ] &&
     printf '%s\n' "$_THA_OK_OUT" | grep -qF 'success: danger theme installed for devuser' &&
     ! printf '%s\n' "$_THA_OK_OUT" | grep -qF 'exec-time re-walk tripped' &&
     [ -n "$(grep '^SUDO: mv ' "$_THA_W/ok.log")" ] &&
     [ -z "$(grep 'SUDO: cp ' "$_THA_W/ok.log" | grep -F "$_THA_W/home")" ]; then
-    pass "install danger theme control: chown -h -- both legs + chmod fire, installed row; destinations only ever touched by mv (#1018 W2, #1026 S1)"
+    pass "install danger theme control: targeted chown -h -- legs (no -R recursion, #995 W9) + chmod fire, installed row; destinations only ever touched by mv (#1018 W2, #1026 S1)"
 else
     fail "install theme happy path broken by the re-walk (out=$_THA_OK_OUT log=$(cat "$_THA_W/ok.log" 2>/dev/null)) (#1018 W2, #1026 S1)"
 fi
@@ -1793,10 +1795,11 @@ fi
 # BEFORE the never-shadow deploy arm and logs the withhold cause.
 if live_src "$LIB" | grep -qF 'if ! xdg_shim_needed_for "${_xdi_maj:-}" "$_xdi_trip"; then' &&
     live_src "$LIB" | grep -qF 'xdg-open shim skipped: opencode' &&
-    live_src "$LIB" | grep -qF 'elif ! command -v xdg-open >/dev/null 2>&1 &&'; then
-    pass "install xdg block: version gate before the never-shadow arm (#257)"
+    live_src "$LIB" | grep -qF 'elif ! [ -e /usr/local/bin/xdg-open ] && ! [ -L /usr/local/bin/xdg-open ] &&' &&
+    live_src "$LIB" | grep -qF '! xdg_open_real_exists; then'; then
+    pass "install xdg block: version gate before the never-shadow arm, classification through the shared walker (#257, #995 W2)"
 else
-    fail "install must gate the shim deploy on xdg_shim_needed_for (#257)"
+    fail "install must gate the shim deploy on xdg_shim_needed_for and classify through the shared walker (#257, #995 W2)"
 fi
 
 # --- LOWS-6 (#428 disposition): the re-configure ask stays default-y -------------

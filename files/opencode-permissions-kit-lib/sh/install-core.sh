@@ -2566,7 +2566,12 @@ do_deploy_phase() {
     # yields an empty probe → keep shim — the conservative direction —
     # while update's gate degrades to the unbounded probe and gets a
     # real verdict; both directions fail safe and mirror each file's
-    # neighboring probe idioms.
+    # neighboring probe idioms. The never-shadow classification rides
+    # the SHARED walker xdg_open_real_exists (issue #995 W2): a raw
+    # `command -v xdg-open` resolved a cwd-installed binary as "real"
+    # and skipped a shim a restricted-/mnt/c binary still needs — the
+    # walker skips non-absolute PATH elements, so install, update and
+    # status answer with one probe (its doctrine: sh/wsl-browser-bridge.sh).
     _xdi_ver=$(timeout 10 "$SYSTEM_BIN" --version 2>/dev/null | head -1 || true)
     _xdi_maj=$(printf '%s' "$_xdi_ver" | sed -n 's/^opencode v\([0-9][0-9]*\).*/\1/p')
     if [ -z "$_xdi_maj" ] && printf '%s' "$_xdi_ver" | grep -qE '^[0-9]+(\.[0-9]+)*$'; then
@@ -2575,8 +2580,8 @@ do_deploy_phase() {
     _xdi_trip=$(printf '%s' "$_xdi_ver" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
     if ! xdg_shim_needed_for "${_xdi_maj:-}" "$_xdi_trip"; then
         log "xdg-open shim skipped: opencode ${_xdi_trip:-<unparsed>} >= $XDG_SHIM_FIX_VERSION opens without one"
-    elif ! command -v xdg-open >/dev/null 2>&1 &&
-        ! [ -e /usr/local/bin/xdg-open ] && ! [ -L /usr/local/bin/xdg-open ]; then
+    elif ! [ -e /usr/local/bin/xdg-open ] && ! [ -L /usr/local/bin/xdg-open ] &&
+        ! xdg_open_real_exists; then
         sudo ln -s "$LIBDIR/bin/xdg-open" /usr/local/bin/xdg-open
         ui_success "xdg-open fallback installed: /usr/local/bin/xdg-open -> $LIBDIR/bin/xdg-open"
         log "xdg-open shim symlink: /usr/local/bin/xdg-open -> $LIBDIR/bin/xdg-open"
@@ -2652,11 +2657,16 @@ do_deploy_phase() {
     # itself is NOT agent-replaceable (no write on /home) — it stays ungated.
     sudo chown "$OPENCODE_USER:$OPENCODE_GROUP" /home/opencode
     sudo chmod 2750 /home/opencode
-    # Operand gates (review 0.0.39h F1): chown -R/chmod dereference a symlink
-    # OPERAND, and after any completed install every operand below is
-    # agent-replaceable — a planted ~/.config -> /etc would recursively hand an
-    # arbitrary tree to the agent, chmod 2775 on a linked .config/opencode would
-    # make an arbitrary dir world-writable+setgid. Skip each linked operand
+    # Operand gates (review 0.0.39h F1): chmod dereferences a symlink
+    # OPERAND (no no-dereference flag), and after any completed install
+    # every operand below is agent-replaceable — a planted
+    # ~/.config -> /etc would redirect the privileged writes below it,
+    # and chmod 2775 on a linked .config/opencode would re-mode an
+    # arbitrary dir world-writable+setgid (chown -R does NOT
+    # dereference its operand: GNU -P under its default lchowns a
+    # linked operand itself and never descends one — measured
+    # 2026-12-12; its recursion still re-owns every file inside a real
+    # operand dir, issue #995 W9). Skip each linked operand
     # loudly (user-managed). The walker also covers the PARENT chain of
     # .config/opencode (0.0.39h F2). Each mkdir sits INSIDE its gate too
     # (0.0.39i F1): mkdir -p passes through a linked parent silently — ungated
@@ -2664,10 +2674,12 @@ do_deploy_phase() {
     if agent_home_sane "$OPENCODE_USER" /home/opencode/.config; then
         sudo mkdir -p /home/opencode/.config
         # Exec-time recheck (pr-00429 a C3, the _opk_migrate_one twin —
-        # the #267 L5 shape): chown -R/chmod dereference the OPERAND
-        # (chmod has no -P; measured), and the operand is
-        # agent-replaceable — re-walk before acting. Same for the two
-        # blocks below (.config/opencode, .agents).
+        # the #267 L5 shape): chmod dereferences the OPERAND (no
+        # no-dereference flag; measured), chown -R's recursion re-owns
+        # every file inside a real operand dir (it does not dereference
+        # a linked operand — GNU -P, measured 2026-12-12), and the
+        # operand is agent-replaceable — re-walk before acting. Same
+        # for the two blocks below (.config/opencode, .agents).
         if agent_home_sane "$OPENCODE_USER" /home/opencode/.config; then
             sudo chown -R "$OPENCODE_USER:$OPENCODE_GROUP" /home/opencode/.config
             sudo chmod 2775 /home/opencode/.config
@@ -3312,11 +3324,22 @@ do_deploy_phase() {
         # The chowns carry -h besides (the tui-plugin idiom, issue #968
         # W9): a link swapped inside the residual recheck→act instant is
         # relabeled ITSELF (lchown), never the dereferenced target — a
-        # plain chown dereferences its operand, -R alone lchowns even a
-        # swapped top operand and never descends one (both measured
-        # 2026-12-09); -h pins the lchown explicitly. chmod has no
-        # no-dereference flag (measured, pr-00429 a C2) — its only
-        # pairing is the re-walk.
+        # plain chown dereferences its operand (measured 2026-12-09);
+        # -h pins the lchown explicitly. chmod has no no-dereference
+        # flag (measured, pr-00429 a C2) — its only pairing is the
+        # re-walk. The acts stay TARGETED (issue #995 W9): the
+        # recursion of a `chown -h -R` over the themes dir re-owned
+        # every pre-existing custom theme in it — the agent group
+        # gains whatever those file modes grant, user-authored content
+        # mutated against the user-managed policy. Measured (GNU
+        # chown, default -P): a linked operand is lchowned ITSELF and
+        # never descended, but the recursion over a real operand dir
+        # re-owns every file inside — only the dir inode (this run's
+        # mkdir) and the two kit-written files (staged_write plus the
+        # belt legs below) are re-owned now. A run from an older kit
+        # vintage may already have re-owned custom themes; the
+        # original owners are unknowable, that damage cannot be
+        # undone here — this run stops applying it.
         if ! dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR" ||
             [ -L "$DEFAULT_TUI_CONF" ] ||
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
@@ -3326,7 +3349,7 @@ do_deploy_phase() {
             log "tui danger theme: exec-time re-walk tripped after the staged writes""\
  — dir ownership skipped for $DEFAULT_THEME_DIR"
         else
-            sudo chown -h -R "$DEFAULT_USER:$OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
+            sudo chown -h "$DEFAULT_USER:$OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
             sudo chown -h "$DEFAULT_USER:$OPENCODE_GROUP" -- "$DEFAULT_TUI_CONF"
             sudo chmod 664 "$DEFAULT_TUI_CONF" "$DEFAULT_THEME_DIR/opencode-danger.json"
             ui_success "danger theme installed for $DEFAULT_USER: red warning look when the original binary runs as you"

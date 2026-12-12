@@ -726,6 +726,60 @@ else
     fail "debug env does not trace the forwarding decision"
 fi
 
+# 27b. kernel escaping (#995 W6): /proc/mounts prints a space in a mount
+#      point as \040 — the raw $2 never matched the real dir and the
+#      stand-in degraded to the /mnt/c fallback. The unescape runs per
+#      loop item AFTER the split, so the ESCAPED form drives it: the
+#      space-bearing root must resolve and forward.
+mkdir -p "$WORK/space root/Windows/System32/WindowsPowerShell/v1.0"
+cat >"$WORK/space root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<'PS'
+#!/bin/sh
+printf 'FORWARDED:%s\n' "$1"
+PS
+chmod 755 "$WORK/space root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+_fwd=$(OPK_WSL_C_ROOT="$WORK/space\040root" "$BRIDGE_BIN" -EncodedCommand SPACE 2>/dev/null)
+if [ "$_fwd" = "FORWARDED:-EncodedCommand" ]; then
+    pass "a space-bearing root (kernel \040 escape) resolves and forwards (#995 W6)"
+else
+    fail "space-bearing root degraded to the fallback (got: '$_fwd')"
+fi
+
+# 27c. the \134 rule runs LAST, via index/substr (no gsub replacement):
+#      a root whose literal name holds "\040" reaches the bridge as
+#      \134040; decode-first spelling or a replacement-escape gsub would
+#      mis-decode it to a space (mawk emits the escaped pair literally —
+#      probed; dash echo would also render the decoded name wrong, hence
+#      the printf debug). The literal-name dir must resolve and forward.
+mkdir -p "$WORK/bs\040lit/Windows/System32/WindowsPowerShell/v1.0"
+cat >"$WORK/bs\040lit/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<'PS'
+#!/bin/sh
+printf 'FORWARDED:%s\n' "$1"
+PS
+chmod 755 "$WORK/bs\040lit/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+_fwd=$(OPK_WSL_C_ROOT="$WORK/bs\134040lit" "$BRIDGE_BIN" -EncodedCommand BS 2>/dev/null)
+if [ "$_fwd" = "FORWARDED:-EncodedCommand" ]; then
+    pass "a literal-backslash-name root (\134040) decodes order-safe and forwards (#995 W6)"
+else
+    fail "backslash-order decode broken (got: '$_fwd')"
+fi
+
+# 27d. the unescape's awk failure degrades to the fallback (#995 W6):
+#      a dead awk (|| true) yields an empty root — the item is skipped,
+#      the fallback carries, the bridge exits 0. Discriminator: the
+#      debug trace carries NO per-item row — a healthy awk over an
+#      unreachable root prints one "not executable" line.
+_w6d_rc=0
+_w6d_out="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$WORK/fakec" PATH="/nonexistent" \
+    "$BRIDGE_BIN" -EncodedCommand X 2>&1)" || _w6d_rc=$?
+if [ "$_w6d_rc" -eq 0 ] &&
+    printf '%s' "$_w6d_out" | grep -q 'browser-bridge\[debug\]: invoked' &&
+    ! printf '%s' "$_w6d_out" | grep -q 'not executable' &&
+    ! printf '%s' "$_w6d_out" | grep -q 'forwarding'; then
+    pass "a dead awk skips the item (|| true), the fallback carries, no candidate traced (#995 W6)"
+else
+    fail "awk-death leg misbehaves (rc=$_w6d_rc out=$_w6d_out)"
+fi
+
 # 28. the no-op hint goes to the controlling terminal, not stdout/stderr:
 #     under a pty (script -e) it must appear, detached it must not.
 if command -v script >/dev/null 2>&1; then

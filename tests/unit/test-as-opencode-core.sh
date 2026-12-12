@@ -590,4 +590,46 @@ else
     fail "form gate (#735): conf-loop wiring drift ($_fg loops=$_fg_loops; want validate=1 refusal=1 serve=2 loops=4)"
 fi
 
+# --- 8. the advisories version probe is fail-open (#995 W7) ----------------------
+# wrapper_advisories runs UNCONDITIONALLY on every wrapper start; the
+# deployed advisories.sh is a cross-lib surface (the pairing guard lists
+# only as-opencode-core functions). A version-skewed deployed lib missing
+# advisories_version_of used to die rc 127 right here under the entry's
+# set -e — EVERY wrapper start, headless included, with the
+# partial-output death the pairing guard exists to prevent. The probe is
+# fail-open now (the advisories_matching twin's shape): the missing
+# helper degrades the row to empty and the start survives. Behavioral:
+# the extracted function with the deployed-path seam rewritten to a
+# scratch lib (sandbox) and a sudo fake answering the version line, run
+# under the entry's set -e.
+check_live "the advisories version probe carries the fail-open guard (#995 W7)" \
+    "$LIB" -qF 'ADV_VERSION=$(advisories_version_of "$ADV_LINE" || true)'
+_w7_dir="$WORK/w7-advisories"
+mkdir -p "$_w7_dir/bin"
+printf '#!/bin/sh\n# sudo fake: the version line the wrapper probes\necho "opencode v2.0.11"\n' \
+    >"$_w7_dir/bin/sudo"
+chmod 755 "$_w7_dir/bin/sudo"
+{
+    echo "# skewed advisories stub: advisories_matching defined, the helper missing"
+    echo "advisories_matching() { :; }"
+} >"$_w7_dir/advisories.sh"
+extract_func "$LIB" wrapper_advisories |
+    sed -e "s|/usr/local/lib/opencode-permissions-kit/sh/advisories.sh|$_w7_dir/advisories.sh|" \
+        -e "s|/usr/bin/sudo|$_w7_dir/bin/sudo|g" >"$_w7_dir/block.sh"
+_w7_rc=0
+_w7_out="$(sh -c '
+    set -e
+    note() { :; }
+    _opk_timeout_ok() { return 1; }
+    . "$1"
+    wrapper_advisories
+    printf "SURVIVED ADV_VERSION=[%s]\n" "$ADV_VERSION"
+' _ "$_w7_dir/block.sh" 2>&1)" || _w7_rc=$?
+if [ "$_w7_rc" -eq 0 ] &&
+    printf '%s' "$_w7_out" | grep -qF 'SURVIVED ADV_VERSION=[]'; then
+    pass "a skewed advisories.sh missing the helper degrades the row to empty, never kills the start (#995 W7)"
+else
+    fail "skewed-advisories start must survive rc 0 (rc=$_w7_rc out=$_w7_out)"
+fi
+
 suite_done "as-opencode-core lib tests"

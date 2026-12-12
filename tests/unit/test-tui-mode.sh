@@ -286,6 +286,68 @@ check "unregister on a symlinked cli.json without changes is a no-op" \
     python3 "$REGISTER" "$T2X/symhome/cli.json" unregister /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx
 check "no-op unregister: link still intact" \
     test -L "$T2X/symhome/cli.json"
+# #995 W5: the C2 lstat gate spans the whole write block — a cli.json
+# swapped to a symlink INSIDE that window (a dotfile manager's atomic
+# swap) used to be silently DESTROYED by os.replace (rename removes
+# the link inode; the pointed file survives). The write path re-lstats
+# immediately before the replace and refuses a late swap like the
+# gate. The harness imports the module and swaps the path to a symlink
+# on the SECOND lstat of that path (the gate's is the first) — the
+# deterministic probe for the ms window; SWAPS:2 proves both legs ran.
+_w5_target="$T2X/w5dotfiles/cli.json"
+mkdir -p "$T2X/w5dotfiles"
+printf '{"existing": true}\n' >"$_w5_target"
+mkdir -p "$T2X/w5home"
+printf '{"plugins": []}\n' >"$T2X/w5home/cli.json"
+cat >"$T2X/w5swap.py" <<'PY'
+import importlib.util
+import os
+import sys
+
+spec = importlib.util.spec_from_file_location("tui_register", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+path = sys.argv[2]
+backup = path + ".dotfile-backup"
+target = sys.argv[3]
+real_lstat = os.lstat
+seen = {"n": 0}
+
+
+def fake_lstat(p, *a, **kw):
+    st = real_lstat(p, *a, **kw)
+    if os.path.abspath(p) == os.path.abspath(path):
+        seen["n"] += 1
+        if seen["n"] == 2:
+            # the dotfile-manager swap: move the real file aside,
+            # plant the symlink in its place, then lstat again
+            os.rename(path, backup)
+            os.symlink(target, path)
+            st = real_lstat(p, *a, **kw)
+    return st
+
+
+os.lstat = fake_lstat
+rc = mod.main([
+    "tui-register.py", path, "register",
+    "/usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx",
+])
+sys.stderr.write("SWAPS:%d\n" % seen["n"])
+sys.exit(rc)
+PY
+_w5_rc=0
+_w5_out="$(python3 "$T2X/w5swap.py" "$REGISTER" "$T2X/w5home/cli.json" "$_w5_target" 2>&1)" || _w5_rc=$?
+if [ "$_w5_rc" -eq 1 ] &&
+    printf '%s' "$_w5_out" | grep -qF 'turned into a symlink mid-write' &&
+    printf '%s' "$_w5_out" | grep -qF 'SWAPS:2' &&
+    test -L "$T2X/w5home/cli.json" &&
+    grep -qF '"existing": true' "$_w5_target" &&
+    grep -qF '"plugins": []' "$T2X/w5home/cli.json.dotfile-backup" &&
+    [ -z "$(find "$T2X/w5home" -name 'cli.json.opk.*' -print -quit)" ]; then
+    pass "register: a cli.json swapped to a symlink mid-write is refused — link, target and backup survive, no temp orphan (#995 W5)"
+else
+    fail "late-swap refusal broken (rc=$_w5_rc out=$_w5_out)"
+fi
 # 0.0.39g S4: a first-run creation is owned by the config DIR's owner
 # with 0644 (the dir owner is the test user here — assert the mode half)
 mkdir -p "$T2X/fresh"

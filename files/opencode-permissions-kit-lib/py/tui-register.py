@@ -275,6 +275,33 @@ def main(argv):
                         os.fchown(f.fileno(), _dir.st_uid, _dir.st_gid)
                     except OSError:
                         pass  # unprivileged caller keeping its own ownership
+            # C2 window close (issue #995 W5): the lstat gate above
+            # spans the whole write block — a cli.json swapped to a
+            # symlink inside that window would be silently DESTROYED
+            # by os.replace below (rename removes the link inode; the
+            # pointed file survives) — exactly the outcome C2 refuses.
+            # Re-lstat immediately before the replace (the shell
+            # walkers' exec-time re-walk idiom) and refuse a late swap
+            # like the gate; the residual window shrinks to the
+            # lstat→replace instant. FileNotFoundError passes: a
+            # mid-window removal is a first-run shape (the S4
+            # ownership path already covers absent).
+            try:
+                _late = os.lstat(path)
+            except FileNotFoundError:
+                _late = None
+            if _late is not None and stat.S_ISLNK(_late.st_mode):
+                try:
+                    os.unlink(tmp)
+                except OSError:
+                    pass
+                print(
+                    f"tui-register: {path} turned into a symlink mid-write"
+                    " — refusing to replace it"
+                    " (manage the plugin entry in the link target instead)",
+                    file=sys.stderr,
+                )
+                return 1
             os.replace(tmp, path)
         except BaseException:
             try:

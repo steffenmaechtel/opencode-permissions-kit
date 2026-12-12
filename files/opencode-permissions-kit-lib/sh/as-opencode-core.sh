@@ -380,7 +380,15 @@ wrapper_advisories() {
             ADV_LINE=$(/usr/bin/sudo -n -u opencode \
                 /usr/local/lib/opencode-permissions-kit/bin/opencode --version 2>/dev/null | head -1 || true)
         fi
-        ADV_VERSION=$(advisories_version_of "$ADV_LINE")
+        # Fail-open like the advisories_matching twin below (issue
+        # #995 W7): a version-skewed deployed advisories.sh missing
+        # the helper died rc 127 here under the entry's set -e —
+        # EVERY wrapper start, headless included, with the
+        # partial-output death the wrapper's pairing guard exists to
+        # prevent (the guard lists only as-opencode-core functions;
+        # the cross-lib stub doctrine for advisories is no-op). An
+        # empty version matches nothing — the row degrades to empty.
+        ADV_VERSION=$(advisories_version_of "$ADV_LINE" || true)
         # An unparseable version (empty) matches nothing — the lib fails safe.
         ADV_HITS=$(advisories_matching opencode "$ADV_VERSION" standalone || true)
     fi

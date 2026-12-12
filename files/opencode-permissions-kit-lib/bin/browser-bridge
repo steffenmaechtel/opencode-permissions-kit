@@ -47,7 +47,12 @@ set -e
 
 _bb_dbg() {
     if [ "${OPK_BROWSER_BRIDGE_DEBUG:-}" = "1" ]; then
-        echo "browser-bridge[debug]: $*" >&2
+        # printf, not echo: a resolved mount root may legitimately carry
+        # "\040" bytes (the unescape below leaves a literal-backslash
+        # name as-is), and dash's echo interprets those octal escapes
+        # in the rendered line — the trace would lie about the path
+        # (issue #995 W6 probe).
+        printf 'browser-bridge[debug]: %s\n' "$*" >&2
     fi
 }
 
@@ -62,6 +67,34 @@ else
     ' /proc/mounts 2>/dev/null || true) /mnt/c"
 fi
 for _opk_root in $_opk_roots; do
+    # Kernel escaping (issue #995 W6): /proc/mounts escapes the bytes
+    # that would break the mount-table format — a space in the mount
+    # point prints as \040 (a tab \011, a literal backslash \134) — so
+    # the raw $2 above never matches a space-bearing root and the
+    # stand-in degraded to the /mnt/c fallback. The list keeps the
+    # ESCAPED form (no raw whitespace, so the word-split above stays
+    # true); each item unescapes AFTER the split. \012 (newline) stays
+    # escaped: a newline-bearing root cannot survive the line-based
+    # unescape or this loop, it keeps the fallback (fail-safe). The
+    # backslash rule runs LAST and via index/substr, NOT a gsub
+    # replacement: gsub's replacement-string backslash handling differs
+    # between awks (mawk emits the escaped pair literally), while a
+    # "\\" string literal folds to one backslash everywhere — and a
+    # decode-first spelling would let the planted backslash re-match
+    # the \040 rule (a root whose literal name is "\040" would decode
+    # as a space).
+    _opk_root=$(printf '%s' "$_opk_root" | awk '
+        {
+            gsub(/\\040/, " ")
+            gsub(/\\011/, "\t")
+            while ((i = index($0, "\\134")) > 0) {
+                $0 = substr($0, 1, i - 1) "\\" substr($0, i + 4)
+            }
+            print
+        }
+    ' 2>/dev/null) || true
+    # Serves the raw-empty case AND a dead awk (|| true above yields
+    # empty — the item is skipped, the fallback roots carry on).
     [ -n "$_opk_root" ] || continue
     _opk_candidate="$_opk_root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
     if [ -x "$_opk_candidate" ]; then
