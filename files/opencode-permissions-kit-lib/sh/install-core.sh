@@ -3,7 +3,7 @@
 #
 # The install run's phase logic (issue #346, wave 3): the three phases
 # of install.sh as functions — pure code movement, output byte-identical
-# except the four helpers extracted for unit pinning (see below).
+# except the helpers extracted for unit pinning (see below).
 # Sourced (never executed) by install.sh via kit_source from $SCRIPT_DIR
 # — the checkout, or the streamed fetch tree (install.sh re-points
 # SCRIPT_DIR at $_FK_DIR before the first kit_source; deliberately NO
@@ -41,6 +41,8 @@
 # anchors (#346 wave 3 closes the #396 payoff — the pins source this lib
 # and call them, test-install-core.sh); their bodies keep the block
 # content with 4 spaces less indent, nothing else moved.
+# install_getent_home_warn (issue #958) is the one helper born here —
+# new logic, not an extraction; its rationale sits on its definition.
 
 # --- plan-phase helpers (extracted for unit pinning, #346 wave 3) ---------------
 
@@ -75,6 +77,26 @@ install_reuse_group_guard() {
         log "reuse refused: primary group deviation ($OPENCODE_USER -> $_oc_pgrp)"
         exit 1
     fi
+}
+
+# getent-less dev-home warn (issue #958): DEV_HOME's resolution (below,
+# in do_plan_phase) falls back to /home/<name> when getent yields
+# nothing — on a getent-less host with a RELOCATED developer home the
+# developer-side provisions (ddev discovery, rc hooks, the deny-all
+# config, the TUI theme) would land in /home/<name> under a success
+# banner. Warn-only, never abort: hosts with default homes install
+# correctly today (glibc carries getent in libc-bin, Alpine ships a
+# standalone), and the agent-user arm stays loud regardless
+# (install_reuse_home_guard refuses an empty capture too). The row
+# quotes the resolved DEV_HOME, so it names the value the install
+# actually uses — call it after the DEV_HOME assignment.
+install_getent_home_warn() {
+    if command -v getent >/dev/null 2>&1; then
+        return 0
+    fi
+    ui_warn "getent not found — developer home falls back to '$DEV_HOME' without a passwd lookup."
+    ui_detail "if the developer home is relocated, ddev discovery, rc hooks, the deny-all config and""\
+ the TUI theme land in the wrong directory — install getent and re-run"
 }
 
 # Step-2 interactive selection (ui_section .. done), extracted whole:
@@ -391,6 +413,10 @@ do_plan_phase() {
             exit 1
         fi
     fi
+
+    # getent (WARN-only, issue #958): the developer-home fallback class —
+    # the helper's header carries the rationale and the call-site rule.
+    install_getent_home_warn
 
     # git (soft floor, issue #118): shared helper sh/git-check.sh —
     # warn-only (never aborts) with the git-core PPA upgrade hint;
