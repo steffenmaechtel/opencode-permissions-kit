@@ -294,6 +294,109 @@ else
 fi
 rm -rf "${_udd965w:?}"
 
+# --- #1043: planted-directory gates on the config.sh conf flips ------------------
+# GNU mv with a DIRECTORY at the flip destination relocates the staged
+# file INSIDE it, rc 0 — the flip "succeeds" with no conf at the name
+# and the failure arm never fires (the #1035 W2 class; config.sh's
+# three rewriters were the sweep gap). All three gates refuse loud
+# BEFORE any read or staging; the probe rides the write's authority
+# (sudo — the #164 rule). Driven through the REAL functions (the
+# extraction idiom of #932/#965 above; planted scratch dirs, stubs).
+_1043_ucb="$(sed -n '/^update_install_conf_backend() {/,/^}/p' "$CONFIG_SH")"
+_1043_udd="$(sed -n '/^update_install_conf_ddev_owned() {/,/^}$/p' "$CONFIG_SH")"
+_1043_pr="$(sed -n '/^projects_remove() {/,/^}$/p' "$CONFIG_SH")"
+if [ -n "$_1043_ucb" ] && [ -n "$_1043_udd" ] && [ -n "$_1043_pr" ] &&
+    printf '%s' "$_1043_ucb" | grep -qF 'is a directory' &&
+    printf '%s' "$_1043_udd" | grep -qF 'is a directory' &&
+    printf '%s' "$_1043_pr" | grep -qF 'is a directory'; then
+    pass "config.sh rewriters extractable, gates present (#1043)"
+else
+    fail "config.sh rewriters extraction/gates broken (#1043)"
+fi
+_1043_drv() { # $1 = conf path (file or planted dir); $2 = function text;
+    # $3 = prelude + call line — sets _1043_rc / _1043_out
+    _1043_rc=0
+    _1043_out=$(sh -c '
+        die() { echo "die: $*"; exit 1; }
+        _tmp_track() { echo "TRACK $1" >&2; }
+        ui_success() { :; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        ui_warn() { :; }
+        log() { :; }
+        confirm() { return 0; }
+        sudo() { "$@"; }
+        PROJECTS_CONF="$1"
+        INSTALL_CONF="$1"
+        eval "$2"
+    ' sh "$1" "$2
+$3" 2>&1) || _1043_rc=$?
+}
+# Leg 1 — update_install_conf_backend: the die fires on a planted dir,
+# the plant stays an EMPTY dir (the bug's tell is the staged file
+# relocated INSIDE it), nothing staged (no TRACK row).
+_1043_w="$(work_new)"
+mkdir -p "$_1043_w/install.conf"
+_1043_drv "$_1043_w/install.conf" "$_1043_ucb" \
+    'update_install_conf_backend docker-rootless "unix:///run/user/1000/docker.sock" ""'
+if [ "$_1043_rc" -ne 0 ] &&
+    printf '%s\n' "$_1043_out" | grep -qF "cannot rewrite $_1043_w/install.conf (it is a directory)" &&
+    [ -d "$_1043_w/install.conf" ] &&
+    [ -z "$(find "$_1043_w/install.conf" -mindepth 1 -print -quit 2>/dev/null)" ] &&
+    ! printf '%s' "$_1043_out" | grep -qF 'TRACK'; then
+    pass "backend rewrite: a directory at the conf name dies named before staging (#1043)"
+else
+    fail "backend rewrite planted-directory arm broken (rc=$_1043_rc out=$_1043_out) (#1043)"
+fi
+# Leg 2 — update_install_conf_ddev_owned: the same arm through the
+# third rewriter.
+_1043_ww="$(work_new)"
+mkdir -p "$_1043_ww/install.conf"
+_1043_drv "$_1043_ww/install.conf" "$_1043_udd" 'update_install_conf_ddev_owned true'
+if [ "$_1043_rc" -ne 0 ] &&
+    printf '%s\n' "$_1043_out" | grep -qF "cannot rewrite $_1043_ww/install.conf (it is a directory)" &&
+    [ -d "$_1043_ww/install.conf" ] &&
+    [ -z "$(find "$_1043_ww/install.conf" -mindepth 1 -print -quit 2>/dev/null)" ] &&
+    ! printf '%s' "$_1043_out" | grep -qF 'TRACK'; then
+    pass "ddev-settings rewrite: a directory at the conf name dies named before staging (#1043)"
+else
+    fail "ddev-settings rewrite planted-directory arm broken (rc=$_1043_rc out=$_1043_out) (#1043)"
+fi
+# Leg 3 — projects_remove: the gate sits before the -f probe too (on
+# the plant the probe would claim "No projects.conf — nothing to
+# remove." rc 0) and before the membership grep (the old flow would
+# have read "not found: …").
+_1043_pw="$(work_new)"
+mkdir -p "$_1043_pw/projects.conf"
+_1043_drv "$_1043_pw/projects.conf" "$_1043_pr" \
+    'TARGETS=/home/some-user-max-mustermann/proj
+projects_remove'
+if [ "$_1043_rc" -ne 0 ] &&
+    printf '%s\n' "$_1043_out" | grep -qF "cannot rewrite $_1043_pw/projects.conf (it is a directory)" &&
+    [ -d "$_1043_pw/projects.conf" ] &&
+    [ -z "$(find "$_1043_pw/projects.conf" -mindepth 1 -print -quit 2>/dev/null)" ] &&
+    ! printf '%s' "$_1043_out" | grep -qF 'TRACK' &&
+    ! printf '%s' "$_1043_out" | grep -qF 'nothing to remove'; then
+    pass "projects remove: a directory at the conf name dies named before any read (#1043)"
+else
+    fail "projects remove planted-directory arm broken (rc=$_1043_rc out=$_1043_out) (#1043)"
+fi
+# Leg 4 — green control: a FILE conf flows through the gate and the
+# whole remove rewrite (real grep/tee/mv through the sudo passthrough).
+_1043_gw="$(work_new)"
+mkdir -p "$_1043_gw/proj"
+printf '%s\n' "$_1043_gw/proj" >"$_1043_gw/projects.conf"
+_1043_drv "$_1043_gw/projects.conf" "$_1043_pr" "TARGETS=$_1043_gw/proj
+projects_remove"
+if [ "$_1043_rc" -eq 0 ] &&
+    [ ! -s "$_1043_gw/projects.conf" ] &&
+    ! printf '%s' "$_1043_out" | grep -qF 'die:' &&
+    ! printf '%s' "$_1043_out" | grep -qF 'nothing to remove'; then
+    pass "projects remove green control: a file conf rewrites through the gate (#1043)"
+else
+    fail "projects remove green control broken (rc=$_1043_rc out=$_1043_out) (#1043)"
+fi
+
 # status dispatches without sudo (root test envs: euid matches current)
 out="$(run_kit status)" || true
 assert_eq "status dispatches" "status:euid=$(id -u):args=" "$out"
