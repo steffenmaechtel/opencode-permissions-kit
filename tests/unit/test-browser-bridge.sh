@@ -351,6 +351,28 @@ else
     pass "remove returns 1 when the kit block cannot be removed (C4)"
 fi
 chmod 755 "$WORK/ro-dir"
+# 18b-2. planted-directory gate (#1037, the #1035 W2 class): GNU mv with an
+# existing DIRECTORY at the destination relocates the twin INSIDE it, rc 0 —
+# the flip "succeeds" with no wsl.conf at the name and the failure arm never
+# fires. A directory is not a symlink, so the #965 S3 gate in
+# _bb_install_conf does not see it; the [ -d ] gate must refuse before
+# staging: rc 1 (the C4 caller contract), the named refusal on stderr, the
+# plant stays empty (no staged twin inside).
+mkdir -p "$WORK/plant-dir/wsl.conf"
+if OPK_WSL_CONF="$WORK/plant-dir/wsl.conf" OPK_WSL_SUDO="" OPK_WSL_FORCE=1 \
+    sh -c '. "$1" && browser_bridge_write_conf "$2"' _ "$BRIDGE_SH" "$LIBDIR" 2>"$WORK/plant-err.txt"; then
+    fail "write_conf refuses a directory at the wsl.conf name (#1037)"
+else
+    pass "write_conf refuses a directory at the wsl.conf name (#1037)"
+fi
+check "planted dir: the refusal is named (loud, stderr)" \
+    grep -qF 'is a directory — cannot write the wsl.conf carrier into it' "$WORK/plant-err.txt"
+check "planted dir: the plant stays empty (no twin inside)" \
+    test -z "$(find "$WORK/plant-dir/wsl.conf" -mindepth 1 -print -quit 2>/dev/null)"
+# Authority pin (the #1036 a V3 shape): the probe rides the write's
+# authority — the same OPK_WSL_SUDO prefix the flip's mv runs under.
+check_live "wsl.conf gate probes at the write's authority (#1037)" \
+    "$BRIDGE_SH" -qF 'if ${OPK_WSL_SUDO-sudo} test -d "$_bb_conf"; then'
 # 18c. a user-managed /etc/wsl.conf SYMLINK is never replaced (#965 S3, the
 # tui.json policy): the rename in _bb_install_conf used to destroy the
 # dotfile-manager link structure — the kit's only site that silently

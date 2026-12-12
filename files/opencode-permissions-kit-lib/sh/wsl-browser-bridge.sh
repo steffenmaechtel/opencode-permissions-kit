@@ -100,6 +100,19 @@ _bb_install_conf() {
  (no change written; manage the link target yourself)" >&2
         return 1
     fi
+    # Planted-directory gate (#1037, the #1035 W2 class): GNU mv with an
+    # existing DIRECTORY at the destination relocates the twin INSIDE it,
+    # rc 0 — the flip "succeeds" with no wsl.conf at the name, the
+    # failure arm never fires, the staged twin strands inside the
+    # planted dir. A directory is not a symlink, so the [ -L ] gate
+    # above does not see it. Refuse loud before staging (the gate->op
+    # window is the accepted house shape); the probe rides the write's
+    # authority (OPK_WSL_SUDO — the #164 rule).
+    if ${OPK_WSL_SUDO-sudo} test -d "$_bb_conf"; then
+        printf '%s\n' "  WARNING: $_bb_conf is a directory — cannot write the wsl.conf carrier into it""\
+ (no change written)" >&2
+        return 1
+    fi
     _bb_stage="$(dirname "$_bb_conf")/.wsl.conf.opk.$$"
     _tmp_track "$_bb_stage"
     if ${OPK_WSL_SUDO-sudo} cp "$1" "$_bb_stage" &&

@@ -2318,6 +2318,59 @@ check_live "projects.conf gate probes at the write's authority (#1036 a V3)" \
 check_live "install.conf stamp gate probes at the write's authority (#1036 a V3)" \
     "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/install.conf; then'
 
+# The touch twin (#1037, the #1035 W2 class): the empty-selection arm
+# writes the same name via a different syscall — touch on a DIRECTORY
+# succeeds rc 0 (mtime bump), so a planted dir yields an empty-write
+# success row with no conf at the name. The arm body is extracted
+# (content-anchored: the gate comment's own text through the log row) and
+# driven hermetically — no real /etc touch ever runs: the sudo stub's test
+# answers the planted-dir claim (rc 0) and the refusal must fire before
+# any touch/log row; the green arm (test answers rc 1) proves the gate
+# passes the empty write through.
+_touch_block="$(sed -n '/the touch twin of/,/log "projects.conf written: (empty)"/p' "$LIB")"
+if [ -n "$_touch_block" ]; then
+    pass "projects.conf empty arm extractable (gate comment anchor, #1037)"
+else
+    fail "projects.conf empty arm extraction failed (empty capture) (#1037)"
+fi
+_touch_drive() { # <test-answer: 0 = planted-dir claim, 1 = no dir>
+    sh -c '
+        _answer="$2"
+        log() { echo "LOG $*" >&2; }
+        sudo() {
+            case "$1" in
+                test)
+                    shift
+                    if [ "${1:-}" = "-d" ]; then return "$_answer"; fi
+                    return 1
+                    ;;
+                touch) shift; echo "TOUCH $*" >&2 ;;
+                *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+            esac
+        }
+        eval "$1"
+    ' sh "$_touch_block" "$1"
+}
+_touch_rc=0
+_touch_out=$(_touch_drive 0 2>&1) || _touch_rc=$?
+if [ "$_touch_rc" -ne 0 ] &&
+    printf '%s' "$_touch_out" | grep -qF '/etc/opencode-permissions-kit/projects.conf is a directory — cannot write it' &&
+    ! printf '%s' "$_touch_out" | grep -q '^TOUCH ' &&
+    ! printf '%s' "$_touch_out" | grep -q '^LOG '; then
+    pass "projects.conf empty arm: a directory at the name refuses before the touch (#1037)"
+else
+    fail "projects.conf empty arm planted-directory gate (rc=$_touch_rc out=$_touch_out) (#1037)"
+fi
+_touch_ok_rc=0
+_touch_ok_out=$(_touch_drive 1 2>&1) || _touch_ok_rc=$?
+if [ "$_touch_ok_rc" -eq 0 ] &&
+    printf '%s' "$_touch_ok_out" | grep -q '^TOUCH ' &&
+    printf '%s' "$_touch_ok_out" | grep -q '^LOG '; then
+    pass "projects.conf empty arm: the gate passes the empty write through (#1037)"
+else
+    fail "projects.conf empty arm green path (rc=$_touch_ok_rc out=$_touch_ok_out) (#1037)"
+fi
+
 # Root-safe failure injection (#902 a A7): the legs fail a write by stubbing
 # the sudo'd tool (tee/sed) instead of file modes — root reads/writes through
 # modes, so mode-based legs would red spuriously on a root runner. Absent

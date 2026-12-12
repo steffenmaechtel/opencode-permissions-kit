@@ -102,6 +102,18 @@ sudoers_deploy() {
         echo "error: cannot create $_sd_conf (user '$_sd_user')." >&2
         return 1
     fi
+    # Planted-directory gate (#1037, the #1035 W2 class): GNU mv with an
+    # existing DIRECTORY at the destination relocates the twin INSIDE it,
+    # rc 0 — the flip "succeeds" with no sudoers at the name, the failure
+    # arm never fires, the staged twin strands inside the planted dir.
+    # Refuse loud before staging (the gate->op window is the accepted
+    # house shape); the probe rides the write's authority (_sd_sudo —
+    # the #164 rule).
+    if _sd_sudo test -d "$_sd_conf/sudoers"; then
+        rm -f "$_sd_tmp"
+        echo "error: $_sd_conf/sudoers is a directory — cannot install sudoers there (user '$_sd_user')." >&2
+        return 1
+    fi
     # Atomic replace (0.0.44a V10): `cp` onto the live-referenced sudoers
     # content is O_TRUNC+write — a kill mid-window leaves a truncated
     # sudoers live (the file's own 0.0.38 S1 rationale: broken sudoers.d

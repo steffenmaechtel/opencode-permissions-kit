@@ -791,6 +791,64 @@ else
     fail "drop: mktemp-fail arm (rc=$_rc out=$_out leftovers=$(_leftovers))"
 fi
 
+# --- 4b. planted-directory gates (#1037, the #1035 W2 class) -----------------
+# The [ -f ] entry checks refuse a PRE-planted dir ("install.conf not
+# found"), but one planted in the staging WINDOW is absorbed by the flip:
+# mv with a DIRECTORY at the destination relocates the twin INSIDE it,
+# rc 0, success claimed with no conf at the name. The gates sit
+# immediately before the mv (the staged_write placement). The drive plants
+# through a stubbed chown — the adoption step INSIDE the window — so the
+# real filesystem carries the directory when the gate runs: the refusal
+# must fire before any flip, the plant must stay empty (no twin inside)
+# and the staging must be cleaned (a sabotaged gate relocates the twin
+# and answers rc 0 — both legs red).
+mkdir -p "$WORK/chown-plant-bin"
+printf '#!/bin/sh\n[ -n "${GP_PLANT_TARGET:-}" ] || exit 97\nrm -f "$GP_PLANT_TARGET"\nmkdir "$GP_PLANT_TARGET" || exit 97\nexit 0\n' \
+    >"$WORK/chown-plant-bin/chown"
+chmod 755 "$WORK/chown-plant-bin/chown"
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_persist_storage "$WORK/new"') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'install.conf is a directory — cannot persist the storage path' &&
+    [ -d "$IC" ] &&
+    [ -z "$(find "$IC" -mindepth 1 -print -quit 2>/dev/null)" ] &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "persist: an in-window directory plant refuses before the flip (#1037)"
+else
+    fail "persist: planted-dir arm (rc=$_rc out=$_out leftovers=$(_leftovers))"
+fi
+
+# The persist plant replaced the conf file with a directory — the drop
+# drive re-arms its own fixture (rm the plant, rewrite the conf), and the
+# final restore hands a file back to the sections below.
+rm -rf "${IC:?}"
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_drop_storage') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'install.conf is a directory — cannot drop the storage key' &&
+    [ -d "$IC" ] &&
+    [ -z "$(find "$IC" -mindepth 1 -print -quit 2>/dev/null)" ] &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "drop: an in-window directory plant refuses before the flip (#1037)"
+else
+    fail "drop: planted-dir arm (rc=$_rc out=$_out leftovers=$(_leftovers))"
+fi
+
+# The plants replaced the conf file — restore it for the sections below.
+rm -rf "${IC:?}"
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+
+# Authority pins (the #1036 a V3 shape): the probes sit at the flip's
+# authority — the functions run elevated (the consented sudo opk
+# git-protection run), so the gates probe bare, under the flip's own mv.
+check_live "persist gate probes under the flip's authority (#1037)" \
+    "$CORE" -qF 'if [ -d "$_gpps_ic" ]; then'
+check_live "drop gate probes under the flip's authority (#1037)" \
+    "$CORE" -qF 'if [ -d "$_gpds_ic" ]; then'
+
 # #896 (S2 twin), behavioral: _gp_devuser refuses a flag-shaped conf
 # DEFAULT_USER — the empty-only refusal passed such a value verbatim
 # to the chown/getent/sudo -u operands (the chown arg becomes a
