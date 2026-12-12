@@ -370,7 +370,16 @@ wrapper_advisories() {
     ADV_LINE=""
     ADV_VERSION=""
     ADV_HITS=""
-    if [ -f /usr/local/lib/opencode-permissions-kit/sh/advisories.sh ]; then
+    if [ -f /usr/local/lib/opencode-permissions-kit/sh/advisories.sh ] &&
+        sh -n /usr/local/lib/opencode-permissions-kit/sh/advisories.sh 2>/dev/null; then
+        # The sh -n pre-validation joins the fail-open contract (#1049
+        # a B3): a version-skewed or truncated lib with a SYNTAX error
+        # makes the `.` itself fatal (probed under dash: the source
+        # dies rc 2 mid-run and takes the wrapper with it — even
+        # `. file || true` cannot catch a sourced syntax error), the
+        # same partial-output death the guard above cannot see. The
+        # probe skips the check on a broken lib — the row degrades to
+        # empty exactly like a missing lib, the start survives.
         # shellcheck disable=SC1091  # deployed lib, guarded above
         . /usr/local/lib/opencode-permissions-kit/sh/advisories.sh
         if _opk_timeout_ok; then

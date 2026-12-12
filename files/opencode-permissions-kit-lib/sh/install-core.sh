@@ -1159,10 +1159,11 @@ do_ddev_phase() {
     # browsers trusting ddev's HTTPS certs. Router ports: rootless ddev-router
     # cannot bind 80/443 unless ip_unprivileged_port_start <= 80.
     ui_section "ddev runtime for user $OPENCODE_USER"
-    # Operand gate (review 0.0.39h F1) BEFORE any chown/chmod: both
-    # dereference a symlink OPERAND, and ~/.ddev is agent-replaceable after
-    # any completed install — a planted link there must never hand the
-    # pointed tree to the agent or chmod it. Skip loudly (user-managed).
+    # Operand gate (review 0.0.39h F1) BEFORE any chown/chmod: chmod
+    # dereferences a symlink OPERAND (no no-dereference flag), and
+    # ~/.ddev is agent-replaceable after any completed install — a
+    # planted link there must never hand the pointed tree to the agent
+    # or chmod it. Skip loudly (user-managed).
     if agent_home_sane "$OPENCODE_USER" "/home/$OPENCODE_USER/.ddev"; then
         sudo mkdir -p "/home/$OPENCODE_USER/.ddev"
         # Exec-time recheck (the .config/.agents sibling idiom, pr-00429
@@ -2662,7 +2663,7 @@ do_deploy_phase() {
     # every operand below is agent-replaceable — a planted
     # ~/.config -> /etc would redirect the privileged writes below it,
     # and chmod 2775 on a linked .config/opencode would re-mode an
-    # arbitrary dir world-writable+setgid (chown -R does NOT
+    # arbitrary dir group-writable+setgid (chown -R does NOT
     # dereference its operand: GNU -P under its default lchowns a
     # linked operand itself and never descends one — measured
     # 2026-12-12; its recursion still re-owns every file inside a real
@@ -3330,16 +3331,18 @@ do_deploy_phase() {
         # re-walk. The acts stay TARGETED (issue #995 W9): the
         # recursion of a `chown -h -R` over the themes dir re-owned
         # every pre-existing custom theme in it — the agent group
-        # gains whatever those file modes grant, user-authored content
-        # mutated against the user-managed policy. Measured (GNU
+        # gains whatever those file modes grant (a group-writable
+        # theme hands over write access; ownership mutates either
+        # way) against the user-managed policy. Measured (GNU
         # chown, default -P): a linked operand is lchowned ITSELF and
         # never descended, but the recursion over a real operand dir
-        # re-owns every file inside — only the dir inode (this run's
-        # mkdir) and the two kit-written files (staged_write plus the
-        # belt legs below) are re-owned now. A run from an older kit
-        # vintage may already have re-owned custom themes; the
-        # original owners are unknowable, that damage cannot be
-        # undone here — this run stops applying it.
+        # re-owns every file inside — re-owned now are the themes dir
+        # inode (by kit design, so the developer manages their own
+        # themes) and the two kit-written files (staged_write plus the
+        # belt legs below); pre-existing custom themes keep their
+        # owners. A run from an older kit vintage may already have
+        # re-owned custom themes; the original owners are unknowable,
+        # that damage cannot be undone here — this run stops applying it.
         if ! dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR" ||
             [ -L "$DEFAULT_TUI_CONF" ] ||
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then

@@ -1364,9 +1364,11 @@ fi
 # before the acts (the pr-00429 a C3 sibling idiom) and -h on every
 # chown (the tui-plugin idiom, issue #968 W9 — a link swapped inside
 # the residual recheck→act instant is relabeled ITSELF, never the
-# dereferenced target; a plain chown dereferences its operand,
-# -R alone lchowns even a swapped top operand, both measured
-# 2026-12-09; chmod has no no-dereference flag).
+# dereferenced target; a plain chown dereferences its operand, -R
+# lchowns a linked operand and never descends one while its recursion
+# re-owns every file inside a real operand dir, measured
+# 2026-12-09/12-12; chmod has no no-dereference flag) — wording per
+# the source's corrected doctrine, #1049 a A2.
 # BOUND (#807 w2): the /home/oc spellings in the pins below are the
 # shipped /home/$OPENCODE_USER template with OPENCODE_USER=oc — the
 # literal is the asserted output (the operand the recheck names), never

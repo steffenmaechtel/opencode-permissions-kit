@@ -2123,16 +2123,19 @@ update_finalize_tui_files() {
         # re-walk. The acts stay TARGETED (issue #995 W9, the install
         # arm's shape): the recursion of a `chown -h -R` over the
         # themes dir re-owned every pre-existing custom theme in it —
-        # the agent group gains whatever those file modes grant,
-        # user-authored content mutated against the user-managed
-        # policy. Measured (GNU chown, default -P): a linked operand
+        # the agent group gains whatever those file modes grant (a
+        # group-writable theme hands over write access; ownership
+        # mutates either way) against the user-managed policy.
+        # Measured (GNU chown, default -P): a linked operand
         # is lchowned ITSELF and never descended, but the recursion
-        # over a real operand dir re-owns every file inside — only
-        # the dir inode (this run's mkdir) and the two kit-written
-        # files (staged_write plus the belt legs below) are re-owned
-        # now. A run from an older kit vintage may already have
-        # re-owned custom themes; the original owners are unknowable,
-        # that damage cannot be undone here — this run stops applying it.
+        # over a real operand dir re-owns every file inside —
+        # re-owned now are the themes dir inode (by kit design, so
+        # the developer manages their own themes) and the two
+        # kit-written files (staged_write plus the belt legs below);
+        # pre-existing custom themes keep their owners. A run from an
+        # older kit vintage may already have re-owned custom themes;
+        # the original owners are unknowable, that damage cannot be
+        # undone here — this run stops applying it.
         if ! dev_home_sane "$DEFAULT_HOME" "$DEFAULT_THEME_DIR" ||
             [ -L "$DEFAULT_TUI_CONF" ] ||
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then

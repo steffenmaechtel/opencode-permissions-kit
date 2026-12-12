@@ -616,6 +616,17 @@ chmod 755 "$_w7_dir/bin/sudo"
 extract_func "$LIB" wrapper_advisories |
     sed -e "s|/usr/local/lib/opencode-permissions-kit/sh/advisories.sh|$_w7_dir/advisories.sh|" \
         -e "s|/usr/bin/sudo|$_w7_dir/bin/sudo|g" >"$_w7_dir/block.sh"
+# D1 (#1049 a D1): the seam rewrite must have landed — without this
+# assert a future rename of the deployed advisories path silently
+# un-rewrites the extraction and the drive runs against the real host
+# lib (vacuous green on kit-less hosts, misleading red on kit hosts).
+if [ -n "$(grep -F "$_w7_dir/advisories.sh" "$_w7_dir/block.sh")" ] &&
+    [ -n "$(grep -F "$_w7_dir/bin/sudo" "$_w7_dir/block.sh")" ] &&
+    ! grep -qF '/usr/local/lib/opencode-permissions-kit/sh/advisories.sh' "$_w7_dir/block.sh"; then
+    pass "W7 drive seam: the deployed paths are rewritten to the scratch lib (extraction valid)"
+else
+    fail "W7 drive seam broken — block.sh still names the deployed paths; the behavioral pin below would not execute the scratch lib"
+fi
 _w7_rc=0
 _w7_out="$(sh -c '
     set -e
@@ -630,6 +641,30 @@ if [ "$_w7_rc" -eq 0 ] &&
     pass "a skewed advisories.sh missing the helper degrades the row to empty, never kills the start (#995 W7)"
 else
     fail "skewed-advisories start must survive rc 0 (rc=$_w7_rc out=$_w7_out)"
+fi
+# #1049 a B3: a SYNTAX-broken deployed lib must not kill the start
+# either — the source of a file with a syntax error dies rc 2 mid-run
+# (probed under dash: even `. file || true` cannot catch it), so the
+# gate validates with sh -n BEFORE sourcing; a broken lib degrades the
+# row to empty exactly like a missing one.
+printf 'advisories_matching() { :; }\nif ( {\n' >"$_w7_dir/broken.sh"
+extract_func "$LIB" wrapper_advisories |
+    sed -e "s|/usr/local/lib/opencode-permissions-kit/sh/advisories.sh|$_w7_dir/broken.sh|" \
+        -e "s|/usr/bin/sudo|$_w7_dir/bin/sudo|g" >"$_w7_dir/broken-block.sh"
+_w7b_rc=0
+_w7b_out="$(sh -c '
+    set -e
+    note() { :; }
+    _opk_timeout_ok() { return 1; }
+    . "$1"
+    wrapper_advisories
+    printf "SURVIVED-BROKEN\n"
+' _ "$_w7_dir/broken-block.sh" 2>&1)" || _w7b_rc=$?
+if [ "$_w7b_rc" -eq 0 ] &&
+    printf '%s' "$_w7b_out" | grep -qF 'SURVIVED-BROKEN'; then
+    pass "a syntax-broken advisories.sh degrades the check to empty, never kills the start (#1049 a B3)"
+else
+    fail "broken-advisories start must survive rc 0 (rc=$_w7b_rc out=$_w7b_out)"
 fi
 
 suite_done "as-opencode-core lib tests"

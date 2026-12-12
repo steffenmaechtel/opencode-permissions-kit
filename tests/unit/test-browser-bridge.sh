@@ -744,12 +744,16 @@ else
     fail "space-bearing root degraded to the fallback (got: '$_fwd')"
 fi
 
-# 27c. the \134 rule runs LAST, via index/substr (no gsub replacement):
-#      a root whose literal name holds "\040" reaches the bridge as
-#      \134040; decode-first spelling or a replacement-escape gsub would
-#      mis-decode it to a space (mawk emits the escaped pair literally —
-#      probed; dash echo would also render the decoded name wrong, hence
-#      the printf debug). The literal-name dir must resolve and forward.
+# 27c. the \134 rule decodes via a SINGLE-PASS index/substr scan that
+#      builds the result in a separate variable — never a gsub
+#      replacement (whose backslash handling is POSIX-undefined and
+#      mode-dependent: default gawk 5.2.1 AND mawk 1.3.4 both emit the
+#      escaped pair literally, gawk --posix folds it — measured
+#      2026-12-12, #1049 a C1) and never a rescan of its own output
+#      (a name whose literal bytes hold "\134" would over-decode —
+#      #1049 a B1). dash echo would also render the decoded name
+#      wrong (it re-interprets \040 as an octal escape), hence the
+#      printf debug. The literal-name dir must resolve and forward.
 mkdir -p "$WORK/bs\040lit/Windows/System32/WindowsPowerShell/v1.0"
 cat >"$WORK/bs\040lit/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<'PS'
 #!/bin/sh
@@ -762,12 +766,25 @@ if [ "$_fwd" = "FORWARDED:-EncodedCommand" ]; then
 else
     fail "backslash-order decode broken (got: '$_fwd')"
 fi
+# D2 (#1049 a D2): the debug trace renders the escaped name FAITHFULLY —
+# grep pins the literal backslash-0-4-0 bytes; a revert of the printf
+# _bb_dbg to dash echo re-interprets \040 as an octal escape and the
+# trace line loses the backslash, redden this leg.
+_trc="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$WORK/bs\134040lit" "$BRIDGE_BIN" -EncodedCommand BS 2>&1 >/dev/null)"
+if printf '%s' "$_trc" | grep -qF 'forwarding to '"$WORK/bs\\040lit"'/Windows'; then
+    pass "debug trace renders the escaped root bytes faithfully (printf _bb_dbg, #1049 a D2)"
+else
+    fail "debug trace mangled (echo octal rendering?) got: $_trc"
+fi
 
-# 27d. the unescape's awk failure degrades to the fallback (#995 W6):
+# 27d. the unescape's awk failure degrades to the no-op path (#995 W6):
 #      a dead awk (|| true) yields an empty root — the item is skipped,
-#      the fallback carries, the bridge exits 0. Discriminator: the
-#      debug trace carries NO per-item row — a healthy awk over an
-#      unreachable root prints one "not executable" line.
+#      the list is empty, and the bridge exits 0 through the no-op-hint
+#      path (#1049 a C3: under the OPK_WSL_C_ROOT override this test
+#      sets, no /mnt/c fallback root exists — the override arm is the
+#      whole list). Discriminator: the debug trace carries NO per-item
+#      row — a healthy awk over an unreachable root prints one
+#      "not executable" line.
 _w6d_rc=0
 _w6d_out="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$WORK/fakec" PATH="/nonexistent" \
     "$BRIDGE_BIN" -EncodedCommand X 2>&1)" || _w6d_rc=$?
@@ -775,9 +792,46 @@ if [ "$_w6d_rc" -eq 0 ] &&
     printf '%s' "$_w6d_out" | grep -q 'browser-bridge\[debug\]: invoked' &&
     ! printf '%s' "$_w6d_out" | grep -q 'not executable' &&
     ! printf '%s' "$_w6d_out" | grep -q 'forwarding'; then
-    pass "a dead awk skips the item (|| true), the fallback carries, no candidate traced (#995 W6)"
+    pass "a dead awk skips the item (|| true), the run exits 0 via the no-op path, no candidate traced (#995 W6)"
 else
     fail "awk-death leg misbehaves (rc=$_w6d_rc out=$_w6d_out)"
+fi
+
+# 27e. the single-pass \134 scan never over-decodes (#1049 a B1): a
+#      root whose literal name holds "\134" (backslash + digits 134)
+#      reaches the bridge in kernel form "\134134..." — a rescan loop
+#      would decode the just-produced backslash together with the
+#      following 134 again. The literal-name dir must resolve and
+#      forward.
+mkdir -p "$WORK/bs\134lit/Windows/System32/WindowsPowerShell/v1.0"
+cat >"$WORK/bs\134lit/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<'PS'
+#!/bin/sh
+printf 'FORWARDED:%s\n' "$1"
+PS
+chmod 755 "$WORK/bs\134lit/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+_fwd=$(OPK_WSL_C_ROOT="$WORK/bs\134134lit" "$BRIDGE_BIN" -EncodedCommand BS2 2>/dev/null)
+if [ "$_fwd" = "FORWARDED:-EncodedCommand" ]; then
+    pass "a literal \\134-name root (\134134 kernel form) never over-decodes and forwards (#1049 a B1)"
+else
+    fail "single-pass \\134 decode broken (got: '$_fwd')"
+fi
+
+# 27f. the \011 tab rule (#1049 a D3): a tab in a mount point prints as
+#      \011 — the tab-bearing root must resolve and forward. The dir
+#      name's tab is built via printf (a literal tab byte in the test
+#      source is one editor pass from destruction).
+_tabroot="$WORK/tab$(printf '\t')root"
+mkdir -p "$_tabroot/Windows/System32/WindowsPowerShell/v1.0"
+cat >"$_tabroot/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<'PS'
+#!/bin/sh
+printf 'FORWARDED:%s\n' "$1"
+PS
+chmod 755 "$_tabroot/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+_fwd=$(OPK_WSL_C_ROOT="$WORK/tab\011root" "$BRIDGE_BIN" -EncodedCommand TAB 2>/dev/null)
+if [ "$_fwd" = "FORWARDED:-EncodedCommand" ]; then
+    pass "a tab-bearing root (kernel \011 escape) resolves and forwards (#1049 a D3)"
+else
+    fail "tab-escape decode broken (got: '$_fwd')"
 fi
 
 # 28. the no-op hint goes to the controlling terminal, not stdout/stderr:

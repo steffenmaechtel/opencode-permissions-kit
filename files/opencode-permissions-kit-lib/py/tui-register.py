@@ -275,15 +275,15 @@ def main(argv):
                         os.fchown(f.fileno(), _dir.st_uid, _dir.st_gid)
                     except OSError:
                         pass  # unprivileged caller keeping its own ownership
-            # C2 window close (issue #995 W5): the lstat gate above
-            # spans the whole write block — a cli.json swapped to a
-            # symlink inside that window would be silently DESTROYED
-            # by os.replace below (rename removes the link inode; the
-            # pointed file survives) — exactly the outcome C2 refuses.
-            # Re-lstat immediately before the replace (the shell
-            # walkers' exec-time re-walk idiom) and refuse a late swap
-            # like the gate; the residual window shrinks to the
-            # lstat→replace instant. FileNotFoundError passes: a
+            # C2 window close (issue #995 W5): the gate above is a
+            # single instant check — a cli.json swapped to a symlink
+            # anywhere in the write block below it would be silently
+            # DESTROYED by os.replace (rename removes the link inode;
+            # the pointed file survives) — exactly the outcome C2
+            # refuses. Re-lstat immediately before the replace (the
+            # shell walkers' exec-time re-walk idiom) and refuse a
+            # late swap like the gate; the residual window shrinks to
+            # the lstat→replace instant. FileNotFoundError passes: a
             # mid-window removal is a first-run shape (the S4
             # ownership path already covers absent).
             try:

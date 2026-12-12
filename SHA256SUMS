@@ -1,7 +1,7 @@
 80447316529fc62014fbaa047fb67c51ac30e32830cda370405349d8d66d196c  VERSION
 e8286582b4a2f62c91e4fd880bff9e5e01302096f2126253daa0f1808e4769b6  files/etc/umask.sh
 94d59ef0134ddb82826f178d0d65796bd3f6f7150106b8a3498e16da66a62405  files/install.sh
-26943940ef20a9b12514cc53c13772ab84d0bf3ce57f26cacd67358dcf705b2e  files/opencode-permissions-kit-lib/bin/browser-bridge
+67bbf61025371adbad31c3abc28e52cc950336a751edef602a6ab47d1136e826  files/opencode-permissions-kit-lib/bin/browser-bridge
 cc0600ce9007dd07229d2c9d0a2538ae17d7777f4586025169679a2410190f33  files/opencode-permissions-kit-lib/bin/cwd-check
 c4e9519c341139b43037ff08cfb24537d7d8d0cedb7c708c57d1ea7b298bebb5  files/opencode-permissions-kit-lib/bin/ddev-as-opencode
 3a413f5018b3cd0ca7fe481836f9eaf9e51ed63954d324ba04854e41c8e5c080  files/opencode-permissions-kit-lib/bin/ddev-migrate
@@ -21,9 +21,9 @@ b9819973f3939605369d7ee95cceadb835c18618eb6c72ff47d7498b5ae3d416  files/opencode
 37de856fc50103590e4d80ae9ccb9d85fb8420579f40dea7ee81044a62ebfc30  files/opencode-permissions-kit-lib/management/uninstall.sh
 ccbc5de022b3b0bbb98ff5fbf6128e7362bced6abeecdc51ccfa1230ba5d8e9f  files/opencode-permissions-kit-lib/management/update.sh
 3a1c23aeec59d985d574bcbc50420f3e318c51ce5c30685e5bb9b54c3615d971  files/opencode-permissions-kit-lib/py/jsonc-parser.py
-d918f9800f262b83e0de27c943e60efe34509118c71d98ed52affe17d0be527c  files/opencode-permissions-kit-lib/py/tui-register.py
+ae44a68448986b1aabecf2491807985a9e3dfb96ec21737a36755c299bb99940  files/opencode-permissions-kit-lib/py/tui-register.py
 dcb8b17188cab386608f95f5e4b2fe3ae0a0cf87e624c4661be08074f32fa1e8  files/opencode-permissions-kit-lib/sh/advisories.sh
-3c775459a1810ba772d3e09ac2980761b0501abd64e5e1f2d828b15d3a5677a6  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
+18d8505f759ddc3cd122a0846ea2df0595cd5fa39f6e68e44e7f7f1ec6c9a024  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
 fed54cfba6df58a9c2f5a47e6432976f695b91f20bd6399b1706e7e78f693e63  files/opencode-permissions-kit-lib/sh/ddev-handover.sh
 1eca99aec2daaf84ebc4cd1f92eebf74a761d2cadb574dade4278417ef8272a0  files/opencode-permissions-kit-lib/sh/ddev-hosts.sh
 4a9c9ffa8a7bfa4f32fb1ee709d8e9c15a12b6574b7172d9d10d6932e502c4c3  files/opencode-permissions-kit-lib/sh/ddev-migrate.sh
@@ -35,7 +35,7 @@ c963d25b2a964bcb7e2e4b7cdc86a7126a155d1e21d815a3b3ef54b2aa19bfa7  files/opencode
 ba311c405eba55ea718e6d6f775f2a18ef049c01ef50cb6e39a0fcbf79a0f58d  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 29d0f2b4dd6363ac291273472d8cd34b4de6da7b323d8198b7703bb997d58b01  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 8c55bc957e406fb0a4f5303034fe4356095483e8d31762f30bfaff9102812ee0  files/opencode-permissions-kit-lib/sh/handover-core.sh
-12af54690ece807a51aa402ae847a672a2902174d8d404dc5b682606b19cff8f  files/opencode-permissions-kit-lib/sh/install-core.sh
+09e06e8c7505f87c031d4a15ead9d8f7df9ea32ed9bb0046d3978f98d4639524  files/opencode-permissions-kit-lib/sh/install-core.sh
 fe812ac5fd0e5c4a7430e4e4b6250e5b9f827dfb601eeffa006d4f07db6d1310  files/opencode-permissions-kit-lib/sh/log.sh
 9b76b841b53da30b3eac93de713453ea0dcb93d5c68710ef67ffdc2fc4b65df0  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
 0dbe1155f8d0f33add4094f447dc80970c5945c1dde8b0bc0960eac158297dd9  files/opencode-permissions-kit-lib/sh/path-sane.sh
@@ -49,7 +49,7 @@ ff880d333025290670b7f0ddb8c07b015256cf7df4e68b47ae0daf27205c368b  files/opencode
 258e56abd1d9f1a115cb24fbe38c91e17da80d321cec2bcafb55b0a99fee8fc9  files/opencode-permissions-kit-lib/sh/ui.sh
 f7dba9e759ed307319fe777ece45d09af7ed6ab6533783e30e592cf9c1a682c4  files/opencode-permissions-kit-lib/sh/uninstall-core.sh
 b84c5ae854e30e7286c258f7108e1bced15d9cba829e872e35e3197a9c869f2f  files/opencode-permissions-kit-lib/sh/update-check.sh
-e115dd639fb0a69a82c2d8f561649f9c780ac005ac19c1b25ed574dcede0b21e  files/opencode-permissions-kit-lib/sh/update-core.sh
+be8ed8a4a2c81342e87377dc133c0311ae3d23042576d5fc67cefa028ca0bf87  files/opencode-permissions-kit-lib/sh/update-core.sh
 8bc583c60527f15eb32c13ab37e434cbfa30135db3fe71a3eec1d5f535530ced  files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh
 d41a68d37337dff3c6316da2d975ec760b8df92b816be0f6d0a24df67c7ad93d  files/opencode-permissions-kit-lib/templates/AGENTS-HOST.md
 2fc5c12cfc89bfdb42bbf0b52f30a9432e9642a6383fe626ed4b87895d66218b  files/opencode-permissions-kit-lib/templates/opencode-deny-all.jsonc
