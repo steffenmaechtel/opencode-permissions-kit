@@ -715,7 +715,8 @@ ddev_migrate_export() {
             dm_refuse="not a regular file"
         fi
         if [ -n "$dm_refuse" ]; then
-            echo "    REFUSED: $DD_MIG_DUMP_DIR/$dm_show.sql.gz is $dm_refuse — tampering? Remove it and re-run" >&2
+            printf '%s\n' "    REFUSED: $DD_MIG_DUMP_DIR/$dm_show.sql.gz is $dm_refuse — tampering? Remove\
+ it and re-run" >&2
             _dm_manifest_drop "$dm_n"
             _dm_manifest_add "FAIL|$dm_n|$dm_ar|"
             continue
@@ -770,7 +771,7 @@ ddev_migrate_export() {
             --file="$DD_MIG_DUMP_DIR/$dm_n.sql.gz" </dev/null >"$dm_err" 2>&1 &&
             [ ! -L "$DD_MIG_DUMP_DIR/$dm_n.sql.gz" ] &&
             [ -s "$DD_MIG_DUMP_DIR/$dm_n.sql.gz" ]; then
-            echo "    dump: $DD_MIG_DUMP_DIR/$dm_show.sql.gz"
+            printf '%s\n' "    dump: $DD_MIG_DUMP_DIR/$dm_show.sql.gz"
             _dm_manifest_add "OK|$dm_n|$dm_ar|$dm_n.sql.gz"
         elif grep -q "service db does not exist" "$dm_err" 2>/dev/null; then
             # Runtime twin of omit_containers: the db service never came up

@@ -1263,7 +1263,8 @@ ddev_handover_project_back() {
         case "$dhb_real_dir" in
             "$dhb_real_root" | "$dhb_real_root"/*) ;;
             *)
-                echo "  WARNING: skipping settings dir '$dhb_d' — resolves outside the project (symlinked component?)" >&2
+                printf '%s\n' "  WARNING: skipping settings dir '$dhb_d' — resolves outside""\
+ the project (symlinked component?)" >&2
                 continue
                 ;;
         esac
@@ -1385,7 +1386,8 @@ ddev_handover_project() {
         case "$dhp_real_dir" in
             "$dhp_real_root" | "$dhp_real_root"/*) ;;
             *)
-                echo "  WARNING: skipping settings dir '$dhp_d' — resolves outside the project (symlinked component?)" >&2
+                printf '%s\n' "  WARNING: skipping settings dir '$dhp_d' — resolves outside""\
+ the project (symlinked component?)" >&2
                 continue
                 ;;
         esac
