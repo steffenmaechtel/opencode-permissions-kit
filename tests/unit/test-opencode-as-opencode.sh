@@ -251,14 +251,14 @@ for _pair in \
 done
 
 # banner: drive the moved wrapper_banner and compare its banner line
-# against the replica (the section prints blank, banner, blank; the
-# replica prints the banner line only). Shell-fidelity (#255): both
-# sides render through printf — the replica via '%b' (its %033 escapes
-# are the color byte stand-ins), the moved code via '%s' rows since
-# #964 a W7/W8 (dash echo would interpret escape SPELLED bytes in the
-# conf-derived stamp; %s prints literally). The REAL output is
-# %b-normalized before the compare (the harness pass()/fail() idiom;
-# identical bytes under sh and bash).
+# against the replica (the section prints blank, banner, kit-name,
+# blank; the replica prints the banner line only — sed 2p selects the
+# banner row). Both sides render through printf here, and BOTH sides
+# carry no color bytes in this drive (GREEN/CYAN/NC are unset — the
+# colors are defined only in the later subshell drives), so this
+# compare pins the LAYOUT bytes; the escape-fidelity hazard (dash echo
+# vs escape spellings in the conf-derived stamp) is the W7
+# hostile-VERSION drive's subject below, not this compare's.
 _bnr="$(
     . "$CORE_LIB"
     HEADLESS=false
@@ -1668,6 +1668,11 @@ fi
 # rendered as proj + BEL + BS + U). printf %s (the note() #211 a F29
 # discipline) prints the bytes literally; the pin greps the LITERAL
 # spelling, which only the routed row produces.
+# LANE MARKING (pr-01059 a a7, learnings L4(b)): the RED direction is
+# dash-lane only — under bash-as-sh echo prints escape spellings
+# literally too, so a reverted row would also pass there. The mechanism
+# the fix closes IS dash echo interpretation; the canonical suite lane
+# (`sh tests/unit/...`, Debian CI) is dash.
 _l1b_out="$(
     (
         . "$CORE_LIB"

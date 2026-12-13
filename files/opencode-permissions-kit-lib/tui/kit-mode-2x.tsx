@@ -64,11 +64,12 @@ function kitState(confPath: string) {
     // same as the unquoted one, so mode/version/bypass facts stay correct.
     const val = (re: RegExp) => re.exec(conf)?.[1]?.trim()?.replace(/^['"]|['"]$/g, "") ?? ""
     backend = val(/^CONTAINER_BACKEND=(.+)$/m)
-    // Control-byte strip on the RENDERED value (#964 W13, the tr -d
-    // '\000-\037\177' idiom's tsx twin): a hand-edited conf VERSION
-    // carrying ESC/bell bytes must not re-materialize in the terminal.
-    // backend/opencodeUser stay raw — compare operands, never rendered.
-    version = val(/^VERSION=(.+)$/m).replace(/[\u0000-\u001f\u007f]/g, "")
+    // Charset scrub on the RENDERED value (#964 W13; unified onto the
+    // bin/opk #842 per-value doctrine — pr-01059 a a9: every sh surface
+    // '?'-replaces hostile VERSION bytes, so the footer shows the same
+    // glyphs as the banner). backend/opencodeUser stay raw — compare
+    // operands, never rendered.
+    version = val(/^VERSION=(.+)$/m).replace(/[^A-Za-z0-9_.-]/g, "?")
     opencodeUser = val(/^OPENCODE_USER=(.+)$/m)
   } catch {
     // unreadable/missing install.conf: no kit facts, treat as no-backend

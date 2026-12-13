@@ -934,8 +934,11 @@ _git_heal_status() {
             # Guard hint mirrors the status-core/doctor-core twins; its
             # #818 a G3 cite moved here from the rendered rows.
             _ghc_stt_cur=""
-            _ghc_stt_cur_rc=0
-            _ghc_stt_cur=$(_ghc_dev_hooks_path "$_ghc_stt_dev") || _ghc_stt_cur_rc=$?
+            # rc absorbed (pr-01059 a a5): the state word above already
+            # consumed the rc-2 multi-valued refusal (unknown) — this
+            # display-only re-read degrades to the empty-parens row on
+            # a mid-run race, the pre-inline-call shape.
+            _ghc_stt_cur=$(_ghc_dev_hooks_path "$_ghc_stt_dev") || true
             # Display twin of the git-config-derived hooksPath value
             # (issue #964 G3, the #846 idiom — the on/off twins ride
             # #1012 f AF2): the status row renders STRIPPED; the state
@@ -1012,7 +1015,14 @@ _git_heal_status() {
         # encountered, output still collected). BOTH .git shapes
         # (#777): classic directories and pointer FILES.
         find "$_ghc_stt_root" -name .git \( -type d -o -type f \) >>"$_ghc_stt_raw" 2>/dev/null ||
-            ui_detail "git-heal: lockout rows may be incomplete under $_ghc_stt_root (unreadable)"
+            {
+                # The root renders STRIPPED (pr-01059 a a4, the #846
+                # idiom this function's lockout rows carry): the
+                # conf-line render class is separate from the #674 b D2
+                # gate skip.
+                _ghc_stt_rootshow="$(printf '%s' "$_ghc_stt_root" | tr -d '\000-\037\177')"
+                ui_detail "git-heal: lockout rows may be incomplete under $_ghc_stt_rootshow (unreadable)"
+            }
     done <"$_ghc_stt_conf"
     # Resolve in the MAIN shell (the on-sweep twin's #777 shape):
     # directories pass through, pointer files through _ghc_pt_target,

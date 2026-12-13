@@ -240,14 +240,15 @@ check_live "kit-mode-2x.tsx: conf reads strip both quote forms (#786, #825 W1)" 
     -qF ".replace(/^['\"]|['\"]\$/g, \"\")"
 
 # #964 W13: the conf-derived VERSION reaches the footer render — the
-# control-byte strip rides the RENDERED value (the tr -d
-# '\000-\037\177' idiom's tsx twin). backend/opencodeUser stay raw
-# (compare operands, never rendered): a hand-edited VERSION carrying
-# ESC/bell bytes must not re-materialize in the terminal.
-check_live "kit-mode.tsx: the conf VERSION render strips control bytes (#964 W13)" "$PLUGIN" \
-    -qF '.replace(/[\u0000-\u001f\u007f]/g, "")'
-check_live "kit-mode-2x.tsx: the conf VERSION render strips control bytes (#964 W13)" "$PLUGIN2X" \
-    -qF '.replace(/[\u0000-\u001f\u007f]/g, "")'
+# charset scrub rides the RENDERED value, unified onto the bin/opk
+# #842 per-value doctrine (pr-01059 a a9: every sh surface '?'-replaces
+# hostile VERSION bytes, the footer shows the same glyphs as the
+# banner). backend/opencodeUser stay raw (compare operands, never
+# rendered).
+check_live "kit-mode.tsx: the conf VERSION render carries the charset scrub (#964 W13)" "$PLUGIN" \
+    -qF '.replace(/[^A-Za-z0-9_.-]/g, "?")'
+check_live "kit-mode-2x.tsx: the conf VERSION render carries the charset scrub (#964 W13)" "$PLUGIN2X" \
+    -qF '.replace(/[^A-Za-z0-9_.-]/g, "?")'
 
 # tui-register.py functional behavior (cli.json is user-owned state)
 check "tui-register.py exists" test -f "$REGISTER"
