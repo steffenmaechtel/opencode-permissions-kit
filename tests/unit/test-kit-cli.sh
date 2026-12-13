@@ -3606,15 +3606,21 @@ fi
 # and returns 1; the callers' ui_error rows used to re-render the RAW
 # refused argv one line later — the ESC byte reached the terminal
 # anyway. Both writer surfaces (projects add + handover) drive against
-# the LIVE functions (extract_func); the refusal path runs before any
-# sudo/append machinery, so the stubs stay minimal. The drive sources
-# the real path-sane.sh — hermetic, pure definitions.
-_k1067_pa="$(extract_func "$CONFIG" projects_add)"
-_k1067_ho="$(extract_func "$CONFIG" handover)"
+# the LIVE functions (extract_func, rc-guarded — a drifted file must
+# red as a counted FAIL, not abort-skip the suite); the refusal path
+# runs before the append/baseline/success machinery (the pre-loop
+# `sudo mkdir -p` still executes through the stub — a scratch no-op),
+# so the stubs stay minimal. The drive sources the real path-sane.sh —
+# hermetic, pure definitions.
+_k1067_pa="$(extract_func "$CONFIG" projects_add)" || true
+_k1067_ho="$(extract_func "$CONFIG" handover)" || true
 _k1067_esc="$WORK/nosuch-root/x$(printf '\033')y"
 _k1067_show="$(printf '%s' "$_k1067_esc" | tr -c 'A-Za-z0-9_./-' '?')"
-_k1067_rc=0
-_k1067_out=$(sh -c '
+if [ -z "$_k1067_pa" ] || [ -z "$_k1067_ho" ]; then
+    fail "config ESC drives: extract_func came back empty (config.sh drift) — drives skipped (pr-01066 a A4)"
+else
+    _k1067_rc=0
+    _k1067_out=$(sh -c '
     ui_error() { echo "error: $*"; }
     ui_warn() { echo "warn: $*"; }
     ui_detail() { echo "detail: $*"; }
@@ -3629,18 +3635,18 @@ _k1067_out=$(sh -c '
     eval "$4"
     projects_add
 ' sh "$WORK/nosuch-projects.conf" "$_k1067_esc" \
-    "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh" \
-    "$_k1067_pa" 2>&1) || _k1067_rc=$?
-if [ "$_k1067_rc" -eq 0 ] &&
-    printf '%s' "$_k1067_out" | grep -qF "refused: '$_k1067_show' carries control characters" &&
-    printf '%s' "$_k1067_out" | grep -qF "'$_k1067_show' is not a valid project root" &&
-    ! printf '%s' "$_k1067_out" | grep -qF "$(printf '\033')"; then
-    pass "config add: ESC argv refusal renders the sanitized copy, sibling lines agree (pr-01066 a A4)"
-else
-    fail "config add ESC argv arm broken (rc=$_k1067_rc out=$_k1067_out) (pr-01066 a A4)"
-fi
-_k1067_rc=0
-_k1067_out=$(sh -c '
+        "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh" \
+        "$_k1067_pa" 2>&1) || _k1067_rc=$?
+    if [ "$_k1067_rc" -eq 0 ] &&
+        printf '%s' "$_k1067_out" | grep -qF "refused: '$_k1067_show' carries control characters" &&
+        printf '%s' "$_k1067_out" | grep -qF "'$_k1067_show' is not a valid project root" &&
+        ! printf '%s' "$_k1067_out" | grep -qF "$(printf '\033')"; then
+        pass "config add: ESC argv refusal renders the sanitized copy, sibling lines agree (pr-01066 a A4)"
+    else
+        fail "config add ESC argv arm broken (rc=$_k1067_rc out=$(printf '%s' "$_k1067_out" | tr -d '\000-\037\177')) (pr-01066 a A4)"
+    fi
+    _k1067_rc=0
+    _k1067_out=$(sh -c '
     ui_error() { echo "error: $*"; }
     ui_warn() { echo "warn: $*"; }
     ui_detail() { echo "detail: $*"; }
@@ -3655,14 +3661,15 @@ _k1067_out=$(sh -c '
     eval "$4"
     handover
 ' sh "$WORK/unused-projects.conf" "$_k1067_esc" \
-    "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh" \
-    "$_k1067_ho" 2>&1) || _k1067_rc=$?
-if [ "$_k1067_rc" -eq 0 ] &&
-    printf '%s' "$_k1067_out" | grep -qF "'$_k1067_show' is not a valid project root" &&
-    ! printf '%s' "$_k1067_out" | grep -qF "$(printf '\033')"; then
-    pass "config handover: ESC argv refusal renders the sanitized copy (pr-01066 a A4)"
-else
-    fail "config handover ESC argv arm broken (rc=$_k1067_rc out=$_k1067_out) (pr-01066 a A4)"
+        "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh" \
+        "$_k1067_ho" 2>&1) || _k1067_rc=$?
+    if [ "$_k1067_rc" -eq 0 ] &&
+        printf '%s' "$_k1067_out" | grep -qF "'$_k1067_show' is not a valid project root" &&
+        ! printf '%s' "$_k1067_out" | grep -qF "$(printf '\033')"; then
+        pass "config handover: ESC argv refusal renders the sanitized copy (pr-01066 a A4)"
+    else
+        fail "config handover ESC argv arm broken (rc=$_k1067_rc out=$(printf '%s' "$_k1067_out" | tr -d '\000-\037\177')) (pr-01066 a A4)"
+    fi
 fi
 
 suite_done "CLI dispatcher tests"

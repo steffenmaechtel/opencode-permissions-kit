@@ -2116,7 +2116,9 @@ if [ -f "$WORK/uc1067operand" ] &&
     ! printf '%s' "$_uc1067_out" | grep -qF "$(printf '\033')"; then
     pass "consent: ESC env renders the stripped copy, the raw value stays the operand (pr-01066 a A5)"
 else
-    fail "consent: ESC env arm broken (out=$_uc1067_out operand=$(cat "$WORK/uc1067operand" 2>/dev/null | tr -d '\033'))"
+    # Diagnostic embeds a STRIPPED copy (#1069 a T1) — the family strip
+    # on BOTH embeddings (the operand leg's tr -d '\033' normalized).
+    fail "consent: ESC env arm broken (out=$(printf '%s' "$_uc1067_out" | tr -d '\000-\037\177') operand=$(cat "$WORK/uc1067operand" 2>/dev/null | tr -d '\000-\037\177'))"
 fi
 
 # wiring: the phase is sequenced AFTER the library redeploy (the core

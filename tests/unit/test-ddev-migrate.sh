@@ -2291,7 +2291,9 @@ if printf '%s' "$_w1067a_out" |
     ! printf '%s' "$_w1067a_out" | grep -qF "$(printf '\033')"; then
     pass "import: the unreadable-dir refusal renders the dir scrubbed (pr-01066 a A6)"
 else
-    fail "import: unreadable-dir refusal must render scrubbed (out=$_w1067a_out) (pr-01066 a A6)"
+    # Diagnostic embeds a STRIPPED copy (#1069 a T1): a red pin must not
+    # re-spray the raw ESC byte its own assertion exists to catch.
+    fail "import: unreadable-dir refusal must render scrubbed (out=$(printf '%s' "$_w1067a_out" | tr -d '\000-\037\177')) (pr-01066 a A6)"
 fi
 
 # leg 2: the manifest is unreadable — the timeout/permissions refusal row.
@@ -2309,7 +2311,7 @@ if printf '%s' "$_w1067b_out" |
     ! printf '%s' "$_w1067b_out" | grep -qF "$(printf '\033')"; then
     pass "import: the unreadable-manifest refusal renders the dir scrubbed (pr-01066 a A6)"
 else
-    fail "import: unreadable-manifest refusal must render scrubbed (out=$_w1067b_out) (pr-01066 a A6)"
+    fail "import: unreadable-manifest refusal must render scrubbed (out=$(printf '%s' "$_w1067b_out" | tr -d '\000-\037\177')) (pr-01066 a A6)"
 fi
 
 # leg 3: the tamper/missing/summary loop — symlink + missing entries,
@@ -2334,7 +2336,7 @@ if printf '%s' "$_w1067c_out" |
     ! printf '%s' "$_w1067c_out" | grep -qF "$(printf '\033')"; then
     pass "import: tamper/missing/summary rows render the dir scrubbed (pr-01066 a A6)"
 else
-    fail "import: loop + summary rows must render the dir scrubbed (out=$_w1067c_out) (pr-01066 a A6)"
+    fail "import: loop + summary rows must render the dir scrubbed (out=$(printf '%s' "$_w1067c_out" | tr -d '\000-\037\177')) (pr-01066 a A6)"
 fi
 
 # --- 4c3. the operand NAME: a manifest dm_f escaping the dump dir is
