@@ -252,11 +252,13 @@ done
 
 # banner: drive the moved wrapper_banner and compare its banner line
 # against the replica (the section prints blank, banner, blank; the
-# replica prints the banner line only). Shell-fidelity (#255): the
-# replica renders colors via printf '%b', the moved code
-# via echo -- dash's echo interprets the escapes, bash's does not, so
-# the REAL output is %b-normalized before the compare (the harness
-# pass()/fail() idiom; identical bytes under sh and bash).
+# replica prints the banner line only). Shell-fidelity (#255): both
+# sides render through printf — the replica via '%b' (its %033 escapes
+# are the color byte stand-ins), the moved code via '%s' rows since
+# #964 a W7/W8 (dash echo would interpret escape SPELLED bytes in the
+# conf-derived stamp; %s prints literally). The REAL output is
+# %b-normalized before the compare (the harness pass()/fail() idiom;
+# identical bytes under sh and bash).
 _bnr="$(
     . "$CORE_LIB"
     HEADLESS=false
@@ -266,6 +268,23 @@ _bnr="$(
 assert_eq "moved wrapper_banner matches the banner_line replica" \
     "$(banner_line "$TMPDIR/install.conf")" \
     "$(printf '%b' "$(printf '%s\n' "$_bnr" | sed -n '2p')")"
+# #964 a W7: a hand-edited conf VERSION carrying control bytes renders
+# SCRUBBED — the '?' shows in the byte's place, the raw byte never
+# reaches the row (the bin/opk doctrine for the same value). The drive
+# sources the core lib only: GREEN/CYAN are unset here, so the banner
+# line carries no other ESC byte and the absence assert is leg-specific.
+_bnr_bad="$(
+    . "$CORE_LIB"
+    HEADLESS=false
+    VERSION="$(printf '1.2.3\033[0m')"
+    wrapper_banner
+)"
+if printf '%s\n' "$_bnr_bad" | sed -n '2p' | grep -qF 'kit (1.2.3??0m)' &&
+    ! printf '%s\n' "$_bnr_bad" | sed -n '2p' | grep -q "$(printf '\033')"; then
+    pass "banner renders a hostile conf VERSION scrubbed (#964 a W7)"
+else
+    fail "banner must scrub control bytes from the conf VERSION (#964 a W7, out=$_bnr_bad)"
+fi
 
 # --- Version/help passthrough from ANY directory (issue #91) ---
 # The official opencode installer probes `opencode --version` from $HOME
@@ -1641,6 +1660,29 @@ if printf '%s' "$_l1_out" | grep -qF -- "- $TMPDIR/l1proj" &&
     pass "refusal list: comment lines are not suggested project directories (#670 a L1)"
 else
     fail "the refusal list must skip '#'-lines (#670 a L1, out=$_l1_out)"
+fi
+
+# --- #964 a W8: the refusal's cwd row renders literally ---------------------------
+# The row used raw dash echo, which interprets \-spelled escapes — a cwd
+# named like one garbled the row (pr-00984 verifier probe: 'proj\a\bU'
+# rendered as proj + BEL + BS + U). printf %s (the note() #211 a F29
+# discipline) prints the bytes literally; the pin greps the LITERAL
+# spelling, which only the routed row produces.
+_l1b_out="$(
+    (
+        . "$CORE_LIB"
+        HEADLESS=false
+        RED='' YELLOW='' NC=''
+        CWD='proj\a\bU'
+        VALID=false
+        PROJECTS_CONF="$TMPDIR/no-such-conf"
+        wrapper_refusal
+    ) 2>&1
+)" || true
+if printf '%s' "$_l1b_out" | grep -qF 'proj\a\bU is not a valid project directory'; then
+    pass "refusal: the cwd row renders escape-spelled bytes literally (#964 a W8)"
+else
+    fail "refusal: the cwd row must render literally via printf %s (#964 a W8, out=$_l1b_out)"
 fi
 
 # --- #946: readability guards on the wrapper's conf/core sources ------------

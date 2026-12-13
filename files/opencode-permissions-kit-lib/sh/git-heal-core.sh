@@ -933,8 +933,16 @@ _git_heal_status() {
             # across the two surfaces the how-to documents as parallel.
             # Guard hint mirrors the status-core/doctor-core twins; its
             # #818 a G3 cite moved here from the rendered rows.
+            _ghc_stt_cur=""
+            _ghc_stt_cur_rc=0
+            _ghc_stt_cur=$(_ghc_dev_hooks_path "$_ghc_stt_dev") || _ghc_stt_cur_rc=$?
+            # Display twin of the git-config-derived hooksPath value
+            # (issue #964 G3, the #846 idiom — the on/off twins ride
+            # #1012 f AF2): the status row renders STRIPPED; the state
+            # word above kept the raw read-back for its compare.
+            _ghc_stt_cur_show="$(printf '%s' "$_ghc_stt_cur" | tr -d '\000-\037\177')"
             ui_info "git-heal: OFF — core.hooksPath holds a foreign value"
-            ui_info "        ($(_ghc_dev_hooks_path "$_ghc_stt_dev")) — heal hooks not in effect;"
+            ui_info "        ($_ghc_stt_cur_show) — heal hooks not in effect;"
             ui_info "        'sudo opk git-heal on' refuses foreign values —"
             ui_info "        remove the value yourself, then re-run it (git heal on guard)"
             ;;

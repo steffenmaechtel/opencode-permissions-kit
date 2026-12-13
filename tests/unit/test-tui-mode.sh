@@ -239,6 +239,16 @@ check_live "kit-mode.tsx: conf reads strip both quote forms (#786, #825 W1)" "$P
 check_live "kit-mode-2x.tsx: conf reads strip both quote forms (#786, #825 W1)" "$PLUGIN2X" \
     -qF ".replace(/^['\"]|['\"]\$/g, \"\")"
 
+# #964 W13: the conf-derived VERSION reaches the footer render — the
+# control-byte strip rides the RENDERED value (the tr -d
+# '\000-\037\177' idiom's tsx twin). backend/opencodeUser stay raw
+# (compare operands, never rendered): a hand-edited VERSION carrying
+# ESC/bell bytes must not re-materialize in the terminal.
+check_live "kit-mode.tsx: the conf VERSION render strips control bytes (#964 W13)" "$PLUGIN" \
+    -qF '.replace(/[\u0000-\u001f\u007f]/g, "")'
+check_live "kit-mode-2x.tsx: the conf VERSION render strips control bytes (#964 W13)" "$PLUGIN2X" \
+    -qF '.replace(/[\u0000-\u001f\u007f]/g, "")'
+
 # tui-register.py functional behavior (cli.json is user-owned state)
 check "tui-register.py exists" test -f "$REGISTER"
 # Loud scratch guard (#441 a B1 / #454 a C1 class): the suite runs set -u

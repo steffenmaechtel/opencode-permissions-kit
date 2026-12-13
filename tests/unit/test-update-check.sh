@@ -250,6 +250,29 @@ case "$_out" in
         fail "daily note: next-day refetch broken (got '$_out')"
         ;;
 esac
+# #964 a W1 (pr-00984 annotation): the note's LOCAL version renders
+# SCRUBBED — a hand-edited conf VERSION's control bytes show as '?'
+# in the byte's place, the raw byte never reaches the terminal (the
+# bin/opk doctrine for the same value). Same-day cache stamp keeps the
+# leg on the replay path (no fetch); the raw local stays the replay
+# guard's cmp operand — the note value is the render twin.
+_kudn_today=$(date +%Y-%m-%d)
+printf 'DATE=%s\nSTATE=available\nVER=9.9.9\n' "$_kudn_today" >"$_cache"
+_kudn_hostile="$(printf '1.2.3\033[0m')"
+_out=$(note_run "$HOME_FIX" "$_kudn_hostile" stable)
+case "$_out" in
+    *"kit 9.9.9 is available (installed: 1.2.3??0m)"*)
+        pass "daily note: hostile local version renders scrubbed (#964 a W1)"
+        ;;
+    *)
+        fail "daily note: hostile local version must render scrubbed (#964 a W1, got '$_out')"
+        ;;
+esac
+if printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    fail "daily note: raw control byte reached the rendered note (#964 a W1)"
+else
+    pass "daily note: rendered note carries no raw control byte (#964 a W1)"
+fi
 
 echo "-- daily note: quiet arms --"
 rm -rf "${WORK:?}/kit" "${HOME_FIX:?}"

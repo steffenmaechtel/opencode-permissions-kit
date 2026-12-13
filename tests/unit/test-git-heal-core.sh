@@ -77,6 +77,19 @@ if [ "${_ag3_n:-0}" -eq 2 ]; then
 else
     fail "git-heal: the find-derived display family found ${_ag3_n:-0} of 2 (#1012 g AG3)"
 fi
+# G3 (issue #964): the status foreign rows render the git-config-derived
+# hooksPath value STRIPPED — the third sibling of the on/off twins
+# (#1012 f AF2, the #846 idiom). Two legs: the strip idiom itself is
+# armed on the twin's value (the AG3 strip-tail shape — a raw
+# assignment without the tr must red) and the twin is armed AND
+# rendered (2 occurrences, the AF2 count pattern).
+_ghc_g3_arm="$(sed -n '/^_git_heal_status() {/,/^}$/p' "$CORE" | grep -cF '"$_ghc_stt_cur" | tr -d' || true)"
+_ghc_g3_n="$(sed -n '/^_git_heal_status() {/,/^}$/p' "$CORE" | grep -cF '_ghc_stt_cur_show' || true)"
+if [ "${_ghc_g3_arm:-0}" -eq 1 ] && [ "${_ghc_g3_n:-0}" -eq 2 ]; then
+    pass "git-heal status: foreign row renders the stripped value (#964 G3)"
+else
+    fail "git-heal: the status foreign display family found arm=${_ghc_g3_arm:-0} (want 1), n=${_ghc_g3_n:-0} (want 2) (#964 G3)"
+fi
 WORK="$(work_new)"
 
 # The unit overrides every GH_* consumer documents (git-heal-core.sh

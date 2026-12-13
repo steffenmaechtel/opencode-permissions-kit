@@ -211,7 +211,10 @@ wrapper_refusal() {
     if [ "$VALID" != true ] && [ "$HEADLESS" != true ]; then
         echo ""
         echo "  ${RED}ERROR: opencode cannot be started here${NC}"
-        echo "  ${YELLOW}$CWD${NC} is not a valid project directory."
+        # printf %s, not echo (issue #964 a W8, the note() #211 a F29
+        # discipline): dash echo interprets \-spelled escapes — a cwd
+        # named like one garbled the row; %s prints the bytes literally.
+        printf '  %s\n' "${YELLOW}$CWD${NC} is not a valid project directory."
         echo ""
         echo "  Valid project directories:"
         if [ -f "$PROJECTS_CONF" ] && [ -s "$PROJECTS_CONF" ]; then
@@ -277,10 +280,20 @@ wrapper_refusal() {
 
 wrapper_banner() {
     if [ "$HEADLESS" != true ]; then
-        echo ""
-        echo "  ${GREEN}SECURED BY opencode permissions kit ($VERSION)${NC}"
-        echo "  ${CYAN}@steffenmaechtel/opencode-permissions-kit${NC}"
-        echo ""
+        # The stamp prints SANITIZED (issue #964 a W7, the bin/opk
+        # #842-class doctrine for the same conf value): every byte
+        # outside A-Za-z0-9_.- becomes '?' before the banner renders
+        # it — dash echo would interpret \-spelled escapes, and real
+        # control bytes pass any echo. The value stays raw for the
+        # update-note compare below (wrapper_update_note).
+        _wb_ver_show="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9_.-' '?')"
+        # printf %s, not echo (issue #964 a W8): the color vars carry
+        # real ESC bytes which %s passes untouched; the scrubbed stamp
+        # renders literally.
+        printf '\n'
+        printf '  %s\n' "${GREEN}SECURED BY opencode permissions kit ($_wb_ver_show)${NC}"
+        printf '  %s\n' "${CYAN}@steffenmaechtel/opencode-permissions-kit${NC}"
+        printf '\n'
     fi
 }
 

@@ -180,8 +180,15 @@ kit_update_daily_note() {
         # install no longer lacks — compare the cached remote against
         # the CURRENT local version (equal or older = nothing to show).
         if [ "$(kit_update_version_cmp "$_kudn_ver" "$_kudn_local")" = gt ]; then
+            # The local stamp prints SANITIZED (issue #964 a W1, the
+            # bin/opk #842-class doctrine for the same conf value):
+            # every byte outside A-Za-z0-9_.- becomes '?' before the
+            # note renders it — a clean stamp shows as written. The
+            # raw value stays the compare operand above; the remote
+            # side is shape-gated at the fetch.
+            _kudn_local_show="$(printf '%s' "$_kudn_local" | tr -c 'A-Za-z0-9_.-' '?')"
             printf 'kit %s is available (installed: %s) — update with: sudo opk update\n' \
-                "$_kudn_ver" "$_kudn_local"
+                "$_kudn_ver" "$_kudn_local_show"
         fi
     fi
     return 0
