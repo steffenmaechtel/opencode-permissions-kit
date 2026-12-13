@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**239 metas · 234 active · 5 retired · 19 review-pending · next due 2026-12-06**
+**240 metas · 235 active · 5 retired · 20 review-pending · next due 2026-12-06**
 
 ## Actionable
 
-- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239
+- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240
 - **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0183 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11)
 
 ## AGENTS.md
@@ -88,6 +88,12 @@
 | [RM-0038](0/0/3/RM-0038.md) | Report commands carry their verdict in | active | approved | 1m | 2026-12-17 |
 | [RM-0039](0/0/3/RM-0039.md) | File lists in code (fetch/deploy | active | approved | 6m | 2027-05-20 |
 | [RM-0225](0/2/2/RM-0225.md) | User-facing output strings | active | approved | 1m | 2027-01-05 |
+
+### Render-strip range (display sanitation)
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0240](0/2/4/RM-0240.md) | The byte-oriented render strip range is C0+DEL | active | **pending** | 6m | 2027-06-13 |
 
 ### Shell security (untrusted input)
 

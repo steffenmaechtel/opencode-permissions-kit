@@ -2237,6 +2237,30 @@ else
     echo "        output: $_rd_out"
 fi
 
+# #1060: the fallback row's strip is the C0+DEL family range -- the
+# bytewise C1 extension it replaced eats UTF-8 trail bytes (U+00DF =
+# c3 9f leaves a lone invalid c3), corrupting every multibyte message.
+# The stub's stderr carries a real szlig (printf octal escapes, the
+# suite's umlaut-fixture idiom); the row must surface it intact.
+MBGIT="$WORK/mbgit-bin"
+mkdir -p "$MBGIT"
+{
+    echo '#!/bin/sh'
+    echo "printf 'fatal: dubious ownership at stra\\303\\237e path\\n' >&2"
+    echo 'exit 128'
+} >"$MBGIT/git"
+chmod +x "$MBGIT/git"
+_rd_rc=0
+_rd_out="$(PATH="$MBGIT:$PATH" OPK_INSTALL_CONF="$CONF_ME" OPK_DOCTOR_PROC_ROOT="$PROCFIX" \
+    OPK_DOCTOR_OPK="" NO_COLOR=1 setsid sh "$DOCTOR" detect "$PROJ" </dev/null 2>&1)" || _rd_rc=$?
+if [ "$_rd_rc" = 2 ] &&
+    printf '%s' "$_rd_out" | grep -qF "$(printf 'git said: fatal: dubious ownership at stra\303\237e path')"; then
+    pass "1060: multibyte survives the fallback row strip (C0+DEL family range)"
+else
+    fail "1060: multibyte survives the fallback row strip (C0+DEL family range) (rc $_rd_rc)"
+    echo "        output: $_rd_out"
+fi
+
 # unusable path forms are dropped at classify time (charset belt): a
 # single-quote directory and a non-ASCII directory are evidence-class S
 # (fixture A) but never a candidate; the drop count warns under the
