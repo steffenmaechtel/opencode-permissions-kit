@@ -1842,8 +1842,10 @@ check_live "git-protection section storage twin armed (#1066 a A2)" \
     "$LIB" -Fq '_st_gp_stor_show="$(printf'
 check_live "git-protection storage-missing row renders the twin (#1066 a A2)" \
     "$LIB" -Fq 'storage missing: $_st_gp_stor_show'
-check_live "git-protection ON rows render the twin (#1066 a A2)" \
+check_live "git-protection ON >0-project row renders the twin (#1066 a A2)" \
     "$LIB" -Fq 'nailed pointer layout (storage $_st_gp_stor_show)'
+check_live "git-protection ON 0-project row renders the twin (#1066 b C2)" \
+    "$LIB" -Fq 'ON — storage $_st_gp_stor_show; no project'
 if printf '%s\n' "$(live_src "$LIB")" |
     grep -qF 'ui_kv_warn "advisories database" "not checked — kit file sh/advisories.sh outdated (fix: sudo opk update)"'; then
     pass "advisories truncation gate renders a counted warn row (#461 a Q3)"

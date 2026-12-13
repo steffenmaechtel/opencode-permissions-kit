@@ -2102,8 +2102,10 @@ check_live "uninstall arms the git-protection recovery rows with a display twin 
     "$LIB" -Fq '_un_gpr_disp="$(printf'
 check_live "uninstall git-protection WARN row renders the twin (#1066 a A3)" \
     "$LIB" -Fq 'git-protection is configured ($_un_gpr_disp)'
-check_live "uninstall git-protection recovery row renders the twin (#1066 a A3)" \
-    "$LIB" -Fq 'sudo mv $_un_gpr_disp/<name>.git'
+check_live "uninstall git-protection CLI-missing mv row renders the twin (#1066 b C1)" \
+    "$LIB" -Fq '<project>/.git && sudo mv $_un_gpr_disp/<name>.git'
+check_live "uninstall git-protection decline mv row renders the twin (#1066 b C1)" \
+    "$LIB" -Fq 'sudo mv $_un_gpr_disp/<name>.git <project>/.git (per project)'
 # A5 + A8 (issue #1012; b AB4 wording): the revert-batch chown carries --
 # (a planted option-named operand must die as an operand error, never
 # steer chown), and the loop ARMS the stripped root copy for its echo
