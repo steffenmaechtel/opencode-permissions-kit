@@ -156,6 +156,24 @@ its opencode versions are current) — they exist so the upstream diff
 stays green and so even an exotic `opk upgrade-opencode --version`
 pin of an ancient release warns.
 
+## Curation log
+
+| Advisory | Severity | Ranges | Channel | Curated |
+|---|---|---|---|---|
+| GHSA-6rrh-crf8-pfvx | high | `>=2.0.0,<2.2.6` | every | 2026-12, issue #1057 |
+
+The first record a realistic kit install matches: the vulnerable
+component is the 2.x local web UI the kit-deployed binary itself
+serves — upstream ecosystem data is npm, but the packaging path is not
+what is vulnerable (channel-blind upstream, curated any-channel).
+The e2e suites stay unaffected: their 2.x lanes resolve the npm
+`latest` dist-tag — measured 2.5.1 on 2026-12-13, and every version
+the tag moves to sits at or past the 2.2.6 patched floor — while the
+statically pinned versions sit below the window: the 1.x lanes pin
+1.19.6 and the upgrade test's OLD binary pins E2E_OLD_VERSION=1.18.15
+(tests/e2e/lib.sh); no committed e2e check pins the advisory warning
+text.
+
 ## Decisions
 
 | # | Decision | Why |

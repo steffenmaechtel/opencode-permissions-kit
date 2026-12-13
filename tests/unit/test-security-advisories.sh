@@ -259,6 +259,30 @@ if printf '%s' "$(advisories_matching opencode 1.0.100 npm)" | grep -q 'GHSA-vxw
 else
     fail "matching: any-channel record hits npm 1.0.100"
 fi
+# issue #1057 record: 2.x web-UI RCE, any channel — kit installs
+# (standalone) in the 2.0.0-2.2.5 window ARE affected, the first record
+# that warns on a realistic kit install. Both edges discriminate:
+# 1.19.6 sits below the >= edge, 2.2.6 closes it (patched).
+if printf '%s' "$(advisories_matching opencode 2.0.0 standalone)" | grep -q 'GHSA-6rrh-crf8-pfvx'; then
+    pass "matching: the range opens inclusive (standalone 2.0.0 itself hits #1057)"
+else
+    fail "matching: the range opens inclusive (standalone 2.0.0 itself hits #1057)"
+fi
+if printf '%s' "$(advisories_matching opencode 2.2.5 standalone)" | grep -q 'GHSA-6rrh-crf8-pfvx'; then
+    pass "matching: standalone 2.2.5 (kit installs) hits the 2.x RCE advisory (#1057)"
+else
+    fail "matching: standalone 2.2.5 (kit installs) hits the 2.x RCE advisory (#1057)"
+fi
+if [ -z "$(advisories_matching opencode 2.2.6 standalone)" ]; then
+    pass "matching: patched 2.2.6 (kit installs) does not hit (#1057)"
+else
+    fail "matching: patched 2.2.6 (kit installs) does not hit (#1057)"
+fi
+if [ -z "$(advisories_matching opencode 1.19.6 standalone)" ]; then
+    pass "matching: 1.19.6 (below the 2.x range) does not hit (#1057)"
+else
+    fail "matching: 1.19.6 (below the 2.x range) does not hit (#1057)"
+fi
 if [ -z "$(advisories_matching ddev 1.18.21 npm)" ]; then
     pass "matching: other packages do not hit opencode records"
 else
@@ -268,7 +292,7 @@ fi
 # --- 6. ids ------------------------------------------------------------------------------
 
 _ids=$(advisories_ids opencode)
-for want_id in GHSA-632h-h47v-g4x4 GHSA-c83v-7274-4vgp GHSA-vxw4-wv6m-9hhh; do
+for want_id in GHSA-632h-h47v-g4x4 GHSA-c83v-7274-4vgp GHSA-vxw4-wv6m-9hhh GHSA-6rrh-crf8-pfvx; do
     if printf '%s\n' "$_ids" | grep -qxF "$want_id"; then
         pass "ids: $want_id known"
     else
