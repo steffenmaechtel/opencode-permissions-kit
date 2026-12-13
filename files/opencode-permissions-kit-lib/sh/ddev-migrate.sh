@@ -926,11 +926,12 @@ ddev_migrate_import() {
     command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$dm_finderr"
     dm_found=$(find "$dm_dir" -maxdepth 1 -type f -name manifest.conf -print -quit 2>"$dm_finderr")
     if [ -s "$dm_finderr" ]; then
-        # Both argv-derived legs render scrubbed (#1067): the dir twin
-        # above and find's own error line, whose message echoes the
-        # operand bytes back into this row.
-        dm_errshow=$(_ddev_migrate_show "$(head -1 "$dm_finderr")")
-        printf '%s\n' "ddev-migrate: dump directory unreadable — refusing to import from $dm_dirshow ($dm_errshow)"
+        # The dir leg renders scrubbed (pr-01066 a A6); find's own error
+        # line stays as the tool wrote it — its quotearg already escapes
+        # non-printables (\033 becomes literal text, probed 2026-12-14),
+        # so no raw operand byte rides the diagnostic into this row.
+        printf '%s\n' "ddev-migrate: dump directory unreadable — refusing to import from $dm_dirshow""\
+ ($(head -1 "$dm_finderr"))"
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
         return 1
     fi

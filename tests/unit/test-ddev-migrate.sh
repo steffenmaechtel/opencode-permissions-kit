@@ -2268,10 +2268,11 @@ rm -rf "${_w5i:?}"
 # The import argv (the dump dir) used to render raw in the refusal,
 # missing and summary rows while the manifest FILE name rode its armed
 # twin — the ESC byte reached the terminal from the dir leg. Three
-# drives, one per failure shape: the unreadable dir (the row carries
-# find's own error too — the message echoes the operand bytes back),
-# the unreadable manifest, and the tamper/missing/summary loop (the
-# #264 drive shape + a second manifest entry).
+# drives, one per failure shape: the unreadable dir (find's own error
+# quotes the operand, but its quotearg already escapes non-printables —
+# the raw byte never rides the diagnostic, so the needle guards the dir
+# twin), the unreadable manifest, and the tamper/missing/summary loop
+# (the #264 drive shape + a second manifest entry).
 _w1067_show() { # the shipped scrub idiom, for computing expected forms
     printf '%s' "$1" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
 }
@@ -2288,7 +2289,7 @@ chmod 755 "$_w1067a/dump$(printf '\033')x"
 if printf '%s' "$_w1067a_out" |
     grep -qF "refusing to import from $(_w1067_show "$_w1067a/dump$(printf '\033')x") (" &&
     ! printf '%s' "$_w1067a_out" | grep -qF "$(printf '\033')"; then
-    pass "import: the unreadable-dir refusal renders dir + find error scrubbed (pr-01066 a A6)"
+    pass "import: the unreadable-dir refusal renders the dir scrubbed (pr-01066 a A6)"
 else
     fail "import: unreadable-dir refusal must render scrubbed (out=$_w1067a_out) (pr-01066 a A6)"
 fi
