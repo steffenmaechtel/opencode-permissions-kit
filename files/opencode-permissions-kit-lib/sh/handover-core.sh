@@ -103,9 +103,11 @@ _ho_chain_sane() {
     return 0
 }
 
-# _ho_gwalk <root>: the group-write walk — chmod g+w over every
+# _ho_gwalk <root> <copy>: the group-write walk — chmod g+w over every
 # non-symlink entry below <root>, batched through a find worker
-# (#759). Sealed git-protection pointers (.git as a regular FILE with
+# (#759). <copy> is the stripped display twin (_ho_show) of <root> —
+# render-only, the recheck row shows the copy. Sealed git-protection
+# pointers (.git as a regular FILE with
 # the immutable flag, #704/#754) refuse chmod even for root (EPERM —
 # the seal IS the protection) and are SKIPPED: the pointer ships
 # dev:opencode 664 before its nail, so g+w already holds on every
@@ -192,9 +194,11 @@ _ho_gwalk() {
     ' sh "$1" "$2" {} +
 }
 
-# _ho_owalk <root> <user> <group>: the ownership walk — chown -h per
+# _ho_owalk <root> <user> <group> <copy>: the ownership walk — chown -h per
 # entry, batched (#759; replaces the old chown -R -h single command,
-# which could not exclude a sealed pointer). LINKS ARE INCLUDED:
+# which could not exclude a sealed pointer). <copy> is the stripped
+# display twin (_ho_show) of <root> — render-only, the recheck row
+# shows the copy. LINKS ARE INCLUDED:
 # chown -h acts on the link inode itself (lchown) and never
 # dereferences, so every symlink below <root> — scanned or planted
 # after the scan — is re-owned as the new owner own link: the

@@ -1381,9 +1381,10 @@ un_user_remove() {
 # non-printable AND backslash runs collapse run-wise to one '?' each)
 # with the LF leg FIRST (tr converts the interior row-forgery byte to a
 # C0 byte the sed run-collapse covers — sed is line-oriented and would
-# pass the LF through every s/// leg; restores the old tr -d form's LF
-# deletion, review #1064 a A1; the model's own LF residual is issue
-# #943's).
+# pass the LF through every s/// leg; this restores the old tr -d
+# form's no-raw-LF property, where the LF now degrades to one '?' per
+# run instead of being deleted outright, review #1064 a A1 + b B3; the
+# model's own LF residual is issue #943's).
 _un_show() {
     printf '%s' "$1" | tr '\012' '\001' | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
 }

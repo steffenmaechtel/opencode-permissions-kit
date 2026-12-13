@@ -324,8 +324,9 @@ _fsb_pass() {
     # runs collapse run-wise — the batch worker's dash echo cannot
     # re-materialize \n-style sequences into a forged warn row. The tr
     # leg converts the interior LF first (sed is line-oriented; review
-    # #1064 a A1 — restores the old tr -d form's LF deletion; the
-    # model's LF residual is issue #943's).
+    # #1064 a A1 + b B3 — restores the old tr -d form's no-raw-LF
+    # property, the LF degrading to one '?' per run instead of being
+    # deleted outright; the model's LF residual is issue #943's).
     _fsbp_show="$(printf '%s' "$_fsbp_root" | tr '\012' '\001' |
         LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g')"
     if [ -z "$_fsbp_root" ]; then
