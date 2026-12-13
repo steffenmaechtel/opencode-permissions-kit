@@ -1749,6 +1749,10 @@ status_section_backend() {
             sock="${OPENCODE_DOCKER_HOST:-}"
             sockpath="$sock"
             case "$sockpath" in unix://*) sockpath="${sockpath#unix://}" ;; esac
+            # Render strip (issue #992 U5, the #846 idiom): the conf-derived
+            # socket value prints stripped in every verdict row; the raw
+            # value stays the [ -S ]/sudo probe operand below.
+            _st_sock_show="$(printf '%s' "$sock" | tr -d '\000-\037\177')"
             # The opencode user's runtime dir (/run/user/<uid>) is mode 700
             # opencode:opencode, so a non-root status.sh caller cannot stat the
             # socket inside it. Direct stat first; then sudo -n (non-interactive
@@ -1759,11 +1763,11 @@ status_section_backend() {
             # daemon was down). A traversable dir without a socket stays red.
             if [ -n "$sock" ]; then
                 if [ -S "$sockpath" ] 2>/dev/null || sudo -n test -S "$sockpath" 2>/dev/null; then
-                    ui_kv_ok "socket" "reachable — $sock"
+                    ui_kv_ok "socket" "reachable — $_st_sock_show"
                 elif [ -d "$(dirname "$sockpath")" ] && [ ! -x "$(dirname "$sockpath")" ]; then
                     ui_kv "socket" "unknown — needs root to check (run: sudo opk status)"
                 else
-                    ui_kv_bad "socket" "NOT reachable — $sock"
+                    ui_kv_bad "socket" "NOT reachable — $_st_sock_show"
                 fi
             else
                 ui_kv_warn "socket" "not configured"
@@ -1782,12 +1786,16 @@ status_section_backend() {
                 # branch for the probe rationale).
                 sockpath="$sock"
                 case "$sockpath" in unix://*) sockpath="${sockpath#unix://}" ;; esac
+                # Render strip (issue #992 U5, the #846 idiom): the conf-derived
+                # socket value prints stripped in every verdict row; the raw
+                # value stays the [ -S ]/sudo probe operand below.
+                _st_sock_show="$(printf '%s' "$sock" | tr -d '\000-\037\177')"
                 if [ -S "$sockpath" ] 2>/dev/null || sudo -n test -S "$sockpath" 2>/dev/null; then
-                    ui_kv_ok "socket" "reachable — $sock"
+                    ui_kv_ok "socket" "reachable — $_st_sock_show"
                 elif [ -d "$(dirname "$sockpath")" ] && [ ! -x "$(dirname "$sockpath")" ]; then
                     ui_kv "socket" "unknown — needs root to check (run: sudo opk status)"
                 else
-                    ui_kv_bad "socket" "NOT reachable — $sock"
+                    ui_kv_bad "socket" "NOT reachable — $_st_sock_show"
                 fi
             elif command -v podman >/dev/null 2>&1; then
                 # Daemonless podman-CLI path (no socket needed, §9.8).
@@ -1798,7 +1806,11 @@ status_section_backend() {
             fi
             ;;
         *)
-            ui_kv_bad "backend" "unknown ('${CONTAINER_BACKEND:-none}')"
+            # Render strip (issue #992 U5, the #846 idiom): the conf-derived
+            # backend value prints stripped; the empty arm keeps the
+            # "none" naming (the bare ${VAR:-none} semantics).
+            _st_backend_show="$(printf '%s' "${CONTAINER_BACKEND:-}" | tr -d '\000-\037\177')"
+            ui_kv_bad "backend" "unknown ('${_st_backend_show:-none}')"
             ui_detail "re-run install.sh with a rootless backend:"
             ui_detail "sudo bash files/install.sh --container-backend docker-rootless|podman-rootless"
             ;;
@@ -2238,7 +2250,11 @@ _st_ddev_version() {
             ui_kv "ddev version" "$_st_ver"
         fi
     elif [ -n "${DDEV_VERSION:-}" ]; then
-        ui_kv_warn "ddev version" "$DDEV_VERSION (recorded at install time — ddev binary not found now)"
+        # Render strip (issue #992 U5, the #846 idiom): the conf-derived
+        # stamp prints stripped; the live-probe twins above are
+        # regex-bounded at the source (the install-core probe shape).
+        _st_dver_show="$(printf '%s' "${DDEV_VERSION:-}" | tr -d '\000-\037\177')"
+        ui_kv_warn "ddev version" "$_st_dver_show (recorded at install time — ddev binary not found now)"
     fi
 }
 _st_ddev_win_hosts() {
@@ -2830,7 +2846,15 @@ EOF
             # Hit list prints in full mode only — --short reduces the report
             # to the verdict line (the warn row above already counted).
             if [ "$STATUS_SHORT" = false ]; then
-                printf '%s\n' "$scan_hits" | head -20 | sed 's/^/     /'
+                # Render strip (issue #992 U3, the #846 idiom per line): any
+                # local user can plant a deny-pattern-named file whose name
+                # carries control bytes in the scratch dirs — the hit list
+                # prints those names stripped, the raw find output stays
+                # the scan_count's line source above. Indentation moves
+                # into the printf (the sed indent rode the same raw line).
+                printf '%s\n' "$scan_hits" | head -20 | while IFS= read -r _ls_hit; do
+                    printf '     %s\n' "$(printf '%s' "$_ls_hit" | tr -d '\000-\037\177')"
+                done
                 [ "$scan_count" -gt 20 ] && ui_detail "... and $((scan_count - 20)) more"
             fi
             ui_detail "inspect and remove manually (report-only; renamed copies stay invisible)"

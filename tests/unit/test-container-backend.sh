@@ -734,6 +734,78 @@ else
     echo "  pin skipped: the F24 unknown-arm legs need a non-root uid (root reads through 000) (#860 F24)"
 fi
 
+# --- config.sh socket/backend rows: the render strip (#992 U5) ---------------------
+# The conf-derived backend/socket values print STRIPPED (#846 idiom) —
+# ESC/CSI bytes in a hand-edited install.conf must not reach the
+# operator's terminal raw. Same drive shape as the F24 block above
+# (extracted REAL function, recording ui_kv family), but root-safe: the
+# legs only use sockets that do not exist, so the NOT-reachable/unknown
+# arms render without any 000-dir traversal. The recording rows capture
+# the values verbatim — a raw ESC byte would land in the rows file and
+# the no-ESC assertion reds; the stripped residue ([31m…) proves the
+# row still names its value.
+_cbs_fn="$(extract_func "$CONFIG" container_backend_status)"
+if [ -n "$_cbs_fn" ]; then
+    N992="$(work_new)"
+    mkdir -p "$N992/bin"
+    for _t in dirname cat tr; do
+        if _tp="$(command -v "$_t" 2>/dev/null)"; then
+            ln -s "$_tp" "$N992/bin/$_t"
+        fi
+    done
+    printf '%s\n' "$_cbs_fn" >"$N992/fn.sh"
+    _cbs992_sh="$(command -v sh)"
+    _cbs992_run() { # $1 rows $2 backend $3 dock $4 pmsock
+        ROWS="$1" BACKEND="$2" DOCK="$3" PMSOCK="$4" FN="$N992/fn.sh" PATH="$N992/bin" \
+            "$_cbs992_sh" -c '
+            ui_kv() { printf "%s|%s\n" "$1" "$2" >>"$ROWS"; }
+            ui_kv_ok() { ui_kv "$1" "$2"; }
+            ui_kv_bad() { ui_kv "$1" "$2"; }
+            ui_kv_warn() { ui_kv "$1" "$2"; }
+            ui_detail() { :; }
+            UI_GREEN=""; UI_RED=""; UI_YELLOW=""
+            CONTAINER_BACKEND="$BACKEND"
+            OPENCODE_DOCKER_HOST="$DOCK"
+            OPENCODE_PODMAN_SOCKET="$PMSOCK"
+            eval "$(cat "$FN")"
+            container_backend_status
+        ' sh
+    }
+    # docker socket with an ESC-renamed path: the row carries the
+    # stripped bytes, never the raw ESC.
+    : >"$N992/rows-d"
+    _cbs992_run "$N992/rows-d" docker-rootless "unix:///tmp/$(printf '\033[31m')sock" "" >/dev/null 2>&1 || true
+    if grep -qF 'socket|NOT reachable — unix:///tmp/[31msock' "$N992/rows-d" &&
+        ! grep -q "$(printf '\033')" "$N992/rows-d"; then
+        check "config.sh docker socket row renders the ESC-bearing value stripped (#992 U5)" true
+    else
+        check "config.sh docker socket row renders the ESC-bearing value stripped (#992 U5)" false
+    fi
+    # podman twin.
+    : >"$N992/rows-p"
+    _cbs992_run "$N992/rows-p" podman-rootless "" "unix:///tmp/$(printf '\033[31m')podman.sock" >/dev/null 2>&1 || true
+    if grep -qF 'socket|NOT reachable — unix:///tmp/[31mpodman.sock' "$N992/rows-p" &&
+        ! grep -q "$(printf '\033')" "$N992/rows-p"; then
+        check "config.sh podman socket row renders the ESC-bearing value stripped (#992 U5)" true
+    else
+        check "config.sh podman socket row renders the ESC-bearing value stripped (#992 U5)" false
+    fi
+    # unknown backend value with an ESC byte: backend + unknown rows
+    # both stripped.
+    : >"$N992/rows-u"
+    _cbs992_run "$N992/rows-u" "$(printf 'kube\033[31mnetes')" "" "" >/dev/null 2>&1 || true
+    if grep -qF 'backend|kube[31mnetes' "$N992/rows-u" &&
+        grep -qF "backend|unknown 'kube[31mnetes'" "$N992/rows-u" &&
+        ! grep -q "$(printf '\033')" "$N992/rows-u"; then
+        check "config.sh unknown-backend rows render the ESC-bearing value stripped (#992 U5)" true
+    else
+        check "config.sh unknown-backend rows render the ESC-bearing value stripped (#992 U5)" false
+    fi
+    rm -rf "$N992"
+else
+    echo "  pin skipped: container_backend_status not extractable (#992 U5)"
+fi
+
 # --- #902 sweep: the subuid append aborts NAMED ---------------------------------
 # The allocate_range tail appended the recorded range unobserved under the
 # script's set -e — a failing write died un-named before the "Allocated" row.

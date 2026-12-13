@@ -409,6 +409,47 @@ else
     fail "podman-rootless: daemonless install reported via stub podman --version (out=$out)"
 fi
 
+# i)–k) render-strip legs (issue #992 U5): the conf-derived socket and
+#    backend values print STRIPPED (#846 idiom) — ESC/CSI bytes in a
+#    hand-edited install.conf must not reach the terminal raw (row
+#    forgery). The captured output is colorless (ui.sh: no tty → colors
+#    empty), so a raw ESC byte could only come from the conf value —
+#    the no-ESC assertion is the discriminator, the stripped residue
+#    ([31m…) proves the row still names its value.
+# i) docker socket with an ESC-renamed socket path: NOT reachable row
+#    carries the stripped bytes, never the raw ESC.
+rm -f "$SUDO_PROMPT_MARKER"
+out=$(run_case "docker-rootless" "unix:///tmp/$(printf '\033[31m')sock" "" || true)
+if printf '%s' "$out" | grep -qF 'NOT reachable — unix:///tmp/[31msock' &&
+    ! printf '%s' "$out" | grep -q "$(printf '\033')" &&
+    ! printf '%s' "$out" | grep -q "parameter not set" &&
+    [ ! -f "$SUDO_PROMPT_MARKER" ]; then
+    pass "docker-rootless: ESC-bearing socket value renders stripped (#992 U5)"
+else
+    fail "docker-rootless: ESC-bearing socket value leg (out=$out) (#992 U5)"
+fi
+# j) podman twin: the identical strip must hold in the podman arm.
+rm -f "$SUDO_PROMPT_MARKER"
+out=$(run_case "podman-rootless" "" "unix:///tmp/$(printf '\033[31m')podman.sock" || true)
+if printf '%s' "$out" | grep -qF 'NOT reachable — unix:///tmp/[31mpodman.sock' &&
+    ! printf '%s' "$out" | grep -q "$(printf '\033')" &&
+    ! printf '%s' "$out" | grep -q "parameter not set" &&
+    [ ! -f "$SUDO_PROMPT_MARKER" ]; then
+    pass "podman-rootless: ESC-bearing socket value renders stripped (#992 U5)"
+else
+    fail "podman-rootless: ESC-bearing socket value leg (out=$out) (#992 U5)"
+fi
+# k) unknown backend value with an ESC byte: the unknown row renders the
+#    stripped name (the clean twin, leg a, pins the unstripped spelling).
+out=$(run_case "$(printf 'kube\033[31mnetes')" "" "" || true)
+if printf '%s' "$out" | grep -qF "unknown ('kube[31mnetes')" &&
+    ! printf '%s' "$out" | grep -q "$(printf '\033')" &&
+    ! printf '%s' "$out" | grep -q "parameter not set"; then
+    pass "unknown backend value renders stripped (#992 U5)"
+else
+    fail "unknown backend value leg (out=$out) (#992 U5)"
+fi
+
 # --- 1b. root-equivalent access audit (issue #37) --------------------------------
 # The audit ships two pure helpers (stat math only); they are extracted and
 # unit-tested directly, plus static assertions on the section wiring.
@@ -4053,13 +4094,13 @@ if [ -n "$_lk_block" ] && printf '%s' "$_lk_block" | grep -q 'agent config unsca
     # python3 fixture drivers, so the "pin fails named" benefit is
     # unreachable here; the guard keeps the stub-build class clean,
     # nothing more (#957 a A2).
-    for _lk_t in python3 grep find sort head sed; do
+    for _lk_t in python3 grep find sort head sed tr; do
         command -v "$_lk_t" >/dev/null 2>&1 || continue
         ln -s "$(command -v "$_lk_t")" "$_lk_work/bin/$_lk_t"
     done
     # bin-nopy3: everything except python3 — drives the else arm's
     # python3-gone leg (#379 a F5): the row must render its own cause.
-    for _lk_t in grep find sort head sed; do
+    for _lk_t in grep find sort head sed tr; do
         ln -s "$(command -v "$_lk_t")" "$_lk_work/bin-nopy3/$_lk_t"
     done
     printf '{"top": 1}\n' >"$_lk_work/cfg.jsonc"
@@ -4107,6 +4148,28 @@ if [ -n "$_lk_block" ] && printf '%s' "$_lk_block" | grep -q 'agent config unsca
         pass "unscannable-config arm: still a counted warn (issue #217)"
     else
         fail "unscannable-config arm: still a counted warn (out=$_out)"
+    fi
+    # Hit-list render strip (#992 U3): any local user can plant a
+    # deny-pattern-named file whose name carries control bytes in the
+    # scratch dirs — the section exists to flag exactly those files, so a
+    # raw ESC byte would forge rows in the operator's terminal. A stub
+    # parser prints the pattern, the scan dir holds a clean hit and an
+    # ESC-renamed twin: both render indented and STRIPPED, no ESC byte
+    # reaches the captured output (colorless capture — the no-ESC
+    # assertion is the discriminator).
+    printf 'import sys\nsys.stdout.write("*.env\\n")\n' >"$_lk_work/parser-prints.py"
+    chmod +x "$_lk_work/parser-prints.py"
+    mkdir -p "$_lk_work/scan-dir"
+    : >"$_lk_work/scan-dir/.env"
+    : >"$_lk_work/scan-dir/$(printf '\033[31m.env')"
+    _out=$(_lk_run "$_lk_work/cfg.jsonc" "$_lk_work/parser-prints.py") || true
+    if printf '%s' "$_out" | grep -qF 'warn: 2 match(es)' &&
+        printf '%s' "$_out" | grep -qF '/[31m.env' &&
+        printf '%s' "$_out" | grep -qF '/.env' &&
+        ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+        pass "leak-scan hit list: ESC-bearing hit name renders stripped, indent kept (#992 U3)"
+    else
+        fail "leak-scan hit-list strip leg (out=$_out) (#992 U3)"
     fi
 else
     fail "leak-scan outer block extractable from status.sh (issue #217)"

@@ -368,18 +368,19 @@ fi
 # The twin + install-core sanitize lines: live-source COUNT pins (the
 # #857 a F5 completion — the behavioral drive for these two sites needs
 # the tui staging / the install flow; the construct line is the pinned
-# surface, comment-strip ridden). update-core carries exactly THREE tr
+# surface, comment-strip ridden). update-core carries exactly FOUR tr
 # idiom sites (current_opencode_major + the sync_tui_registration twin +
-# the #932 W1+S2 group re-stamp gate's sanitize), install-core exactly
-# three (the OPENCODE_MAJOR stamp + the #872 DEFAULT_USER extraction
-# sanitize + the #872 _oc_grp_disp display copy) — a deleted or
-# commented-out sanitize line drops its count and reds.
+# the #932 W1+S2 group re-stamp gate's sanitize + the #992 U5
+# DDEV_VERSION re-stamp gate's sanitize), install-core exactly three
+# (the OPENCODE_MAJOR stamp + the #872 DEFAULT_USER extraction sanitize
+# + the #872 _oc_grp_disp display copy) — a deleted or commented-out
+# sanitize line drops its count and reds.
 _tr_uc=$(live_src "$LIB" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
 _tr_ic=$(live_src "$INSTALL_CORE" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
-if [ "$_tr_uc" = "3" ] && [ "$_tr_ic" = "3" ]; then
-    pass "major stamp: all six sanitize sites live (update-core x3, install-core x3) (#842, #857 a F5, #872, #932 W1+S2)"
+if [ "$_tr_uc" = "4" ] && [ "$_tr_ic" = "3" ]; then
+    pass "major stamp: all seven sanitize sites live (update-core x4, install-core x3) (#842, #857 a F5, #872, #932 W1+S2, #992 U5)"
 else
-    fail "major stamp: sanitize site drift (update-core=$_tr_uc/3 install-core=$_tr_ic/3) (#842, #857 a F5, #872, #932 W1+S2)"
+    fail "major stamp: sanitize site drift (update-core=$_tr_uc/4 install-core=$_tr_ic/3) (#842, #857 a F5, #872, #932 W1+S2, #992 U5)"
 fi
 
 # --- 9. ddev stamp probe: the old stamp survives when nothing answers --------------
@@ -1489,6 +1490,57 @@ if [ "$_w1n_rc" -ne 0 ] &&
     pass "group re-stamp: a newline-bearing group value cannot inject conf lines (#932 W1+S2)"
 else
     fail "group re-stamp newline arm broken (rc=$_w1n_rc out=$_w1n_out) (#932 W1+S2)"
+fi
+# --- #992 U5: the DDEV_VERSION re-stamp write arm is charset-gated too ------------
+# update_finalize_install_conf interpolates NEW_DDEV_VERSION (the conf
+# fallback that survives both probes is read quote-strip-only from the
+# hand-editable conf, update_finalize_ddev_stamp) into the root-sourced
+# conf — the #932 W1+S2 shape at the sibling key above. The gate refuses
+# loud before any staging: garbage dies named with the sanitized form,
+# the injected line never lands, the live conf keeps its bytes. The
+# GREEN path through the gate is exercised by every existing drive
+# above (NEW_DDEV_VERSION=1.2.3 — the write only happens after both
+# gates passed). Driven through the real function, the #902 a A7
+# injection shape.
+cp "$WORK/conf/install.conf" "$WORK/conf/install.conf.ndv-before"
+_ndv_rc=0
+_ndv_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
+    NEW_OPENCODE_GROUP=ocgrp NEW_DDEV_VERSION="1.2.3 beta" KIT_BRANCH=stable VERSION=9.9.9
+    export NEW_OPENCODE_GROUP NEW_DDEV_VERSION KIT_BRANCH VERSION
+    die() { echo "die: $*"; exit 1; }
+    _tmp_track() { :; }
+    ui_success() { :; }
+    log() { :; }
+    sudo() { "$@"; }
+    . "$1"
+    update_finalize_install_conf
+' _ "$LIB" 2>&1) || _ndv_rc=$?
+if [ "$_ndv_rc" -ne 0 ] &&
+    printf '%s\n' "$_ndv_out" | grep -qF "refusing to write install.conf — DDEV_VERSION has an invalid value ('1.2.3?beta')" &&
+    cmp -s "$WORK/conf/install.conf" "$WORK/conf/install.conf.ndv-before"; then
+    pass "ddev re-stamp: a garbage NEW_DDEV_VERSION dies named, the conf untouched (#992 U5)"
+else
+    fail "ddev re-stamp garbage arm broken (rc=$_ndv_rc out=$_ndv_out) (#992 U5)"
+fi
+_ndvn_rc=0
+_ndvn_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
+    NEW_OPENCODE_GROUP=ocgrp NEW_DDEV_VERSION=$(printf "1.2.3\nOPENCHAMBER_POLICY=no") KIT_BRANCH=stable VERSION=9.9.9
+    export NEW_OPENCODE_GROUP NEW_DDEV_VERSION KIT_BRANCH VERSION
+    die() { echo "die: $*"; exit 1; }
+    _tmp_track() { :; }
+    ui_success() { :; }
+    log() { :; }
+    sudo() { "$@"; }
+    . "$1"
+    update_finalize_install_conf
+' _ "$LIB" 2>&1) || _ndvn_rc=$?
+if [ "$_ndvn_rc" -ne 0 ] &&
+    printf '%s\n' "$_ndvn_out" | grep -qF 'refusing to write install.conf — DDEV_VERSION' &&
+    cmp -s "$WORK/conf/install.conf" "$WORK/conf/install.conf.ndv-before" &&
+    ! grep -qF 'OPENCHAMBER_POLICY=no' "$WORK/conf/install.conf"; then
+    pass "ddev re-stamp: a newline-bearing version value cannot inject conf lines (#992 U5)"
+else
+    fail "ddev re-stamp newline arm broken (rc=$_ndvn_rc out=$_ndvn_out) (#992 U5)"
 fi
 # V3 (#1036 a V3): the finalize gate probes at the write's authority —
 # see the test-install-core authority note (cross-authority property,

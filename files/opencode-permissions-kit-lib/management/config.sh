@@ -840,11 +840,21 @@ container_backend_status() {
         ui_detail "sudo bash files/install.sh --container-backend docker-rootless"
         return
     fi
-    ui_kv "backend" "$backend"
+    # Render strip (issue #992 U5, the #846 idiom): the conf-derived
+    # backend value prints stripped in every row; the case below keeps
+    # the raw value as its compare operand.
+    local backend_show
+    backend_show="$(printf '%s' "$backend" | tr -d '\000-\037\177')"
+    ui_kv "backend" "$backend_show"
     case "$backend" in
         docker-rootless)
             if [ -n "${OPENCODE_DOCKER_HOST:-}" ]; then
                 local sock="$OPENCODE_DOCKER_HOST" sp="${OPENCODE_DOCKER_HOST#unix://}"
+                # Render strip (issue #992 U5, the #846 idiom): the conf-derived
+                # socket value prints stripped in every verdict row; the raw
+                # value stays the [ -S ] probe operand below.
+                local sock_show
+                sock_show="$(printf '%s' "$sock" | tr -d '\000-\037\177')"
                 # The unknown arm (the status-core twin, #841): the
                 # socket's parent exists but is not traversable by the
                 # caller — the state is UNKNOWN, not broken (a red
@@ -855,11 +865,11 @@ container_backend_status() {
                 # mode makes the arm load-bearing there (the 700
                 # runtime-parent case).
                 if [ -S "$sp" ]; then
-                    ui_kv "socket" "reachable — $sock" "$UI_GREEN"
+                    ui_kv "socket" "reachable — $sock_show" "$UI_GREEN"
                 elif [ -d "$(dirname "$sp")" ] && [ ! -x "$(dirname "$sp")" ]; then
                     ui_kv "socket" "unknown — parent dir not traversable"
                 else
-                    ui_kv "socket" "NOT reachable — $sock" "$UI_RED"
+                    ui_kv "socket" "NOT reachable — $sock_show" "$UI_RED"
                 fi
             else
                 ui_kv "socket" "not configured" "$UI_YELLOW"
@@ -868,12 +878,17 @@ container_backend_status() {
         podman-rootless)
             if [ -n "${OPENCODE_PODMAN_SOCKET:-}" ]; then
                 local sp="${OPENCODE_PODMAN_SOCKET#unix://}"
+                # Render strip (issue #992 U5, the #846 idiom): the conf-derived
+                # socket value prints stripped in every verdict row; the raw
+                # value stays the [ -S ] probe operand below.
+                local sock_show
+                sock_show="$(printf '%s' "${OPENCODE_PODMAN_SOCKET:-}" | tr -d '\000-\037\177')"
                 if [ -S "$sp" ]; then
-                    ui_kv "socket" "reachable — $OPENCODE_PODMAN_SOCKET" "$UI_GREEN"
+                    ui_kv "socket" "reachable — $sock_show" "$UI_GREEN"
                 elif [ -d "$(dirname "$sp")" ] && [ ! -x "$(dirname "$sp")" ]; then
                     ui_kv "socket" "unknown — parent dir not traversable"
                 else
-                    ui_kv "socket" "NOT reachable — $OPENCODE_PODMAN_SOCKET" "$UI_RED"
+                    ui_kv "socket" "NOT reachable — $sock_show" "$UI_RED"
                 fi
             elif command -v podman >/dev/null 2>&1; then
                 ui_kv "podman CLI" "installed" "$UI_GREEN"
@@ -882,7 +897,7 @@ container_backend_status() {
             fi
             ;;
         *)
-            ui_kv "backend" "unknown '$backend' — re-run install.sh with a rootless backend" "$UI_YELLOW"
+            ui_kv "backend" "unknown '$backend_show' — re-run install.sh with a rootless backend" "$UI_YELLOW"
             ;;
     esac
 }

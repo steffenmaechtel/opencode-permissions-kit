@@ -139,8 +139,8 @@ Key notes:
   fallback, handover and the heal hooks (git-protection's per-call
   helper gate bounces quietly; `opk update`'s pre-flight notice
   surfaces the value) — and every writer of the keys refuses to write
-  a shape-invalid `OPENCODE_GROUP` / backend value into the conf at
-  all (the file is sourced by root-run kit code).
+  a shape-invalid `OPENCODE_GROUP` / backend / `DDEV_VERSION` value
+  into the conf at all (the file is sourced by root-run kit code).
 - `DDEV_VERSION` is a fallback — `status.sh` reports the live
   `ddev --version` (directly, or through the ddev-as-opencode helper when
   run as root, since ddev ≥ 1.25.4 refuses root).
