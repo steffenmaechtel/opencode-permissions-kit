@@ -169,8 +169,10 @@ what is vulnerable (channel-blind upstream, curated any-channel).
 The e2e suites stay unaffected: their 2.x lanes resolve the npm
 `latest` dist-tag — measured 2.5.1 on 2026-12-13, and every version
 the tag moves to sits at or past the 2.2.6 patched floor — while the
-1.x lanes pin 1.19.6 statically; no committed e2e check pins the
-advisory warning text.
+statically pinned versions sit below the window: the 1.x lanes pin
+1.19.6 and the upgrade test's OLD binary pins E2E_OLD_VERSION=1.18.15
+(tests/e2e/lib.sh); no committed e2e check pins the advisory warning
+text.
 
 ## Decisions
 
