@@ -211,7 +211,16 @@ wrapper_refusal() {
     if [ "$VALID" != true ] && [ "$HEADLESS" != true ]; then
         echo ""
         echo "  ${RED}ERROR: opencode cannot be started here${NC}"
-        echo "  ${YELLOW}$CWD${NC} is not a valid project directory."
+        # printf %s, not echo (issue #964 a W8, the note() #211 a F29
+        # discipline): dash echo interprets \-spelled escapes — a cwd
+        # named like one garbled the row; %s prints the bytes literally.
+        # The cwd renders STRIPPED (pr-01059 a a1, the #968 W11 idiom
+        # this function's listing rows already carry): a
+        # control-byte-named directory must not re-materialize its
+        # bytes in the terminal. The raw CWD stays the membership
+        # compare's operand above.
+        _wr_cwd_show="$(printf '%s' "$CWD" | tr -d '\000-\037\177')"
+        printf '  %s\n' "${YELLOW}$_wr_cwd_show${NC} is not a valid project directory."
         echo ""
         echo "  Valid project directories:"
         if [ -f "$PROJECTS_CONF" ] && [ -s "$PROJECTS_CONF" ]; then
@@ -277,10 +286,20 @@ wrapper_refusal() {
 
 wrapper_banner() {
     if [ "$HEADLESS" != true ]; then
-        echo ""
-        echo "  ${GREEN}SECURED BY opencode permissions kit ($VERSION)${NC}"
-        echo "  ${CYAN}@steffenmaechtel/opencode-permissions-kit${NC}"
-        echo ""
+        # The stamp prints SANITIZED (issue #964 a W7, the bin/opk
+        # #842-class doctrine for the same conf value): every byte
+        # outside A-Za-z0-9_.- becomes '?' before the banner renders
+        # it — dash echo would interpret \-spelled escapes, and real
+        # control bytes pass any echo. The value stays raw for the
+        # update-note compare below (wrapper_update_note).
+        _wb_ver_show="$(printf '%s' "$VERSION" | tr -c 'A-Za-z0-9_.-' '?')"
+        # printf %s, not echo (issue #964 a W8): the color vars carry
+        # real ESC bytes which %s passes untouched; the scrubbed stamp
+        # renders literally.
+        printf '\n'
+        printf '  %s\n' "${GREEN}SECURED BY opencode permissions kit ($_wb_ver_show)${NC}"
+        printf '  %s\n' "${CYAN}@steffenmaechtel/opencode-permissions-kit${NC}"
+        printf '\n'
     fi
 }
 
@@ -985,7 +1004,11 @@ wrapper_serve_cwd_fallback() {
             [ -n "$SERVE_FALLBACK" ] && [ "$(cwd_probe "$SERVE_FALLBACK")" = "readable" ] || SERVE_FALLBACK=""
         fi
         note "${RED}WARNING: the server working directory is not readable by the opencode user:${NC}"
-        note "${YELLOW}$CWD${NC}"
+        # The cwd renders STRIPPED (pr-01059 a a2, the #968 W11 idiom
+        # this function's fallback row already carries): raw bytes in
+        # the directory name must not reach the terminal.
+        _scf_cwd_show="$(printf '%s' "$CWD" | tr -d '\000-\037\177')"
+        note "${YELLOW}$_scf_cwd_show${NC}"
         note "${YELLOW}Config load fails there — /session, /config and /project would answer HTTP 500.${NC}"
         if [ -n "$SERVE_FALLBACK" ]; then
             # The #846 strip idiom on the rendered text (issue #968 W11):
@@ -1026,7 +1049,12 @@ wrapper_login_cwd_fallback() {
         if [ "$(cwd_probe "$CWD")" = "unreadable" ]; then
             LOGIN_FALLBACK=$(getent passwd opencode 2>/dev/null | cut -d: -f6 || true)
             if [ -n "$LOGIN_FALLBACK" ] && [ "$(cwd_probe "$LOGIN_FALLBACK")" = "readable" ]; then
-                note "${YELLOW}Login runs from $LOGIN_FALLBACK (the current directory is not readable${NC}"
+                # The fallback renders STRIPPED (pr-01059 a a3, the
+                # serve twin's #968 W11 idiom — same getent source): raw
+                # bytes in the home field must not reach the terminal.
+                # The cd below keeps the raw operand.
+                _lcf_show="$(printf '%s' "$LOGIN_FALLBACK" | tr -d '\000-\037\177')"
+                note "${YELLOW}Login runs from $_lcf_show (the current directory is not readable${NC}"
                 note "${YELLOW}by the opencode user; device logins carry no project context).${NC}"
                 note ""
                 cd "$LOGIN_FALLBACK" 2>/dev/null || true

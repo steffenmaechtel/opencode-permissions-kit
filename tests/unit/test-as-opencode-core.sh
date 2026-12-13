@@ -572,6 +572,94 @@ else
     pass "serve fallback render strip (#968 W11): no raw ESC byte in the fallback notes"
 fi
 
+# pr-01059 a a1: the refusal's cwd row renders the directory STRIPPED
+# (the W11 idiom this function's listing rows carry) — a
+# control-byte-named cwd must not re-materialize its bytes in the
+# terminal row. The raw CWD stays the membership compare's operand
+# above; the conf is absent so no listing row can carry a stray byte.
+_rf2_rc=0
+_rf2_out="$(
+    (
+        . "$LIB"
+        HEADLESS=false
+        RED='' YELLOW='' NC=''
+        CWD="$WORK/form/esc$(printf '\033')cwd-inj"
+        VALID=false
+        PROJECTS_CONF="$WORK/form/no-such-conf"
+        wrapper_refusal
+    ) 2>&1
+)" || _rf2_rc=$?
+if [ "${_rf2_rc:-0}" -eq 1 ] &&
+    printf '%s' "$_rf2_out" | grep -qF "$WORK/form/esccwd-inj is not a valid project directory" &&
+    ! printf '%s' "$_rf2_out" | grep -q "$(printf '\033')"; then
+    pass "refusal cwd row renders control-byte-stripped (pr-01059 a a1)"
+else
+    fail "refusal cwd row strip (pr-01059 a a1, rc=${_rf2_rc:-0} out=$_rf2_out)"
+fi
+
+# pr-01059 a a2: the serve arm's cwd warning row renders STRIPPED (the
+# W11 idiom the fallback row carries) — the raw CWD stays the probe's
+# operand (the stub keeps the hostile cwd unreadable so the arm fires,
+# every other path readable so the fallback resolution walks the
+# absent conf and renders no byte-bearing row). With the conf absent
+# the lib falls through to the REAL getent home (as-opencode-core.sh
+# names the third resolution stage): hosts with an opencode user
+# render its "Falling back to" row — the needle anchors on the
+# hostile-cwd rows and a real home carries no control bytes, so the
+# ESC-absence leg holds (pr-01059 b b3).
+_scf2_out="$(
+    (
+        . "$LIB"
+        RED='' YELLOW='' NC='' HEADLESS=false
+        CWD="$WORK/serve/esc$(printf '\033')cwd-inj"
+        cwd_probe() {
+            case "$1" in
+                "$CWD") printf unreadable ;;
+                *) printf readable ;;
+            esac
+        }
+        PROJECTS_CONF="$WORK/serve/no-such-conf"
+        wrapper_serve_cwd_fallback serve
+    ) 2>&1
+)" || true
+if printf '%s' "$_scf2_out" | grep -qF "$WORK/serve/esccwd-inj" &&
+    ! printf '%s' "$_scf2_out" | grep -q "$(printf '\033')"; then
+    pass "serve cwd warning row renders control-byte-stripped (pr-01059 a a2)"
+else
+    fail "serve cwd row strip (pr-01059 a a2, out=$_scf2_out)"
+fi
+
+# pr-01059 a a3: the login fallback renders the getent home STRIPPED
+# (the serve twin's W11 idiom — same source); the cd below the rows
+# keeps the raw operand. The getent stub feeds a hostile home, the
+# probe stub keeps it readable so the arm fires and the cwd unreadable.
+_lcf_out="$(
+    (
+        . "$LIB"
+        RED='' YELLOW='' NC='' HEADLESS=false
+        CWD="$WORK/login/unreachable-cwd"
+        _lcf_home="$WORK/login/esc$(printf '\033')home"
+        getent() {
+            case "$1" in
+                passwd) printf 'opencode:x:1000:1000::%s\n' "$_lcf_home" ;;
+            esac
+        }
+        cwd_probe() {
+            case "$1" in
+                "$CWD") printf unreadable ;;
+                *) printf readable ;;
+            esac
+        }
+        wrapper_login_cwd_fallback console
+    ) 2>&1
+)" || true
+if printf '%s' "$_lcf_out" | grep -qF "Login runs from $WORK/login/eschome" &&
+    ! printf '%s' "$_lcf_out" | grep -q "$(printf '\033')"; then
+    pass "login fallback renders the control-byte-stripped home (pr-01059 a a3)"
+else
+    fail "login fallback strip (pr-01059 a a3, out=$_lcf_out)"
+fi
+
 # 7e. wiring census: the gate sits in every conf loop -- one call in
 # the validation and in the listing, two in the serve fallback (one
 # per pass) -- and the lib's conf-reading loops number exactly those

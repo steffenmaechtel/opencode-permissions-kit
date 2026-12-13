@@ -23,7 +23,7 @@ ab202a944c72949102b4ec09e75d788a28e4ad85d455c9ce8707f21585be4ba9  files/opencode
 3a1c23aeec59d985d574bcbc50420f3e318c51ce5c30685e5bb9b54c3615d971  files/opencode-permissions-kit-lib/py/jsonc-parser.py
 ae44a68448986b1aabecf2491807985a9e3dfb96ec21737a36755c299bb99940  files/opencode-permissions-kit-lib/py/tui-register.py
 dcb8b17188cab386608f95f5e4b2fe3ae0a0cf87e624c4661be08074f32fa1e8  files/opencode-permissions-kit-lib/sh/advisories.sh
-18d8505f759ddc3cd122a0846ea2df0595cd5fa39f6e68e44e7f7f1ec6c9a024  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
+667a4c6ebe94702bc4c724b402d482fbfb37b7b928d9cdb4d791f41418688e34  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
 ec48bb7cc2e1b10659f906a8ed549eadfac279195b140cf7a653af21d853c0c7  files/opencode-permissions-kit-lib/sh/ddev-handover.sh
 1eca99aec2daaf84ebc4cd1f92eebf74a761d2cadb574dade4278417ef8272a0  files/opencode-permissions-kit-lib/sh/ddev-hosts.sh
 0a392ac79f13f6b4690c4af5a7b75b3992ef59bcee7093207e31290e32faa515  files/opencode-permissions-kit-lib/sh/ddev-migrate.sh
@@ -32,7 +32,7 @@ c963d25b2a964bcb7e2e4b7cdc86a7126a155d1e21d815a3b3ef54b2aa19bfa7  files/opencode
 b21c371d75d850e6e3020da3a98a050c6d491f85dc9f4dda6da61621b1db94c3  files/opencode-permissions-kit-lib/sh/doctor-core.sh
 52f92f90fdf907dd2c85d7811ff47f353439e36c1637f04a01c834b50863bfee  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
-ba311c405eba55ea718e6d6f775f2a18ef049c01ef50cb6e39a0fcbf79a0f58d  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
+6dd73379b18824a720a180ed6e42e7ce00aa5e7c098e570d82bcf2f6f14f826d  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 29d0f2b4dd6363ac291273472d8cd34b4de6da7b323d8198b7703bb997d58b01  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 8c55bc957e406fb0a4f5303034fe4356095483e8d31762f30bfaff9102812ee0  files/opencode-permissions-kit-lib/sh/handover-core.sh
 09e06e8c7505f87c031d4a15ead9d8f7df9ea32ed9bb0046d3978f98d4639524  files/opencode-permissions-kit-lib/sh/install-core.sh
@@ -48,15 +48,15 @@ ff880d333025290670b7f0ddb8c07b015256cf7df4e68b47ae0daf27205c368b  files/opencode
 120c92dd3c21c955213090b18523bb62883dcf1a1346f1c0ee89d69da378196b  files/opencode-permissions-kit-lib/sh/tui-plugin.sh
 258e56abd1d9f1a115cb24fbe38c91e17da80d321cec2bcafb55b0a99fee8fc9  files/opencode-permissions-kit-lib/sh/ui.sh
 483098e4f767adb50eb220d117175cd06caba49b65435b90a7288da902a54777  files/opencode-permissions-kit-lib/sh/uninstall-core.sh
-b84c5ae854e30e7286c258f7108e1bced15d9cba829e872e35e3197a9c869f2f  files/opencode-permissions-kit-lib/sh/update-check.sh
+dd84590418da6ca3025098cd30f430c88343fbe0ba8643e6eaf15d9e61227d9a  files/opencode-permissions-kit-lib/sh/update-check.sh
 be8ed8a4a2c81342e87377dc133c0311ae3d23042576d5fc67cefa028ca0bf87  files/opencode-permissions-kit-lib/sh/update-core.sh
 8bc583c60527f15eb32c13ab37e434cbfa30135db3fe71a3eec1d5f535530ced  files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh
 d41a68d37337dff3c6316da2d975ec760b8df92b816be0f6d0a24df67c7ad93d  files/opencode-permissions-kit-lib/templates/AGENTS-HOST.md
 2fc5c12cfc89bfdb42bbf0b52f30a9432e9642a6383fe626ed4b87895d66218b  files/opencode-permissions-kit-lib/templates/opencode-deny-all.jsonc
 90470a99cd384017da554111bd0c0a45addaaf7eefdb4fb822f7b83a1c2fc9a7  files/opencode-permissions-kit-lib/templates/opencode.jsonc
 fbee5ed8182fc86a3d80db7caa35cef399c5dfb4dba5d39fa172c90276b0ffca  files/opencode-permissions-kit-lib/templates/sudoers.template
-a57746111d521f464b2954b296e2dbc26d579b7f2d44bb811ea147ca3a3a4a2a  files/opencode-permissions-kit-lib/tui/kit-mode-2x.tsx
-b944448c21e981b99eab4e2da34d01bd47fd64f4ddec5fd9e54f396a3071298d  files/opencode-permissions-kit-lib/tui/kit-mode.tsx
+5a12a714dcef874e74d1f0ee5de28cfebd4ef9c25aae057ea8856a3ab5cd2938  files/opencode-permissions-kit-lib/tui/kit-mode-2x.tsx
+38baf1c35a455b85463f38d918c3672f1a577494f9fe8bbdda79887fdb0d4057  files/opencode-permissions-kit-lib/tui/kit-mode.tsx
 617499587b5d63f2ddf54e4bfa2bb56a02cdb5f4a54a7668681a701535e58fa8  files/opencode-permissions-kit-lib/tui/opencode-danger.theme.json
 b9a55af810de2008638b06c23c3a7729dd5fe2068faa08e2ca509f91ea5314c2  files/opencode-permissions-kit-lib/tui/tui-danger.json
 cd792acda86659594540da618c9808f54cf6724518bfd6033a443cb9fee9b72d  files/opencode-permissions-kit-lib/tui/tui.json

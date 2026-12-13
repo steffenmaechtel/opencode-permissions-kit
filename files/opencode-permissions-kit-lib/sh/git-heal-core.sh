@@ -933,8 +933,19 @@ _git_heal_status() {
             # across the two surfaces the how-to documents as parallel.
             # Guard hint mirrors the status-core/doctor-core twins; its
             # #818 a G3 cite moved here from the rendered rows.
+            _ghc_stt_cur=""
+            # rc absorbed (pr-01059 a a5): the state word above already
+            # consumed the rc-2 multi-valued refusal (unknown) — this
+            # display-only re-read degrades to the empty-parens row on
+            # a mid-run race, the pre-inline-call shape.
+            _ghc_stt_cur=$(_ghc_dev_hooks_path "$_ghc_stt_dev") || true
+            # Display twin of the git-config-derived hooksPath value
+            # (issue #964 G3, the #846 idiom — the on/off twins ride
+            # #1012 f AF2): the status row renders STRIPPED; the state
+            # word above kept the raw read-back for its compare.
+            _ghc_stt_cur_show="$(printf '%s' "$_ghc_stt_cur" | tr -d '\000-\037\177')"
             ui_info "git-heal: OFF — core.hooksPath holds a foreign value"
-            ui_info "        ($(_ghc_dev_hooks_path "$_ghc_stt_dev")) — heal hooks not in effect;"
+            ui_info "        ($_ghc_stt_cur_show) — heal hooks not in effect;"
             ui_info "        'sudo opk git-heal on' refuses foreign values —"
             ui_info "        remove the value yourself, then re-run it (git heal on guard)"
             ;;
@@ -1004,7 +1015,14 @@ _git_heal_status() {
         # encountered, output still collected). BOTH .git shapes
         # (#777): classic directories and pointer FILES.
         find "$_ghc_stt_root" -name .git \( -type d -o -type f \) >>"$_ghc_stt_raw" 2>/dev/null ||
-            ui_detail "git-heal: lockout rows may be incomplete under $_ghc_stt_root (unreadable)"
+            {
+                # The root renders STRIPPED (pr-01059 a a4, the #846
+                # idiom this function's lockout rows carry): the
+                # conf-line render class is separate from the #674 b D2
+                # gate skip.
+                _ghc_stt_rootshow="$(printf '%s' "$_ghc_stt_root" | tr -d '\000-\037\177')"
+                ui_detail "git-heal: lockout rows may be incomplete under $_ghc_stt_rootshow (unreadable)"
+            }
     done <"$_ghc_stt_conf"
     # Resolve in the MAIN shell (the on-sweep twin's #777 shape):
     # directories pass through, pointer files through _ghc_pt_target,

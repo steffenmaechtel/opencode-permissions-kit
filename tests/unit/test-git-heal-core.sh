@@ -77,6 +77,21 @@ if [ "${_ag3_n:-0}" -eq 2 ]; then
 else
     fail "git-heal: the find-derived display family found ${_ag3_n:-0} of 2 (#1012 g AG3)"
 fi
+# G3 (issue #964): the status foreign rows render the git-config-derived
+# hooksPath value STRIPPED — the third sibling of the on/off twins
+# (#1012 f AF2, the #846 idiom). The arm leg greps the FULL arming line
+# (printf + the tr RANGE — a narrowed strip must red, pr-01059 a a6)
+# and the count leg keeps armed+rendered = 2; both legs ride the
+# comment-strip sed (the #261 survivor trap — the operand is a sed
+# block, the inline strip is the sanctioned stdin shape).
+_ghc_g3_block="$(sed -n '/^_git_heal_status() {/,/^}$/p' "$CORE" | sed 's/^[[:space:]]*#.*$//')"
+_ghc_g3_arm="$(printf '%s\n' "$_ghc_g3_block" | grep -cF "_ghc_stt_cur_show=\"\$(printf '%s' \"\$_ghc_stt_cur\" | tr -d '\\000-\\037\\177')\"" || true)"
+_ghc_g3_n="$(printf '%s\n' "$_ghc_g3_block" | grep -cF '_ghc_stt_cur_show' || true)"
+if [ "${_ghc_g3_arm:-0}" -eq 1 ] && [ "${_ghc_g3_n:-0}" -eq 2 ]; then
+    pass "git-heal status: foreign row renders the stripped value (#964 G3)"
+else
+    fail "git-heal: the status foreign display family found arm=${_ghc_g3_arm:-0} (want 1), n=${_ghc_g3_n:-0} (want 2) (#964 G3, pr-01059 a a6)"
+fi
 WORK="$(work_new)"
 
 # The unit overrides every GH_* consumer documents (git-heal-core.sh
@@ -2637,6 +2652,30 @@ if [ "$(id -u)" != 0 ]; then
 else
     echo "  pin skipped: find-notice arm needs a non-root uid (root reads through 000) (#818 a T4)"
 fi
+# pr-01059 a a4: the find-notice ROOT renders STRIPPED (the #846 idiom
+# this function's lockout rows carry) — a control-byte-named unreadable
+# root must not re-materialize its bytes in the notice. The root itself
+# is chmod 000 (find dies rc 1 ON the root operand, not a subtree), so
+# the notice names the hostile root; root reads through the 000, hence
+# the non-root guard (#818 a T4). The prior conf is restored so the ON
+# drive below keeps its fixture.
+if [ "$(id -u)" != 0 ]; then
+    _ghc_a4_root="$WORK/zone/esc$(printf '\033')root"
+    mkdir "$_ghc_a4_root"
+    chmod 000 "$_ghc_a4_root"
+    printf '%s\n' "$_ghc_a4_root" >"$CONF"
+    _out=$(_core_run 'INSTALL_CONF="$WORK/install-render.conf" _git_heal_status')
+    if printf '%s' "$_out" | grep -qF "lockout rows may be incomplete under $WORK/zone/escroot (unreadable)" &&
+        ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+        pass "status renderer: find-notice root renders control-byte-stripped (pr-01059 a a4)"
+    else
+        fail "status renderer: find-notice strip arm (pr-01059 a a4, out=$(printf '%s' "$_out" | grep -i incomplete | head -2))"
+    fi
+    chmod 755 "$_ghc_a4_root"
+else
+    echo "  pin skipped: find-notice strip arm needs a non-root uid (pr-01059 a a4)"
+fi
+printf '%s\n' "$WORK/zone/scan" >"$CONF"
 
 # ON: the same dev-owned operands render transient (the next developer
 # git operation heals them), matching the opk status / doctor rows.
