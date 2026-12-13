@@ -1237,10 +1237,10 @@ ddev_handover_project_back() {
     dhb_scan="${5:-}"
     # Display twin of $dhb_proj: the scrubbed project path for the rows
     # below (issue #925 D7). The raw value stays the operand currency.
-    # The '$dhb_d' settings-dir rows stay raw on purpose: the value is
-    # charset-gated upstream (_ddev_docroot_sane admits [A-Za-z0-9._/-]
-    # only, the type is a vocabulary case) — no escape byte can reach
-    # them, so the scrub would be a no-op by construction.
+    # The '$dhb_d' settings-dir rows render through printf like the
+    # file's other interpolated rows; the operand is charset-gated
+    # upstream (_ddev_docroot_sane admits [A-Za-z0-9._/-] only, the
+    # type is a vocabulary case) — no escape byte can reach it.
     dhb_show=$(_ddev_handover_show "$dhb_proj")
     [ -n "$dhb_proj" ] && [ -d "$dhb_proj/.ddev" ] || return 0
     [ -f "$dhb_proj/.ddev/config.yaml" ] || return 0
@@ -1263,8 +1263,7 @@ ddev_handover_project_back() {
         case "$dhb_real_dir" in
             "$dhb_real_root" | "$dhb_real_root"/*) ;;
             *)
-                printf '%s\n' "  WARNING: skipping settings dir '$dhb_d' — resolves outside""\
- the project (symlinked component?)" >&2
+                printf '%s\n' "  WARNING: skipping settings dir '$dhb_d' — resolves outside the project (symlinked component?)" >&2
                 continue
                 ;;
         esac
@@ -1358,10 +1357,10 @@ ddev_handover_project() {
     dhp_scan="${4:-}"
     # Display twin of $dhp_proj: the scrubbed project path for the rows
     # below (issue #925 D7). The raw value stays the operand currency.
-    # The '$dhp_d' settings-dir rows stay raw on purpose: the value is
-    # charset-gated upstream (_ddev_docroot_sane admits [A-Za-z0-9._/-]
-    # only, the type is a vocabulary case) — no escape byte can reach
-    # them, so the scrub would be a no-op by construction.
+    # The '$dhp_d' settings-dir rows render through printf like the
+    # file's other interpolated rows; the operand is charset-gated
+    # upstream (_ddev_docroot_sane admits [A-Za-z0-9._/-] only, the
+    # type is a vocabulary case) — no escape byte can reach it.
     dhp_show=$(_ddev_handover_show "$dhp_proj")
     [ -n "$dhp_proj" ] && [ -d "$dhp_proj/.ddev" ] || return 0
     [ -f "$dhp_proj/.ddev/config.yaml" ] || return 0
@@ -1386,8 +1385,7 @@ ddev_handover_project() {
         case "$dhp_real_dir" in
             "$dhp_real_root" | "$dhp_real_root"/*) ;;
             *)
-                printf '%s\n' "  WARNING: skipping settings dir '$dhp_d' — resolves outside""\
- the project (symlinked component?)" >&2
+                printf '%s\n' "  WARNING: skipping settings dir '$dhp_d' — resolves outside the project (symlinked component?)" >&2
                 continue
                 ;;
         esac

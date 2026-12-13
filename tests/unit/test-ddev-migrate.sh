@@ -2728,14 +2728,8 @@ live_src "$BIN_MIG" | grep -F "printf" | grep -qF 'no dump directories under' &&
 # dump-dir root (env-overridable DDEV_MIG_BACKUP_ROOT — caller-principal),
 # so a hostile name re-materialized backslash bytes into forged transcript
 # rows (the #925 D7 class). One construct leg per row (a revert of either
-# row reds its own leg); the REFUSED row carries the house dq-splice wrap
-# (its fragment tail sits on the continuation line) — this leg matches the
-# JOINED view (backslash-newlines folded), so printf call and fragment
-# share one logical line.
-_m1054_j="$(live_src "$MIG" | sed ':a;N;$!ba;s/\\\n//g')"
-printf '%s\n' "$_m1054_j" |
-    grep -F "printf '%s\\n'" |
-    grep -qF '$dm_show.sql.gz is $dm_refuse — tampering? Remove it and re-run' &&
+# row reds its own leg).
+live_src "$MIG" | grep -F "printf" | grep -qF '$dm_show.sql.gz is $dm_refuse — tampering? Remove it and re-run' &&
     pass "REFUSED anti-tampering row renders through printf (#1054)" ||
     fail "REFUSED anti-tampering row must render through printf (#1054)"
 live_src "$MIG" | grep -F "printf" | grep -qF '"    dump: $DD_MIG_DUMP_DIR/$dm_show.sql.gz"' &&

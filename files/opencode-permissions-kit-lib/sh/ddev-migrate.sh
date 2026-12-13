@@ -715,8 +715,7 @@ ddev_migrate_export() {
             dm_refuse="not a regular file"
         fi
         if [ -n "$dm_refuse" ]; then
-            printf '%s\n' "    REFUSED: $DD_MIG_DUMP_DIR/$dm_show.sql.gz is $dm_refuse — tampering? Remove\
- it and re-run" >&2
+            printf '%s\n' "    REFUSED: $DD_MIG_DUMP_DIR/$dm_show.sql.gz is $dm_refuse — tampering? Remove it and re-run" >&2
             _dm_manifest_drop "$dm_n"
             _dm_manifest_add "FAIL|$dm_n|$dm_ar|"
             continue

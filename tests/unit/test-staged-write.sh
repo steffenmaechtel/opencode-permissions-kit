@@ -600,25 +600,18 @@ check "W1 static order: ddev_handover_project_back chowns before chmodding (agen
 # --- 2g. #1054: the containment-refusal WARN rows render through printf ------
 # The resolved-containment refusal rows (2c forward / 2d back twins above
 # assert the warn's BEHAVIOR) kept raw echo while the SAME functions'
-# component-sane warns for the SAME operands converted earlier: the rows
-# interpolate the settings-dir name derived from the project's
-# .ddev/config.yaml docroot string — agent-editable in agent-owned
-# projects — so a hostile name re-materialized backslash bytes into forged
-# transcript rows on root's stderr (the #925 D7 class). One construct leg
-# per row; both carry the house dq-splice wrap (the fragment tail sits on
-# the continuation line) — the legs match the JOINED view
-# (backslash-newlines folded), so printf call and fragment share one
-# logical line: a splice reformat alone cannot red them, an echo revert
-# does.
-_sh1054_j="$(live_src "$HANDOVER" | sed ':a;N;$!ba;s/\\\n//g')"
-printf '%s\n' "$_sh1054_j" |
-    grep -F "printf '%s\\n'" |
-    grep -qF "skipping settings dir '\$dhb_d' — resolves outside" &&
+# component-sane warns for the SAME operands were printf already —
+# converted for consistency (printf is escape-inert; dash echo
+# re-materializes backslash bytes in an operand — the #925 D7 class).
+# The operand itself cannot carry a hostile byte today: the settings-dir
+# name is charset-gated upstream (_ddev_docroot_sane inside
+# ddev_type_settings_dirs admits [A-Za-z0-9._/-] only), so the conversion
+# closes the class ledger for these rows, not a live forge vector. One
+# construct leg per row (a revert of either row reds its own leg).
+live_src "$HANDOVER" | grep -F "printf" | grep -qF "skipping settings dir '\$dhb_d' — resolves outside the project (symlinked component?)" &&
     pass "back settings-dir containment warn renders through printf (#1054)" ||
     fail "back settings-dir containment warn must render through printf (#1054)"
-printf '%s\n' "$_sh1054_j" |
-    grep -F "printf '%s\\n'" |
-    grep -qF "skipping settings dir '\$dhp_d' — resolves outside" &&
+live_src "$HANDOVER" | grep -F "printf" | grep -qF "skipping settings dir '\$dhp_d' — resolves outside the project (symlinked component?)" &&
     pass "forward settings-dir containment warn renders through printf (#1054)" ||
     fail "forward settings-dir containment warn must render through printf (#1054)"
 
