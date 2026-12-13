@@ -745,11 +745,12 @@ done
 if [ -n "$UI_LIB" ]; then
     . "$UI_LIB"
 else
-    # Every one-argument row renders through printf '%s\n' with the whole
-    # line as ONE argument (#953, the bin/opk fallback twin): dash echo
-    # re-materializes backslash sequences in the operand — the #925 D7
-    # class — printf never interprets it. The constant prefixes stay
-    # verbatim (no label normalization here); ui_kv keeps its two-argument
+    # Every row with an interpolated operand renders through printf '%s\n'
+    # with the whole line as ONE argument (#953, the bin/opk fallback
+    # twin): dash echo re-materializes backslash sequences in the
+    # operand — the #925 D7 class — printf never interprets it. The
+    # constant prefixes stay verbatim (no label normalization here); the
+    # bare echo spacers are constant text; ui_kv keeps its two-argument
     # %-14s format (already printf — equally safe, differently shaped).
     ui_info() { printf '%s\n' "  info     $1"; }
     ui_success() { printf '%s\n' "  success  $1"; }

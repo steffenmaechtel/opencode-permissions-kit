@@ -41,8 +41,9 @@ case "${1:-}" in
             # env-overridable DDEV_MIG_BACKUP_ROOT (the dir name itself
             # is dev/root-assigned, not agent-renameable post-finalize)
             # — #1053 b C2; the child rows below carry the #646 entry
-            # scrub (the header's control-byte residual rides the S2
-            # strip-coverage work order).
+            # scrub (the header's control-byte residual rides the
+            # strip-coverage work order collected in this PR's review-a
+            # ledger).
             printf '%s\n' "$dm_d:"
             # Entry names inside a finalized dump dir are agent-owned
             # (finalize hands the dir to the opencode user): a hostile
