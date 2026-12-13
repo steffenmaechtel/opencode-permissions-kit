@@ -2383,9 +2383,12 @@ fi
 
 # --- #953: the unreadable-ui.sh arm renders through printf -------------------
 # Construct leg (a revert of the row reds it): the printf call and the
-# message fragment share the physical line. The behavioral twin lives in
-# test-status.sh (the #953 block there exercises the same row shape
-# end to end under dash).
+# message fragment share the physical line. No behavioral twin exists
+# for these rows — the resolver's `|| VAR=<deployed>` reassignment
+# leaves no sandbox-legal seam (test-status.sh's #953 block documents
+# the same constraint); the end-to-end proof for the shared row shape
+# lives in test-kit-cli.sh's #953 dispatcher arm (script-relative
+# LIBDIR, hostile dir name, dash).
 live_src "$DOCTOR" | grep -F "printf" | grep -qF 'ui.sh exists but is not readable' &&
     pass "unreadable-ui.sh row renders through printf (#953)" ||
     fail "unreadable-ui.sh row must render through printf (#953)"

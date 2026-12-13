@@ -745,7 +745,7 @@ done
 if [ -n "$UI_LIB" ]; then
     . "$UI_LIB"
 else
-    # Every interpolated row renders through printf '%s' with the whole
+    # Every interpolated row renders through printf '%s\n' with the whole
     # line as ONE argument (#953, the bin/opk fallback twin): dash echo
     # re-materializes backslash sequences in the operand — the #925 D7
     # class — printf never interprets it. The constant prefixes stay

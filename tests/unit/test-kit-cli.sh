@@ -868,26 +868,9 @@ if [ "$(id -u)" != 0 ]; then
         fail "fallback render must not re-materialize escapes (rc=$_es_rc got: $_es_out) (#953)"
     fi
 
-    # config.sh's fallback twin (#953): the shipped fallback block
-    # extracted (live_src: comment-strip ridden) and sourced in a scratch
-    # sh -- ui_info (stdout) and ui_error (stderr) must each render a
-    # literal backslash-n operand as bytes, not as forged rows. Same
-    # dash-only disclosure as the arm above.
-    _c953="$(live_src "$CONFIG_SH" | sed -n '/^    ui_info() {/,/^    UI_GREEN=/p')"
-    if [ -n "$_c953" ]; then
-        _c953_fb="$WORK/c-953-fb.sh"
-        printf '%s\n' "$_c953" >"$_c953_fb"
-        _c953_out="$(sh -c '. "$1"; ui_info "esc\\nme"' _ "$_c953_fb")"
-        _c953_err="$(sh -c '. "$1"; ui_error "esc\\nme"' _ "$_c953_fb" 2>&1 1>/dev/null)"
-        if printf '%s' "$_c953_out" | grep -qF 'esc\nme' &&
-            printf '%s' "$_c953_err" | grep -qF 'esc\nme'; then
-            pass "config.sh fallback renders a backslash operand literally (#953)"
-        else
-            fail "config.sh fallback must not re-materialize escapes (out=$_c953_out err=$_c953_err) (#953)"
-        fi
-    else
-        fail "config.sh fallback block extractable (#953)"
-    fi
+    # config.sh's fallback twin (#953): runs at TOP LEVEL below the
+    # root guard (moved out by #1053 a Q4 — it has no mode-000
+    # dependency and must not silently skip on root runners).
 
     # The path-sane resolver twin: mode-000 lib, no function needed --
     # --version must complete (rc 0) where the pre-fix dash death gave
@@ -925,6 +908,30 @@ if [ "$(id -u)" != 0 ]; then
     else
         fail "readability guard: a mode-000 git-heal-core.sh must refuse exit 1 (rc=$_gh_rc got: $_gh_out) (#946)"
     fi
+fi
+# --- #953: config.sh's fallback twin (top level, #1053 a Q4) -----------------
+# The shipped fallback block extracted (live_src: comment-strip ridden)
+# and sourced in a scratch sh -- ui_info (stdout) and ui_error (stderr)
+# must each render a literal backslash-n operand as bytes, not as forged
+# rows. ROOT-INDEPENDENT by design (no mode-000 dependency), so this arm
+# lives OUTSIDE the `id -u != 0` guard and runs on root runners too.
+# SHELL-FLAVOR disclosure (L4): discriminates under dash (whose echo
+# interprets the operand) only -- under a bash-as-sh /bin/sh both
+# spellings print the backslash literally and the arm stays green.
+_c953="$(live_src "$CONFIG_SH" | sed -n '/^    ui_info() {/,/^    UI_GREEN=/p')"
+if [ -n "$_c953" ]; then
+    _c953_fb="$WORK/c-953-fb.sh"
+    printf '%s\n' "$_c953" >"$_c953_fb"
+    _c953_out="$(sh -c '. "$1"; ui_info "esc\\nme"' _ "$_c953_fb")"
+    _c953_err="$(sh -c '. "$1"; ui_error "esc\\nme"' _ "$_c953_fb" 2>&1 1>/dev/null)"
+    if printf '%s' "$_c953_out" | grep -qF 'esc\nme' &&
+        printf '%s' "$_c953_err" | grep -qF 'esc\nme'; then
+        pass "config.sh fallback renders a backslash operand literally (#953)"
+    else
+        fail "config.sh fallback must not re-materialize escapes (out=$_c953_out err=$_c953_err) (#953)"
+    fi
+else
+    fail "config.sh fallback block extractable (#953)"
 fi
 # Construct pins over the shipped dispatcher (root-independent): every
 # readability guard the wave added, counted against the sanctioned

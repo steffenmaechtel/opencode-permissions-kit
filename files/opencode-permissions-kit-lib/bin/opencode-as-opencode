@@ -103,7 +103,12 @@ elif [ -f "$WRAPPER_CORE" ]; then
 a damaged or half-deployed kit (fix: sudo opk update)" >&2
     exit 1
 else
-    echo "error: as-opencode-core.sh not found (expected $WRAPPER_CORE) — is the kit installed?" >&2
+    # printf '%s\n' with the whole line as one argument (#1053 a S1):
+    # $WRAPPER_CORE is script-derived — the raw echo would have
+    # re-materialized backslash sequences carried in a hostile-named
+    # tree's path (the #925 D7 class; this resolver has no deployed-path
+    # reroute, so the staged path reaches the row).
+    printf '%s\n' "error: as-opencode-core.sh not found (expected $WRAPPER_CORE) — is the kit installed?" >&2
     exit 1
 fi
 

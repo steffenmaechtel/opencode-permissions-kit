@@ -2668,5 +2668,14 @@ fi
 
 # Cleanup the fixture sandbox root. Unit-test policy (0.0.42e C1): suites
 # touch only their scratch and /tmp,/var/tmp -- never real project trees.
+# --- #953 round a S3: the list header row renders through printf -------------
+# Construct leg (a revert of the row reds it): the printf call and the
+# operand share the physical line — the header prints the matched
+# dump-dir path, the same hostile-rename surface whose child rows the
+# file scrubs (#646).
+live_src "$BIN_MIG" | grep -F "printf" | grep -qF '"$dm_d:"' &&
+    pass "list header row renders through printf (#953)" ||
+    fail "list header row must render through printf (#953)"
+
 rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
 suite_done "ddev-migrate tests"

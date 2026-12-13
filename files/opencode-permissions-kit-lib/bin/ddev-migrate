@@ -35,7 +35,11 @@ case "${1:-}" in
         for dm_d in "$DDEV_MIG_BACKUP_ROOT"/ddev-migration-*; do
             [ -d "$dm_d" ] || continue
             dm_found=1
-            echo "$dm_d:"
+            # printf '%s\n' — the header renders the matched dump-dir path
+            # (the backup-root glob); the raw echo would have
+            # re-materialized escape bytes from a hostile rename
+            # (#1053 a S3 — the child rows below carry the same #646 scrub).
+            printf '%s\n' "$dm_d:"
             # Entry names inside a finalized dump dir are agent-owned
             # (finalize hands the dir to the opencode user): a hostile
             # rename can put terminal-escape bytes into a name, and raw

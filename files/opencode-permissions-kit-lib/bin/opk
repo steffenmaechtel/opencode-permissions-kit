@@ -44,7 +44,7 @@ if [ -f "$LIBDIR/sh/ui.sh" ] && [ -r "$LIBDIR/sh/ui.sh" ]; then
 else
     # Minimal fallbacks: plain, colorless, same argument shapes — every
     # ui_* helper opk uses must exist even when the library is damaged.
-    # Every interpolated row renders through printf '%s' with the whole
+    # Every interpolated row renders through printf '%s\n' with the whole
     # line as ONE argument (#953): dash echo re-materializes backslash
     # sequences in the operand, so a derived path (LIBDIR comes from the
     # script location) carrying "\n"-style bytes would forge transcript
