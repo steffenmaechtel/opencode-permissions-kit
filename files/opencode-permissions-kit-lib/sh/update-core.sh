@@ -1968,6 +1968,26 @@ update_finalize_install_conf() {
             die "refusing to write install.conf — OPENCODE_GROUP has an invalid value ('$_nog_bad')"
             ;;
     esac
+    # The DDEV_VERSION write arm is charset-gated like the sibling above
+    # (issue #992 U5, the #932 round a W1+S2 shape): the conf fallback that
+    # survives both probes is read quote-strip-only (update_finalize_ddev_stamp)
+    # from the hand-editable conf, and consumers source this file as root —
+    # a value with a newline injects conf lines the sourcing adopts. The
+    # probe arms are regex-bounded ('v?[0-9]+\.[0-9]+\.[0-9]+', the install
+    # twin's shape); only the fallback can carry foreign bytes. Refuse the
+    # write loud, the sanitized form in the message — the stamp is
+    # load-bearing (status renders it when no ddev binary answers), no
+    # silent sanitize. The [.-]*/[.] edge arms refuse dash/dot-led and
+    # dot-tailed stamps (garbage forms for a version stamp). The
+    # ui_success/log rows below interpolate the gate-passed value — the
+    # sibling OPENCODE_GROUP construction, no separate render strip on
+    # this path.
+    case "$NEW_DDEV_VERSION" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+            _ndv_bad="$(printf '%s' "$NEW_DDEV_VERSION" | tr -c 'A-Za-z0-9_.-' '?')"
+            die "refusing to write install.conf — DDEV_VERSION has an invalid value ('$_ndv_bad')"
+            ;;
+    esac
     # Per-process suffix (0.0.42f C1): the fixed name let concurrent runs
     # clobber each other's staging file (root-created by the tee below —
     # mktemp cannot create in the root-only conf dir).

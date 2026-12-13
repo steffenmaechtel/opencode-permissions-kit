@@ -197,6 +197,39 @@ else
     fail "core: F21 strip arm (out=$(printf '%s' "$_out" | grep -E 'Sharing|ddev\(\) hook' | head -2)) (#846 F21)"
 fi
 
+# U5 (#992, the F21 shape at the ddev stamp): the conf-derived
+# DDEV_VERSION fallback row prints the stamp STRIPPED — a hand-edited
+# install.conf value cannot forge report rows on hosts where no ddev
+# binary answers. The live-probe twins above it are regex-bounded at
+# the source (the install-core probe shape); only the stamp can carry
+# junk. Deterministic on every host: a ddev stub shadows the PATH probe
+# AND wins the candidate loop's break (command -v hits the stub before
+# the literal /usr/local/bin, /usr/bin candidates are ever probed), the
+# stub answers empty so the live rows stay empty, and the helper leg is
+# dead under the scratch LIBDIR — the fallback row is the only row.
+mkdir -p "$WORK/dv-bin" "$WORK/dv-lib" # dv-bin: the ddev stub; dv-lib: no bin/ddev-as-opencode
+printf '#!/bin/sh\nexit 1\n' >"$WORK/dv-bin/ddev"
+chmod +x "$WORK/dv-bin/ddev"
+_dv_run() {
+    (
+        PATH="$WORK/dv-bin:$STUB:$PATH"
+        export PATH NO_COLOR=1
+        . "$UI_LIB"
+        . "$LIB"
+        OPENCODE_USER=opencode-no-such-user-424242
+        LIBDIR="$WORK/dv-lib"
+        DDEV_VERSION="$(printf '1.2.3\033[31m')"
+        _st_ddev_version
+    ) 2>&1
+}
+_out=$(_dv_run || true)
+if printf '%s' "$_out" | grep -qF 'ddev version 1.2.3[31m (recorded at install time' &&
+    ! printf '%s' "$_out" | grep -qF "$(printf '\033')"; then
+    pass "ddev section: the conf stamp fallback row prints stripped (#992 U5)"
+else
+    fail "ddev section: stamp strip arm (out=$(printf '%s' "$_out" | head -2)) (#992 U5)"
+fi
+
 # --- 4b. Git heal hooks section: state rows + lockout classification (#671) -------
 # The section's whole state machine at FUNCTION level, sandboxed via
 # GH_GITCONFIG (the documented unit override) + a scratch LIBDIR and
