@@ -76,7 +76,7 @@ _un_gh_cfgread _un_gh_cfgunset _un_sd_as un_safe_directory_remove
 un_git_protection_remove un_library_remove
 un_umask_remove
 un_group_membership_remove un_projects_revert un_config_dirs_remove
-un_audit_log_remove un_user_remove _un_revert_chown un_link_owned"
+un_audit_log_remove un_user_remove _un_revert_chown _un_show un_link_owned"
 _missing=""
 for _fn in $_defs; do
     sh -c '. "$1" && command -v "$2" >/dev/null' _ "$LIB" "$_fn" 2>/dev/null ||
@@ -2087,11 +2087,24 @@ check_live "uninstall arms the [DRY] chown hint with a display copy (#872)" \
 check_live "uninstall revert chown carries -- before the operand (#1012 a A5)" \
     "$LIB" -Fq 'chown -- "$_own" "$_p"'
 check_live "uninstall arms the conf-root echo rows with a display copy (#1012 a A8)" \
-    "$LIB" -Fq "_un_rootshow=\"\$(printf '%s' \"\$root\" | tr -d"
-# AB10 (issue #1012 b AB10): the revert WORKER's scan-root recheck row
-# arms its own stripped copy.
+    "$LIB" -Fq '_un_rootshow="$(_un_show "$root")"'
 check_live "uninstall arms the worker recheck row with a display copy (#1012 b AB10)" \
-    "$LIB" -Fq '_unr_show="$(printf'
+    "$LIB" -Fq '_unr_show="$(_un_show "$_unr_root")"'
+# Strip-coverage wave (issue #1055) + round a A1: both uninstall display
+# copies ride the _un_show helper — the _ddev_migrate_show program with
+# the LF leg first (tr converts the interior row-forgery byte before
+# the sed run-collapse; sed is line-oriented). COUNT-based over the
+# ridden view: the helper defines the program exactly once (backslash
+# leg + LF leg), both call sites consume it — a reverted leg or a
+# third stray strip reds.
+_un_bs_n="$(live_src "$LIB" | grep -cF 's/[\\][\\]*/?/g' || true)"
+_un_lf_n="$(live_src "$LIB" | grep -cF "tr '\\012' '\\001'" || true)"
+_un_cs_n="$(live_src "$LIB" | grep -cF '_un_show "' || true)"
+if [ "${_un_bs_n:-0}" -eq 1 ] && [ "${_un_lf_n:-0}" -eq 1 ] && [ "${_un_cs_n:-0}" -eq 2 ]; then
+    pass "uninstall display copies ride _un_show: program once, two call sites (#1055, #1064 a A1)"
+else
+    fail "uninstall display twins drifted: backslash=${_un_bs_n:-0} of 1, LF=${_un_lf_n:-0} of 1, call sites=${_un_cs_n:-0} of 2 (#1055, #1064 a A1)"
+fi
 _ud872_n="$(live_src "$LIB" | grep -cF '$_un_grp_disp')"
 _udg872_n="$(live_src "$LIB" | grep -cF '$_un_devgrp_disp')"
 if [ "$_ud872_n" -eq 4 ] && [ "$_udg872_n" -eq 1 ]; then

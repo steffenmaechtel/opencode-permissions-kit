@@ -1376,6 +1376,19 @@ un_user_remove() {
 # window #420 a A5 named (the walk starting below the scan root) is
 # CLOSED (#421): the worker head rechecks [ -L "$_root" ] per batch
 # and refuses loud — the two-worker class sweep _fsb_pass rides.
+# _un_show <value>: the display twin for the conf-root and worker
+# render copies — the _ddev_migrate_show program (LC_ALL=C sed:
+# non-printable AND backslash runs collapse run-wise to one '?' each)
+# with the LF leg FIRST (tr converts the interior row-forgery byte to a
+# C0 byte the sed run-collapse covers — sed is line-oriented and would
+# pass the LF through every s/// leg; this restores the old tr -d
+# form's no-raw-LF property, where the LF now degrades to one '?' per
+# run instead of being deleted outright, review #1064 a A1 + b B3; the
+# model's own LF residual is issue #943's).
+_un_show() {
+    printf '%s' "$1" | tr '\012' '\001' | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
+}
+
 _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     #                  UN_DEV_GROUP are the chown target
     _unr_root="$1"
@@ -1403,8 +1416,11 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     _unr_rc=0
     # Render strip (issue #1012 b AB10, the #846 idiom): the display copy
     # travels into the worker as an ARGUMENT — the worker string stays
-    # apostrophe-free (the conventions sh -c rule).
-    _unr_show="$(printf '%s' "$_unr_root" | tr -d '\000-\037\177')"
+    # apostrophe-free (the conventions sh -c rule). The strip is the
+    # _ddev_migrate_show twin (issue #1055): control bytes AND backslash
+    # runs collapse run-wise, so the worker's dash echo cannot
+    # re-materialize \n-style sequences into forged rows.
+    _unr_show="$(_un_show "$_unr_root")"
     sudo xargs -0 -r sh -c '
         # $1 = scan root (the component walk bound), $2 = the chown
         # target, $3 = the stripped display copy of the scan root
@@ -1488,8 +1504,12 @@ un_projects_revert() {
         [ -z "$root" ] && continue
         # Render strip (issue #1012 a A8, the #846 idiom): every echo row
         # below prints the conf-derived root STRIPPED; every gate, case
-        # and op operand keeps the raw value.
-        _un_rootshow="$(printf '%s' "$root" | tr -d '\000-\037\177')"
+        # and op operand keeps the raw value. The strip is the
+        # _ddev_migrate_show twin (issue #1055): control bytes AND
+        # backslash runs collapse run-wise — the tr control-only form
+        # kept `\`, and dash echo re-materialized a surviving `\n`-style
+        # sequence into a forged transcript row.
+        _un_rootshow="$(_un_show "$root")"
         # The agent user's own home is never a project root — the
         # writer's dedicated refusal OUTSIDE its case blocklist
         # (sh/path-sane.sh project_path_sane, config.sh's and

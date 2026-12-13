@@ -103,9 +103,11 @@ _ho_chain_sane() {
     return 0
 }
 
-# _ho_gwalk <root>: the group-write walk — chmod g+w over every
+# _ho_gwalk <root> <copy>: the group-write walk — chmod g+w over every
 # non-symlink entry below <root>, batched through a find worker
-# (#759). Sealed git-protection pointers (.git as a regular FILE with
+# (#759). <copy> is the stripped display twin (_ho_show) of <root> —
+# render-only, the recheck row shows the copy. Sealed git-protection
+# pointers (.git as a regular FILE with
 # the immutable flag, #704/#754) refuse chmod even for root (EPERM —
 # the seal IS the protection) and are SKIPPED: the pointer ships
 # dev:opencode 664 before its nail, so g+w already holds on every
@@ -127,14 +129,37 @@ _ho_chain_sane() {
 # line (a path containing i would false-positive the skip). A
 # missing lsattr leaves the skip inert: the entry stays a normal
 # operand and a real EPERM fails the walk loud.
+# _ho_show <value>: the display twin of a handover operand — the
+# _ddev_migrate_show model (sh/ddev-migrate.sh): LC_ALL=C sed collapses
+# non-printable byte runs AND backslash runs to one '?' each
+# (run-collapsing — a multi-byte UTF-8 character shares one '?'). The
+# tr leg runs FIRST: sed is line-oriented, so an interior LF (0x0A)
+# rides every s/// leg untouched — converting it to a C0 byte hands the
+# row-forgery byte to the sed run-collapse (an LF run degrades to one
+# '?'), review #1064 a A1; the model's own LF residual is issue #943's
+# rowset. The plain echo rows of the preview/live loops and the
+# workers' recheck rows render ONLY this copy: dash echo re-materializes
+# \n-style sequences from a raw operand into forged transcript rows (the
+# #925 D7 class), and an unstripped control byte reaches the terminal
+# raw. Display only — the raw operand stays the gates', walks' and
+# executors' currency.
+_ho_show() {
+    printf '%s' "$1" | tr '\012' '\001' | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
+}
+
 _ho_gwalk() {
     find "$1" ! -type l -exec sh -c '
-        if [ -L "$1" ]; then
-            echo "  warn: scan root $1 became a symlink — batch refused" >&2
+        _root=$1
+        # Render strip (issue #1055): the display copy travels as the
+        # fixed argv AFTER the root — the worker string stays
+        # apostrophe-free (the conventions sh -c rule) and the recheck
+        # row renders the copy, never the raw root.
+        _root_show=$2
+        shift 2
+        if [ -L "$_root" ]; then
+            echo "  warn: scan root $_root_show became a symlink — batch refused" >&2
             exit 1
         fi
-        _root=$1
-        shift
         _fail=0
         for _p in "$@"; do
             [ -L "$_p" ] && continue
@@ -166,12 +191,14 @@ _ho_gwalk() {
             chmod g+w "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
-    ' sh "$1" {} +
+    ' sh "$1" "$2" {} +
 }
 
-# _ho_owalk <root> <user> <group>: the ownership walk — chown -h per
+# _ho_owalk <root> <user> <group> <copy>: the ownership walk — chown -h per
 # entry, batched (#759; replaces the old chown -R -h single command,
-# which could not exclude a sealed pointer). LINKS ARE INCLUDED:
+# which could not exclude a sealed pointer). <copy> is the stripped
+# display twin (_ho_show) of <root> — render-only, the recheck row
+# shows the copy. LINKS ARE INCLUDED:
 # chown -h acts on the link inode itself (lchown) and never
 # dereferences, so every symlink below <root> — scanned or planted
 # after the scan — is re-owned as the new owner own link: the
@@ -191,17 +218,24 @@ _ho_gwalk() {
 # there, the recheck lstatted that name as a relative path and
 # the refusal was dead code — a root swapped between the scan and
 # the batch ran silently through the swap onto out-of-tree
-# entries (#962 D8).
+# entries (#962 D8). The stripped display copy (_ho_show, issue
+# #1055) rides as the LAST fixed argument — render-only, the
+# recheck row shows the copy.
 _ho_owalk() {
     find "$1" -exec sh -c '
-        if [ -L "$1" ]; then
-            echo "  warn: scan root $1 became a symlink — batch refused" >&2
-            exit 1
-        fi
         _root=$1
         _u="$2"
         _g="$3"
-        shift 3
+        # Render strip (issue #1055): the display copy travels as the
+        # LAST fixed argument (after user and group — the #962 D8
+        # invariant below is untouched: the recheck still tests the
+        # root at $1) and the recheck row renders the copy.
+        _root_show=$4
+        shift 4
+        if [ -L "$_root" ]; then
+            echo "  warn: scan root $_root_show became a symlink — batch refused" >&2
+            exit 1
+        fi
         _fail=0
         for _p in "$@"; do
             case "$_p" in
@@ -232,7 +266,7 @@ _ho_owalk() {
             chown -h "$_u:$_g" -- "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
-    ' sh "$1" "$2" "$3" {} +
+    ' sh "$1" "$2" "$3" "$4" {} +
 }
 
 # _ho_sealed_note <root>: dry-run preview helper — counts sealed
@@ -653,6 +687,11 @@ PYEOF
     if [ "$_ho_dry" = 1 ]; then
         for _ho_a in "$@"; do
             [ "$_ho_a" = "--dry-run" ] && continue
+            # Render strip (issue #1055): every echo row below prints
+            # the display copy — dash echo would re-materialize
+            # \n-style sequences from the raw operand into forged
+            # preview rows. The raw operand stays the gates' currency.
+            _ho_a_show=$(_ho_show "$_ho_a")
             # 0.0.39i F4: the dry run previews the symlink refuse too —
             # what --dry-run announces must match what the real run does
             # (cli.md documents the refusal without a dry-run carve-out).
@@ -664,11 +703,11 @@ PYEOF
             # 0.0.39i F4 class: the real run's component-walk refuse
             # must not surprise a dry run that announced a handover).
             if [ -L "$_ho_a" ]; then
-                echo "  would refuse: '$_ho_a' is a symlink (recursive chown/chmod follow it)"
+                echo "  would refuse: '$_ho_a_show' is a symlink (recursive chown/chmod follow it)"
             elif ! _ho_chain_sane "$_ho_a"; then
-                echo "  would refuse: '$_ho_a' crosses a symlinked path component (recursive chown/chmod would follow it)"
+                echo "  would refuse: '$_ho_a_show' crosses a symlinked path component (recursive chown/chmod would follow it)"
             else
-                echo "  would hand over: $_ho_a -> $_ho_user:$_ho_group (recursive, g+w)"
+                echo "  would hand over: $_ho_a_show -> $_ho_user:$_ho_group (recursive, g+w)"
                 # Sealed-pointer preview (#759, the 0.0.39i F4 match
                 # rule): the real run leaves them untouched — say so.
                 _ho_sealed_note "$_ho_a"
@@ -687,6 +726,14 @@ PYEOF
     ui_info "handing over to $_ho_user:$_ho_group (recursive, g+w) ..."
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue
+        # Render strip (issue #1055): the success rows and the worker
+        # recheck rows (the copy travels into both walks) print the
+        # display copy; the ui_error refusals below render through
+        # printf %s — no re-materialization leg — and keep their raw
+        # operands (their control-byte leg is the render-batch six
+        # rowset). The raw operand stays every gate's and executor's
+        # currency.
+        _ho_a_show=$(_ho_show "$_ho_a")
         # [ -L ] refuse + race-aware executors (review 0.0.39h F10;
         # TOCTOU window closed 0.0.43a F16; slash-form bypass closed
         # 0.0.44a V2, mid-dot 0.0.45c S7, leading-dotdot #926 —
@@ -754,9 +801,9 @@ PYEOF
             # (#759: the walks skip sealed pointers and surface the
             # per-entry reason on failure — the old wholesale
             # 2>/dev/null mask over both executors is gone)
-            if [ ! -L "$_ho_a" ] && _ho_gwalk "$_ho_a" &&
-                _ho_owalk "$_ho_a" "$_ho_user" "$_ho_group"; then
-                echo "  handover: $_ho_a -> $_ho_user:$_ho_group"
+            if [ ! -L "$_ho_a" ] && _ho_gwalk "$_ho_a" "$_ho_a_show" &&
+                _ho_owalk "$_ho_a" "$_ho_user" "$_ho_group" "$_ho_a_show"; then
+                echo "  handover: $_ho_a_show -> $_ho_user:$_ho_group"
             else
                 ui_error "handover failed: $_ho_a"
                 _ho_rc=1
@@ -764,9 +811,9 @@ PYEOF
         else
             # agent->dev: re-own FIRST (no agent write path once
             # every entry is dev's), then grant group write
-            if [ ! -L "$_ho_a" ] && _ho_owalk "$_ho_a" "$_ho_user" "$_ho_group" &&
-                _ho_gwalk "$_ho_a"; then
-                echo "  handover: $_ho_a -> $_ho_user:$_ho_group"
+            if [ ! -L "$_ho_a" ] && _ho_owalk "$_ho_a" "$_ho_user" "$_ho_group" "$_ho_a_show" &&
+                _ho_gwalk "$_ho_a" "$_ho_a_show"; then
+                echo "  handover: $_ho_a_show -> $_ho_user:$_ho_group"
             else
                 ui_error "handover failed: $_ho_a"
                 _ho_rc=1

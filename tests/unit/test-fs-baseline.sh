@@ -436,6 +436,22 @@ check_live "fs-baseline arms the pass rows with a display copy (#1012 b AB11)" \
 check_live "fs-baseline arms the heal rows with a display copy (#1012 b AB11)" \
     "$LIB" -qF '_fsh_root_show="$(printf'
 
+# Strip-coverage wave (issue #1055): the _fsbp_show copy carries the
+# _ddev_migrate_show twin — control bytes AND backslash runs collapse
+# run-wise — so the batch worker's dash echo cannot re-materialize
+# \n-style sequences into a forged warn row. Round a A1 added the LF
+# leg (tr converts the interior row-forgery byte before the sed
+# run-collapse). Both legs sit in the _fsb_pass range exactly once,
+# counted over the ridden view (live_src — the comment-strip rider;
+# review #1064 a B1): a commented-out leg stops counting.
+_fsb_bs_n="$(live_src "$LIB" | sed -n '/^_fsb_pass() {/,/^}$/p' | grep -cF 's/[\\][\\]*/?/g' || true)"
+_fsb_lf_n="$(live_src "$LIB" | sed -n '/^_fsb_pass() {/,/^}$/p' | grep -cF "tr '\\012' '\\001'" || true)"
+if [ "${_fsb_bs_n:-0}" -eq 1 ] && [ "${_fsb_lf_n:-0}" -eq 1 ]; then
+    pass "fs-baseline pass strip collapses backslash runs and LF (1+1) (issue #1055, #1064 a A1)"
+else
+    fail "fs-baseline: the pass strip legs found backslash=${_fsb_bs_n:-0} of 1, LF=${_fsb_lf_n:-0} of 1 (issue #1055, #1064 a A1)"
+fi
+
 # AC2 (issue #1012 c AC2, e AE5): the gitdir/module/worktrees render
 # rows arm their own stripped copies — the find-derived population the
 # AB11 pass strips missed. COUNT-based per function range since AE5
