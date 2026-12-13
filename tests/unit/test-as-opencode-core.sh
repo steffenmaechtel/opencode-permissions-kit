@@ -601,7 +601,12 @@ fi
 # W11 idiom the fallback row carries) — the raw CWD stays the probe's
 # operand (the stub keeps the hostile cwd unreadable so the arm fires,
 # every other path readable so the fallback resolution walks the
-# absent conf and renders no byte-bearing row).
+# absent conf and renders no byte-bearing row). With the conf absent
+# the lib falls through to the REAL getent home (as-opencode-core.sh
+# names the third resolution stage): hosts with an opencode user
+# render its "Falling back to" row — the needle anchors on the
+# hostile-cwd rows and a real home carries no control bytes, so the
+# ESC-absence leg holds (pr-01059 b b3).
 _scf2_out="$(
     (
         . "$LIB"
