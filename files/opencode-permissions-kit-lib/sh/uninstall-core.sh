@@ -702,6 +702,16 @@ un_git_heal_remove() {
         log "git heal hooks: no home for $DEFAULT_USER — gitconfig untouched"
         return 0
     fi
+    # The [DRY] row and the failed-unset hints below render the SANITIZED
+    # display copy (#921, the #872 trace-twin idiom): _un_gh_home is
+    # getent probe output over a hand-editable root-owned passwd db (the
+    # UN_GH_DEV_HOME override is the unit seam, never set in production),
+    # no shape gate covers it, and a control-byte home must not forge
+    # transcript rows. Every byte outside the path allowlist
+    # (A-Za-z0-9_./-) becomes '?'; the raw value stays the operand of the
+    # reads/unsets below, so the display copies instead of sanitizing in
+    # place.
+    _un_gh_home_disp="$(printf '%s' "$_un_gh_home" | tr -c 'A-Za-z0-9_./-' '?')"
     # Merged read (~/.gitconfig wins per key; XDG fallback only when the
     # primary does not define the key — rc 0 + empty is the explicit
     # hooks-disable value that MASKS the XDG carrier, the
@@ -744,8 +754,12 @@ un_git_heal_remove() {
             # un_rc_q [DRY] echo would print "_un_gh_cfgunset <file>",
             # the un_projects_revert house rule). The run_q convention:
             # DRY reports the intended outcome, so the carrier counts as
-            # done.
-            echo "  [DRY] sudo -u $DEFAULT_USER env HOME=$_un_gh_home git config -f $_un_gh_f --unset core.hooksPath"
+            # done. The row renders the display copies (#921): the
+            # carrier path derives from the un-gated getent home, so both
+            # interpolated operands ride the scrubbed spelling — the raw
+            # paths stay the operands of the real unset below.
+            _un_gh_f_disp="$(printf '%s' "$_un_gh_f" | tr -c 'A-Za-z0-9_./-' '?')"
+            echo "  [DRY] sudo -u $DEFAULT_USER env HOME=$_un_gh_home_disp git config -f $_un_gh_f_disp --unset core.hooksPath"
             _un_gh_done=1
         else
             _un_gh_pre=$_un_partial
@@ -788,8 +802,8 @@ un_git_heal_remove() {
         # The hint is the SAME version-independent -f form the sweep used
         # (G3: the former --global hint failed identically on old gits).
         echo "WARN: could not unset core.hooksPath ($_un_partial) — as $DEFAULT_USER, remove manually:" >&2
-        echo "       git config -f $_un_gh_home/.gitconfig --unset core.hooksPath" >&2
-        echo "       git config -f $_un_gh_home/.config/git/config --unset core.hooksPath" >&2
+        echo "       git config -f $_un_gh_home_disp/.gitconfig --unset core.hooksPath" >&2
+        echo "       git config -f $_un_gh_home_disp/.config/git/config --unset core.hooksPath" >&2
         log "git heal hooks: core.hooksPath unset FAILED ($_un_partial)"
     fi
 }

@@ -2106,6 +2106,22 @@ check_live "uninstall git-protection CLI-missing mv row renders the twin (#1066 
     "$LIB" -Fq '<project>/.git && sudo mv $_un_gpr_disp/<name>.git'
 check_live "uninstall git-protection decline mv row renders the twin (#1066 b C1)" \
     "$LIB" -Fq 'sudo mv $_un_gpr_disp/<name>.git <project>/.git (per project)'
+# #921: the git-heal [DRY] row and the failed-unset hints render display
+# copies — the un-gated getent home and the carrier paths derived from it
+# must not ride raw into transcript rows (the #872 twin idiom, PATH
+# allowlist A-Za-z0-9_./-). Arm pins hold both twins; the [DRY] row is
+# behaviorally driven below (one leg renders both twins), the hint pair
+# is pinned by its source rows.
+check_live "uninstall arms the git-heal home displays with a path-charset twin (#921)" \
+    "$LIB" -Fq '_un_gh_home_disp="$(printf'
+check_live "uninstall arms the git-heal [DRY] row's carrier display twin (#921)" \
+    "$LIB" -Fq '_un_gh_f_disp="$(printf'
+check_live "uninstall git-heal [DRY] row renders the display copies (#921)" \
+    "$LIB" -Fq 'env HOME=$_un_gh_home_disp git config -f $_un_gh_f_disp --unset core.hooksPath'
+check_live "uninstall git-heal failed-unset hint (primary carrier) renders the display copy (#921)" \
+    "$LIB" -Fq 'git config -f $_un_gh_home_disp/.gitconfig --unset core.hooksPath'
+check_live "uninstall git-heal failed-unset hint (XDG carrier) renders the display copy (#921)" \
+    "$LIB" -Fq 'git config -f $_un_gh_home_disp/.config/git/config --unset core.hooksPath'
 # A5 + A8 (issue #1012; b AB4 wording): the revert-batch chown carries --
 # (a planted option-named operand must die as an operand error, never
 # steer chown), and the loop ARMS the stripped root copy for its echo
@@ -2874,6 +2890,36 @@ if printf '%s' "$_out" | grep -qF "[DRY] sudo -u ghu-dev env HOME=$WORK/ghu8 git
 else
     fail "git-heal removal: dry-run leg failed (out=$_out gc=$(cat "$WORK/ghu8/.gitconfig" 2>/dev/null))"
 fi
+# Arm 12 (#921): a control byte in the RESOLVED HOME (the un-gated getent
+# probe class) rides the [DRY] row as the '?' mapping, never raw — the
+# display copies scrub the home AND the carrier path it derives (the
+# `_un_gh_f` operand interpolates the same bytes). ESC bytes are legal in
+# scratch dir names, so the fixture is a REAL ESC-named home: the reads
+# must reach the carrier for the [DRY] row to fire at all, and the
+# scrubbed rendering must survive that real path handling.
+GHU10_HOME="$WORK/ghu10/ghux$(printf '\033')y"
+mkdir -p "$GHU10_HOME"
+git config --file "$GHU10_HOME/.gitconfig" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+_out=$(
+    (
+        HOME="$GHU10_HOME"
+        DEFAULT_USER="ghu-dev"
+        UN_GH_DEV_HOME="$GHU10_HOME"
+        UN_GH_SUDO=""
+        DRY_RUN=true
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO DRY_RUN
+        log() { :; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_out" | grep -qF "[DRY] sudo -u ghu-dev env HOME=$WORK/ghu10/ghux?y git config -f $WORK/ghu10/ghux?y/.gitconfig --unset core.hooksPath" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "git-heal removal: control-byte home renders scrubbed in the [DRY] row (#921)"
+else
+    fail "git-heal removal: [DRY] sanitize leg failed (out=$_out)"
+fi
 # Arm 11 (#818 b G2 row on the uninstall copy, #834 a Q3/T1): an
 # EXPLICITLY EMPTY primary carrier (the hooks-disable idiom) MASKS a kit
 # copy in the XDG carrier — "not active" + the masked line, the XDG copy
@@ -2899,8 +2945,8 @@ check_live "git-heal removal: reads run at sudo authority (developer-blind home,
     "$LIB" -qF 'sudo git config -f "$1" --get-all core.hooksPath 2>/dev/null'
 check_live "git-heal removal: BOTH carriers swept for kit-owned values (#821 G3)" \
     "$LIB" -qF 'for _un_gh_f in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do'
-check_live "git-heal removal: failed-unset hint names the -f form, never --global (#821 G3)" \
-    "$LIB" -qF 'git config -f $_un_gh_home/.gitconfig --unset core.hooksPath'
+check_live "git-heal removal: failed-unset hint names the -f form per carrier, never --global (#821 G3; #921 renders the display copy)" \
+    "$LIB" -qF 'git config -f $_un_gh_home_disp/.gitconfig --unset core.hooksPath'
 check_live "git-heal removal: dev home resolved via getent (relocated homes), seam first" \
     "$LIB" -qF '_un_gh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"'
 check_live "uninstall strips the kit-set project-root sticky (#821 U9)" \
