@@ -1403,8 +1403,11 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     _unr_rc=0
     # Render strip (issue #1012 b AB10, the #846 idiom): the display copy
     # travels into the worker as an ARGUMENT — the worker string stays
-    # apostrophe-free (the conventions sh -c rule).
-    _unr_show="$(printf '%s' "$_unr_root" | tr -d '\000-\037\177')"
+    # apostrophe-free (the conventions sh -c rule). The strip is the
+    # _ddev_migrate_show twin (issue #1055): control bytes AND backslash
+    # runs collapse run-wise, so the worker's dash echo cannot
+    # re-materialize \n-style sequences into forged rows.
+    _unr_show="$(printf '%s' "$_unr_root" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g')"
     sudo xargs -0 -r sh -c '
         # $1 = scan root (the component walk bound), $2 = the chown
         # target, $3 = the stripped display copy of the scan root
@@ -1488,8 +1491,12 @@ un_projects_revert() {
         [ -z "$root" ] && continue
         # Render strip (issue #1012 a A8, the #846 idiom): every echo row
         # below prints the conf-derived root STRIPPED; every gate, case
-        # and op operand keeps the raw value.
-        _un_rootshow="$(printf '%s' "$root" | tr -d '\000-\037\177')"
+        # and op operand keeps the raw value. The strip is the
+        # _ddev_migrate_show twin (issue #1055): control bytes AND
+        # backslash runs collapse run-wise — the tr control-only form
+        # kept `\`, and dash echo re-materialized a surviving `\n`-style
+        # sequence into a forged transcript row.
+        _un_rootshow="$(printf '%s' "$root" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g')"
         # The agent user's own home is never a project root — the
         # writer's dedicated refusal OUTSIDE its case blocklist
         # (sh/path-sane.sh project_path_sane, config.sh's and

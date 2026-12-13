@@ -1496,7 +1496,11 @@ for _ho_tgt in opencode me; do
         printf 'ui_info() { :; }\nui_error() { echo "$1" >&2; }\nset -- "%s"\n' "${_ho_pin_dir}/tree"
         extract_func "$HOCORE" _ho_chain_sane
         # the walk workers since #759 (the loop legs call them; without
-        # the extraction the loop fails both passes and the pin reds)
+        # the extraction the loop fails both passes and the pin reds),
+        # plus the display-twin helper the loop arms per operand
+        # (issue #1055) — without it the arm line dies and the walk
+        # calls lose their copy argument
+        extract_func "$HOCORE" _ho_show
         extract_func "$HOCORE" _ho_gwalk
         extract_func "$HOCORE" _ho_owalk
         _ho_extract
@@ -1550,7 +1554,8 @@ echo "chown $*" >>"${HO759_LOG:?}"
 exit 0
 EOS
 chmod 755 "$_ho759/bin/lsattr" "$_ho759/bin/chown"
-PATH="$_ho759/bin:$PATH" sh -c '. "$1" && _ho_gwalk "$2"' _ "$HOCORE" "$_ho759/tree" >/dev/null 2>&1
+PATH="$_ho759/bin:$PATH" sh -c '. "$1" && _ho_gwalk "$2" "$(_ho_show "$2")"' \
+    _ "$HOCORE" "$_ho759/tree" >/dev/null 2>&1
 assert_eq "759 gwalk: sealed pointer untouched (600 stays)" "600" \
     "$(stat -c %a "$_ho759/tree/.git")"
 assert_eq "759 gwalk: unnailed pointer stays a normal operand (600 -> 620, g+w)" "620" \
@@ -1560,7 +1565,7 @@ assert_eq "759 gwalk: regular file processed (600 -> 620, g+w)" "620" \
 assert_eq "759 gwalk: classic .git dir processed (700 -> 720, g+w)" "720" \
     "$(stat -c %a "$_ho759/tree/classic/.git")"
 HO759_LOG="$_ho759/owalk.log" PATH="$_ho759/bin:$PATH" \
-    sh -c '. "$1" && _ho_owalk "$2" "$(id -un)" "$(id -gn)"' \
+    sh -c '. "$1" && _ho_owalk "$2" "$(id -un)" "$(id -gn)" "$(_ho_show "$2")"' \
     _ "$HOCORE" "$_ho759/tree" >/dev/null 2>&1
 # End-anchored: the log line for the .git.nailed MARKER file would
 # false-positive a bare substring grep (the marker is a normal operand
@@ -1606,7 +1611,7 @@ check_absent "handover: the chown -R executor is gone (per-entry _ho_owalk since
 # semantics round a found silently dropped).
 ln -s file "$_ho759/tree/link"
 HO759_LOG="$_ho759/owalk2.log" PATH="$_ho759/bin:$PATH" \
-    sh -c '. "$1" && _ho_owalk "$2" "$(id -un)" "$(id -gn)"' \
+    sh -c '. "$1" && _ho_owalk "$2" "$(id -un)" "$(id -gn)" "$(_ho_show "$2")"' \
     _ "$HOCORE" "$_ho759/tree" >/dev/null 2>&1
 if grep -qF -- "$_ho759/tree/link" "$_ho759/owalk2.log"; then
     pass "C1 owalk: in-tree symlinks are lchowned (V24 restored, #761 a C1)"
@@ -1615,10 +1620,14 @@ else
 fi
 # C2+C3: the gwalk worker body, extracted and driven with a hand-fed
 # batch (find cannot replay a mid-walk parent swap): the body starts
-# at the root recheck — the extraction anchor is the recheck line,
-# never _fail=0 (the recheck and the shift sit BEFORE it).
+# at the worker head's root assignment — the extraction anchor is
+# `_root=$1`, never _fail=0 (the assigns, the display-copy leg and the
+# shift sit BEFORE the recheck; the recheck renders the copy, issue
+# #1055). The FIRST `_root=$1` in the file is the gwalk head (the
+# owalk twin carries the same shape later); the first
+# `[ "$_fail" -eq 0 ]` closes the gwalk's own body.
 _ho759_gwbody=$(awk '
-    !s && /^ *if \[ -L "\$1" \]; then$/ { s = 1 }
+    !s && /^ *_root=\$1$/ { s = 1 }
     s { print }
     s && /^ *\[ "\$_fail" -eq 0 \]$/ { exit }
 ' "$HOCORE")
@@ -1643,8 +1652,13 @@ done
 exit 0
 EOS
 chmod 755 "$_ho759c2/bin/chmod"
+# the body consumes TWO fixed args since the strip-coverage wave
+# (issue #1055): $1 the scan root, $2 its display copy — these body
+# drives duplicate the root (clean fixture paths: the copy is
+# identity); the hostile-name rendering pin drives the FUNCTION level
+# below, where the real arming runs.
 HO759C2_LOG="$_ho759c2/log" PATH="$_ho759c2/bin:$PATH" \
-    sh -c "$_ho759_gwbody" xargs-sh "$_ho759c2/root" \
+    sh -c "$_ho759_gwbody" xargs-sh "$_ho759c2/root" "$_ho759c2/root" \
     "$_ho759c2/root/clean/file" "$_ho759c2/root/a/b/file" "$_ho759c2/root/link" \
     >/dev/null 2>&1 || true
 if grep -qF -- "$_ho759c2/root/clean/file" "$_ho759c2/log"; then
@@ -1666,7 +1680,8 @@ fi
 ln -s "$_ho759c2/root/clean" "$_ho759c2/rootlink"
 _ho759c2r_rc=0
 _ho759c2r_out="$(PATH="$_ho759c2/bin:$PATH" \
-    sh -c "$_ho759_gwbody" xargs-sh "$_ho759c2/rootlink" "$_ho759c2/root/clean/file" 2>&1)" ||
+    sh -c "$_ho759_gwbody" xargs-sh "$_ho759c2/rootlink" "$_ho759c2/rootlink" \
+    "$_ho759c2/root/clean/file" 2>&1)" ||
     _ho759c2r_rc=$?
 if [ "$_ho759c2r_rc" -ne 0 ] &&
     printf '%s\n' "$_ho759c2r_out" | grep -qF 'became a symlink'; then
@@ -1701,7 +1716,7 @@ exit 0
 EOS
 chmod 755 "$_ho962/bin/chown"
 _ho962_out="$(HO962_LOG="$_ho962/log" PATH="$_ho962/bin:$PATH" \
-    sh -c '. "$1" && _ho_owalk "$2" "$(id -un)" "$(id -gn)"' \
+    sh -c '. "$1" && _ho_owalk "$2" "$(id -un)" "$(id -gn)" "$(_ho_show "$2")"' \
     _ "$HOCORE" "$_ho962/root" 2>&1 || true)"
 if printf '%s\n' "$_ho962_out" | grep -qF 'became a symlink'; then
     pass "962 owalk: a swapped scan root refuses the batch (D8)"
@@ -1729,7 +1744,8 @@ EOS
 chmod 755 "$_ho759c2/bin/chmod"
 _ho759c2_rc=0
 _ho759c2_out="$(PATH="$_ho759c2/bin:$PATH" \
-    sh -c "$_ho759_gwbody" xargs-sh "$_ho759c2/root" "$_ho759c2/root/badfile" 2>&1)" ||
+    sh -c "$_ho759_gwbody" xargs-sh "$_ho759c2/root" "$_ho759c2/root" \
+    "$_ho759c2/root/badfile" 2>&1)" ||
     _ho759c2_rc=$?
 if [ "$_ho759c2_rc" -ne 0 ] &&
     printf '%s\n' "$_ho759c2_out" | grep -qF 'chmod: simulating EPERM on'; then
@@ -1772,6 +1788,102 @@ if printf '%s\n' "$_ho759b1_out" | grep -qF 'would hand over' &&
     pass "B1 validation: a .git directory operand is not refused (#761 b B1)"
 else
     fail "B1 validation: .git dir refused wrongly (got: $_ho759b1_out)"
+fi
+
+# --- strip coverage (issue #1055): the display twins --------------------------------
+# The preview/live echo rows and the workers' recheck rows render the
+# _ho_show copy — control bytes AND backslash runs collapse run-wise —
+# where dash echo would re-materialize \n-style sequences from a raw
+# operand into forged transcript rows. Legs: the constructs (helper,
+# per-operand arming in both loops, the copy arguments on every walk
+# call, both worker recheck rows, the three rendered rows), one
+# behavioral preview leg over a hostile-named operand (dry-run — no
+# sudo on this path), and one behavioral worker leg over a
+# hostile-named swapped root (the #962 D8 drive shape, function level —
+# the real arming idiom included).
+check_live "handover: _ho_show is defined (the display twin helper, issue #1055)" \
+    "$HOCORE" -qF '_ho_show() {'
+_ho_arm_n="$(live_src "$HOCORE" | grep -cF '_ho_a_show=$(_ho_show "$_ho_a")' || true)"
+if [ "${_ho_arm_n:-0}" -eq 2 ]; then
+    pass "handover: both loops arm the display copy per operand (2) (issue #1055)"
+else
+    fail "handover: the display-copy arming found ${_ho_arm_n:-0} of 2 (issue #1055)"
+fi
+_ho_gwc_n="$(live_src "$HOCORE" | grep -cF '_ho_gwalk "$_ho_a" "$_ho_a_show"' || true)"
+_ho_owc_n="$(live_src "$HOCORE" | grep -cF '_ho_owalk "$_ho_a" "$_ho_user" "$_ho_group" "$_ho_a_show"' || true)"
+if [ "${_ho_gwc_n:-0}" -eq 2 ] && [ "${_ho_owc_n:-0}" -eq 2 ]; then
+    pass "handover: every walk call travels with its display copy (2+2) (issue #1055)"
+else
+    fail "handover: walk copy args drifted (gwalk=${_ho_gwc_n:-0} of 2, owalk=${_ho_owc_n:-0} of 2) (issue #1055)"
+fi
+_ho_wr_n="$(live_src "$HOCORE" | grep -cF 'warn: scan root $_root_show became a symlink' || true)"
+if [ "${_ho_wr_n:-0}" -eq 2 ]; then
+    pass "handover: both worker recheck rows render the display copy (2) (issue #1055)"
+else
+    fail "handover: the worker copy renders found ${_ho_wr_n:-0} of 2 (issue #1055)"
+fi
+_ho_pv_n="$(live_src "$HOCORE" | grep -cF 'would hand over: $_ho_a_show ->' || true)"
+_ho_lv_n="$(live_src "$HOCORE" | grep -cF 'handover: $_ho_a_show ->' || true)"
+if [ "${_ho_pv_n:-0}" -eq 1 ] && [ "${_ho_lv_n:-0}" -eq 2 ]; then
+    pass "handover: preview and live success rows render the copy (1+2) (issue #1055)"
+else
+    fail "handover: row renders drifted (preview=${_ho_pv_n:-0} of 1, live=${_ho_lv_n:-0} of 2) (issue #1055)"
+fi
+# Behavioral preview leg: an operand whose name carries a raw ESC byte
+# AND a backslash-n two-byte sequence previews COLLAPSED — no raw
+# escape byte in the output, the row intact (`?d ->` on one line).
+_HOESC="$(work_new)"
+_ho_esc_name="ho$(printf '\033')[2Kb\\nd"
+mkdir -p "${_HOESC:?}/$_ho_esc_name"
+_HOESC_OUT="$(OPK_INSTALL_CONF="$WORK/install.conf" \
+    "$BIN/opk" handover me "$_HOESC/$_ho_esc_name" --dry-run 2>&1 || true)"
+case "$_HOESC_OUT" in
+    *"$(printf '\033')"*)
+        fail "preview: a raw escape byte reached the rows (issue #1055)"
+        ;;
+    *) pass "preview: the hostile-named operand renders with no raw escape byte (issue #1055)" ;;
+esac
+if printf '%s' "$_HOESC_OUT" | grep -qF 'ho?[2Kb?nd ->'; then
+    pass "preview: the collapsed operand form renders in the row (issue #1055)"
+else
+    fail "preview: the collapsed operand form missing (out=$_HOESC_OUT) (issue #1055)"
+fi
+# Behavioral worker leg: a hostile-named root swapped for a symlink
+# refuses the batch and the recheck row shows the COLLAPSED copy; the
+# chown/chmod stub log stays empty (nothing acted through the swap).
+_HOWSC="$(work_new)"
+mkdir -p "$_HOWSC/away" "$_HOWSC/real" "$_HOWSC/bin"
+echo x >"$_HOWSC/real/file"
+ln -s "$_HOWSC/away" "$_HOWSC/$_ho_esc_name"
+cat >"$_HOWSC/bin/chown" <<'EOS'
+#!/bin/sh
+echo "chown $*" >>"${HOWSC_LOG:?}"
+exit 0
+EOS
+cat >"$_HOWSC/bin/chmod" <<'EOS'
+#!/bin/sh
+echo "chmod $*" >>"${HOWSC_LOG:?}"
+exit 0
+EOS
+chmod 755 "$_HOWSC/bin/chown" "$_HOWSC/bin/chmod"
+_HOWSC_OUT="$(HOWSC_LOG="$_HOWSC/log" PATH="$_HOWSC/bin:$PATH" \
+    sh -c '. "$1" && _ho_owalk "$2" "$(id -un)" "$(id -gn)" "$(_ho_show "$2")"' \
+    _ "$HOCORE" "$_HOWSC/$_ho_esc_name" 2>&1 || true)"
+case "$_HOWSC_OUT" in
+    *"$(printf '\033')"*)
+        fail "worker: a raw escape byte reached the recheck row (issue #1055)"
+        ;;
+    *) pass "worker: the recheck row carries no raw escape byte (issue #1055)" ;;
+esac
+if printf '%s' "$_HOWSC_OUT" | grep -qF 'ho?[2Kb?nd became a symlink'; then
+    pass "worker: the recheck row renders the collapsed copy (issue #1055)"
+else
+    fail "worker: the collapsed copy missing from the recheck row (out=$_HOWSC_OUT) (issue #1055)"
+fi
+if [ -f "$_HOWSC/log" ]; then
+    fail "worker: entries were acted on through the swapped root (log: $(cat "$_HOWSC/log"))"
+else
+    pass "worker: no entry chowned/chmodded through the swapped root (issue #1055)"
 fi
 
 # --- #422: exec-time component walk before the executors ----------------------------

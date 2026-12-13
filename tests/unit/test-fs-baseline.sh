@@ -436,6 +436,19 @@ check_live "fs-baseline arms the pass rows with a display copy (#1012 b AB11)" \
 check_live "fs-baseline arms the heal rows with a display copy (#1012 b AB11)" \
     "$LIB" -qF '_fsh_root_show="$(printf'
 
+# Strip-coverage wave (issue #1055): the _fsbp_show copy carries the
+# _ddev_migrate_show twin — control bytes AND backslash runs collapse
+# run-wise — so the batch worker's dash echo cannot re-materialize
+# \n-style sequences into a forged warn row. The sed backslash leg sits
+# in the _fsb_pass range exactly once (the file's other tr strips feed
+# other functions' rowsets — the render-batch remainder).
+_fsb_bs_n="$(sed -n '/^_fsb_pass() {/,/^}$/p' "$LIB" | grep -cF 's/[\\][\\]*/?/g' || true)"
+if [ "${_fsb_bs_n:-0}" -eq 1 ]; then
+    pass "fs-baseline pass strip collapses backslash runs (1) (issue #1055)"
+else
+    fail "fs-baseline: the pass strip's backslash leg found ${_fsb_bs_n:-0} of 1 (issue #1055)"
+fi
+
 # AC2 (issue #1012 c AC2, e AE5): the gitdir/module/worktrees render
 # rows arm their own stripped copies — the find-derived population the
 # AB11 pass strips missed. COUNT-based per function range since AE5

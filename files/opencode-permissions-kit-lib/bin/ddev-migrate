@@ -37,14 +37,15 @@ case "${1:-}" in
             dm_found=1
             # printf '%s\n' — the header renders the matched dump-dir
             # path; the raw echo would have re-materialized backslash
-            # sequences in the operand. The live leg is the
-            # env-overridable DDEV_MIG_BACKUP_ROOT (the dir name itself
-            # is dev/root-assigned, not agent-renameable post-finalize)
-            # — #1053 b C2; the child rows below carry the #646 entry
-            # scrub (the header's control-byte residual rides the
-            # strip-coverage work order collected in this PR's review-a
-            # ledger).
-            printf '%s\n' "$dm_d:"
+            # sequences in the operand. The operand passes the SAME
+            # scrub as the child rows below (_ddev_migrate_show, the
+            # strip-coverage wave issue #1055): control bytes AND
+            # backslash runs collapse run-wise, so no escape byte
+            # reaches the terminal raw. Exposure: the env-overridable
+            # DDEV_MIG_BACKUP_ROOT (the dir name itself is
+            # dev/root-assigned, not agent-renameable post-finalize)
+            # — #1053 b C2.
+            printf '%s\n' "$(_ddev_migrate_show "$dm_d"):"
             # Entry names inside a finalized dump dir are agent-owned
             # (finalize hands the dir to the opencode user): a hostile
             # rename can put terminal-escape bytes into a name, and raw
@@ -59,7 +60,10 @@ case "${1:-}" in
         # 1 whenever dump directories WERE found — success read as
         # failure for every scripted caller of a diagnostics command.
         if [ "$dm_found" = 0 ]; then
-            printf '%s\n' "no dump directories under $DDEV_MIG_BACKUP_ROOT"
+            # Same-arm sibling of the header above (issue #1055): the
+            # root is the same env-overridable operand — the scrub
+            # keeps escape bytes off the terminal here too.
+            printf '%s\n' "no dump directories under $(_ddev_migrate_show "$DDEV_MIG_BACKUP_ROOT")"
         fi
         ;;
     export)

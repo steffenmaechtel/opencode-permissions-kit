@@ -2087,7 +2087,20 @@ check_live "uninstall arms the [DRY] chown hint with a display copy (#872)" \
 check_live "uninstall revert chown carries -- before the operand (#1012 a A5)" \
     "$LIB" -Fq 'chown -- "$_own" "$_p"'
 check_live "uninstall arms the conf-root echo rows with a display copy (#1012 a A8)" \
-    "$LIB" -Fq "_un_rootshow=\"\$(printf '%s' \"\$root\" | tr -d"
+    "$LIB" -Fq "_un_rootshow=\"\$(printf '%s' \"\$root\" | LC_ALL=C sed"
+# Strip-coverage wave (issue #1055): both uninstall display copies carry
+# the _ddev_migrate_show backslash leg — control bytes AND backslash
+# runs collapse run-wise, so the echo rows cannot re-materialize
+# \n-style sequences from a conf-derived root into forged transcript
+# rows. COUNT-based over the file (both strips: the revert worker copy
+# and the conf-root loop copy); a reverted strip keeps its sibling
+# matching, so a bare -q would go vacuous.
+_un_bs_n="$(live_src "$LIB" | grep -cF 's/[\\][\\]*/?/g' || true)"
+if [ "${_un_bs_n:-0}" -eq 2 ]; then
+    pass "uninstall display copies collapse backslash runs (2) (issue #1055)"
+else
+    fail "uninstall: the backslash-collapse leg found ${_un_bs_n:-0} of 2 (issue #1055)"
+fi
 # AB10 (issue #1012 b AB10): the revert WORKER's scan-root recheck row
 # arms its own stripped copy.
 check_live "uninstall arms the worker recheck row with a display copy (#1012 b AB10)" \

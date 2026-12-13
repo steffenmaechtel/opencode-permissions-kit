@@ -2462,6 +2462,27 @@ if printf '%s' "$F3OUT" | grep -qF 'evil?[2Kclean.sql'; then
 else
     fail "list must show the scrubbed entry name (#646)"
 fi
+# Strip-coverage wave (issue #1055): the HEADER operand (the matched
+# dump-dir path) passes the same scrub — a hostile-named dump dir (raw
+# ESC byte AND a backslash-n two-byte sequence in the name) renders
+# COLLAPSED and no raw escape byte reaches the output. Exposure: the
+# env-overridable DDEV_MIG_BACKUP_ROOT (#1053 b C2 — the dir name
+# itself is dev/root-assigned post-finalize, the env leg is the live
+# surface).
+mkdir -p "$F3ROOT/ddev-migration-ho$(printf '\033')[2Kb\\nd"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+case "$F3OUT" in
+    *"$(printf '\033')"*)
+        fail "raw escape byte reached the list header (issue #1055)"
+        ;;
+    *) pass "list header carries no raw escape byte (issue #1055)" ;;
+esac
+if printf '%s' "$F3OUT" | grep -qF 'ddev-migration-ho?[2Kb?nd:'; then
+    pass "list header shows the SCRUBBED dump-dir path (issue #1055)"
+else
+    fail "list header must show the scrubbed dump-dir path (issue #1055, out=$F3OUT)"
+fi
 rm -rf "$F3ROOT"
 
 # --- #660 (pr-00657 a S2): the registry arm scrubs registry-derived names ------
@@ -2672,10 +2693,12 @@ fi
 # Construct leg (a revert of the row reds it): the printf call and the
 # operand share the physical line — the header prints the matched
 # dump-dir path, the same hostile-rename surface whose child rows the
-# file scrubs (#646).
-live_src "$BIN_MIG" | grep -F "printf" | grep -qF '"$dm_d:"' &&
-    pass "list header row renders through printf (#953)" ||
-    fail "list header row must render through printf (#953)"
+# file scrubs (#646). Since the strip-coverage wave (issue #1055) the
+# operand is the _ddev_migrate_show copy — the same scrub the child
+# rows carry.
+live_src "$BIN_MIG" | grep -F "printf" | grep -qF '"$(_ddev_migrate_show "$dm_d"):"' &&
+    pass "list header renders the scrubbed operand through printf (#953, issue #1055)" ||
+    fail "list header must render the scrubbed operand through printf (#953, issue #1055)"
 
 # --- #1053 b M1/C1: the dump-surface rows render through printf ---------------
 # One construct leg per converted row (a revert of any row reds its own
@@ -2717,9 +2740,9 @@ printf '%s\n' "$_m1_j" |
     grep -qF 'dumps stay in $dm_dir' &&
     pass "failed-list row renders through printf (#1053 b M1)" ||
     fail "failed-list row must render through printf (#1053 b M1)"
-live_src "$BIN_MIG" | grep -F "printf" | grep -qF 'no dump directories under' &&
-    pass "empty-list row renders through printf (#1053 b C1)" ||
-    fail "empty-list row must render through printf (#1053 b C1)"
+live_src "$BIN_MIG" | grep -F "printf" | grep -qF 'no dump directories under $(' &&
+    pass "empty-list row renders the scrubbed root through printf (#1053 b C1, issue #1055)" ||
+    fail "empty-list row must render the scrubbed root through printf (#1053 b C1, issue #1055)"
 
 # --- #1054: the two missed dump-dir siblings render through printf -------------
 # The anti-tampering REFUSED row and the dump-path row kept raw echo while
