@@ -2089,6 +2089,49 @@ else
     fail "consent: env-path arm (out=$_uc_out ic=$(cat "$UC_IC"))"
 fi
 
+# state 8 (pr-01066 a A5, issue #1067): an ESC-bearing absolute
+# KIT_GITDIR_STORAGE renders the info row STRIPPED — the env value
+# passed only the absolute-form gate, and the old row printed the raw
+# argv bytes the downstream _gpon_stor_show pass strips. The fixture
+# core stubs the pass's three functions (the used-set guard needs them
+# defined); _git_protection_on's stub records GP_STORAGE verbatim so
+# the arm proves BOTH sides: the row sanitized AND the raw value still
+# reaching the pass operand.
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$UC_IC"
+cat >"$WORK/uc1067core" <<EOF
+_git_protection_on() { printf '%s' "\${GP_STORAGE:-}" >"$WORK/uc1067operand"; }
+_gp_storage() { return 2; }
+_gp_persist_storage() { :; }
+EOF
+_uc1067_env="$WORK/ucstorage/x$(printf '\033')y"
+_uc1067_show="$(printf '%s' "$_uc1067_env" | tr -d '\000-\037\177')"
+_uc1067_out=$(
+    KIT_GITDIR_STORAGE="$_uc1067_env" GIT_PROTECTION_CORE="$WORK/uc1067core" \
+        INSTALL_CONF="$UC_IC" GP_CONF="$UC_CONF" GP_INSTALL_CONF="$UC_IC" \
+        GP_ALLOW_NONROOT=1 GP_CONF_RELAX=1 sh -c '
+        . "$1"
+        ui_info() { echo "info: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        ui_section() { echo "section: $*"; }
+        ui_kv() { echo "kv: $1 $2"; }
+        ui_success() { echo "success: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_error() { echo "error: $*" >&2; }
+        update_git_protection_consent
+    ' _ "$LIB" 2>&1 || true
+)
+if [ -f "$WORK/uc1067operand" ] &&
+    [ "$(cat "$WORK/uc1067operand")" = "$_uc1067_env" ] &&
+    printf '%s' "$_uc1067_out" | grep -qF "configuring storage at $_uc1067_show (KIT_GITDIR_STORAGE)" &&
+    ! printf '%s' "$_uc1067_out" | grep -qF "$(printf '\033')"; then
+    pass "consent: ESC env renders the stripped copy, the raw value stays the operand (pr-01066 a A5)"
+else
+    # Diagnostic embeds a STRIPPED copy (#1069 a T1) — the family strip
+    # on BOTH embeddings (the operand leg's tr -d '\033' normalized).
+    fail "consent: ESC env arm broken (out=$(printf '%s' "$_uc1067_out" | tr -d '\000-\037\177') operand=$(cat "$WORK/uc1067operand" 2>/dev/null | tr -d '\000-\037\177'))"
+fi
+
 # wiring: the phase is sequenced AFTER the library redeploy (the core
 # it sources is deployed by update_redeploy_library) and named in the
 # entry's pairing guard.
