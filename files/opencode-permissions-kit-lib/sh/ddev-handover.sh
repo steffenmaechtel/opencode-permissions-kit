@@ -1238,7 +1238,7 @@ ddev_handover_project_back() {
     # Display twin of $dhb_proj: the scrubbed project path for the rows
     # below (issue #925 D7). The raw value stays the operand currency.
     # The '$dhb_d' settings-dir rows render through printf like the
-    # file's other interpolated rows; the operand is charset-gated
+    # file's other settings-dir warn rows; the operand is charset-gated
     # upstream (_ddev_docroot_sane admits [A-Za-z0-9._/-] only, the
     # type is a vocabulary case) — no escape byte can reach it.
     dhb_show=$(_ddev_handover_show "$dhb_proj")
@@ -1358,7 +1358,7 @@ ddev_handover_project() {
     # Display twin of $dhp_proj: the scrubbed project path for the rows
     # below (issue #925 D7). The raw value stays the operand currency.
     # The '$dhp_d' settings-dir rows render through printf like the
-    # file's other interpolated rows; the operand is charset-gated
+    # file's other settings-dir warn rows; the operand is charset-gated
     # upstream (_ddev_docroot_sane admits [A-Za-z0-9._/-] only, the
     # type is a vocabulary case) — no escape byte can reach it.
     dhp_show=$(_ddev_handover_show "$dhp_proj")

@@ -608,10 +608,10 @@ check "W1 static order: ddev_handover_project_back chowns before chmodding (agen
 # ddev_type_settings_dirs admits [A-Za-z0-9._/-] only), so the conversion
 # closes the class ledger for these rows, not a live forge vector. One
 # construct leg per row (a revert of either row reds its own leg).
-live_src "$HANDOVER" | grep -F "printf" | grep -qF "skipping settings dir '\$dhb_d' — resolves outside the project (symlinked component?)" &&
+live_src "$HANDOVER" | grep -F "printf '%s\\n'" | grep -qF "skipping settings dir '\$dhb_d' — resolves outside the project (symlinked component?)" &&
     pass "back settings-dir containment warn renders through printf (#1054)" ||
     fail "back settings-dir containment warn must render through printf (#1054)"
-live_src "$HANDOVER" | grep -F "printf" | grep -qF "skipping settings dir '\$dhp_d' — resolves outside the project (symlinked component?)" &&
+live_src "$HANDOVER" | grep -F "printf '%s\\n'" | grep -qF "skipping settings dir '\$dhp_d' — resolves outside the project (symlinked component?)" &&
     pass "forward settings-dir containment warn renders through printf (#1054)" ||
     fail "forward settings-dir containment warn must render through printf (#1054)"
 

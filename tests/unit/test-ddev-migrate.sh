@@ -2729,7 +2729,7 @@ live_src "$BIN_MIG" | grep -F "printf" | grep -qF 'no dump directories under' &&
 # so a hostile name re-materialized backslash bytes into forged transcript
 # rows (the #925 D7 class). One construct leg per row (a revert of either
 # row reds its own leg).
-live_src "$MIG" | grep -F "printf" | grep -qF '$dm_show.sql.gz is $dm_refuse — tampering? Remove it and re-run' &&
+live_src "$MIG" | grep -F "printf '%s\\n'" | grep -qF '$dm_show.sql.gz is $dm_refuse — tampering? Remove it and re-run' &&
     pass "REFUSED anti-tampering row renders through printf (#1054)" ||
     fail "REFUSED anti-tampering row must render through printf (#1054)"
 live_src "$MIG" | grep -F "printf" | grep -qF '"    dump: $DD_MIG_DUMP_DIR/$dm_show.sql.gz"' &&
