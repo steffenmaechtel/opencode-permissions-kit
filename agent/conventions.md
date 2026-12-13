@@ -131,10 +131,15 @@ codepoints are the two-byte sequences `c2 80`–`c2 9f`, a byte-level
 would eat every `c2` lead byte (all of U+0080–U+00ff) — so it needs
 a UTF-8-aware decoder, a heavier dependency class for a LOW display
 concern. The charset-scrub surfaces (banner/note/stamp, the `tr -c`
-complement form) cover C1 by construction, and the character-level
-gate (`doctor_cntrl_bad`, python decoder, fail-closed) and display
-sanitizer (`doctor_show_sanitize`) cover it by codepoint where a
-surface needs it.
+complement form) cover C1 by construction — the complement of an
+ASCII allowlist replaces every byte from 0x80 up; the spelling is
+per-surface history (the user/group stamp allowlists carry
+`A-Za-z0-9_.-`, path-shaped values add the slash —
+`A-Za-z0-9_./-` — and a display helper pins `[:print:]` under
+`LC_ALL=C`), the C1 coverage is the class property. The
+character-level gate (`doctor_cntrl_bad`, python decoder,
+fail-closed) and display sanitizer (`doctor_show_sanitize`) cover
+it by codepoint where a surface needs it.
 
 The pin model (pr-01059 b b4, folded into this decision): behavioral
 pins over stripped renders discriminate via the ESC byte sitting
