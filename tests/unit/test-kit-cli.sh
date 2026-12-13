@@ -1848,6 +1848,43 @@ if printf '%s' "$_HOESC_OUT" | grep -qF 'ho?[2Kb?nd ->'; then
 else
     fail "preview: the collapsed operand form missing (out=$_HOESC_OUT) (issue #1055)"
 fi
+# Behavioral LF leg (review #1064 a A1): an operand carrying an interior
+# LF byte previews COLLAPSED — the tr leg converts the LF before the sed
+# run-collapse, so `a?b ->` stays one contiguous line. The single fixed
+# string discriminates both directions: a surviving LF splits the row
+# (`a` LF `b ->`) and the fixed string cannot match. Fixture via the
+# variable form — `$(printf '\012')` alone is EMPTY (POSIX strips
+# trailing newlines from command substitution, the #657 a S3 trap);
+# the od leg verifies the planted bytes before the verdict reads them.
+_HOLF="$(work_new)"
+_ho_lf_nl="$(printf '\012X')"
+_ho_lf_nl=${_ho_lf_nl%X}
+_ho_lf_name="a${_ho_lf_nl}b"
+mkdir -p "${_HOLF:?}/$_ho_lf_name"
+[ "$(printf '%s' "$_ho_lf_name" | od -An -c | tr -d ' \n')" = 'a\nb' ] || {
+    fail "preview: the LF fixture bytes are wrong (fixture broken, #1064 a A1)"
+}
+_HOLF_OUT="$(OPK_INSTALL_CONF="$WORK/install.conf" \
+    "$BIN/opk" handover me "$_HOLF/$_ho_lf_name" --dry-run 2>&1 || true)"
+if printf '%s' "$_HOLF_OUT" | grep -qF 'a?b ->'; then
+    pass "preview: the LF-named operand renders collapsed in an intact row (#1064 a A1)"
+else
+    fail "preview: the LF-named operand row not collapsed/intact (out=$_HOLF_OUT) (#1064 a A1)"
+fi
+# Construct legs for the A1/A2 fix wave: the LF leg sits in _ho_show
+# exactly once, and both walk invocations pass the FUNCTION's copy
+# argument through (a revert to the `$(_ho_show "$1")` recompute reds —
+# review #1064 a A2's dead-parameter shape).
+_ho_lf_n="$(live_src "$HOCORE" | grep -cF "tr '\\012' '\\001'" || true)"
+if [ "${_ho_lf_n:-0}" -eq 1 ]; then
+    pass "handover: _ho_show carries the LF leg exactly once (#1064 a A1)"
+else
+    fail "handover: the LF leg found ${_ho_lf_n:-0} of 1 (#1064 a A1)"
+fi
+check_live "handover: the gwalk invocation forwards the copy argument (#1064 a A2)" \
+    "$HOCORE" -qF "' sh \"\$1\" \"\$2\" {} +"
+check_live "handover: the owalk invocation forwards the copy argument (#1064 a A2)" \
+    "$HOCORE" -qF "' sh \"\$1\" \"\$2\" \"\$3\" \"\$4\" {} +"
 # Behavioral worker leg: a hostile-named root swapped for a symlink
 # refuses the batch and the recheck row shows the COLLAPSED copy; the
 # chown/chmod stub log stays empty (nothing acted through the swap).

@@ -131,14 +131,18 @@ _ho_chain_sane() {
 # _ddev_migrate_show model (sh/ddev-migrate.sh): LC_ALL=C sed collapses
 # non-printable byte runs AND backslash runs to one '?' each
 # (run-collapsing — a multi-byte UTF-8 character shares one '?'). The
-# plain echo rows of the preview/live loops and the workers' recheck
-# rows render ONLY this copy: dash echo re-materializes \n-style
-# sequences from a raw operand into forged transcript rows (the #925
-# D7 class), and an unstripped control byte reaches the terminal raw.
-# Display only — the raw operand stays the gates', walks' and
+# tr leg runs FIRST: sed is line-oriented, so an interior LF (0x0A)
+# rides every s/// leg untouched — converting it to a C0 byte hands the
+# row-forgery byte to the sed run-collapse (an LF run degrades to one
+# '?'), review #1064 a A1; the model's own LF residual is issue #943's
+# rowset. The plain echo rows of the preview/live loops and the
+# workers' recheck rows render ONLY this copy: dash echo re-materializes
+# \n-style sequences from a raw operand into forged transcript rows (the
+# #925 D7 class), and an unstripped control byte reaches the terminal
+# raw. Display only — the raw operand stays the gates', walks' and
 # executors' currency.
 _ho_show() {
-    printf '%s' "$1" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
+    printf '%s' "$1" | tr '\012' '\001' | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
 }
 
 _ho_gwalk() {
@@ -185,7 +189,7 @@ _ho_gwalk() {
             chmod g+w "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
-    ' sh "$1" "$(_ho_show "$1")" {} +
+    ' sh "$1" "$2" {} +
 }
 
 # _ho_owalk <root> <user> <group>: the ownership walk — chown -h per
@@ -258,7 +262,7 @@ _ho_owalk() {
             chown -h "$_u:$_g" -- "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
-    ' sh "$1" "$2" "$3" "$(_ho_show "$1")" {} +
+    ' sh "$1" "$2" "$3" "$4" {} +
 }
 
 # _ho_sealed_note <root>: dry-run preview helper — counts sealed

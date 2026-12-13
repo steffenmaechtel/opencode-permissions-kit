@@ -2740,7 +2740,7 @@ printf '%s\n' "$_m1_j" |
     grep -qF 'dumps stay in $dm_dir' &&
     pass "failed-list row renders through printf (#1053 b M1)" ||
     fail "failed-list row must render through printf (#1053 b M1)"
-live_src "$BIN_MIG" | grep -F "printf" | grep -qF 'no dump directories under $(' &&
+live_src "$BIN_MIG" | grep -F "printf" | grep -qF 'no dump directories under $(_ddev_migrate_show "$DDEV_MIG_BACKUP_ROOT")' &&
     pass "empty-list row renders the scrubbed root through printf (#1053 b C1, issue #1055)" ||
     fail "empty-list row must render the scrubbed root through printf (#1053 b C1, issue #1055)"
 

@@ -322,8 +322,12 @@ _fsb_pass() {
     # so the display mirrors the raw operand's shape. The strip is the
     # _ddev_migrate_show twin (issue #1055): control bytes AND backslash
     # runs collapse run-wise — the batch worker's dash echo cannot
-    # re-materialize \n-style sequences into a forged warn row.
-    _fsbp_show="$(printf '%s' "$_fsbp_root" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g')"
+    # re-materialize \n-style sequences into a forged warn row. The tr
+    # leg converts the interior LF first (sed is line-oriented; review
+    # #1064 a A1 — restores the old tr -d form's LF deletion; the
+    # model's LF residual is issue #943's).
+    _fsbp_show="$(printf '%s' "$_fsbp_root" | tr '\012' '\001' |
+        LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g')"
     if [ -z "$_fsbp_root" ]; then
         # The ORIGINAL root, captured before the shift (#211 c W2): the
         # positionals are renumbered by now, so $2 would name a find
