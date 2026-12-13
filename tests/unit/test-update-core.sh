@@ -34,6 +34,7 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 LIB="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/update-core.sh"
 UPDATE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/update.sh"
 INSTALL_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/install-core.sh"
+UNINSTALL_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/uninstall-core.sh"
 
 # Shared harness (issue #394): pass/fail, counters + the work registry
 # (issue #395) — no trap of our own, the harness owns cleanup.
@@ -365,22 +366,32 @@ if [ "$_maj_absent" = "1" ]; then
 else
     fail "major stamp: absent-key default drifted (got=[$_maj_absent]) (#842)"
 fi
-# The twin + install-core sanitize lines: live-source COUNT pins (the
-# #857 a F5 completion — the behavioral drive for these two sites needs
-# the tui staging / the install flow; the construct line is the pinned
-# surface, comment-strip ridden). update-core carries exactly FOUR tr
-# idiom sites (current_opencode_major + the sync_tui_registration twin +
-# the #932 W1+S2 group re-stamp gate's sanitize + the #992 U5
-# DDEV_VERSION re-stamp gate's sanitize), install-core exactly three
-# (the OPENCODE_MAJOR stamp + the #872 DEFAULT_USER extraction sanitize
-# + the #872 _oc_grp_disp display copy) — a deleted or commented-out
-# sanitize line drops its count and reds.
+# The twin + install-core + uninstall-core sanitize lines: live-source
+# COUNT pins (the #857 a F5 completion — the behavioral drive for these
+# sites needs the tui staging / the install / uninstall flows; the
+# construct line is the pinned surface, comment-strip ridden).
+# update-core carries exactly FOUR tr idiom sites (current_opencode_major
+# + the sync_tui_registration twin + the #932 W1+S2 group re-stamp gate's
+# sanitize + the #992 U5 DDEV_VERSION re-stamp gate's sanitize),
+# install-core exactly FOUR (the OPENCODE_MAJOR stamp + the #872
+# DEFAULT_USER extraction sanitize + the #872 _oc_grp_disp display copy +
+# the #921 _oc_pgrp_disp reuse-guard display copy), uninstall-core
+# exactly NINE (the three gate WARN sanitizes _ou_bad/_ud_bad/_un_og_bad
+# — the pr-00263 a F9 sanitized-echo shape — + the #931 trace trio
+# _un_ocu_disp/_un_og_disp/_un_dg_disp + the git-heal developer-name
+# copy _un_gh_dev_disp + the #872 group-removal copy _un_grp_disp + the
+# #872 chown-hint copy _un_devgrp_disp) — a deleted or commented-out
+# sanitize line drops its count and reds. The #921 home/file display
+# copies (_oc_home_disp, _un_gh_home_disp, _un_gh_f_disp) ride the PATH
+# allowlist (A-Za-z0-9_./-) and never match this name-shape needle; the
+# git-protection _un_gpr_disp path copy is the same class.
 _tr_uc=$(live_src "$LIB" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
 _tr_ic=$(live_src "$INSTALL_CORE" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
-if [ "$_tr_uc" = "4" ] && [ "$_tr_ic" = "3" ]; then
-    pass "major stamp: all seven sanitize sites live (update-core x4, install-core x3) (#842, #857 a F5, #872, #932 W1+S2, #992 U5)"
+_tr_unc=$(live_src "$UNINSTALL_CORE" | grep -cF "tr -c 'A-Za-z0-9_.-'" || true)
+if [ "$_tr_uc" = "4" ] && [ "$_tr_ic" = "4" ] && [ "$_tr_unc" = "9" ]; then
+    pass "major stamp: all 17 name-shape sanitize sites live (update-core x4, install-core x4, uninstall-core x9) (#842, #857 a F5, #872, #921, #932 W1+S2, #992 U5)"
 else
-    fail "major stamp: sanitize site drift (update-core=$_tr_uc/4 install-core=$_tr_ic/3) (#842, #857 a F5, #872, #932 W1+S2, #992 U5)"
+    fail "major stamp: sanitize site drift (update-core=$_tr_uc/4 install-core=$_tr_ic/4 uninstall-core=$_tr_unc/9) (#842, #857 a F5, #872, #921, #932 W1+S2, #992 U5)"
 fi
 
 # --- 9. ddev stamp probe: the old stamp survives when nothing answers --------------

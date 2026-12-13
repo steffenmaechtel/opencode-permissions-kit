@@ -55,11 +55,19 @@
 install_reuse_home_guard() {
     _oc_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
     if [ "$_oc_home" != "/home/$OPENCODE_USER" ]; then
-        ui_error "user '$OPENCODE_USER' exists with home '$_oc_home',""\
+        # The refusal rows render the SANITIZED display copy (#921, the
+        # #872 _oc_grp_disp idiom): _oc_home is getent probe output over a
+        # hand-editable root-owned passwd db, no shape gate covers it, and
+        # a control-byte home must not forge transcript rows. Every byte
+        # outside the path allowlist (A-Za-z0-9_./-) becomes '?'; the raw
+        # value stays the gate operand above, so the display copies
+        # instead of sanitizing in place.
+        _oc_home_disp="$(printf '%s' "$_oc_home" | tr -c 'A-Za-z0-9_./-' '?')"
+        ui_error "user '$OPENCODE_USER' exists with home '$_oc_home_disp',""\
  but the kit provisions /home/$OPENCODE_USER — the runtime reads the passwd home,"
         ui_error "so config, TUI registration and the mkcert CA would land in a shadow home."
         ui_error "Move the user's home or remove the user, then re-run."
-        log "reuse refused: home deviation ($OPENCODE_USER -> $_oc_home)"
+        log "reuse refused: home deviation ($OPENCODE_USER -> $_oc_home_disp)"
         exit 1
     fi
 }
@@ -70,11 +78,19 @@ install_reuse_home_guard() {
 install_reuse_group_guard() {
     _oc_pgrp="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"
     if [ "$_oc_pgrp" != "$OPENCODE_USER" ]; then
-        ui_error "user '$OPENCODE_USER' exists with primary group '$_oc_pgrp', but the kit's""\
+        # The refusal rows render the SANITIZED display copy (#921, the
+        # #872 _oc_grp_disp idiom): _oc_pgrp is `id -gn` probe output over
+        # a hand-editable root-owned group db, no shape gate covers it,
+        # and a control-byte group must not forge transcript rows. Every
+        # byte outside A-Za-z0-9_.- becomes '?'; the raw value stays the
+        # gate operand above, so the display copies instead of sanitizing
+        # in place.
+        _oc_pgrp_disp="$(printf '%s' "$_oc_pgrp" | tr -c 'A-Za-z0-9_.-' '?')"
+        ui_error "user '$OPENCODE_USER' exists with primary group '$_oc_pgrp_disp', but the kit's""\
  sharing group IS the user's own primary usergroup (useradd -m default)"
         ui_error "— a foreign primary group would widen the group baseline onto it."
         ui_error "Point the user's primary group at a group of its own name, or remove the user, then re-run."
-        log "reuse refused: primary group deviation ($OPENCODE_USER -> $_oc_pgrp)"
+        log "reuse refused: primary group deviation ($OPENCODE_USER -> $_oc_pgrp_disp)"
         exit 1
     fi
 }

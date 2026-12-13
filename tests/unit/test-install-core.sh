@@ -224,6 +224,51 @@ if [ "$_rc" -eq 0 ] && [ -z "$_out" ]; then
 else
     fail "reuse guard: own primary group passes silently (rc=$_rc out=$_out)"
 fi
+# #921: a control byte in the PROBE VALUE (the un-gated getent / id -gn
+# outputs over hand-editable root-owned dbs) renders as the '?' mapping —
+# the refusal rows ride the display copies, the raw bytes never reach the
+# transcript. Stubs keep the arms deterministic on every host (0.0.46a F2).
+_rc=0
+_out=$(sh -c '
+    . "$1"
+    OPENCODE_USER="octest"
+    ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+    log() { printf "log: %s\n" "$*" >&2; }
+    getent() { [ "$2" = "octest" ] && printf "x:x:1000:1000::/srv/x\033[31mhome:/bin/sh\n"; }
+    install_reuse_home_guard
+' _ "$LIB" 2>&1) || _rc=$?
+if [ "$_rc" -eq 1 ] &&
+    printf '%s' "$_out" | grep -qF "exists with home '/srv/x??31mhome'" &&
+    printf '%s' "$_out" | grep -qF 'home deviation (octest -> /srv/x??31mhome)' &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "reuse guard: control-byte home renders the display copy (#921)"
+else
+    fail "reuse guard: home sanitize leg failed (rc=$_rc out=$_out)"
+fi
+_rc=0
+_out=$(sh -c '
+    . "$1"
+    OPENCODE_USER="octest"
+    ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+    log() { printf "log: %s\n" "$*" >&2; }
+    id() { [ "$1" = "-gn" ] && printf "grp\033p\n"; }
+    install_reuse_group_guard
+' _ "$LIB" 2>&1) || _rc=$?
+if [ "$_rc" -eq 1 ] &&
+    printf '%s' "$_out" | grep -qF "exists with primary group 'grp?p'" &&
+    printf '%s' "$_out" | grep -qF 'primary group deviation (octest -> grp?p)' &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "reuse guard: control-byte group renders the display copy (#921)"
+else
+    fail "reuse guard: group sanitize leg failed (rc=$_rc out=$_out)"
+fi
+# #921 arm pins: the display copies are site-unique assignments — a
+# reverted arm (the row re-rendering the raw probe value) drops its
+# literal and reds (the #1066 a A11 shape: arm pins for every new twin).
+check_live "install arms the reuse-home refusal rows with a display copy (#921)" \
+    "$LIB" -qF '_oc_home_disp="$(printf'
+check_live "install arms the reuse-group refusal rows with a display copy (#921)" \
+    "$LIB" -qF '_oc_pgrp_disp="$(printf'
 
 # --- 5b. install_getent_home_warn (issue #958): the getent-less dev-home row -------
 # The DEV_HOME fallback is silent by design (the resolution site's
