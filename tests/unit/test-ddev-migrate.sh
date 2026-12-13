@@ -2721,5 +2721,20 @@ live_src "$BIN_MIG" | grep -F "printf" | grep -qF 'no dump directories under' &&
     pass "empty-list row renders through printf (#1053 b C1)" ||
     fail "empty-list row must render through printf (#1053 b C1)"
 
+# --- #1054: the two missed dump-dir siblings render through printf -------------
+# The anti-tampering REFUSED row and the dump-path row kept raw echo while
+# their same-operand siblings converted under #1053 b M1 (export-resume,
+# REFUSED-manifest): the operand $DD_MIG_DUMP_DIR is the unscrubbed
+# dump-dir root (env-overridable DDEV_MIG_BACKUP_ROOT — caller-principal),
+# so a hostile name re-materialized backslash bytes into forged transcript
+# rows (the #925 D7 class). One construct leg per row (a revert of either
+# row reds its own leg).
+live_src "$MIG" | grep -F "printf '%s\\n'" | grep -qF '$dm_show.sql.gz is $dm_refuse — tampering? Remove it and re-run' &&
+    pass "REFUSED anti-tampering row renders through printf (#1054)" ||
+    fail "REFUSED anti-tampering row must render through printf (#1054)"
+live_src "$MIG" | grep -F "printf '%s\\n'" | grep -qF '"    dump: $DD_MIG_DUMP_DIR/$dm_show.sql.gz"' &&
+    pass "dump path row renders through printf (#1054)" ||
+    fail "dump path row must render through printf (#1054)"
+
 rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
 suite_done "ddev-migrate tests"

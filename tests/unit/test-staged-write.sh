@@ -597,6 +597,24 @@ check "W1 static order: ddev_handover_project chmods before chowning (dev->agent
 check "W1 static order: ddev_handover_project_back chowns before chmodding (agent->dev)" \
     _dh_order ddev_handover_project_back chown
 
+# --- 2g. #1054: the containment-refusal WARN rows render through printf ------
+# The resolved-containment refusal rows (2c forward / 2d back twins above
+# assert the warn's BEHAVIOR) kept raw echo while the SAME functions'
+# component-sane warns for the SAME operands were printf already —
+# converted for consistency (printf is escape-inert; dash echo
+# re-materializes backslash bytes in an operand — the #925 D7 class).
+# The operand itself cannot carry a hostile byte today: the settings-dir
+# name is charset-gated upstream (_ddev_docroot_sane inside
+# ddev_type_settings_dirs admits [A-Za-z0-9._/-] only), so the conversion
+# closes the class ledger for these rows, not a live forge vector. One
+# construct leg per row (a revert of either row reds its own leg).
+live_src "$HANDOVER" | grep -F "printf '%s\\n'" | grep -qF "skipping settings dir '\$dhb_d' — resolves outside the project (symlinked component?)" &&
+    pass "back settings-dir containment warn renders through printf (#1054)" ||
+    fail "back settings-dir containment warn must render through printf (#1054)"
+live_src "$HANDOVER" | grep -F "printf '%s\\n'" | grep -qF "skipping settings dir '\$dhp_d' — resolves outside the project (symlinked component?)" &&
+    pass "forward settings-dir containment warn renders through printf (#1054)" ||
+    fail "forward settings-dir containment warn must render through printf (#1054)"
+
 # --- 3. projects_remove rewrite (C3 / 0.0.39h F4) ---------------------------------
 # GNU grep -v exits 1 when the result is EMPTY (removing the last project
 # — benign) and 2 on a real read error. config.sh's shape captures the rc
