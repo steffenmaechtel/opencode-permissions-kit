@@ -4222,7 +4222,7 @@ check_live "conf-unreadable arm renders the counted row (#946 round b R1)" "$STA
 # the row; the old dash echo re-materialized backslash sequences in the
 # operand, so a hostile-named library directory forged transcript rows
 # at the operator's terminal (the #925 D7 class). The rows now render
-# through printf '%s' with the whole line as one argument. Construct
+# through printf '%s\n' with the whole line as one argument. Construct
 # legs here (a revert of either row reds its own pin: printf call and
 # message fragment share the physical line) -- the behavioral leg has
 # no sandbox-legal seam (the resolver's `|| UI_LIB=<deployed>` clause

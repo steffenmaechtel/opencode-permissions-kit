@@ -2757,4 +2757,14 @@ check_live "gate refusal skip row fragment 2 (#1007 a A1)" "$LIB" \
 check_live "update binary gate named in the pairing guard (#1007 a A1)" "$UPDATE_ENTRY" \
     -qF 'update_binary_source_sane'
 
+# --- #1053 b M2: the re-source warn row renders through printf ----------------
+# Construct leg (a revert of the row reds it): the printf call and the
+# message fragment share the physical line. The operand is
+# script/checkout-derived with no deployed-path reroute — the oao-S1
+# shape (#1053 b M2); the row's dq-splice continuation survives inside
+# the printf argument.
+live_src "$_DHB" | grep -F "printf" | grep -qF 'cannot re-source' &&
+    pass "re-source warn row renders through printf (#1053 b M2)" ||
+    fail "re-source warn row must render through printf (#1053 b M2)"
+
 suite_done "update core tests"

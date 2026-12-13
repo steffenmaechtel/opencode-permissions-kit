@@ -2677,5 +2677,49 @@ live_src "$BIN_MIG" | grep -F "printf" | grep -qF '"$dm_d:"' &&
     pass "list header row renders through printf (#953)" ||
     fail "list header row must render through printf (#953)"
 
+# --- #1053 b M1/C1: the dump-surface rows render through printf ---------------
+# One construct leg per converted row (a revert of any row reds its own
+# leg): the printf call and the operand/message fragment share the
+# physical line. The identical no-manifest pair counts == 2 (a revert of
+# one instance keeps the other matching — a bare -q would go vacuous).
+live_src "$MIG" | grep -F "printf" | grep -qF 'cannot inspect $dmg_dir' &&
+    pass "gap-arm row renders through printf (#1053 b M1)" ||
+    fail "gap-arm row must render through printf (#1053 b M1)"
+live_src "$MIG" | grep -F "printf" | grep -qF 'resuming dump directory' &&
+    pass "resume row renders through printf (#1053 b M1)" ||
+    fail "resume row must render through printf (#1053 b M1)"
+live_src "$MIG" | grep -F "printf" | grep -qF 'REFUSED: $DD_MIG_DUMP_DIR' &&
+    pass "refused row renders through printf (#1053 b M1)" ||
+    fail "refused row must render through printf (#1053 b M1)"
+_m1_pair="$(live_src "$MIG" | grep -F "printf '%s" | grep -cF 'no dump directory with a manifest' || true)"
+if [ "$_m1_pair" -eq 2 ]; then
+    pass "no-manifest pair renders through printf, both instances (#1053 b M1)"
+else
+    fail "no-manifest pair must render through printf (got=$_m1_pair want=2) (#1053 b M1)"
+fi
+live_src "$MIG" | grep -F "printf" | grep -qF 'dump directory unreadable' &&
+    pass "unreadable-dir row renders through printf (#1053 b M1)" ||
+    fail "unreadable-dir row must render through printf (#1053 b M1)"
+live_src "$MIG" | grep -F "printf" | grep -qF 'manifest found but unreadable' &&
+    pass "manifest-unreadable row renders through printf (#1053 b M1)" ||
+    fail "manifest-unreadable row must render through printf (#1053 b M1)"
+live_src "$MIG" | grep -F "printf" | grep -qF 'imported $dm_ok database(s)' &&
+    pass "import-summary row renders through printf (#1053 b M1)" ||
+    fail "import-summary row must render through printf (#1053 b M1)"
+# The failed-list row carries the house dq-splice wrap (its fragment
+# sits on the continuation line) — this leg matches the JOINED view
+# (backslash-newlines folded), so printf call and fragment must share
+# one logical line: a splice reformat alone cannot red it, an echo
+# revert does.
+_m1_j="$(live_src "$MIG" | sed ':a;N;$!ba;s/\\\n//g')"
+printf '%s\n' "$_m1_j" |
+    grep -F "printf '%s\\n'" |
+    grep -qF 'dumps stay in $dm_dir' &&
+    pass "failed-list row renders through printf (#1053 b M1)" ||
+    fail "failed-list row must render through printf (#1053 b M1)"
+live_src "$BIN_MIG" | grep -F "printf" | grep -qF 'no dump directories under' &&
+    pass "empty-list row renders through printf (#1053 b C1)" ||
+    fail "empty-list row must render through printf (#1053 b C1)"
+
 rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
 suite_done "ddev-migrate tests"
