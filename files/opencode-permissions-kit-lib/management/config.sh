@@ -551,7 +551,13 @@ projects_add() {
     sudo mkdir -p "$(dirname "$PROJECTS_CONF")"
     for p in $TARGETS; do
         if ! project_path_sane "$p"; then
-            ui_error "'$p' is not a valid project root (system path, symlink, or malformed form) — refusing to add it."
+            # Render strip (pr-01066 a A4, issue #1067, the pr-00263 a F9
+            # complement form): the refusal row shows the same sanitized
+            # copy path-sane's own line printed — the raw refused argv
+            # never reaches the terminal from this row. Raw $p stays the
+            # gate's operand.
+            _pa_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_error "'$_pa_show' is not a valid project root (system path, symlink, or malformed form) — refusing to add it."
             continue
         fi
         p="${_PP_NORM:-$p}"
@@ -1280,7 +1286,11 @@ handover() {
     [ -z "$TARGETS" ] && die "Usage: config.sh handover <path...>"
     for p in $TARGETS; do
         if ! project_path_sane "$p"; then
-            ui_error "'$p' is not a valid project root (system path, symlink, or malformed form) — refusing to touch it."
+            # Render strip (pr-01066 a A4, issue #1067, the projects_add
+            # twin): the refusal row shows the sanitized copy, the raw
+            # refused argv stays the gate's operand.
+            _ho_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_error "'$_ho_show' is not a valid project root (system path, symlink, or malformed form) — refusing to touch it."
             continue
         fi
         p="${_PP_NORM:-$p}"

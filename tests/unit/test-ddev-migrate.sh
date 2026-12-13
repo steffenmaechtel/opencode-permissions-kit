@@ -2264,6 +2264,78 @@ check "import: stub sanity — the victim's content is untouched (#264)" \
     sh -c "test \"\$(cat \"\$1\")\" = VICTIM-IMPORT-CONTENT" _ "$_w5i/victim.conf"
 rm -rf "${_w5i:?}"
 
+# --- pr-01066 a A6 / issue #1067: the dump-DIR operand renders scrubbed ------
+# The import argv (the dump dir) used to render raw in the refusal,
+# missing and summary rows while the manifest FILE name rode its armed
+# twin — the ESC byte reached the terminal from the dir leg. Three
+# drives, one per failure shape: the unreadable dir (the row carries
+# find's own error too — the message echoes the operand bytes back),
+# the unreadable manifest, and the tamper/missing/summary loop (the
+# #264 drive shape + a second manifest entry).
+_w1067_show() { # the shipped scrub idiom, for computing expected forms
+    printf '%s' "$1" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
+}
+
+# leg 1: the dir is unreadable — find's stderr fires the refusal row.
+_w1067a="$(work_new)"
+mkdir -p "$_w1067a/bin" "$_w1067a/dump$(printf '\033')x"
+printf '#!/bin/sh\necho 0\n' >"$_w1067a/bin/id"
+chmod +x "$_w1067a/bin/id"
+chmod 000 "$_w1067a/dump$(printf '\033')x"
+_w1067a_out=$(PATH="$_w1067a/bin:$PATH" sh -c \
+    '. "$1" && ddev_migrate_import "$2"' _ "$MIG" "$_w1067a/dump$(printf '\033')x" 2>&1) || true
+chmod 755 "$_w1067a/dump$(printf '\033')x"
+if printf '%s' "$_w1067a_out" |
+    grep -qF "refusing to import from $(_w1067_show "$_w1067a/dump$(printf '\033')x") (" &&
+    ! printf '%s' "$_w1067a_out" | grep -qF "$(printf '\033')"; then
+    pass "import: the unreadable-dir refusal renders dir + find error scrubbed (pr-01066 a A6)"
+else
+    fail "import: unreadable-dir refusal must render scrubbed (out=$_w1067a_out) (pr-01066 a A6)"
+fi
+
+# leg 2: the manifest is unreadable — the timeout/permissions refusal row.
+_w1067b="$(work_new)"
+mkdir -p "$_w1067b/bin" "$_w1067b/dump$(printf '\033')x"
+printf '#!/bin/sh\necho 0\n' >"$_w1067b/bin/id"
+chmod +x "$_w1067b/bin/id"
+printf 'OK|alpha|/roots/alpha|alpha.sql.gz\n' >"$_w1067b/dump$(printf '\033')x/manifest.conf"
+chmod 000 "$_w1067b/dump$(printf '\033')x/manifest.conf"
+_w1067b_out=$(PATH="$_w1067b/bin:$PATH" sh -c \
+    '. "$1" && ddev_migrate_import "$2"' _ "$MIG" "$_w1067b/dump$(printf '\033')x" 2>&1) || true
+chmod 644 "$_w1067b/dump$(printf '\033')x/manifest.conf"
+if printf '%s' "$_w1067b_out" |
+    grep -qF "refusing to import from $(_w1067_show "$_w1067b/dump$(printf '\033')x")" &&
+    ! printf '%s' "$_w1067b_out" | grep -qF "$(printf '\033')"; then
+    pass "import: the unreadable-manifest refusal renders the dir scrubbed (pr-01066 a A6)"
+else
+    fail "import: unreadable-manifest refusal must render scrubbed (out=$_w1067b_out) (pr-01066 a A6)"
+fi
+
+# leg 3: the tamper/missing/summary loop — symlink + missing entries,
+# every row the loop and its summary render carries the dir twin.
+_w1067c="$(work_new)"
+mkdir -p "$_w1067c/bin" "$_w1067c/dump$(printf '\033')x"
+printf '#!/bin/sh\necho 0\n' >"$_w1067c/bin/id"
+chmod +x "$_w1067c/bin/id"
+printf 'OK|alpha|/roots/alpha|alpha.sql.gz\nOK|beta|/roots/beta|beta.sql.gz\n' \
+    >"$_w1067c/dump$(printf '\033')x/manifest.conf"
+printf 'VICTIM-IMPORT-CONTENT\n' >"$_w1067c/victim.conf"
+ln -s "$_w1067c/victim.conf" "$_w1067c/dump$(printf '\033')x/alpha.sql.gz"
+_w1067c_out=$(PATH="$_w1067c/bin:$PATH" sh -c \
+    '. "$1" && _ddev_migrate_bin() { echo /usr/bin/true; } && ddev_migrate_import "$2"' \
+    _ "$MIG" "$_w1067c/dump$(printf '\033')x" 2>&1) || true
+_w1067c_show="$(_w1067_show "$_w1067c/dump$(printf '\033')x")"
+if printf '%s' "$_w1067c_out" |
+    grep -qF "dump operand is a symlink ($_w1067c_show/alpha.sql.gz)" &&
+    printf '%s' "$_w1067c_out" | grep -qF "dump missing ($_w1067c_show/beta.sql.gz)" &&
+    printf '%s' "$_w1067c_out" | grep -qF "imported 0 database(s) from $_w1067c_show" &&
+    printf '%s' "$_w1067c_out" | grep -qF "dumps stay in $_w1067c_show" &&
+    ! printf '%s' "$_w1067c_out" | grep -qF "$(printf '\033')"; then
+    pass "import: tamper/missing/summary rows render the dir scrubbed (pr-01066 a A6)"
+else
+    fail "import: loop + summary rows must render the dir scrubbed (out=$_w1067c_out) (pr-01066 a A6)"
+fi
+
 # --- 4c3. the operand NAME: a manifest dm_f escaping the dump dir is
 # REFUSED before any ddev hop (#568 a D5) ---------------------------------
 # The victim is a REGULAR file OUTSIDE the dump dir, reached via ../

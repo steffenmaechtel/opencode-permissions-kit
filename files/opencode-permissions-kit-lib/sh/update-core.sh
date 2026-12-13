@@ -1064,7 +1064,12 @@ update_git_protection_consent() {
         esac
     fi
     if [ -n "$_gpc_env" ]; then
-        ui_info "git-protection: configuring storage at $_gpc_env (KIT_GITDIR_STORAGE)"
+        # Render strip (pr-01066 a A5, issue #1067, the #786 family
+        # range): the env value passed only the absolute-form gate —
+        # the row shows the stripped copy, the raw value stays the
+        # GP_STORAGE operand below.
+        _gpc_env_show="$(printf '%s' "$_gpc_env" | tr -d '\000-\037\177')"
+        ui_info "git-protection: configuring storage at $_gpc_env_show (KIT_GITDIR_STORAGE)"
         (GP_STORAGE="$_gpc_env" _git_protection_on) ||
             ui_warn "git-protection pass had failures — see the causes above (form-refused paths need a move or rename)"
         return 0

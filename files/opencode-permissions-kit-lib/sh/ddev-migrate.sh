@@ -392,8 +392,9 @@ ddev_migrate_has_db() {
 }
 
 # _ddev_migrate_show <value>
-# Sanitized-for-DISPLAY form of a registry/manifest-derived string:
-# every byte outside printable ASCII becomes '?', and backslash RUNS
+# Sanitized-for-DISPLAY form of a registry/manifest-derived string (and,
+# since pr-01066 a A6 / issue #1067, of the dump-dir import argv): every
+# byte outside printable ASCII becomes '?', and backslash RUNS
 # collapse to a single '?'. Escape bytes in a tampered name, approot or
 # dump operand must not forge transcript lines at the very messages
 # that report the tampering (#642 a S1, the uninstall-core pr-00263
@@ -890,6 +891,11 @@ ddev_migrate_import() {
         /*) ;;
         *) dm_dir="$PWD/$dm_dir" ;;
     esac
+    # Display twin (pr-01066 a A6, issue #1067): the dump-dir operand is
+    # the operator's import argv — every row renders the scrubbed form,
+    # the raw value stays the gate/argv operand (manifest find, the
+    # [ -L ]/[ -f ] gates, --file).
+    dm_dirshow=$(_ddev_migrate_show "$dm_dir")
     # Same S6 discipline as ddev_migrate_gap (0.0.45c): the dump dir is
     # agent-owned after finalize, so root never READS its manifest.conf
     # directly — the old `[ -f ]` + `while read <` followed a planted
@@ -920,7 +926,11 @@ ddev_migrate_import() {
     command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$dm_finderr"
     dm_found=$(find "$dm_dir" -maxdepth 1 -type f -name manifest.conf -print -quit 2>"$dm_finderr")
     if [ -s "$dm_finderr" ]; then
-        printf '%s\n' "ddev-migrate: dump directory unreadable — refusing to import from $dm_dir ($(head -1 "$dm_finderr"))"
+        # Both argv-derived legs render scrubbed (#1067): the dir twin
+        # above and find's own error line, whose message echoes the
+        # operand bytes back into this row.
+        dm_errshow=$(_ddev_migrate_show "$(head -1 "$dm_finderr")")
+        printf '%s\n' "ddev-migrate: dump directory unreadable — refusing to import from $dm_dirshow ($dm_errshow)"
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
         return 1
     fi
@@ -932,7 +942,7 @@ ddev_migrate_import() {
     if ! timeout 5 cat "$dm_found" >"$dm_manifest" 2>/dev/null; then
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
         printf '%s\n' "ddev-migrate: manifest found but unreadable (timeout or permissions)\
- — refusing to import from $dm_dir"
+ — refusing to import from $dm_dirshow"
         return 1
     fi
     # Capture the manifest's type/inode/owner/mode for the republish
@@ -1265,13 +1275,13 @@ ddev_migrate_import() {
                 ;;
         esac
         if [ -L "$dm_dir/$dm_f" ]; then
-            echo "  $dm_show: REFUSED — dump operand is a symlink ($dm_dir/$dm_fshow) — tampering? Remove it and re-run"
+            echo "  $dm_show: REFUSED — dump operand is a symlink ($dm_dirshow/$dm_fshow) — tampering? Remove it and re-run"
             dm_failed="$dm_failed $dm_n"
             continue
         fi
         [ -f "$dm_dir/$dm_f" ] ||
             {
-                echo "  $dm_show: dump missing ($dm_dir/$dm_fshow)"
+                echo "  $dm_show: dump missing ($dm_dirshow/$dm_fshow)"
                 dm_failed="$dm_failed $dm_n"
                 continue
             }
@@ -1318,9 +1328,9 @@ ddev_migrate_import() {
     rm -f "$dm_manifest" "$dm_finderr" "$dm_resid" 2>/dev/null || true
 
     echo ""
-    printf '%s\n' "  imported $dm_ok database(s) from $dm_dir"
+    printf '%s\n' "  imported $dm_ok database(s) from $dm_dirshow"
     [ -n "$dm_failed" ] && printf '%s\n' "  failed:$(_ddev_migrate_show "$dm_failed")\
- — dumps stay in $dm_dir (retry anytime;""\
+ — dumps stay in $dm_dirshow (retry anytime;""\
  already-imported projects are skipped)"
     echo "  old containers/volumes remain in the dev daemon; remove them with:"
     # Placeholder, never the interpolated $dm_bin (#568 b Y3, the
