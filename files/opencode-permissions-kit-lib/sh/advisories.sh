@@ -32,6 +32,7 @@ ADVISORY_RECORDS='
 opencode|<1.0.216|1.0.216||high|GHSA-vxw4-wv6m-9hhh|Unauthenticated HTTP server allows arbitrary command execution
 opencode|<1.1.10|1.1.10||critical|GHSA-c83v-7274-4vgp|Malicious website can run commands via XSS in the OpenCode web UI
 opencode|>=1.14.30,<1.18.22|1.18.22|npm|high|GHSA-632h-h47v-g4x4|Cross-site serve request can install arbitrary packages
+opencode|>=2.0.0,<2.2.6|2.2.6||high|GHSA-6rrh-crf8-pfvx|Remote code execution in OpenCode 2.x via /api/fs/read/
 '
 
 # x.y.z of an `opencode --version` line. 1.x prints the bare version
