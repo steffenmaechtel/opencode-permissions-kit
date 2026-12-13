@@ -44,11 +44,19 @@ if [ -f "$LIBDIR/sh/ui.sh" ] && [ -r "$LIBDIR/sh/ui.sh" ]; then
 else
     # Minimal fallbacks: plain, colorless, same argument shapes — every
     # ui_* helper opk uses must exist even when the library is damaged.
-    ui_error() { echo "  error    $1" >&2; }
-    ui_info() { echo "  info     $1"; }
-    ui_success() { echo "  ok       $1"; }
-    ui_warn() { echo "  warn     $1" >&2; }
-    ui_detail() { echo "           $1"; }
+    # Every interpolated row renders through printf '%s\n' with the whole
+    # line as ONE argument (#953): dash echo re-materializes backslash
+    # sequences in the operand, so a derived path (LIBDIR comes from the
+    # script location) carrying "\n"-style bytes would forge transcript
+    # rows at the operator's terminal — the #925 D7 class. printf never
+    # interprets the argument. The rows are display-only, so no scrub
+    # twin rides along: the fallbacks must stay self-contained when the
+    # library is damaged.
+    ui_error() { printf '%s\n' "  error    $1" >&2; }
+    ui_info() { printf '%s\n' "  info     $1"; }
+    ui_success() { printf '%s\n' "  ok       $1"; }
+    ui_warn() { printf '%s\n' "  warn     $1" >&2; }
+    ui_detail() { printf '%s\n' "           $1"; }
     # The sourced cores call helpers beyond opk's own six (round a G1:
     # git-protection-core's status/on/off paths render ui_section/ui_kv/
     # ui_kv_ok/ui_kv_warn/ui_kv_bad) -- the stub set mirrors them plain,
@@ -56,12 +64,12 @@ else
     # output instead of rc-127 "not found" garbage mid-run.
     ui_section() {
         echo ""
-        echo "  -- $1 --"
+        printf '%s\n' "  -- $1 --"
     }
-    ui_kv() { echo "  $1 $2"; }
-    ui_kv_ok() { echo "  ok       $1 $2"; }
-    ui_kv_warn() { echo "  warn     $1 $2"; }
-    ui_kv_bad() { echo "  error    $1 $2"; }
+    ui_kv() { printf '%s\n' "  $1 $2"; }
+    ui_kv_ok() { printf '%s\n' "  ok       $1 $2"; }
+    ui_kv_warn() { printf '%s\n' "  warn     $1 $2"; }
+    ui_kv_bad() { printf '%s\n' "  error    $1 $2"; }
     ui_confirm() { # <question> <y|n default> — reads /dev/tty; an
         # unarrived answer (a FAILED read — EOF) declines, never
         # consent (#924 U3: the same semantics as sh/ui.sh's

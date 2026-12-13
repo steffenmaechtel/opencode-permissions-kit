@@ -132,7 +132,11 @@ if [ -f "$UI_LIB" ] && [ -r "$UI_LIB" ]; then
     # shellcheck disable=SC1090
     . "$UI_LIB"
 elif [ -f "$UI_LIB" ]; then
-    echo "error: ui.sh exists but is not readable for this user (expected $UI_LIB) — \
+    # printf '%s\n' with the whole line as one argument (#953): the raw
+    # echo would have re-materialized backslash sequences in the operand;
+    # the reassignment above narrows $UI_LIB to the deployed constant, so
+    # the row is byte-identical defense in depth.
+    printf '%s\n' "error: ui.sh exists but is not readable for this user (expected $UI_LIB) — \
 a damaged or half-deployed kit (fix: sudo opk update)" >&2
     exit 1
 else

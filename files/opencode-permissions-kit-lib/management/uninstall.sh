@@ -219,7 +219,11 @@ if [ -f "$UNINSTALL_CORE" ] && [ -r "$UNINSTALL_CORE" ]; then
     # shellcheck disable=SC1090
     . "$UNINSTALL_CORE"
 elif [ -f "$UNINSTALL_CORE" ]; then
-    echo "error: uninstall-core.sh exists but is not readable for this user \
+    # printf '%s\n' with the whole line as one argument (#953): the raw
+    # echo would have re-materialized backslash sequences in the operand;
+    # the reassignment above narrows $UNINSTALL_CORE to the deployed
+    # constant, so the row is byte-identical defense in depth.
+    printf '%s\n' "error: uninstall-core.sh exists but is not readable for this user \
 (expected $UNINSTALL_CORE) — a damaged or half-deployed kit (fix: sudo opk update)" >&2
     exit 1
 else

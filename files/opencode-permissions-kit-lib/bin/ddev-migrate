@@ -35,7 +35,16 @@ case "${1:-}" in
         for dm_d in "$DDEV_MIG_BACKUP_ROOT"/ddev-migration-*; do
             [ -d "$dm_d" ] || continue
             dm_found=1
-            echo "$dm_d:"
+            # printf '%s\n' — the header renders the matched dump-dir
+            # path; the raw echo would have re-materialized backslash
+            # sequences in the operand. The live leg is the
+            # env-overridable DDEV_MIG_BACKUP_ROOT (the dir name itself
+            # is dev/root-assigned, not agent-renameable post-finalize)
+            # — #1053 b C2; the child rows below carry the #646 entry
+            # scrub (the header's control-byte residual rides the
+            # strip-coverage work order collected in this PR's review-a
+            # ledger).
+            printf '%s\n' "$dm_d:"
             # Entry names inside a finalized dump dir are agent-owned
             # (finalize hands the dir to the opencode user): a hostile
             # rename can put terminal-escape bytes into a name, and raw
@@ -50,7 +59,7 @@ case "${1:-}" in
         # 1 whenever dump directories WERE found — success read as
         # failure for every scripted caller of a diagnostics command.
         if [ "$dm_found" = 0 ]; then
-            echo "no dump directories under $DDEV_MIG_BACKUP_ROOT"
+            printf '%s\n' "no dump directories under $DDEV_MIG_BACKUP_ROOT"
         fi
         ;;
     export)

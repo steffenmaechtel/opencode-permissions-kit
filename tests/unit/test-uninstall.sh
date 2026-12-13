@@ -467,6 +467,18 @@ else
     fail "readability joins: uninstall.sh site count drifted (pos=$_un946_pos want=5) (#946)"
 fi
 
+# --- #953: the unreadable-core arm renders through printf --------------------
+# Construct leg (a revert of the row reds it): the printf call and the
+# message fragment share the physical line. No behavioral twin exists
+# for these rows — the resolver's `|| VAR=<deployed>` reassignment
+# leaves no sandbox-legal seam (test-status.sh's #953 block documents
+# the same constraint); the end-to-end proof for the shared row shape
+# lives in test-kit-cli.sh's #953 dispatcher arm (script-relative
+# LIBDIR, hostile dir name, dash).
+live_src "$UNINSTALL" | grep -F "printf" | grep -qF 'uninstall-core.sh exists but is not readable' &&
+    pass "unreadable uninstall-core row renders through printf (#953)" ||
+    fail "unreadable uninstall-core row must render through printf (#953)"
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

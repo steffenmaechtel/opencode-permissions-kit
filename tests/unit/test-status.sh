@@ -4217,6 +4217,27 @@ fi
 check_live "conf-unreadable arm renders the counted row (#946 round b R1)" "$STATUS" \
     -qF 'ui_kv_warn "install.conf" "exists but is not readable'
 
+# --- #953: escape re-materialization in raw derived-path render rows --------
+# The found-but-unreadable resolver arms render the expected path into
+# the row; the old dash echo re-materialized backslash sequences in the
+# operand, so a hostile-named library directory forged transcript rows
+# at the operator's terminal (the #925 D7 class). The rows now render
+# through printf '%s\n' with the whole line as one argument. Construct
+# legs here (a revert of either row reds its own pin: printf call and
+# message fragment share the physical line) -- the behavioral leg has
+# no sandbox-legal seam (the resolver's `|| UI_LIB=<deployed>` clause
+# reroutes an unreadable STAGED candidate to the deployed path, and
+# planting that path is out of bounds; the same reason the #946 round b
+# R1 pin went construct-only). The end-to-end proof for the shared row
+# shape lives in test-kit-cli.sh's #953 dispatcher arm (script-relative
+# LIBDIR, hostile dir name, dash).
+live_src "$STATUS" | grep -F "printf" | grep -qF 'ui.sh exists but is not readable' &&
+    pass "unreadable-ui.sh row renders through printf (#953)" ||
+    fail "unreadable-ui.sh row must render through printf (#953)"
+live_src "$STATUS" | grep -F "printf" | grep -qF 'status-core.sh exists but is not readable' &&
+    pass "unreadable status-core row renders through printf (#953)" ||
+    fail "unreadable status-core row must render through printf (#953)"
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

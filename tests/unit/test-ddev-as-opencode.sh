@@ -3058,7 +3058,7 @@ check_live "status.sh reports ddev-as-opencode state" "$STATUS_CORE" -q 'ddev-as
 # the old block died rc 127 ("ui_have: not found") at the first list on
 # an install whose library predates ui.sh, contradicting its own
 # "keeps config.sh working" comment.
-_cfgfb=$(sed -n '/^    ui_info() { echo "  info     $1"; }$/,/^    UI_GREEN=/p' "$CONFIG")
+_cfgfb=$(sed -n '/^    ui_info() {/,/^    UI_GREEN=/p' "$CONFIG")
 if [ -n "$_cfgfb" ]; then
     if printf '%s\n' "$_cfgfb" | grep -q 'ui_have()' &&
         printf '%s\n' "$_cfgfb" | grep -q 'ui_atten()' &&

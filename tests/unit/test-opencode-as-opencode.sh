@@ -1672,4 +1672,13 @@ if [ "$(id -u)" != 0 ]; then
     fi
 fi
 
+# --- #953 round a S1: the not-found row renders through printf ---------------
+# Construct leg (a revert of the row reds it): the printf call and the
+# message fragment share the physical line. This row's operand is live
+# ($WRAPPER_CORE is script-derived and the resolver has no deployed-path
+# reroute), so the shipped row comment names the reachability directly.
+live_src "$WRAPPER_FILE" | grep -F "printf" | grep -qF 'as-opencode-core.sh not found' &&
+    pass "not-found row renders through printf (#953)" ||
+    fail "not-found row must render through printf (#953)"
+
 suite_done "wrapper tests"

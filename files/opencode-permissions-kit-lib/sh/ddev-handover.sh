@@ -1183,8 +1183,15 @@ ddev_handover_root() {
         # honest with the non-zero exit (a wave-a exit 0 here would
         # have stamped a skip green on such a shell).
         . "$OPK_DDEV_HANDOVER_LIB" || {
-            echo "  warn: cannot re-source $OPK_DDEV_HANDOVER_LIB — .ddev entry""\
+            # printf with the percent-s conversion plus a bare echo —
+            # inside this single-quoted worker string the backslash-n
+            # bytes of a printf format are literal to the outer shell
+            # (shellcheck SC1012 is right about its own layer); the
+            # message itself still goes through the percent-s
+            # conversion: a hostile-named tree path reaches this row
+            printf '%s' "  warn: cannot re-source $OPK_DDEV_HANDOVER_LIB — .ddev entry\
  skipped (no stamp — the next update rescans)" >&2
+            echo >&2
             exit 1
         }
         _dhr_entry_one "$1" "$2" "$3" "$4" "$5"

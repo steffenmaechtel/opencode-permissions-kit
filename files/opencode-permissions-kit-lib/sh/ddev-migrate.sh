@@ -227,7 +227,8 @@ ddev_migrate_gap() {
         # echo is not. The CLI and install paths (no UI_SILENT) keep the
         # stderr note.
         if [ "${UI_SILENT:-0}" != 1 ]; then
-            echo "ddev-migrate: cannot inspect $dmg_dir ($(head -1 "$dmg_finderr")) — partial-export check skipped" >&2
+            printf '%s\n' "ddev-migrate: cannot inspect $dmg_dir ($(head -1 "$dmg_finderr"))\
+ — partial-export check skipped" >&2
         fi
         rm -f "$dmg_stage" "$dmg_finderr" 2>/dev/null || true
         return 1
@@ -489,7 +490,7 @@ ddev_migrate_export() {
     # migration wave (import always reads the newest).
     DD_MIG_DUMP_DIR=$(ddev_migrate_latest_dir)
     if [ -n "$DD_MIG_DUMP_DIR" ] && [ -f "$DD_MIG_DUMP_DIR/manifest.conf" ]; then
-        echo "  resuming dump directory: $DD_MIG_DUMP_DIR"
+        printf '%s\n' "  resuming dump directory: $DD_MIG_DUMP_DIR"
     else
         DD_MIG_DUMP_DIR="$DDEV_MIG_BACKUP_ROOT/ddev-migration-$dm_stamp"
     fi
@@ -538,7 +539,8 @@ ddev_migrate_export() {
         _seed_owner=$(stat -c %U "$DD_MIG_DUMP_DIR/manifest.conf" 2>/dev/null || true)
         if [ -L "$DD_MIG_DUMP_DIR/manifest.conf" ] ||
             { [ "$_seed_owner" != root ] && [ "$_seed_owner" != "$dm_dev" ]; }; then
-            echo "  REFUSED: $DD_MIG_DUMP_DIR/manifest.conf is a symlink or not root/dev-owned — tampering?" >&2
+            printf '%s\n' "  REFUSED: $DD_MIG_DUMP_DIR/manifest.conf is a symlink\
+ or not root/dev-owned — tampering?" >&2
             rm -rf "$DM_STAGE"
             return 1
         fi
@@ -877,7 +879,7 @@ ddev_migrate_import() {
     # absolutization — the c-S1 case turned "" into "$PWD/", defeating
     # this guard and pointing root's manifest find at the caller's cwd.
     [ -n "$dm_dir" ] || {
-        echo "ddev-migrate: no dump directory with a manifest found under $DDEV_MIG_BACKUP_ROOT"
+        printf '%s\n' "ddev-migrate: no dump directory with a manifest found under $DDEV_MIG_BACKUP_ROOT"
         return 1
     }
     # pr-309 c S1: absolutize — the import hop runs ddev from / (pr-309 b
@@ -918,18 +920,19 @@ ddev_migrate_import() {
     command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$dm_finderr"
     dm_found=$(find "$dm_dir" -maxdepth 1 -type f -name manifest.conf -print -quit 2>"$dm_finderr")
     if [ -s "$dm_finderr" ]; then
-        echo "ddev-migrate: dump directory unreadable — refusing to import from $dm_dir ($(head -1 "$dm_finderr"))"
+        printf '%s\n' "ddev-migrate: dump directory unreadable — refusing to import from $dm_dir ($(head -1 "$dm_finderr"))"
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
         return 1
     fi
     if [ -z "$dm_found" ]; then
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
-        echo "ddev-migrate: no dump directory with a manifest found under $DDEV_MIG_BACKUP_ROOT"
+        printf '%s\n' "ddev-migrate: no dump directory with a manifest found under $DDEV_MIG_BACKUP_ROOT"
         return 1
     fi
     if ! timeout 5 cat "$dm_found" >"$dm_manifest" 2>/dev/null; then
         rm -f "$dm_manifest" "$dm_finderr" 2>/dev/null || true
-        echo "ddev-migrate: manifest found but unreadable (timeout or permissions) — refusing to import from $dm_dir"
+        printf '%s\n' "ddev-migrate: manifest found but unreadable (timeout or permissions)\
+ — refusing to import from $dm_dir"
         return 1
     fi
     # Capture the manifest's type/inode/owner/mode for the republish
@@ -1176,7 +1179,8 @@ ddev_migrate_import() {
     case "$dm_oc" in
         *[!A-Za-z0-9_.-]* | [.-]* | *[.])
             _dmo_bad="$(printf '%s' "$dm_oc" | tr -c 'A-Za-z0-9_.-' '?')"
-            printf '%s\n' "WARN: invalid OPENCODE_USER value in install.conf ('$_dmo_bad') — falling back to 'opencode'" >&2
+            printf '%s\n' "WARN: invalid OPENCODE_USER value in install.conf ('$_dmo_bad')\
+ — falling back to 'opencode'" >&2
             dm_oc=opencode
             ;;
     esac
@@ -1314,8 +1318,9 @@ ddev_migrate_import() {
     rm -f "$dm_manifest" "$dm_finderr" "$dm_resid" 2>/dev/null || true
 
     echo ""
-    echo "  imported $dm_ok database(s) from $dm_dir"
-    [ -n "$dm_failed" ] && echo "  failed:$(_ddev_migrate_show "$dm_failed") — dumps stay in $dm_dir (retry anytime;""\
+    printf '%s\n' "  imported $dm_ok database(s) from $dm_dir"
+    [ -n "$dm_failed" ] && printf '%s\n' "  failed:$(_ddev_migrate_show "$dm_failed")\
+ — dumps stay in $dm_dir (retry anytime;""\
  already-imported projects are skipped)"
     echo "  old containers/volumes remain in the dev daemon; remove them with:"
     # Placeholder, never the interpolated $dm_bin (#568 b Y3, the
