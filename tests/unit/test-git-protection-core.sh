@@ -5165,17 +5165,42 @@ else
     fail "render-strip storage leg (out=$(printf '%s' "$_gp9_out" | od -c | head -3))"
 fi
 
+# behavioral: the storage-child decline row — the #1012 a A11-shaped
+# survivor the round-a review caught (A1): the row's project half
+# renders raw although the twin sits 19 lines above. The ESC rides the
+# PROJECT PATH this row renders; the gitdir half is a non-storage
+# target (the ordinary foreign-pointer shape).
+mkdir -p "${_r9:?}/ns${_esc}x"
+printf 'gitdir: %s\n' "$WORK/elsewhere9.git" >"${_r9:?}/ns${_esc}x/.git"
+_gp9_rc=0
+_gp9_out=$(_core_run '_gp_nail_one "$WORK/roots/r9/ns${_esc}x" "$WORK/elsewhere9.git"') || _gp9_rc=$?
+if [ "$_gp9_rc" = 1 ] &&
+    printf '%s' "$_gp9_out" | grep -qF "not nailing: $_r9/nsx/.git does not point at a storage child" &&
+    ! printf '%s' "$_gp9_out" | grep -qF "$_esc"; then
+    pass "render-strip: the storage-child decline row renders the scrubbed project (#1066 a A1)"
+else
+    fail "render-strip storage-child leg (rc=$_gp9_rc out=$(printf '%s' "$_gp9_out" | od -c | head -3))"
+fi
+
 # twin-arm presence pins (one per cluster — a deleted arm reds).
-check_live "render-strip: module walk twin armed (#931)" \
-    "$CORE" -qF '_gpsu_p_show="$(printf'
-check_live "render-strip: module gitdir twin armed in the walk loop (#931)" \
-    "$CORE" -qF '_gpsu_g_show="$(printf'
 check_live "render-strip: heal gitdir twin armed (#931)" \
     "$CORE" -qF '_gph_gd_show="$(printf'
 check_live "render-strip: rollback twins armed (#931)" \
     "$CORE" -qF '_gpb_gd_show="$(printf'
+check_live "render-strip: rollback project twin armed (#1066 a A11)" \
+    "$CORE" -qF '_gpb_p_show="$(printf'
 check_live "render-strip: unnest twins armed (#931)" \
     "$CORE" -qF '_gpun_t_show="$(printf'
+check_live "render-strip: unnest project twin armed (#1066 a A11)" \
+    "$CORE" -qF '_gpun_p_show="$(printf'
+check_live "render-strip: module walk twin armed (#931)" \
+    "$CORE" -qF '_gpsu_p_show="$(printf'
+check_live "render-strip: module gitdir twin armed in the walk loop (#931)" \
+    "$CORE" -qF '_gpsu_g_show="$(printf'
+check_live "render-strip: module dir twin armed (#1066 a A11)" \
+    "$CORE" -qF '_gpsu_d_show="$(printf'
+check_live "render-strip: module config twin armed (#1066 a A11)" \
+    "$CORE" -qF '_gpsu_cfg_show="$(printf'
 check_live "render-strip: migrate project twin armed before the gates (#931)" \
     "$CORE" -qF '_gpm_p_show="$(printf'
 check_live "render-strip: migrate storage target twin armed (#931)" \
@@ -5193,18 +5218,24 @@ check_live "render-strip: migrate skip row renders the twin (#931)" \
     "$CORE" -qF 'skip: not a directory: $_gpm_p_show'
 check_live "render-strip: migrate mv-failure row renders both twins (#931)" \
     "$CORE" -qF 'mv failed: $_gpm_p_show/.git -> $_gpm_tgt_show'
-check_live "render-strip: rollback hint row renders the twins (#931)" \
+check_live "render-strip: rollback hint rows render the twins (#931)" \
     "$CORE" -qF 'ROLLBACK INCOMPLETE: $_gpb_gd_show is still external'
 check_live "render-strip: worktree-repair row renders the twins (#931)" \
     "$CORE" -qF 'worktree repair failed for $_gpm_wt_show -- check: git --git-dir=$_gpm_tgt_show worktree list'
 check_live "render-strip: chattr decline row renders the twin (#931)" \
     "$CORE" -qF 'chattr +i failed on $_gpn_p_show/.git'
 check_live "render-strip: nail verdict row renders the twin (#931)" \
-    "$CORE" -qF 'nailed: $_gpnp_p_show'
+    "$CORE" -qF 'nailed: $_gpnp_p_show"'
 check_live "render-strip: worktree enumeration warn strips its arg (#931)" \
     "$CORE" -qF 'enumeration failed on $(printf'
 check_live "render-strip: adopt CLI refusal strips the operand (#931)" \
     "$CORE" -qF 'adopt needs an absolute project path (got: $(printf'
+check_live "render-strip: nail CLI refusal strips the operand (#1066 a A11)" \
+    "$CORE" -qF 'nail needs an absolute project path (got: $(printf'
+check_live "render-strip: revert CLI refusal strips the operand (#1066 a A11)" \
+    "$CORE" -qF 'revert needs --all or an absolute project path (got: $(printf'
+check_live "render-strip: module pointer write row strips the temp (#1066 a A11)" \
+    "$CORE" -qF 'module pointer write failed: $(printf'
 check_live "render-strip: adopt storage-missing row strips the value (#931)" \
     "$CORE" -qF 'storage missing: $(printf '\''%s'\'' "$_gpad_stor" | tr -d'
 # col-0 wrap anchors over the nail continuations (#1012 i AJ2): a

@@ -617,11 +617,14 @@ _gp_submodules() {
     _gpsu_p=$1 _gpsu_src=$2 _gpsu_dst=$3
     # Display twins (#931): the scrubbed forms for every error row
     # below; the raw values stay every gate's and op's operand. The
-    # module gitfile names and gitdir targets come out of the find
-    # walk over the agent-writable project tree — only newline-bearing
-    # paths are refused, every other control byte passes to the
-    # renders (the _gp_pform_ok whitespace/glob gates do not match
-    # them).
+    # module gitfile NAMES come out of the find walk over the
+    # agent-writable project tree (only newline-bearing paths are
+    # refused there); the gitdir TARGETS come from the gitfile
+    # CONTENT (`sed -n '1s/^gitdir: //p'`), which no enumeration gate
+    # filters at all — an agent-writable pointer file's control bytes
+    # flow through realpath -m into the module path rows. Both render
+    # scrubbed (the _gp_pform_ok whitespace/glob gates do not match
+    # control bytes either).
     _gpsu_p_show="$(printf '%s' "$_gpsu_p" | tr -d '\000-\037\177')"
     [ -d "$_gpsu_dst/modules" ] || return 0
     # both sides canonical for the prefix match (Q4): realpath -m
@@ -2055,7 +2058,7 @@ _gp_nail_one() {
     case "$_gpn_gd" in
         "$_gpn_stor"/*) ;;
         *)
-            ui_warn "not nailing: $_gpn_p/.git does not point at a storage child ""\
+            ui_warn "not nailing: $_gpn_p_show/.git does not point at a storage child ""\
 ($(printf '%s' "$_gpn_gd" | tr -d '\000-\037\177'))"
             return 1
             ;;

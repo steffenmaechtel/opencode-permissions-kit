@@ -1251,6 +1251,12 @@ status_section_git_protection() {
     fi
     _st_gp_stor_rc=0
     _st_gp_stor=$(_gp_storage) || _st_gp_stor_rc=$?
+    # Display twin (#931): the git-protection section rows render the
+    # scrubbed storage — the same quote-strip-only source the wave's
+    # _git_protection_status twin covers (a hand-edited GITDIR_STORAGE
+    # or a GP_STORAGE override carries its bytes verbatim); the raw
+    # value stays the [ -d ] operand.
+    _st_gp_stor_show="$(printf '%s' "$_st_gp_stor" | tr -d '\000-\037\177')"
     case "$_st_gp_stor_rc" in
         2)
             _gp_declined_rows git-protection
@@ -1271,7 +1277,7 @@ status_section_git_protection() {
         _st_gp_state=ok
     else
         _st_gp_fix=on
-        ui_kv_warn "git-protection" "storage missing: $_st_gp_stor — pointer projects cannot resolve their gitdir"
+        ui_kv_warn "git-protection" "storage missing: $_st_gp_stor_show — pointer projects cannot resolve their gitdir"
         ui_detail "re-create it: sudo opk git-protection on"
     fi
     # Loud but never fatal (#674 b D3): a swallowed mktemp failure
@@ -1301,9 +1307,9 @@ status_section_git_protection() {
     elif [ "$_st_gp_state" = ok ]; then
         _st_gp_n=$(grep -c '^nailed ' "$_st_gp_td/list" || true)
         if [ "${_st_gp_n:-0}" -gt 0 ]; then
-            ui_kv_ok "git-protection" "ON — $_st_gp_n project(s) on the nailed pointer layout (storage $_st_gp_stor)"
+            ui_kv_ok "git-protection" "ON — $_st_gp_n project(s) on the nailed pointer layout (storage $_st_gp_stor_show)"
         else
-            ui_kv "git-protection" "ON — storage $_st_gp_stor; no project under the configured roots is nailed yet"
+            ui_kv "git-protection" "ON — storage $_st_gp_stor_show; no project under the configured roots is nailed yet"
         fi
     fi
     # B1 (#775 b): a refused enumeration leaves the reference list

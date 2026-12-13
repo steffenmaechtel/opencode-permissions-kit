@@ -2090,6 +2090,20 @@ check_live "uninstall context trace row renders the user+group copies (#931)" \
     "$LIB" -Fq 'trace "OPENCODE_USER=$_un_ocu_disp OPENCODE_GROUP=$_un_og_disp'
 check_live "uninstall context trace row renders the devgroup copy (#931)" \
     "$LIB" -Fq ' devgroup=$_un_dg_disp devgid=$UN_DEV_GID"'
+# Fix wave a (#1066 round a): the trace row's group/devgroup ARMS get
+# their own pins — the row pins above grep row text and stay green when
+# only an arm is deleted (A11) — plus the git-protection recovery rows'
+# new display twin (A3) with arm + row fragments.
+check_live "uninstall arms the trace row's group copy (#1066 a A11)" \
+    "$LIB" -Fq '_un_og_disp="$(printf'
+check_live "uninstall arms the trace row's devgroup copy (#1066 a A11)" \
+    "$LIB" -Fq '_un_dg_disp="$(printf'
+check_live "uninstall arms the git-protection recovery rows with a display twin (#1066 a A3)" \
+    "$LIB" -Fq '_un_gpr_disp="$(printf'
+check_live "uninstall git-protection WARN row renders the twin (#1066 a A3)" \
+    "$LIB" -Fq 'git-protection is configured ($_un_gpr_disp)'
+check_live "uninstall git-protection recovery row renders the twin (#1066 a A3)" \
+    "$LIB" -Fq 'sudo mv $_un_gpr_disp/<name>.git'
 # A5 + A8 (issue #1012; b AB4 wording): the revert-batch chown carries --
 # (a planted option-named operand must die as an operand error, never
 # steer chown), and the loop ARMS the stripped root copy for its echo
