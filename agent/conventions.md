@@ -103,6 +103,46 @@ Additional script output style rules:
   commit messages and test names; rendered rows stay self-contained
   (a terminal row has no link to carry the reference). (RM-0225)
 
+## Render-strip range (display sanitation)
+
+The display idiom `tr -d '\000-\037\177'` (C0 controls + DEL) is the
+deliberate family strip range for the byte-oriented render strips
+across the shipped tree. The decision (2026-12-13, issue #1060, born
+pr-01059 a a11 + b b4) aligned the one C1-extended outlier back into
+the family and records the model here:
+
+- The byte-oriented render strip range is C0+DEL: a bytewise C1
+  extension (0x80–0x9f) eats UTF-8 trail bytes — U+00DF is `c3 9f`
+  and the extended strip leaves a lone invalid `c3` (probed
+  2026-12-13) — so new and touched display strips never widen the
+  range. Lone C1-range bytes are invalid UTF-8 on the targeted
+  terminals (they render as replacement, never as control
+  characters); the legacy-8-bit-terminal CSI residual is the
+  explicitly accepted trade (display-only, LOW). A surface that
+  must strip C1 codepoints uses a character-level sanitizer
+  (`doctor_show_sanitize`) or the complement form, never a widened
+  byte range. (RM-0240)
+
+The measured facts behind the decision: a correct C1-codepoint strip
+is not implementable with byte-oriented `tr` — the UTF-8 C1
+codepoints are the two-byte sequences `c2 80`–`c2 9f`, a byte-level
+0x80–0x9f bracket cannot tell a raw C1 byte from a UTF-8 trail byte
+(U+00DF and U+00C0 corrupt, U+00FC survives), and `tr -d '\302'`
+would eat every `c2` lead byte (all of U+0080–U+00ff) — so it needs
+a UTF-8-aware decoder, a heavier dependency class for a LOW display
+concern. The charset-scrub surfaces (banner/note/stamp, the `tr -c`
+complement form) cover C1 by construction, and the character-level
+gate (`doctor_cntrl_bad`, python decoder, fail-closed) and display
+sanitizer (`doctor_show_sanitize`) cover it by codepoint where a
+surface needs it.
+
+The pin model (pr-01059 b b4, folded into this decision): behavioral
+pins over stripped renders discriminate via the ESC byte sitting
+mid-range (`\033` is inside C0, a working strip kills it) — a
+narrowed range that still covers `\033` keeps those pins green by
+the same decision; the full-range needle stays the G3 arm leg's
+sharpened form (pr-01059 a a6).
+
 ## Formatting (shfmt)
 
 All kit shell is formatted canonically by **shfmt** (issue #255

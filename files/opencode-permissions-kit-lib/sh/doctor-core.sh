@@ -1877,11 +1877,15 @@ doctor_detect() {
         # (#370 a C2): a REAL git failure (rc > 1) wrote its diagnosis
         # to ign.err -- dubious ownership names its safe.directory
         # remedy there, and the row above never showed it. Surface the
-        # first stderr line, C0/DEL/C1-stripped: the repo path inside
-        # the message is root-argument-influenced, and 8-bit CSI bytes
-        # must not ride it into the ui row (the #370 a C1 class).
+        # first stderr line, C0+DEL-stripped -- the family strip range
+        # (#1060): a bytewise C1 extension eats UTF-8 trail bytes
+        # (U+00DF = c3 9f corrupts to lone c3, probed), lone C1 bytes
+        # are invalid UTF-8 on the targeted terminals and render
+        # harmlessly, and the legacy-8-bit-terminal residual is the
+        # accepted trade. The recorded model: agent/conventions.md,
+        # "Render-strip range (display sanitation)".
         if [ "${_dt_grc:-0}" -gt 1 ] && [ -s "$WORK/ign.err" ]; then
-            _dt_igmsg="$(head -n 1 "$WORK/ign.err" | tr -d '\000-\037\177\200-\237')"
+            _dt_igmsg="$(head -n 1 "$WORK/ign.err" | tr -d '\000-\037\177')"
             [ -n "$_dt_igmsg" ] && ui_detail "git said: $_dt_igmsg"
         fi
     fi
