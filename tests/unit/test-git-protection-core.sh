@@ -1617,11 +1617,11 @@ else
     pass "G8: both success arms name the chattr-if-replanted clause (#833 d J3)"
 fi
 check_live "G8: migrate names the both-sides-lost state (#833 c H5)" \
-    "$CORE" -qF 'no copy landed at $_gpm_tgt and the source'
+    "$CORE" -qF 'no copy landed at $_gpm_tgt_show and the source'
 check_live "G8: revert names the stranded gitdir recovery (#833 c H1)" \
     "$CORE" -qF 'revert incomplete: the gitdir is stranded in the storage'
 check_live "G8: migrate's free-name arm names the intact source (#833 d J1r)" \
-    "$CORE" -qF 'nothing usable landed at $_gpm_tgt and the source'
+    "$CORE" -qF 'nothing usable landed at $_gpm_tgt_show and the source'
 
 # --- 6b. the #779 reheal sweep (update-time re-application) ------------------------
 # Every gate of _gp_reheal_storage plus its wiring into
@@ -5094,5 +5094,159 @@ if [ -n "${_gpsu_first:-}" ] && [ -n "${_gpsu_mv:-}" ] &&
 else
     fail "#1023 recheck order (module first=${_gpsu_first:-} last=${_gpsu_last:-} mv=${_gpsu_mv:-} / project first=${_gpm_first:-} last=${_gpm_last:-} mv=${_gpm_mv:-}) (Q4)"
 fi
+
+# --- 9. render-strip twins (#931) --------------------------------------------------
+# The third batch's sweep arms a display twin at every conf/fs-derived
+# render the census folded into the issue: failure/skip rows render the
+# tr -d '\000-\037\177' scrub, the raw value stays the gate/op operand.
+# The values are genuinely exposed (provenance verified per cluster): the
+# enumeration reader refuses newline paths only, _gp_pform_ok's space/
+# glob classes do not match ESC, and _gp_var quote-strips the conf raw.
+# Behavioral legs drive an ESC-bearing path through the migrate, nail,
+# worktree-reg and storage rows; presence pins hold the twin arms; the
+# col-0 anchors pin the nail continuations' wrap bytes (the #1012 i AJ2
+# completion).
+_esc=$(printf '\033')
+
+# behavioral: an ESC-bearing project path migrates clean — the rows
+# render the scrubbed path and no control byte reaches the output.
+_r9="$WORK/roots/r9"
+_mkrepo "$_r9/esc${_esc}x"
+printf '%s\n' "$_r9" >"$CONF"
+_gp9_rc=0
+_gp9_out=$(_core_run '_gp_migrate_one "$WORK/roots/r9/esc${_esc}x" yes') || _gp9_rc=$?
+if [ "$_gp9_rc" = 0 ] &&
+    printf '%s' "$_gp9_out" | grep -qF "migrated: $_r9/escx" &&
+    ! printf '%s' "$_gp9_out" | grep -qF "$_esc"; then
+    pass "render-strip: an ESC-bearing project migrates, its rows render scrubbed (#931)"
+else
+    fail "render-strip migrate leg (rc=$_gp9_rc out=$(printf '%s' "$_gp9_out" | od -c | head -3))"
+fi
+
+# behavioral: the nail symlink decline renders the scrubbed project path.
+mkdir -p "${_r9:?}/na${_esc}il"
+ln -s "$WORK/storage/absent9.git" "${_r9:?}/na${_esc}il/.git"
+_gp9_rc=0
+_gp9_out=$(_core_run '_gp_nail_one "$WORK/roots/r9/na${_esc}il" "$WORK/storage/absent9.git"') || _gp9_rc=$?
+if [ "$_gp9_rc" = 1 ] &&
+    printf '%s' "$_gp9_out" | grep -qF "not nailing: .git is a symlink (not ours): $_r9/nail" &&
+    ! printf '%s' "$_gp9_out" | grep -qF "$_esc"; then
+    pass "render-strip: the nail decline row renders the scrubbed path (#931)"
+else
+    fail "render-strip nail leg (rc=$_gp9_rc out=$(printf '%s' "$_gp9_out" | od -c | head -3))"
+fi
+
+# behavioral: the worktree-registration decline — the per-row
+# discriminator for the wrapped strip continuation (#1012 i AJ2: the
+# fragment pins alone could not tie the strip to THIS row). The ESC
+# rides the POINTER CONTENT (the gitdir the row renders), not the
+# project path — the raw byte would reach the terminal verbatim.
+mkdir -p "${_r9:?}/wtx" "$WORK/storage/wtreg9.git/worktrees/w1"
+printf 'gitdir: %s\n' "$WORK/storage/wtreg${_esc}9.git/worktrees/w1" >"${_r9:?}/wtx/.git"
+_gp9_rc=0
+_gp9_out=$(_core_run '_gp_nail_one "$WORK/roots/r9/wtx" "$WORK/storage/wtreg${_esc}9.git/worktrees/w1"') || _gp9_rc=$?
+if [ "$_gp9_rc" = 1 ] &&
+    printf '%s' "$_gp9_out" | grep -qF "not nailing: worktree registration (the main project owns it): $WORK/storage/wtreg9.git/worktrees/w1" &&
+    ! printf '%s' "$_gp9_out" | grep -qF "$_esc"; then
+    pass "render-strip: the worktree-reg decline row renders the scrubbed gitdir (#931, #1012 i AJ2)"
+else
+    fail "render-strip worktree-reg leg (rc=$_gp9_rc out=$(printf '%s' "$_gp9_out" | od -c | head -3))"
+fi
+
+# behavioral: the storage kv twin — a GP_STORAGE override whose value
+# carries ESC renders scrubbed in the configured-but-missing row (the
+# on-side twin's status-side counterpart, #1012 i AI5's family).
+_gp9_rc=0
+_gp9_out=$(_core_run 'GP_STORAGE="$WORK/stor${_esc}x"; git_protection_cli status') || _gp9_rc=$?
+if printf '%s' "$_gp9_out" | grep -qF "configured but missing: $WORK/storx" &&
+    ! printf '%s' "$_gp9_out" | grep -qF "$_esc"; then
+    pass "render-strip: the status storage row renders the scrubbed GP_STORAGE (#931)"
+else
+    fail "render-strip storage leg (out=$(printf '%s' "$_gp9_out" | od -c | head -3))"
+fi
+
+# behavioral: the storage-child decline row — the #1012 a A11-shaped
+# survivor the round-a review caught (A1): the row's project half
+# renders raw although the twin sits 19 lines above. The ESC rides the
+# PROJECT PATH this row renders; the gitdir half is a non-storage
+# target (the ordinary foreign-pointer shape).
+mkdir -p "${_r9:?}/ns${_esc}x"
+printf 'gitdir: %s\n' "$WORK/elsewhere9.git" >"${_r9:?}/ns${_esc}x/.git"
+_gp9_rc=0
+_gp9_out=$(_core_run '_gp_nail_one "$WORK/roots/r9/ns${_esc}x" "$WORK/elsewhere9.git"') || _gp9_rc=$?
+if [ "$_gp9_rc" = 1 ] &&
+    printf '%s' "$_gp9_out" | grep -qF "not nailing: $_r9/nsx/.git does not point at a storage child" &&
+    ! printf '%s' "$_gp9_out" | grep -qF "$_esc"; then
+    pass "render-strip: the storage-child decline row renders the scrubbed project (#1066 a A1)"
+else
+    fail "render-strip storage-child leg (rc=$_gp9_rc out=$(printf '%s' "$_gp9_out" | od -c | head -3))"
+fi
+
+# twin-arm presence pins (one per cluster — a deleted arm reds).
+check_live "render-strip: heal gitdir twin armed (#931)" \
+    "$CORE" -qF '_gph_gd_show="$(printf'
+check_live "render-strip: rollback twins armed (#931)" \
+    "$CORE" -qF '_gpb_gd_show="$(printf'
+check_live "render-strip: rollback project twin armed (#1066 a A11)" \
+    "$CORE" -qF '_gpb_p_show="$(printf'
+check_live "render-strip: unnest twins armed (#931)" \
+    "$CORE" -qF '_gpun_t_show="$(printf'
+check_live "render-strip: unnest project twin armed (#1066 a A11)" \
+    "$CORE" -qF '_gpun_p_show="$(printf'
+check_live "render-strip: module walk twin armed (#931)" \
+    "$CORE" -qF '_gpsu_p_show="$(printf'
+check_live "render-strip: module gitdir twin armed in the walk loop (#931)" \
+    "$CORE" -qF '_gpsu_g_show="$(printf'
+check_live "render-strip: module dir twin armed (#1066 a A11)" \
+    "$CORE" -qF '_gpsu_d_show="$(printf'
+check_live "render-strip: module config twin armed (#1066 a A11)" \
+    "$CORE" -qF '_gpsu_cfg_show="$(printf'
+check_live "render-strip: migrate project twin armed before the gates (#931)" \
+    "$CORE" -qF '_gpm_p_show="$(printf'
+check_live "render-strip: migrate storage target twin armed (#931)" \
+    "$CORE" -qF '_gpm_tgt_show="$(printf'
+check_live "render-strip: nail project twin armed (#931)" \
+    "$CORE" -qF '_gpn_p_show="$(printf'
+check_live "render-strip: nail-path twin armed (#931)" \
+    "$CORE" -qF '_gpnp_p_show="$(printf'
+check_live "render-strip: status storage twin armed (#931)" \
+    "$CORE" -qF '_gpst_stor_show="$(printf'
+# representative row fragments (the renders carry the twin).
+check_live "render-strip: migrate refusal row renders the twin (#931)" \
+    "$CORE" -qF 'not an absolute path: $_gpm_p_show'
+check_live "render-strip: migrate skip row renders the twin (#931)" \
+    "$CORE" -qF 'skip: not a directory: $_gpm_p_show'
+check_live "render-strip: migrate mv-failure row renders both twins (#931)" \
+    "$CORE" -qF 'mv failed: $_gpm_p_show/.git -> $_gpm_tgt_show'
+check_live "render-strip: rollback hint rows render the twins (#931)" \
+    "$CORE" -qF 'ROLLBACK INCOMPLETE: $_gpb_gd_show is still external'
+check_live "render-strip: worktree-repair row renders the twins (#931)" \
+    "$CORE" -qF 'worktree repair failed for $_gpm_wt_show -- check: git --git-dir=$_gpm_tgt_show worktree list'
+check_live "render-strip: chattr decline row renders the twin (#931)" \
+    "$CORE" -qF 'chattr +i failed on $_gpn_p_show/.git'
+check_live "render-strip: nail verdict row renders the twin (#931)" \
+    "$CORE" -qF 'nailed: $_gpnp_p_show"'
+check_live "render-strip: worktree enumeration warn strips its arg (#931)" \
+    "$CORE" -qF 'enumeration failed on $(printf'
+check_live "render-strip: adopt CLI refusal strips the operand (#931)" \
+    "$CORE" -qF 'adopt needs an absolute project path (got: $(printf'
+check_live "render-strip: nail CLI refusal strips the operand (#1066 a A11)" \
+    "$CORE" -qF 'nail needs an absolute project path (got: $(printf'
+check_live "render-strip: revert CLI refusal strips the operand (#1066 a A11)" \
+    "$CORE" -qF 'revert needs --all or an absolute project path (got: $(printf'
+check_live "render-strip: module pointer write row strips the temp (#1066 a A11)" \
+    "$CORE" -qF 'module pointer write failed: $(printf'
+check_live "render-strip: adopt storage-missing row strips the value (#931)" \
+    "$CORE" -qF 'storage missing: $(printf '\''%s'\'' "$_gpad_stor" | tr -d'
+# col-0 wrap anchors over the nail continuations (#1012 i AJ2): a
+# re-indent puts its bytes INSIDE the rendered message — the anchor reds
+# where the plain fragment needle stays green. The `(`-led anchor
+# discriminates the no-storage-child row; the bare anchor covers the
+# worktree-reg/submodule family, whose per-row leg is the behavioral
+# worktree-reg pin above.
+check_live "render-strip: nail no-storage-child continuation sits at column 0 (#1012 i AJ2)" \
+    "$CORE" -qE '^\(\$\(printf '\''%s'\'' "\$_gpn_gd"'
+check_live "render-strip: nail registration continuations sit at column 0 (#1012 i AJ2)" \
+    "$CORE" -qE '^\$\(printf '\''%s'\'' "\$_gpn_gd"'
 
 suite_done "git-protection core tests"

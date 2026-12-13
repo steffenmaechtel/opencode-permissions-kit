@@ -248,8 +248,18 @@ un_context_load() {
     # `g:<name>` at parse time and dies wholesale (rc 2) on an empty or
     # unresolvable name — a numeric gid never needs resolution.
     UN_DEV_GID=$(id -g "$DEFAULT_USER" 2>/dev/null || true)
-    trace "OPENCODE_USER=$OPENCODE_USER OPENCODE_GROUP=$OPENCODE_GROUP uid=$UN_OC_UID gid=$UN_OC_GID""\
- devgroup=$UN_DEV_GROUP devgid=$UN_DEV_GID"
+    # Display copies for the trace row below (#931, the #872 user-facing
+    # twin): the rendered names are charset-scrubbed — uniform with the
+    # converted user-facing rows. Only the conf-arm spellings pass the
+    # negated-class user gates above; the LIVE values that normally
+    # render (OPENCODE_GROUP's id -gn override, UN_DEV_GROUP) never pass
+    # any gate, so the scrub is their primary defense on this
+    # DEBUG-gated row. The raw values stay the id/chown operands.
+    _un_ocu_disp="$(printf '%s' "$OPENCODE_USER" | tr -c 'A-Za-z0-9_.-' '?')"
+    _un_og_disp="$(printf '%s' "$OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+    _un_dg_disp="$(printf '%s' "$UN_DEV_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+    trace "OPENCODE_USER=$_un_ocu_disp OPENCODE_GROUP=$_un_og_disp uid=$UN_OC_UID gid=$UN_OC_GID""\
+ devgroup=$_un_dg_disp devgid=$UN_DEV_GID"
 }
 
 # Sudoers + legacy sudoers/conf removal section.
@@ -1016,6 +1026,11 @@ un_git_protection_remove() {
     echo "--- Removing git-protection pointer layout ---"
     _un_gpr_ic="${UN_GP_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
     _un_gpr_val=$(sed -n 's/^GITDIR_STORAGE=//p' "$_un_gpr_ic" 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")
+    # Display twin (#931): the WARN and recovery rows below render the
+    # scrubbed storage — the sed read quote-strips only, and two rows
+    # embed the value in copy-pasteable sudo mv commands. The raw value
+    # stays every operand.
+    _un_gpr_disp="$(printf '%s' "$_un_gpr_val" | tr -c 'A-Za-z0-9_./-' '?')"
     if [ -z "$_un_gpr_val" ] || [ "$_un_gpr_val" = "none" ]; then
         echo "git-protection not configured (no storage)."
         # #754 a B7: pointers can outlive their config (a broken `off`,
@@ -1038,9 +1053,9 @@ un_git_protection_remove() {
     fi
     _un_gpr_opk="${UN_GP_OPK:-/usr/local/lib/opencode-permissions-kit/bin/opk}"
     if [ ! -f "$_un_gpr_opk" ]; then
-        echo "WARN: git-protection is configured ($_un_gpr_val) but the kit CLI is" >&2
+        echo "WARN: git-protection is configured ($_un_gpr_disp) but the kit CLI is" >&2
         echo "      gone — per project: sudo chattr -i <project>/.git && sudo rm" >&2
-        echo "      <project>/.git && sudo mv $_un_gpr_val/<name>.git <project>/.git" >&2
+        echo "      <project>/.git && sudo mv $_un_gpr_disp/<name>.git <project>/.git" >&2
         log "git-protection: configured but CLI missing"
         return 0
     fi
@@ -1059,7 +1074,7 @@ un_git_protection_remove() {
     else
         echo "git-protection layout left in place (pointers keep working without the kit)."
         echo "To remove later: sudo chattr -i <project>/.git && sudo rm <project>/.git &&"
-        echo "sudo mv $_un_gpr_val/<name>.git <project>/.git (per project)"
+        echo "sudo mv $_un_gpr_disp/<name>.git <project>/.git (per project)"
         log "git-protection: revert declined"
     fi
 }

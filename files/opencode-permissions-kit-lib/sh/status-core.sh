@@ -204,9 +204,13 @@ status_section_core() {
     ui_kv_ok "Mode" "dedicated user (soft permissions only)"
     # Channel stamp (issue #38): the ref installs/updates track. Unstamped =
     # installed before the beta channel split — such installs update from
-    # 'master' until their next opk update re-stamps it.
+    # 'master' until their next opk update re-stamps it. The render is the
+    # charset-scrubbed twin (the VERSION scrub's sibling idiom): the stamp
+    # is sourced wholesale from install.conf with no shape gate of its
+    # own, so a hand-edited value's control bytes must not reach the
+    # terminal raw (#931).
     if [ -n "${KIT_CHANNEL:-}" ]; then
-        ui_kv "Channel" "$KIT_CHANNEL"
+        ui_kv "Channel" "$(printf '%s' "$KIT_CHANNEL" | tr -c 'A-Za-z0-9_./-' '?')"
     else
         ui_kv "Channel" "master (unstamped — pre-beta install, opk update re-stamps it)"
     fi
@@ -248,10 +252,15 @@ status_section_core() {
             command -v kit_update_fetch_version >/dev/null 2>&1 &&
             command -v kit_update_version_cmp >/dev/null 2>&1; then
             _ku_channel="${KIT_CHANNEL:-master}"
+            # Display twin (#931): the kit-update rows render the scrubbed
+            # channel; the raw value stays the tag probe's and fetch's
+            # operand. Mirrors the Channel row's scrub above — when the
+            # stamp is absent the twin holds the same 'master' literal.
+            _ku_channel_show="$(printf '%s' "$_ku_channel" | tr -c 'A-Za-z0-9_./-' '?')"
             if kit_update_is_tag "$_ku_channel"; then
                 # A pin is deliberate: no fetch, no finding — neutral row like
                 # the ".git/config access allowed" choice.
-                ui_kv "kit update" "pinned to $_ku_channel — pinned installs skip update checks"
+                ui_kv "kit update" "pinned to $_ku_channel_show — pinned installs skip update checks"
             elif ! command -v curl >/dev/null 2>&1; then
                 ui_kv "kit update" "unknown — live check unavailable (curl missing)"
             else
@@ -263,7 +272,7 @@ status_section_core() {
                     ui_kv_warn "kit update" "new kit $_ku_remote available (installed: $VERSION)"
                     ui_detail "update with: sudo opk update"
                 else
-                    ui_kv_ok "kit update" "current — $VERSION on $_ku_channel"
+                    ui_kv_ok "kit update" "current — $VERSION on $_ku_channel_show"
                 fi
             fi
         else
@@ -1242,6 +1251,12 @@ status_section_git_protection() {
     fi
     _st_gp_stor_rc=0
     _st_gp_stor=$(_gp_storage) || _st_gp_stor_rc=$?
+    # Display twin (#931): the git-protection section rows render the
+    # scrubbed storage — the same quote-strip-only source the wave's
+    # _git_protection_status twin covers (a hand-edited GITDIR_STORAGE
+    # or a GP_STORAGE override carries its bytes verbatim); the raw
+    # value stays the [ -d ] operand.
+    _st_gp_stor_show="$(printf '%s' "$_st_gp_stor" | tr -d '\000-\037\177')"
     case "$_st_gp_stor_rc" in
         2)
             _gp_declined_rows git-protection
@@ -1262,7 +1277,7 @@ status_section_git_protection() {
         _st_gp_state=ok
     else
         _st_gp_fix=on
-        ui_kv_warn "git-protection" "storage missing: $_st_gp_stor — pointer projects cannot resolve their gitdir"
+        ui_kv_warn "git-protection" "storage missing: $_st_gp_stor_show — pointer projects cannot resolve their gitdir"
         ui_detail "re-create it: sudo opk git-protection on"
     fi
     # Loud but never fatal (#674 b D3): a swallowed mktemp failure
@@ -1292,9 +1307,9 @@ status_section_git_protection() {
     elif [ "$_st_gp_state" = ok ]; then
         _st_gp_n=$(grep -c '^nailed ' "$_st_gp_td/list" || true)
         if [ "${_st_gp_n:-0}" -gt 0 ]; then
-            ui_kv_ok "git-protection" "ON — $_st_gp_n project(s) on the nailed pointer layout (storage $_st_gp_stor)"
+            ui_kv_ok "git-protection" "ON — $_st_gp_n project(s) on the nailed pointer layout (storage $_st_gp_stor_show)"
         else
-            ui_kv "git-protection" "ON — storage $_st_gp_stor; no project under the configured roots is nailed yet"
+            ui_kv "git-protection" "ON — storage $_st_gp_stor_show; no project under the configured roots is nailed yet"
         fi
     fi
     # B1 (#775 b): a refused enumeration leaves the reference list

@@ -1825,6 +1825,27 @@ if printf '%s\n' "$(live_src "$LIB")" |
 else
     fail "update-check truncation gate must render a counted warn row (#461 a Q3)"
 fi
+# #931: the channel renders scrubbed everywhere — the Channel row and
+# both kit-update rows ride display twins; the raw value stays the tag
+# probe's and fetch's operand.
+check_live "channel row renders the charset-scrubbed stamp (#931)" \
+    "$LIB" -Fq 'ui_kv "Channel" "$(printf'
+check_live "kit-update channel twin armed (#931)" \
+    "$LIB" -Fq '_ku_channel_show="$(printf'
+check_live "kit-update pinned row renders the twin (#931)" \
+    "$LIB" -Fq 'pinned to $_ku_channel_show'
+check_live "kit-update current row renders the twin (#931)" \
+    "$LIB" -Fq 'current — $VERSION on $_ku_channel_show'
+# Fix wave a (#1066 round a A2): the git-protection section's storage
+# rows ride the same scrub — twin arm + representative row fragments.
+check_live "git-protection section storage twin armed (#1066 a A2)" \
+    "$LIB" -Fq '_st_gp_stor_show="$(printf'
+check_live "git-protection storage-missing row renders the twin (#1066 a A2)" \
+    "$LIB" -Fq 'storage missing: $_st_gp_stor_show'
+check_live "git-protection ON >0-project row renders the twin (#1066 a A2)" \
+    "$LIB" -Fq 'nailed pointer layout (storage $_st_gp_stor_show)'
+check_live "git-protection ON 0-project row renders the twin (#1066 b C2)" \
+    "$LIB" -Fq 'ON — storage $_st_gp_stor_show; no project'
 if printf '%s\n' "$(live_src "$LIB")" |
     grep -qF 'ui_kv_warn "advisories database" "not checked — kit file sh/advisories.sh outdated (fix: sudo opk update)"'; then
     pass "advisories truncation gate renders a counted warn row (#461 a Q3)"
