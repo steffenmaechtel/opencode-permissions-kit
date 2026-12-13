@@ -93,7 +93,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0240](0/2/4/RM-0240.md) | The byte-oriented render strip range is C0+DEL | active | **pending** | 6m | 2027-06-13 |
+| [RM-0240](0/2/4/RM-0240.md) | The byte-oriented render strip range is C0+DEL | active | **pending** | 1m | 2027-01-13 |
 
 ### Shell security (untrusted input)
 
