@@ -566,7 +566,7 @@ _gp_has_i() {
 _gp_worktrees() {
     _gpw_out=$(_gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
         -c core.hooksPath=/dev/null --git-dir="$1" worktree list --porcelain 2>/dev/null) ||
-        ui_warn "worktree enumeration failed on $1 — repair may be skipped"
+        ui_warn "worktree enumeration failed on $(printf '%s' "$1" | tr -d '\000-\037\177') — repair may be skipped"
     printf '%s' "$_gpw_out" | sed -n 's/^worktree //p' | tail -n +2
 }
 
@@ -615,6 +615,14 @@ _gp_worktrees() {
 # above).
 _gp_submodules() {
     _gpsu_p=$1 _gpsu_src=$2 _gpsu_dst=$3
+    # Display twins (#931): the scrubbed forms for every error row
+    # below; the raw values stay every gate's and op's operand. The
+    # module gitfile names and gitdir targets come out of the find
+    # walk over the agent-writable project tree — only newline-bearing
+    # paths are refused, every other control byte passes to the
+    # renders (the _gp_pform_ok whitespace/glob gates do not match
+    # them).
+    _gpsu_p_show="$(printf '%s' "$_gpsu_p" | tr -d '\000-\037\177')"
     [ -d "$_gpsu_dst/modules" ] || return 0
     # both sides canonical for the prefix match (Q4): realpath -m
     # resolves existing symlink components; a spelled src and a
@@ -622,15 +630,15 @@ _gp_submodules() {
     _gpsu_srcm=$(realpath -m -- "$_gpsu_src" 2>/dev/null) ||
         _gpsu_srcm=$_gpsu_src
     if ! command -v python3 >/dev/null 2>&1; then
-        ui_error "python3 unavailable — cannot check $_gpsu_p for module pointers"
+        ui_error "python3 unavailable — cannot check $_gpsu_p_show for module pointers"
         return 1
     fi
     _gpsu_nul=$(mktemp) || {
-        ui_error "mktemp failed — cannot check $_gpsu_p for module pointers"
+        ui_error "mktemp failed — cannot check $_gpsu_p_show for module pointers"
         return 1
     }
     _gpsu_txt=$(mktemp) || {
-        ui_error "mktemp failed — cannot check $_gpsu_p for module pointers"
+        ui_error "mktemp failed — cannot check $_gpsu_p_show for module pointers"
         rm -f "${_gpsu_nul:?}"
         return 1
     }
@@ -641,7 +649,7 @@ _gp_submodules() {
     # never follow links (L5).
     if ! find -H "$_gpsu_p" \( -type d -name .git -prune \) \
         -o \( -type f -name .git -print0 \) >"$_gpsu_nul" 2>/dev/null; then
-        ui_error "find failed under $_gpsu_p — module pointers cannot be checked"
+        ui_error "find failed under $_gpsu_p_show — module pointers cannot be checked"
         rm -f "${_gpsu_nul:?}" "${_gpsu_txt:?}"
         return 1
     fi
@@ -679,6 +687,7 @@ for path in paths:
         # regular-file re-check defeats the swap shape (the residue
         # race is the class's named residual, same as every gate).
         [ -f "$_gpsu_g" ] || continue
+        _gpsu_g_show="$(printf '%s' "$_gpsu_g" | tr -d '\000-\037\177')"
         _gpsu_arg=$(sed -n '1s/^gitdir: //p' "$_gpsu_g" 2>/dev/null) ||
             _gpsu_arg=""
         [ -n "$_gpsu_arg" ] || continue
@@ -713,8 +722,9 @@ for path in paths:
         [ "$(realpath -m -- "$_gpsu_mod" 2>/dev/null)" = "$_gpsu_mod" ] || continue
         [ -d "$_gpsu_mod" ] || continue
         _gpsu_d=$(dirname "$_gpsu_g")
+        _gpsu_d_show="$(printf '%s' "$_gpsu_d" | tr -d '\000-\037\177')"
         _gpsu_tmp=$(mktemp "$_gpsu_d/.git.opkXXXXXX") || {
-            ui_error "cannot stage the module pointer rewrite in $_gpsu_d"
+            ui_error "cannot stage the module pointer rewrite in $_gpsu_d_show"
             _gpsu_failed=1
             continue
         }
@@ -728,31 +738,31 @@ for path in paths:
         # only, never the swap's target. Each check's own check->act
         # window stays the house residual.
         if [ -L "$_gpsu_tmp" ]; then
-            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
         fi
         printf 'gitdir: %s\n' "$_gpsu_mod" >"$_gpsu_tmp" || {
-            ui_error "module pointer write failed: $_gpsu_tmp"
+            ui_error "module pointer write failed: $(printf '%s' "$_gpsu_tmp" | tr -d '\000-\037\177')"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
         }
         if [ -L "$_gpsu_tmp" ]; then
-            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
         fi
         chown "$(_gp_devuser):$(_gp_group)" "$_gpsu_tmp" || {
-            ui_error "cannot chown the staged module pointer: $_gpsu_g"
+            ui_error "cannot chown the staged module pointer: $_gpsu_g_show"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
         }
         if [ -L "$_gpsu_tmp" ]; then
-            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
@@ -764,7 +774,7 @@ for path in paths:
         # (the ACL mask follows the mode) — #909 c A1.
         chmod 664 "$_gpsu_tmp"
         if [ -L "$_gpsu_tmp" ]; then
-            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
@@ -775,13 +785,13 @@ for path in paths:
         # residual recheck->mv window is the house shape; the
         # final-state conjunct below is link-aware for it.
         if [ -L "$_gpsu_tmp" ]; then
-            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g"
+            ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
         fi
         mv -f "$_gpsu_tmp" "$_gpsu_g" || {
-            ui_error "module pointer rename failed: $_gpsu_g"
+            ui_error "module pointer rename failed: $_gpsu_g_show"
             rm -f "${_gpsu_tmp:?}"
             _gpsu_failed=1
             continue
@@ -795,7 +805,7 @@ for path in paths:
         # cleans the same state at the project name; a DIRECTORY at the
         # name stays as evidence (the D8 shape).
         if [ ! -f "$_gpsu_g" ] || [ -L "$_gpsu_g" ]; then
-            ui_error "the .git name is not a regular file after the module pointer rename: $_gpsu_g"
+            ui_error "the .git name is not a regular file after the module pointer rename: $_gpsu_g_show"
             if [ -L "$_gpsu_g" ]; then
                 rm -f "${_gpsu_g:?}"
             fi
@@ -812,6 +822,7 @@ for path in paths:
         # config name is the one remaining leaf — refuse it, then
         # read.
         _gpsu_cfg="$_gpsu_mod/config"
+        _gpsu_cfg_show="$(printf '%s' "$_gpsu_cfg" | tr -d '\000-\037\177')"
         [ -L "$_gpsu_cfg" ] && continue
         [ -f "$_gpsu_cfg" ] || continue
         _gpsu_wt=""
@@ -824,7 +835,7 @@ for path in paths:
                 _gp_devgit -c core.fsmonitor=false \
                     -c core.hooksPath=/dev/null config --file "$_gpsu_cfg" \
                     core.worktree "$_gpsu_d" >/dev/null 2>&1 || {
-                    ui_error "cannot absolutize core.worktree for $_gpsu_g (config: $_gpsu_cfg)"
+                    ui_error "cannot absolutize core.worktree for $_gpsu_g_show (config: $_gpsu_cfg_show)"
                     _gpsu_failed=1
                 }
                 ;;
@@ -1143,10 +1154,15 @@ _gp_heal_modules() {
 # same rc-1 class (see _gp_heal_modules).
 _gp_heal_gitdir() {
     _gph_gd=$1
+    # Display twin (#931): the walk/arg renders below; the raw value
+    # stays every walk's operand. The gitdir arrives from the storage
+    # children glob — entry names carry the migrated project path's
+    # bytes (an ESC-bearing project name passes the form gates).
+    _gph_gd_show="$(printf '%s' "$_gph_gd" | tr -d '\000-\037\177')"
     _gp_perm_walk "$_gph_gd" d g+rwxs ||
-        ui_warn "perm walk incomplete on $_gph_gd (chmod)"
+        ui_warn "perm walk incomplete on $_gph_gd_show (chmod)"
     _gp_perm_walk "$_gph_gd" f g+rw ||
-        ui_warn "perm walk incomplete on $_gph_gd (file chmod)"
+        ui_warn "perm walk incomplete on $_gph_gd_show (file chmod)"
     # Birth-net walk (#840): arm the default-ACL template on every
     # dir — the full shape fs-baseline materializes (setfacl -d -m
     # g:<group>:rwx, a per-directory umask override, POSIX), in the
@@ -1183,16 +1199,16 @@ _gp_heal_gitdir() {
             done
             exit $_rc
         ' _gp_bnarm "$_gph_bn" "$(_gp_group)" {} + 2>/dev/null ||
-            ui_warn "birth-net walk incomplete on $_gph_gd (setfacl)"
+            ui_warn "birth-net walk incomplete on $_gph_gd_show (setfacl)"
     else
-        ui_warn "birth-net walk incomplete on $_gph_gd (resolve)"
+        ui_warn "birth-net walk incomplete on $_gph_gd_show (resolve)"
     fi
     chown -R "$(_gp_devuser):$(_gp_group)" "$_gph_gd" || {
-        ui_error "chown -R failed on $_gph_gd (group '$(_gp_group)' missing?)"
+        ui_error "chown -R failed on $_gph_gd_show (group '$(_gp_group)' missing?)"
         return 1
     }
     chmod +t "$_gph_gd" || {
-        ui_error "cannot set the sticky bit on $_gph_gd"
+        ui_error "cannot set the sticky bit on $_gph_gd_show"
         return 1
     }
     # config-class pins (dev, no group write, no ACLs) — rc-loud
@@ -1415,9 +1431,16 @@ $(printf '%s' "$_gpv_p" | tr -d '\000-\037\177') (git status rc=$_gpv_rc): $(_gp
 # strictly worse).
 _gp_rollback() {
     _gpb_p=$1 _gpb_gd=$2
+    # Display twins (#931): the manual-recovery rows render both
+    # operands repeatedly; the raw values stay every gate's and op's
+    # operand. The gitdir target comes out of the storage-side move
+    # (its name derives from the project path) and the project path
+    # passes the whitespace/glob form gates with control bytes intact.
+    _gpb_p_show="$(printf '%s' "$_gpb_p" | tr -d '\000-\037\177')"
+    _gpb_gd_show="$(printf '%s' "$_gpb_gd" | tr -d '\000-\037\177')"
     if [ -d "$_gpb_p/.git" ] && [ ! -L "$_gpb_p/.git" ]; then
         rm -rf "$_gpb_p/.git" || {
-            ui_error "ROLLBACK INCOMPLETE: cannot remove the planted directory at $_gpb_p/.git"
+            ui_error "ROLLBACK INCOMPLETE: cannot remove the planted directory at $_gpb_p_show/.git"
             return 1
         }
     fi
@@ -1441,25 +1464,25 @@ _gp_rollback() {
                 rm -rf "${_gpb_p:?}/.git" || _gpb_rmok=1
                 if [ "$_gpb_rmok" -eq 0 ]; then
                     ui_error "removed the failed move-back's partial (the storage"
-                    ui_error "entry $_gpb_gd is intact and authoritative)"
-                    ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external — move it back manually"
-                    ui_error "mv $_gpb_gd -> $_gpb_p/.git (sudo chattr -i $_gpb_p/.git first, if a pointer re-appeared)"
+                    ui_error "entry $_gpb_gd_show is intact and authoritative)"
+                    ui_error "ROLLBACK INCOMPLETE: $_gpb_gd_show is still external — move it back manually"
+                    ui_error "mv $_gpb_gd_show -> $_gpb_p_show/.git (sudo chattr -i $_gpb_p_show/.git first, if a pointer re-appeared)"
                 else
-                    ui_error "could not remove the failed move-back's partial: $_gpb_p/.git"
-                    ui_error "(sudo chattr -i inside it if rm resists, remove it, then mv $_gpb_gd back)"
+                    ui_error "could not remove the failed move-back's partial: $_gpb_p_show/.git"
+                    ui_error "(sudo chattr -i inside it if rm resists, remove it, then mv $_gpb_gd_show back)"
                 fi
             elif [ -e "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
-                ui_error "the failed move-back left a window-planted entry at $_gpb_p/.git — kept as evidence;"
-                ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then move $_gpb_gd back manually"
+                ui_error "the failed move-back left a window-planted entry at $_gpb_p_show/.git — kept as evidence;"
+                ui_error "remove it after inspecting (sudo chattr -i on it if rm resists), then move $_gpb_gd_show back manually"
             else
-                ui_error "ROLLBACK INCOMPLETE: $_gpb_gd is still external; move it back to $_gpb_p/.git manually;"
+                ui_error "ROLLBACK INCOMPLETE: $_gpb_gd_show is still external; move it back to $_gpb_p_show/.git manually;"
                 ui_error "if a symlink occupies the name, remove the link first"
             fi
         elif [ -e "${_gpb_p:?}/.git" ] && [ ! -L "${_gpb_p:?}/.git" ]; then
-            ui_error "ROLLBACK INCOMPLETE: the failed move-back left $_gpb_p/.git in place — kept for inspection"
-            ui_error "it may be the only complete copy; the storage entry $_gpb_gd may be half-removed (inspect both sides)"
+            ui_error "ROLLBACK INCOMPLETE: the failed move-back left $_gpb_p_show/.git in place — kept for inspection"
+            ui_error "it may be the only complete copy; the storage entry $_gpb_gd_show may be half-removed (inspect both sides)"
         else
-            ui_error "ROLLBACK INCOMPLETE: $_gpb_gd could not be moved back and no usable copy is at $_gpb_p/.git"
+            ui_error "ROLLBACK INCOMPLETE: $_gpb_gd_show could not be moved back and no usable copy is at $_gpb_p_show/.git"
         fi
         return 1
     }
@@ -1468,7 +1491,7 @@ _gp_rollback() {
     # pre-clear above (immutable bit, re-planted in the rm→mv window)
     # leaves the gitdir NESTED one level deep while mv exits 0.
     if [ ! -d "$_gpb_p/.git" ] || [ -L "$_gpb_p/.git" ] || [ ! -e "$_gpb_p/.git/HEAD" ]; then
-        ui_error "ROLLBACK INCOMPLETE: $_gpb_p/.git is not the moved-back gitdir (planted directory?) — inspect manually"
+        ui_error "ROLLBACK INCOMPLETE: $_gpb_p_show/.git is not the moved-back gitdir (planted directory?) — inspect manually"
         return 1
     fi
     # #853: gitfiles this migration re-pointed at the external gitdir
@@ -1476,7 +1499,7 @@ _gp_rollback() {
     # a left-dangling module pointer keeps naming the external path
     # for manual recovery, said above).
     _gp_submodules "$_gpb_p" "$_gpb_gd" "$_gpb_p/.git" ||
-        ui_warn "module pointers may still name the external gitdir for $_gpb_p — check manually"
+        ui_warn "module pointers may still name the external gitdir for $_gpb_p_show — check manually"
     _gp_perm_walk "$_gpb_p/.git" d g+rwxs
     _gp_perm_walk "$_gpb_p/.git" f g+rw
     return 0
@@ -1558,8 +1581,13 @@ _gp_storage_sane() {
 # file or symlink falls to the rm -f (mv would overwrite or follow).
 _gp_unnest() {
     _gpun_t=$1 _gpun_p=$2
+    # Display twins (#931): the recovery rows render both operands;
+    # the raw values stay every gate's and op's operand (the nested
+    # gitdir's name derives from the project path's bytes).
+    _gpun_t_show="$(printf '%s' "$_gpun_t" | tr -d '\000-\037\177')"
+    _gpun_p_show="$(printf '%s' "$_gpun_p" | tr -d '\000-\037\177')"
     [ -d "$_gpun_t/.git" ] || return 1
-    ui_warn "collision sabotage shape: $_gpun_t already existed — gitdir nested inside"
+    ui_warn "collision sabotage shape: $_gpun_t_show already existed — gitdir nested inside"
     if [ -d "$_gpun_p/.git" ] && [ ! -L "$_gpun_p/.git" ]; then
         rm -rf "$_gpun_p/.git" || return 1
     fi
@@ -1577,15 +1605,15 @@ _gp_unnest() {
             if [ -d "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
                 rm -rf "${_gpun_p:?}/.git" ||
                     {
-                        ui_error "could not remove the partial left by the failed move-back: $_gpun_p/.git"
-                        ui_error "(sudo chattr -i inside it if rm resists, then mv $_gpun_t/.git back)"
+                        ui_error "could not remove the partial left by the failed move-back: $_gpun_p_show/.git"
+                        ui_error "(sudo chattr -i inside it if rm resists, then mv $_gpun_t_show/.git back)"
                     }
             elif [ -e "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
-                ui_error "the failed move-back left a window-planted entry at $_gpun_p/.git — kept as evidence"
+                ui_error "the failed move-back left a window-planted entry at $_gpun_p_show/.git — kept as evidence"
             fi
         elif [ -e "${_gpun_p:?}/.git" ] && [ ! -L "${_gpun_p:?}/.git" ]; then
-            ui_error "the failed move-back left $_gpun_p/.git in place — kept for inspection"
-            ui_error "it may be the only complete copy; the nested gitdir $_gpun_t/.git may be half-removed"
+            ui_error "the failed move-back left $_gpun_p_show/.git in place — kept for inspection"
+            ui_error "it may be the only complete copy; the nested gitdir $_gpun_t_show/.git may be half-removed"
         fi
         return 1
     }
@@ -1595,12 +1623,12 @@ _gp_unnest() {
     # window nests the gitdir one level deep while mv exits 0, and
     # the caller's manual-recovery line fires on rc 1 only.
     if [ ! -d "$_gpun_p/.git" ] || [ -L "$_gpun_p/.git" ] || [ ! -e "$_gpun_p/.git/HEAD" ]; then
-        ui_error "collision recovery incomplete: $_gpun_p/.git is not the moved-back gitdir —"
+        ui_error "collision recovery incomplete: $_gpun_p_show/.git is not the moved-back gitdir —"
         ui_error "(planted directory?) — inspect manually"
         return 1
     fi
     rmdir "$_gpun_t" 2>/dev/null ||
-        ui_warn "could not remove the planted dir $_gpun_t — next run suffixes past it"
+        ui_warn "could not remove the planted dir $_gpun_t_show — next run suffixes past it"
     return 0
 }
 
@@ -1684,10 +1712,17 @@ _gp_entry_name() {
 # is refused — only a real directory migrates).
 _gp_migrate_one() {
     _gpm_p=$1 _gpm_nail=$2
+    # Display twin (#931): every refusal/skip/failure row below renders
+    # the scrubbed form; the raw value stays every gate's and op's
+    # operand. The twin arms BEFORE the gates so even the refused
+    # spellings render clean — the whitespace/glob form gates do not
+    # match control bytes (the enumeration reader refuses newline
+    # paths only).
+    _gpm_p_show="$(printf '%s' "$_gpm_p" | tr -d '\000-\037\177')"
     case "$_gpm_p" in
         /*) ;;
         *)
-            ui_error "not an absolute path: $_gpm_p"
+            ui_error "not an absolute path: $_gpm_p_show"
             return 1
             ;;
     esac
@@ -1700,34 +1735,34 @@ _gp_migrate_one() {
     case "$_gpm_pf_rc" in
         0) ;;
         3)
-            ui_error "project path refused (the whole filesystem is out of scope): $_gpm_p"
+            ui_error "project path refused (the whole filesystem is out of scope): $_gpm_p_show"
             return 1
             ;;
         *)
-            ui_error "malformed project path (dot, empty segment, whitespace, or glob): $_gpm_p"
+            ui_error "malformed project path (dot, empty segment, whitespace, or glob): $_gpm_p_show"
             return 1
             ;;
     esac
     _gpm_rk_rc=0
     _gp_root_ok "${_gpm_p%/*}" || _gpm_rk_rc=$?
     if [ "$_gpm_rk_rc" -ne 0 ]; then
-        ui_error "project parent refused (system path, agent home, or malformed): $_gpm_p"
+        ui_error "project parent refused (system path, agent home, or malformed): $_gpm_p_show"
         return 1
     fi
     [ -d "$_gpm_p" ] || {
-        ui_detail "skip: not a directory: $_gpm_p"
+        ui_detail "skip: not a directory: $_gpm_p_show"
         return 0
     }
     [ -L "$_gpm_p/.git" ] && {
-        ui_detail "skip: .git is a symlink (not migrated): $_gpm_p"
+        ui_detail "skip: .git is a symlink (not migrated): $_gpm_p_show"
         return 0
     }
     [ -d "$_gpm_p/.git" ] || {
-        ui_detail "skip: no classic .git dir: $_gpm_p"
+        ui_detail "skip: no classic .git dir: $_gpm_p_show"
         return 0
     }
     [ -e "$_gpm_p/.git/HEAD" ] && [ -d "$_gpm_p/.git/objects" ] || {
-        ui_detail "skip: not a (common) gitdir shape: $_gpm_p"
+        ui_detail "skip: not a (common) gitdir shape: $_gpm_p_show"
         return 0
     }
     _gpm_stor_rc=0
@@ -1772,6 +1807,10 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
     done
 
     _gpm_wts=$(_gp_worktrees "$_gpm_p/.git")
+    # Display twin (#931): the failure rows below render the storage
+    # target; its name derives from the project path's bytes. The raw
+    # value stays every op's operand.
+    _gpm_tgt_show="$(printf '%s' "$_gpm_tgt" | tr -d '\000-\037\177')"
 
     mv "$_gpm_p/.git" "$_gpm_tgt" || {
         # #820 G8, re-keyed by #833 b E1: a cross-filesystem mv fails
@@ -1798,29 +1837,29 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
                 rm -rf "$_gpm_tgt" || _gpm_rmok=1
                 if [ "$_gpm_rmok" -eq 0 ]; then
                     ui_error "removed the partial left by the failed move"
-                    ui_error "(the source $_gpm_p/.git is intact and authoritative): $_gpm_tgt"
+                    ui_error "(the source $_gpm_p_show/.git is intact and authoritative): $_gpm_tgt_show"
                 else
-                    ui_error "could not remove the partial left by the failed move: $_gpm_tgt"
+                    ui_error "could not remove the partial left by the failed move: $_gpm_tgt_show"
                     ui_error "(sudo chattr -i inside it if rm resists, then re-run)"
                 fi
             elif [ -e "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
-                ui_error "the failed move left a window-planted entry at $_gpm_tgt — kept as evidence"
+                ui_error "the failed move left a window-planted entry at $_gpm_tgt_show — kept as evidence"
             else
                 # #833 d J1r: the twins route source-intact × dest-free
                 # /symlink into this guidance — the trailing mv failed:
                 # line alone left the state unnamed.
-                ui_error "nothing usable landed at $_gpm_tgt and the source $_gpm_p/.git is intact —"
+                ui_error "nothing usable landed at $_gpm_tgt_show and the source $_gpm_p_show/.git is intact —"
                 ui_error "if a symlink occupies the name, remove the link first, then re-run"
             fi
         elif [ -e "$_gpm_tgt" ] && [ ! -L "$_gpm_tgt" ]; then
-            ui_error "the failed move left $_gpm_tgt in place — kept for inspection:"
-            ui_error "it may be the only complete copy; the source $_gpm_p/.git may be half-removed"
+            ui_error "the failed move left $_gpm_tgt_show in place — kept for inspection:"
+            ui_error "it may be the only complete copy; the source $_gpm_p_show/.git may be half-removed"
         else
             # #833 c H5: name the both-sides-lost state explicitly —
             # the rollback/revert twins carry the same arm.
-            ui_error "no copy landed at $_gpm_tgt and the source $_gpm_p/.git may be half-removed — inspect manually"
+            ui_error "no copy landed at $_gpm_tgt_show and the source $_gpm_p_show/.git may be half-removed — inspect manually"
         fi
-        ui_error "mv failed: $_gpm_p/.git -> $_gpm_tgt"
+        ui_error "mv failed: $_gpm_p_show/.git -> $_gpm_tgt_show"
         return 1
     }
     # A7 collision shape: a dir planted at _gpm_tgt between the loop
@@ -1828,14 +1867,14 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
     # fail loud (the next run suffixes past the planted name).
     if [ -d "$_gpm_tgt/.git" ]; then
         _gp_unnest "$_gpm_tgt" "$_gpm_p" || {
-            ui_error "cannot recover the nested gitdir from $_gpm_tgt — manual recovery needed"
+            ui_error "cannot recover the nested gitdir from $_gpm_tgt_show — manual recovery needed"
             return 1
         }
-        ui_error "migration aborted after collision sabotage shape: $_gpm_p"
+        ui_error "migration aborted after collision sabotage shape: $_gpm_p_show"
         return 1
     fi
     _gp_heal_gitdir "$_gpm_tgt" || {
-        ui_error "heal failed on $_gpm_tgt -- rolling back"
+        ui_error "heal failed on $_gpm_tgt_show -- rolling back"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
@@ -1852,7 +1891,7 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
         return 1
     fi
     _gpm_tmp=$(mktemp "$_gpm_p/.git.opkXXXXXX") || {
-        ui_error "mktemp failed in $_gpm_p — cannot stage the pointer"
+        ui_error "mktemp failed in $_gpm_p_show — cannot stage the pointer"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
@@ -1944,10 +1983,11 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
     if [ -n "$_gpm_wts" ]; then
         while IFS= read -r _gpm_wt; do
             [ -n "$_gpm_wt" ] || continue
+            _gpm_wt_show="$(printf '%s' "$_gpm_wt" | tr -d '\000-\037\177')"
             _gp_devgit -c safe.directory='*' -c core.fsmonitor=false \
                 -c core.hooksPath=/dev/null --git-dir="$_gpm_tgt" \
                 worktree repair "$_gpm_wt" >/dev/null 2>&1 ||
-                ui_warn "worktree repair failed for $_gpm_wt -- check: git --git-dir=$_gpm_tgt worktree list"
+                ui_warn "worktree repair failed for $_gpm_wt_show -- check: git --git-dir=$_gpm_tgt_show worktree list"
         done <<GPM_WTS
 $_gpm_wts
 GPM_WTS
@@ -1964,13 +2004,13 @@ GPM_WTS
     # gate a partial walk — git status skips dev-unreadable subtrees,
     # a dangling gitfile there would survive a green migration).
     if ! _gp_submodules "$_gpm_p" "$_gpm_p/.git" "$_gpm_tgt"; then
-        ui_error "submodule pointer repair failed for $_gpm_p -- rolling back"
+        ui_error "submodule pointer repair failed for $_gpm_p_show -- rolling back"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     fi
 
     _gp_verify "$_gpm_p" "$_gpm_tgt" || {
-        ui_error "verify failed -- rolling back $_gpm_p"
+        ui_error "verify failed -- rolling back $_gpm_p_show"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
@@ -1980,9 +2020,9 @@ GPM_WTS
         # state (the status rows surface it), never a failed
         # migration — the layout switch itself is done and verified.
         _gp_nail_one "$_gpm_p" "$_gpm_tgt" ||
-            ui_warn "migrated, but the pointer stays UNNAILED: $_gpm_p (see above)"
+            ui_warn "migrated, but the pointer stays UNNAILED: $_gpm_p_show (see above)"
     fi
-    ui_detail "migrated: $_gpm_p -> $_gpm_tgt"
+    ui_detail "migrated: $_gpm_p_show -> $_gpm_tgt_show"
     return 0
 }
 
@@ -1995,6 +2035,9 @@ GPM_WTS
 # (#754 a A5).
 _gp_nail_one() {
     _gpn_p=$1 _gpn_gd=$2
+    # Display twin (#931): the decline rows render the scrubbed
+    # project path; the raw value stays every gate's and op's operand.
+    _gpn_p_show="$(printf '%s' "$_gpn_p" | tr -d '\000-\037\177')"
     # Review b B1 (L5 name gate, #875): the chattr leg below acts on
     # the NAME — a symlink-shaped pointer name is never ours (the
     # revert twin refuses it at its -L gate), and sealing would land
@@ -2003,7 +2046,7 @@ _gp_nail_one() {
     # (the migrate nail leg, `nail <path>`, the sweep) — the A3 gate
     # in _gp_nail_path covered one leg only.
     [ -L "$_gpn_p/.git" ] && {
-        ui_warn "not nailing: .git is a symlink (not ours): $_gpn_p"
+        ui_warn "not nailing: .git is a symlink (not ours): $_gpn_p_show"
         return 1
     }
     _gpn_stor_rc=0
@@ -2069,11 +2112,11 @@ $(printf '%s' "$_gpn_stor" | tr -d '\000-\037\177')"
         return 1
     }
     chattr +i "$_gpn_p/.git" 2>/dev/null || {
-        ui_warn "chattr +i failed on $_gpn_p/.git (fstype?) -- pointer stays unnailed"
+        ui_warn "chattr +i failed on $_gpn_p_show/.git (fstype?) -- pointer stays unnailed"
         return 1
     }
     _gp_has_i "$_gpn_p/.git" || {
-        ui_warn "lsattr does not show i on $_gpn_p/.git -- pointer stays unnailed"
+        ui_warn "lsattr does not show i on $_gpn_p_show/.git -- pointer stays unnailed"
         return 1
     }
     return 0
@@ -2775,6 +2818,12 @@ _git_protection_status() {
     ui_section "git-protection (pointer layout)"
     _gpst_stor_rc=0
     _gpst_stor=$(_gp_storage) || _gpst_stor_rc=$?
+    # Display twin (#931): the conf/env-derived storage renders scrubbed
+    # (_gp_var quote-strips only — a hand-edited GITDIR_STORAGE or a
+    # GP_STORAGE override carries its bytes verbatim); the raw value
+    # stays the [ -d ] operand. The on-side twin _gpon_stor_show is the
+    # family's armed shape.
+    _gpst_stor_show="$(printf '%s' "$_gpst_stor" | tr -d '\000-\037\177')"
     # The classic rows' fix command follows the storage state (#764
     # topic 3): `adopt` works only with an initialized storage; `on`
     # works in every other state — a declined marker included, the
@@ -2788,13 +2837,13 @@ _git_protection_status() {
             if _gp_enabled; then
                 if [ -d "$_gpst_stor" ]; then
                     _gpst_fix=adopt
-                    ui_kv "storage" "$_gpst_stor"
+                    ui_kv "storage" "$_gpst_stor_show"
                 else
-                    ui_kv_warn "storage" "configured but missing: $_gpst_stor"
+                    ui_kv_warn "storage" "configured but missing: $_gpst_stor_show"
                     ui_detail "re-create it: sudo opk git-protection on"
                 fi
             else
-                ui_kv_warn "storage" "not configured (derived default: $_gpst_stor)"
+                ui_kv_warn "storage" "not configured (derived default: $_gpst_stor_show)"
                 ui_detail "run: sudo opk git-protection on"
             fi
             ;;
@@ -2939,7 +2988,7 @@ _git_protection_adopt() {
         exit 1
     fi
     [ -d "$_gpad_stor" ] || {
-        ui_error "storage missing: $_gpad_stor (run: sudo opk git-protection on)"
+        ui_error "storage missing: $(printf '%s' "$_gpad_stor" | tr -d '\000-\037\177') (run: sudo opk git-protection on)"
         exit 1
     }
     _gp_migrate_one "$_gpad_p" yes || exit 1
@@ -2950,8 +2999,11 @@ _git_protection_adopt() {
 # form) — reads the pointer target and runs the gated nail.
 _gp_nail_path() {
     _gpnp_p=$1
+    # Display twin (#931): the skip/verdict rows render the scrubbed
+    # path; the raw value stays every gate's and op's operand.
+    _gpnp_p_show="$(printf '%s' "$_gpnp_p" | tr -d '\000-\037\177')"
     [ -f "$_gpnp_p/.git" ] || {
-        ui_detail "skip: no pointer file: $_gpnp_p"
+        ui_detail "skip: no pointer file: $_gpnp_p_show"
         return 0
     }
     # Review a A3: a symlink-shaped pointer is never ours (the revert
@@ -2959,7 +3011,7 @@ _gp_nail_path() {
     # NAME while the string gates validated only the content-spelled
     # target; skip so nothing is sealed through a link.
     [ -L "$_gpnp_p/.git" ] && {
-        ui_detail "skip: .git is a symlink (not ours): $_gpnp_p"
+        ui_detail "skip: .git is a symlink (not ours): $_gpnp_p_show"
         return 0
     }
     # S3 sweep (L5 re-check, #856): the gate above is stale at open
@@ -2967,14 +3019,14 @@ _gp_nail_path() {
     # the blocking sed below (no writer); the regular-file re-check
     # skips the raced project instead.
     [ -f "$_gpnp_p/.git" ] || {
-        ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $_gpnp_p"
+        ui_detail "skip: pointer swapped mid-pass (no longer a regular file): $_gpnp_p_show"
         return 0
     }
     _gpnp_t=$(sed -n 's/^gitdir: //p' "$_gpnp_p/.git" 2>/dev/null | head -n 1)
     if _gp_nail_one "$_gpnp_p" "$_gpnp_t"; then
-        ui_detail "nailed: $_gpnp_p"
+        ui_detail "nailed: $_gpnp_p_show"
     else
-        ui_detail "left unnailed: $_gpnp_p (see warnings above)"
+        ui_detail "left unnailed: $_gpnp_p_show (see warnings above)"
         return 1
     fi
     return 0
@@ -3205,7 +3257,7 @@ EOF
             case "$1" in
                 /*) ;;
                 *)
-                    ui_error "adopt needs an absolute project path (got: $1)"
+                    ui_error "adopt needs an absolute project path (got: $(printf '%s' "$1" | tr -d '\000-\037\177'))"
                     exit 64
                     ;;
             esac
@@ -3219,7 +3271,7 @@ EOF
                 case "$1" in
                     /*) ;;
                     *)
-                        ui_error "nail needs an absolute project path (got: $1)"
+                        ui_error "nail needs an absolute project path (got: $(printf '%s' "$1" | tr -d '\000-\037\177'))"
                         exit 64
                         ;;
                 esac
@@ -3233,7 +3285,7 @@ EOF
             case "$1" in
                 --all | /*) ;;
                 *)
-                    ui_error "revert needs --all or an absolute project path (got: $1)"
+                    ui_error "revert needs --all or an absolute project path (got: $(printf '%s' "$1" | tr -d '\000-\037\177'))"
                     exit 64
                     ;;
             esac

@@ -248,8 +248,17 @@ un_context_load() {
     # `g:<name>` at parse time and dies wholesale (rc 2) on an empty or
     # unresolvable name — a numeric gid never needs resolution.
     UN_DEV_GID=$(id -g "$DEFAULT_USER" 2>/dev/null || true)
-    trace "OPENCODE_USER=$OPENCODE_USER OPENCODE_GROUP=$OPENCODE_GROUP uid=$UN_OC_UID gid=$UN_OC_GID""\
- devgroup=$UN_DEV_GROUP devgid=$UN_DEV_GID"
+    # Display copies for the trace row below (#931, the #872 user-facing
+    # twin): the conf-derived names render charset-scrubbed — uniform
+    # with the converted user-facing rows. The user gates above already
+    # refuse control bytes (the negated-class shape gate), so this is
+    # belt-and-suspenders on the DEBUG-gated row; the raw values stay
+    # the id/chown operands.
+    _un_ocu_disp="$(printf '%s' "$OPENCODE_USER" | tr -c 'A-Za-z0-9_.-' '?')"
+    _un_og_disp="$(printf '%s' "$OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+    _un_dg_disp="$(printf '%s' "$UN_DEV_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+    trace "OPENCODE_USER=$_un_ocu_disp OPENCODE_GROUP=$_un_og_disp uid=$UN_OC_UID gid=$UN_OC_GID""\
+ devgroup=$_un_dg_disp devgid=$UN_DEV_GID"
 }
 
 # Sudoers + legacy sudoers/conf removal section.

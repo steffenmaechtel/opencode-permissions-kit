@@ -1346,6 +1346,25 @@ if printf '%s' "$channel_out" | grep -q "unstamped" &&
 else
     fail "channel: unstamped install reports master (unstamped) without crashing (out=$channel_out)"
 fi
+# #931: the stamp is sourced wholesale with no shape gate of its own —
+# a control byte in the conf value renders as the scrub character, never
+# raw (the VERSION scrub's sibling idiom).
+channel_out=$(
+    (
+        set -u
+        set +e
+        . "$UI_LIB"
+        KIT_CHANNEL="$(printf 'stab\033le')"
+        eval "$(sed -n '/# Channel stamp (issue #38)/,/^[[:space:]]*fi$/p' "$STATUS_CORE")"
+        exit 0
+    ) 2>&1
+) || true
+if printf '%s' "$channel_out" | grep -qF 'stab?le' &&
+    ! printf '%s' "$channel_out" | grep -q "$(printf '\033')"; then
+    pass "channel: control bytes in the stamp render scrubbed (#931)"
+else
+    fail "channel: control-byte stamp scrub (out=$channel_out)"
+fi
 
 # --- 1f. management footer uses the opk shorthand (issue #62) ---------------------
 # The footer is the hint users copy-paste; it must print the short CLI

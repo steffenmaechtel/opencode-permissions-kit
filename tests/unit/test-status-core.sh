@@ -1825,6 +1825,17 @@ if printf '%s\n' "$(live_src "$LIB")" |
 else
     fail "update-check truncation gate must render a counted warn row (#461 a Q3)"
 fi
+# #931: the channel renders scrubbed everywhere — the Channel row and
+# both kit-update rows ride display twins; the raw value stays the tag
+# probe's and fetch's operand.
+check_live "channel row renders the charset-scrubbed stamp (#931)" \
+    "$LIB" -Fq 'ui_kv "Channel" "$(printf'
+check_live "kit-update channel twin armed (#931)" \
+    "$LIB" -Fq '_ku_channel_show="$(printf'
+check_live "kit-update pinned row renders the twin (#931)" \
+    "$LIB" -Fq 'pinned to $_ku_channel_show'
+check_live "kit-update current row renders the twin (#931)" \
+    "$LIB" -Fq 'current — $VERSION on $_ku_channel_show'
 if printf '%s\n' "$(live_src "$LIB")" |
     grep -qF 'ui_kv_warn "advisories database" "not checked — kit file sh/advisories.sh outdated (fix: sudo opk update)"'; then
     pass "advisories truncation gate renders a counted warn row (#461 a Q3)"
