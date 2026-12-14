@@ -262,13 +262,93 @@ if [ "$_rc" -eq 1 ] &&
 else
     fail "reuse guard: group sanitize leg failed (rc=$_rc out=$_out)"
 fi
-# #921 arm pins: the display copies are site-unique assignments — a
-# reverted arm (the row re-rendering the raw probe value) drops its
-# literal and reds (the #1066 a A11 shape: arm pins for every new twin).
+# #921 arm pins: the display copies are site-unique assignments. A
+# WHOLE-HUNK revert (arm assignment + rows together) drops the literal
+# and reds here; a ROW-ONLY revert keeps the arm literal — the
+# behavioral ESC drives above (:227–:263) are the catchers there (the
+# #1066 a A11 shape: arm pins for every new twin).
 check_live "install arms the reuse-home refusal rows with a display copy (#921)" \
     "$LIB" -qF '_oc_home_disp="$(printf'
 check_live "install arms the reuse-group refusal rows with a display copy (#921)" \
     "$LIB" -qF '_oc_pgrp_disp="$(printf'
+
+# --- issue #1070: findings #1068 a A1 + #1068 b B4 (probe-value renders) ---------------
+# The backup-skip log row and the binary-copy rows render the SANITIZED
+# probe homes (_oc_gcfg_home / DEV_HOME are raw getent outputs over
+# hand-editable root-owned passwd dbs; the #921 complement-form idiom).
+# The A1 drive runs the REAL plan phase: the phase's system-path steps are
+# neutralized for the sandbox (sudo/mkdir no-op stubs — the /var/backups
+# BACKUP_DIR root never exists, so every root-side write attempt fails
+# harmlessly and writes nothing; BACKUP_DIR never receives fixture data),
+# and the ESC-named home is a real scratch path so the row exercises real
+# path handling. The B4 behavioral drive is declined (the note at the
+# block's end names the reachability reason); its twins ride the arm +
+# row pins above.
+check_live "install arms the backup-skip log row with a home display twin (#1068 a A1)" \
+    "$LIB" -qF '_oc_gcfg_home_disp="$(printf'
+check_live "install arms the binary-copy rows with a home display twin (#1068 b B4)" \
+    "$LIB" -qF '_oc_dev_home_disp="$(printf'
+# The wrapped rows: grep BOTH fragments of the house dq-splice wrap
+# (agent/conventions.md "Formatting") — a contiguous-phrase needle would
+# red on the wrap itself.
+check_live "install backup-skip log row renders the home twin — wrap fragment 1 (#1068 a A1)" \
+    "$LIB" -qF '(checked""\'
+check_live "install backup-skip log row renders the home twin — wrap fragment 2 (#1068 a A1)" \
+    "$LIB" -qF '${_oc_gcfg_home_disp}/.gitconfig and ${_oc_gcfg_home_disp}/.config/git/config'
+check_live "install binary-copy error row renders the home twin — wrap fragment (#1068 b B4)" \
+    "$LIB" -qF 'binary $_oc_dev_home_disp/.opencode/bin/opencode""\'
+check_live "install binary-copy FAILED log renders the home twin (#1068 b B4)" \
+    "$LIB" -qF 'binary copy FAILED: $_oc_dev_home_disp/.opencode/bin/opencode'
+check_live "install binary-installed log renders the home twin (#1068 b B4)" \
+    "$LIB" -qF 'official installer): $_oc_dev_home_disp/.opencode/bin/opencode'
+
+# Drive (A1): the backup-skip log row over a control-byte probe home —
+# getent stubbed to resolve the agent to a real ESC-named scratch home
+# with neither gitconfig present; the phase runs past the root and distro
+# gates (stubbed) to the backup block, and the assert demands the scrubbed
+# row + the raw byte's absence.
+_A1_HOME="$WORK/a1home/agentx$(printf '\033')y"
+mkdir -p "$_A1_HOME"
+_a1_rc=0
+_a1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a1-dev OPENCODE_USER=a1-agent \
+    sh -c '
+        banner() { :; }
+        confirm() { return 0; }
+        A1H="$2"
+        getent() { printf "%s" "$A1H"; }
+        sudo() { :; }
+        mkdir() { :; }
+        log() { printf "log: %s\n" "$*"; }
+        path_sane_tilde_home() { :; }
+        ui_section() { :; }
+        _py3_health_probe() { :; }
+        _distro_gate() { :; }
+        _root_user_gate() { :; }
+        . "$1"
+        do_plan_phase
+    ' _ "$LIB" "$_A1_HOME" </dev/null 2>&1)" || _a1_rc=$?
+_A1_SCRUB="$WORK/a1home/agentx?y"
+if printf '%s' "$_a1_out" | grep -qF "backup skipped: no global gitconfig for 'a1-agent' (checked" &&
+    printf '%s' "$_a1_out" | grep -qF "$_A1_SCRUB/.gitconfig and $_A1_SCRUB/.config/git/config — neither exists" &&
+    ! printf '%s' "$_a1_out" | grep -q "$(printf '\033')"; then
+    pass "backup: control-byte probe home renders the scrubbed twin in the skip log (#1068 a A1)"
+else
+    fail "backup: skip-row scrub leg failed (rc=$_a1_rc out=$_a1_out)"
+fi
+
+# Drive (B4): DECLINED — the enclosing phase is not sandbox-drivable to
+# the three rows: do_deploy_phase hardcodes SYSTEM_BIN and short-circuits
+# on an existing system binary ("binary reused on re-install"), so on any
+# kit-installed host the official-installer arm is unreachable and a
+# drive cannot reach the rows deterministically. The arm + row pins above
+# carry the twins (a whole-hunk revert reds them; the class's behavioral
+# proof lives on the drivable uninstall and reuse-guard sites).
+# Recorded same-class beyond the bundle (work-order material, NOT fixed
+# here — the scope brake): the pickup-loop copy rows render the raw
+# `$loc` candidate (which derives from the same DEV_HOME probe) —
+# files/opencode-permissions-kit-lib/sh/install-core.sh "binary copy
+# FAILED: $loc -> $SYSTEM_BIN", the matching error echo and the
+# "binary copied" log row.
 
 # --- 5b. install_getent_home_warn (issue #958): the getent-less dev-home row -------
 # The DEV_HOME fallback is silent by design (the resolution site's

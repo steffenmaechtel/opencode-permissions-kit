@@ -2118,7 +2118,7 @@ check_live "uninstall arms the git-heal [DRY] row's carrier display twin (#921)"
     "$LIB" -Fq '_un_gh_f_disp="$(printf'
 check_live "uninstall git-heal [DRY] row renders the display copies (#921)" \
     "$LIB" -Fq 'env HOME=$_un_gh_home_disp git config -f $_un_gh_f_disp --unset core.hooksPath'
-check_live "uninstall git-heal failed-unset hint (primary carrier) renders the display copy (#921)" \
+check_live "uninstall git-heal failed-unset hint (primary carrier) renders the display copy (#921; byte-identical needle with the #821 G3 consumer pin below — the pins red together by design, stated redundancy)" \
     "$LIB" -Fq 'git config -f $_un_gh_home_disp/.gitconfig --unset core.hooksPath'
 check_live "uninstall git-heal failed-unset hint (XDG carrier) renders the display copy (#921)" \
     "$LIB" -Fq 'git config -f $_un_gh_home_disp/.config/git/config --unset core.hooksPath'
@@ -2945,7 +2945,7 @@ check_live "git-heal removal: reads run at sudo authority (developer-blind home,
     "$LIB" -qF 'sudo git config -f "$1" --get-all core.hooksPath 2>/dev/null'
 check_live "git-heal removal: BOTH carriers swept for kit-owned values (#821 G3)" \
     "$LIB" -qF 'for _un_gh_f in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do'
-check_live "git-heal removal: failed-unset hint names the -f form per carrier, never --global (#821 G3; #921 renders the display copy)" \
+check_live "git-heal removal: failed-unset hint names the -f form for the PRIMARY carrier, never --global (#821 G3; the XDG carrier rides the #921 hint pin above — this needle is byte-identical with it, the pins red together by design, stated redundancy)" \
     "$LIB" -qF 'git config -f $_un_gh_home_disp/.gitconfig --unset core.hooksPath'
 check_live "git-heal removal: dev home resolved via getent (relocated homes), seam first" \
     "$LIB" -qF '_un_gh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"'
@@ -3295,6 +3295,251 @@ if [ -n "${_sd_call_ln:-}" ] && [ -n "${_sd_user_ln:-}" ] &&
 else
     fail "safe.directory removal: section order precedes un_user_remove (#924 U1; call=$_sd_call_ln user=$_sd_user_ln)"
 fi
+
+# --- issue #1070: the pr-01068 a A1-A3 + b B1-B3 bundle (probe-value renders) -------------
+# The un-gated getent home and everything deriving from it (carrier paths,
+# the masked/multi/dead/removed lists, the un_rc_q failure labels) render
+# the SANITIZED display copies — the #921 complement-form idiom (path
+# allowlist A-Za-z0-9_./-, no LC_ALL-C). ESC fixtures per site (the
+# pr-01069 model): real ESC-named homes or an ESC-bearing gitconfig VALUE
+# drive the row's real code path; every assert demands the scrubbed
+# rendering AND the raw byte's absence. Arm pins hold every new twin and
+# the display-only label arms; the drives are the row-only-revert
+# catchers. The existing #924/#941/#818 arms above keep asserting the raw
+# paths of CLEAN fixtures — a clean path passes the scrub byte-identical,
+# so those stays green by construction.
+
+# Arm pins: the new twins + the label arms (count 1 each — site-unique).
+check_live "uninstall arms the git-heal foreign-value row with a value display twin (#1068 b B3)" \
+    "$LIB" -Fq '_un_gh_cur_disp="$(printf'
+check_live "uninstall arms the git-heal masked list with a display copy (#1068 a A2)" \
+    "$LIB" -Fq '_un_gh_masked_disp="$_un_gh_masked_disp $_un_gh_f_disp"'
+check_live "uninstall arms the git-heal multi list with a display copy (#1068 a A2)" \
+    "$LIB" -Fq '_un_gh_multi_disp="$_un_gh_multi_disp $_un_gh_f_disp"'
+check_live "uninstall arms the git-heal failure label with the carrier display copy (#1068 a A2 — the _un_partial WARN/log rows render the label)" \
+    "$LIB" -Fq 'un_rc_q "unset $_un_gh_f_disp"'
+check_live "uninstall arms the safe.directory home display twin (#1068 a A3)" \
+    "$LIB" -Fq '_un_sd_home_disp="$(printf'
+check_live "uninstall arms the safe.directory carrier display twin per iteration (#1068 a A2/b B1)" \
+    "$LIB" -Fq '_un_sd_f_disp="$(printf'
+check_live "uninstall arms the safe.directory dead list with a display copy (#1068 a A3; both dead arms accumulate the same statement — the #941 sd10 drive pins the case arm's row side, the drive below the read-fail arm)" \
+    "$LIB" -Fq '_un_sd_dead_disp="$_un_sd_dead_disp $_un_sd_f_disp"'
+check_live "uninstall arms the safe.directory removed-list with a display copy (#1068 b B2; DRY + live arms accumulate the same statement — both drives below pin their row sides)" \
+    "$LIB" -Fq '_un_sd_files_disp="$_un_sd_files_disp $_un_sd_f_disp"'
+check_live "uninstall arms the safe.directory failure label with the carrier display copy (#1068 b B2)" \
+    "$LIB" -Fq 'un_rc_q "unset $_un_sd_f_disp"'
+# Row pins: the render fragments (count 1 each — verified before writing).
+check_live "uninstall git-heal foreign-value row renders the value twin (#1068 b B3)" \
+    "$LIB" -Fq '($_un_gh_cur_disp)'
+check_live "uninstall git-heal masked echo row renders the list twin (#1068 a A2)" \
+    "$LIB" -Fq 'masked kit-owned copy unset from:${_un_gh_masked_disp# }'
+check_live "uninstall git-heal masked log row renders the list twin (#1068 a A2)" \
+    "$LIB" -Fq 'masked kit-owned copies unset:${_un_gh_masked_disp# }'
+check_live "uninstall git-heal multi WARN row renders the list twin (#1068 a A2)" \
+    "$LIB" -Fq 'defined more than once in:${_un_gh_multi_disp# }'
+check_live "uninstall git-heal multi log row renders the list twin (#1068 a A2)" \
+    "$LIB" -Fq 'multi-valued core.hooksPath left in place ($_un_gh_multi_disp)'
+check_live "uninstall safe.directory [DRY] row renders the carrier twin (#1068 b B1)" \
+    "$LIB" -Fq "\"\$OPENCODE_USER\" \"\$_un_sd_f_disp\" '^\*\$'"
+check_live "uninstall safe.directory success rows render the list twin (#1068 b B2)" \
+    "$LIB" -Fq 'removed from:${_un_sd_files_disp# }'
+check_live "uninstall safe.directory dead rows render the list twin (#1068 a A3)" \
+    "$LIB" -Fq 'could not read the agent gitconfig:${_un_sd_dead_disp# }'
+# The paste-me hint rows: the printf FORMAT lines are site-unique per
+# carrier; the operand (the home twin) is asserted byte-level by the
+# failed-unset drive below.
+check_live "uninstall safe.directory failed-unset hint (primary carrier) keeps the exact-value form (issue #1070 — the operand renders the home display twin)" \
+    "$LIB" -Fq 'git config -f %s/.gitconfig --unset-all safe.directory'
+check_live "uninstall safe.directory failed-unset hint (XDG carrier) keeps the exact-value form (issue #1070)" \
+    "$LIB" -Fq 'git config -f %s/.config/git/config --unset-all safe.directory'
+
+# Drive: a control-byte FOREIGN VALUE (the merged read's value, not the
+# home) renders scrubbed in the foreign-value row (#1068 b B3).
+_g1070_v="$WORK/g1070v"
+mkdir -p "$_g1070_v"
+git config --file "$_g1070_v/.gitconfig" core.hooksPath "for$(printf '\033')x"
+_out=$(_ghu_run "$_g1070_v" g1070-dev) || true
+if printf '%s' "$_out" | grep -qF 'foreign value (for?x) — left untouched' &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "git-heal removal: a control-byte foreign value renders scrubbed (#1068 b B3)"
+else
+    fail "git-heal removal: foreign-value scrub leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/g1070v"
+
+# Drive: masked-copy rows over an ESC home — the masked list twin rides
+# both the echo and the log row (#1068 a A2).
+_g1070_m="$WORK/g1070m/homex$(printf '\033')y"
+mkdir -p "$_g1070_m/.config/git"
+git config --file "$_g1070_m/.gitconfig" core.hooksPath /dev/null
+git config --file "$_g1070_m/.config/git/config" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+_out=$(_ghu_run "$_g1070_m" g1070-dev) || true
+_g1070_ms="$WORK/g1070m/homex?y"
+if printf '%s' "$_out" | grep -qF "masked kit-owned copy unset from:$_g1070_ms/.config/git/config" &&
+    printf '%s' "$_out" | grep -qF "log: git heal hooks: masked kit-owned copies unset:$_g1070_ms/.config/git/config" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "git-heal removal: masked-copy rows render the scrubbed carrier over an ESC home (#1068 a A2)"
+else
+    fail "git-heal removal: masked scrub leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/g1070m"
+
+# Drive: multi-carrier rows over an ESC home — the WARN and the log
+# render the scrubbed list twin (#1068 a A2).
+_g1070_u="$WORK/g1070u/homex$(printf '\033')y"
+mkdir -p "$_g1070_u"
+printf '[core]\n\thooksPath = /dev/null\n\thooksPath = /usr/local/lib/opencode-permissions-kit/git-heal/hooks\n' \
+    >"$_g1070_u/.gitconfig"
+_out=$(_ghu_run "$_g1070_u" g1070-dev) || true
+_g1070_us="$WORK/g1070u/homex?y"
+if printf '%s' "$_out" | grep -qF "WARN: core.hooksPath defined more than once in:$_g1070_us/.gitconfig —" &&
+    printf '%s' "$_out" | grep -qF "log: git heal hooks: multi-valued core.hooksPath left in place ( $_g1070_us/.gitconfig)" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "git-heal removal: multi-carrier rows render the scrubbed carrier over an ESC home (#1068 a A2)"
+else
+    fail "git-heal removal: multi scrub leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/g1070u"
+
+# Drive: FAILED unset (a PATH-stubbed git refuses --unset, the #924 sd8
+# idiom) over an ESC home — the _un_partial WARN + log render the
+# scrubbed LABEL twin, the hints render the armed home twin (#1068 a A2,
+# the #921 hints).
+_g1070_fh="$WORK/g1070f/homex$(printf '\033')y"
+mkdir -p "$_g1070_fh" "$WORK/g1070f/bin"
+git config --file "$_g1070_fh/.gitconfig" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+printf '#!/bin/sh\ncase " $* " in *" --unset "*) exit 4 ;; esac\nexec /usr/bin/git "$@"\n' \
+    >"$WORK/g1070f/bin/git"
+chmod 755 "$WORK/g1070f/bin/git"
+_out=$(
+    (
+        HOME="$_g1070_fh"
+        DEFAULT_USER="g1070-dev"
+        UN_GH_DEV_HOME="$_g1070_fh"
+        UN_GH_SUDO=""
+        DRY_RUN=false
+        YES=false
+        PATH="$WORK/g1070f/bin:/usr/bin:/bin"
+        export HOME DEFAULT_USER UN_GH_DEV_HOME UN_GH_SUDO DRY_RUN PATH
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_git_heal_remove
+    ) 2>&1
+) || true
+_g1070_fhs="$WORK/g1070f/homex?y"
+if printf '%s' "$_out" | grep -qF "WARN: could not unset core.hooksPath (unset $_g1070_fhs/.gitconfig failed) — as g1070-dev, remove manually:" &&
+    printf '%s' "$_out" | grep -qF "log: git heal hooks: core.hooksPath unset FAILED (unset $_g1070_fhs/.gitconfig failed)" &&
+    printf '%s' "$_out" | grep -qF "git config -f $_g1070_fhs/.gitconfig --unset core.hooksPath" &&
+    printf '%s' "$_out" | grep -qF "git config -f $_g1070_fhs/.config/git/config --unset core.hooksPath" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "git-heal removal: failed unset renders the scrubbed label + hint twins over an ESC home (#1068 a A2)"
+else
+    fail "git-heal removal: failed-unset scrub leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/g1070f"
+
+# Drive: safe.directory [DRY] row over an ESC home — the [DRY] row and
+# the DRY-armed success row render the scrubbed carrier/list twins
+# (#1068 b B1, b B2). The grant survives DRY, so the live leg reuses the
+# fixture.
+_g1070_d="$WORK/g1070d/homex$(printf '\033')y"
+mkdir -p "$_g1070_d"
+git config --file "$_g1070_d/.gitconfig" --add safe.directory '*'
+_out=$(
+    (
+        UN_SD_AGENT_HOME="$_g1070_d"
+        UN_SD_SUDO=""
+        OPENCODE_USER="opencode"
+        DRY_RUN=true
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN
+        id() { return 0; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+_g1070_ds="$WORK/g1070d/homex?y"
+if printf '%s' "$_out" | grep -qF "  [DRY] sudo -u opencode -H git -C / config -f $_g1070_ds/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF -- "--unset-all safe.directory '^\*\$'" &&
+    printf '%s' "$_out" | grep -qF "removed from:$_g1070_ds/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF "log: git safe.directory '*' removed for opencode:$_g1070_ds/.gitconfig" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "safe.directory removal: DRY renders the scrubbed carrier + list twins over an ESC home (#1068 b B1, b B2)"
+else
+    fail "safe.directory removal: DRY scrub leg failed (out=$_out)"
+fi
+# Live leg (B2): the success rows render the scrubbed list twin; the
+# unset really ran.
+_out=$(_sd_run "$_g1070_d") || true
+if printf '%s' "$_out" | grep -qF "removed from:$_g1070_ds/.gitconfig" &&
+    printf '%s' "$_out" | grep -qF "log: git safe.directory '*' removed for opencode:$_g1070_ds/.gitconfig" &&
+    ! grep -qF 'safe.directory' "$_g1070_d/.gitconfig" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "safe.directory removal: live success renders the scrubbed list twin over an ESC home (#1068 b B2)"
+else
+    fail "safe.directory removal: live scrub leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/g1070d"
+
+# Drive: unreadable carrier (chmod 000 — the read-fail dead arm) over an
+# ESC home — the dead WARN + log render the scrubbed list twin; no clean
+# claim fires over the unproven carrier (#1068 a A3).
+_g1070_x="$WORK/g1070x/homex$(printf '\033')y"
+mkdir -p "$_g1070_x"
+git config --file "$_g1070_x/.gitconfig" --add safe.directory '*'
+chmod 000 "$_g1070_x/.gitconfig"
+_out=$(_sd_run "$_g1070_x") || true
+chmod 644 "$_g1070_x/.gitconfig"
+_g1070_xs="$WORK/g1070x/homex?y"
+if printf '%s' "$_out" | grep -qF "WARN: could not read the agent gitconfig:$_g1070_xs/.gitconfig —" &&
+    printf '%s' "$_out" | grep -qF "log: git safe.directory: carrier reads FAILED:$_g1070_xs/.gitconfig — state unproven" &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from:' &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "safe.directory removal: unreadable-carrier dead rows render the scrubbed twin over an ESC home (#1068 a A3)"
+else
+    fail "safe.directory removal: dead scrub leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/g1070x"
+
+# Drive: FAILED safe.directory unset (the sd8 git-stub idiom) over an ESC
+# home — the WARN renders the scrubbed LABEL twin, both paste-me hints
+# render the armed home twin, the FAILED log renders the scrubbed label
+# (#1068 a A3, b B2).
+_g1070_h="$WORK/g1070h/homex$(printf '\033')y"
+mkdir -p "$_g1070_h" "$WORK/g1070h/bin"
+git config --file "$_g1070_h/.gitconfig" --add safe.directory '*'
+printf '#!/bin/sh\ncase " $* " in *" --unset-all "*) exit 4 ;; esac\nexec /usr/bin/git "$@"\n' \
+    >"$WORK/g1070h/bin/git"
+chmod 755 "$WORK/g1070h/bin/git"
+_out=$(
+    (
+        UN_SD_AGENT_HOME="$_g1070_h"
+        UN_SD_SUDO=""
+        OPENCODE_USER="opencode"
+        DRY_RUN=false
+        PATH="$WORK/g1070h/bin:/usr/bin:/bin"
+        export UN_SD_AGENT_HOME UN_SD_SUDO OPENCODE_USER DRY_RUN PATH
+        id() { return 0; }
+        log() { echo "log: $*"; }
+        trace() { :; }
+        un_safe_directory_remove
+    ) 2>&1
+) || true
+_g1070_hs="$WORK/g1070h/homex?y"
+if printf '%s' "$_out" | grep -qF "WARN: could not remove git safe.directory '*' (unset $_g1070_hs/.gitconfig failed) —" &&
+    printf '%s' "$_out" | grep -qF "git config -f $_g1070_hs/.gitconfig --unset-all safe.directory '^\*\$'" &&
+    printf '%s' "$_out" | grep -qF "git config -f $_g1070_hs/.config/git/config --unset-all safe.directory '^\*\$'" &&
+    printf '%s' "$_out" | grep -qF "log: git safe.directory removal FAILED (unset $_g1070_hs/.gitconfig failed)" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "safe.directory removal: failed unset renders the scrubbed label + paste-me twins over an ESC home (#1068 a A3, b B2)"
+else
+    fail "safe.directory removal: failed-unset scrub leg failed (out=$_out)"
+fi
+rm -rf "${WORK:?}/g1070h"
+
 # U6: the closing manual-cleanup hint enumerates the whole backup root it
 # keeps (install-*, update-*, the uninstall's own agent-home leaves) —
 # the former hint named install-* only (#924 U6).
