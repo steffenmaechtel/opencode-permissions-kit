@@ -2639,9 +2639,11 @@ fi
 # symlinks are only named, never descended") is load-bearing on the
 # maxdepth bound — with the bound dropped, -L would descend into a
 # subdirectory and list its entries. The deep entry must therefore
-# stay ABSENT: this absence assert is the bound's tripwire (it reds
-# exactly on a mindepth/maxdepth drop, and only there — the presence
-# leg above discriminates -L itself).
+# stay ABSENT: this absence assert reds on every depth-descent drop
+# (maxdepth-only or the pair). The START-POINT absence assert below
+# completes the bounds coverage: -mindepth 1 suppresses the dump
+# dir's own basename row — drop it and the start-point row surfaces
+# (pr-01078 c G1). The presence leg above discriminates -L itself.
 mkdir -p "$F3ROOT/real-sym-target/sub"
 printf 'x' >"$F3ROOT/real-sym-target/sub/deep-entry.sql"
 F3RC=0
@@ -2650,6 +2652,11 @@ if printf '%s\n' "$F3OUT" | grep -qxF '    deep-entry.sql'; then
     fail "list descended below the dump dir — the maxdepth bound is gone (pr-01078 b F1)"
 else
     pass "listing stays at maxdepth 1 (deep entries never render) (pr-01078 b F1)"
+fi
+if printf '%s\n' "$F3OUT" | grep -qxF '    ddev-migration-symlinked'; then
+    fail "the dump dir's own basename row rendered — the mindepth bound is gone (pr-01078 c G1)"
+else
+    pass "listing starts below the start point (mindepth suppresses the basename row) (pr-01078 c G1)"
 fi
 rm -rf "$F3ROOT"
 
