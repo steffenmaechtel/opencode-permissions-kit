@@ -169,7 +169,8 @@ ddev_devowned_flagged() {
 # second line). Display only — the raw value stays the
 # data currency everywhere else (operands, argv, paths). Mirrors
 # _ddev_migrate_show (sh/ddev-migrate.sh — printable + backslash legs
-# there; the bin/ddev-migrate ls scrub carries the printable leg only).
+# there; the bin/ddev-migrate entry scrub carries both legs too, on the
+# NUL-safe find route).
 _ddev_handover_show() {
     printf '%s' "$1" | LC_ALL=C tr '\n' '\001' |
         LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'

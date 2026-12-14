@@ -71,10 +71,16 @@ case "${1:-}" in
             # ride find: sed sees the still-NUL-separated stream as one
             # record, so no downstream leg can rewrite a prefix), and
             # `! -name '.*'` keeps the entry set identical to ls -1
-            # (find would otherwise list dotfiles). LC_ALL=C sort -z is
+            # (find would otherwise list dotfiles), and the -L restores
+            # the ls -1 start-point behavior (pr-01078 a B1): ls
+            # followed a symlinked dump dir and listed the target's
+            # entries, plain find -P lists none at a symlink start
+            # point — at maxdepth 1 the -L effect is exactly that
+            # dereference (child symlinks are only named, never
+            # descended). LC_ALL=C sort -z is
             # byte-deterministic where ls sorted locale-collated, and
             # 2>/dev/null keeps the old unreadable-dir tolerance.
-            find "$dm_d" -mindepth 1 -maxdepth 1 ! -name '.*' -printf '%f\0' 2>/dev/null |
+            find -L "$dm_d" -mindepth 1 -maxdepth 1 ! -name '.*' -printf '%f\0' 2>/dev/null |
                 LC_ALL=C sort -z |
                 LC_ALL=C tr '\n\0' '\001\n' |
                 LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g' -e 's/^/    /'

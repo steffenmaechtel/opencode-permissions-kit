@@ -82,7 +82,7 @@ assert_eq "scrub keeps the non-printable collapse (TAB/CSI)" 'a?b?c' "$SHOW2"
 # leg translates it to 0x01 first: the display form stays ONE line, the
 # LF collapsed like every other control byte. MID-value LF — a trailing
 # LF would be capture-stripped by the substitution and the leg could
-# never red (the same probe spelling as the #925 D9 drive).
+# never red (the same probe spelling as the #925 D4+D7 drive).
 SHOW3=$(sh -c '. "$1" && _ddev_migrate_show "$2"' _ "$MIG" "$(printf 'a\nb')")
 assert_eq "scrub collapses the planted LF into one line (#943)" 'a?b' "$SHOW3"
 
@@ -2599,11 +2599,41 @@ fi
 # the find replacement must not start — the entry SET stays identical
 # to the old listing, the scrub change is the only behavior delta.
 printf 'x' >"$F3ROOT/ddev-migration-20261020-1200/.d943hidden"
-F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || true
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
 if printf '%s\n' "$F3OUT" | grep -qxF '    .d943hidden'; then
     fail "list must not start listing dotfiles (#943 parity leg)"
 else
     pass "dotfiles stay unlisted like under ls -1 (#943 parity leg)"
+fi
+# Backslash child-row drive (pr-01078 a A2): the bin comment claims the
+# child rows collapse backslash runs like the helper ("backslash runs
+# included") — the claim rode no pin (function/header/registry
+# backslash pins existed, child rows did not). A literal backslash in
+# the entry name renders '?' through the bin sed's backslash leg.
+printf 'x' >"$F3ROOT/ddev-migration-20261020-1200/evil\\bs.sql"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qxF '    evil?bs.sql'; then
+    pass "list collapses a backslash-bearing child entry name (pr-01078 a A2)"
+else
+    fail "list must collapse a backslash-bearing child entry name (pr-01078 a A2, out=$F3OUT)"
+fi
+# Symlink parity drive (pr-01078 a B1): the old `ls -1` followed a
+# symlinked dump-dir start point and listed the target's entries; find
+# -P would list none (header renders, rows silently vanish). The -L
+# restores that parity — the drive plants a symlink dump dir and pins
+# the target's entry row; without the -L the row is absent and this
+# reds.
+mkdir -p "$F3ROOT/real-sym-target"
+printf 'x' >"$F3ROOT/real-sym-target/parity-entry.sql"
+ln -s "$F3ROOT/real-sym-target" "$F3ROOT/ddev-migration-symlinked"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qxF '    parity-entry.sql'; then
+    pass "list follows a symlinked dump-dir start point like ls -1 (pr-01078 a B1)"
+else
+    fail "list must follow a symlinked dump-dir start point like ls -1 (pr-01078 a B1, out=$F3OUT)"
 fi
 rm -rf "$F3ROOT"
 
