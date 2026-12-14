@@ -136,6 +136,7 @@ ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#curation-and-verificat
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#reviewer-freshness"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#the-round-comment-contract"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#fixes-close-classes-not-sites"
+ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#render-output-findings-the-convergence-frontier"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#who-records-what"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#finding-provenance"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/review-concept.md#verification-duty"

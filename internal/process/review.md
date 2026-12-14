@@ -14,6 +14,13 @@ archived corpus of the repo-file era lives at tag `review-corpus`
   (the scope brake's fixed inventory), the loop mechanics (cap,
   tiers, reviewers), and the metrics owed. Keep the file unchanged —
   it is the commission record.
+- **Render-output work comes only through the convergence program's
+  cases** (#943, #1071, #1073, #1075, #1076 — the record:
+  [internal/records/render-output-convergence.md](../records/render-output-convergence.md)):
+  per-cluster render commissions are retired, and render findings
+  from other cases' rounds route to the #1056 ledger, not into new
+  cases ([agent/review-concept.md](../../agent/review-concept.md),
+  "Render-output findings (the convergence frontier)").
 - **Modes:** gated commissions fire each round on your go;
   **autonomous** commissions run dispositions autonomously. In BOTH
   modes the agent pushes and creates the PR itself (AGENTS.md Rules (the never-commit-on-master rule): approvals
@@ -126,6 +133,14 @@ where its review role ends.
   comment), every NO is recorded as deliberately not done, and the
   closing summary lists what was filed alongside the declines. The
   mechanics live in the review concept's stop-rule section.
+- Render-output work orders answer themselves under the convergence
+  frontier ([agent/review-concept.md](../../agent/review-concept.md),
+  "Render-output findings (the convergence frontier)"): until the
+  batch merges they fold into #1056 as population ledger lines —
+  never new issues; only a new-channel MED+ finding stays its own
+  issue. After the batch merges they are recorded residuals (no
+  ask). Your gate answer for a render work order is therefore a
+  fold, not a create — the tracker keeps exactly one drain.
 - When that ask is settled and the issues are filed, the agent's
   disposition report ends by asking you — "run the `opk-improve-docs`
   skill now?" — answer drives the invocation; what the skill then
@@ -189,7 +204,11 @@ the gate (moved here from CONTRIBUTING, issue #236):
   origin — the label says where they came from, nothing else); urgency
   travels in the existing `prio:*` labels, and a deliberately deferred
   finding records its reason in the issue itself. A review starts by
-  working the backlog, not by re-inventing itself.
+  working the backlog, not by re-inventing itself. The one standing
+  exception: raw-interpolation render findings (the display-twin
+  class) never become issues — they route to the #1056 ledger per
+  the convergence frontier ([agent/review-concept.md](../../agent/review-concept.md),
+  "Render-output findings (the convergence frontier)").
 
 After each review, try to shrink the next one: every finding that
 could be turned into a lint rule, unit test, or consistency guard

@@ -791,6 +791,12 @@ defect surface, reviewed by waves f/g over the PR's own pins.
   and the breach is disclosed in the wave's records (issue #511's
   F30-class pins — a ~50-line fake-curl fixture after its ~70-line
   model — rode PR #532 on exactly this override).
+- The convergence record's Tier-B process prescribes the fixture
+  class for a whole render-class population (log-renderer rows and
+  terminal rows with kit-internal values, #1076's scope): one shared
+  drive pattern per file plus spot pins, never per-row drives — the
+  explicit-prescription arm above, applied to a population instead
+  of a single pin. (RM-0243)
 
 ## Test sandbox (unit suites)
 

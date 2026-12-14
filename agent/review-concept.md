@@ -753,6 +753,36 @@ CI wait (the implementer's entry into it: [gates.md](gates.md),
   (what it found beyond the listed lines), so the next review can
   audit it. (RM-0070)
 
+## Render-output findings (the convergence frontier)
+
+The render-output class — raw interpolated display rows, externally
+sourced values reaching transcript rows uncleaned (the display-twin
+class) — is closed by program, not by review-round accretion: the
+2026-12-14 convergence decision (#1074) froze the frontier and
+drained the class once. The program — tier criteria, phase sequence,
+fold list, the tiered pin process — is the record
+[internal/records/render-output-convergence.md](../internal/records/render-output-convergence.md).
+
+- Render-output findings of the raw-interpolation class never become
+  their own issue from a review round: until the convergence batch
+  merges (#1076's final PR), every such finding is ONE ledger line
+  into #1056 — the population ledger, format: file:line, value
+  source, one sentence; after the batch merges, a recorded residual
+  in the round comment's dispositions. The finding still reports and
+  verifies like any finding — only the issue-filing and a follow-on
+  per-row fix wave are gone. The exception is a finding that
+  surfaces a NEW channel with real forgery potential (MED+): it
+  stays its own issue. Render-mechanics findings (wrong cause
+  rendered, wrong channel, wrong vintage, false-green gates) are not
+  this class — they disposition normally. (RM-0241)
+- The class's only drain is the convergence sequence — #943
+  (scrub-idiom fix) first, then the MED waves #1071 and #1073, then
+  #1075 (Tier A: census, triage ledger, twin conversion), then #1076
+  (Tier B: log rows, kit-internal rows, shared drive pattern);
+  per-cluster render waves are retired — no commission spawns a
+  cluster-per-issue render case, and a round that finds render rows
+  routes them per the frontier rule above. (RM-0242)
+
 ## Who records what
 
 Four places carry review knowledge, each with exactly one job:
