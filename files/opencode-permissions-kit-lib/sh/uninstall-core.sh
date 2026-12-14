@@ -724,6 +724,7 @@ un_git_heal_remove() {
     _un_gh_cur=""
     _un_gh_cur_rc=0
     _un_gh_multi=""
+    _un_gh_multi_disp=""
     _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.gitconfig") || _un_gh_cur_rc=$?
     if [ "$_un_gh_cur_rc" -eq 2 ]; then
         _un_gh_cur=""
@@ -733,18 +734,34 @@ un_git_heal_remove() {
             _un_gh_cur=""
         fi
     fi
+    # The foreign-value row renders the read's VALUE (#1070): the value
+    # comes from the developer's hand-editable gitconfig over the un-gated
+    # getent home, no gate covers it, and a control-byte value must not
+    # forge the transcript row. The scrubbed copy rides the row; the raw
+    # value stays the comparison operand above.
+    _un_gh_cur_disp="$(printf '%s' "$_un_gh_cur" | tr -c 'A-Za-z0-9_./-' '?')"
     # Sweep BOTH carriers for kit-owned values (every arm — the merged
     # read can mask a copy, #818 c G1); each unset is rc-observed. A
     # multi-valued carrier (#835 W1) is skipped loud: collected in
     # $_un_gh_multi, nothing unset there (git's --unset would refuse it
     # with rc 5 anyway).
     _un_gh_masked=""
+    _un_gh_masked_disp=""
     for _un_gh_f in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do
+        # The carrier display twin derives per iteration (#1070, the
+        # #921 path-allowlist idiom): the carrier derives from the
+        # un-gated getent home, so every surface that names it — the
+        # multi/masked lists, the [DRY] row and the un_rc_q failure
+        # label (the _un_partial WARN/log rows render the label) — rides
+        # the scrubbed copy. The raw path stays every operand below
+        # (reads, unset).
+        _un_gh_f_disp="$(printf '%s' "$_un_gh_f" | tr -c 'A-Za-z0-9_./-' '?')"
         _un_gh_v=""
         _un_gh_v_rc=0
         _un_gh_v=$(_un_gh_cfgread "$_un_gh_f") || _un_gh_v_rc=$?
         if [ "$_un_gh_v_rc" -eq 2 ]; then
             _un_gh_multi="$_un_gh_multi $_un_gh_f"
+            _un_gh_multi_disp="$_un_gh_multi_disp $_un_gh_f_disp"
             continue
         fi
         [ "$_un_gh_v_rc" -eq 0 ] || continue
@@ -754,21 +771,22 @@ un_git_heal_remove() {
             # un_rc_q [DRY] echo would print "_un_gh_cfgunset <file>",
             # the un_projects_revert house rule). The run_q convention:
             # DRY reports the intended outcome, so the carrier counts as
-            # done. The row renders the display copies (#921): the
-            # carrier path derives from the un-gated getent home, so both
-            # interpolated operands ride the scrubbed spelling — the raw
-            # paths stay the operands of the real unset below.
-            _un_gh_f_disp="$(printf '%s' "$_un_gh_f" | tr -c 'A-Za-z0-9_./-' '?')"
+            # done. The row renders the display copies (#921) — the home
+            # and carrier twins are armed above.
             echo "  [DRY] sudo -u $DEFAULT_USER env HOME=$_un_gh_home_disp git config -f $_un_gh_f_disp --unset core.hooksPath"
             _un_gh_done=1
         else
             _un_gh_pre=$_un_partial
             _un_gh_done=1
-            un_rc_q "unset $_un_gh_f" _un_gh_cfgunset "$_un_gh_f"
+            # The label is display-only (un_rc_q records it verbatim in
+            # $_un_partial, the WARN/log rows render it): the scrubbed
+            # carrier rides the label, the raw path stays the operand.
+            un_rc_q "unset $_un_gh_f_disp" _un_gh_cfgunset "$_un_gh_f"
             [ "$_un_partial" = "$_un_gh_pre" ] || _un_gh_done=0
         fi
         if [ "$_un_gh_done" = 1 ]; then
             _un_gh_masked="$_un_gh_masked $_un_gh_f"
+            _un_gh_masked_disp="$_un_gh_masked_disp $_un_gh_f_disp"
         fi
     done
     if [ "$_un_gh_cur" = "$_un_gh_dir" ]; then
@@ -777,7 +795,7 @@ un_git_heal_remove() {
             log "git heal hooks: core.hooksPath unset for $DEFAULT_USER"
         fi
     elif [ -n "$_un_gh_cur" ]; then
-        echo "core.hooksPath holds a foreign value ($_un_gh_cur) — left untouched."
+        echo "core.hooksPath holds a foreign value ($_un_gh_cur_disp) — left untouched."
         log "git heal hooks: foreign core.hooksPath left in place"
     elif [ -z "$_un_gh_multi" ]; then
         # #835 W1: no green "not active" over a carrier the reads could
@@ -788,15 +806,15 @@ un_git_heal_remove() {
     # A masked copy exists only when the merged read did not show the kit
     # value itself (#818 d G1: no carrier list over the plain success).
     if [ "$_un_gh_cur" != "$_un_gh_dir" ] && [ -n "$_un_gh_masked" ]; then
-        echo "masked kit-owned copy unset from:${_un_gh_masked# }"
-        log "git heal hooks: masked kit-owned copies unset:${_un_gh_masked# }"
+        echo "masked kit-owned copy unset from:${_un_gh_masked_disp# }"
+        log "git heal hooks: masked kit-owned copies unset:${_un_gh_masked_disp# }"
     fi
     if [ -n "$_un_gh_multi" ]; then
-        echo "WARN: core.hooksPath defined more than once in:${_un_gh_multi# } —" >&2
+        echo "WARN: core.hooksPath defined more than once in:${_un_gh_multi_disp# } —" >&2
         echo "      a single-value read is ambiguous, nothing unset there; inspect" >&2
         echo "      each file with 'git config -f <file> --get-all core.hooksPath' and" >&2
         echo "      clear the duplicate lines as $DEFAULT_USER." >&2
-        log "git heal hooks: multi-valued core.hooksPath left in place ($_un_gh_multi)"
+        log "git heal hooks: multi-valued core.hooksPath left in place ($_un_gh_multi_disp)"
     fi
     if [ -n "$_un_partial" ]; then
         # The hint is the SAME version-independent -f form the sweep used
@@ -886,8 +904,24 @@ un_safe_directory_remove() {
     _un_sd_done=0
     _un_sd_hit=0
     _un_sd_dead=""
+    _un_sd_dead_disp=""
     _un_sd_files=""
+    _un_sd_files_disp=""
+    # The paste-me hints and the carrier renders below name the home
+    # through the SANITIZED display copy (#1070, the #921
+    # _un_gh_home_disp idiom): _un_sd_home is getent probe output over a
+    # hand-editable root-owned passwd db, no shape gate covers it, and a
+    # control-byte home must not ride stderr hint rows the operator is
+    # told to paste. Every byte outside the path allowlist
+    # (A-Za-z0-9_./-) becomes '?'; the raw home stays the operand of the
+    # carrier derivation and the git reads/unsets below.
+    _un_sd_home_disp="$(printf '%s' "$_un_sd_home" | tr -c 'A-Za-z0-9_./-' '?')"
     for _un_sd_f in "$_un_sd_home/.gitconfig" "$_un_sd_home/.config/git/config"; do
+        # Carrier display twin, per iteration (the un_git_heal_remove
+        # shape): feeds the [DRY] row, the dead/done lists' display
+        # copies and the un_rc_q failure label. The raw carrier stays
+        # every operand (walk, read, unset).
+        _un_sd_f_disp="$(printf '%s' "$_un_sd_f" | tr -c 'A-Za-z0-9_./-' '?')"
         # Carrier classification at the agent's authority (#941 a A1):
         # a FAILED test -f is "proven not here" ONLY when every
         # component on the path is missing-or-searchable. An existing
@@ -947,11 +981,13 @@ un_safe_directory_remove() {
             missing) continue ;;
             dead)
                 _un_sd_dead="$_un_sd_dead $_un_sd_f"
+                _un_sd_dead_disp="$_un_sd_dead_disp $_un_sd_f_disp"
                 continue
                 ;;
         esac
         _un_sd_v="$(_un_sd_as git -C / config -f "$_un_sd_f" --get-all safe.directory 2>/dev/null)" || {
             _un_sd_dead="$_un_sd_dead $_un_sd_f"
+            _un_sd_dead_disp="$_un_sd_dead_disp $_un_sd_f_disp"
             continue
         }
         printf '%s\n' "$_un_sd_v" | grep -qFx '*' || continue
@@ -959,27 +995,33 @@ un_safe_directory_remove() {
         if [ "$DRY_RUN" = true ]; then
             # DRY names the real command shape, not the helper (the
             # un_rc_q [DRY] echo would print "_un_sd_as git …", the
-            # un_projects_revert house rule).
+            # un_projects_revert house rule). The carrier renders the
+            # scrubbed copy (#1070) — the raw path stays the operand of
+            # the real unset below.
             printf "  [DRY] sudo -u %s -H git -C / config -f %s --unset-all safe.directory '%s'\n" \
-                "$OPENCODE_USER" "$_un_sd_f" '^\*$'
+                "$OPENCODE_USER" "$_un_sd_f_disp" '^\*$'
             _un_sd_done=1
             _un_sd_files="$_un_sd_files $_un_sd_f"
+            _un_sd_files_disp="$_un_sd_files_disp $_un_sd_f_disp"
         else
             _un_sd_pre=$_un_partial
             # rc-observed like the un_git_heal_remove sweep (#211 c W1
             # class): a failed unset lands in the partial list with its
-            # carrier named, the closing WARN carries the manual form.
-            un_rc_q "unset $_un_sd_f" _un_sd_as git -C / config -f "$_un_sd_f" \
+            # carrier named — the scrubbed copy rides the display-only
+            # label (the WARN/log rows render it), the raw carrier stays
+            # the operand.
+            un_rc_q "unset $_un_sd_f_disp" _un_sd_as git -C / config -f "$_un_sd_f" \
                 --unset-all safe.directory '^\*$'
             if [ "$_un_partial" = "$_un_sd_pre" ]; then
                 _un_sd_done=1
                 _un_sd_files="$_un_sd_files $_un_sd_f"
+                _un_sd_files_disp="$_un_sd_files_disp $_un_sd_f_disp"
             fi
         fi
     done
     if [ "$_un_sd_done" = 1 ]; then
-        echo "git safe.directory '*' removed from:${_un_sd_files# }"
-        log "git safe.directory '*' removed for $OPENCODE_USER:${_un_sd_files# }"
+        echo "git safe.directory '*' removed from:${_un_sd_files_disp# }"
+        log "git safe.directory '*' removed for $OPENCODE_USER:${_un_sd_files_disp# }"
     elif [ "$_un_sd_hit" = 0 ] && [ -z "$_un_sd_dead" ]; then
         # Proven not-set: no carrier held the grant AND no carrier is
         # unproven — every carrier was either readable without a '*'
@@ -996,19 +1038,19 @@ un_safe_directory_remove() {
         # UNPROVEN — the section never claims "not set" over a read that
         # never succeeded (#198 a W1). Non-fatal (uninstall stays
         # fail-soft); the WARN rides alongside a done or not-set closing.
-        echo "WARN: could not read the agent gitconfig:${_un_sd_dead# } —" >&2
+        echo "WARN: could not read the agent gitconfig:${_un_sd_dead_disp# } —" >&2
         echo "      the safe.directory state there is unproven. As $OPENCODE_USER, check:" >&2
         echo "      git config -f <carrier> --get-all safe.directory" >&2
-        log "git safe.directory: carrier reads FAILED:${_un_sd_dead# } — state unproven"
+        log "git safe.directory: carrier reads FAILED:${_un_sd_dead_disp# } — state unproven"
     fi
     if [ -n "$_un_partial" ]; then
         # The hint is the SAME exact-value form the sweep used.
         echo "WARN: could not remove git safe.directory '*' ($_un_partial) —" >&2
         echo "      as $OPENCODE_USER, remove manually:" >&2
         printf "       git config -f %s/.gitconfig --unset-all safe.directory '%s'\n" \
-            "$_un_sd_home" '^\*$' >&2
+            "$_un_sd_home_disp" '^\*$' >&2
         printf "       git config -f %s/.config/git/config --unset-all safe.directory '%s'\n" \
-            "$_un_sd_home" '^\*$' >&2
+            "$_un_sd_home_disp" '^\*$' >&2
         log "git safe.directory removal FAILED ($_un_partial)"
     fi
 }

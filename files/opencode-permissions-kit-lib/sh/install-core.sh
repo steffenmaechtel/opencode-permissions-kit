@@ -395,8 +395,14 @@ do_plan_phase() {
         # kit never creates a gitconfig for the agent) — name what was
         # actually checked instead.
         if [ -n "$_oc_gcfg_home" ]; then
+            # The log row renders the SANITIZED home (#1070, the #921
+            # idiom): _oc_gcfg_home is getent probe output over a
+            # hand-editable root-owned passwd db, no shape gate covers it
+            # — every byte outside the path allowlist (A-Za-z0-9_./-)
+            # becomes '?'; the raw home stays the [ -f ] operand above.
+            _oc_gcfg_home_disp="$(printf '%s' "$_oc_gcfg_home" | tr -c 'A-Za-z0-9_./-' '?')"
             log "backup skipped: no global gitconfig for '$OPENCODE_USER' (checked""\
- ${_oc_gcfg_home}/.gitconfig and ${_oc_gcfg_home}/.config/git/config — neither exists) — nothing to copy"
+ ${_oc_gcfg_home_disp}/.gitconfig and ${_oc_gcfg_home_disp}/.config/git/config — neither exists) — nothing to copy"
         else
             log "backup skipped: user '$OPENCODE_USER' absent — no home to check for a global gitconfig"
         fi
@@ -2120,6 +2126,15 @@ do_deploy_phase() {
                 echo "Installed to $SYSTEM_BIN."
                 log "binary installed (official installer): /root/.opencode/bin/opencode -> $SYSTEM_BIN"
             elif [ -x "$DEV_HOME/.opencode/bin/opencode" ]; then
+                # The transcript rows below render the SANITIZED home
+                # (#1070, the #921 idiom): DEV_HOME is the raw getent
+                # home, no charset gate covers it, and the probe is LIVE
+                # on this arm (the [ -x ] gate above — a control-byte
+                # home must literally exist and hold a working binary).
+                # Every byte outside the path allowlist becomes '?'; the
+                # raw home stays every operand (gates, copy, shadow
+                # removal).
+                _oc_dev_home_disp="$(printf '%s' "$DEV_HOME" | tr -c 'A-Za-z0-9_./-' '?')"
                 # Same gate as the pickup loop above (#965): a planted
                 # dev-home source is refused loud — the install cannot
                 # secure what it refuses to pick up.
@@ -2130,14 +2145,15 @@ do_deploy_phase() {
                 sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
                 copy_binary_atomic "$DEV_HOME/.opencode/bin/opencode" "$SYSTEM_BIN" ||
                     {
-                        echo "error: copying the opencode binary $DEV_HOME/.opencode/bin/opencode -> $SYSTEM_BIN failed — aborting" >&2
-                        log "binary copy FAILED: $DEV_HOME/.opencode/bin/opencode -> $SYSTEM_BIN"
+                        echo "error: copying the opencode binary $_oc_dev_home_disp/.opencode/bin/opencode""\
+ -> $SYSTEM_BIN failed — aborting" >&2
+                        log "binary copy FAILED: $_oc_dev_home_disp/.opencode/bin/opencode -> $SYSTEM_BIN"
                         exit 1
                     }
                 secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"
                 remove_shadow_binary "$DEV_HOME/.opencode/bin/opencode"
                 echo "Installed to $SYSTEM_BIN."
-                log "binary installed (official installer): $DEV_HOME/.opencode/bin/opencode -> $SYSTEM_BIN"
+                log "binary installed (official installer): $_oc_dev_home_disp/.opencode/bin/opencode -> $SYSTEM_BIN"
             else
                 ui_error "Installation failed. Install opencode manually and re-run."
                 exit 1
