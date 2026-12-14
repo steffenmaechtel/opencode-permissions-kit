@@ -75,6 +75,16 @@ SHOW1=$(sh -c '. "$1" && _ddev_migrate_show "$2"' _ "$MIG" 'p\033[31mX')
 assert_eq "scrub collapses literal backslashes (#670 a M1)" 'p?033[31mX' "$SHOW1"
 SHOW2=$(sh -c '. "$1" && _ddev_migrate_show "$2"' _ "$MIG" "$(printf 'a\tb\233c')")
 assert_eq "scrub keeps the non-printable collapse (TAB/CSI)" 'a?b?c' "$SHOW2"
+# _ddev_migrate_show LF leg (#943, the #925 r1 A1 class): 0x0A is sed's
+# record separator — the pattern classes can never match it in-line, so
+# a planted LF passed byte-identical and row-split whatever row
+# rendered the value (the second line fully attacker-chosen). The tr
+# leg translates it to 0x01 first: the display form stays ONE line, the
+# LF collapsed like every other control byte. MID-value LF — a trailing
+# LF would be capture-stripped by the substitution and the leg could
+# never red (the same probe spelling as the #925 D9 drive).
+SHOW3=$(sh -c '. "$1" && _ddev_migrate_show "$2"' _ "$MIG" "$(printf 'a\nb')")
+assert_eq "scrub collapses the planted LF into one line (#943)" 'a?b' "$SHOW3"
 
 mkdir -p "$WORK/devhome/.ddev"
 cat >"$WORK/devhome/.ddev/global_config.yaml" <<'YML'
@@ -2557,6 +2567,43 @@ if printf '%s' "$F3OUT" | grep -qF 'ddev-migration-ho?[2Kb?nd:'; then
     pass "list header shows the SCRUBBED dump-dir path (issue #1055)"
 else
     fail "list header must show the scrubbed dump-dir path (issue #1055, out=$F3OUT)"
+fi
+
+# #943 (PR #940 rounds a/b, the #925 r1 A1 class): an embedded LF in an
+# entry name — in the old `ls -1` pipe the name rendered as TWO
+# transcript rows, the second fully attacker-chosen (printable bytes
+# only); sed's pattern classes can never match the record separator.
+# The NUL-separated find route keeps the name one record and the tr
+# leg degrades the content LF before the delimiter NUL becomes the row
+# break: the hostile name renders as ONE scrubbed row and the
+# attacker-chosen continuation row never appears. MID-name LF (a
+# trailing LF is capture-stripped and the leg could never red); the
+# attacker-row assert matches the WHOLE row (-x) so the planted
+# fragment cannot ride the prefix of a legitimate row.
+_d943_lf=$(printf '\nx')
+_d943_lf=${_d943_lf%x}
+printf 'x' >"$F3ROOT/ddev-migration-20261020-1200/evil943${_d943_lf}  PWNED943.sql"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qF '    evil943?  PWNED943.sql'; then
+    pass "list renders the LF-bearing entry as one scrubbed row (#943)"
+else
+    fail "list must render the LF-bearing entry as one scrubbed row (#943, out=$F3OUT)"
+fi
+if printf '%s\n' "$F3OUT" | grep -qxF '      PWNED943.sql'; then
+    fail "the attacker-chosen continuation row appeared in the list output (#943)"
+else
+    pass "no attacker-chosen continuation row in the list output (#943)"
+fi
+# Dotfile parity (#943 scope disclosure): ls -1 never listed dotfiles,
+# the find replacement must not start — the entry SET stays identical
+# to the old listing, the scrub change is the only behavior delta.
+printf 'x' >"$F3ROOT/ddev-migration-20261020-1200/.d943hidden"
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || true
+if printf '%s\n' "$F3OUT" | grep -qxF '    .d943hidden'; then
+    fail "list must not start listing dotfiles (#943 parity leg)"
+else
+    pass "dotfiles stay unlisted like under ls -1 (#943 parity leg)"
 fi
 rm -rf "$F3ROOT"
 
