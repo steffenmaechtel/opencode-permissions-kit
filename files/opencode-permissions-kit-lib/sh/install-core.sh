@@ -205,7 +205,12 @@ install_project_roots_select() {
                         if project_path_sane "$p"; then
                             _custom="$_custom $_PP_NORM"
                         else
-                            ui_error "'$p' is not a valid project root (system path, symlink, or malformed form) — rejected."
+                            # Render strip (issue #1071 M2, the pr-01066 a A4
+                            # twin): the refusal row shows the sanitized copy
+                            # path-sane's own line printed — raw dialog input
+                            # never reaches the terminal from this row.
+                            _iprs_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+                            ui_error "'$_iprs_show' is not a valid project root (system path, symlink, or malformed form) — rejected."
                             _bad=1
                         fi
                     done
@@ -742,14 +747,19 @@ do_plan_phase() {
             # in parse_args (0.0.42f S2) — pathname expansion can never
             # widen this loop's word list.
             if ! project_path_sane "$_fp"; then
-                ui_error "'$_fp' is not a valid project root (system path, symlink, or malformed form) — refusing to use it."
+                # Render strip (issue #1071 M2, the pr-01066 a A4 twin):
+                # BOTH refusal rows here — the diagnosis and the #372 A3
+                # whitespace hint — render the sanitized copy; the raw
+                # refused argv stays path-sane's gate operand.
+                _dpp_show="$(printf '%s' "$_fp" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_error "'$_dpp_show' is not a valid project root (system path, symlink, or malformed form) — refusing to use it."
                 ui_info "Use a dedicated folder like /var/www/vhosts or /home/<you>/projects."
                 # Issue #372 A3: a --projects value with internal
                 # whitespace word-splits here — the fragment above may
                 # be HALF a path the user typed. Name the cause instead
                 # of leaving a misleading "system path" diagnosis.
                 if [ "${PROJECTS_ARG_SPACED:-false}" = true ]; then
-                    ui_info "a --projects value contained whitespace: if '$_fp' is part of one path,""\
+                    ui_info "a --projects value contained whitespace: if '$_dpp_show' is part of one path,""\
  that path cannot be a project root (roots are stored space-separated) — pass each root as its own argument."
                 fi
                 exit 1
@@ -781,7 +791,11 @@ do_plan_phase() {
                 # under --yes. Only validate what was actually entered.
                 if [ -n "$_p" ]; then
                     if ! project_path_sane "$_p"; then
-                        ui_error "'$_p' is not a valid project root (system path, symlink, or malformed form)."
+                        # Render strip (issue #1071 M2, the pr-01066 a A4
+                        # twin): the refusal row shows the sanitized copy,
+                        # the raw self-input stays path-sane's operand.
+                        _dpp_show="$(printf '%s' "$_p" | tr -c 'A-Za-z0-9_./-' '?')"
+                        ui_error "'$_dpp_show' is not a valid project root (system path, symlink, or malformed form)."
                         ui_info "Use a dedicated folder like /var/www/vhosts, ~/dev or ~/projects."
                         continue
                     fi

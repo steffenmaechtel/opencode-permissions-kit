@@ -642,12 +642,18 @@ projects_remove() {
     }
     for p in $TARGETS; do
         if _p_abs=$(cd "$p" 2>/dev/null && pwd); then p="$_p_abs"; fi
+        # Render strip (issue #1071 M1, the pr-01066 a A4 twin idiom): the
+        # remove path never runs project_path_sane — TARGETS is raw argv,
+        # so every display row below renders the complement-form sanitized
+        # copy (byte-identical with path-sane.sh's _pp_san). Raw $p stays
+        # every gate/argv operand: the conf match, the -v rewrite, the log.
+        _pr_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
         if ! grep -qxF "$p" "$PROJECTS_CONF"; then
-            ui_warn "not found: $p"
+            ui_warn "not found: $_pr_show"
             continue
         fi
-        if ! confirm "Remove '$p' from projects.conf?"; then
-            ui_detail "skip $p"
+        if ! confirm "Remove '$_pr_show' from projects.conf?"; then
+            ui_detail "skip $_pr_show"
             continue
         fi
         # Per-flip re-probe (#1045 a S1): the entry gate is stale by the
@@ -657,7 +663,7 @@ projects_remove() {
         # before acting: a directory planted inside the window would
         # absorb the staged file at the flip, rc 0, success row.
         if sudo test -d "$PROJECTS_CONF"; then
-            die "cannot rewrite $PROJECTS_CONF (it is a directory) — '$p' NOT removed"
+            die "cannot rewrite $PROJECTS_CONF (it is a directory) — '$_pr_show' NOT removed"
         fi
         # grep -v rc 1 (empty result — removing the LAST registered
         # project, 0.0.39g C3) is benign; rc 2 is a REAL read error and
@@ -685,7 +691,7 @@ projects_remove() {
         # The install-side twin (install-core.sh) writes the same way.
         _pr_rc=0
         _pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>/dev/null) || _pr_rc=$?
-        [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$p' NOT removed"
+        [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$_pr_show' NOT removed"
         _pr_tmp="$PROJECTS_CONF.opk-new.$$"
         _tmp_track "$_pr_tmp"
         # Observed staging (#902 sweep): a failing tee/mv died un-named
@@ -699,7 +705,7 @@ projects_remove() {
         fi
         sudo mv "$_pr_tmp" "$PROJECTS_CONF" ||
             die "projects.conf flip failed — file left unchanged"
-        ui_success "removed $p"
+        ui_success "removed $_pr_show"
         log "project removed: $p"
     done
 }
