@@ -2945,7 +2945,7 @@ check_live "git-heal removal: reads run at sudo authority (developer-blind home,
     "$LIB" -qF 'sudo git config -f "$1" --get-all core.hooksPath 2>/dev/null'
 check_live "git-heal removal: BOTH carriers swept for kit-owned values (#821 G3)" \
     "$LIB" -qF 'for _un_gh_f in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do'
-check_live "git-heal removal: failed-unset hint names the -f form for the PRIMARY carrier, never --global (#821 G3; the XDG carrier rides the #921 hint pin above — this needle is byte-identical with it, the pins red together by design, stated redundancy)" \
+check_live "git-heal removal: failed-unset hint names the -f form for the PRIMARY carrier, never --global (#821 G3; the XDG carrier rides the #921 hint pin above — this needle is byte-identical with the #921 PRIMARY-carrier hint pin, the two red together by design, stated redundancy)" \
     "$LIB" -qF 'git config -f $_un_gh_home_disp/.gitconfig --unset core.hooksPath'
 check_live "git-heal removal: dev home resolved via getent (relocated homes), seam first" \
     "$LIB" -qF '_un_gh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"'
@@ -3410,8 +3410,14 @@ _g1070_fh="$WORK/g1070f/homex$(printf '\033')y"
 mkdir -p "$_g1070_fh" "$WORK/g1070f/bin"
 git config --file "$_g1070_fh/.gitconfig" \
     core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
-printf '#!/bin/sh\ncase " $* " in *" --unset "*) exit 4 ;; esac\nexec /usr/bin/git "$@"\n' \
-    >"$WORK/g1070f/bin/git"
+# The stub bakes the RESOLVED git path at write time (the drive's PATH
+# override must not see the stub itself; #1072 a D1 — the stat-stub
+# idiom: unquoted delimiter, every $ escaped, real path expanded).
+cat >"$WORK/g1070f/bin/git" <<EOF
+#!/bin/sh
+case " \$* " in *" --unset "*) exit 4 ;; esac
+exec '$(command -v git)' "\$@"
+EOF
 chmod 755 "$WORK/g1070f/bin/git"
 _out=$(
     (
@@ -3511,8 +3517,14 @@ rm -rf "${WORK:?}/g1070x"
 _g1070_h="$WORK/g1070h/homex$(printf '\033')y"
 mkdir -p "$_g1070_h" "$WORK/g1070h/bin"
 git config --file "$_g1070_h/.gitconfig" --add safe.directory '*'
-printf '#!/bin/sh\ncase " $* " in *" --unset-all "*) exit 4 ;; esac\nexec /usr/bin/git "$@"\n' \
-    >"$WORK/g1070h/bin/git"
+# The stub bakes the RESOLVED git path at write time (#1072 a D1 — the
+# stat-stub idiom: unquoted delimiter, every $ escaped, real path
+# expanded).
+cat >"$WORK/g1070h/bin/git" <<EOF
+#!/bin/sh
+case " \$* " in *" --unset-all "*) exit 4 ;; esac
+exec '$(command -v git)' "\$@"
+EOF
 chmod 755 "$WORK/g1070h/bin/git"
 _out=$(
     (
