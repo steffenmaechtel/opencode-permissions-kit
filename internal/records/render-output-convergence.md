@@ -16,17 +16,19 @@ cluster-by-cluster since the first display strip (2026-11-08, the
 fb774846 as patient zero). The process shape could not converge
 (numbers per the #1074 decision-basis comment, pr-01072 session):
 
-- 36 days closed 27 direct render issues (+3 mixed), yet the open
-  count never shrank and the collection batch #1056 (~354 rows at
-  its filing) kept sliding — five collection batches in four weeks
-  with the remainder still growing.
+- 36 days closed 24 direct render issues (+3 mixed ones carrying
+  render findings), yet the open count never shrank and the
+  collection batch #1056 (~354 rows at its filing) kept sliding —
+  five collection batches in four weeks with the remainder still
+  growing.
 - Every surrounding PR's review round re-swept the same render
   surface and filed new rows as issues: the inflow matched the drain
   by construction.
 - The per-row gold standard (twin + ESC drive + arm/row pins +
-  sabotage, one review round per wave) costs roughly 10x the one-line
-  change it guards — 73 g1070 drives in test-uninstall-core.sh alone
-  pin one issue's rows.
+  sabotage, one review round per wave) costs roughly 10x the
+  one-line change it guards — the g1070 pin region in
+  test-uninstall-core.sh alone (7 drive blocks, 73 pinned marker
+  lines) guards one bundle's rows.
 
 ## 2. Decision (the four picks)
 
@@ -64,10 +66,13 @@ LOW-exposure population instead of a single pin).
 
 ## 4. Phase sequence and issue structure
 
-- **Phase 0 (immediate, interim):** frontier freeze — render findings
-  from review rounds become ONE ledger line into #1056, no new
-  issues. Interim mechanics: the work-order gate answers fold render
-  work orders into #1056; the standing rule (agent/review-concept.md,
+- **Phase 0 (immediate, interim):** frontier freeze — render
+  findings, wherever they surface, become ONE ledger line into
+  #1056, no new issues. Interim mechanics: a round or sweep collects
+  the finding in its dispositions or findings list like any work
+  order; the work-order gate's fold arm posts the #1056 ledger line
+  (collecting is the round's job, filing the gate's — the
+  work-order gate rule); the standing rule (agent/review-concept.md,
   "Render-output findings (the convergence frontier)") binds from
   this wave's merge.
 - **Phase 1:** #943 — the scrub-idiom LF fix.
@@ -120,20 +125,39 @@ the batch.
 
 ## 7. Measurements (the decision's data basis)
 
-Session census 2026-12-14, HEAD 2e3eff33 (proxy: continuation-join
-per file, then renderer rows whose double-quoted string carries a
-`$` interpolation; upper bound — value-channel and constant-text
-exclusions not replicated; #1075's sweep re-derives):
+Session census 2026-12-14, HEAD 2e3eff33 (proxy, upper bound —
+value-channel and constant-text exclusions not replicated; #1075's
+sweep re-derives). Scope: all `.sh` files under `files/` plus the
+extensionless `bin/` and `git-heal` scripts (50 files); comment
+lines skipped; backslash-continuations joined first; a row counts
+when its double-quoted string carries a `$` interpolation; renderer
+classes match in the order echo → log → ui/die/say → printf-format:
+
+```python
+DQ    = re.compile(r'"(?:[^"\\]|\\.)*\$')
+ECHO  = re.compile(r'(^|[\s;|&(=])echo(\s+|$)')
+LOGC  = re.compile(r'(^|[\s;|&(=])log\s')
+UI    = re.compile(r'\b(ui_(?:info|success|warn|error|detail|'
+                   r'section|banner|have|add|atten|miss|kv|kv_warn|'
+                   r'kv_ok|kv_bad|plan|ask|confirm|menu)|die|say|'
+                   r'confirm)\s')
+PRINT = re.compile(r'(^|[\s;|&(=])printf(\s+|$)')
+```
+
+Output at 2e3eff33 (echo stderr = an `>&2` on the row):
 
 | Population | Rows | Channel |
 |---|---|---|
 | interpolated `echo` rows | 383 (189 stdout / 194 stderr) | terminal |
 | interpolated `log` rows | 259 | log file only |
-| whole render surface incl. converted | ~2050 (ui 843, printf-fmt 565, echo 383, log 259) | mixed |
+| whole render surface incl. converted | 2050 (ui 843, printf-fmt 565, echo 383, log 259) | mixed |
 
-Cluster check vs #1056 (its census at 669d3032 → this census):
-uninstall-core 79→80, setup-container-backend 39→40, install-core
-34→37, update.sh 29→29, install.sh 25→22, uninstall.sh 14→14 — the
-~354 reproduces; the population is finite and mapped. Estimate:
-Phases 1–3 ≈ 2+ weeks at 4–8 h/day (the pr-01072 session's 1–2
-weeks exclude the log population).
+Concentration: the six clusters #1056's table names (uninstall-core,
+setup-container-backend, install-core, update.sh, install.sh,
+uninstall.sh) hold 222 of the 383 echo rows (58%) — the same file
+ranking and order of magnitude. Per-file deltas against #1056's
+census are not like-for-like (its method differed; two of the six
+files are byte-identical between 669d3032 and 2e3eff33), so the
+arrow form is deliberately absent — #1075's sweep re-derives the
+per-file population. Estimate: Phases 1–3 ≈ 2+ weeks at 4–8 h/day
+(the pr-01072 session's 1–2 weeks exclude the log population).

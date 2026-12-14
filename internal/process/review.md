@@ -17,9 +17,10 @@ archived corpus of the repo-file era lives at tag `review-corpus`
 - **Render-output work comes only through the convergence program's
   cases** (#943, #1071, #1073, #1075, #1076 — the record:
   [internal/records/render-output-convergence.md](../records/render-output-convergence.md)):
-  per-cluster render commissions are retired, and render findings
-  from other cases' rounds route to the #1056 ledger, not into new
-  cases ([agent/review-concept.md](../../agent/review-concept.md),
+  per-cluster render commissions are retired beyond the program's
+  cases, and render findings from other cases' rounds route to the
+  #1056 ledger, not into new cases (a new-channel MED+ finding stays
+  its own case — [agent/review-concept.md](../../agent/review-concept.md),
   "Render-output findings (the convergence frontier)").
 - **Modes:** gated commissions fire each round on your go;
   **autonomous** commissions run dispositions autonomously. In BOTH
@@ -206,8 +207,10 @@ the gate (moved here from CONTRIBUTING, issue #236):
   finding records its reason in the issue itself. A review starts by
   working the backlog, not by re-inventing itself. The one standing
   exception: raw-interpolation render findings (the display-twin
-  class) never become issues — they route to the #1056 ledger per
-  the convergence frontier ([agent/review-concept.md](../../agent/review-concept.md),
+  class) never become issues, wherever they surface — they route to
+  the #1056 ledger per the convergence frontier, and only a
+  new-channel MED+ finding stays its own issue
+  ([agent/review-concept.md](../../agent/review-concept.md),
   "Render-output findings (the convergence frontier)").
 
 After each review, try to shrink the next one: every finding that
@@ -230,10 +233,11 @@ starts a round on its own. Your steps:
    commission (a fresh session per round). The agent branches
    `review/pre-<target>-round-1` from current master with an empty
    commit and opens the PR; the round runs one full snapshot-scope
-   pass and files EVERY finding — MED/HIGH included — as issues,
-   bundled by topic. Answer its work-order ask in the chat (the
-   normal gate), then merge the round PR once its closing summary is
-   up.
+   pass and files EVERY finding — MED/HIGH included — as issues or
+   ledger folds, bundled by topic (raw-interpolation render findings
+   fold to the #1056 ledger per the convergence frontier — never
+   issues). Answer its work-order ask in the chat (the normal gate),
+   then merge the round PR once its closing summary is up.
 2. **Work the required issues**: each post-tag MED/HIGH issue is its
    own single-case commission (fresh session, own PR, own loop)
    landing in master. LOW/INFO and pre-tag MED/HIGH stay backlog

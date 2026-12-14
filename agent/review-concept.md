@@ -764,10 +764,15 @@ fold list, the tiered pin process — is the record
 [internal/records/render-output-convergence.md](../internal/records/render-output-convergence.md).
 
 - Render-output findings of the raw-interpolation class never become
-  their own issue from a review round: until the convergence batch
+  their own issue, wherever they surface — review rounds, hygiene
+  sweeps and maintainer triage alike: until the convergence batch
   merges (#1076's final PR), every such finding is ONE ledger line
-  into #1056 — the population ledger, format: file:line, value
-  source, one sentence; after the batch merges, a recorded residual
+  into #1056 (the population ledger, format: file:line, value
+  source, one sentence) — the finding collects in the round
+  comment's dispositions or the sweep's findings list like any work
+  order, and the ledger line rides the work-order gate's fold arm
+  (collecting is the round's job, filing the gate's — the stop-rule
+  section's gate rules); after the batch merges, a recorded residual
   in the round comment's dispositions. The finding still reports and
   verifies like any finding — only the issue-filing and a follow-on
   per-row fix wave are gone. The exception is a finding that
@@ -778,10 +783,11 @@ fold list, the tiered pin process — is the record
 - The class's only drain is the convergence sequence — #943
   (scrub-idiom fix) first, then the MED waves #1071 and #1073, then
   #1075 (Tier A: census, triage ledger, twin conversion), then #1076
-  (Tier B: log rows, kit-internal rows, shared drive pattern);
-  per-cluster render waves are retired — no commission spawns a
-  cluster-per-issue render case, and a round that finds render rows
-  routes them per the frontier rule above. (RM-0242)
+  (Tier B: log rows, kit-internal rows, shared drive pattern); no
+  NEW cluster-per-issue render case is commissioned beyond the
+  program's own waves — the retirement completes at Phase 4 (the
+  record's sequence) — and a round that finds render rows routes
+  them per the frontier rule above. (RM-0242)
 
 ## Who records what
 
@@ -1220,6 +1226,12 @@ maintainer's recipe lives in
   those issues commission, never the review round. A finding the
   maintainer declines is recorded as deliberately not done in the
   tracker, not fixed. (RM-0221)
+
+The render frontier is a filing-routing rule, not an in-round fix
+exception, so it applies to a pre-release round unchanged:
+raw-interpolation render findings fold to the #1056 ledger per the
+convergence frontier (the "Render-output findings" section) — never
+issues, except that rule's new-channel MED+ arm.
 - The maintainer commissions round N+1 when the cycle's post-tag
   MED/HIGH issues are
   dispositioned — a merged fix or a recorded decline — and every
