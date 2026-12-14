@@ -395,7 +395,8 @@ ddev_migrate_has_db() {
 # Sanitized-for-DISPLAY form of a registry/manifest-derived string (and,
 # since pr-01066 a A6 / issue #1067, of the dump-dir import argv): every
 # byte outside printable ASCII becomes '?', and backslash RUNS
-# collapse to a single '?'. Escape bytes in a tampered name, approot or
+# collapse to a single '?' — an embedded newline joins the collapse
+# (the #943 tr leg, below). Escape bytes in a tampered name, approot or
 # dump operand must not forge transcript lines at the very messages
 # that report the tampering (#642 a S1, the uninstall-core pr-00263
 # a F9 class); the backslash leg is the same duty one step later
@@ -412,8 +413,16 @@ _ddev_migrate_show() {
     # ones) share a single '?', not one per byte or per character.
     # Backslash runs share the collapse for the same reason (the
     # doctor display copies strip them outright, doctor-core's
-    # `tr -d '\\'` sites).
-    printf '%s' "$1" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
+    # `tr -d '\\'` sites). The tr leg feeds the newline to sed first
+    # (issue #943, the #925 r1 A1 class): 0x0A is sed's record
+    # separator — the pattern classes can never match it in-line, so a
+    # planted LF passed byte-identical and row-split whatever row
+    # rendered the value with a fully attacker-chosen second line;
+    # translated to 0x01 it joins the non-printable run collapse like
+    # every other control byte (the same leg _ddev_handover_show has
+    # carried since its #925 wave, commit c6e39680).
+    printf '%s' "$1" | LC_ALL=C tr '\n' '\001' |
+        LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g'
 }
 
 # ddev_migrate_export <dev-user> <opencode-user> <opencode-group> <root> [root ...]

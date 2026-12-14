@@ -75,6 +75,16 @@ SHOW1=$(sh -c '. "$1" && _ddev_migrate_show "$2"' _ "$MIG" 'p\033[31mX')
 assert_eq "scrub collapses literal backslashes (#670 a M1)" 'p?033[31mX' "$SHOW1"
 SHOW2=$(sh -c '. "$1" && _ddev_migrate_show "$2"' _ "$MIG" "$(printf 'a\tb\233c')")
 assert_eq "scrub keeps the non-printable collapse (TAB/CSI)" 'a?b?c' "$SHOW2"
+# _ddev_migrate_show LF leg (#943, the #925 r1 A1 class): 0x0A is sed's
+# record separator — the pattern classes can never match it in-line, so
+# a planted LF passed byte-identical and row-split whatever row
+# rendered the value (the second line fully attacker-chosen). The tr
+# leg translates it to 0x01 first: the display form stays ONE line, the
+# LF collapsed like every other control byte. MID-value LF — a trailing
+# LF would be capture-stripped by the substitution and the leg could
+# never red (the same probe spelling as the #925 D4+D7 drive).
+SHOW3=$(sh -c '. "$1" && _ddev_migrate_show "$2"' _ "$MIG" "$(printf 'a\nb')")
+assert_eq "scrub collapses the planted LF into one line (#943)" 'a?b' "$SHOW3"
 
 mkdir -p "$WORK/devhome/.ddev"
 cat >"$WORK/devhome/.ddev/global_config.yaml" <<'YML'
@@ -2557,6 +2567,96 @@ if printf '%s' "$F3OUT" | grep -qF 'ddev-migration-ho?[2Kb?nd:'; then
     pass "list header shows the SCRUBBED dump-dir path (issue #1055)"
 else
     fail "list header must show the scrubbed dump-dir path (issue #1055, out=$F3OUT)"
+fi
+
+# #943 (PR #940 rounds a/b, the #925 r1 A1 class): an embedded LF in an
+# entry name — in the old `ls -1` pipe the name rendered as TWO
+# transcript rows, the second fully attacker-chosen (printable bytes
+# only); sed's pattern classes can never match the record separator.
+# The NUL-separated find route keeps the name one record and the tr
+# leg degrades the content LF before the delimiter NUL becomes the row
+# break: the hostile name renders as ONE scrubbed row and the
+# attacker-chosen continuation row never appears. MID-name LF (a
+# trailing LF is capture-stripped and the leg could never red); the
+# attacker-row assert matches the WHOLE row (-x) so the planted
+# fragment cannot ride the prefix of a legitimate row.
+_d943_lf=$(printf '\nx')
+_d943_lf=${_d943_lf%x}
+printf 'x' >"$F3ROOT/ddev-migration-20261020-1200/evil943${_d943_lf}  PWNED943.sql"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qF '    evil943?  PWNED943.sql'; then
+    pass "list renders the LF-bearing entry as one scrubbed row (#943)"
+else
+    fail "list must render the LF-bearing entry as one scrubbed row (#943, out=$F3OUT)"
+fi
+if printf '%s\n' "$F3OUT" | grep -qxF '      PWNED943.sql'; then
+    fail "the attacker-chosen continuation row appeared in the list output (#943)"
+else
+    pass "no attacker-chosen continuation row in the list output (#943)"
+fi
+# Dotfile parity (#943 scope disclosure): ls -1 never listed dotfiles,
+# the find replacement must not start — the entry SET stays identical
+# to the old listing, the scrub change is the only behavior delta.
+printf 'x' >"$F3ROOT/ddev-migration-20261020-1200/.d943hidden"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qxF '    .d943hidden'; then
+    fail "list must not start listing dotfiles (#943 parity leg)"
+else
+    pass "dotfiles stay unlisted like under ls -1 (#943 parity leg)"
+fi
+# Backslash child-row drive (pr-01078 a A2): the bin comment claims the
+# child rows collapse backslash runs like the helper ("backslash runs
+# included") — the claim rode no pin (function/header/registry
+# backslash pins existed, child rows did not). A literal backslash in
+# the entry name renders '?' through the bin sed's backslash leg.
+printf 'x' >"$F3ROOT/ddev-migration-20261020-1200/evil\\bs.sql"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qxF '    evil?bs.sql'; then
+    pass "list collapses a backslash-bearing child entry name (pr-01078 a A2)"
+else
+    fail "list must collapse a backslash-bearing child entry name (pr-01078 a A2, out=$F3OUT)"
+fi
+# Symlink parity drive (pr-01078 a B1): the old `ls -1` followed a
+# symlinked dump-dir start point and listed the target's entries; find
+# -P would list none (header renders, rows silently vanish). The -L
+# restores that parity — the drive plants a symlink dump dir and pins
+# the target's entry row; without the -L the row is absent and this
+# reds.
+mkdir -p "$F3ROOT/real-sym-target"
+printf 'x' >"$F3ROOT/real-sym-target/parity-entry.sql"
+ln -s "$F3ROOT/real-sym-target" "$F3ROOT/ddev-migration-symlinked"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qxF '    parity-entry.sql'; then
+    pass "list follows a symlinked dump-dir start point like ls -1 (pr-01078 a B1)"
+else
+    fail "list must follow a symlinked dump-dir start point like ls -1 (pr-01078 a B1, out=$F3OUT)"
+fi
+# Maxdepth tripwire (pr-01078 b F1): the -L safety claim ("child
+# symlinks are only named, never descended") is load-bearing on the
+# maxdepth bound — with the bound dropped, -L would descend into a
+# subdirectory and list its entries. The deep entry must therefore
+# stay ABSENT: this absence assert reds on every depth-descent drop
+# (maxdepth-only or the pair). The START-POINT absence assert below
+# completes the bounds coverage: -mindepth 1 suppresses the dump
+# dir's own basename row — drop it and the start-point row surfaces
+# (pr-01078 c G1). The presence leg above discriminates -L itself.
+mkdir -p "$F3ROOT/real-sym-target/sub"
+printf 'x' >"$F3ROOT/real-sym-target/sub/deep-entry.sql"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qxF '    deep-entry.sql'; then
+    fail "list descended below the dump dir — the maxdepth bound is gone (pr-01078 b F1)"
+else
+    pass "listing stays at maxdepth 1 (deep entries never render) (pr-01078 b F1)"
+fi
+if printf '%s\n' "$F3OUT" | grep -qxF '    ddev-migration-symlinked'; then
+    fail "the dump dir's own basename row rendered — the mindepth bound is gone (pr-01078 c G1)"
+else
+    pass "listing starts below the start point (mindepth suppresses the basename row) (pr-01078 c G1)"
 fi
 rm -rf "$F3ROOT"
 

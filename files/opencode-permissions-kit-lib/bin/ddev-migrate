@@ -52,8 +52,47 @@ case "${1:-}" in
             # ls output would let them forge/clear transcript lines —
             # scrub for display, run-collapsing like sh/ddev-migrate.sh
             # (#646, from PR #642 round c S2; the #642 a S1 /
-            # pr-00263 a F9 transcript-forgery class).
-            ls -1 "$dm_d" 2>/dev/null | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^/    /'
+            # pr-00263 a F9 transcript-forgery class). NUL-safe
+            # enumeration replaces the ls -1 pipe (issue #943, the
+            # #925 r1 A1 class): in ls -1 text an embedded LF in a name
+            # is indistinguishable from the entry separator, so a
+            # hostile name row-split the listing with a fully
+            # attacker-chosen second row, and sed's pattern classes can
+            # never match the record separator. find -printf '%f\0'
+            # keeps every name byte addressable (NUL cannot occur in a
+            # path component); the tr leg translates a CONTENT LF to
+            # 0x01 while entries are still NUL-separated and only then
+            # the delimiter NUL to LF — after it LF is a pure display
+            # separator no name carries, and the sed legs work
+            # byte-identical to the corrected _ddev_migrate_show (one
+            # '?' per run, backslash runs included; a plain sh
+            # pipeline — dash's read has no -d). -printf '%f\0' emits
+            # the BARE entry name like ls -1 did (the prefix strip must
+            # ride find: sed sees the still-NUL-separated stream as one
+            # record, so no downstream leg can rewrite a prefix), and
+            # `! -name '.*'` keeps the entry set identical to ls -1
+            # (find would otherwise list dotfiles), and the -L restores
+            # the ls -1 start-point behavior (pr-01078 a B1): ls
+            # followed a symlinked dump dir and listed the target's
+            # entries, plain find -P lists none at a symlink start
+            # point — at maxdepth 1 the -L effect is exactly that
+            # dereference (child symlinks are only named, never
+            # descended; the maxdepth bound is load-bearing for that
+            # guarantee and carries its own tripwire pin, pr-01078 b
+            # F1). One disclosed corner (pr-01078 b D1): a CHILD
+            # symlink whose resolution re-enters an already-visited
+            # ancestor (a `latest -> .` convenience link) is dropped by
+            # find's loop detection — its stderr dies in the
+            # 2>/dev/null, so the name silently vanishes where ls -1
+            # and plain find -P both listed it. Display-only
+            # under-report in a diagnostics listing, recorded residual.
+            # LC_ALL=C sort -z is
+            # byte-deterministic where ls sorted locale-collated, and
+            # 2>/dev/null keeps the old unreadable-dir tolerance.
+            find -L "$dm_d" -mindepth 1 -maxdepth 1 ! -name '.*' -printf '%f\0' 2>/dev/null |
+                LC_ALL=C sort -z |
+                LC_ALL=C tr '\n\0' '\001\n' |
+                LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/[\\][\\]*/?/g' -e 's/^/    /'
         done
         # rc 0 means "listed fine" regardless of whether dumps exist
         # (#211 a F3): the bare `&& echo` tail made the case arm's rc
