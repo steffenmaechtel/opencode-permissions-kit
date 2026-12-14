@@ -348,8 +348,9 @@ fi
 # FAILED: $loc -> $SYSTEM_BIN", the matching error echo and the "binary
 # copied" log row) — became issue #1073 and is fixed with its own twin
 # block (arm + row pins + ESC drives) in this suite; the pr-01072 B4
-# reachability constraint does not apply to those rows (the pickup loop
-# runs before the SYSTEM_BIN short-circuit).
+# reachability constraint does not apply to those rows (the SYSTEM_BIN
+# reuse arm pre-sets opencode_found but does not exit — the loop runs
+# unconditionally after it) (pr-01079 a C1).
 
 # --- 5b. install_getent_home_warn (issue #958): the getent-less dev-home row -------
 # The DEV_HOME fallback is silent by design (the resolution site's
@@ -3274,7 +3275,8 @@ check_live "refused prompt names all 3 causes (#1007 b A3)" "$LIB" \
 # #965 _pss_run harness (planted candidates), the prompt row via the
 # _yes_no_backup_menu seam, the copy rows via a copy_binary_atomic stub
 # on the extracted deploy loop — the pr-01072 B4 reachability constraint
-# does NOT apply (the loop runs before the SYSTEM_BIN short-circuit).
+# does NOT apply (the SYSTEM_BIN reuse arm pre-sets opencode_found but
+# does not exit — the loop runs unconditionally after it) (pr-01079 a C1).
 # The plan-preview row's drive is DECLINED per the pin-cost budget (LOW
 # row; the issue names no seam for it; a do_plan_phase drive would be a
 # ~45-line fixture — the arm + row pins carry it, accepted residual).
@@ -3374,16 +3376,44 @@ rm -f "${_1073_home:?}/.opencode/bin/opencode" "${_1073_home:?}/.opencode/real-o
 # channels keeps the raw operand bytes OUT of the transcript capture
 # (the no-raw-byte assert stays whole-capture) while the operand log
 # proves the twin never became an operand (raw stays every operand).
-_p1073_start="$(grep -n '^    for loc in "\$DEV_HOME' "$LIB" | tail -1 | cut -d: -f1)"
-_p1073_rel="$(sed -n "${_p1073_start},\$p" "$LIB" | grep -nm1 '^    done$' | cut -d: -f1)"
-_p1073_end="$((_p1073_start + _p1073_rel - 1))"
-_p1073_loop="$(sed -n "${_p1073_start},${_p1073_end}p" "$LIB")"
+# Extraction is rc-guarded at every leg (pr-01079 a B1): a drifted lib
+# must come back EMPTY with a nonzero rc — the caller fails loud as a
+# counted row — never abort the suite mid-run under set -e (the
+# unguarded shape died in a raw sed error before this block's own fail
+# row). The span returns through the eval-indirection out-var so the
+# B1 drift drive can exercise the guard without clobbering the real
+# span the drives consume.
+_p1073_extract() { # <lib-source> <out-var> — rc nonzero when not extractable
+    _p1073_start="$(grep -n '^    for loc in "\$DEV_HOME' "$1" | tail -1 | cut -d: -f1)" || true
+    [ -n "$_p1073_start" ] || return 1
+    _p1073_rel="$(sed -n "${_p1073_start},\$p" "$1" | grep -nm1 '^    done$' | cut -d: -f1)" || true
+    [ -n "$_p1073_rel" ] || return 1
+    _p1073_span="$(sed -n "${_p1073_start},$((_p1073_start + _p1073_rel - 1))p" "$1")" || true
+    [ -n "$_p1073_span" ] || return 1
+    eval "$2=\$_p1073_span"
+    return 0
+}
+_p1073_loop=""
+_p1073_extract "$LIB" _p1073_loop || true
 if [ -n "$_p1073_loop" ] &&
     printf '%s' "$_p1073_loop" | grep -qF '_yes_no_backup_menu' &&
     printf '%s' "$_p1073_loop" | grep -qF 'copy_binary_atomic "$loc"'; then
-    pass "deploy pickup loop extractable by span (header + arms ride the capture) (#1073)"
+    pass "deploy pickup loop extractable by span (header + arms ride the capture) (pr-01079 a B1)"
 else
-    fail "deploy pickup loop not extractable by span — drives run empty and red below (#1073)"
+    fail "deploy pickup loop not extractable by span — drives run empty and red below (pr-01079 a B1)"
+fi
+# B1's own discrimination drive: a drifted lib (the loop header gone)
+# must come back EMPTY with a nonzero rc — the abort shape this guard
+# closes would die before this line under set -e.
+_p1073_drift="$WORK/p1073-drifted-lib.sh"
+grep -v '^    for loc in "\$DEV_HOME' "$LIB" >"${_p1073_drift:?}"
+_p1073_b1_rc=0
+_p1073_b1_span=""
+_p1073_extract "$_p1073_drift" _p1073_b1_span || _p1073_b1_rc=$?
+if [ "$_p1073_b1_rc" -ne 0 ] && [ -z "$_p1073_b1_span" ]; then
+    pass "loop extraction fails loud (nonzero rc + empty span) on a drifted lib (pr-01079 a B1)"
+else
+    fail "loop extraction drift arm broken (rc=$_p1073_b1_rc, span=${#_p1073_b1_span}) (pr-01079 a B1)"
 fi
 _p1073_w="$WORK/p1073"
 _p1073_home="${_p1073_w:?}/ho$(printf '\033')me"
