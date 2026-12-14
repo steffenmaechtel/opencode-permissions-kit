@@ -2635,6 +2635,22 @@ if printf '%s\n' "$F3OUT" | grep -qxF '    parity-entry.sql'; then
 else
     fail "list must follow a symlinked dump-dir start point like ls -1 (pr-01078 a B1, out=$F3OUT)"
 fi
+# Maxdepth tripwire (pr-01078 b F1): the -L safety claim ("child
+# symlinks are only named, never descended") is load-bearing on the
+# maxdepth bound — with the bound dropped, -L would descend into a
+# subdirectory and list its entries. The deep entry must therefore
+# stay ABSENT: this absence assert is the bound's tripwire (it reds
+# exactly on a mindepth/maxdepth drop, and only there — the presence
+# leg above discriminates -L itself).
+mkdir -p "$F3ROOT/real-sym-target/sub"
+printf 'x' >"$F3ROOT/real-sym-target/sub/deep-entry.sql"
+F3RC=0
+F3OUT="$(DDEV_MIG_BACKUP_ROOT="$F3ROOT" "$BIN_MIG" list 2>&1)" || F3RC=$?
+if printf '%s\n' "$F3OUT" | grep -qxF '    deep-entry.sql'; then
+    fail "list descended below the dump dir — the maxdepth bound is gone (pr-01078 b F1)"
+else
+    pass "listing stays at maxdepth 1 (deep entries never render) (pr-01078 b F1)"
+fi
 rm -rf "$F3ROOT"
 
 # --- #660 (pr-00657 a S2): the registry arm scrubs registry-derived names ------

@@ -4,7 +4,7 @@ b61eac723f5943f1a7d6f340a3abf6d40d9675851ab8a4aa1b374712f5b678fa  files/install.
 9c3f762c56fffd4b137c83a8092e684f19a342da7a1bb5a0cdaaefddd87268bf  files/opencode-permissions-kit-lib/bin/browser-bridge
 cc0600ce9007dd07229d2c9d0a2538ae17d7777f4586025169679a2410190f33  files/opencode-permissions-kit-lib/bin/cwd-check
 e57bb7f99aecf2a7253290aae082948e39b4e9b7bd0e8579e44c891a83b85b6d  files/opencode-permissions-kit-lib/bin/ddev-as-opencode
-3446795a04249e24ad9be52b819de199add558b628c420a30d8932e6c636bd8c  files/opencode-permissions-kit-lib/bin/ddev-migrate
+1744e53273436888c3706346bc720398d6c1b5c60acf8248b5e469853492e8dd  files/opencode-permissions-kit-lib/bin/ddev-migrate
 3105ffab2c5d9c41ccdcd4d4a1902971b84e74be1ffde5efc467376cde255aec  files/opencode-permissions-kit-lib/bin/opencode-as-opencode
 5a06e4df003a4b325e39a75527f2da19eda923433ec2d1889d4027345b9bfcdc  files/opencode-permissions-kit-lib/bin/opk
 ac9918bc395f654443894da605f93e0e9a6916cd3b45e3f1e2b5f21b5355c1fb  files/opencode-permissions-kit-lib/bin/setup-container-backend

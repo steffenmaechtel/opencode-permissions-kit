@@ -77,7 +77,16 @@ case "${1:-}" in
             # entries, plain find -P lists none at a symlink start
             # point — at maxdepth 1 the -L effect is exactly that
             # dereference (child symlinks are only named, never
-            # descended). LC_ALL=C sort -z is
+            # descended; the maxdepth bound is load-bearing for that
+            # guarantee and carries its own tripwire pin, pr-01078 b
+            # F1). One disclosed corner (pr-01078 b D1): a CHILD
+            # symlink whose resolution re-enters an already-visited
+            # ancestor (a `latest -> .` convenience link) is dropped by
+            # find's loop detection — its stderr dies in the
+            # 2>/dev/null, so the name silently vanishes where ls -1
+            # and plain find -P both listed it. Display-only
+            # under-report in a diagnostics listing, recorded residual.
+            # LC_ALL=C sort -z is
             # byte-deterministic where ls sorted locale-collated, and
             # 2>/dev/null keeps the old unreadable-dir tolerance.
             find -L "$dm_d" -mindepth 1 -maxdepth 1 ! -name '.*' -printf '%f\0' 2>/dev/null |
