@@ -466,6 +466,147 @@ else
     fail "getent row call-site order (devhome=$_dh_ln call=$_gwc_ln) (#1046 a Q2)"
 fi
 
+# --- 5c. do_plan_phase refusal rows render the sanitized copy (#1071 M2) ------
+# The --projects validation loop and the standard-question ask both refuse
+# through the real project_path_sane; their ui_error rows — and the #372 A3
+# whitespace hint, which re-renders the SAME refused argv — used to carry
+# the raw value one line after path-sane's own sanitized refusal copy (the
+# exact pr-01066 a A4 shape). Drives mirror the A1 shape: the stub set
+# carries the phase past the root/distro gates, while project_path_sane
+# stays REAL (sourced — hermetic, pure definitions — so the refusal is the
+# production contract); the ESC-bearing value rides the env / ui_ask seam.
+# Outcome-bearing PATH probes are controlled (pr-01080 a B1; the
+# controlled-PATH floor, tests/AGENTS.md "Test sandbox"): the
+# phase's curl/setfacl presence gates and the ddev <1.25 hard gate would
+# exit 1 before the pinned rows on sanctioned host shapes (curl-less suite
+# hosts, old ddev) — the scratch bin below sits FIRST on the drive PATH and
+# carries a ddev version shim (a host-symlinked ddev would re-import the
+# very version variance the gate acts on) plus curl/setfacl (host symlink
+# when present, exit-0 stub otherwise — the gates probe presence only).
+# The block's other externals stay host-inherited: they reach noise rows
+# only (B4-marked host-state reads, no rc effect).
+_k1071_esc="$WORK/nosuch-root/x$(printf '\033')y"
+_k1071_show="$(printf '%s' "$_k1071_esc" | tr -c 'A-Za-z0-9_./-' '?')"
+_k1071_psane="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh"
+mkdir -p "$WORK/a2home" "$WORK/a3home" "$WORK/k1071bin"
+for _kt in curl setfacl; do
+    if command -v "$_kt" >/dev/null 2>&1; then
+        ln -s "$(command -v "$_kt")" "$WORK/k1071bin/$_kt"
+    else
+        printf '#!/bin/sh\nexit 0\n' >"$WORK/k1071bin/$_kt"
+        chmod 755 "$WORK/k1071bin/$_kt"
+    fi
+done
+printf '#!/bin/sh\ncase "$1" in version) echo "ddev version v1.25.9" ;; esac\n' >"$WORK/k1071bin/ddev"
+chmod 755 "$WORK/k1071bin/ddev"
+# Drive M2-a: --projects operator argv. PROJECTS_ARG_SPACED=true also
+# fires the whitespace hint — BOTH rows must render the twin (the exit 1
+# arm makes rc 1 part of the contract).
+_a2_rc=0
+_a2_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent SUDO_USER=a2-dev \
+    CONTAINER_BACKEND_OPT=docker-rootless PROJECTS_ARG_SPACED=true \
+    PREDEFINED_PROJECTS="$_k1071_esc" \
+    sh -c '
+        PATH="$4:$PATH"
+        banner() { :; }
+        confirm() { return 0; }
+        A2H="$2"
+        getent() { printf "%s" "$A2H"; }
+        sudo() { :; }
+        mkdir() { :; }
+        _tmp_track() { :; }
+        log() { printf "log: %s\n" "$*"; }
+        path_sane_tilde_home() { :; }
+        ui_section() { :; }
+        ui_info() { printf "ui_info: %s\n" "$*"; }
+        ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+        ui_kv() { :; }
+        ui_have() { :; }
+        ui_add() { :; }
+        ui_atten() { :; }
+        _py3_health_probe() { :; }
+        _distro_gate() { :; }
+        _root_user_gate() { :; }
+        . "$1"
+        . "$3"
+        do_plan_phase
+    ' _ "$LIB" "$WORK/a2home" "$_k1071_psane" "$WORK/k1071bin" </dev/null 2>&1)" || _a2_rc=$?
+if [ "$_a2_rc" -eq 1 ] &&
+    printf '%s' "$_a2_out" | grep -qF "ui_error: '$_k1071_show' is not a valid project root" &&
+    printf '%s' "$_a2_out" | grep -qF "ui_info: a --projects value contained whitespace: if '$_k1071_show' is part of one path," &&
+    ! printf '%s' "$_a2_out" | grep -q "$(printf '\033')"; then
+    pass "do_plan_phase: --projects refusal + whitespace hint render the sanitized copy (issue #1071 M2)"
+else
+    fail "do_plan_phase --projects refusal arm broken (rc=$_a2_rc out=$(printf '%s' "$_a2_out" | tr -d '\000-\037\177')) (issue #1071 M2)"
+fi
+# Drive M2-b: the standard-question ask (dialog self-input leg). SKIP_PROMPTS
+# unset -> INTERACTIVE=true, MODE standard; ui_ask hands the ESC answer once,
+# then empty (the ask loop breaks); the downstream selection reads 's'
+# (skip) and the menus take their first options — the phase runs to
+# completion (from SKIP_PROMPTS=true at the plan confirm on, the flow is
+# the reviewed A1 shape) with the refusal rows captured.
+_a3_rc=0
+_a3_out="$(DEFAULT_USER=a3-dev OPENCODE_USER=a3-agent SUDO_USER=a3-dev \
+    CONTAINER_BACKEND_OPT=docker-rootless \
+    sh -c '
+        PATH="$6:$PATH"
+        banner() { :; }
+        confirm() { return 0; }
+        ui_confirm() { return 0; }
+        ui_menu() { echo "1"; }
+        A3H="$2"
+        getent() { printf "%s" "$A3H"; }
+        sudo() { :; }
+        mkdir() { :; }
+        _tmp_track() { :; }
+        log() { printf "log: %s\n" "$*"; }
+        path_sane_tilde_home() { :; }
+        ui_section() { :; }
+        ui_info() { printf "ui_info: %s\n" "$*"; }
+        ui_detail() { :; }
+        ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+        ui_kv() { :; }
+        ui_have() { :; }
+        ui_add() { :; }
+        ui_atten() { :; }
+        ui_plan() { :; }
+        _py3_health_probe() { :; }
+        _distro_gate() { :; }
+        _root_user_gate() { :; }
+        # The ask is consumed through command substitution ($(ui_ask ...)),
+        # so this stub runs in a SUBSHELL — stub state cannot live in a
+        # variable: a counter never reaches the parent and the same first
+        # answer spins the ask loop forever (probed 2026-12-14). The
+        # first/empty answer split rides a sentinel FILE instead.
+        ui_ask() {
+            if [ -f "$_ua_flip" ]; then printf ""; return; fi
+            : >"$_ua_flip"
+            printf "%s" "$_k_ans"
+        }
+        _ui_read() { eval "$1=s"; }
+        _k_ans="$(printf "%s" "$4")"
+        _ua_flip="$5"
+        . "$1"
+        . "$3"
+        do_plan_phase
+    ' _ "$LIB" "$WORK/a3home" "$_k1071_psane" "$_k1071_esc" "$WORK/a3ua.asked" "$WORK/k1071bin" </dev/null 2>&1)" || _a3_rc=$?
+# rc 1 is the deterministic stub artifact, not the pin's subject: with
+# sudo stubbed always-0, the phase reaches Step 2 with empty PROJECTS_ROOTS
+# (skip-arm selection) and the planted-directory probe at the projects.conf
+# TOUCH arm ("sudo test -d" — #1037, the touch twin of the #1035 W2 write
+# arm, install-core.sh:1028) reads as "true" and exits AFTER the captured
+# refusal rows, on any host where the PATH-controlled tool gates (the
+# scratch bin above) pass, writing nothing. The pin is the refusal row +
+# the raw byte's absence; the sentinel-file ui_ask flip guarantees the
+# drive cannot hang.
+if [ "$_a3_rc" -eq 1 ] &&
+    printf '%s' "$_a3_out" | grep -qF "ui_error: '$_k1071_show' is not a valid project root" &&
+    ! printf '%s' "$_a3_out" | grep -q "$(printf '\033')"; then
+    pass "do_plan_phase: standard-question refusal renders the sanitized copy (issue #1071 M2)"
+else
+    fail "do_plan_phase standard-question refusal arm broken (rc=$_a3_rc out=$(printf '%s' "$_a3_out" | tr -d '\000-\037\177')) (issue #1071 M2)"
+fi
+
 # --- 6. install_project_roots_select: EOF bails + resolution ----------------------
 # ui_* stubs (the lib never runs without install.sh's ui.sh in
 # production; the stubs observe the bail the way a terminal does).
@@ -558,6 +699,52 @@ case "$_out" in
         fail "custom paths resolution (out=$_out)"
         ;;
 esac
+
+# --- 6b. ESC dialog input renders the sanitized refusal (issue #1071 M2) ------
+# install_project_roots_select's custom branch refuses the raw dialog input
+# through the real project_path_sane and its ui_error row used to re-render
+# the RAW refused fragment one line later. The drive feeds the ESC-bearing
+# answer through the _ui_read seam (eval-indirection form — the raw byte is
+# never re-parsed by the stub) and asserts the real path-sane refusal line
+# AND the caller row both carry the sanitized copy, with the raw byte
+# absent from the whole transcript (the #1067 kit-cli drive discipline,
+# moved to the function's own suite).
+_k1071b_esc="$WORK/nosuch-root/x$(printf '\033')y"
+_k1071b_show="$(printf '%s' "$_k1071b_esc" | tr -c 'A-Za-z0-9_./-' '?')"
+_rc=0
+_out=$(sh -c '
+    . "$1"
+    . "$2"
+    ui_section() { :; }
+    ui_warn() { :; }
+    ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+    # Read plan (the custom sub-loop re-asks on a refusal — while
+    # [ -z "$_custom" ]): 1st read picks [c]ustom, 2nd hands the ESC path
+    # (the refusal row renders, the sub-loop re-asks), 3rd answers a
+    # form-valid fictional root so the loop resolves rc 0. _ui_read is
+    # called DIRECTLY (no command substitution), so the counter variable
+    # reaches the parent — unlike a $(ui_ask ...) stub, whose state dies
+    # in the subshell (probed 2026-12-14, the M2-b sentinel-file form).
+    _ui_read() {
+        _n=$((_n + 1))
+        [ "$_n" -gt 19 ] && exit 124
+        if [ "$_n" -eq 1 ]; then eval "$1=c"
+        elif [ "$_n" -eq 2 ]; then eval "$1=\$_k_ans"
+        else eval "$1=/home/some-user-max-mustermann/proj-a"
+        fi
+    }
+    _n=0
+    _k_ans="$(printf "%s" "$3")"
+    install_project_roots_select
+' _ "$LIB" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh" "$_k1071b_esc" 2>&1) || _rc=$?
+if [ "$_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF "refused: '$_k1071b_show' carries control characters" &&
+    printf '%s' "$_out" | grep -qF "ui_error: '$_k1071b_show' is not a valid project root" &&
+    ! printf '%s' "$_out" | grep -qF "$(printf '\033')"; then
+    pass "selection dialog: ESC input refusal renders the sanitized copy at both lines (issue #1071 M2)"
+else
+    fail "selection dialog ESC refusal arm broken (rc=$_rc out=$(printf '%s' "$_out" | tr -d '\000-\037\177')) (issue #1071 M2)"
+fi
 
 # --- 7. order pins that moved with the phases (retargeted from --------------------
 #        test-install-args.sh, #346 wave 3)

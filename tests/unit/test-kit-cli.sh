@@ -3672,4 +3672,147 @@ else
     fi
 fi
 
+# --- issue #1071 M1: projects_remove renders the sanitized copy -------------
+# The remove path never runs project_path_sane — TARGETS is raw operator
+# argv, and the loop's display rows rendered $p verbatim (the not-found
+# warn, the confirm prompt, the skip detail, both NOT-removed die rows,
+# the success row). The fix arms ONE display twin per loop iteration, the
+# pr-01066 a A4 complement form (byte-identical with path-sane.sh's
+# _pp_san); raw $p stays every gate/argv operand — the conf grep, the
+# -v rewrite, the log row. Five drives, arm↔pin 1:1 over the rendered
+# row classes (the issue's five rows; the skip detail rides drive 2), each
+# asserting the sanitized form AND the raw byte's absence. Drive 3 also
+# pins the operand half: the conf line is actually REMOVED, so raw $p did
+# the grep work. Drives 2-5 use a hand-edited raw-ESC conf fixture — the
+# only route a raw $p reaches the post-grep rows (the conf DISPLAY reader
+# strips its rows, #1012 a A8; refresh()'s reader renders conf-derived
+# values raw — the #1075 Tier-A population, different value source).
+_k1071_pr="$(extract_func "$CONFIG" projects_remove)" || true
+_k1071_esc="$WORK/nosuch-root/x$(printf '\033')y"
+_k1071_show="$(printf '%s' "$_k1071_esc" | tr -c 'A-Za-z0-9_./-' '?')"
+_k1071_conf="$WORK/projects-1071.conf"
+_k1071_stubs='
+    ui_error() { echo "error: $*"; }
+    ui_warn() { echo "warn: $*"; }
+    ui_detail() { echo "detail: $*"; }
+    ui_success() { echo "success: $*"; }
+    die() { echo "die: $*"; exit 1; }
+    log() { :; }
+    _tmp_track() { :; }
+'
+if [ -z "$_k1071_pr" ]; then
+    fail "projects_remove ESC drives: extract_func came back empty (config.sh drift) — drives skipped (issue #1071 M1)"
+else
+    # Drive 1 — the issue's named trigger: ESC argv, no conf match.
+    printf '/home/some-user-max-mustermann/proj-a\n' >"$_k1071_conf"
+    _k1071_rc=0
+    _k1071_out=$(sh -c "
+        $_k1071_stubs
+        confirm() { return 1; }
+        sudo() { \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    if [ "$_k1071_rc" -eq 0 ] &&
+        printf '%s' "$_k1071_out" | grep -qF "not found: $_k1071_show" &&
+        ! printf '%s' "$_k1071_out" | grep -qF "$(printf '\033')"; then
+        pass "config projects remove: not-found row renders the sanitized copy (issue #1071 M1)"
+    else
+        fail "projects remove not-found arm broken (rc=$_k1071_rc out=$(printf '%s' "$_k1071_out" | tr -d '\000-\037\177')) (issue #1071 M1)"
+    fi
+    # Drive 2 — confirm prompt + skip detail over the raw-ESC conf match.
+    printf '%s\n' "$_k1071_esc" >"$_k1071_conf"
+    _k1071_rc=0
+    _k1071_out=$(sh -c "
+        $_k1071_stubs
+        confirm() { echo \"confirm: \$*\"; return 1; }
+        sudo() { \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    if [ "$_k1071_rc" -eq 0 ] &&
+        printf '%s' "$_k1071_out" | grep -qF "confirm: Remove '$_k1071_show' from projects.conf?" &&
+        printf '%s' "$_k1071_out" | grep -qF "detail: skip $_k1071_show" &&
+        ! printf '%s' "$_k1071_out" | grep -qF "$(printf '\033')"; then
+        pass "config projects remove: confirm + skip rows render the sanitized copy (issue #1071 M1)"
+    else
+        fail "projects remove confirm/skip arm broken (rc=$_k1071_rc out=$(printf '%s' "$_k1071_out" | tr -d '\000-\037\177')) (issue #1071 M1)"
+    fi
+    # Drive 3 — success row + the operand half: raw $p removed the line.
+    printf '%s\n' "$_k1071_esc" >"$_k1071_conf"
+    _k1071_rc=0
+    _k1071_out=$(sh -c "
+        $_k1071_stubs
+        confirm() { return 0; }
+        sudo() { \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    if [ "$_k1071_rc" -eq 0 ] &&
+        printf '%s' "$_k1071_out" | grep -qF "success: removed $_k1071_show" &&
+        [ -f "$_k1071_conf" ] && [ ! -s "$_k1071_conf" ] &&
+        ! printf '%s' "$_k1071_out" | grep -qF "$(printf '\033')"; then
+        pass "config projects remove: success row sanitized + raw argv still did the rewrite (issue #1071 M1)"
+    else
+        fail "projects remove success arm broken (rc=$_k1071_rc out=$(printf '%s' "$_k1071_out" | tr -d '\000-\037\177')) (issue #1071 M1)"
+    fi
+    # Drive 4 — planted-directory die (#1043/#1045 a S1 arm): the sudo
+    # stub flips `test -d` true from the SECOND call (entry gate passes,
+    # the per-flip re-probe fires the die before any rewrite).
+    printf '%s\n' "$_k1071_esc" >"$_k1071_conf"
+    _k1071_rc=0
+    _k1071_out=$(sh -c "
+        $_k1071_stubs
+        confirm() { return 0; }
+        _sd_n=0
+        sudo() {
+            if [ \"\$1\" = \"test\" ] && [ \"\$2\" = \"-d\" ]; then
+                _sd_n=\$((_sd_n + 1))
+                [ \"\$_sd_n\" -ge 2 ]
+                return
+            fi
+            \"\$@\"
+        }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    if [ "$_k1071_rc" -eq 1 ] &&
+        printf '%s' "$_k1071_out" | grep -qF "it is a directory) — '$_k1071_show' NOT removed" &&
+        grep -qF "$(printf '\033')" "$_k1071_conf" &&
+        ! printf '%s' "$_k1071_out" | grep -qF "$(printf '\033')"; then
+        pass "config projects remove: planted-dir die row renders the sanitized copy, conf untouched (issue #1071 M1)"
+    else
+        fail "projects remove planted-dir die arm broken (rc=$_k1071_rc out=$(printf '%s' "$_k1071_out" | tr -d '\000-\037\177')) (issue #1071 M1)"
+    fi
+    # Drive 5 — grep-rc die (0.0.39h F4 arm): sudo grep fails rc 2, the
+    # die fires before the staging temp exists.
+    printf '%s\n' "$_k1071_esc" >"$_k1071_conf"
+    _k1071_rc=0
+    _k1071_out=$(sh -c "
+        $_k1071_stubs
+        confirm() { return 0; }
+        sudo() { if [ \"\$1\" = \"grep\" ]; then return 2; fi; \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    if [ "$_k1071_rc" -eq 1 ] &&
+        printf '%s' "$_k1071_out" | grep -qF "(grep rc 2) — '$_k1071_show' NOT removed" &&
+        grep -qF "$(printf '\033')" "$_k1071_conf" &&
+        ! printf '%s' "$_k1071_out" | grep -qF "$(printf '\033')"; then
+        pass "config projects remove: grep-rc die row renders the sanitized copy, conf untouched (issue #1071 M1)"
+    else
+        fail "projects remove grep-rc die arm broken (rc=$_k1071_rc out=$(printf '%s' "$_k1071_out" | tr -d '\000-\037\177')) (issue #1071 M1)"
+    fi
+fi
+
 suite_done "CLI dispatcher tests"
