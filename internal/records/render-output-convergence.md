@@ -156,7 +156,7 @@ Concentration: the six clusters #1056's table names (uninstall-core,
 setup-container-backend, install-core, update.sh, install.sh,
 uninstall.sh) hold 222 of the 383 echo rows (58%) — the same file
 ranking and order of magnitude. Per-file deltas against #1056's
-census are not like-for-like (its method differed; two of the six
+census are not like-for-like (its method differed; three of the six
 files are byte-identical between 669d3032 and 2e3eff33), so the
 arrow form is deliberately absent — #1075's sweep re-derives the
 per-file population. Estimate: Phases 1–3 ≈ 2+ weeks at 4–8 h/day

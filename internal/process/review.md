@@ -236,8 +236,10 @@ starts a round on its own. Your steps:
    pass and files EVERY finding — MED/HIGH included — as issues or
    ledger folds, bundled by topic (raw-interpolation render findings
    fold to the #1056 ledger per the convergence frontier — never
-   issues). Answer its work-order ask in the chat (the normal gate),
-   then merge the round PR once its closing summary is up.
+   issues, except that rule's new-channel MED+ arm). Answer its
+   work-order ask in the chat (the
+   normal gate), then merge the round PR once its closing summary is
+   up.
 2. **Work the required issues**: each post-tag MED/HIGH issue is its
    own single-case commission (fresh session, own PR, own loop)
    landing in master. LOW/INFO and pre-tag MED/HIGH stay backlog
