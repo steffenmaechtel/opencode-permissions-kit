@@ -3684,8 +3684,9 @@ fi
 # asserting the sanitized form AND the raw byte's absence. Drive 3 also
 # pins the operand half: the conf line is actually REMOVED, so raw $p did
 # the grep work. Drives 2-5 use a hand-edited raw-ESC conf fixture — the
-# only route a raw $p reaches the post-grep rows (the conf reader side
-# carries its own strips; #1012 a A8).
+# only route a raw $p reaches the post-grep rows (the conf DISPLAY reader
+# strips its rows, #1012 a A8; refresh()'s reader renders conf-derived
+# values raw — the #1075 Tier-A population, different value source).
 _k1071_pr="$(extract_func "$CONFIG" projects_remove)" || true
 _k1071_esc="$WORK/nosuch-root/x$(printf '\033')y"
 _k1071_show="$(printf '%s' "$_k1071_esc" | tr -c 'A-Za-z0-9_./-' '?')"

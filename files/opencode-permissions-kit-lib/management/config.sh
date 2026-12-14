@@ -646,7 +646,11 @@ projects_remove() {
         # remove path never runs project_path_sane — TARGETS is raw argv,
         # so every display row below renders the complement-form sanitized
         # copy (byte-identical with path-sane.sh's _pp_san). Raw $p stays
-        # every gate/argv operand: the conf match, the -v rewrite, the log.
+        # the gate/argv operands: the cd probe, the conf match, the -v
+        # rewrite. The log row stays raw by design (Tier B — the #1076
+        # population). The complement form also '?'-masks benign bytes in
+        # ACCEPTED values (non-ASCII, mid-path ~) — deliberate: the idiom's
+        # uniform shape; the raw operand keeps every removal exact.
         _pr_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
         if ! grep -qxF "$p" "$PROJECTS_CONF"; then
             ui_warn "not found: $_pr_show"
