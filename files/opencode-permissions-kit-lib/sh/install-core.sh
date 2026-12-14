@@ -677,6 +677,16 @@ do_plan_phase() {
     OC_BINARY_FOUND=""
     for loc in "$DEV_HOME/.opencode/bin/opencode" "/root/.opencode/bin/opencode" \
         "/usr/local/bin/opencode" "/usr/bin/opencode"; do
+        # Candidate display twin, per iteration (the _un_sd_f_disp shape):
+        # the announced row below names the candidate through the
+        # SANITIZED copy (#1073, the #921 path-allowlist idiom) — $loc
+        # derives from $DEV_HOME, the un-gated getent home, and the
+        # pickup gate checks containment/symlinks, never charset, so a
+        # control-byte home passes the gate and must not ride the
+        # preview row raw. The raw path stays every operand (the -x
+        # probe, the wrapper-symlink exclusion, the gate, the found
+        # stamp).
+        _oc_loc_disp="$(printf '%s' "$loc" | tr -c 'A-Za-z0-9_./-' '?')"
         # /usr/local/bin/opencode is skipped only as the kit WRAPPER
         # SYMLINK (present after any completed install — copying it over
         # the secured binary would deploy the wrapper script as the
@@ -692,7 +702,7 @@ do_plan_phase() {
                 continue
             fi
             OC_BINARY_FOUND="$loc"
-            ui_have "opencode binary" "$loc — will be secured under the kit"
+            ui_have "opencode binary" "$_oc_loc_disp — will be secured under the kit"
             break
         fi
     done
@@ -1803,12 +1813,21 @@ install_deploy_library() {
 # (#1007 a C1).
 pickup_source_sane() {
     _pss_loc="$1"
+    # The refusal rows below name the candidate through the SANITIZED
+    # display copy (#1073, the #921 path-allowlist twin idiom):
+    # _pss_loc derives from $DEV_HOME, the un-gated getent home, and
+    # dev_home_sane is a containment/symlink walk with no charset gate
+    # — a hand-edited passwd home with control bytes must not ride the
+    # gate-refusal rows raw (transcript-forgery class). Every byte
+    # outside the path allowlist becomes '?'; the raw candidate stays
+    # every operand (the walk, the case gate, the stat probe).
+    _pss_loc_disp="$(printf '%s' "$_pss_loc" | tr -c 'A-Za-z0-9_./-' '?')"
     if ! command -v dev_home_sane >/dev/null 2>&1 ||
         ! dev_home_sane "$DEV_HOME" "$_pss_loc"; then
-        ui_warn "skip $_pss_loc — a symlink in the chain to it (user-managed), or the""\
+        ui_warn "skip $_pss_loc_disp — a symlink in the chain to it (user-managed), or the""\
  home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update);""\
  not picking up an agent-replaceable binary source"
-        log "binary pickup skipped (link in the chain or gate unavailable): $_pss_loc"
+        log "binary pickup skipped (link in the chain or gate unavailable): $_pss_loc_disp"
         return 1
     fi
     case "$_pss_loc" in
@@ -1817,10 +1836,10 @@ pickup_source_sane() {
             _pss_src_uid="$(stat -c %u "$_pss_loc" 2>/dev/null || true)"
             if [ -z "$_pss_dev_uid" ] || [ -z "$_pss_src_uid" ] ||
                 [ "$_pss_src_uid" != "$_pss_dev_uid" ]; then
-                ui_warn "skip $_pss_loc — not owned by the developer user ($DEFAULT_USER):""\
+                ui_warn "skip $_pss_loc_disp — not owned by the developer user ($DEFAULT_USER):""\
  a foreign-owned binary in the developer home is a plant; install opencode manually""\
  as $DEFAULT_USER and re-run"
-                log "binary pickup skipped (foreign owner $_pss_src_uid, expected $_pss_dev_uid): $_pss_loc"
+                log "binary pickup skipped (foreign owner $_pss_src_uid, expected $_pss_dev_uid): $_pss_loc_disp"
                 return 1
             fi
             ;;
@@ -2000,6 +2019,16 @@ do_deploy_phase() {
 
     for loc in "$DEV_HOME/.opencode/bin/opencode" "/root/.opencode/bin/opencode" \
         "/usr/local/bin/opencode" "/usr/bin/opencode"; do
+        # Candidate display twin, per iteration (the _un_sd_f_disp
+        # shape): the prompt and copy rows below name the candidate
+        # through the SANITIZED copy (#1073, the #921 path-allowlist
+        # idiom) — $loc derives from $DEV_HOME, the un-gated getent
+        # home, and the pickup gate checks containment/symlinks, never
+        # charset, so a control-byte home that passes the gate must not
+        # ride these rows raw. The raw path stays every operand (the -x
+        # probe, the wrapper-symlink exclusion, the gate and its
+        # re-checks, the backup cp, the copy, shadow removal).
+        _oc_loc_disp="$(printf '%s' "$loc" | tr -c 'A-Za-z0-9_./-' '?')"
         # Same symlink-aware /usr/local/bin/opencode exclusion as the
         # inventory loop in do_plan_phase (issue #372 I4): the wrapper
         # symlink is never a pickup source; a real file is.
@@ -2011,7 +2040,8 @@ do_deploy_phase() {
                 _oc_pickup_refused=true
                 continue
             fi
-            ans=$(_yes_no_backup_menu "opencode binary found at $loc. Copy to system path and secure with wrapper?")
+            ans=$(_yes_no_backup_menu "opencode binary found at $_oc_loc_disp. Copy to system path""\
+ and secure with wrapper?")
             case "$ans" in
                 y)
                     # L5 scan-then-act re-check (#1007 a B2): the gate ran
@@ -2031,15 +2061,16 @@ do_deploy_phase() {
                     sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
                     copy_binary_atomic "$loc" "$SYSTEM_BIN" ||
                         {
-                            echo "error: copying the opencode binary $loc -> $SYSTEM_BIN failed — aborting" >&2
-                            log "binary copy FAILED: $loc -> $SYSTEM_BIN"
+                            echo "error: copying the opencode binary $_oc_loc_disp""\
+ -> $SYSTEM_BIN failed — aborting" >&2
+                            log "binary copy FAILED: $_oc_loc_disp -> $SYSTEM_BIN"
                             exit 1
                         }
                     secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"
                     remove_shadow_binary "$loc"
                     opencode_found=true
                     echo "Copied to $SYSTEM_BIN."
-                    log "binary copied: $loc -> $SYSTEM_BIN"
+                    log "binary copied: $_oc_loc_disp -> $SYSTEM_BIN"
                     break
                     ;;
                 b)
@@ -2064,15 +2095,16 @@ do_deploy_phase() {
                     sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
                     copy_binary_atomic "$loc" "$SYSTEM_BIN" ||
                         {
-                            echo "error: copying the opencode binary $loc -> $SYSTEM_BIN failed — aborting" >&2
-                            log "binary copy FAILED: $loc -> $SYSTEM_BIN"
+                            echo "error: copying the opencode binary $_oc_loc_disp""\
+ -> $SYSTEM_BIN failed — aborting" >&2
+                            log "binary copy FAILED: $_oc_loc_disp -> $SYSTEM_BIN"
                             exit 1
                         }
                     secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"
                     remove_shadow_binary "$loc"
                     opencode_found=true
                     echo "Copied to $SYSTEM_BIN. $_ocb_bk"
-                    log "binary copied: $loc -> $SYSTEM_BIN ($_ocb_bk)"
+                    log "binary copied: $_oc_loc_disp -> $SYSTEM_BIN ($_ocb_bk)"
                     break
                     ;;
                 n)

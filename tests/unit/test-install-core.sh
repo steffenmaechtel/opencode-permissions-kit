@@ -342,13 +342,15 @@ fi
 # kit-installed host the official-installer arm is unreachable and a
 # drive cannot reach the rows deterministically. The arm + row pins above
 # carry the twins (a whole-hunk revert reds them; the class's behavioral
-# proof lives on the drivable uninstall and reuse-guard sites).
-# Recorded same-class beyond the bundle (work-order material, NOT fixed
-# here — the scope brake): the pickup-loop copy rows render the raw
-# `$loc` candidate (which derives from the same DEV_HOME probe) —
-# files/opencode-permissions-kit-lib/sh/install-core.sh "binary copy
-# FAILED: $loc -> $SYSTEM_BIN", the matching error echo and the
-# "binary copied" log row.
+# proof lives on the drivable uninstall and reuse-guard sites). The
+# same-class beyond-bundle gap recorded here at filing time — the
+# pickup-loop copy rows rendering the raw `$loc` candidate ("binary copy
+# FAILED: $loc -> $SYSTEM_BIN", the matching error echo and the "binary
+# copied" log row) — became issue #1073 and is fixed with its own twin
+# block (arm + row pins + ESC drives) in this suite; the pr-01072 B4
+# reachability constraint does not apply to those rows (the SYSTEM_BIN
+# reuse arm pre-sets opencode_found but does not exit — the loop runs
+# unconditionally after it) (pr-01079 a C1).
 
 # --- 5b. install_getent_home_warn (issue #958): the getent-less dev-home row -------
 # The DEV_HOME fallback is silent by design (the resolution site's
@@ -3259,6 +3261,245 @@ else
 fi
 check_live "refused prompt names all 3 causes (#1007 b A3)" "$LIB" \
     -qF 'foreign owner, or the gate unavailable'
+
+# --- issue #1073: the pickup render family — candidate display twins ----------
+# Every transcript render of the binary-pickup candidate ($loc /
+# $_pss_loc) names it through the #921 path-allowlist display twin: the
+# candidate derives from $DEV_HOME, the un-gated getent home, and the
+# pickup gates (pickup_source_sane / dev_home_sane) are
+# containment/symlink walks with no charset gate, so a hand-edited
+# root-owned passwd home with control bytes passed the gate and rode the
+# preview/prompt/copy/refusal rows raw. Arm pins for the twins
+# (site-unique), row pins per render fragment (wrapped rows per wrap
+# fragment), behavioral ESC drives per surface: the refusal rows via the
+# #965 _pss_run harness (planted candidates), the prompt row via the
+# _yes_no_backup_menu seam, the copy rows via a copy_binary_atomic stub
+# on the extracted deploy loop — the pr-01072 B4 reachability constraint
+# does NOT apply (the SYSTEM_BIN reuse arm pre-sets opencode_found but
+# does not exit — the loop runs unconditionally after it) (pr-01079 a C1).
+# The plan-preview row's drive is DECLINED per the pin-cost budget (LOW
+# row; the issue names no seam for it; a do_plan_phase drive would be a
+# ~45-line fixture — the arm + row pins carry it, accepted residual).
+check_live "install arms the pickup gate refusal rows with a candidate display twin (#1073)" \
+    "$LIB" -qF '_pss_loc_disp="$(printf'
+# the two loops share one twin spelling — the loop arms pin by count
+_oc1073_twins=$(live_src "$LIB" | grep -cF '_oc_loc_disp="$(printf' || true)
+if [ "$_oc1073_twins" -eq 2 ]; then
+    pass "install arms both pickup loops with the candidate display twin ($_oc1073_twins/2) (#1073)"
+else
+    fail "install loop twin arm count drifted ($_oc1073_twins/2: plan preview, deploy pickup) (#1073)"
+fi
+# Row pins per render fragment (the wrapped rows pinned per wrap fragment
+# — a contiguity needle would red on the dq-splice wrap itself).
+check_live "preview row renders the candidate twin (#1073)" "$LIB" \
+    -qF 'opencode binary" "$_oc_loc_disp — will be secured under the kit"'
+check_live "pickup prompt row renders the candidate twin — wrap fragment 1 (#1073)" "$LIB" \
+    -qF 'opencode binary found at $_oc_loc_disp. Copy to system path""\'
+check_live "pickup prompt row renders the candidate twin — wrap fragment 2 (#1073)" "$LIB" \
+    -qF ' and secure with wrapper?")'
+check_live "gate link-refusal warn renders the candidate twin — wrap fragment (#1073)" "$LIB" \
+    -qF 'skip $_pss_loc_disp — a symlink in the chain to it (user-managed), or the""\'
+check_live "gate link-refusal log renders the candidate twin (#1073)" "$LIB" \
+    -qF 'binary pickup skipped (link in the chain or gate unavailable): $_pss_loc_disp'
+check_live "gate foreign-owner warn renders the candidate twin — wrap fragment (#1073)" "$LIB" \
+    -qF 'skip $_pss_loc_disp — not owned by the developer user ($DEFAULT_USER):""\'
+check_live "gate foreign-owner log renders the candidate twin (#1073)" "$LIB" \
+    -qF 'expected $_pss_dev_uid): $_pss_loc_disp'
+# the y and b arms carry byte-identical error/log twins — the pairs pin
+# by count (2), the b-arm's backup-note suffix pins singly.
+_oc1073_failed=$(live_src "$LIB" | grep -cF 'binary copy FAILED: $_oc_loc_disp -> $SYSTEM_BIN' || true)
+if [ "$_oc1073_failed" -eq 2 ]; then
+    pass "copy FAILED rows render the candidate twin in both arms ($_oc1073_failed/2) (#1073)"
+else
+    fail "copy FAILED twin count drifted ($_oc1073_failed/2: y arm, b arm) (#1073)"
+fi
+_oc1073_copied=$(live_src "$LIB" | grep -cF 'log "binary copied: $_oc_loc_disp -> $SYSTEM_BIN' || true)
+if [ "$_oc1073_copied" -eq 2 ]; then
+    pass "binary copied rows render the candidate twin in both arms ($_oc1073_copied/2) (#1073)"
+else
+    fail "binary copied twin count drifted ($_oc1073_copied/2: y arm, b arm) (#1073)"
+fi
+_oc1073_errwrap=$(live_src "$LIB" | grep -cF 'binary $_oc_loc_disp""\' || true)
+if [ "$_oc1073_errwrap" -eq 2 ]; then
+    pass "copy error rows render the candidate twin — wrap fragment in both arms ($_oc1073_errwrap/2) (#1073)"
+else
+    fail "copy error wrap-fragment count drifted ($_oc1073_errwrap/2: y arm, b arm) (#1073)"
+fi
+check_live "b-arm copied row carries the backup note (#1073)" "$LIB" \
+    -qF 'binary copied: $_oc_loc_disp -> $SYSTEM_BIN ($_ocb_bk)'
+
+# ESC drive 1 — the gate refusal rows over a hostile candidate (the
+# #1007 refusal-arm fixtures are the in-file model). The foreign-owner
+# arm's capture holds ONLY the gate's refusal rows (the walk passed
+# silently before the ownership refusal), so the no-raw-byte assert runs
+# over the whole capture; the unresolvable DEFAULT_USER is the same
+# fail-closed comparison arm the #965 fixture models (no second account
+# needed). The planted-symlink arm asserts the scrubbed rows positively;
+# its capture additionally carries dev_home_sane's own raw WARNING row
+# (staged-write.sh renders the walk base unscrubbed — a #1056 population
+# row beyond this issue's file scope), so no whole-capture no-ESC assert
+# runs there.
+_1073_home="$WORK/pss1073/ho$(printf '\033')me"
+mkdir -p "${_1073_home:?}/.opencode/bin"
+cp "$_pss_w/home/real/opencode" "${_1073_home:?}/.opencode/bin/opencode"
+_1073_loc="${_1073_home}/.opencode/bin/opencode"
+_1073_disp="$(printf '%s' "$_1073_loc" | tr -c 'A-Za-z0-9_./-' '?')"
+_1073_out="$(_pss_run "$_1073_home" "untest-dev1073" "$_1073_loc" "$STAGEDWRITE")"
+if printf '%s' "$_1073_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_1073_out" | grep -qF "skip $_1073_disp — not owned by the developer user" &&
+    printf '%s' "$_1073_out" | grep -qF "expected ): $_1073_disp" &&
+    ! printf '%s' "$_1073_out" | grep -q "$(printf '\033')"; then
+    pass "pickup gate: ESC-byte candidate renders the scrubbed twin on the foreign-owner refusal (#1073)"
+else
+    fail "pickup gate foreign-owner ESC drive broken (out=$(printf '%s' "$_1073_out" | tr -d '\000-\037\177')) (#1073)"
+fi
+rm -f "${_1073_home:?}/.opencode/bin/opencode"
+cp "$_pss_w/home/real/opencode" "${_1073_home:?}/.opencode/real-opencode"
+ln -s "${_1073_home}/.opencode/real-opencode" "${_1073_home:?}/.opencode/bin/opencode"
+_1073_out="$(_pss_run "$_1073_home" "$(id -un)" "$_1073_loc" "$STAGEDWRITE")"
+if printf '%s' "$_1073_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_1073_out" | grep -qF "skip $_1073_disp — a symlink in the chain to it" &&
+    printf '%s' "$_1073_out" | grep -qF "gate unavailable): $_1073_disp"; then
+    pass "pickup gate: ESC-byte candidate renders the scrubbed twin on the link refusal (#1073)"
+else
+    fail "pickup gate link-refusal ESC drive broken (out=$(printf '%s' "$_1073_out" | tr -d '\000-\037\177')) (#1073)"
+fi
+rm -f "${_1073_home:?}/.opencode/bin/opencode" "${_1073_home:?}/.opencode/real-opencode"
+
+# ESC drives 2–5 — the deploy pickup loop (prompt row + copy rows). The
+# loop is extracted by span (the LAST `for loc in` — the preview loop
+# carries the identical header, so tail -1; the end anchor is the loop's
+# own 4-space done) and driven with the REAL gate (the _pss_src capture
+# plus staged-write.sh) and seam stubs. The menu stub prints its prompt
+# row to stderr and answers via stdout (the $() seam); the copy/shadow
+# stubs log their RAW argv to a separate operand fd — splitting the
+# channels keeps the raw operand bytes OUT of the transcript capture
+# (the no-raw-byte assert stays whole-capture) while the operand log
+# proves the twin never became an operand (raw stays every operand).
+# Extraction is rc-guarded at every leg (pr-01079 a B1): a drifted lib
+# must come back EMPTY with a nonzero rc — the caller fails loud as a
+# counted row — never abort the suite mid-run under set -e (the
+# unguarded shape died in a raw sed error before this block's own fail
+# row). The span returns through the eval-indirection out-var so the
+# B1 drift drive can exercise the guard without clobbering the real
+# span the drives consume.
+_p1073_extract() { # <lib-source> <out-var> — rc nonzero when not extractable
+    _p1073_start="$(grep -n '^    for loc in "\$DEV_HOME' "$1" | tail -1 | cut -d: -f1)" || true
+    [ -n "$_p1073_start" ] || return 1
+    _p1073_rel="$(sed -n "${_p1073_start},\$p" "$1" | grep -nm1 '^    done$' | cut -d: -f1)" || true
+    [ -n "$_p1073_rel" ] || return 1
+    _p1073_span="$(sed -n "${_p1073_start},$((_p1073_start + _p1073_rel - 1))p" "$1")" || true
+    [ -n "$_p1073_span" ] || return 1
+    eval "$2=\$_p1073_span"
+    return 0
+}
+_p1073_loop=""
+_p1073_extract "$LIB" _p1073_loop || true
+if [ -n "$_p1073_loop" ] &&
+    printf '%s' "$_p1073_loop" | grep -qF '_yes_no_backup_menu' &&
+    printf '%s' "$_p1073_loop" | grep -qF 'copy_binary_atomic "$loc"'; then
+    pass "deploy pickup loop extractable by span (header + arms ride the capture) (pr-01079 a B1)"
+else
+    fail "deploy pickup loop not extractable by span — drives run empty and red below (pr-01079 a B1)"
+fi
+# B1's own discrimination drive: a drifted lib (the loop header gone)
+# must come back EMPTY with a nonzero rc — the abort shape this guard
+# closes would die before this line under set -e.
+_p1073_drift="$WORK/p1073-drifted-lib.sh"
+grep -v '^    for loc in "\$DEV_HOME' "$LIB" >"${_p1073_drift:?}"
+_p1073_b1_rc=0
+_p1073_b1_span=""
+_p1073_extract "$_p1073_drift" _p1073_b1_span || _p1073_b1_rc=$?
+if [ "$_p1073_b1_rc" -ne 0 ] && [ -z "$_p1073_b1_span" ]; then
+    pass "loop extraction fails loud (nonzero rc + empty span) on a drifted lib (pr-01079 a B1)"
+else
+    fail "loop extraction drift arm broken (rc=$_p1073_b1_rc, span=${#_p1073_b1_span}) (pr-01079 a B1)"
+fi
+_p1073_w="$WORK/p1073"
+_p1073_home="${_p1073_w:?}/ho$(printf '\033')me"
+mkdir -p "${_p1073_home:?}/.opencode/bin" "${_p1073_w:?}/sysbin" "${_p1073_w:?}/backup"
+cp "$_pss_w/home/real/opencode" "${_p1073_home:?}/.opencode/bin/opencode"
+_p1073_loc="${_p1073_home}/.opencode/bin/opencode"
+_p1073_disp="$(printf '%s' "$_p1073_loc" | tr -c 'A-Za-z0-9_./-' '?')"
+_p1073_sys="${_p1073_w}/sysbin/opencode"
+: >"${_p1073_w:?}/operands.log"
+_p1073_run() { # <answer> <copy-mode: fail|ok> — drives the extracted loop
+    sh -c '
+        _ans="$2"
+        _copymode="$3"
+        DEV_HOME="$6"
+        DEFAULT_USER="$7"
+        SYSTEM_BIN="$8"
+        BACKUP_DIR="$9"
+        opencode_found=false
+        _oc_pickup_refused=false
+        [ -z "$5" ] || . "$5"
+        eval "$4"
+        ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
+        log() { printf "log: %s\n" "$*" >&2; }
+        echo() { printf "echo: %s\n" "$*" >&2; }
+        _yes_no_backup_menu() { printf "menu: %s\n" "$1" >&2; printf "%s\n" "$_ans"; }
+        copy_binary_atomic() { printf "copy: %s -> %s\n" "$1" "$2" >&3; [ "$_copymode" = ok ]; }
+        secure_binary() { printf "secure: %s\n" "$1" >&3; }
+        remove_shadow_binary() { printf "shadow: %s\n" "$1" >&3; }
+        sudo() { :; }
+        eval "$1"
+    ' _ "$_p1073_loop" "$1" "$2" "$_pss_src" "$STAGEDWRITE" \
+        "$_p1073_home" "$(id -un)" "$_p1073_sys" "${_p1073_w:?}/backup" \
+        2>&1 3>>"${_p1073_w:?}/operands.log"
+}
+# arm 2 — the prompt row over the menu seam; the n-arm's exit 1 is the
+# arm-completion marker and no copy arm may fire.
+_p1073_rc=0
+_p1073_out="$(_p1073_run n fail)" || _p1073_rc=$?
+if [ "$_p1073_rc" -eq 1 ] &&
+    printf '%s' "$_p1073_out" | grep -qF "menu: opencode binary found at $_p1073_disp. Copy to system path" &&
+    printf '%s' "$_p1073_out" | grep -qF 'echo: Aborted.' &&
+    ! printf '%s' "$_p1073_out" | grep -q "$(printf '\033')"; then
+    pass "pickup prompt row renders the scrubbed twin over the menu seam (#1073)"
+else
+    fail "pickup prompt ESC drive broken (rc=$_p1073_rc out=$(printf '%s' "$_p1073_out" | tr -d '\000-\037\177')) (#1073)"
+fi
+# arm 3 — the y-arm copy-failure rows: the scrubbed error echo + FAILED
+# log, the raw candidate as the copy OPERAND (never the twin).
+_p1073_rc=0
+_p1073_out="$(_p1073_run y fail)" || _p1073_rc=$?
+_p1073_ops="$(cat "${_p1073_w:?}/operands.log")"
+if [ "$_p1073_rc" -eq 1 ] &&
+    printf '%s' "$_p1073_out" | grep -qF "echo: error: copying the opencode binary $_p1073_disp ->" &&
+    printf '%s' "$_p1073_out" | grep -qF "log: binary copy FAILED: $_p1073_disp ->" &&
+    ! printf '%s' "$_p1073_out" | grep -q "$(printf '\033')" &&
+    printf '%s' "$_p1073_ops" | grep -qF "copy: $_p1073_loc ->" &&
+    ! printf '%s' "$_p1073_ops" | grep -qF "copy: $_p1073_disp"; then
+    pass "y-arm copy-failure rows render the scrubbed twin; the raw candidate stays the operand (#1073)"
+else
+    fail "pickup y-arm copy-failure ESC drive broken (rc=$_p1073_rc out=$(printf '%s' "$_p1073_out" | tr -d '\000-\037\177')) (#1073)"
+fi
+# arm 4 — the y-arm success row, operand integrity on copy + shadow.
+_p1073_rc=0
+_p1073_out="$(_p1073_run y ok)" || _p1073_rc=$?
+_p1073_ops="$(cat "${_p1073_w:?}/operands.log")"
+if [ "$_p1073_rc" -eq 0 ] &&
+    printf '%s' "$_p1073_out" | grep -qF "log: binary copied: $_p1073_disp -> $_p1073_sys" &&
+    ! printf '%s' "$_p1073_out" | grep -q "$(printf '\033')" &&
+    printf '%s' "$_p1073_ops" | grep -qF "shadow: $_p1073_loc" &&
+    ! printf '%s' "$_p1073_ops" | grep -qF "shadow: $_p1073_disp"; then
+    pass "y-arm copied row renders the scrubbed twin; copy + shadow keep the raw operand (#1073)"
+else
+    fail "pickup y-arm copy-success ESC drive broken (rc=$_p1073_rc out=$(printf '%s' "$_p1073_out" | tr -d '\000-\037\177')) (#1073)"
+fi
+# arm 5 — the b-arm success row with the backup note; the backup cp is
+# the REAL cp (raw operand) — its output file is the evidence.
+_p1073_rc=0
+_p1073_out="$(_p1073_run b ok)" || _p1073_rc=$?
+if [ "$_p1073_rc" -eq 0 ] &&
+    printf '%s' "$_p1073_out" | grep -qF "log: binary copied: $_p1073_disp -> $_p1073_sys (Backup saved.)" &&
+    ! printf '%s' "$_p1073_out" | grep -q "$(printf '\033')" &&
+    [ -f "${_p1073_w:?}/backup/opencode-binary" ]; then
+    pass "b-arm copied row renders the scrubbed twin + backup note; the backup cp ran on the raw operand (#1073)"
+else
+    fail "pickup b-arm ESC drive broken (rc=$_p1073_rc out=$(printf '%s' "$_p1073_out" | tr -d '\000-\037\177')) (#1073)"
+fi
 
 # Structural riders for the arms whose behavioral legs live on sibling
 # shapes: the heredoc staging guard, the DDEV warn arms and the install-side
