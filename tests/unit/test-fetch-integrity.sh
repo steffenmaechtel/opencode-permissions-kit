@@ -484,17 +484,18 @@ else
 fi
 
 # --- #1075 pr 2: the expected-digest row renders the fetched field twin ------
-# $_ksc_want is awk field 1 of the FETCHED manifest line. C0+DEL twin,
+# $_ksc_want is awk field 1 of the manifest line. C0+DEL twin,
 # printf-side renderer (#1083 a A1). Reachability note (the per-row
-# re-verify the wave owes): fetch_kit's _kit_sums_fetch shape-gates the
-# whole manifest (`grep -vEq '^[0-9a-f]{64} …'`) in BOTH siblings — the
-# census's recorded divergence is at the CHECK arm (install.sh's twin arm
-# carries its own grep gate, update.sh's arm takes the awk field raw), so
-# a hostile render is not reachable through the full fetch flow today.
-# The twin is the defensive display scrub for arm-level drift (a future
-# caller handing _kit_sums_check an ungated manifest); the drive exercises
-# the REAL check helpers directly over an ESC-bearing manifest — the exact
-# surface the row renders.
+# re-verify the wave owes; the sibling-divergence phrasing corrected in
+# the pr-01085 round-b B1 finding): fetch_kit's _kit_sums_fetch
+# shape-gates the whole manifest (`grep -vEq '^[0-9a-f]{64} …'`) in BOTH
+# siblings, and both check arms take the awk field raw — no sibling
+# divergence exists at head (the census's ":172" record misattributed
+# the fetch gate to the check arm). A hostile render is not reachable
+# through the full fetch flow today; the twin is the defensive display
+# scrub for arm-level drift (a future caller handing _kit_sums_check an
+# ungated manifest); the drive exercises the REAL check helpers directly
+# over an ESC-bearing manifest — the exact surface the row renders.
 FIXSUMS="$WORK/fix-sums-esc"
 build_fixture "$FIXSUMS"
 printf 'ab\033cd0  files/etc/umask.sh\n' >"$FIXSUMS/SHA256SUMS"

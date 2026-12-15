@@ -432,10 +432,13 @@ handover_core() {
     # fallback in the else arm) — a foreign system value the operator must
     # read back, so the C0+DEL value idiom; backslash survives the strip
     # (winbind-style DOMAIN\group), so the rows below render printf-side
-    # (#1083 a A1). Every terminal render of this variable — the three
-    # rows in the loops and the real-run progress row — uses the twin
-    # (the progress row covered since the pr-01085 round-a A2/B3/D1
-    # finding). Raw $_ho_group stays the chown/chmod currency.
+    # (#1083 a A1). The three loop rows and the real-run progress row
+    # render the twin (the progress row covered since the pr-01085
+    # round-a A2/B3/D1 finding). The group-existence refusal in the
+    # live-wins else arm renders the raw value — which there is always
+    # the gate-clean conf value or the literal fallback (the live-wins
+    # value never reaches that arm: it exists only when the probe
+    # returned empty). Raw $_ho_group stays the chown/chmod currency.
     _ho_group_show="$(printf '%s' "$_ho_group" | tr -d '\000-\037\177')"
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue

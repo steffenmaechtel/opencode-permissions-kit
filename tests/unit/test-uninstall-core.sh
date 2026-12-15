@@ -3837,12 +3837,14 @@ ln -s plugins-real "${_tui_esc_home:?}/.config/opencode/plugins"
 _tui_fn="$(extract_func "$LIB" un_tui_plugins_remove |
     sed "s|/usr/local/lib/opencode-permissions-kit/py/tui-register.py|$WORK/tui-register-marker|g")"
 : >"$WORK/tui-register-marker" && chmod 755 "$WORK/tui-register-marker"
-_tui_run() { # <dev_home_sane-rc> [un_rc_q-rc] — runs the REAL loop body
+_tui_run() { # <dev_home_sane-rc> — runs the REAL loop body; the un_rc_q
+    # failure mode rides the _tui_rcq GLOBAL (set before the call:
+    # 1 = fail-and-accumulate, else the success stub) — not a positional.
     sh -c '
         ESC_HOME="$1" DEV_RC="$2" RCQ_RC="$3"
         log() { printf "log: %s\n" "$*"; }
         case "${RCQ_RC:-0}" in
-            1) un_rc_q() { _un_partial="$_un_partial rm"; return 1; } ;;
+            1) un_rc_q() { _un_revert_failed=1; _un_partial="${_un_partial:+$_un_partial, }$1 failed"; } ;;
             *) un_rc_q() { return 0; } ;;
         esac
         agent_home_sane() { case "$2" in "$ESC_HOME"/*) return 0 ;; *) return 1 ;; esac; }

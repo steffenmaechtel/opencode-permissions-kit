@@ -422,8 +422,13 @@ fi
 # guard only — the anchors bound the range; the bound follows the loop's
 # grown size (the #977 a Q2 gate insert grew the region 34→51 lines:
 # comment +5, dev gate +6, leaf checks +6; a tight bound truncates the
-# block and the count pin reds mid-wave).
-PLGSEC="$(sed -n '/for _un_dir in/,/^        done$/p' "$UNINSTALL_CORE" | head -60)"
+# block and the count pin reds mid-wave; the #1075 pr-2 twin + its
+# comment grew it 51→63 — the old 60 bound TRUNCATED SILENTLY (the
+# round-a B5 "growth reds loud" model was wrong: the pinned fragments
+# sit above the cut, so growth past the bound is invisible on green
+# runs), fixed in the pr-01085 round-b B2 finding: the bound follows the
+# region again, with margin).
+PLGSEC="$(sed -n '/for _un_dir in/,/^        done$/p' "$UNINSTALL_CORE" | head -80)"
 # Comment-strip rider (#261, the #244 g W1 class — sweep find beyond the
 # issue list): the extracted block is stripped before counting, so a
 # commented-out un_rc_q call stops counting; full-line comments only

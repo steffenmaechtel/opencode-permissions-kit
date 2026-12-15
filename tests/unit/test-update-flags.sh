@@ -2524,7 +2524,7 @@ check "uninstall.md: the safe.directory survival claim distinguishes wildcard fr
     grep -qF 'cannot be told apart from the kit' "$UNINSTALL_MD"
 
 # --- #1075 pr 2: the operator-input rows render display twins -------------------
-# Three rows, one discipline per idiom: the channel-ref refusal (:116) and
+# Three rows, one discipline per idiom: the channel-ref refusal and
 # the unknown-option refusal render operator input the operator must read
 # back — C0+DEL (faithful printable bytes), printf-side renderer (#1083 a
 # A1: the strip keeps backslash; dash echo would re-materialize
