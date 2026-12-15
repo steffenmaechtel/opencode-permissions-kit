@@ -215,7 +215,13 @@ esac
 # when even the fallback cd fails, ddev runs with the inherited cwd as
 # before.
 if ! [ -x . ]; then
-    echo "ddev-as-opencode: current directory is not accessible to the opencode user - continuing in $HOME" >&2
+    # Display twin (#1075 Tier A pr 2): $HOME is the getent-derived home
+    # (OC_HOME). Path-shaped value: the A4 charset strip (pr-01066 a A4); it
+    # masks backslash, so the echo row stays byte-safe. Raw $HOME stays the
+    # cd operand.
+    _dao_home_show="$(printf '%s' "$HOME" | tr -c 'A-Za-z0-9_./-' '?')"
+    echo "ddev-as-opencode: current directory is not accessible to the opencode""\
+ user - continuing in $_dao_home_show" >&2
     cd "$HOME" 2>/dev/null || true
 fi
 

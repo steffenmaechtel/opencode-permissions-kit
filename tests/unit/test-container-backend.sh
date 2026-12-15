@@ -885,4 +885,47 @@ else
     fail "subuid gate dead probe must abort named (rc=$_cb902_rc out=$_cb902_out) (#902 a A4, b B7)"
 fi
 
+# --- #1075 pr 2: the unknown-arg refusal renders the argv twin ----------------
+# :66 renders operator argv raw — a foreign value the operator must read
+# back, so the C0+DEL value idiom (faithful printable bytes) with the
+# printf-side renderer (#1083 a A1: the strip keeps backslash; dash echo
+# would re-materialize text-spelled escapes). Two legs: a RAW ESC byte in
+# argv must not re-materialize, and a TEXT-spelled '\033' must render
+# verbatim without becoming a real ESC byte (the A1 renderer hole). The
+# capture is the refusal only (the script exits at the gate) — the absence
+# leg is sound unscoped.
+_cb_esc_run() { # $1 = the arg to plant — captures rc + output
+    _cbesc_rc=0
+    _cbesc_out="$(sh "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/bin/setup-container-backend" "$1" 2>&1)" || _cbesc_rc=$?
+}
+_cb_esc_run "bad$(printf '\033')arg"
+if [ "$_cbesc_rc" -eq 1 ] &&
+    printf '%s' "$_cbesc_out" | grep -qF "unknown arg 'badarg'" &&
+    ! printf '%s' "$_cbesc_out" | grep -q "$(printf '\033')"; then
+    pass "unknown-arg refusal: ESC argv renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "unknown-arg ESC scrub broken (rc=$_cbesc_rc out=$(printf '%s' "$_cbesc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_cb_esc_run 'bad\033arg'
+if [ "$_cbesc_rc" -eq 1 ] &&
+    printf '%s' "$_cbesc_out" | grep -qF "unknown arg 'bad\\033arg'" &&
+    ! printf '%s' "$_cbesc_out" | grep -q "$(printf '\033')"; then
+    pass "unknown-arg refusal: text-spelled escape renders verbatim, never a real ESC (#1075 pr 2, #1083 a A1 renderer)"
+else
+    fail "unknown-arg text-spelled leg broken (rc=$_cbesc_rc out=$(printf '%s' "$_cbesc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "unknown-arg refusal arms the display twin (construct pin, #1075 pr 2)" \
+    "$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend" -Fq '_scb_arg_show="$(printf'
+check_live "unknown-arg refusal renders the twin (row pin, #1075 pr 2)" \
+    "$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend" -Fq "unknown arg '\$_scb_arg_show'"
+# The unknown-backend twin (:507): BACKEND is assigned only inside the
+# vocabulary case today, so a hostile render is not argv-reachable — the
+# twin is the defensive display scrub for assignment drift; the construct
+# pin holds it, the ESC drive rides the unknown-arg arm (the file's real
+# operator-argv seam).
+check_live "unknown-backend refusal arms the display twin (construct pin, #1075 pr 2)" \
+    "$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend" -Fq '_scb_backend_show="$(printf'
+check_live "unknown-backend refusal renders the twin (row pin, #1075 pr 2)" \
+    "$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend" -Fq "Unknown backend: \$_scb_backend_show"
+
 suite_done "container backend tests"

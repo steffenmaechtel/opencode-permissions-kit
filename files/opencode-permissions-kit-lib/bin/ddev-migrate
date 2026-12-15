@@ -217,7 +217,12 @@ case "${1:-}" in
                 fi
             done
         else
-            echo "ddev registry of $dm_user:"
+            # Same helper twin as the roots header above (#1075 Tier A pr 2,
+            # the census twin of the pr-01078 ledger line's arm): $dm_user is
+            # operator argv; _ddev_migrate_show is the block's own idiom
+            # (collapses LF and non-printables, backslash runs included —
+            # byte-safe in any renderer; printf keeps the sibling form).
+            printf '%s\n' "ddev registry of $(_ddev_migrate_show "$dm_user"):"
             # Bare list, same scrub over the whole line (the #646 list-arm
             # idiom, run-collapsing): the parser's output is registry-
             # derived, not operator-typed.

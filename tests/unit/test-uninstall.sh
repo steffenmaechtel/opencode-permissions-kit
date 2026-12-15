@@ -479,6 +479,24 @@ live_src "$UNINSTALL" | grep -F "printf" | grep -qF 'uninstall-core.sh exists bu
     pass "unreadable uninstall-core row renders through printf (#953)" ||
     fail "unreadable uninstall-core row must render through printf (#953)"
 
+# --- #1075 pr 2: the unknown-option refusal renders the argv twin -------------
+# C0+DEL value idiom (faithful display of refused operator argv), printf-side
+# renderer (#1083 a A1). The capture is the refusal pair only (the script
+# exits) — the absence leg is sound unscoped.
+_uni_esc_rc=0
+_uni_esc_out="$(sh "$UNINSTALL" "--bad$(printf '\033')opt" 2>&1)" || _uni_esc_rc=$?
+if [ "$_uni_esc_rc" -eq 1 ] &&
+    printf '%s' "$_uni_esc_out" | grep -qF 'error: unknown option: --badopt' &&
+    ! printf '%s' "$_uni_esc_out" | grep -q "$(printf '\033')"; then
+    pass "uninstall unknown-option refusal: ESC argv renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "uninstall unknown-option ESC scrub broken (rc=$_uni_esc_rc out=$(printf '%s' "$_uni_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "uninstall unknown-option refusal arms the display twin (construct pin, #1075 pr 2)" \
+    "$UNINSTALL" -Fq '_uni_opt_show="$(printf'
+check_live "uninstall unknown-option refusal renders the twin (row pin, #1075 pr 2)" \
+    "$UNINSTALL" -Fq 'error: unknown option: $_uni_opt_show'
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

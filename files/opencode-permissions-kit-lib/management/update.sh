@@ -113,7 +113,14 @@ KIT_BRANCH="${KIT_BRANCH:-${_kit_stamped_channel:-master}}"
 # (review 0.0.39b S1).
 case "$KIT_BRANCH" in
     *[!A-Za-z0-9._/-]* | *..*)
-        echo "error: channel ref '$KIT_BRANCH' is invalid — a ref is letters, digits, ""\
+        # Display twin (#1075 Tier A pr 2): the refusal renders the operator
+        # channel (argv/env/stamped) that FAILED this gate — a foreign value
+        # the operator must read back, so the C0+DEL value idiom (faithful
+        # printable bytes), not the A4 path strip that would '?'-mask the
+        # offending characters. Backslash survives the strip (0x5C outside
+        # C0+DEL), so the row renders printf-side (#1083 a A1).
+        _kbr_show="$(printf '%s' "$KIT_BRANCH" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: channel ref '$_kbr_show' is invalid — a ref is letters, digits, ""\
 '.', '_', '/', '-' (no '..'; git refnames cannot carry it)" >&2
         exit 1
         ;;
@@ -227,7 +234,17 @@ _kit_sums_check() {
     _ksc_got=$(sha256sum "$_ksc_file" | awk '{print $1}')
     if [ "$_ksc_want" != "$_ksc_got" ]; then
         echo "error: SHA256 mismatch for $_ksc_name — aborting (the fetched file is NOT the released one)" >&2
-        echo "       expected: $_ksc_want" >&2
+        # Display twin (#1075 Tier A pr 2): $_ksc_want is awk field 1 of the
+        # FETCHED manifest line — network content with no charset gate at
+        # this arm (install.sh's twin arm IS grep-gated; the fetch-gate
+        # divergence is recorded, NOT fixed here — this wave owns the row,
+        # not the fetch). The operator compares the hash byte-by-byte, so
+        # the C0+DEL value idiom renders the field faithfully; backslash
+        # survives the strip, so the row renders printf-side (#1083 a A1).
+        # The sibling below ($_ksc_got) is the local sha256sum contract —
+        # kit-invoked tool output, recorded Tier C, deliberately raw.
+        _ksc_want_show="$(printf '%s' "$_ksc_want" | tr -d '\000-\037\177')"
+        printf '%s\n' "       expected: $_ksc_want_show" >&2
         echo "       actual:   $_ksc_got" >&2
         return 1
     fi
@@ -701,7 +718,13 @@ if [ "$_opk_binonly" != true ] && [ -f "$FILES_ROOT/../VERSION" ]; then
             ;;
     esac
     if ! printf '%s\n' "$VERSION" | grep -qxE '[0-9]+\.[0-9]+\.[0-9]+'; then
-        echo "error: fetched VERSION file is malformed (expected x.y.z, got '${VERSION:-<empty>}') — aborting" >&2
+        # Display twin (#1075 Tier A pr 2): the fetched VERSION is network
+        # content rendered raw in the refusal — the C0+DEL value idiom (the
+        # operator must read back what came down the wire), printf-side
+        # renderer because backslash survives the strip (#1083 a A1). The
+        # <empty> placeholder is printable and passes the strip unchanged.
+        _ver_show="$(printf '%s' "${VERSION:-<empty>}" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: fetched VERSION file is malformed (expected x.y.z, got '$_ver_show') — aborting" >&2
         exit 1
     fi
 else
@@ -1207,7 +1230,11 @@ EOF
             exit 0
             ;;
         *)
-            echo "error: unknown option: $1" >&2
+            # Display twin (#1075 Tier A pr 2): operator argv in the refusal
+            # — the C0+DEL value idiom (faithful multi-word display),
+            # printf-side renderer (#1083 a A1 backslash rationale).
+            _upd_opt_show="$(printf '%s' "$1" | tr -d '\000-\037\177')"
+            printf '%s\n' "error: unknown option: $_upd_opt_show" >&2
             exit 1
             ;;
     esac

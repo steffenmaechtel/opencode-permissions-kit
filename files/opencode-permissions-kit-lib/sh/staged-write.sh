@@ -41,11 +41,20 @@ staged_write() {
     _sw_src="$3"
     _sw_dst="$4"
     _sw_stage="${SW_STAGE_DIR:-/etc/opencode-permissions-kit}"
+    # Display twin (#1075 Tier A pr 2): the refusal rows below render
+    # $_sw_dst — callers pass getent-derived homes (DEFAULT_HOME joins), a
+    # getent-class value on the render path. This is staged_write's OWN
+    # refusal pair, distinct from the already-converted dev_home_sane walk
+    # rows. Path-shaped: the A4 charset strip (pr-01066 a A4); it masks
+    # backslash, so the echo rows stay byte-safe. Raw $_sw_dst stays every
+    # operand (mv, rm, gates). The mktemp row's $_sw_stage seam operand is
+    # Tier B (#1076's batch, the env-seam rule) — deliberately raw.
+    _sw_dst_show="$(printf '%s' "$_sw_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     _sw_tmp=$(_sw_sudo mktemp "$_sw_stage/.opk-stage.XXXXXX") || {
         # Named-cause mktemp guard (#479 a F18 sweep, the config.sh
         # #431 family): callers run set -eu — a raw rc 1 aborted with
         # only mktemp's own diagnostic, the interrupted write unnamed.
-        echo "error: staged_write mktemp failed (is $_sw_stage writable?) — deploy of $_sw_dst NOT applied" >&2
+        echo "error: staged_write mktemp failed (is $_sw_stage writable?) — deploy of $_sw_dst_show NOT applied" >&2
         return 1
     }
     # Register for the caller's scratch-cleanup trap (0.0.39e C3): the
@@ -70,7 +79,7 @@ staged_write() {
     # that variant is refused too; a link to a FILE is still replaced
     # (the S1 contract).
     if _sw_sudo [ -d "$_sw_dst" ]; then
-        echo "error: staged_write: destination '$_sw_dst' is a directory""\
+        echo "error: staged_write: destination '$_sw_dst_show' is a directory""\
  — refusing (mv would move the staged file inside it)" >&2
         _sw_sudo rm -f "$_sw_tmp"
         return 1

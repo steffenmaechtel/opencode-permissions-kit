@@ -1399,6 +1399,40 @@ case "$out" in
         fail "handover --dry-run prints the plan (got: $out)"
         ;;
 esac
+
+# --- #1075 pr 2: the group renders through the post-live-wins twin -------------
+# The OPENCODE_GROUP charset gate runs BEFORE the live-wins overwrite
+# ($_ho_group=$(id -gn …)), so a gate-armed twin would NOT cover the render —
+# the census method's order rule. The twin arms AFTER the overwrite (the
+# construct pin holds the placement); the drive discriminates the ORDER:
+# a stubbed id answers -gn with an ESC-bearing group, and the rendered
+# user:group must show the SCRUBBED LIVE-WINS value (an arm-before-overwrite
+# twin would render the gate-clean conf value instead). Stub passes every
+# other id call through to /usr/bin/id. The capture is the dry-run plan rows
+# only (non-tty: no ANSI) — the absence leg is sound unscoped.
+_hog_stub="$WORK/hog-stub"
+mkdir -p "$_hog_stub"
+cat >"$_hog_stub/id" <<'EOF'
+#!/bin/sh
+[ "$1" = "-gn" ] && { printf 'ba\033dgroup\n'; exit 0; }
+exec /usr/bin/id "$@"
+EOF
+chmod +x "$_hog_stub/id"
+_hog_rc=0
+_hog_out="$(cd "$WORK" && PATH="$_hog_stub:$PATH" OPK_INSTALL_CONF="$WORK/install.conf" \
+    "$BIN/opk" handover me "$WORK/ho-tree" --dry-run 2>&1)" || _hog_rc=$?
+if printf '%s\n' "$_hog_out" | grep -qF "$(id -un):badgroup" &&
+    ! printf '%s' "$_hog_out" | grep -q "$(printf '\033')"; then
+    pass "handover rows: the live-wins group renders the post-overwrite scrubbed twin (#1075 pr 2)"
+else
+    fail "handover group twin drive broken (rc=$_hog_rc out=$(printf '%s' "$_hog_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "handover arms the group twin AFTER the live-wins overwrite (order pin, #1075 pr 2)" \
+    "$HOCORE" -Fq '_ho_group_show="$(printf'
+check_live "handover preview row renders the group twin (row pin, #1075 pr 2)" \
+    "$HOCORE" -Fq '$_ho_user:$_ho_group_show (recursive, g+w)'
+check_live "handover real-run rows render the group twin (row pin, count 2, #1075 pr 2)" \
+    "$HOCORE" -Fq 'handover: $_ho_a_show -> $_ho_user:$_ho_group_show'
 if [ -f "$WORK/sudo-marker" ]; then
     fail "handover --dry-run needs no sudo"
 else

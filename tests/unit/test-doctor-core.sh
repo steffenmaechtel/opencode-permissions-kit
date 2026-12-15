@@ -1331,4 +1331,26 @@ else
     pass "#875 a A2: the doctor re-checks the worktree pointer before the blocking sed"
 fi
 
+# --- #1075 pr 2: the unknown-flag refusal renders the argv twin --------------
+# doctor_cli's `-*` arm renders refused operator argv through the C0+DEL
+# twin (faithful display), printf-side renderer (#1083 a A1). Driven REAL:
+# the subshell sources the lib and calls doctor_cli — the exit-64 rc IS the
+# subshell rc. The absence leg scopes to the error row (the usage rows
+# share the capture and are kit-constant text).
+_doa_esc="--ba$(printf '\033')d"
+_doa_rc=0
+_doa_out="$(sh -c '. "$1"; doctor_cli "$2"' _ "$LIB" "$_doa_esc" 2>&1)" || _doa_rc=$?
+_doa_row="$(printf '%s\n' "$_doa_out" | grep -F 'unknown flag')"
+if [ "$_doa_rc" -eq 64 ] &&
+    printf '%s' "$_doa_row" | grep -qF "unknown flag '--bad'" &&
+    ! printf '%s' "$_doa_row" | grep -q "$(printf '\033')"; then
+    pass "doctor unknown-flag refusal: ESC argv renders the scrubbed twin, rc 64 (#1075 pr 2)"
+else
+    fail "doctor unknown-flag ESC scrub broken (rc=$_doa_rc row=$(printf '%s' "$_doa_row" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "doctor unknown-flag refusal arms the display twin (construct pin, #1075 pr 2)" \
+    "$LIB" -Fq '_do_arg_show="$(printf'
+check_live "doctor unknown-flag refusal renders the twin (row pin, #1075 pr 2)" \
+    "$LIB" -Fq "unknown flag '\$_do_arg_show'"
+
 suite_done "doctor core tests"

@@ -107,6 +107,52 @@ case "$_dl_out" in *rc=1*) pass "bad root: rc=1" ;; *) fail "bad root: rc (got [
 case "$_dl_out" in *"does not contain opencode-permissions-kit-lib"*) pass "bad root: loud message" ;; *) fail "bad root: message" ;; esac
 check "bad root: nothing written" test ! -e "$WORK/lib2"
 
+# --- #1075 pr 2: the lib_deploy refusal rows render the invocation-path twin --
+# $_dl_root/$_dl_src are SCRIPT_DIR/FILES_ROOT-class invocation paths — the
+# operator chooses the invocation location. A4 charset strip (path-shaped,
+# pr-01066 a A4). Both refusal rows driven REAL over an ESC-named root:
+# :74 fires with the lib dir absent, :84 with the dir present but the first
+# manifest entry missing. The captures are the refusal rows only — the
+# absence legs are sound unscoped.
+_dl2_esc="$WORK/esc$(printf '\033')root"
+_dl2_rc=0
+_dl2_out="$(DL_SUDO="" sh -c '
+    DL_SUDO=""
+    export DL_SUDO
+    . "$1"
+    lib_deploy "$2" "$3" 2>&1
+' _ "$LIB" "$_dl2_esc/a" "$WORK/lib-p2")" || _dl2_rc=$?
+if [ "$_dl2_rc" -eq 1 ] &&
+    printf '%s' "$_dl2_out" | grep -qF "error: lib_deploy: '$WORK/esc?root/a' does not contain opencode-permissions-kit-lib/" &&
+    ! printf '%s' "$_dl2_out" | grep -q "$(printf '\033')"; then
+    pass "lib_deploy bad-root row: ESC invocation path renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "lib_deploy bad-root ESC scrub broken (rc=$_dl2_rc out=$(printf '%s' "$_dl2_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+mkdir -p "${_dl2_esc:?}/a/opencode-permissions-kit-lib"
+_dl3_rc=0
+_dl3_out="$(DL_SUDO="" sh -c '
+    DL_SUDO=""
+    export DL_SUDO
+    . "$1"
+    lib_deploy "$2" "$3" 2>&1
+' _ "$LIB" "$_dl2_esc/a" "$WORK/lib-p2b")" || _dl3_rc=$?
+if [ "$_dl3_rc" -eq 1 ] &&
+    printf '%s' "$_dl3_out" | grep -qF "error: lib_deploy: missing source: $WORK/esc?root/a/" &&
+    ! printf '%s' "$_dl3_out" | grep -q "$(printf '\033')"; then
+    pass "lib_deploy missing-source row: ESC invocation path renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "lib_deploy missing-source ESC scrub broken (rc=$_dl3_rc out=$(printf '%s' "$_dl3_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "lib_deploy arms the root display twin (construct pin, #1075 pr 2)" \
+    "$LIB" -Fq '_dl_root_show="$(printf'
+check_live "lib_deploy arms the source display twin per entry (construct pin, #1075 pr 2)" \
+    "$LIB" -Fq '_dl_src_show="$(printf'
+check_live "lib_deploy bad-root row renders the twin (row pin, #1075 pr 2)" \
+    "$LIB" -Fq "error: lib_deploy: '\$_dl_root_show' does not contain"
+check_live "lib_deploy missing-source row renders the twin (row pin, #1075 pr 2)" \
+    "$LIB" -Fq 'error: lib_deploy: missing source: $_dl_src_show'
+
 # --- 3. partial tree fails on the first missing source ----------------------
 
 PART="$WORK/partial"

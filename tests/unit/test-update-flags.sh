@@ -2523,5 +2523,87 @@ check "uninstall.md: the uninstall removal claim carries the trailing-blank-line
 check "uninstall.md: the safe.directory survival claim distinguishes wildcard from path entries (#941 a C4)" \
     grep -qF 'cannot be told apart from the kit' "$UNINSTALL_MD"
 
+# --- #1075 pr 2: the operator-input rows render display twins -------------------
+# Three rows, one discipline per idiom: the channel-ref refusal (:116) and
+# the unknown-option refusal render operator input the operator must read
+# back — C0+DEL (faithful printable bytes), printf-side renderer (#1083 a
+# A1: the strip keeps backslash; dash echo would re-materialize
+# text-spelled escapes). The fetched-VERSION refusal renders network
+# content through the same idiom. Each row: a raw-ESC leg (no ESC byte in
+# the render) + a text-spelled leg (verbatim text, never a real ESC byte).
+# The captures are the refusal rows only (the script exits at the gate) —
+# the absence legs are sound unscoped.
+_updf_esc_run() { # $@ = update.sh argv; sets _updf_esc_rc/_updf_esc_out
+    _updf_esc_rc=0
+    _updf_esc_out="$(sh "$UPDATE" "$@" 2>&1)" || _updf_esc_rc=$?
+}
+# :116 channel-ref refusal (raw ESC argv)
+_updf_esc_run --channel "bad$(printf '\033')ref"
+if [ "$_updf_esc_rc" -eq 1 ] &&
+    printf '%s' "$_updf_esc_out" | grep -qF "error: channel ref 'badref' is invalid" &&
+    ! printf '%s' "$_updf_esc_out" | grep -q "$(printf '\033')"; then
+    pass "channel-ref refusal: ESC channel renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "channel-ref ESC scrub broken (rc=$_updf_esc_rc out=$(printf '%s' "$_updf_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# :116 text-spelled leg (the A1 renderer discriminator)
+_updf_esc_run --channel 'bad\033ref'
+if [ "$_updf_esc_rc" -eq 1 ] &&
+    printf '%s' "$_updf_esc_out" | grep -qF "error: channel ref 'bad\\033ref' is invalid" &&
+    ! printf '%s' "$_updf_esc_out" | grep -q "$(printf '\033')"; then
+    pass "channel-ref refusal: text-spelled escape renders verbatim, never a real ESC (#1075 pr 2, #1083 a A1 renderer)"
+else
+    fail "channel-ref text-spelled leg broken (rc=$_updf_esc_rc out=$(printf '%s' "$_updf_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# :1210 unknown-option refusal
+_updf_esc_run "--bad$(printf '\033')opt"
+if [ "$_updf_esc_rc" -eq 1 ] &&
+    printf '%s' "$_updf_esc_out" | grep -qF 'error: unknown option: --badopt' &&
+    ! printf '%s' "$_updf_esc_out" | grep -q "$(printf '\033')"; then
+    pass "unknown-option refusal: ESC argv renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "unknown-option ESC scrub broken (rc=$_updf_esc_rc out=$(printf '%s' "$_updf_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# :704 fetched-VERSION refusal — ESC + text-spelled bytes in the fetched file
+printf '1.0.0\033junk\n' >"$_VSG/VERSION"
+if _vsg_esc=$(FILES_ROOT="$_VSG/froot" sh "$_VSG/vergate.sh" 2>&1); then
+    _vsg_esc_rc=0
+else
+    _vsg_esc_rc=$?
+fi
+if [ "$_vsg_esc_rc" -eq 1 ] &&
+    printf '%s\n' "$_vsg_esc" | grep -qF "error: fetched VERSION file is malformed (expected x.y.z, got '1.0.0junk')" &&
+    ! printf '%s' "$_vsg_esc" | grep -q "$(printf '\033')"; then
+    pass "fetched-VERSION refusal: ESC bytes in network content render the scrubbed twin (#1075 pr 2)"
+else
+    fail "fetched-VERSION ESC scrub broken (rc=$_vsg_esc_rc out=$(printf '%s' "$_vsg_esc" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+printf '1.0.0\\033junk\n' >"$_VSG/VERSION"
+if _vsg_ts=$(FILES_ROOT="$_VSG/froot" sh "$_VSG/vergate.sh" 2>&1); then
+    _vsg_ts_rc=0
+else
+    _vsg_ts_rc=$?
+fi
+if [ "$_vsg_ts_rc" -eq 1 ] &&
+    printf '%s\n' "$_vsg_ts" | grep -qF "error: fetched VERSION file is malformed (expected x.y.z, got '1.0.0\\033junk')" &&
+    ! printf '%s' "$_vsg_ts" | grep -q "$(printf '\033')"; then
+    pass "fetched-VERSION refusal: text-spelled escape renders verbatim, never a real ESC (#1075 pr 2, #1083 a A1 renderer)"
+else
+    fail "fetched-VERSION text-spelled leg broken (rc=$_vsg_ts_rc out=$(printf '%s' "$_vsg_ts" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# Construct + row pins (count 1 each — site-unique fragments).
+check_live "channel-ref refusal arms the display twin (construct pin, #1075 pr 2)" \
+    "$UPDATE" -Fq '_kbr_show="$(printf'
+check_live "channel-ref refusal renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
+    "$UPDATE" -Fq "error: channel ref '\$_kbr_show' is invalid"
+check_live "unknown-option refusal arms the display twin (construct pin, #1075 pr 2)" \
+    "$UPDATE" -Fq '_upd_opt_show="$(printf'
+check_live "unknown-option refusal renders the twin (row pin, #1075 pr 2)" \
+    "$UPDATE" -Fq 'error: unknown option: $_upd_opt_show'
+check_live "fetched-VERSION refusal arms the display twin (construct pin, #1075 pr 2)" \
+    "$UPDATE" -Fq '_ver_show="$(printf'
+check_live "fetched-VERSION refusal renders the twin (row pin, #1075 pr 2)" \
+    "$UPDATE" -Fq "expected x.y.z, got '\$_ver_show'"
+
 # --- Summary ----------------------------------------------------------------------
 suite_done "update-flags tests"

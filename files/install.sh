@@ -99,7 +99,15 @@ KIT_BRANCH="${KIT_BRANCH:-master}"
 # instead of persisting shell metacharacters as root (review 0.0.39b S1).
 case "$KIT_BRANCH" in
     *[!A-Za-z0-9._/-]* | *..*)
-        echo "error: KIT_BRANCH '$KIT_BRANCH' is invalid — a ref is letters, digits, ""\
+        # Display twin (#1075 Tier A pr 2): the refusal renders the operator
+        # channel (argv/env) that FAILED this gate — a foreign value the
+        # operator must read back, so the C0+DEL value idiom (faithful
+        # printable bytes), not the A4 path strip that would '?'-mask the
+        # offending characters. Backslash survives the strip (0x5C outside
+        # C0+DEL), so the row renders printf-side (#1083 a A1). Sibling row:
+        # management/update.sh's channel-ref refusal, same idiom.
+        _kbr_show="$(printf '%s' "$KIT_BRANCH" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: KIT_BRANCH '$_kbr_show' is invalid — a ref is letters, digits, ""\
 '.', '_', '/', '-' (no '..'; git refnames cannot carry it)" >&2
         exit 1
         ;;
@@ -441,7 +449,12 @@ if [ -f "$SCRIPT_DIR/../VERSION" ]; then
             ;;
     esac
     if ! printf '%s\n' "$VERSION" | grep -qxE '[0-9]+\.[0-9]+\.[0-9]+'; then
-        echo "error: fetched VERSION file is malformed (expected x.y.z, got '${VERSION:-<empty>}') — aborting" >&2
+        # Display twin (#1075 Tier A pr 2): the fetched VERSION is network
+        # content rendered raw in the refusal — the C0+DEL value idiom (the
+        # operator must read back what came down the wire), printf-side
+        # renderer because backslash survives the strip (#1083 a A1).
+        _ver_show="$(printf '%s' "${VERSION:-<empty>}" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: fetched VERSION file is malformed (expected x.y.z, got '$_ver_show') — aborting" >&2
         exit 1
     fi
 else
@@ -467,7 +480,13 @@ kit_source() {
     if [ -f "$1" ]; then
         . "$1"
     else
-        echo "error: missing kit library: $1 (incomplete checkout or broken fetch)" >&2
+        # Display twin (#1075 Tier A pr 2): $1 is the SCRIPT_DIR-derived lib
+        # path — the operator chooses the invocation location (a checkout can
+        # sit under agent-writable trees). Path-shaped value: the A4 charset
+        # strip (pr-01066 a A4); it masks backslash, so the echo row stays
+        # byte-safe. Raw $1 stays the source operand.
+        _kit_lib_show="$(printf '%s' "$1" | tr -c 'A-Za-z0-9_./-' '?')"
+        echo "error: missing kit library: $_kit_lib_show (incomplete checkout or broken fetch)" >&2
         exit 1
     fi
 }
@@ -822,7 +841,12 @@ parse_args() {
                         OPENCHAMBER_POLICY_GIVEN=true
                         ;;
                     *)
-                        echo "error: --openchamber-policy must be yes or no (got: $2)" >&2
+                        # Display twin (#1075 Tier A pr 2): refused operator
+                        # argv — the C0+DEL value idiom (the operator must
+                        # read back the value they typed; the A4 strip would
+                        # '?'-mask it), printf-side renderer (#1083 a A1).
+                        _ocp_show="$(printf '%s' "$2" | tr -d '\000-\037\177')"
+                        printf '%s\n' "error: --openchamber-policy must be yes or no (got: $_ocp_show)" >&2
                         exit 1
                         ;;
                 esac
@@ -836,7 +860,11 @@ parse_args() {
                 case "$2" in
                     move | copy | skip) MIGRATE_AGENTS_OPT="$2" ;;
                     *)
-                        echo "error: --migrate-agents must be move, copy or skip (got: $2)" >&2
+                        # Display twin (#1075 Tier A pr 2): refused operator
+                        # argv, C0+DEL value idiom, printf-side renderer —
+                        # same class as the sibling refusals in this loop.
+                        _mig_show="$(printf '%s' "$2" | tr -d '\000-\037\177')"
+                        printf '%s\n' "error: --migrate-agents must be move, copy or skip (got: $_mig_show)" >&2
                         exit 1
                         ;;
                 esac
@@ -859,7 +887,11 @@ parse_args() {
                     dev-owned) DDEV_DEV_OWNED=true ;;
                     ddev) DDEV_DEV_OWNED=false ;;
                     *)
-                        echo "error: --ddev-settings must be dev-owned or ddev (got: $2)" >&2
+                        # Display twin (#1075 Tier A pr 2): refused operator
+                        # argv, C0+DEL value idiom, printf-side renderer —
+                        # same class as the sibling refusals in this loop.
+                        _dds_show="$(printf '%s' "$2" | tr -d '\000-\037\177')"
+                        printf '%s\n' "error: --ddev-settings must be dev-owned or ddev (got: $_dds_show)" >&2
                         exit 1
                         ;;
                 esac
@@ -877,7 +909,14 @@ parse_args() {
                     # never sees the characters.
                     case "$1" in
                         *[\*\?\[]*)
-                            echo "error: --projects value contains glob characters: $1" >&2
+                            # Display twin (#1075 Tier A pr 2): the row's own
+                            # message is WHICH glob characters were typed —
+                            # the A4 strip would '?'-mask exactly those, so
+                            # the C0+DEL value idiom renders them faithfully
+                            # (they are printable); printf-side renderer
+                            # (#1083 a A1 backslash rationale).
+                            _proj_show="$(printf '%s' "$1" | tr -d '\000-\037\177')"
+                            printf '%s\n' "error: --projects value contains glob characters: $_proj_show" >&2
                             exit 1
                             ;;
                     esac
@@ -898,7 +937,11 @@ parse_args() {
                 continue
                 ;;
             *)
-                echo "error: unknown option: $1 (see the script header for usage)" >&2
+                # Display twin (#1075 Tier A pr 2): refused operator argv,
+                # C0+DEL value idiom, printf-side renderer — same class as
+                # the sibling refusals in this loop.
+                _opt_show="$(printf '%s' "$1" | tr -d '\000-\037\177')"
+                printf '%s\n' "error: unknown option: $_opt_show (see the script header for usage)" >&2
                 exit 1
                 ;;
         esac

@@ -42,7 +42,11 @@ for arg; do
         # unprompted uninstall — the highest-blast-radius script in the
         # kit. Every sibling command already rejected unknowns.
         *)
-            echo "error: unknown option: $arg" >&2
+            # Display twin (#1075 Tier A pr 2): refused operator argv — the
+            # C0+DEL value idiom (faithful display), printf-side renderer
+            # (#1083 a A1 backslash rationale).
+            _uni_opt_show="$(printf '%s' "$arg" | tr -d '\000-\037\177')"
+            printf '%s\n' "error: unknown option: $_uni_opt_show" >&2
             echo "usage: opk uninstall [--yes|-y] [--dry-run] [--debug]" >&2
             exit 1
             ;;

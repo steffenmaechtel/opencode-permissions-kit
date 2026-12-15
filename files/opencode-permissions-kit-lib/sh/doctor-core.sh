@@ -125,7 +125,11 @@ doctor_cli() {
                 ;;
             -*)
                 _doctor_usage
-                echo "error: doctor: unknown flag '$_do_arg'" >&2
+                # Display twin (#1075 Tier A pr 2): refused operator argv —
+                # the C0+DEL value idiom (faithful display), printf-side
+                # renderer (#1083 a A1 backslash rationale).
+                _do_arg_show="$(printf '%s' "$_do_arg" | tr -d '\000-\037\177')"
+                printf '%s\n' "error: doctor: unknown flag '$_do_arg_show'" >&2
                 exit 64
                 ;;
             *)

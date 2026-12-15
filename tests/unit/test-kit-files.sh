@@ -462,6 +462,49 @@ else
 fi
 
 echo ""
+# --- #1075 pr 2: agent_config_render's refusal rows render the template twin --
+# $_acr_template is the SCRIPT_DIR-derived template path (the operator
+# chooses the invocation location). A4 charset strip (path-shaped,
+# pr-01066 a A4). Driven REAL: an unreadable ESC-named template makes sed
+# fail → both refusal rows fire (on/off). The capture is the refusal row
+# only — the absence leg is sound unscoped.
+ACR="$REPO/files/opencode-permissions-kit-lib/sh/render-agent-config.sh"
+# The template is a READABLE ESC-named file; sed fails on the REDIRECT into
+# an unwritable out-directory (the shell's redirect diagnostic names the
+# clean out-path, not the template — the tool channel stays byte-clean, so
+# the row-scoped absence legs are sound). Scratch via work_new: the harness
+# registry owns cleanup (#283).
+_acr_escdir="$(work_new)"
+_acr_esc="$_acr_escdir/tpl$(printf '\033')ate"
+printf '//SECURE_GIT: x\n' >"$_acr_esc"
+_acr_outdir="$_acr_escdir/out"
+mkdir -p "$_acr_outdir" && chmod 000 "$_acr_outdir"
+_acr_on_rc=0
+_acr_on_out="$(sh -c '. "$1"; agent_config_render "$2" "$3" on' _ "$ACR" "$_acr_esc" "$_acr_outdir/o" 2>&1)" || _acr_on_rc=$?
+_acr_off_rc=0
+_acr_off_out="$(sh -c '. "$1"; agent_config_render "$2" "$3" off' _ "$ACR" "$_acr_esc" "$_acr_outdir/o" 2>&1)" || _acr_off_rc=$?
+if [ "$_acr_on_rc" -eq 1 ] &&
+    printf '%s' "$_acr_on_out" | grep -F 'error: cannot render agent config (on) from' | grep -qF 'tpl?ate' &&
+    ! printf '%s' "$_acr_on_out" | grep -F 'error: cannot render agent config (on) from' | grep -q "$(printf '\033')"; then
+    pass "render-agent-config on-row: ESC template path renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "render-agent-config on-row ESC scrub broken (rc=$_acr_on_rc out=$(printf '%s' "$_acr_on_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+if [ "$_acr_off_rc" -eq 1 ] &&
+    printf '%s' "$_acr_off_out" | grep -F 'error: cannot render agent config (off) from' | grep -qF 'tpl?ate' &&
+    ! printf '%s' "$_acr_off_out" | grep -F 'error: cannot render agent config (off) from' | grep -q "$(printf '\033')"; then
+    pass "render-agent-config off-row: ESC template path renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "render-agent-config off-row ESC scrub broken (rc=$_acr_off_rc out=$(printf '%s' "$_acr_off_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+chmod 755 "$_acr_outdir" 2>/dev/null || true
+check_live "render-agent-config arms the display twin (construct pin, #1075 pr 2)" \
+    "$ACR" -Fq '_acr_template_show="$(printf'
+check_live "render-agent-config on-row renders the twin (row pin, #1075 pr 2)" \
+    "$ACR" -Fq 'error: cannot render agent config (on) from $_acr_template_show'
+check_live "render-agent-config off-row renders the twin (row pin, #1075 pr 2)" \
+    "$ACR" -Fq 'error: cannot render agent config (off) from $_acr_template_show'
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

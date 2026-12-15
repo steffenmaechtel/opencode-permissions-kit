@@ -1045,7 +1045,14 @@ do_plan_phase() {
                 echo "  error: projects.conf flip failed — file left unchanged" >&2
                 exit 1
             }
-        echo "Project roots: $PROJECTS_ROOTS"
+        # Display twin (#1075 Tier A pr 2): the roots list is SPACE-joined
+        # developer-typed input — the A4 charset strip would '?'-mask every
+        # inter-root space (the ddev-migrate rationale, #1075 pr 1), so the
+        # C0+DEL value idiom renders the list faithfully. Backslash survives
+        # the strip (0x5C outside C0+DEL), so the row renders printf-side
+        # (#1083 a A1). Raw $PROJECTS_ROOTS stays the write/log currency.
+        _PRJ_ROOTS_SHOW="$(printf '%s' "$PROJECTS_ROOTS" | tr -d '\000-\037\177')"
+        printf '%s\n' "Project roots: $_PRJ_ROOTS_SHOW"
         log "projects.conf written: $PROJECTS_ROOTS"
     else
         # Planted-directory gate (#1037, the touch twin of the write

@@ -241,8 +241,11 @@ check_live "helper probes the inherited cwd for search permission (issue #51)" "
 check_live "helper falls back to the opencode home on an unreadable cwd" \
     "$HELPER" \
     -qF 'cd "$HOME" 2>/dev/null || true'
-if live_src "$HELPER" | grep -q 'not accessible to the opencode user - continuing in ' &&
+if live_src "$HELPER" | grep -q 'not accessible to the opencode' &&
+    live_src "$HELPER" | grep -qF ' user - continuing in ' &&
     live_src "$HELPER" | grep -qF '>&2'; then
+    # (#1075 pr 2 consumer update: the row is dq-splice wrapped now — the
+    # pin greps the WRAP, two fragments, per the shfmt continuation rule.)
     pass "helper notes the fallback on stderr and never aborts the run"
 else
     fail "helper notes the fallback on stderr and never aborts the run"
@@ -276,6 +279,32 @@ check "fallback: unreadable cwd prints the explanatory note (issue #51)" \
 # from that run's tally. Inside, a regression is one counted FAIL.
 check "fallback: unreadable cwd still execs ddev (exit code passes through)" \
     sh -c "printf '%s\n' \"\$1\" | grep -qF 'FAKE_DDEV_ARGS:stop myproject' && [ \"\$2\" = 0 ]" _ "$WF_OUT2" "$WF_RC"
+# --- #1075 pr 2: the fallback note renders the getent home twin ----------------
+# $HOME is the getent-derived OC_HOME. A4 charset strip (path-shaped,
+# pr-01066 a A4): a planted C1 byte in the resolved home must not
+# re-materialize in the note. Drive: the locked cwd (the real #51 route) +
+# a getent stub answering an ESC-bearing home. The capture carries the note
+# row and the ddev stub's output only — the absence leg is sound unscoped.
+mkdir -p "$WF/locked2"
+cat >"$WF/stub/getent" <<'EOF'
+#!/bin/sh
+[ "$1" = passwd ] || exit 2
+printf 'opencode:x:4242:4242::%s:/bin/sh\n' "/tmp/nonexistent-daohome/ho$(printf '\033')me"
+EOF
+chmod +x "$WF/stub/getent"
+set +e
+WF_OUT3=$(cd "$WF/locked2" && chmod 007 "$WF/locked2" && PATH="$WF/stub:$PATH" sh "$HELPER" stop myproject 2>&1)
+set -e
+chmod 700 "$WF/locked2"
+if printf '%s\n' "$WF_OUT3" | grep -qF 'not accessible to the opencode' &&
+    printf '%s\n' "$WF_OUT3" | grep -qF 'continuing in /tmp/nonexistent-daohome/ho?me' &&
+    ! printf '%s' "$WF_OUT3" | grep -q "$(printf '\033')"; then
+    pass "fallback note: ESC-bearing getent home renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "fallback note ESC scrub broken (out=$(printf '%s' "$WF_OUT3" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "ddev-as-opencode arms the home display twin (construct pin, #1075 pr 2)" \
+    "$HELPER" -Fq '_dao_home_show="$(printf'
 rm -rf "$WF"
 
 # --- 2b. --opk-ensure-shared heal (issue #94) -----------------------------------
