@@ -2546,7 +2546,8 @@ if [ "$_updf_esc_rc" -eq 1 ] &&
 else
     fail "channel-ref ESC scrub broken (rc=$_updf_esc_rc out=$(printf '%s' "$_updf_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
 fi
-# :116 text-spelled leg (the A1 renderer discriminator)
+# text-spelled leg (the A1 renderer discriminator; the stale census-era
+# line cite removed in the pr-01085 round-c C2 sweep)
 _updf_esc_run --channel 'bad\033ref'
 if [ "$_updf_esc_rc" -eq 1 ] &&
     printf '%s' "$_updf_esc_out" | grep -qF "error: channel ref 'bad\\033ref' is invalid" &&
