@@ -607,6 +607,48 @@ else
     fail "do_plan_phase standard-question refusal arm broken (rc=$_a3_rc out=$(printf '%s' "$_a3_out" | tr -d '\000-\037\177')) (issue #1071 M2)"
 fi
 
+# --- #1075 Tier A: the --container-backend refusal renders the twin ----------------
+# pr-01080 a C4: the operator-argv refusal row interpolated the raw flag
+# value. M2-a's harness (the stub set carries the phase past the root/
+# distro gates; the controlled-PATH floor covers curl/setfacl/ddev), bad
+# value with an ESC byte: the phase exits 1 AT the refusal row (nothing
+# after it runs), rc 1 is part of the contract.
+_cb_rc=0
+_cb_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent SUDO_USER=a2-dev \
+    CONTAINER_BACKEND_OPT="doc$(printf '\033')ker" \
+    sh -c '
+        PATH="$4:$PATH"
+        banner() { :; }
+        confirm() { return 0; }
+        A2H="$2"
+        getent() { printf "%s" "$A2H"; }
+        sudo() { :; }
+        mkdir() { :; }
+        _tmp_track() { :; }
+        log() { :; }
+        path_sane_tilde_home() { :; }
+        ui_section() { :; }
+        ui_info() { printf "ui_info: %s\n" "$*"; }
+        ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+        ui_kv() { :; }
+        ui_have() { :; }
+        ui_add() { :; }
+        ui_atten() { :; }
+        _py3_health_probe() { :; }
+        _distro_gate() { :; }
+        _root_user_gate() { :; }
+        . "$1"
+        . "$3"
+        do_plan_phase
+    ' _ "$LIB" "$WORK/a2home" "$_k1071_psane" "$WORK/k1071bin" </dev/null 2>&1)" || _cb_rc=$?
+if [ "$_cb_rc" -eq 1 ] &&
+    printf '%s' "$_cb_out" | grep -qF "ui_error: Invalid --container-backend: 'doc?ker'" &&
+    ! printf '%s' "$_cb_out" | grep -q "$(printf '\033')"; then
+    pass "do_plan_phase: --container-backend refusal renders the scrubbed argv (#1075 Tier A, pr-01080 a C4)"
+else
+    fail "do_plan_phase --container-backend scrub leg broken (rc=$_cb_rc out=$(printf '%s' "$_cb_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+fi
+
 # --- 6. install_project_roots_select: EOF bails + resolution ----------------------
 # ui_* stubs (the lib never runs without install.sh's ui.sh in
 # production; the stubs observe the bail the way a terminal does).
@@ -744,6 +786,84 @@ if [ "$_rc" -eq 0 ] &&
     pass "selection dialog: ESC input refusal renders the sanitized copy at both lines (issue #1071 M2)"
 else
     fail "selection dialog ESC refusal arm broken (rc=$_rc out=$(printf '%s' "$_out" | tr -d '\000-\037\177')) (issue #1071 M2)"
+fi
+
+# --- #1075 Tier A: the selection dialog's remaining raw rows ----------------------
+# The #1071 M2 wave twin-rendered the path-sane refusal row (_iprs_show);
+# the glob-gate row and the invalid-selection row still interpolated their
+# raw dialog input (pr-01080 a A1/A2). Same 6b drive shape: the ESC-bearing
+# answer rides the _ui_read seam (eval-indirection), the row must render
+# the scrubbed copy and the transcript must carry no raw ESC.
+# Arm + row pins first (construct-level red on revert), then the drives.
+check_live "install arms the glob-gate row with a display twin (#1075 Tier A, pr-01080 a A1)" \
+    "$LIB" -Fq '_iprs_custom_show="$(printf'
+check_live "glob-gate row renders the display twin (#1075 Tier A)" \
+    "$LIB" -Fq 'glob characters (* ? [): $_iprs_custom_show'
+check_live "install arms the invalid-selection row with a display twin (#1075 Tier A, pr-01080 a A2)" \
+    "$LIB" -Fq '_iprs_sel_show="$(printf'
+check_live "invalid-selection row renders the display twin (#1075 Tier A)" \
+    "$LIB" -Fq "invalid selection '\$_iprs_sel_show' — pick numbers"
+check_live "install arms the --container-backend refusal with a display twin (#1075 Tier A, pr-01080 a C4)" \
+    "$LIB" -Fq '_cb_opt_show="$(printf'
+check_live "--container-backend refusal renders the display twin (#1075 Tier A)" \
+    "$LIB" -Fq "Invalid --container-backend: '\$_cb_opt_show'"
+# Glob-gate row: the payload pairs the ESC byte with the glob characters
+# the gate refuses — the twin '?'s both classes.
+_k1075g_esc="/srv/some-project-area-max-mustermann/x$(printf '\033')y[ab]"
+_k1075g_show="$(printf '%s' "$_k1075g_esc" | tr -c 'A-Za-z0-9_./-' '?')"
+_rc=0
+_out=$(sh -c '
+    . "$1"
+    ui_section() { :; }
+    ui_warn() { :; }
+    ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+    _ui_read() {
+        _n=$((_n + 1))
+        [ "$_n" -gt 19 ] && exit 124
+        if [ "$_n" -eq 1 ]; then eval "$1=c"
+        elif [ "$_n" -eq 2 ]; then eval "$1=\$_k_ans"
+        else eval "$1=/home/some-user-max-mustermann/proj-a"
+        fi
+    }
+    _n=0
+    _k_ans="$(printf "%s" "$2")"
+    project_path_sane() { _PP_NORM="$1"; return 0; }
+    install_project_roots_select
+' _ "$LIB" "$_k1075g_esc" 2>&1) || _rc=$?
+if [ "$_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF "ui_error: paths must not contain glob characters (* ? [): $_k1075g_show" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "selection dialog: glob-gate row renders the scrubbed copy (#1075 Tier A, pr-01080 a A1)"
+else
+    fail "selection dialog glob-gate scrub leg failed (rc=$_rc out=$(printf '%s' "$_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+fi
+# Invalid-selection row: the junk answer (ESC byte, no number/c/s) hits
+# the catch-all arm; read 2 answers 's' so the loop resolves rc 0.
+_k1075s_ans="zz$(printf '\033')zz"
+_k1075s_show="$(printf '%s' "$_k1075s_ans" | tr -c 'A-Za-z0-9_./-' '?')"
+_rc=0
+_out=$(sh -c '
+    . "$1"
+    ui_section() { :; }
+    ui_warn() { :; }
+    ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+    _ui_read() {
+        _n=$((_n + 1))
+        [ "$_n" -gt 19 ] && exit 124
+        if [ "$_n" -eq 1 ]; then eval "$1=\$_k_ans"
+        else eval "$1=s"
+        fi
+    }
+    _n=0
+    _k_ans="$(printf "%s" "$2")"
+    install_project_roots_select
+' _ "$LIB" "$_k1075s_ans" 2>&1) || _rc=$?
+if [ "$_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF "ui_error: invalid selection '$_k1075s_show' — pick numbers from the list," &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "selection dialog: invalid-selection row renders the scrubbed copy (#1075 Tier A, pr-01080 a A2)"
+else
+    fail "selection dialog invalid-selection scrub leg failed (rc=$_rc out=$(printf '%s' "$_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
 fi
 
 # --- 7. order pins that moved with the phases (retargeted from --------------------
@@ -3704,6 +3824,142 @@ check_live "ddev hook probe-skip arm present (#902 sweep)" "$LIB" \
     -qF 'could not probe $cf for the ddev hook (grep rc=$_dv_probe_rc)'
 check_live "PATH probe-skip arm present (#902 sweep)" "$LIB" \
     -qF 'could not probe $cf for the opk PATH export (grep rc=$_path_probe_rc)'
+
+# --- #1075 Tier A: the paste-me placeholderization + the shadow-binary row --------
+# The #952 S2 paste-me rows and the pr-01079 shadow-binary transcript row:
+# pins + drives. The commissioned #952 shape is the <roots> FALLBACK
+# spelling: the EMPTY case used to render a broken bare command and now
+# shows the template; a CONFIGURED value still renders — it is the
+# developer's own typed input echoed to their own operator (control bytes
+# cannot ride the sanctioned writer: project_path_sane refuses them,
+# #670 a L2; quotes/backticks/$ in a typed root stay the #952 accepted LOW
+# residual, self-inflicted per the S4 rationale).
+check_live "gap-warn paste-me row carries the <roots> template (#952 S2)" "$LIB" \
+    -qF 'registry $DEFAULT_USER ${PROJECTS_ROOTS:-<roots>}'
+check_live "export paste-me row carries the <roots> template (#952 S2)" "$LIB" \
+    -qF 'export $DEFAULT_USER ${PROJECTS_ROOTS:-<roots>}'
+check_absent "no bare \$PROJECTS_ROOTS spelling remains in the gap-warn paste-me row (#952 S2)" \
+    "$LIB" -qF 'registry $DEFAULT_USER $PROJECTS_ROOTS"'
+# Drive: the gap-warn function extracted by span (the _f18 nested-function
+# shape). Leg 1 — empty roots: the row renders the <roots> template. Leg
+# 2 — configured roots: the row renders the developer's own paste-me
+# command (the row's purpose; the both-ways contract of the fallback
+# spelling).
+_gap_src="$(sed -n '/^    _ddev_mig_gap_warn() {/,/^    }$/p' "$LIB")"
+if [ -n "$_gap_src" ]; then
+    _gap_rc=0
+    _gap_out=$(sh -c '
+        eval "$1"
+        DEFAULT_USER=gap-dev
+        PROJECTS_ROOTS=""
+        ddev_migrate_gap() { printf "3 5 2"; }
+        ui_warn() { printf "ui_warn: %s\n" "$*"; }
+        ui_detail() { printf "ui_detail: %s\n" "$*"; }
+        log() { :; }
+        _ddev_mig_gap_warn
+    ' _ "$_gap_src" 2>&1) || _gap_rc=$?
+    if [ "$_gap_rc" -eq 0 ] &&
+        printf '%s' "$_gap_out" | grep -qF "ddev-migrate registry gap-dev <roots>"; then
+        pass "gap-warn: empty roots render the <roots> template in the paste-me row (#952 S2)"
+    else
+        fail "gap-warn <roots> template leg failed (rc=$_gap_rc out=$(printf '%s' "$_gap_out" | tr -d '\000-\037\177')) (#952 S2)"
+    fi
+    _gap_out=$(sh -c '
+        eval "$1"
+        DEFAULT_USER=gap-dev
+        PROJECTS_ROOTS="/srv/some-project-area-max-mustermann/a"
+        ddev_migrate_gap() { printf "3 5 2"; }
+        ui_warn() { printf "ui_warn: %s\n" "$*"; }
+        ui_detail() { printf "ui_detail: %s\n" "$*"; }
+        log() { :; }
+        _ddev_mig_gap_warn
+    ' _ "$_gap_src" 2>&1) || _gap_rc=$?
+    if [ "$_gap_rc" -eq 0 ] &&
+        printf '%s' "$_gap_out" | grep -qF "ddev-migrate registry gap-dev /srv/some-project-area-max-mustermann/a"; then
+        pass "gap-warn: configured roots render the developer's own paste-me command (#952 S2 both-ways contract)"
+    else
+        fail "gap-warn set-value leg failed (rc=$_gap_rc out=$(printf '%s' "$_gap_out" | tr -d '\000-\037\177')) (#952 S2)"
+    fi
+else
+    fail "_ddev_mig_gap_warn extractable (#952 S2 drive skipped)"
+fi
+# The shadow-binary row: the pickup candidate $1 rides the success echo
+# through the display twin (pr-01079 ledger line); the log row stays raw
+# by commissioned boundary (Tier B, #1076's batch). Extraction drive (the
+# _f18 shape), REAL cp into the scratch BACKUP_DIR — the backup claim is
+# outcome-bearing — sudo stubbed (the rm is not the drive's subject).
+_rsb_src="$(sed -n '/^    remove_shadow_binary() {/,/^    }$/p' "$LIB")"
+check_live "shadow-binary row arms the candidate display twin (#1075 Tier A, pr-01079 ledger line)" \
+    "$LIB" -Fq '_rsb_disp="$(printf'
+check_live "shadow-binary success row renders the display twin (#1075 Tier A)" \
+    "$LIB" -Fq 'Removed user-local copy: $_rsb_disp (backup: $BACKUP_DIR/opencode-binary)'
+if [ -n "$_rsb_src" ]; then
+    _rsb_w="$WORK/rsb1075"
+    mkdir -p "$_rsb_w/bk" "$_rsb_w/ho$(printf '\033')st/.opencode/bin"
+    : >"$_rsb_w/ho$(printf '\033')st/.opencode/bin/opencode"
+    _rsb_rc=0
+    _rsb_out=$(sh -c '
+        eval "$1"
+        BACKUP_DIR="$2"
+        log() { :; }
+        _bk_fail() { printf "bk_fail: %s\n" "$*"; }
+        sudo() { :; }
+        remove_shadow_binary "$3"
+    ' _ "$_rsb_src" "$_rsb_w/bk" "$_rsb_w/ho$(printf '\033')st/.opencode/bin/opencode" 2>&1) || _rsb_rc=$?
+    if [ "$_rsb_rc" -eq 0 ] &&
+        printf '%s' "$_rsb_out" | grep -qF "Removed user-local copy: $_rsb_w/ho?st/.opencode/bin/opencode" &&
+        ! printf '%s' "$_rsb_out" | grep -q "$(printf '\033')" &&
+        [ -f "${_rsb_w:?}/bk/opencode-binary" ]; then
+        pass "shadow-binary: ESC-named candidate renders the scrubbed twin, the backup cp ran on the raw operand (#1075 Tier A)"
+    else
+        fail "shadow-binary ESC drive broken (rc=$_rsb_rc out=$(printf '%s' "$_rsb_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+    fi
+    rm -rf "${_rsb_w:?}"
+else
+    fail "remove_shadow_binary extractable (#1075 Tier A drive skipped)"
+fi
+
+# --- #1075 Tier A: the DD_MIG_FAILLIST render (collapse-not-delete) ---------------
+# The pr-01078 ledger line's "LF leg" naming was corrected by the wave's
+# mechanism audit: an LF cannot ride INSIDE a FAILLIST entry (registry awk,
+# the `printf '%s\n'` manifest writer and the line-based grep|cut re-seed
+# all treat 0x0A as the record separator), and a stream-wide tr would
+# merge the list into one row. The model discipline the pipeline WAS
+# missing is collapse-not-delete: DD_MIG_FAIL counts every `^FAIL|` line
+# while the old `/^$/d` arm silently dropped an empty-f2 entry — hiding a
+# row the announced count promised. Pin on the construct, then the drive:
+# the pipeline block extracted live by span (the #1073 loop-extraction
+# shape — the render is inline main-flow code, not a function), driven
+# with a hostile manifest-shaped FAILLIST (clean entry, empty entry, ESC
+# entry): three rows, the empty one as `     ?`, ESC collapsed.
+check_live "FAILLIST render arms the collapse-not-delete row (#1075 Tier A, pr-01078 line corrected)" \
+    "$LIB" -Fq "sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^\$/?/' -e 's/^/     /'"
+check_live "FAILLIST render guards the empty-list case (#1075 Tier A)" \
+    "$LIB" -Fq 'if [ -n "${DD_MIG_FAILLIST:-}" ]; then'
+_ddmf_start=$(live_src "$LIB" | grep -n 'if \[ -n "${DD_MIG_FAILLIST:-}" \]; then' | head -1 | cut -d: -f1)
+_ddmf_src=""
+if [ -n "$_ddmf_start" ]; then
+    _ddmf_src="$(sed -n "${_ddmf_start},$((_ddmf_start + 3))p" "$LIB")"
+fi
+if [ -n "$_ddmf_src" ] && printf '%s' "$_ddmf_src" | grep -qF 'sed -e'; then
+    _ddmf_rc=0
+    _ddmf_out=$(sh -c '
+        DD_MIG_FAILLIST="$(printf "%s" "$1")"
+        eval "$2"
+    ' _ "$(printf 'client-a\n\nho\033st')" "$_ddmf_src" 2>&1) || _ddmf_rc=$?
+    if [ "$_ddmf_rc" -eq 0 ] &&
+        [ "$(printf '%s\n' "$_ddmf_out" | grep -c .)" = "3" ] &&
+        printf '%s\n' "$_ddmf_out" | grep -qF '     client-a' &&
+        printf '%s\n' "$_ddmf_out" | grep -qF '     ?' &&
+        printf '%s\n' "$_ddmf_out" | grep -qF '     ho?st' &&
+        ! printf '%s' "$_ddmf_out" | grep -q "$(printf '\033')"; then
+        pass "FAILLIST render: empty entry renders the collapsed row, ESC entries scrub, list form kept (#1075 Tier A)"
+    else
+        fail "FAILLIST render drive broken (rc=$_ddmf_rc out=$(printf '%s' "$_ddmf_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+    fi
+else
+    fail "FAILLIST pipeline block extractable (#1075 Tier A drive skipped)"
+fi
 
 echo ""
 suite_done "install core tests"

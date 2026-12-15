@@ -3815,4 +3815,77 @@ else
     fi
 fi
 
+# --- #1075 Tier A: refresh()'s conf-reader skip rows render the twin ---------------
+# pr-01080 C6: the seven `skip $p` refusal rows of refresh()'s projects.conf
+# reader interpolated the conf line raw — the form gates refuse only
+# dot/segment/whitespace/glob shapes, so quotes, backticks, $ and control
+# bytes passed them (a different value source than projects_remove's argv:
+# the conf is root-owned, hand-editable). One twin at the loop head arms
+# all seven rows; the raw $p stays every gate and acting operand. Arm +
+# row pins, then three drives: the form-gate row (relative ESC spelling),
+# the scratch-prefix row (absolute ESC spelling, directory planted so the
+# existence gate passes), and the trailing-slash spelling (the twin
+# renders the ORIGINAL conf spelling — the strip further down is a
+# normalization the display does not follow).
+check_live "config refresh arms the conf-reader rows with a display twin (#1075 Tier A, pr-01080 C6)" \
+    "$CONFIG" -Fq '_rf_show="$(printf'
+check_live "refresh row: not-absolute fragment renders the twin (#1075 Tier A)" \
+    "$CONFIG" -Fq 'skip $_rf_show (not an absolute project path)'
+check_live "refresh row: malformed fragment renders the twin (#1075 Tier A)" \
+    "$CONFIG" -Fq 'skip $_rf_show (malformed project path'
+check_live "refresh row: agent-home fragment renders the twin (#1075 Tier A)" \
+    "$CONFIG" -Fq 'skip $_rf_show (agent home — never a project root)'
+check_live "refresh row: kit-surface fragment renders the twin (#1075 Tier A)" \
+    "$CONFIG" -Fq 'skip $_rf_show (the kit'"'"'s own $_rf_kit_surface'
+check_live "refresh row: symlink fragment renders the twin (#1075 Tier A)" \
+    "$CONFIG" -Fq 'skip $_rf_show (symlink — register the target directory instead)'
+check_live "refresh row: system-path fragment renders the twin (#1075 Tier A)" \
+    "$CONFIG" -Fq 'skip $_rf_show (system path — never a project root)'
+check_live "refresh row: scratch-prefix fragment renders the twin (#1075 Tier A)" \
+    "$CONFIG" -Fq 'skip $_rf_show (scratch prefix — never a project root)'
+_rf_refresh="$(extract_func "$CONFIG" refresh)" || true
+if [ -n "$_rf_refresh" ]; then
+    _rf_conf="$WORK/projects-rf1075.conf"
+    _rf_run() { # <conf-line> — drive refresh() over ONE conf line
+        printf '%s\n' "$1" >"$_rf_conf"
+        sh -c "
+            $_k1071_stubs
+            fs_baseline_root() { :; }
+            ddev_handover_root() { :; }
+            OPENCODE_USER=rf-agent-1075
+            OPENCODE_GROUP=rf-group-1075
+            PROJECTS_CONF=\"\$1\"
+            eval \"\$2\"
+            refresh
+        " sh "$_rf_conf" "$_rf_refresh" 2>&1
+    }
+    _rf_esc="rel$(printf '\033')path"
+    _rf_out="$(_rf_run "$_rf_esc")"
+    if printf '%s' "$_rf_out" | grep -qF "warn: skip rel?path (not an absolute project path)" &&
+        ! printf '%s' "$_rf_out" | grep -q "$(printf '\033')"; then
+        pass "config refresh: relative ESC conf line renders the scrubbed skip row (#1075 Tier A)"
+    else
+        fail "config refresh form-gate scrub leg failed (out=$(printf '%s' "$_rf_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+    fi
+    mkdir -p "$WORK/rf1075/x$(printf '\033')y"
+    _rf_esc2="$WORK/rf1075/x$(printf '\033')y"
+    _rf_out="$(_rf_run "$_rf_esc2")"
+    if printf '%s' "$_rf_out" | grep -qF "warn: skip $WORK/rf1075/x?y (scratch prefix — never a project root)" &&
+        ! printf '%s' "$_rf_out" | grep -q "$(printf '\033')"; then
+        pass "config refresh: ESC conf line renders the scrubbed scratch-prefix row (#1075 Tier A)"
+    else
+        fail "config refresh scratch-prefix scrub leg failed (out=$(printf '%s' "$_rf_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+    fi
+    mkdir -p "$WORK/rf1075/slash"
+    _rf_out="$(_rf_run "$WORK/rf1075/slash/")"
+    if printf '%s' "$_rf_out" | grep -qF "warn: skip $WORK/rf1075/slash/ (scratch prefix — never a project root)"; then
+        pass "config refresh: the twin renders the ORIGINAL conf spelling (trailing slash kept) (#1075 Tier A)"
+    else
+        fail "config refresh original-spelling leg failed (out=$(printf '%s' "$_rf_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+    fi
+    rm -rf "${WORK:?}/rf1075"
+else
+    fail "config refresh extractable (#1075 Tier A drives skipped)"
+fi
+
 suite_done "CLI dispatcher tests"

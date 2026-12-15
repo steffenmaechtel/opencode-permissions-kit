@@ -1570,6 +1570,11 @@ sync_tui_registration() {
 # path-sane warning names, not a gate case.
 update_binary_source_sane() {
     _ubs_loc="$1"
+    # Render strip (#1075 Tier A, the pr-01079 ledger line): --binary-path
+    # is operator argv — the three skip rows below show the sanitized
+    # copy; the raw path stays every operand (the walk, the stat, the
+    # log rows — the log arm is #1076's batch).
+    _ubs_show="$(printf '%s' "$_ubs_loc" | tr -c 'A-Za-z0-9_./-' '?')"
     # Degenerate-base refusal (#1007 b B2; #1007 c A1 wording): a
     # shape-invalid DEFAULT_USER EMPTIES the variable and /home/ becomes
     # the home fallback — the WALK below would then classify every
@@ -1580,7 +1585,7 @@ update_binary_source_sane() {
     # fail-closed row — the upgrade skips (the kit update still
     # completes).
     if [ -z "$DEFAULT_USER" ]; then
-        ui_warn "skip $_ubs_loc — install.conf records no valid developer user, so the""\
+        ui_warn "skip $_ubs_show — install.conf records no valid developer user, so the""\
  source gate cannot scope its checks; the binary upgrade skips""\
  (fetch through --binary, the release channels)"
         log "binary upgrade skipped (no valid DEFAULT_USER — gate cannot scope): $_ubs_loc"
@@ -1588,7 +1593,7 @@ update_binary_source_sane() {
     fi
     if ! command -v dev_home_sane >/dev/null 2>&1 ||
         ! dev_home_sane "$DEFAULT_HOME" "$_ubs_loc"; then
-        ui_warn "skip $_ubs_loc — a symlink in the chain to it (user-managed), or the""\
+        ui_warn "skip $_ubs_show — a symlink in the chain to it (user-managed), or the""\
  home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update);""\
  not installing an agent-replaceable binary source"
         log "binary upgrade skipped (link in the chain or gate unavailable): $_ubs_loc"
@@ -1605,7 +1610,7 @@ update_binary_source_sane() {
     _ubs_src_uid="$(stat -c %u "$_ubs_loc" 2>/dev/null || true)"
     if [ -z "$_ubs_dev_uid" ] || [ -z "$_ubs_src_uid" ] ||
         { [ "$_ubs_src_uid" != "$_ubs_dev_uid" ] && [ "$_ubs_src_uid" != "0" ]; }; then
-        ui_warn "skip $_ubs_loc — not owned by the developer user ($DEFAULT_USER) or root:""\
+        ui_warn "skip $_ubs_show — not owned by the developer user ($DEFAULT_USER) or root:""\
  an agent-owned binary source is a plant; fetch the binary through the""\
  update channels instead (--binary, no --binary-path)"
         log "binary upgrade skipped (foreign owner $_ubs_src_uid, expected $_ubs_dev_uid or 0): $_ubs_loc"

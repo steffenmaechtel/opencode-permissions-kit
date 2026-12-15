@@ -2107,19 +2107,24 @@ chmod +x "$S245/bin/getent"
 # like the writer does now; the seam re-opens them for the fixtures.
 S245R_OUT=$(OPK_READER_TMP_ROOTS=1 PATH="$S245/bin:$PATH" PROJECTS_CONF="$S245/conf" OPENCODE_GROUP=tg OPENCODE_USER=toc DEFAULT_USER=tdv \
     sh "$S245/run-refresh.sh" 2>&1)
+# The #1075 display twin renders the ORIGINAL conf spelling (captured at
+# the loop head, before the trailing-slash strip) and '?'s every byte
+# outside the path allowlist (spaces, globs) — the consumer expectations
+# below ride that shape (#680 a B1: consumers key on what THEY assert).
 if [ "$(printf '%s\n' "$S245R_OUT" | grep -c '^FSB: ')" -eq 2 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -c '^HO: ')" -eq 2 ] &&
     printf '%s\n' "$S245R_OUT" | grep -qF "FSB: $S245/real" &&
     printf '%s\n' "$S245R_OUT" | grep -qF "FSB: $S245/real2" &&
     ! printf '%s\n' "$S245R_OUT" | grep -q '^FSB: .*/link' &&
     ! printf '%s\n' "$S245R_OUT" | grep -q '^HO: .*/link' &&
-    [ "$(printf '%s\n' "$S245R_OUT" | grep -cF "ui_warn: skip $S245/link (symlink")" -eq 2 ] &&
+    [ "$(printf '%s\n' "$S245R_OUT" | grep -cF "ui_warn: skip $S245/link (symlink")" -eq 1 ] &&
+    [ "$(printf '%s\n' "$S245R_OUT" | grep -cF "ui_warn: skip $S245/link/ (symlink")" -eq 1 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF "ui_warn: skip $S245/dangling (symlink")" -eq 1 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF "ui_warn: skip $S245/link/. (malformed")" -eq 1 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF "ui_warn: skip $S245/link// (malformed")" -eq 1 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF 'ui_warn: skip . (not an absolute project path)')" -eq 1 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF 'ui_warn: skip foo (not an absolute project path)')" -eq 1 ] &&
-    [ "$(printf '%s\n' "$S245R_OUT" | grep -cF 'ui_warn: skip /home/some-user-max-mustermann/foo bar (malformed')" -eq 1 ] &&
+    [ "$(printf '%s\n' "$S245R_OUT" | grep -cF 'ui_warn: skip /home/some-user-max-mustermann/foo?bar (malformed')" -eq 1 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF '(system path — never a project root)')" -eq 5 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF 'ui_warn: skip /etc (system path')" -eq 1 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF 'ui_warn: skip /var/backups (system path')" -eq 1 ] &&
@@ -2127,7 +2132,7 @@ if [ "$(printf '%s\n' "$S245R_OUT" | grep -c '^FSB: ')" -eq 2 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF '(agent home — never a project root)')" -eq 2 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF 'ui_warn: skip /home/toc (agent home')" -eq 1 ] &&
     [ "$(printf '%s\n' "$S245R_OUT" | grep -cF 'ui_warn: skip /relocated/opencode (agent home')" -eq 1 ] &&
-    [ "$(printf '%s\n' "$S245R_OUT" | grep -cF "ui_warn: skip $S245/glb*root (malformed")" -eq 1 ] &&
+    [ "$(printf '%s\n' "$S245R_OUT" | grep -cF "ui_warn: skip $S245/glb?root (malformed")" -eq 1 ] &&
     ! printf '%s\n' "$S245R_OUT" | grep -qF 'skip #660 ops note' &&
     ! printf '%s\n' "$S245R_OUT" | grep -q '^FSB: /etc' &&
     ! printf '%s\n' "$S245R_OUT" | grep -q '^FSB: /home$'; then
@@ -2203,10 +2208,12 @@ else
 fi
 S245C=$(live_src "$CONFIG" |
     grep -cF 'ui_warn "skip $p (symlink — register the target directory instead)"' || true)
-if [ "$S245C" -ge 3 ]; then
-    pass "config.sh symlink skip arms wired at all three sites (add, handover, refresh) (#245)"
+S245R=$(live_src "$CONFIG" |
+    grep -cF 'ui_warn "skip $_rf_show (symlink — register the target directory instead)"' || true)
+if [ "$S245C" -ge 2 ] && [ "$S245R" -ge 1 ]; then
+    pass "config.sh symlink skip arms wired at all three sites (add, handover raw; refresh via the #1075 display twin) (#245)"
 else
-    fail "config.sh must carry the symlink skip arm at add/handover/refresh (found $S245C of 3) (#245)"
+    fail "config.sh must carry the symlink skip arm at add/handover/refresh (raw=$S245C, twin=$S245R of 3) (#245)"
 fi
 
 # 12e. #660 M6: projects_list renders no "missing" atten row for a

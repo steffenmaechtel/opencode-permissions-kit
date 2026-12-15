@@ -180,7 +180,16 @@ case "${1:-}" in
         shift 2
         dm_home=$(ddev_migrate_home "$dm_user")
         if [ $# -gt 0 ]; then
-            echo "ddev registry of $dm_user — roots: $*"
+            # Header scrubbed (#1075 Tier A, the pr-01078 ledger line; the
+            # :48 header idiom): $dm_user and the roots list are operator
+            # argv — ESC bytes (and an LF row-splitting the header) must not
+            # re-materialize raw at the terminal. _ddev_migrate_show is the
+            # block's own display idiom (the registry rows below) and its
+            # contract covers argv content (pr-01066 a A6): the roots list
+            # is space-joined, which the A4 charset strip would mangle
+            # (every inter-root space to '?'), while the helper preserves
+            # printable runs. Raw values stay the operands below.
+            printf '%s\n' "ddev registry of $(_ddev_migrate_show "$dm_user") — roots: $(_ddev_migrate_show "$*")"
             ddev_migrate_registry "$dm_home/.ddev" | while IFS='|' read -r dm_n dm_ar; do
                 [ -n "$dm_ar" ] || continue
                 dm_ar="${dm_ar%/}"

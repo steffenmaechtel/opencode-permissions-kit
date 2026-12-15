@@ -3312,6 +3312,8 @@ fi
 # Arm pins: the new twins + the label arms (count 1 each — site-unique).
 check_live "uninstall arms the git-heal foreign-value row with a value display twin (#1068 b B3)" \
     "$LIB" -Fq '_un_gh_cur_disp="$(printf'
+check_live "uninstall arms the git-heal foreign-value twin with the C0+DEL value idiom (F5 — the status-core/doctor-core alignment; the path allowlist mangled ~)" \
+    "$LIB" -Fq "_un_gh_cur_disp=\"\$(printf '%s' \"\$_un_gh_cur\" | tr -d '\000-\037\177')\""
 check_live "uninstall arms the git-heal masked list with a display copy (#1068 a A2)" \
     "$LIB" -Fq '_un_gh_masked_disp="$_un_gh_masked_disp $_un_gh_f_disp"'
 check_live "uninstall arms the git-heal multi list with a display copy (#1068 a A2)" \
@@ -3354,14 +3356,20 @@ check_live "uninstall safe.directory failed-unset hint (XDG carrier) keeps the e
     "$LIB" -Fq 'git config -f %s/.config/git/config --unset-all safe.directory'
 
 # Drive: a control-byte FOREIGN VALUE (the merged read's value, not the
-# home) renders scrubbed in the foreign-value row (#1068 b B3).
+# home) renders scrubbed in the foreign-value row (#1068 b B3). The F5
+# idiom swap (pr-01072's work-order proposal, this wave) makes the drive
+# discriminate BOTH directions: the C0+DEL value strip DELETES the ESC
+# (the old path-allowlist rendered it as '?') and PRESERVES the '~' (the
+# old allowlist mangled the most common foreign spelling `~/hooks` to
+# `?/hooks`) — the expected render `~y/hooks` fails under BOTH the old
+# idiom and a too-wide strip.
 _g1070_v="$WORK/g1070v"
 mkdir -p "$_g1070_v"
-git config --file "$_g1070_v/.gitconfig" core.hooksPath "for$(printf '\033')x"
+git config --file "$_g1070_v/.gitconfig" core.hooksPath "~$(printf '\033')y/hooks"
 _out=$(_ghu_run "$_g1070_v" g1070-dev) || true
-if printf '%s' "$_out" | grep -qF 'foreign value (for?x) — left untouched' &&
+if printf '%s' "$_out" | grep -qF 'foreign value (~y/hooks) — left untouched' &&
     ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
-    pass "git-heal removal: a control-byte foreign value renders scrubbed (#1068 b B3)"
+    pass "git-heal removal: a control-byte foreign value renders scrubbed, '~' preserved (F5 value idiom)"
 else
     fail "git-heal removal: foreign-value scrub leg failed (out=$_out)"
 fi

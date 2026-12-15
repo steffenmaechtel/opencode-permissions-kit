@@ -195,7 +195,15 @@ install_project_roots_select() {
                     # Reject the raw input before that loop runs.
                     case "$custom" in
                         *[\*\?\[]*)
-                            ui_error "paths must not contain glob characters (* ? [): $custom"
+                            # Render strip (#1075 Tier A, the pr-01080 a A1
+                            # ledger line; the _iprs_show idiom below): the
+                            # refusal row shows the sanitized copy of the
+                            # dialog self-input — ESC bytes ride in with the
+                            # glob characters and must not forge the
+                            # transcript row. Raw $custom stays the gate
+                            # operand above.
+                            _iprs_custom_show="$(printf '%s' "$custom" | tr -c 'A-Za-z0-9_./-' '?')"
+                            ui_error "paths must not contain glob characters (* ? [): $_iprs_custom_show"
                             continue
                             ;;
                     esac
@@ -236,7 +244,12 @@ install_project_roots_select() {
                 if [ -n "$PROJECTS_ROOTS" ]; then
                     _sel_done=1
                 else
-                    ui_error "invalid selection '$selection' — pick numbers from the list, ""\
+                    # Render strip (#1075 Tier A, the pr-01080 a A2 ledger
+                    # line; the _iprs_show idiom): the refusal row shows the
+                    # sanitized copy of the dialog self-input, the raw
+                    # $selection stays the loop's data operand.
+                    _iprs_sel_show="$(printf '%s' "$selection" | tr -c 'A-Za-z0-9_./-' '?')"
+                    ui_error "invalid selection '$_iprs_sel_show' — pick numbers from the list, ""\
 'c' for custom, or 's' to skip."
                 fi
                 ;;
@@ -575,7 +588,12 @@ do_plan_phase() {
                 CONTAINER_BACKEND="$CONTAINER_BACKEND_OPT"
                 ;;
             *)
-                ui_error "Invalid --container-backend: '$CONTAINER_BACKEND_OPT'"
+                # Render strip (#1075 Tier A, the pr-01080 a C4 ledger
+                # line; the _iprs_show idiom): the refusal row shows the
+                # sanitized copy of the operator argv, the raw flag value
+                # stays the case operand above.
+                _cb_opt_show="$(printf '%s' "$CONTAINER_BACKEND_OPT" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_error "Invalid --container-backend: '$_cb_opt_show'"
                 ui_info "Supported: docker-rootless | podman-rootless (rootless only)"
                 exit 1
                 ;;
@@ -1516,8 +1534,18 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
  under the roots, only $_g_have dump(s) recorded"
         ui_warn "the missing databases stay in the old daemon — bridge them ""\
 (docs/troubleshooting.md, 'My databases are gone after the install')"
+        # Paste-me placeholderization (#952 S2): the <roots> FALLBACK —
+        # the empty case used to render a broken bare command; now it
+        # shows the template (the export twin below already spelled it).
+        # A configured value still renders: it is the developer's own
+        # typed input echoed to their own operator (control bytes cannot
+        # ride the sanctioned writer — project_path_sane refuses them;
+        # quotes/backticks/$ in a typed root stay the #952 accepted LOW
+        # residual, self-inflicted per the S4 rationale). $DEFAULT_USER
+        # stays: charset-stripped + shape-gated in do_plan_phase, and
+        # named in the section header above for copying.
         ui_detail "see what is missing: /usr/local/lib/opencode-permissions-kit/bin/ddev-migrate""\
- registry $DEFAULT_USER $PROJECTS_ROOTS"
+ registry $DEFAULT_USER ${PROJECTS_ROOTS:-<roots>}"
         log "ddev migration gap detected: registry=$_g_now dumps=$_g_have"
     }
     if [ "${DD_MIG_COUNT:-0}" -gt 0 ]; then
@@ -1608,9 +1636,33 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
                         # renders through sed, which emits the bytes verbatim,
                         # so there is nothing for an echo variant to
                         # re-materialize. The multi-line list form of the
-                        # helper's idiom.
-                        printf '%s\n' "${DD_MIG_FAILLIST:-}" |
-                            LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e '/^$/d' -e 's/^/     /'
+                        # helper's idiom. NO tr LF leg here (the #943 model
+                        # leg, corrected mechanism per the #1075 pr-1 wave):
+                        # the pr-01078 ledger line named an "LF leg" gap, but
+                        # an LF cannot ride INSIDE an entry — the registry
+                        # awk, the manifest writer (`printf '%s\n'` splits an
+                        # LF-bearing field into two manifest lines at write
+                        # time) and the re-seed (grep|cut, line-based) all
+                        # treat 0x0A as the record separator; a stream-wide
+                        # tr would merge the whole list into one row. The
+                        # model discipline this pipeline WAS missing is
+                        # collapse-not-delete: `DD_MIG_FAIL` counts every
+                        # `^FAIL|` line (ddev-migrate.sh, grep -c) — the old
+                        # `/^$/d` arm silently dropped an empty-f2 entry
+                        # (hostile `FAIL||x|` or writer regression), hiding a
+                        # row the announced count promised. The empty entry
+                        # now renders as the collapsed `?` row; the guard
+                        # keeps the empty-LIST case silent (its only route is
+                        # a hostile all-empty manifest — a legit FAIL>0
+                        # always leaves at least a counted line). Residual
+                        # (render-side unfixable): a trailing empty entry is
+                        # eaten by the command substitution's trailing-LF
+                        # strip — the row count can still exceed the list by
+                        # one.
+                        if [ -n "${DD_MIG_FAILLIST:-}" ]; then
+                            printf '%s\n' "$DD_MIG_FAILLIST" |
+                                LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^$/?/' -e 's/^/     /'
+                        fi
                         ui_detail "once the install continues, their databases are only reachable via"
                         ui_detail "the old daemon — a later dev-side export is impossible (handover)."
                         if [ "$INTERACTIVE" = true ]; then
@@ -2007,9 +2059,14 @@ do_deploy_phase() {
         [ -e "$1" ] || return 0
         # pr-00263 a F6 (class sweep): the removal claim names the backup —
         # a failed copy must not be announced as one.
+        # Render strip (#1075 Tier A, the pr-01079 ledger line): the
+        # pickup candidate $1 is the raw DEV_HOME derivation (agent-
+        # renameable path components) — the transcript row shows the
+        # sanitized copy; the raw path stays every operand (cp, rm, log).
+        _rsb_disp="$(printf '%s' "$1" | tr -c 'A-Za-z0-9_./-' '?')"
         if cp "$1" "$BACKUP_DIR/opencode-binary" 2>/dev/null; then
             sudo rm -f "$1"
-            echo "Removed user-local copy: $1 (backup: $BACKUP_DIR/opencode-binary)"
+            echo "Removed user-local copy: $_rsb_disp (backup: $BACKUP_DIR/opencode-binary)"
             log "user-local opencode binary removed: $1 (backed up to $BACKUP_DIR/opencode-binary)"
         else
             _bk_fail "opencode-binary (kept in place)"

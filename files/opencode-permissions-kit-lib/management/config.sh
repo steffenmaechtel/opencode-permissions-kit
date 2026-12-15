@@ -1113,6 +1113,16 @@ refresh() {
             # is not a path attempt — skip it before the form gates instead
             # of warning "not an absolute project path" over an annotation.
             case "$p" in '#'*) continue ;; esac
+            # Render strip (#1075 Tier A, the pr-01080 C6 ledger line; the
+            # projects_add _pa_show idiom): $p is conf-derived (projects.conf
+            # is root-owned, hand-editable) and the form gates below refuse
+            # only dot/segment/whitespace/glob shapes — quotes, backticks,
+            # $ and control bytes pass them, so a hand-edited raw-ESC conf
+            # line must not reach the skip rows raw. ONE twin at the loop
+            # head arms all seven rows; the raw $p stays every gate and
+            # acting operand below. The twin renders the ORIGINAL conf
+            # spelling (before the trailing-slash strip further down).
+            _rf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
             # Form gate, writer parity (review a S1/S2, completed b X1,
             # issue #245): raw-conf entries no writer gate ever saw —
             # dot/empty-segment spellings (`link/.`) dodge the [ -L ]
@@ -1129,13 +1139,13 @@ refresh() {
             case "$p" in
                 /*) ;;
                 *)
-                    ui_warn "skip $p (not an absolute project path)"
+                    ui_warn "skip $_rf_show (not an absolute project path)"
                     continue
                     ;;
             esac
             case "$p" in
                 *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
-                    ui_warn "skip $p (malformed project path — dot, empty segment, whitespace, or glob)"
+                    ui_warn "skip $_rf_show (malformed project path — dot, empty segment, whitespace, or glob)"
                     continue
                     ;;
             esac
@@ -1157,7 +1167,7 @@ refresh() {
             _rf_agent_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
             if [ "$p" = "/home/$OPENCODE_USER" ] ||
                 { [ -n "$_rf_agent_home" ] && [ "$p" = "$_rf_agent_home" ]; }; then
-                ui_warn "skip $p (agent home — never a project root)"
+                ui_warn "skip $_rf_show (agent home — never a project root)"
                 continue
             fi
             # Kit-surface refusal (#965, the writer's blacklist in
@@ -1183,14 +1193,14 @@ refresh() {
                 done
             fi
             if [ -n "$_rf_kit_surface" ]; then
-                ui_warn "skip $p (the kit's own $_rf_kit_surface in the developer home — never a project root)"
+                ui_warn "skip $_rf_show (the kit's own $_rf_kit_surface in the developer home — never a project root)"
                 continue
             fi
             # Symlinked root gate (issue #245), before [ -d ] (review
             # a S3): a dangling link is a symlink first — [ -d ] would
             # swallow it silently under the green summary below.
             if [ -L "$p" ]; then
-                ui_warn "skip $p (symlink — register the target directory instead)"
+                ui_warn "skip $_rf_show (symlink — register the target directory instead)"
                 continue
             fi
             [ -d "$p" ] || continue
@@ -1224,7 +1234,7 @@ refresh() {
                     /var/lib/* | /var/local | /var/local/* | /var/lock | /var/lock/* | /var/log | \
                     /var/log/* | /var/mail | /var/mail/* | /var/opt | /var/opt/* | /var/run | \
                     /var/run/* | /var/spool | /var/spool/* | /var/yp | /var/yp/*)
-                    ui_warn "skip $p (system path — never a project root)"
+                    ui_warn "skip $_rf_show (system path — never a project root)"
                     continue
                     ;;
             esac
@@ -1239,7 +1249,7 @@ refresh() {
             if [ "${OPK_READER_TMP_ROOTS:-}" != "1" ]; then
                 case "$p" in
                     /tmp | /tmp/* | /var/tmp | /var/tmp/*)
-                        ui_warn "skip $p (scratch prefix — never a project root)"
+                        ui_warn "skip $_rf_show (scratch prefix — never a project root)"
                         continue
                         ;;
                 esac
