@@ -1541,10 +1541,9 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
         # typed input echoed to their own operator (control bytes cannot
         # ride the sanctioned writer — project_path_sane refuses them;
         # quotes/backticks/$ in a typed root stay a LOW residual graded
-        # by #952's own dampener — developer-typed, not agent-planted —
-        # and the issue itself stays open on it). $DEFAULT_USER
-        # stays: charset-stripped + shape-gated in do_plan_phase, and
-        # named in the section header above for copying.
+        # by #952's own dampener — developer-typed, not agent-planted).
+        # $DEFAULT_USER stays: charset-stripped + shape-gated in
+        # do_plan_phase, and named in the section header above for copying.
         ui_detail "see what is missing: /usr/local/lib/opencode-permissions-kit/bin/ddev-migrate""\
  registry $DEFAULT_USER ${PROJECTS_ROOTS:-<roots>}"
         log "ddev migration gap detected: registry=$_g_now dumps=$_g_have"
