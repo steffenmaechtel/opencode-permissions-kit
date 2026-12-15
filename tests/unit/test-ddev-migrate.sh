@@ -2626,12 +2626,14 @@ fi
 # The twin is _ddev_migrate_show (the block's own idiom, :48/:105): the
 # roots list is SPACE-joined, so the A4 charset strip would mangle every
 # inter-root separator to '?', while the helper preserves printable runs
-# and collapses LF like every control byte; its contract covers argv
-# content (pr-01066 a A6). Real wrapper drives over the checkout: a bogus
+# and collapses LF like every control byte in any string (its contract
+# names registry/manifest strings and, since pr-01066 a A6, the dump-dir
+# import argv — this arm extends that scrub to operator argv). Real
+# wrapper drives over the checkout: a bogus
 # user (getent falls through to the /home fallback), ESC-bearing name +
 # root, then an LF-bearing name — the registry dir does not exist, so the
-# header is the only row. (:208, the no-roots twin, stays PR 2's census
-# row — the handover scopes this wave to :183 only.)
+# header is the only row. (The no-roots header twin stays PR 2's census
+# row — the handover scopes this wave to the roots header only.)
 _dmh_w=$(work_new)
 _dmh_rc=0
 _dmh_out="$(DDEV_MIG_DEV_HOME="$_dmh_w/home" "$BIN_MIG" \

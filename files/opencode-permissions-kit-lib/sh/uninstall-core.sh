@@ -801,7 +801,12 @@ un_git_heal_remove() {
             log "git heal hooks: core.hooksPath unset for $DEFAULT_USER"
         fi
     elif [ -n "$_un_gh_cur" ]; then
-        echo "core.hooksPath holds a foreign value ($_un_gh_cur_disp) — left untouched."
+        # printf, not echo: the C0+DEL strip keeps backslash (0x5C), so a
+        # TEXT-spelled `\033`/`\n` in the foreign value must not meet a
+        # renderer that re-interprets it — dash echo would re-materialize
+        # the escape the strip exists to kill (the alignment twins render
+        # printf-side: status-core/doctor-core). (#1083 a A1)
+        printf '%s\n' "core.hooksPath holds a foreign value ($_un_gh_cur_disp) — left untouched."
         log "git heal hooks: foreign core.hooksPath left in place"
     elif [ -z "$_un_gh_multi" ]; then
         # #835 W1: no green "not active" over a carrier the reads could

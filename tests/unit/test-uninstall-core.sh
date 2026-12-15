@@ -3362,16 +3362,29 @@ check_live "uninstall safe.directory failed-unset hint (XDG carrier) keeps the e
 # (the old path-allowlist rendered it as '?') and PRESERVES the '~' (the
 # old allowlist mangled the most common foreign spelling `~/hooks` to
 # `?/hooks`) — the expected render `~y/hooks` fails under BOTH the old
-# idiom and a too-wide strip.
+# idiom and a too-wide strip. DEL (0x7F) rides in the fixture so the
+# idiom's second half is exercised too. The row renders printf-side
+# (#1083 a A1): the strip keeps backslash, so a TEXT-spelled `\033` must
+# survive as literal text — leg 2 feeds the spelled form and asserts the
+# literal bytes render AND no raw ESC byte appears (the dash-echo render
+# this row carried before the A1 fix re-materialized the escape).
 _g1070_v="$WORK/g1070v"
 mkdir -p "$_g1070_v"
-git config --file "$_g1070_v/.gitconfig" core.hooksPath "~$(printf '\033')y/hooks"
+git config --file "$_g1070_v/.gitconfig" core.hooksPath "~$(printf '\033')y$(printf '\177')/hooks"
 _out=$(_ghu_run "$_g1070_v" g1070-dev) || true
 if printf '%s' "$_out" | grep -qF 'foreign value (~y/hooks) — left untouched' &&
     ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
     pass "git-heal removal: a control-byte foreign value renders scrubbed, '~' preserved (F5 value idiom)"
 else
     fail "git-heal removal: foreign-value scrub leg failed (out=$_out)"
+fi
+git config --file "$_g1070_v/.gitconfig" core.hooksPath '~\033[31my/hooks'
+_out=$(_ghu_run "$_g1070_v" g1070-dev) || true
+if printf '%s' "$_out" | grep -qF 'foreign value (~\033[31my/hooks)' &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "git-heal removal: a text-spelled escape renders as literal text, never re-materialized (#1083 a A1)"
+else
+    fail "git-heal removal: text-spelled escape leg failed (out=$_out)"
 fi
 rm -rf "${WORK:?}/g1070v"
 

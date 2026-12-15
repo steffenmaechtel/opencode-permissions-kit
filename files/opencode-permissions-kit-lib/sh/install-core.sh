@@ -1540,8 +1540,9 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
         # A configured value still renders: it is the developer's own
         # typed input echoed to their own operator (control bytes cannot
         # ride the sanctioned writer — project_path_sane refuses them;
-        # quotes/backticks/$ in a typed root stay the #952 accepted LOW
-        # residual, self-inflicted per the S4 rationale). $DEFAULT_USER
+        # quotes/backticks/$ in a typed root stay a LOW residual graded
+        # by #952's own dampener — developer-typed, not agent-planted —
+        # and the issue itself stays open on it). $DEFAULT_USER
         # stays: charset-stripped + shape-gated in do_plan_phase, and
         # named in the section header above for copying.
         ui_detail "see what is missing: /usr/local/lib/opencode-permissions-kit/bin/ddev-migrate""\
@@ -1652,9 +1653,12 @@ or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
                         # (hostile `FAIL||x|` or writer regression), hiding a
                         # row the announced count promised. The empty entry
                         # now renders as the collapsed `?` row; the guard
-                        # keeps the empty-LIST case silent (its only route is
-                        # a hostile all-empty manifest — a legit FAIL>0
-                        # always leaves at least a counted line). Residual
+                        # keeps the empty-LIST case silent — its realistic
+                        # route is a hostile all-empty manifest (a legit
+                        # FAIL>0 always leaves at least a counted line);
+                        # a writer regression emitting ONLY empty-f2 lines
+                        # would silence the render too — recorded
+                        # residual. Residual
                         # (render-side unfixable): a trailing empty entry is
                         # eaten by the command substitution's trailing-LF
                         # strip — the row count can still exceed the list by
@@ -2060,9 +2064,10 @@ do_deploy_phase() {
         # pr-00263 a F6 (class sweep): the removal claim names the backup —
         # a failed copy must not be announced as one.
         # Render strip (#1075 Tier A, the pr-01079 ledger line): the
-        # pickup candidate $1 is the raw DEV_HOME derivation (agent-
-        # renameable path components) — the transcript row shows the
-        # sanitized copy; the raw path stays every operand (cp, rm, log).
+        # pickup candidate $1 — the dev-home routes are agent-renameable
+        # path derivations (the /root-constant route passes the strip
+        # byte-identical) — the transcript row shows the sanitized
+        # copy; the raw path stays every operand (cp, rm, log).
         _rsb_disp="$(printf '%s' "$1" | tr -c 'A-Za-z0-9_./-' '?')"
         if cp "$1" "$BACKUP_DIR/opencode-binary" 2>/dev/null; then
             sudo rm -f "$1"

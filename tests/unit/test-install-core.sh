@@ -3832,8 +3832,8 @@ check_live "PATH probe-skip arm present (#902 sweep)" "$LIB" \
 # shows the template; a CONFIGURED value still renders — it is the
 # developer's own typed input echoed to their own operator (control bytes
 # cannot ride the sanctioned writer: project_path_sane refuses them,
-# #670 a L2; quotes/backticks/$ in a typed root stay the #952 accepted LOW
-# residual, self-inflicted per the S4 rationale).
+# #670 a L2; quotes/backticks/$ in a typed root stay a LOW residual graded
+# by #952's own dampener — developer-typed, not agent-planted).
 check_live "gap-warn paste-me row carries the <roots> template (#952 S2)" "$LIB" \
     -qF 'registry $DEFAULT_USER ${PROJECTS_ROOTS:-<roots>}'
 check_live "export paste-me row carries the <roots> template (#952 S2)" "$LIB" \
