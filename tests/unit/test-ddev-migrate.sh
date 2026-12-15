@@ -2619,6 +2619,47 @@ if printf '%s\n' "$F3OUT" | grep -qxF '    evil?bs.sql'; then
 else
     fail "list must collapse a backslash-bearing child entry name (pr-01078 a A2, out=$F3OUT)"
 fi
+
+# --- #1075 Tier A: the registry-arm header renders the argv twin ------------------
+# pr-01078 ledger line: the header echoed $dm_user/$* raw — operator argv,
+# ESC bytes re-materialized at the terminal and an LF row-split the header.
+# The twin is _ddev_migrate_show (the block's own idiom, :48/:105): the
+# roots list is SPACE-joined, so the A4 charset strip would mangle every
+# inter-root separator to '?', while the helper preserves printable runs
+# and collapses LF like every control byte in any string (its contract
+# names registry/manifest strings and, since pr-01066 a A6, the dump-dir
+# import argv — this arm extends that scrub to operator argv). Real
+# wrapper drives over the checkout: a bogus
+# user (getent falls through to the /home fallback), ESC-bearing name +
+# root, then an LF-bearing name — the registry dir does not exist, so the
+# header is the only row. (The no-roots header twin stays PR 2's census
+# row — the handover scopes this wave to the roots header only.)
+_dmh_w=$(work_new)
+_dmh_rc=0
+_dmh_out="$(DDEV_MIG_DEV_HOME="$_dmh_w/home" "$BIN_MIG" \
+    registry "u$(printf '\033')ser" "/r$(printf '\033')oot" 2>&1)" || _dmh_rc=$?
+if [ "${_dmh_rc:-0}" -eq 0 ] &&
+    printf '%s' "$_dmh_out" | grep -qF "ddev registry of u?ser — roots: /r?oot" &&
+    ! printf '%s' "$_dmh_out" | grep -q "$(printf '\033')"; then
+    pass "registry header: ESC argv renders the scrubbed twin (#1075 Tier A)"
+else
+    fail "registry header ESC drive broken (out=$(printf '%s' "$_dmh_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+fi
+_dmh_lf=$(printf 'u\nx')
+_dmh_lf=${_dmh_lf%x}
+_dmh_rc=0
+_dmh_out="$(DDEV_MIG_DEV_HOME="$_dmh_w/home" "$BIN_MIG" \
+    registry "${_dmh_lf}y" "/plain-root" 2>&1)" || _dmh_rc=$?
+if [ "${_dmh_rc:-0}" -eq 0 ] &&
+    [ "$(printf '%s\n' "$_dmh_out" | grep -c .)" = "1" ] &&
+    printf '%s' "$_dmh_out" | grep -qF "ddev registry of u?y — roots: /plain-root"; then
+    pass "registry header: LF argv renders one scrubbed row, no row-split (#1075 Tier A)"
+else
+    fail "registry header LF drive broken (out=$(printf '%s' "$_dmh_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
+fi
+check_live "ddev-migrate arms the registry header with the helper twin (#1075 Tier A, pr-01078 ledger line)" \
+    "$BIN_MIG" -Fq 'ddev registry of $(_ddev_migrate_show "$dm_user") — roots: $(_ddev_migrate_show "$*")'
+
 # Symlink parity drive (pr-01078 a B1): the old `ls -1` followed a
 # symlinked dump-dir start point and listed the target's entries; find
 # -P would list none (header renders, rows silently vanish). The -L

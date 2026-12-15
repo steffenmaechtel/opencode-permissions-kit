@@ -738,8 +738,14 @@ un_git_heal_remove() {
     # comes from the developer's hand-editable gitconfig over the un-gated
     # getent home, no gate covers it, and a control-byte value must not
     # forge the transcript row. The scrubbed copy rides the row; the raw
-    # value stays the comparison operand above.
-    _un_gh_cur_disp="$(printf '%s' "$_un_gh_cur" | tr -c 'A-Za-z0-9_./-' '?')"
+    # value stays the comparison operand above. The strip is the VALUE
+    # idiom (C0+DEL, the family display-strip range — conventions.md
+    # "Render-strip range") — aligned with the
+    # status-core/doctor-core foreign-value twins (F5, pr-01072's
+    # work-order proposal): the path allowlist this row carried before
+    # mangled the most common foreign spellings (`~/hooks` rendered
+    # `?/hooks`), while a value display must show the value.
+    _un_gh_cur_disp="$(printf '%s' "$_un_gh_cur" | tr -d '\000-\037\177')"
     # Sweep BOTH carriers for kit-owned values (every arm — the merged
     # read can mask a copy, #818 c G1); each unset is rc-observed. A
     # multi-valued carrier (#835 W1) is skipped loud: collected in
@@ -795,7 +801,12 @@ un_git_heal_remove() {
             log "git heal hooks: core.hooksPath unset for $DEFAULT_USER"
         fi
     elif [ -n "$_un_gh_cur" ]; then
-        echo "core.hooksPath holds a foreign value ($_un_gh_cur_disp) — left untouched."
+        # printf, not echo: the C0+DEL strip keeps backslash (0x5C), so a
+        # TEXT-spelled `\033`/`\n` in the foreign value must not meet a
+        # renderer that re-interprets it — dash echo would re-materialize
+        # the escape the strip exists to kill (the alignment twins render
+        # printf-side: status-core/doctor-core). (#1083 a A1)
+        printf '%s\n' "core.hooksPath holds a foreign value ($_un_gh_cur_disp) — left untouched."
         log "git heal hooks: foreign core.hooksPath left in place"
     elif [ -z "$_un_gh_multi" ]; then
         # #835 W1: no green "not active" over a carrier the reads could

@@ -2841,6 +2841,14 @@ fi
 # classify everything outside-base, and the arm gives the precise
 # fail-closed row before the walk fires (the unscoped ownership arm would
 # refuse too, with an imprecise message — #1007 c A1 wording).
+check_live "update binary gate arms the skip rows with a display twin (#1075 Tier A, the pr-01079 ledger line)" "$LIB" \
+    -Fq '_ubs_show="$(printf'
+check_live "update binary gate skip row (degenerate base) renders the display twin (#1075 Tier A)" "$LIB" \
+    -Fq 'skip $_ubs_show — install.conf records no valid developer user'
+check_live "update binary gate skip row (link in chain) renders the display twin (#1075 Tier A)" "$LIB" \
+    -Fq 'skip $_ubs_show — a symlink in the chain to it'
+check_live "update binary gate skip row (foreign owner) renders the display twin (#1075 Tier A)" "$LIB" \
+    -Fq 'skip $_ubs_show — not owned by the developer user'
 _ubs_out="$(_ubs_run "$_ubs_w/home" "" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
 if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
     printf '%s' "$_ubs_out" | grep -qF "no valid developer user"; then
@@ -2862,6 +2870,28 @@ check_live "gate refusal skip row fragment 2 (#1007 a A1)" "$LIB" \
     -qF 'the current binary stays in place'
 check_live "update binary gate named in the pairing guard (#1007 a A1)" "$UPDATE_ENTRY" \
     -qF 'update_binary_source_sane'
+
+# ESC drive (#1075 Tier A, the pr-01079 ledger line): --binary-path is
+# operator argv — an ESC-named source must render the skip row from the
+# display twin, never raw. The ownership-arm fixture (unresolvable
+# DEFAULT_USER, ESC-named out-of-base source): dev_home_sane passes an
+# out-of-base path unwalked (no raw-row noise before the skip row), and
+# the ESC-absence leg scopes to the TERMINAL rows (ui_warn) — the log
+# row renders the raw path by commissioned boundary (Tier B, #1076's
+# batch), so a whole-capture absence leg would red on the log channel
+# the stub mirrors (the conventions channel discipline: a byte-cleanliness
+# leg observes the channel the producer renders on).
+_ubs_esc="$_ubs_w/ho$(printf '\033')me2/opencode"
+mkdir -p "$_ubs_w/ho$(printf '\033')me2"
+: >"$_ubs_esc"
+_ubs_skiprow="$(_ubs_run "$_ubs_w/home" "untest-dev1075" "$_ubs_esc" "$_ubs_sw" | grep 'ui_warn: skip')"
+if printf '%s' "$_ubs_skiprow" | grep -qF "skip $_ubs_w/ho?me2/opencode — not owned by the developer user" &&
+    ! printf '%s' "$_ubs_skiprow" | grep -q "$(printf '\033')"; then
+    pass "update binary gate: ESC argv renders the scrubbed skip row (#1075 Tier A)"
+else
+    fail "update binary gate ESC argv scrub leg failed (out=$(printf '%s' "$_ubs_skiprow" | tr -d '\000-\037\177')) (#1075 Tier A)"
+fi
+rm -rf "${_ubs_w:?}/ho$(printf '\033')me2"
 
 # --- #1053 b M2: the re-source warn row renders through printf ----------------
 # Construct leg (a revert of the row reds it): the printf call and the
