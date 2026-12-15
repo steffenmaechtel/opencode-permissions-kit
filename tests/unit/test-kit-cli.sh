@@ -1409,7 +1409,9 @@ esac
 # user:group must show the SCRUBBED LIVE-WINS value (an arm-before-overwrite
 # twin would render the gate-clean conf value instead). Stub passes every
 # other id call through to /usr/bin/id. The capture is the dry-run plan rows
-# only (non-tty: no ANSI) — the absence leg is sound unscoped.
+# only (non-tty: no ANSI) — the absence leg is sound unscoped. The /usr/bin/id
+# hardcode is a recorded host-dependent-stub residual (the census's sd7/sd8
+# /usr/bin/git class): hosts without /usr/bin/id red this drive loud.
 _hog_stub="$WORK/hog-stub"
 mkdir -p "$_hog_stub"
 cat >"$_hog_stub/id" <<'EOF'
@@ -1431,8 +1433,22 @@ check_live "handover arms the group twin AFTER the live-wins overwrite (order pi
     "$HOCORE" -Fq '_ho_group_show="$(printf'
 check_live "handover preview row renders the group twin (row pin, #1075 pr 2)" \
     "$HOCORE" -Fq '$_ho_user:$_ho_group_show (recursive, g+w)'
-check_live "handover real-run rows render the group twin (row pin, count 2, #1075 pr 2)" \
-    "$HOCORE" -Fq 'handover: $_ho_a_show -> $_ho_user:$_ho_group_show'
+# The two real-run success rows: a true count pin (both sites must render
+# the twin — single-site regression reds; #1075 pr 2 round-a C1 relabeled
+# the presence-only form).
+_hog_count="$(live_src "$HOCORE" | grep -cF 'handover: $_ho_a_show -> $_ho_user:$_ho_group_show' || true)"
+if [ "$_hog_count" = "2" ]; then
+    pass "handover real-run rows render the group twin, both sites (count pin, #1075 pr 2)"
+else
+    fail "handover real-run group-twin count drifted (want 2, got $_hog_count) (#1075 pr 2)"
+fi
+# The real-run progress row renders the twin too (the pr-01085 round-a
+# A2/B3/D1 row) — source-pinned only: the row executes on the root route,
+# which the sandbox drive cannot reach without a sudo-stub harness (the
+# pin-cost budget declines that fixture for a LOW-severity row; the
+# construct pin + the order drive hold the twin's mechanism).
+check_live "handover progress row renders the group twin (row pin, #1075 pr 2)" \
+    "$HOCORE" -Fq 'ui_info "handing over to $_ho_user:$_ho_group_show'
 if [ -f "$WORK/sudo-marker" ]; then
     fail "handover --dry-run needs no sudo"
 else

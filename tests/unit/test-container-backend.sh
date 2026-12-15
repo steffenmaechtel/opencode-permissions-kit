@@ -886,7 +886,7 @@ else
 fi
 
 # --- #1075 pr 2: the unknown-arg refusal renders the argv twin ----------------
-# :66 renders operator argv raw — a foreign value the operator must read
+# the unknown-arg refusal renders operator argv raw — a foreign value the operator must read
 # back, so the C0+DEL value idiom (faithful printable bytes) with the
 # printf-side renderer (#1083 a A1: the strip keeps backslash; dash echo
 # would re-materialize text-spelled escapes). Two legs: a RAW ESC byte in
@@ -918,7 +918,7 @@ check_live "unknown-arg refusal arms the display twin (construct pin, #1075 pr 2
     "$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend" -Fq '_scb_arg_show="$(printf'
 check_live "unknown-arg refusal renders the twin (row pin, #1075 pr 2)" \
     "$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend" -Fq "unknown arg '\$_scb_arg_show'"
-# The unknown-backend twin (:507): BACKEND is assigned only inside the
+# The unknown-backend twin: BACKEND is assigned only inside the
 # vocabulary case today, so a hostile render is not argv-reachable — the
 # twin is the defensive display scrub for assignment drift; the construct
 # pin holds it, the ESC drive rides the unknown-arg arm (the file's real

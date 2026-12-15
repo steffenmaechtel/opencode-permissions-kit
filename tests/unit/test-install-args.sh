@@ -1467,7 +1467,7 @@ check_live "missing-lib row arms the A4 twin (construct pin, #1075 pr 2)" \
     "$INSTALL" -Fq '_kit_lib_show="$(printf'
 check_live "missing-lib row renders the twin (row pin, #1075 pr 2)" \
     "$INSTALL" -Fq 'error: missing kit library: $_kit_lib_show'
-check_live "enum/glob/option rows arm the display twins (construct pins, #1075 pr 2)" \
+check_live "enum/glob/option rows: --openchamber-policy arms the display twin (construct pin; the other four rows are drive-discriminated, #1075 pr 2)" \
     "$INSTALL" -Fq '_ocp_show="$(printf'
 check_live "--openchamber-policy row renders the twin (row pin, #1075 pr 2)" \
     "$INSTALL" -Fq 'must be yes or no (got: $_ocp_show)'
@@ -1479,8 +1479,8 @@ check_live "--projects glob row renders the twin (row pin, #1075 pr 2)" \
     "$INSTALL" -Fq 'contains glob characters: $_proj_show'
 check_live "unknown-option row renders the twin (row pin, #1075 pr 2)" \
     "$INSTALL" -Fq 'error: unknown option: $_opt_show'
-check_live "fetched-VERSION row arms the display twin (construct pin, #1075 pr 2)" \
-    "$INSTALL" -Fq '_ver_show="$(printf'
+# The fetched-VERSION row's construct + behavioral pins live in
+# test-bypass-guard.sh (the extracted-gate drive) — not duplicated here.
 
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"

@@ -465,8 +465,12 @@ un_tui_plugins_remove() {
             # ($_un_dev_home) — and a planted control byte must not
             # re-materialize at the terminal. Path-shaped value: the A4
             # charset strip (pr-01066 a A4); it masks backslash too, so the
-            # echo rows stay byte-safe. Raw $_un_dir stays the gates'/rm's
-            # currency; the log rows stay raw (#1076's batch).
+            # echo rows stay byte-safe. The loop's terminal stderr rows ALL
+            # render the twin — the three WARNING rows and the removal-
+            # failed WARN (the census listed that row by its $_un_partial
+            # label only; the $_un_dir render is covered here since the
+            # pr-01085 round-a A1/B1/D4 finding). Raw $_un_dir stays the
+            # gates'/rm's currency; the log rows stay raw (#1076's batch).
             _un_dir_disp="$(printf '%s' "$_un_dir" | tr -c 'A-Za-z0-9_./-' '?')"
             if [ "$_un_dev_skip" = 1 ] && [ "$_un_dir" = "$_un_dev_home/.config/opencode" ]; then
                 continue
@@ -514,7 +518,7 @@ un_tui_plugins_remove() {
                 --drop /usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx
             if [ -n "$_un_partial" ]; then
                 echo "WARN: plugin removal failed ($_un_partial) — remove manually:""\
- ${_un_dir:?}/plugins/opencode-permissions-kit (tui-register.py unregister)" >&2
+ ${_un_dir_disp:?}/plugins/opencode-permissions-kit (tui-register.py unregister)" >&2
                 log "plugin removal FAILED ($_un_partial): $_un_dir"
             fi
         done

@@ -1652,8 +1652,9 @@ update_binary_upgrade() {
             # unvalidated operator argv on the render path. Same idiom as
             # the _ubs_show trio (the gate's own rows): the A4 charset
             # strip, twin-interpolated — the strip masks backslash, so the
-            # ui_warn echo stays byte-safe. Raw $BINARY_PATH stays the log
-            # row's operand (log rows are #1076's batch).
+            # ui_warn render stays byte-safe. This branch's log row is
+            # static text; the variable's raw renders live in the gate's
+            # own log rows (#1076's batch).
             _ubp_show="$(printf '%s' "$BINARY_PATH" | tr -c 'A-Za-z0-9_./-' '?')"
             ui_warn "binary path not found or not executable: $_ubp_show — left untouched"
             log "opencode binary upgrade skipped: --binary-path not executable"

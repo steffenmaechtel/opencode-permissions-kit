@@ -100,12 +100,14 @@ KIT_BRANCH="${KIT_BRANCH:-master}"
 case "$KIT_BRANCH" in
     *[!A-Za-z0-9._/-]* | *..*)
         # Display twin (#1075 Tier A pr 2): the refusal renders the operator
-        # channel (argv/env) that FAILED this gate — a foreign value the
-        # operator must read back, so the C0+DEL value idiom (faithful
-        # printable bytes), not the A4 path strip that would '?'-mask the
-        # offending characters. Backslash survives the strip (0x5C outside
-        # C0+DEL), so the row renders printf-side (#1083 a A1). Sibling row:
-        # management/update.sh's channel-ref refusal, same idiom.
+        # channel supplied via the environment (the only pre-gate route in
+        # install.sh; update.sh's sibling adds --channel argv) that FAILED
+        # this gate — a foreign value the operator must read back, so the
+        # C0+DEL value idiom (faithful printable bytes), not the A4 path
+        # strip that would '?'-mask the offending characters. Backslash
+        # survives the strip (0x5C outside C0+DEL), so the row renders
+        # printf-side (#1083 a A1). Sibling row: management/update.sh's
+        # channel-ref refusal, same idiom.
         _kbr_show="$(printf '%s' "$KIT_BRANCH" | tr -d '\000-\037\177')"
         printf '%s\n' "error: KIT_BRANCH '$_kbr_show' is invalid — a ref is letters, digits, ""\
 '.', '_', '/', '-' (no '..'; git refnames cannot carry it)" >&2

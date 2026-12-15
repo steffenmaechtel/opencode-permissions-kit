@@ -2537,7 +2537,7 @@ _updf_esc_run() { # $@ = update.sh argv; sets _updf_esc_rc/_updf_esc_out
     _updf_esc_rc=0
     _updf_esc_out="$(sh "$UPDATE" "$@" 2>&1)" || _updf_esc_rc=$?
 }
-# :116 channel-ref refusal (raw ESC argv)
+# channel-ref refusal (raw ESC argv)
 _updf_esc_run --channel "bad$(printf '\033')ref"
 if [ "$_updf_esc_rc" -eq 1 ] &&
     printf '%s' "$_updf_esc_out" | grep -qF "error: channel ref 'badref' is invalid" &&
@@ -2555,7 +2555,7 @@ if [ "$_updf_esc_rc" -eq 1 ] &&
 else
     fail "channel-ref text-spelled leg broken (rc=$_updf_esc_rc out=$(printf '%s' "$_updf_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
 fi
-# :1210 unknown-option refusal
+# unknown-option refusal
 _updf_esc_run "--bad$(printf '\033')opt"
 if [ "$_updf_esc_rc" -eq 1 ] &&
     printf '%s' "$_updf_esc_out" | grep -qF 'error: unknown option: --badopt' &&
@@ -2564,7 +2564,7 @@ if [ "$_updf_esc_rc" -eq 1 ] &&
 else
     fail "unknown-option ESC scrub broken (rc=$_updf_esc_rc out=$(printf '%s' "$_updf_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
 fi
-# :704 fetched-VERSION refusal — ESC + text-spelled bytes in the fetched file
+# fetched-VERSION refusal — ESC + text-spelled bytes in the fetched file
 printf '1.0.0\033junk\n' >"$_VSG/VERSION"
 if _vsg_esc=$(FILES_ROOT="$_VSG/froot" sh "$_VSG/vergate.sh" 2>&1); then
     _vsg_esc_rc=0

@@ -1299,7 +1299,9 @@ fi
 # converted dev_home_sane walk rows. Both refusal rows driven REAL over an
 # ESC-named destination, the F18 harness shape: the mktemp row via a dead
 # stage dir, the directory row via an ESC-named destination directory. The
-# captures carry the refusal rows only — absence legs sound unscoped.
+# mktemp-failure drive's capture is the refusal row only; the
+# directory-refusal drive's capture additionally carries the _tmp_track
+# TRACK row (neither carries ESC — the absence legs stay sound).
 SW2_RC=0
 SW2_DST="de$(printf '\033')st-nonexistent"
 SW2_OUT="$(SW_SUDO="" SW_STAGE_DIR="$WORK/no-such-stage-p2" sh -c '

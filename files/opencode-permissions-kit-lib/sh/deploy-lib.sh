@@ -72,11 +72,13 @@ lib_deploy() {
     _dl_lib="$2"
     # Display twin (#1075 Tier A pr 2): the refusal rows below render
     # invocation paths — $_dl_root is the deploy root, $_dl_src the
-    # SCRIPT_DIR/FILES_ROOT-derived source; the operator chooses the
-    # invocation location, so a planted path component must not
-    # re-materialize raw. Path-shaped values: the A4 charset strip
-    # (pr-01066 a A4); it masks backslash, so the echo rows stay byte-safe.
-    # Raw values stay every operand.
+    # SCRIPT_DIR/FILES_ROOT-derived source, $_dl_dst the destination (its
+    # $_dl_lib prefix is invocation-derived on the checkout route, the
+    # destination row covered since the pr-01085 round-a A3/D9 finding);
+    # the operator chooses the invocation location, so a planted path
+    # component must not re-materialize raw. Path-shaped values: the A4
+    # charset strip (pr-01066 a A4); it masks backslash, so the echo rows
+    # stay byte-safe. Raw values stay every operand.
     _dl_root_show="$(printf '%s' "$_dl_root" | tr -c 'A-Za-z0-9_./-' '?')"
     if [ ! -d "$_dl_root/opencode-permissions-kit-lib" ]; then
         echo "error: lib_deploy: '$_dl_root_show' does not contain opencode-permissions-kit-lib/" >&2
@@ -89,6 +91,7 @@ lib_deploy() {
         _dl_src="$_dl_root/$_dl_rel"
         _dl_dst="$_dl_lib/${_dl_rel#opencode-permissions-kit-lib/}"
         _dl_src_show="$(printf '%s' "$_dl_src" | tr -c 'A-Za-z0-9_./-' '?')"
+        _dl_dst_show="$(printf '%s' "$_dl_dst" | tr -c 'A-Za-z0-9_./-' '?')"
         if [ ! -f "$_dl_src" ]; then
             echo "error: lib_deploy: missing source: $_dl_src_show" >&2
             return 1
@@ -124,7 +127,7 @@ lib_deploy() {
         # link-to-directory is refused too, a link to a FILE is still
         # replaced.
         if _dl_sudo [ -d "$_dl_dst" ]; then
-            echo "error: lib_deploy: destination '$_dl_dst' is a directory""\
+            echo "error: lib_deploy: destination '$_dl_dst_show' is a directory""\
  — refusing (mv would move the staged entry inside it)" >&2
             _dl_sudo rm -f "$_dl_tmp"
             return 1

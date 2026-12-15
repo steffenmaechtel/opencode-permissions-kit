@@ -48,7 +48,8 @@ staged_write() {
     # rows. Path-shaped: the A4 charset strip (pr-01066 a A4); it masks
     # backslash, so the echo rows stay byte-safe. Raw $_sw_dst stays every
     # operand (mv, rm, gates). The mktemp row's $_sw_stage seam operand is
-    # Tier B (#1076's batch, the env-seam rule) — deliberately raw.
+    # Tier B by the census's env-seam rule (boundary decision 3 names it
+    # B-able) — deliberately raw here, routed to #1076's cluster batches.
     _sw_dst_show="$(printf '%s' "$_sw_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     _sw_tmp=$(_sw_sudo mktemp "$_sw_stage/.opk-stage.XXXXXX") || {
         # Named-cause mktemp guard (#479 a F18 sweep, the config.sh

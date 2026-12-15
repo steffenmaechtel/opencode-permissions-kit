@@ -465,9 +465,7 @@ echo ""
 # --- #1075 pr 2: agent_config_render's refusal rows render the template twin --
 # $_acr_template is the SCRIPT_DIR-derived template path (the operator
 # chooses the invocation location). A4 charset strip (path-shaped,
-# pr-01066 a A4). Driven REAL: an unreadable ESC-named template makes sed
-# fail → both refusal rows fire (on/off). The capture is the refusal row
-# only — the absence leg is sound unscoped.
+# pr-01066 a A4). Driven REAL: both refusal rows fire (on/off).
 ACR="$REPO/files/opencode-permissions-kit-lib/sh/render-agent-config.sh"
 # The template is a READABLE ESC-named file; sed fails on the REDIRECT into
 # an unwritable out-directory (the shell's redirect diagnostic names the

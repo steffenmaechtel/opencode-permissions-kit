@@ -1207,7 +1207,7 @@ if printf '%s' "$_bb_ts_out" | grep -F 'invoked as' | grep -qF 'args: ar\033g' &
 else
     fail "invocation trace text-spelled leg broken (out=$(printf '%s' "$_bb_ts_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
 fi
-check_live "invocation trace arms the display twin (construct pin, #1075 pr 2)" \
+check_live "invocation trace pins the trace composition (composition pin; armament held by the sibling _bb_dbg pin, #1075 pr 2)" \
     "$BRIDGE_BIN" -Fq '_bb_trace='
 check_live "invocation trace renders the scrubbed compose (row pin, #1075 pr 2)" \
     "$BRIDGE_BIN" -Fq '_bb_dbg "$(printf'

@@ -234,15 +234,18 @@ _kit_sums_check() {
     _ksc_got=$(sha256sum "$_ksc_file" | awk '{print $1}')
     if [ "$_ksc_want" != "$_ksc_got" ]; then
         echo "error: SHA256 mismatch for $_ksc_name — aborting (the fetched file is NOT the released one)" >&2
-        # Display twin (#1075 Tier A pr 2): $_ksc_want is awk field 1 of the
-        # FETCHED manifest line — network content with no charset gate at
-        # this arm (install.sh's twin arm IS grep-gated; the fetch-gate
-        # divergence is recorded, NOT fixed here — this wave owns the row,
-        # not the fetch). The operator compares the hash byte-by-byte, so
-        # the C0+DEL value idiom renders the field faithfully; backslash
-        # survives the strip, so the row renders printf-side (#1083 a A1).
-        # The sibling below ($_ksc_got) is the local sha256sum contract —
-        # kit-invoked tool output, recorded Tier C, deliberately raw.
+        # Display twin (#1075 pr 2): $_ksc_want is awk field 1 of the
+        # manifest line — network content on the fetch route and committed-
+        # checkout content on the local-checkout route (the committed
+        # manifest beside the checkout tree); no charset gate at this arm
+        # in EITHER sibling (both fetches carry the identical manifest
+        # shape grep — the census's recorded sibling divergence is phantom
+        # at head, corrected in the pr-01085 round-a D2/D3/A4 finding).
+        # The operator compares the hash byte-by-byte, so the C0+DEL value
+        # idiom renders the field faithfully; backslash survives the
+        # strip, so the row renders printf-side (#1083 a A1). The sibling
+        # below ($_ksc_got) is the local sha256sum contract — kit-invoked
+        # tool output, recorded Tier C, deliberately raw.
         _ksc_want_show="$(printf '%s' "$_ksc_want" | tr -d '\000-\037\177')"
         printf '%s\n' "       expected: $_ksc_want_show" >&2
         echo "       actual:   $_ksc_got" >&2

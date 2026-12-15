@@ -763,7 +763,7 @@ OPRW="$(mktemp -d)"
 # REPLACES the action -- registering only OPRW here dropped $_f2bW
 # (created above) from its only cleanup path, one leaked /tmp dir per
 # green run. The idiom the file documents: every scratch joins the trap
-trap 'rm -rf "$_pin_dir" "$_f2bW" "$OPRW" "$_pp245w" "$_pp965w"' EXIT INT TERM
+trap 'rm -rf "$_pin_dir" "$_f2bW" "$OPRW" "$_pp245w" "$_pp965w" "${_pp2_w:-}"' EXIT INT TERM
 # shellcheck disable=SC1090
 . "$PATH_SANE"
 mkdir -p "$OPRW/proj/sub/deep" "$OPRW/other/mid"
@@ -1003,7 +1003,7 @@ PROJECT_TILDE_HOME="$_pp965_save"
 # behavioral leak pin over /tmp would race foreign processes
 _opr_traps=$(grep -n "^trap 'rm -rf" "$0" | tail -1 | cut -d: -f2-)
 case "$_opr_traps" in
-    *'$_pin_dir'*'$_f2bW'*'$OPRW'*'$_pp245w'*'$_pp965w'*)
+    *'$_pin_dir'*'$_f2bW'*'$OPRW'*'$_pp245w'*'$_pp965w'*'"${_pp2_w:-}"'*)
         pass "final trap registration still covers every scratch dir (C1)"
         ;;
     *)
