@@ -64,6 +64,19 @@ pin-cost budget names (agent/conventions.md, "Pin-cost budget (unit
 suites)" — the issue-511 override arm, applied to a whole
 LOW-exposure population instead of a single pin).
 
+Deviation (maintainer-approved 2026-12-16, decision 1 of the #1076
+commissioning record — the decision paragraph cites the commissioning
+comment): the log arm converts via ONE channel scrub inside `log()`
+(sh/log.sh — message and tag, C0+DEL, degrade-to-raw when `tr` is
+unavailable) instead of per-file cluster batches of per-row twins.
+Rationale: all 12 log-arm files flow through the one `log()` and no
+file writes `$LOG_FILE` directly, so the single-channel property arms
+all 259 census-proxy rows and every future one — the census-derivation
+duty per file cluster collapses to spot pins, and the frontier-failure
+mode (a new row born raw) ends structurally. This supersedes §4's
+"per-file-cluster" letter for the log arm only; the terminal-row half
+of Tier B keeps the shared-drive-plus-spot-pins process unchanged.
+
 ## 4. Phase sequence and issue structure
 
 - **Phase 0 (immediate, interim):** frontier freeze — render

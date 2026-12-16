@@ -217,5 +217,94 @@ else
     echo "  pin skipped: the F19 flag-shape leg needs a caller whose primary group is not root (#860 F19)"
 fi
 
+# --- N3. channel scrub: hostile bytes never reach the log file (#1076 pr 1) ------
+# The ONE shared drive for the log channel (the Tier-B shared-drive-plus-
+# spot-pins process — agent/conventions.md, "Pin-cost budget (unit
+# suites)"): log() scrubs the message AND the tag with the C0+DEL value
+# idiom, so a hostile value cannot split the one-line-per-event contract
+# (an embedded LF) or forge rows (ESC/DEL). The degradation leg executes
+# the tr-unavailable path: the RAW line lands (degrade-to-raw — record
+# preservation beats byte hygiene). A pure PATH=/nonexistent caller loses
+# the record at log_init's mkdir BEFORE the scrub runs (the pre-existing
+# best-effort contract) — the leg isolates the scrub's own channel with a
+# 127-exiting tr stub, the same failure shape a PATH-stripped caller sees.
+SCRW="$(work_new)" || {
+    echo "log tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+_1076_msg="$(printf 'm1\033[31mm2\177m3\nm4z')"
+LOG_DIR="$SCRW/log" LOG_FILE="$SCRW/log/kit.log" HOSTILE_MSG="$_1076_msg" \
+    sh -c '_d="$LOG_DIR" _f="$LOG_FILE"
+    . "$1"
+    LOG_DIR="$_d"; LOG_FILE="$_f"
+    log "$HOSTILE_MSG"' x "$LOG_SH" 2>/dev/null
+if [ "$(wc -l <"$SCRW/log/kit.log")" = "1" ] &&
+    ! grep -q "$(printf '\033')" "$SCRW/log/kit.log" &&
+    ! grep -q "$(printf '\177')" "$SCRW/log/kit.log" &&
+    grep -qF 'm1[31mm2m3m4z' "$SCRW/log/kit.log"; then
+    pass "log(): hostile message bytes (ESC/DEL/LF) are scrubbed, one line per event (#1076 pr 1)"
+else
+    fail "log(): message scrub leg failed (file: $(cat "$SCRW/log/kit.log" 2>/dev/null | head -3))"
+fi
+
+# Tag leg: a hostile $0 basename renders scrubbed.
+_1076_tagfile="$(work_new_file)" || {
+    echo "log tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+_1076_tagdir="$(dirname "$_1076_tagfile")"
+LOG_DIR="$_1076_tagdir" LOG_FILE="$_1076_tagfile" \
+    sh -c '. "$1"; LOG_DIR="'"$_1076_tagdir"'"; LOG_FILE="'"$_1076_tagfile"'"
+    log "tag scrub leg"' "scrub$(printf '\033')tag.sh" "$LOG_SH" 2>/dev/null
+if grep -qF '[scrubtag.sh] tag scrub leg' "$_1076_tagfile" &&
+    ! grep -q "$(printf '\033')" "$_1076_tagfile"; then
+    pass "log(): a hostile \$0 basename renders the scrubbed tag (#1076 pr 1)"
+else
+    fail "log(): tag scrub leg failed (file: $(cat "$_1076_tagfile" 2>/dev/null | head -3))"
+fi
+
+# [DRY] interplay: the kit-owned prefix stays clean, the message is scrubbed.
+DRYW1076="$(work_new)" || {
+    echo "log tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+_1076_drymsg="$(printf '\033[31mhostile\177msg')"
+LOG_DIR="$DRYW1076/log" LOG_FILE="$DRYW1076/log/kit.log" DRY_RUN=true HOSTILE_MSG="$_1076_drymsg" \
+    sh -c '_d="$LOG_DIR" _f="$LOG_FILE"
+    . "$1"
+    LOG_DIR="$_d"; LOG_FILE="$_f"
+    DRY_RUN=true
+    log "$HOSTILE_MSG"' x "$LOG_SH" 2>/dev/null
+if [ "$(wc -l <"$DRYW1076/log/kit.log")" = "1" ] &&
+    grep -qF '[DRY] [31mhostilemsg' "$DRYW1076/log/kit.log" &&
+    ! grep -q "$(printf '\033')" "$DRYW1076/log/kit.log" &&
+    ! grep -q "$(printf '\177')" "$DRYW1076/log/kit.log"; then
+    pass "log(): the [DRY] prefix stays clean while a hostile message is scrubbed (#1076 pr 1)"
+else
+    fail "log(): [DRY] scrub leg failed (file: $(cat "$DRYW1076/log/kit.log" 2>/dev/null | head -3))"
+fi
+
+# Degradation leg: tr unavailable (the 127 stub) — the RAW line lands, the
+# record is not lost.
+DEGW="$(work_new)" || {
+    echo "log tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+mkdir -p "$DEGW/bin"
+printf '#!/bin/sh\nexit 127\n' >"$DEGW/bin/tr"
+chmod 755 "$DEGW/bin/tr"
+_1076_rawmsg="$(printf 'raw\033keep\177end')"
+PATH="$DEGW/bin:$PATH" LOG_DIR="$DEGW/log" LOG_FILE="$DEGW/log/kit.log" HOSTILE_MSG="$_1076_rawmsg" \
+    sh -c '_d="$LOG_DIR" _f="$LOG_FILE"
+    . "$1"
+    LOG_DIR="$_d"; LOG_FILE="$_f"
+    log "$HOSTILE_MSG"' x "$LOG_SH" 2>/dev/null
+if [ "$(wc -l <"$DEGW/log/kit.log")" = "1" ] &&
+    grep -qF "$_1076_rawmsg" "$DEGW/log/kit.log"; then
+    pass "log(): tr unavailable — the raw line still lands, no record loss (#1076 pr 1 degrade-to-raw)"
+else
+    fail "log(): degradation leg failed (file: $(cat "$DEGW/log/kit.log" 2>/dev/null | head -3))"
+fi
+
 # --- Summary ---------------------------------------------------------------------
 suite_done "log tests"

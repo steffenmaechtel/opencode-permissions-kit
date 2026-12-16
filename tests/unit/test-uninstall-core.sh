@@ -3828,9 +3828,10 @@ fi
 # constraint — the loop body itself runs unmodified), getent stub answers an
 # ESC-bearing home, gates stubbed operand-selectively so arm 1 refuses at
 # agent_home_sane (the agent-chain gate) and arm 2 walks to the later rows. The A4 twin
-# masks ESC to '?'; the absence legs scope to the WARNING rows (the log
-# rows render raw by commissioned boundary, Tier B #1076 — the channel
-# discipline: a byte leg observes the channel the producer renders on).
+# masks ESC to '?'; the absence legs scope to the WARNING rows (the drive's
+# log() STUB captures raw — a stub bypasses the log() channel scrub, the
+# #1076 pr 1 decision — the channel discipline: a byte leg observes the
+# channel the producer renders on).
 _tui_esc_home="$WORK/tui$(printf '\033')home"
 mkdir -p "${_tui_esc_home:?}/.config/opencode/plugins-real"
 ln -s plugins-real "${_tui_esc_home:?}/.config/opencode/plugins"
@@ -3883,8 +3884,8 @@ fi
 # symlink, the removal section FAILS (un_rc_q stubbed to fail and
 # accumulate) — the removal-failed WARN renders the loop dir through the
 # twin. The symlink from drive B is removed first so the flow reaches the
-# removal. The absence leg scopes to the WARN rows (the log row renders
-# the raw path by commissioned boundary, Tier B #1076).
+# removal. The absence leg scopes to the WARN rows (the drive's log()
+# STUB captures raw — it bypasses the log() channel scrub, #1076 pr 1).
 rm -f "${_tui_esc_home:?}/.config/opencode/plugins"
 _tui_rcq=1
 _tui_c="$(_tui_run 0)"
@@ -3905,6 +3906,73 @@ check_live "tui plugin loop rows render the twin — chain arms (row pin, wrap-g
     "$LIB" -Fq 'the chain to $_un_dir_disp contains a symlink'
 check_live "tui plugin loop rows render the twin — plugins leaf (row pin, wrap-grepped; #1075 pr 2)" \
     "$LIB" -Fq '$_un_dir_disp/plugins is a symlink'
+
+# --- #1076 pr 1: the echo-row family drive (shared construct) --------------------
+# $_un_partial is a comma+space joined list of kit-defined step labels (the
+# un_rc_q accumulation) — a live hostile value enters only via assignment
+# drift, so the drive plants it at the CONSTRUCT level (the g1070 byte
+# plant; the shared-drive-plus-spot-pins process — agent/conventions.md,
+# "Pin-cost budget (unit suites)", the Tier-B prescription): an un_rc_q
+# stub accumulates a hostile label and the REAL section functions run
+# (real control flow, real rows — only un_rc_q and the probes' sudo are
+# stubbed; the driven sections' routes are host-independent, the F3
+# precedent). C0+DEL DELETES the planted ESC: every twin-rendered WARN
+# row prints without it. The log spot pin rides the same construct with
+# the REAL log() (sourced, LOG_FILE -> scratch) to cover the log arm —
+# the channel scrub's uninstall-side proof; the log row renders the
+# scrubbed label in the FILE.
+_1076_w="$WORK/r1076"
+mkdir -p "$_1076_w"
+_1076_out=$(
+    (
+        DRY_RUN=false
+        sudo() { return 1; }
+        un_rc_q() {
+            _un_partial="${_un_partial:+$_un_partial, }rm$(printf '\033')op failed"
+            _un_revert_failed=1
+        }
+        log() { :; }
+        trace() { :; }
+        un_sudoers_remove
+        un_library_remove
+        un_umask_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_1076_out" | grep -qF 'WARN: sudoers removal failed (rmop failed)' &&
+    printf '%s' "$_1076_out" | grep -qF 'WARN: library removal failed (rmop failed)' &&
+    printf '%s' "$_1076_out" | grep -qF 'WARN: umask profile removal failed (rmop failed)' &&
+    ! printf '%s' "$_1076_out" | grep -q "$(printf '\033')"; then
+    pass "echo-row family: the _un_partial WARN twins render the scrubbed label through the real sections (#1076 pr 1)"
+else
+    fail "echo-row family scrub leg failed (out=$(printf '%s' "$_1076_out" | tr -d '\000-\037\177')) (#1076 pr 1)"
+fi
+
+# Log spot pin: the same hostile-label construct through the REAL log()
+# (the g1070 infra shape — no log stub, LOG_FILE pointed at scratch): the
+# sudoers FAILED log row lands scrubbed in the file, the raw ESC never
+# reaches it.
+_1076_log_out=$(
+    (
+        DRY_RUN=false
+        sudo() { return 1; }
+        un_rc_q() {
+            _un_partial="${_un_partial:+$_un_partial, }rm$(printf '\033')op failed"
+            _un_revert_failed=1
+        }
+        trace() { :; }
+        LOG_DIR="$_1076_w/log" LOG_FILE="$_1076_w/log/kit.log"
+        . "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/log.sh"
+        LOG_DIR="$_1076_w/log" LOG_FILE="$_1076_w/log/kit.log"
+        un_sudoers_remove
+    ) 2>&1
+) || true
+if grep -qF 'sudoers removal FAILED (rmop failed)' "$_1076_w/log/kit.log" &&
+    ! grep -q "$(printf '\033')" "$_1076_w/log/kit.log"; then
+    pass "log spot pin: the sudoers FAILED row lands scrubbed in LOG_FILE through the real loop (#1076 pr 1)"
+else
+    fail "log spot pin scrub leg failed (out=$(printf '%s' "$_1076_log_out" | tr -d '\000-\037\177'), file: $(cat "$_1076_w/log/kit.log" 2>/dev/null | tr -d '\000-\037\177' | head -3))"
+fi
+rm -rf "${WORK:?}/r1076"
 
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"

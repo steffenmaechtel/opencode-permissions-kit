@@ -112,5 +112,22 @@ log() {
     # unset or false in every other caller, plain format.
     dry_prefix=""
     case "${DRY_RUN:-}" in true) dry_prefix="[DRY] " ;; esac
-    printf '%s [%s] %s%s\n' "$ts" "$tag" "$dry_prefix" "$*" >>"$LOG_FILE" 2>/dev/null || true
+    # Channel scrub (issue #1076 pr 1, maintainer-approved 2026-12-16):
+    # the MESSAGE and the TAG are scrubbed HERE with the C0+DEL value
+    # idiom (agent/conventions.md "Render-strip range") instead of
+    # twin-per-row at the call sites — no kit file writes $LOG_FILE
+    # directly, so one scrub arms every current log row and every future
+    # one; an LF in a value must not split the one-line-per-event
+    # contract (this file's own format rule, the header above). C1
+    # (0x80-0x9F) stays the accepted byte-strip residual of the same
+    # decision. Degradation (degrade-to-raw): when tr is unavailable the
+    # RAW line lands — record preservation beats byte hygiene (the #995
+    # W6 precedent; printf stays the renderer either way, values as
+    # arguments, never the format). Hot path: log() already forks for
+    # its externals on every call (date, wc, the log_init chown/chmod
+    # pair — plus the conf reads when a conf exists) — the two tr forks
+    # are marginal next to that.
+    _log_msg="$(printf '%s' "$*" | tr -d '\000-\037\177' 2>/dev/null)" || _log_msg="$*"
+    _log_tag="$(printf '%s' "$tag" | tr -d '\000-\037\177' 2>/dev/null)" || _log_tag="$tag"
+    printf '%s [%s] %s%s\n' "$ts" "$_log_tag" "$dry_prefix" "$_log_msg" >>"$LOG_FILE" 2>/dev/null || true
 }
