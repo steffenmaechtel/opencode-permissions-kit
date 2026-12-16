@@ -1324,7 +1324,15 @@ install_binary() {
         echo "  warn: new binary's version could not be probed — OPENCODE_MAJOR stamp left unchanged" >&2
         log "opencode binary upgraded but major unknown; OPENCODE_MAJOR stamp kept"
     fi
-    echo "  opencode binary upgraded: ${current} -> ${new}"
+    # Display twin (#1075 Tier A pr 2): current/new are tool stdout
+    # (opencode_version_line) with no scrub between capture and render —
+    # byte-hostile by nature. The operator reads the versions back to verify
+    # the upgrade, so the C0+DEL value idiom renders them faithfully;
+    # backslash survives the strip, so the row renders printf-side (#1083 a
+    # A1). The log row below stays RAW — log rows are #1076's batch.
+    _ub_cur_show="$(printf '%s' "$current" | tr -d '\000-\037\177')"
+    _ub_new_show="$(printf '%s' "$new" | tr -d '\000-\037\177')"
+    printf '%s\n' "  opencode binary upgraded: ${_ub_cur_show} -> ${_ub_new_show}"
     log "opencode binary upgraded: ${current} -> ${new}"
 }
 
@@ -1638,7 +1646,17 @@ update_binary_upgrade() {
                 log "opencode binary upgrade skipped: --binary-path refused by the source gate"
             fi
         else
-            ui_warn "binary path not found or not executable: $BINARY_PATH — left untouched"
+            # Display twin (#1075 Tier A pr 2; the #1083 round-a find A2,
+            # formally assigned to this wave): this refusal fires exactly
+            # when the source gate has NOT run, so $BINARY_PATH is fully
+            # unvalidated operator argv on the render path. Same idiom as
+            # the _ubs_show trio (the gate's own rows): the A4 charset
+            # strip, twin-interpolated — the strip masks backslash, so the
+            # ui_warn render stays byte-safe. This branch's log row is
+            # static text; the variable's raw renders live in the gate's
+            # own log rows (#1076's batch).
+            _ubp_show="$(printf '%s' "$BINARY_PATH" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_warn "binary path not found or not executable: $_ubp_show — left untouched"
             log "opencode binary upgrade skipped: --binary-path not executable"
         fi
     else

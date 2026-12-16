@@ -3819,6 +3819,93 @@ else
     fail "readability join: uninstall-core site count drifted (pos=$_uc946_pos want=1) (#946)"
 fi
 
+# --- #1075 pr 2: the tui-plugin WARNING rows render the loop dir twin ---------
+# un_tui_plugins_remove's WARNING rows render $_un_dir raw — the loop's
+# SECOND arm carries the getent dev home ($_un_dev_home), so the drive goes
+# through the REAL loop (both iterations), never a single call. Harness:
+# extract_func + sed-patch of the real-tree [ -x ] gate onto a harness marker
+# (deterministic where no kit is deployed — the #857 a F17 sandbox
+# constraint — the loop body itself runs unmodified), getent stub answers an
+# ESC-bearing home, gates stubbed operand-selectively so arm 1 refuses at
+# agent_home_sane (the agent-chain gate) and arm 2 walks to the later rows. The A4 twin
+# masks ESC to '?'; the absence legs scope to the WARNING rows (the log
+# rows render raw by commissioned boundary, Tier B #1076 — the channel
+# discipline: a byte leg observes the channel the producer renders on).
+_tui_esc_home="$WORK/tui$(printf '\033')home"
+mkdir -p "${_tui_esc_home:?}/.config/opencode/plugins-real"
+ln -s plugins-real "${_tui_esc_home:?}/.config/opencode/plugins"
+_tui_fn="$(extract_func "$LIB" un_tui_plugins_remove |
+    sed "s|/usr/local/lib/opencode-permissions-kit/py/tui-register.py|$WORK/tui-register-marker|g")"
+: >"$WORK/tui-register-marker" && chmod 755 "$WORK/tui-register-marker"
+_tui_run() { # <dev_home_sane-rc> — runs the REAL loop body; the un_rc_q
+    # failure mode rides the _tui_rcq GLOBAL (set before the call:
+    # 1 = fail-and-accumulate, else the success stub) — not a positional.
+    sh -c '
+        ESC_HOME="$1" DEV_RC="$2" RCQ_RC="$3"
+        log() { printf "log: %s\n" "$*"; }
+        case "${RCQ_RC:-0}" in
+            1) un_rc_q() { _un_revert_failed=1; _un_partial="${_un_partial:+$_un_partial, }$1 failed"; } ;;
+            *) un_rc_q() { return 0; } ;;
+        esac
+        agent_home_sane() { case "$2" in "$ESC_HOME"/*) return 0 ;; *) return 1 ;; esac; }
+        case "$DEV_RC" in
+            0) dev_home_sane() { return 0; } ;;
+            *) dev_home_sane() { return 1; } ;;
+        esac
+        getent() { case "$1" in passwd) printf "x:x:1000:1000::%s:/bin/sh\n" "$ESC_HOME" ;; *) return 2 ;; esac; }
+        YELLOW=""; NC=""
+        DEFAULT_USER="untest-dev1075"
+        OPENCODE_USER="opencode"
+        eval "$4"
+        un_tui_plugins_remove
+    ' _ "$_tui_esc_home" "$1" "${_tui_rcq:-0}" "$_tui_fn" 2>&1
+}
+_tui_a="$(_tui_run 1)"
+if printf '%s\n' "$_tui_a" | grep -qF 'WARNING: the chain to /home/opencode/.config/opencode contains a symlink' &&
+    printf '%s\n' "$_tui_a" | grep -qF 'log: tui plugin removal skipped: symlink in the developer-home chain to' &&
+    printf '%s\n' "$_tui_a" | grep -F 'WARNING:' | grep -qF "the chain to $WORK/tui?home/.config/opencode contains a symlink" &&
+    ! printf '%s\n' "$_tui_a" | grep -F 'WARNING:' | grep -q "$(printf '\033')"; then
+    # The developer-home log row proves arm 2 walked past agent_home_sane
+    # into the dev arm (arm discrimination: the two WARNING rows render
+    # identical text — only the log channel names the arm).
+    pass "tui plugin loop: agent arm renders clean spelling, getent arm renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "tui plugin loop drive A broken (out=$(printf '%s\n' "$_tui_a" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_tui_b="$(_tui_run 0)"
+if printf '%s\n' "$_tui_b" | grep -F 'WARNING:' | grep -qF "WARNING: $WORK/tui?home/.config/opencode/plugins is a symlink" &&
+    ! printf '%s\n' "$_tui_b" | grep -F 'WARNING:' | grep -q "$(printf '\033')"; then
+    pass "tui plugin loop: the plugins-leaf arm renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "tui plugin loop drive B broken (out=$(printf '%s\n' "$_tui_b" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# Drive C (the pr-01085 round-a A1/B1/D4 row): gates pass, no plugins
+# symlink, the removal section FAILS (un_rc_q stubbed to fail and
+# accumulate) — the removal-failed WARN renders the loop dir through the
+# twin. The symlink from drive B is removed first so the flow reaches the
+# removal. The absence leg scopes to the WARN rows (the log row renders
+# the raw path by commissioned boundary, Tier B #1076).
+rm -f "${_tui_esc_home:?}/.config/opencode/plugins"
+_tui_rcq=1
+_tui_c="$(_tui_run 0)"
+unset _tui_rcq
+if printf '%s\n' "$_tui_c" | grep -F 'WARN:' | grep -qF "remove manually: $WORK/tui?home/.config/opencode/plugins/opencode-permissions-kit" &&
+    ! printf '%s\n' "$_tui_c" | grep -F 'WARN:' | grep -q "$(printf '\033')"; then
+    pass "tui plugin loop: the removal-failed WARN renders the scrubbed twin (#1085 a A1)"
+else
+    fail "tui plugin loop drive C broken (out=$(printf '%s\n' "$_tui_c" | tr -d '\000-\037\177')) (#1085 a A1)"
+fi
+check_live "tui plugin loop: the removal-failed WARN renders the twin (row pin, wrap-grepped; #1085 a A1)" \
+    "$LIB" -Fq 'remove manually:'
+check_live "tui plugin loop: the removal-failed WARN renders the twin (row pin, second fragment, #1085 a A1)" \
+    "$LIB" -Fq '${_un_dir_disp:?}/plugins/opencode-permissions-kit'
+check_live "tui plugin loop arms the display twin (construct pin, #1075 pr 2)" \
+    "$LIB" -Fq '_un_dir_disp="$(printf'
+check_live "tui plugin loop rows render the twin — chain arms (row pin, wrap-grepped; #1075 pr 2)" \
+    "$LIB" -Fq 'the chain to $_un_dir_disp contains a symlink'
+check_live "tui plugin loop rows render the twin — plugins leaf (row pin, wrap-grepped; #1075 pr 2)" \
+    "$LIB" -Fq '$_un_dir_disp/plugins is a symlink'
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

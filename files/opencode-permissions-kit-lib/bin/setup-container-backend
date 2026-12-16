@@ -63,7 +63,13 @@ while [ "$#" -gt 0 ]; do
         # anything ever called it).
         --yes | -y) ;;
         *)
-            echo "${RED}setup-container-backend: unknown arg '$1'${NC}" >&2
+            # Display twin (#1075 Tier A pr 2): the refusal renders operator
+            # argv — a foreign value the operator must read back, so the
+            # C0+DEL value idiom (faithful printable bytes), not the A4 path
+            # strip. Backslash survives the strip (0x5C outside C0+DEL), so
+            # the row renders printf-side (#1083 a A1).
+            _scb_arg_show="$(printf '%s' "$1" | tr -d '\000-\037\177')"
+            printf '%s\n' "${RED}setup-container-backend: unknown arg '$_scb_arg_show'${NC}" >&2
             exit 1
             ;;
     esac
@@ -504,7 +510,14 @@ case "$BACKEND" in
     docker-rootless) setup_docker_rootless ;;
     podman-rootless) setup_podman_rootless ;;
     *)
-        echo "${RED}Unknown backend: $BACKEND (supported: docker-rootless, podman-rootless)${NC}" >&2
+        # Same twin class as the unknown-arg refusal above (#1075 Tier A pr
+        # 2). Reachability note: BACKEND is assigned only inside the
+        # vocabulary case today, so a hostile render is not argv-reachable
+        # right now — the twin is the defensive display scrub for assignment
+        # drift; the ESC drive rides the unknown-arg arm (the file's real
+        # operator-argv seam).
+        _scb_backend_show="$(printf '%s' "$BACKEND" | tr -d '\000-\037\177')"
+        printf '%s\n' "${RED}Unknown backend: $_scb_backend_show (supported: docker-rootless, podman-rootless)${NC}" >&2
         exit 1
         ;;
 esac

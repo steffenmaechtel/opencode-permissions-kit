@@ -2660,6 +2660,39 @@ fi
 check_live "ddev-migrate arms the registry header with the helper twin (#1075 Tier A, pr-01078 ledger line)" \
     "$BIN_MIG" -Fq 'ddev registry of $(_ddev_migrate_show "$dm_user") — roots: $(_ddev_migrate_show "$*")'
 
+# --- #1075 pr 2: the no-roots header renders the same helper twin --------------
+# The census twin of the arm above: the bare-list header echoed $dm_user raw
+# (operator argv — ESC bytes re-materialize, an LF row-splits). Same helper,
+# same drive shape: a bogus ESC-bearing user, no roots args, registry dir
+# absent so the header is the only row. The helper collapses ESC to '?' and
+# LF into one row (its contract), so both legs ride one drive.
+_dmh2_rc=0
+_dmh2_out="$(DDEV_MIG_DEV_HOME="$_dmh_w/home" "$BIN_MIG" \
+    registry "u$(printf '\033')ser" 2>&1)" || _dmh2_rc=$?
+_dmh2_lf="$(printf 'u\nx')"
+_dmh2_lf="${_dmh2_lf%x}"
+_dmh2b_rc=0
+_dmh2b_out="$(DDEV_MIG_DEV_HOME="$_dmh_w/home" "$BIN_MIG" \
+    registry "${_dmh2_lf}y" 2>&1)" || _dmh2b_rc=$?
+if [ "${_dmh2_rc:-0}" -eq 0 ] &&
+    printf '%s' "$_dmh2_out" | grep -qF "ddev registry of u?ser:" &&
+    ! printf '%s' "$_dmh2_out" | grep -q "$(printf '\033')"; then
+    pass "no-roots registry header: ESC argv renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "no-roots header ESC drive broken (out=$(printf '%s' "$_dmh2_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+if [ "${_dmh2b_rc:-0}" -eq 0 ] &&
+    [ "$(printf '%s\n' "$_dmh2b_out" | grep -c .)" = "1" ] &&
+    printf '%s' "$_dmh2b_out" | grep -qF "ddev registry of u?y:"; then
+    pass "no-roots registry header: LF argv renders one scrubbed row, no row-split (#1075 pr 2)"
+else
+    fail "no-roots header LF drive broken (out=$(printf '%s' "$_dmh2b_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "ddev-migrate arms the no-roots header with the helper twin (construct pin, #1075 pr 2)" \
+    "$BIN_MIG" -Fq 'ddev registry of $(_ddev_migrate_show "$dm_user"):'
+check_live "ddev-migrate no-roots header renders through printf (renderer pin — the sibling form, #1075 pr 2)" \
+    "$BIN_MIG" -Fq "printf '%s\\n' \"ddev registry of \$(_ddev_migrate_show \"\$dm_user\"):\""
+
 # Symlink parity drive (pr-01078 a B1): the old `ls -1` followed a
 # symlinked dump-dir start point and listed the target's entries; find
 # -P would list none (header renders, rows silently vanish). The -L

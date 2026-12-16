@@ -482,6 +482,47 @@ if [ "$RUN_RC" -ne 0 ] &&
 else
     fail "tampered body aborts with file + expected/actual digests (rc=$RUN_RC out=$(printf '%s' "$RUN_OUT" | tail -4))"
 fi
+
+# --- #1075 pr 2: the expected-digest row renders the fetched field twin ------
+# $_ksc_want is awk field 1 of the manifest line. C0+DEL twin,
+# printf-side renderer (#1083 a A1). Reachability note (corrected across
+# the pr-01085 rounds — B1 reworded the sibling-divergence phrasing, C1
+# corrected the load-bearing clause): fetch_kit's _kit_sums_fetch
+# shape-gates the whole manifest (`grep -vEq '^[0-9a-f]{64} …'`) in BOTH
+# siblings, and both check arms take the awk field raw — no sibling
+# divergence exists at head (the census's ":172" record misattributed
+# the fetch gate to the check arm). The twin is LOAD-BEARING today, not
+# defensive-only: the checkout route (the committed manifest beside the
+# checkout tree) reaches the check UNGATED, so a committed SHA256SUMS
+# whose digest field carries control bytes renders the expected: row
+# raw without this scrub; the network-fetch route is gated upstream.
+# The drive exercises the REAL check helpers directly over an
+# ESC-bearing manifest — the exact surface the row renders.
+FIXSUMS="$WORK/fix-sums-esc"
+build_fixture "$FIXSUMS"
+printf 'ab\033cd0  files/etc/umask.sh\n' >"$FIXSUMS/SHA256SUMS"
+printf '%s  VERSION\n' "$(sha256sum "$FIXSUMS/VERSION" | awk '{print $1}')" >>"$FIXSUMS/SHA256SUMS"
+mkdir -p "$FIXSUMS/files/etc"
+printf 'fixture-body files/etc/umask.sh\n' >"$FIXSUMS/files/etc/umask.sh"
+extract_sums_helpers "$UPDATE" >"$WORK/sums-helpers-p2.sh"
+_fi_esc_rc=0
+_fi_esc_out="$(sh -c '
+    _tmp_track() { :; }
+    . "$1"
+    _kit_sums_check "$3/files/etc/umask.sh" etc/umask.sh "$3/SHA256SUMS"
+' _ "$WORK/sums-helpers-p2.sh" "" "$FIXSUMS" 2>&1)" || _fi_esc_rc=$?
+_fi_esc_row="$(printf '%s\n' "$_fi_esc_out" | grep -F 'expected:')"
+if [ "$_fi_esc_rc" -ne 0 ] &&
+    printf '%s' "$_fi_esc_row" | grep -qF 'expected: abcd0' &&
+    ! printf '%s' "$_fi_esc_out" | grep -q "$(printf '\033')"; then
+    pass "fetched-manifest hash field: ESC bytes render the scrubbed twin (check helpers driven real, #1075 pr 2)"
+else
+    fail "fetched-manifest ESC scrub broken (rc=$_fi_esc_rc out=$(printf '%s' "$_fi_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "expected-digest row arms the display twin (construct pin, #1075 pr 2)" \
+    "$UPDATE" -Fq '_ksc_want_show="$(printf'
+check_live "expected-digest row renders the twin (row pin, #1075 pr 2)" \
+    "$UPDATE" -Fq 'expected: $_ksc_want_show'
 if [ -n "$RUN_DIR" ]; then
     fail "tampered body never enters the staged tree (DIR marker set)"
 elif [ -n "$RUN_BASE" ] && [ -e "$RUN_BASE/files/etc/umask.sh" ]; then

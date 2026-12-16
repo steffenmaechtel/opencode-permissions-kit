@@ -104,6 +104,20 @@ project_path_sane() {
         "~"*) return 1 ;;
     esac fi
     _PP_NORM="$_pp"
+    # Display twin (#1075 pr 2): this shared gate library renders
+    # caller-passed paths in its refusal/warning rows below — the symlink,
+    # file, kit-surface and whole-home rows. Control bytes and backslash are
+    # refused upstream by the cntrl gate (the #670 a L2 class), so the live
+    # value class reaching these rows is the C1 range (0x80-0x9F — the
+    # accepted byte-strip residual recorded in conventions.md, "Render-strip
+    # range (display sanitation)"; a raw 0x9B is CSI on a
+    # legacy 8-bit terminal) plus the printable odd bytes. The A4 charset
+    # strip (pr-01066 a A4) masks all of them to '?' and covers C1 by
+    # construction (the complement of an ASCII allowlist replaces every byte
+    # from 0x80 up). Consumers asserting clean-path renders see identical
+    # bytes (clean paths pass the strip unchanged). Raw $_pp stays every
+    # gate's operand.
+    _pp_disp="$(printf '%s' "$_pp" | tr -c 'A-Za-z0-9_./-' '?')"
     case "$_pp" in
         /*) ;;
         *) return 1 ;; # relative paths are error-prone in projects.conf
@@ -157,7 +171,8 @@ project_path_sane() {
     # carries its own reason line. [ -L ] is false for a path that does
     # not exist yet: plan-time validation of future directories passes.
     if [ -L "$_pp" ]; then
-        echo "  refused: '$_pp' is a symlink — project roots must be real directories (register the target directory)" >&2
+        echo "  refused: '$_pp_disp' is a symlink — project roots must be real ""\
+directories (register the target directory)" >&2
         return 1
     fi
     # A root that EXISTS but is not a directory (#965, the decision edge):
@@ -168,7 +183,7 @@ project_path_sane() {
     # directories only; a not-yet-existing path still passes (plan-time
     # validation of future directories, the [ -L ] note above).
     if [ -e "$_pp" ] && [ ! -d "$_pp" ]; then
-        echo "  refused: '$_pp' exists and is not a directory — project roots must be real directories" >&2
+        echo "  refused: '$_pp_disp' exists and is not a directory — project roots must be real directories" >&2
         return 1
     fi
     case "$_pp" in
@@ -228,7 +243,7 @@ project_path_sane() {
         for _pp_ks in .opencode .config/opencode .config/openchamber .ddev; do
             case "$_pp" in
                 "$_pp_th/$_pp_ks" | "$_pp_th/$_pp_ks"/*)
-                    echo "  refused: '$_pp' covers the kit's own $_pp_ks in your home — the kit""\
+                    echo "  refused: '$_pp_disp' covers the kit's own $_pp_ks in your home — the kit""\
  never registers its own read/write surfaces as agent-shared roots" >&2
                     return 1
                     ;;
@@ -242,7 +257,10 @@ project_path_sane() {
     # and then executes as root at its version probes (the blacklist above
     # closes only the registered-root route, not the whole-home opt-in).
     if [ -n "${PROJECT_TILDE_HOME:-}" ] && [ "$_pp" = "$PROJECT_TILDE_HOME" ]; then
-        echo "  warn     '$PROJECT_TILDE_HOME' is your whole home — the agent gains group-write over it,\
+        # Same twin (the row fires only on the exact equality above, so
+        # $_pp_disp IS the strip of $PROJECT_TILDE_HOME here — the
+        # getent-class home through the same scrub).
+        echo "  warn     '$_pp_disp' is your whole home — the agent gains group-write over it,\
  including ~/.opencode: the binary picked up from there is executed as root by install/update" >&2
     fi
     return 0

@@ -2903,4 +2903,76 @@ live_src "$_DHB" | grep -F "printf" | grep -qF 'cannot re-source' &&
     pass "re-source warn row renders through printf (#1053 b M2)" ||
     fail "re-source warn row must render through printf (#1053 b M2)"
 
+# --- #1075 pr 2: the upgrade row renders tool stdout through C0+DEL -----------
+# The upgrade row renders `current`/`new` — opencode_version_line output
+# captured with no scrub between capture and render (byte-hostile by
+# nature). The twin is C0+DEL (the operator reads the versions back to
+# verify the upgrade) with the printf-side renderer (#1083 a A1: the strip
+# keeps backslash; dash echo would re-materialize text-spelled escapes).
+# The log row stays RAW by commissioned boundary (Tier B, #1076) — the
+# absence leg scopes to the terminal row. Drive: install_binary runs REAL
+# — the pre-probe candidate is a real executable, opencode_version_line
+# answers the ESC-bearing stdout (the byte-hostile producer the row
+# renders), copy_binary_atomic/secure_binary stubbed post-source (#439 b
+# B2), the daemon-stop sudo legs carry || true.
+_ubp1327_rc=0
+_ubp1327_cand="$WORK/f2-candidate"
+_ubp1327_out="$(SYSTEM_BIN="$WORK/f2-candidate" BINARY_GROUP="$(id -gn)" \
+OPENCODE_USER="$(id -un)" sh -c '
+    ui_section() { :; }
+    ui_detail() { :; }
+    ui_success() { :; }
+    ui_warn() { printf "warn: %s\n" "$*"; }
+    log() { printf "log: %s\n" "$*"; }
+    . "$1"
+    _opk_timeout_ok() { return 1; }
+    opencode_version_line() { printf "1.0.0%sv\n" "$(printf "\033")"; }
+    copy_binary_atomic() { return 0; }
+    secure_binary() { return 0; }
+    install_binary "$2"
+' _ "$LIB" "$_ubp1327_cand" 2>&1)" || _ubp1327_rc=$?
+_ubp1327_row="$(printf '%s\n' "$_ubp1327_out" | grep '^  opencode binary upgraded:')"
+if printf '%s' "$_ubp1327_row" | grep -qF 'opencode binary upgraded: 1.0.0v -> 1.0.0v' &&
+    ! printf '%s' "$_ubp1327_row" | grep -q "$(printf '\033')"; then
+    pass "upgrade row: tool stdout with ESC renders the scrubbed twin, terminal-only (#1075 pr 2)"
+else
+    fail "upgrade row ESC scrub broken (row=$(printf '%s' "$_ubp1327_row" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+
+# --- #1075 pr 2, the #1083 round-a A2 find: the ungated --binary-path row -----
+# The refusal fires exactly when the source gate has NOT run ($BINARY_PATH
+# not executable) — fully unvalidated operator argv on the render path.
+# Same A4 idiom as the _ubs_show trio; the absence leg scopes to the warn
+# row (the raw operand renders in the source gate's own log rows, Tier B
+# #1076 — this branch's log row is static text).
+_ubp1641_esc="$WORK/no$(printf '\033')exe-opencode"
+_ubp1641_rc=0
+_ubp1641_out="$(BINARY_PATH="$_ubp1641_esc" SYSTEM_BIN="" BINARY_GROUP="$(id -gn)" \
+UPD_BACKUP_ROOT="$WORK/f2-backup" sh -c '
+    ui_section() { :; }
+    ui_detail() { :; }
+    ui_success() { :; }
+    ui_warn() { printf "warn: %s\n" "$*"; }
+    log() { printf "log: %s\n" "$*"; }
+    . "$1"
+    update_ensure_backup_dir() { UPD_BACKUP_DIR="$UPD_BACKUP_ROOT"; }
+    install_binary() { return 0; }
+    update_binary_upgrade
+' _ "$LIB" 2>&1)" || _ubp1641_rc=$?
+_ubp1641_row="$(printf '%s\n' "$_ubp1641_out" | grep -F 'binary path not found or not executable:')"
+if printf '%s' "$_ubp1641_row" | grep -qF "binary path not found or not executable: $WORK/no?exe-opencode — left untouched" &&
+    ! printf '%s' "$_ubp1641_row" | grep -q "$(printf '\033')"; then
+    pass "A2 row: ungated --binary-path argv renders the scrubbed twin (#1075 pr 2, #1083 a A2)"
+else
+    fail "A2 row ESC scrub broken (row=$(printf '%s' "$_ubp1641_row" | tr -d '\000-\037\177')) (#1075 pr 2, #1083 a A2)"
+fi
+check_live "A2 row arms the display twin (construct pin, #1075 pr 2)" \
+    "$LIB" -Fq '_ubp_show="$(printf'
+check_live "A2 row renders the twin, not raw argv (row pin, #1075 pr 2)" \
+    "$LIB" -Fq "binary path not found or not executable: \$_ubp_show"
+check_live "upgrade row arms the C0+DEL twin on both versions (construct pin, #1075 pr 2)" \
+    "$LIB" -Fq '_ub_cur_show="$(printf'
+check_live "upgrade row renders the twin interpolation (row pin, #1075 pr 2)" \
+    "$LIB" -Fq 'opencode binary upgraded: ${_ub_cur_show} -> ${_ub_new_show}'
+
 suite_done "update core tests"

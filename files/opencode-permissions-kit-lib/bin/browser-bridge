@@ -56,7 +56,21 @@ _bb_dbg() {
     fi
 }
 
-_bb_dbg "invoked as $(id -un 2>/dev/null || echo '?') uid=$(id -u 2>/dev/null || echo '?') args: $*"
+# Display twin (#1075 Tier A pr 2): the invocation trace renders operator
+# argv ($*) plus the resolved identity — external values. The C0+DEL scrub
+# keeps the trace faithful (spaces and printable bytes preserved) and the
+# renderer is already printf-side (values as arguments — the #995 W6 note
+# above), so the composed string is scrubbed before the call. The sibling
+# _bb_dbg calls below render proc-derived mount-scan values — a different,
+# kit-internal class, routed to #1076's cluster batches as this wave's new
+# sweep find (they are not in the census's published Tier B inventory).
+_bb_trace="invoked as $(id -un 2>/dev/null || echo '?') uid=$(id -u 2>/dev/null || echo '?') args: $*"
+# The scrub degrades to the raw trace when tr is unavailable (a PATH-stripped
+# caller — the #995 W6 dead-awk leg runs PATH=/nonexistent): the bridge's
+# debug path is fail-soft by design (the id fallback above, the awk || true
+# below). printf stays the renderer either way (values as arguments, never
+# the format).
+_bb_dbg "$(printf '%s' "$_bb_trace" 2>/dev/null | tr -d '\000-\037\177' 2>/dev/null || printf '%s' "$_bb_trace")"
 
 _opk_real=""
 if [ -n "${OPK_WSL_C_ROOT:-}" ]; then

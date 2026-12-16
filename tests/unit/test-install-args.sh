@@ -504,7 +504,8 @@ FKWORK=$(mktemp -d)
 _trap_cleanup() {
     rm -rf "${FKWORK:-}" "${_dg_w:-}" "${_pb_w:-}" "${_py3w:-}" \
         "${_p3tmp:-}" "${_p3g:-}" "${_p3raw:-}" "${_p3mods:-}" \
-        "${_p3fx:-}" "${_p3fraw:-}" "${_p3fmods:-}" "${_p3fwant:-}"
+        "${_p3fx:-}" "${_p3fraw:-}" "${_p3fmods:-}" "${_p3fwant:-}" \
+        "${_iar_libroot:-}"
 }
 trap _trap_cleanup EXIT INT TERM
 mkdir -p "$FKWORK/bin"
@@ -1371,6 +1372,116 @@ live_src "$INSTALL_CORE" | grep -qF 'the official opencode installer failed' &&
     fail "official-installer failure still bare (pr-00263 a F19)"
 
 echo ""
+# --- #1075 pr 2: install.sh's refusal rows render display twins ---------------
+# Per idiom: the enum/glob/unknown-option rows render refused operator argv
+# through C0+DEL (faithful display), printf-side (#1083 a A1); the
+# KIT_BRANCH gate is the same C0+DEL class (update.sh's sibling row); the
+# missing-kit-library row renders the SCRIPT_DIR-derived invocation path
+# through the A4 strip. parse_args drives capture the refusal rows in a
+# subshell (the suite's own subshell discipline); the branch gate and the
+# missing-lib rows are driven against the REAL script (the gate is
+# pre-flight; the bare ESC-named copy dies at the first kit_source, before
+# any fetch). Captures are the refusal rows only — absence legs sound.
+_iar_esc_run() { # $@ = parse_args argv; sets _iar_rc/_iar_out
+    reset_globals
+    _iar_rc=0
+    _iar_out="$( (parse_args "$@") 2>&1)" || _iar_rc=$?
+}
+_iar_esc_run --yes --openchamber-policy "ye$(printf '\033')s"
+if [ "$_iar_rc" -eq 1 ] &&
+    printf '%s' "$_iar_out" | grep -qF "error: --openchamber-policy must be yes or no (got: yes)" &&
+    ! printf '%s' "$_iar_out" | grep -q "$(printf '\033')"; then
+    pass "--openchamber-policy refusal: ESC argv renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "--openchamber-policy ESC scrub broken (rc=$_iar_rc out=$(printf '%s' "$_iar_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_iar_esc_run --yes --migrate-agents "mov$(printf '\033')e"
+if [ "$_iar_rc" -eq 1 ] &&
+    printf '%s' "$_iar_out" | grep -qF "error: --migrate-agents must be move, copy or skip (got: move)" &&
+    ! printf '%s' "$_iar_out" | grep -q "$(printf '\033')"; then
+    pass "--migrate-agents refusal: ESC argv renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "--migrate-agents ESC scrub broken (rc=$_iar_rc out=$(printf '%s' "$_iar_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_iar_esc_run --yes --ddev-settings "dev$(printf '\033')owned"
+if [ "$_iar_rc" -eq 1 ] &&
+    printf '%s' "$_iar_out" | grep -qF "error: --ddev-settings must be dev-owned or ddev (got: devowned)" &&
+    ! printf '%s' "$_iar_out" | grep -q "$(printf '\033')"; then
+    pass "--ddev-settings refusal: ESC argv renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "--ddev-settings ESC scrub broken (rc=$_iar_rc out=$(printf '%s' "$_iar_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_iar_esc_run --yes --projects "a*$(printf '\033')b"
+if [ "$_iar_rc" -eq 1 ] &&
+    printf '%s' "$_iar_out" | grep -qF "error: --projects value contains glob characters: a*b" &&
+    ! printf '%s' "$_iar_out" | grep -q "$(printf '\033')"; then
+    pass "--projects glob refusal: ESC bytes render scrubbed, the named glob chars stay faithful (#1075 pr 2)"
+else
+    fail "--projects glob ESC scrub broken (rc=$_iar_rc out=$(printf '%s' "$_iar_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_iar_esc_run "--bad$(printf '\033')opt"
+if [ "$_iar_rc" -eq 1 ] &&
+    printf '%s' "$_iar_out" | grep -qF 'error: unknown option: --badopt' &&
+    ! printf '%s' "$_iar_out" | grep -q "$(printf '\033')"; then
+    pass "unknown-option refusal: ESC argv renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "unknown-option ESC scrub broken (rc=$_iar_rc out=$(printf '%s' "$_iar_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# :102 KIT_BRANCH gate — env seam, the REAL script's first gate.
+_iar_br_rc=0
+_iar_br_out="$(KIT_BRANCH="bad$(printf '\033')ref" sh "$INSTALL" 2>&1)" || _iar_br_rc=$?
+if [ "$_iar_br_rc" -eq 1 ] &&
+    printf '%s' "$_iar_br_out" | grep -qF "error: KIT_BRANCH 'badref' is invalid" &&
+    ! printf '%s' "$_iar_br_out" | grep -q "$(printf '\033')"; then
+    pass "KIT_BRANCH gate: ESC channel renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "KIT_BRANCH ESC scrub broken (rc=$_iar_br_rc out=$(printf '%s' "$_iar_br_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# :470 missing kit library — the invocation-path class (the operator chooses
+# the invocation location): an ESC-named checkout layout (VERSION beside the
+# script's parent — the checkout detector) whose lib tree misses the first
+# kit_source target dies at the source, rendering the A4-scrubbed path.
+# Offline by construction: the checkout detector short-circuits the fetch.
+_iar_libroot="$(mktemp -d)"
+_iar_libdir="$_iar_libroot/in$(printf '\033')v"
+mkdir -p "$_iar_libdir"
+printf '9.9.9\n' >"$_iar_libroot/VERSION"
+cp "$INSTALL" "$_iar_libdir/install.sh"
+_iar_lib_rc=0
+_iar_lib_out="$(sh "$_iar_libdir/install.sh" --yes 2>&1)" || _iar_lib_rc=$?
+if [ "$_iar_lib_rc" -eq 1 ] &&
+    printf '%s' "$_iar_lib_out" | grep -qF 'missing kit library:' &&
+    printf '%s' "$_iar_lib_out" | grep -qF 'in?v/' &&
+    ! printf '%s' "$_iar_lib_out" | grep -q "$(printf '\033')" &&
+    ! printf '%s' "$_iar_lib_out" | grep -q 'fetching kit files'; then
+    pass "missing-kit-library row: ESC invocation directory renders the scrubbed twin, checkout mode offline (#1075 pr 2)"
+else
+    fail "missing-lib ESC scrub broken (rc=$_iar_lib_rc out=$(printf '%s' "$_iar_lib_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# Construct + row pins (count 1 each — site-unique fragments).
+check_live "KIT_BRANCH gate arms the display twin (construct pin, #1075 pr 2)" \
+    "$INSTALL" -Fq '_kbr_show="$(printf'
+check_live "KIT_BRANCH gate renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
+    "$INSTALL" -Fq "error: KIT_BRANCH '\$_kbr_show' is invalid"
+check_live "missing-lib row arms the A4 twin (construct pin, #1075 pr 2)" \
+    "$INSTALL" -Fq '_kit_lib_show="$(printf'
+check_live "missing-lib row renders the twin (row pin, #1075 pr 2)" \
+    "$INSTALL" -Fq 'error: missing kit library: $_kit_lib_show'
+check_live "enum/glob/option rows: --openchamber-policy arms the display twin (construct pin; the other four rows are drive-discriminated, #1075 pr 2)" \
+    "$INSTALL" -Fq '_ocp_show="$(printf'
+check_live "--openchamber-policy row renders the twin (row pin, #1075 pr 2)" \
+    "$INSTALL" -Fq 'must be yes or no (got: $_ocp_show)'
+check_live "--migrate-agents row renders the twin (row pin, #1075 pr 2)" \
+    "$INSTALL" -Fq 'must be move, copy or skip (got: $_mig_show)'
+check_live "--ddev-settings row renders the twin (row pin, #1075 pr 2)" \
+    "$INSTALL" -Fq 'must be dev-owned or ddev (got: $_dds_show)'
+check_live "--projects glob row renders the twin (row pin, #1075 pr 2)" \
+    "$INSTALL" -Fq 'contains glob characters: $_proj_show'
+check_live "unknown-option row renders the twin (row pin, #1075 pr 2)" \
+    "$INSTALL" -Fq 'error: unknown option: $_opt_show'
+# The fetched-VERSION row's construct + behavioral pins live in
+# test-bypass-guard.sh (the extracted-gate drive) — not duplicated here.
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

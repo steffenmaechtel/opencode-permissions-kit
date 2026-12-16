@@ -274,7 +274,7 @@ done
 _pp245w="$(mktemp -d)"
 # widened later by the #357 a C1 trap chain; this narrow one covers the
 # window until then (the #280 c C1 leak class)
-trap 'rm -rf "$_pp245w"' EXIT INT TERM
+trap 'rm -rf "$_pp245w" "${_pp2_w:-}"' EXIT INT TERM
 mkdir -p "$_pp245w/realroot"
 ln -s "$_pp245w/realroot" "$_pp245w/linkroot"
 _pp245_err=$(project_path_sane "$_pp245w/linkroot" 2>&1 >/dev/null) && _pp245_rc=0 || _pp245_rc=$?
@@ -763,7 +763,7 @@ OPRW="$(mktemp -d)"
 # REPLACES the action -- registering only OPRW here dropped $_f2bW
 # (created above) from its only cleanup path, one leaked /tmp dir per
 # green run. The idiom the file documents: every scratch joins the trap
-trap 'rm -rf "$_pin_dir" "$_f2bW" "$OPRW" "$_pp245w" "$_pp965w"' EXIT INT TERM
+trap 'rm -rf "$_pin_dir" "$_f2bW" "$OPRW" "$_pp245w" "$_pp965w" "${_pp2_w:-}"' EXIT INT TERM
 # shellcheck disable=SC1090
 . "$PATH_SANE"
 mkdir -p "$OPRW/proj/sub/deep" "$OPRW/other/mid"
@@ -1003,7 +1003,7 @@ PROJECT_TILDE_HOME="$_pp965_save"
 # behavioral leak pin over /tmp would race foreign processes
 _opr_traps=$(grep -n "^trap 'rm -rf" "$0" | tail -1 | cut -d: -f2-)
 case "$_opr_traps" in
-    *'$_pin_dir'*'$_f2bW'*'$OPRW'*'$_pp245w'*'$_pp965w'*)
+    *'$_pin_dir'*'$_f2bW'*'$OPRW'*'$_pp245w'*'$_pp965w'*'"${_pp2_w:-}"'*)
         pass "final trap registration still covers every scratch dir (C1)"
         ;;
     *)
@@ -1014,6 +1014,75 @@ rm -rf "${OPRW:?}"
 rm -rf "${_pp965w:?}"
 
 echo ""
+# --- #1075 pr 2: the shared gate renders caller paths through the twin ---------
+# path-sane's refusal/warning rows render caller-passed paths through the
+# A4 twin (_pp_disp, armed once after the tilde expansion settles). The
+# cntrl+backslash gate upstream (the #670 a L2 gate) refuses control
+# bytes, so the live hostile class at these rows is the C1 range: the
+# drives plant a raw 0x9B (CSI on a legacy 8-bit terminal — passes the
+# cntrl gate, which covers only 0x00-0x1F/0x7F) and assert the
+# '?'-masked render plus the raw byte's absence. Captures are stderr-only
+# row captures (2>&1 >/dev/null) — the absence legs are sound unscoped
+# (the capture carries the gate's rows only; path-sane emits no log
+# channel).
+_pp2_w="$(mktemp -d)"
+_pp2_esc="$_pp2_w/tui$(printf '\233')esc"
+mkdir -p "${_pp2_esc:?}"
+ln -s target "$_pp2_w/li$(printf '\233')nk"
+: >"$_pp2_w/file$(printf '\233')x"
+_pp2_link_err="$(project_path_sane "$_pp2_w/li$(printf '\233')nk" 2>&1 >/dev/null)" &&
+    _pp2_link_rc=0 || _pp2_link_rc=$?
+if [ "$_pp2_link_rc" -eq 1 ] &&
+    printf '%s' "$_pp2_link_err" | grep -qF "refused: '$_pp2_w/li?nk' is a symlink" &&
+    ! printf '%s' "$_pp2_link_err" | grep -q "$(printf '\233')"; then
+    pass "symlink refusal renders a C1-byte root through the twin (#1075 pr 2)"
+else
+    fail "symlink refusal twin drive broken (rc=$_pp2_link_rc err=$(printf '%s' "$_pp2_link_err" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_pp2_file_err="$(project_path_sane "$_pp2_w/file$(printf '\233')x" 2>&1 >/dev/null)" &&
+    _pp2_file_rc=0 || _pp2_file_rc=$?
+if [ "$_pp2_file_rc" -eq 1 ] &&
+    printf '%s' "$_pp2_file_err" | grep -qF "refused: '$_pp2_w/file?x' exists and is not a directory" &&
+    ! printf '%s' "$_pp2_file_err" | grep -q "$(printf '\233')"; then
+    pass "file refusal renders a C1-byte root through the twin (#1075 pr 2)"
+else
+    fail "file refusal twin drive broken (rc=$_pp2_file_rc err=$(printf '%s' "$_pp2_file_err" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+# The kit-surface and whole-home arms sit AFTER the system-root blocklist,
+# which refuses /tmp/* silently — the drives use literal home-shaped paths
+# outside the blocklist (the #965 idiom; both arms are purely lexical, no
+# real directory needed).
+_pp2_home="/home/some-user-max-mustermann/tui$(printf '\233')esc"
+_pp2_ks_err="$(PROJECT_TILDE_HOME="$_pp2_home" project_path_sane "$_pp2_home/.config/opencode" 2>&1 >/dev/null)" &&
+    _pp2_ks_rc=0 || _pp2_ks_rc=$?
+if [ "$_pp2_ks_rc" -eq 1 ] &&
+    printf '%s' "$_pp2_ks_err" | grep -qF "refused: '/home/some-user-max-mustermann/tui?esc/.config/opencode'" &&
+    printf '%s' "$_pp2_ks_err" | grep -qF "covers the kit's own .config/opencode in your home" &&
+    ! printf '%s' "$_pp2_ks_err" | grep -q "$(printf '\233')"; then
+    pass "kit-surface refusal renders a C1-byte tilde home through the twin (#1075 pr 2)"
+else
+    fail "kit-surface twin drive broken (rc=$_pp2_ks_rc err=$(printf '%s' "$_pp2_ks_err" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_pp2_wh_err="$(PROJECT_TILDE_HOME="$_pp2_home" project_path_sane "$_pp2_home" 2>&1 >/dev/null)" &&
+    _pp2_wh_rc=0 || _pp2_wh_rc=$?
+if [ "$_pp2_wh_rc" -eq 0 ] &&
+    printf '%s' "$_pp2_wh_err" | grep -qF "warn     '/home/some-user-max-mustermann/tui?esc' is your whole home" &&
+    ! printf '%s' "$_pp2_wh_err" | grep -q "$(printf '\233')"; then
+    pass "whole-home warning renders the getent-class home through the twin (#1075 pr 2)"
+else
+    fail "whole-home twin drive broken (rc=$_pp2_wh_rc err=$(printf '%s' "$_pp2_wh_err" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "path-sane arms the shared display twin (construct pin, #1075 pr 2)" \
+    "$PATH_SANE" -Fq '_pp_disp="$(printf'
+check_live "path-sane symlink row renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
+    "$PATH_SANE" -Fq "refused: '\$_pp_disp' is a symlink"
+check_live "path-sane file row renders the twin (row pin, #1075 pr 2)" \
+    "$PATH_SANE" -Fq "refused: '\$_pp_disp' exists and is not a directory"
+check_live "path-sane kit-surface row renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
+    "$PATH_SANE" -Fq "refused: '\$_pp_disp' covers the kit's own"
+check_live "path-sane whole-home row renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
+    "$PATH_SANE" -Fq "warn     '\$_pp_disp' is your whole home"
+
 if [ "$failures" -gt 0 ]; then
     echo "${RED}$failures test(s) failed${NC}"
     exit 1

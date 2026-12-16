@@ -25,16 +25,22 @@ agent_config_render() {
     _acr_template="$1"
     _acr_out="$2"
     _acr_mode="$3"
+    # Display twin (#1075 Tier A pr 2): the refusal rows below render the
+    # SCRIPT_DIR-derived template path — the operator chooses the invocation
+    # location. Path-shaped value: the A4 charset strip (pr-01066 a A4); it
+    # masks backslash, so the echo rows stay byte-safe. Raw $_acr_template
+    # stays the sed operand.
+    _acr_template_show="$(printf '%s' "$_acr_template" | tr -c 'A-Za-z0-9_./-' '?')"
     case "$_acr_mode" in
         on)
             if ! sed 's|//SECURE_GIT: ||' "$_acr_template" >"$_acr_out"; then
-                echo "error: cannot render agent config (on) from $_acr_template" >&2
+                echo "error: cannot render agent config (on) from $_acr_template_show" >&2
                 return 1
             fi
             ;;
         off)
             if ! sed '/\/\/SECURE_GIT:/d' "$_acr_template" >"$_acr_out"; then
-                echo "error: cannot render agent config (off) from $_acr_template" >&2
+                echo "error: cannot render agent config (off) from $_acr_template_show" >&2
                 return 1
             fi
             ;;

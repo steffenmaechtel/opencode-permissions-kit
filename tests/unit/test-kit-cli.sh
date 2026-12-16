@@ -1399,6 +1399,56 @@ case "$out" in
         fail "handover --dry-run prints the plan (got: $out)"
         ;;
 esac
+
+# --- #1075 pr 2: the group renders through the post-live-wins twin -------------
+# The OPENCODE_GROUP charset gate runs BEFORE the live-wins overwrite
+# ($_ho_group=$(id -gn …)), so a gate-armed twin would NOT cover the render —
+# the census method's order rule. The twin arms AFTER the overwrite (the
+# construct pin holds the placement); the drive discriminates the ORDER:
+# a stubbed id answers -gn with an ESC-bearing group, and the rendered
+# user:group must show the SCRUBBED LIVE-WINS value (an arm-before-overwrite
+# twin would render the gate-clean conf value instead). Stub passes every
+# other id call through to /usr/bin/id. The capture is the dry-run plan rows
+# only (non-tty: no ANSI) — the absence leg is sound unscoped. The /usr/bin/id
+# hardcode is a recorded host-dependent-stub residual (the census's sd7/sd8
+# /usr/bin/git class): hosts without /usr/bin/id red this drive loud.
+_hog_stub="$WORK/hog-stub"
+mkdir -p "$_hog_stub"
+cat >"$_hog_stub/id" <<'EOF'
+#!/bin/sh
+[ "$1" = "-gn" ] && { printf 'ba\033dgroup\n'; exit 0; }
+exec /usr/bin/id "$@"
+EOF
+chmod +x "$_hog_stub/id"
+_hog_rc=0
+_hog_out="$(cd "$WORK" && PATH="$_hog_stub:$PATH" OPK_INSTALL_CONF="$WORK/install.conf" \
+    "$BIN/opk" handover me "$WORK/ho-tree" --dry-run 2>&1)" || _hog_rc=$?
+if printf '%s\n' "$_hog_out" | grep -qF "$(id -un):badgroup" &&
+    ! printf '%s' "$_hog_out" | grep -q "$(printf '\033')"; then
+    pass "handover rows: the live-wins group renders the post-overwrite scrubbed twin (#1075 pr 2)"
+else
+    fail "handover group twin drive broken (rc=$_hog_rc out=$(printf '%s' "$_hog_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "handover arms the group twin AFTER the live-wins overwrite (order pin, #1075 pr 2)" \
+    "$HOCORE" -Fq '_ho_group_show="$(printf'
+check_live "handover preview row renders the group twin (row pin, #1075 pr 2)" \
+    "$HOCORE" -Fq '$_ho_user:$_ho_group_show (recursive, g+w)'
+# The two real-run success rows: a true count pin (both sites must render
+# the twin — single-site regression reds; #1075 pr 2 round-a C1 relabeled
+# the presence-only form).
+_hog_count="$(live_src "$HOCORE" | grep -cF 'handover: $_ho_a_show -> $_ho_user:$_ho_group_show' || true)"
+if [ "$_hog_count" = "2" ]; then
+    pass "handover real-run rows render the group twin, both sites (count pin, #1075 pr 2)"
+else
+    fail "handover real-run group-twin count drifted (want 2, got $_hog_count) (#1075 pr 2)"
+fi
+# The real-run progress row renders the twin too (the pr-01085 round-a
+# A2/B3/D1 row) — source-pinned only: the row executes on the root route,
+# which the sandbox drive cannot reach without a sudo-stub harness (the
+# pin-cost budget declines that fixture for a LOW-severity row; the
+# construct pin + the order drive hold the twin's mechanism).
+check_live "handover progress row renders the group twin (row pin, #1075 pr 2)" \
+    "$HOCORE" -Fq 'ui_info "handing over to $_ho_user:$_ho_group_show'
 if [ -f "$WORK/sudo-marker" ]; then
     fail "handover --dry-run needs no sudo"
 else

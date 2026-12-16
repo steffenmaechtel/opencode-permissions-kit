@@ -460,6 +460,18 @@ un_tui_plugins_remove() {
             log "dev config cleanup skipped: DEFAULT_USER unresolvable"
         fi
         for _un_dir in "/home/$OPENCODE_USER/.config/opencode" "$_un_dev_home/.config/opencode"; do
+            # Display twin (#1075 Tier A pr 2): the WARNING rows below render
+            # the loop dir — the second arm carries the getent dev home
+            # ($_un_dev_home) — and a planted control byte must not
+            # re-materialize at the terminal. Path-shaped value: the A4
+            # charset strip (pr-01066 a A4); it masks backslash too, so the
+            # echo rows stay byte-safe. The loop's terminal stderr rows ALL
+            # render the twin — the three WARNING rows and the removal-
+            # failed WARN (the census listed that row by its $_un_partial
+            # label only; the $_un_dir render is covered here since the
+            # pr-01085 round-a A1/B1/D4 finding). Raw $_un_dir stays the
+            # gates'/rm's currency; the log rows stay raw (#1076's batch).
+            _un_dir_disp="$(printf '%s' "$_un_dir" | tr -c 'A-Za-z0-9_./-' '?')"
             if [ "$_un_dev_skip" = 1 ] && [ "$_un_dir" = "$_un_dev_home/.config/opencode" ]; then
                 continue
             fi
@@ -474,19 +486,19 @@ un_tui_plugins_remove() {
             # plugins leaves carry their own [ -L ] skips: a linked plugins/
             # dir would send the rm INTO its target, on both entries.
             if ! agent_home_sane "$OPENCODE_USER" "$_un_dir"; then
-                echo "  ${YELLOW}WARNING: the chain to $_un_dir contains a symlink""\
+                echo "  ${YELLOW}WARNING: the chain to $_un_dir_disp contains a symlink""\
  — plugin registration left in place (user-managed).${NC}" >&2
                 log "tui plugin removal skipped: symlink in the chain to $_un_dir"
                 continue
             fi
             if ! dev_home_sane "$_un_dev_home" "$_un_dir"; then
-                echo "  ${YELLOW}WARNING: the chain to $_un_dir contains a symlink""\
+                echo "  ${YELLOW}WARNING: the chain to $_un_dir_disp contains a symlink""\
  — plugin registration left in place (user-managed).${NC}" >&2
                 log "tui plugin removal skipped: symlink in the developer-home chain to $_un_dir"
                 continue
             fi
             if [ -L "$_un_dir/plugins" ] || [ -L "$_un_dir/plugins/opencode-permissions-kit" ]; then
-                echo "  ${YELLOW}WARNING: $_un_dir/plugins is a symlink""\
+                echo "  ${YELLOW}WARNING: $_un_dir_disp/plugins is a symlink""\
  — plugin registration left in place (user-managed).${NC}" >&2
                 log "tui plugin removal skipped: $_un_dir/plugins is a symlink (user-managed)"
                 continue
@@ -506,7 +518,7 @@ un_tui_plugins_remove() {
                 --drop /usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx
             if [ -n "$_un_partial" ]; then
                 echo "WARN: plugin removal failed ($_un_partial) — remove manually:""\
- ${_un_dir:?}/plugins/opencode-permissions-kit (tui-register.py unregister)" >&2
+ ${_un_dir_disp:?}/plugins/opencode-permissions-kit (tui-register.py unregister)" >&2
                 log "plugin removal FAILED ($_un_partial): $_un_dir"
             fi
         done

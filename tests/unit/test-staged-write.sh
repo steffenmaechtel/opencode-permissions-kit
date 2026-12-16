@@ -1019,7 +1019,9 @@ check_live "gates: uninstall.sh plugin-removal chain gate" \
     "$REPO/files/opencode-permissions-kit-lib/sh/uninstall-core.sh" \
     -qF 'agent_home_sane "$OPENCODE_USER" "$_un_dir"'
 check_live "0.0.39h F3: staged-write.sh refuses a directory destination" "$STAGEDWRITE" \
-    -qF 'destination '"'"'$_sw_dst'"'"' is a directory'
+    -qF 'destination '"'"'$_sw_dst_show'"'"' is a directory'
+# (#1075 pr 2 consumer update: the refusal row renders the display twin
+# $_sw_dst_show now — the pin greps the twin spelling of the same row.)
 
 # --- 5c. deny-all deploys ride staged_write (#482 F19, install + update twin) ------
 # Real drives of both write sites' [ ! -f ] blocks (the gate + the write
@@ -1290,6 +1292,52 @@ if [ "$SW_RC" -eq 1 ] &&
 else
     fail "staged_write mktemp failure must name the deploy (rc=$SW_RC out=$SW_OUT) (#479 a F18 sweep)"
 fi
+
+# --- #1075 pr 2: staged_write's own refusals render the destination twin ------
+# $_sw_dst carries getent-derived homes (DEFAULT_HOME joins) — the A4
+# charset strip (path-shaped, pr-01066 a A4). Distinct from the already-
+# converted dev_home_sane walk rows. Both refusal rows driven REAL over an
+# ESC-named destination, the F18 harness shape: the mktemp row via a dead
+# stage dir, the directory row via an ESC-named destination directory. The
+# mktemp-failure drive's capture is the refusal row only; the
+# directory-refusal drive's capture additionally carries the _tmp_track
+# TRACK row (neither carries ESC — the absence legs stay sound).
+SW2_RC=0
+SW2_DST="de$(printf '\033')st-nonexistent"
+SW2_OUT="$(SW_SUDO="" SW_STAGE_DIR="$WORK/no-such-stage-p2" sh -c '
+    . "$1"
+    staged_write 644 "$(id -un):$(id -gn)" /dev/null "$2/$3"
+' _ "$STAGEDWRITE" "$WORK" "$SW2_DST" 2>&1)" || SW2_RC=$?
+if [ "$SW2_RC" -eq 1 ] &&
+    printf '%s' "$SW2_OUT" | grep -qF 'staged_write mktemp failed' &&
+    printf '%s' "$SW2_OUT" | grep -qF 'de?st-nonexistent NOT applied' &&
+    ! printf '%s' "$SW2_OUT" | grep -q "$(printf '\033')"; then
+    pass "mktemp-failure row: ESC-bearing destination renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "mktemp-failure ESC scrub broken (rc=$SW2_RC out=$SW2_OUT) (#1075 pr 2)"
+fi
+mkdir -p "$WORK/de$(printf '\033')stdir"
+SW3_RC=0
+SW3_DST="de$(printf '\033')stdir"
+SW3_OUT="$(SW_SUDO="" SW_STAGE_DIR="$WORK/stage-p2" sh -c '
+    mkdir -p "$SW_STAGE_DIR"
+    . "$1"
+    printf staged >"$2/src-p2"
+    staged_write 644 "$(id -un):$(id -gn)" "$2/src-p2" "$2/$3"
+' _ "$STAGEDWRITE" "$WORK" "$SW3_DST" 2>&1)" || SW3_RC=$?
+if [ "$SW3_RC" -eq 1 ] &&
+    printf '%s' "$SW3_OUT" | grep -qF "error: staged_write: destination '$WORK/de?stdir' is a directory" &&
+    ! printf '%s' "$SW3_OUT" | grep -q "$(printf '\033')"; then
+    pass "directory-refusal row: ESC-bearing destination renders the scrubbed twin (#1075 pr 2)"
+else
+    fail "directory-refusal ESC scrub broken (rc=$SW3_RC out=$SW3_OUT) (#1075 pr 2)"
+fi
+check_live "staged_write arms the destination display twin (construct pin, #1075 pr 2)" \
+    "$STAGEDWRITE" -Fq '_sw_dst_show="$(printf'
+check_live "mktemp-failure row renders the twin (row pin, #1075 pr 2)" \
+    "$STAGEDWRITE" -Fq 'deploy of $_sw_dst_show NOT applied'
+check_live "directory-refusal row renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
+    "$STAGEDWRITE" -Fq "destination '\$_sw_dst_show' is a directory"
 
 # --- summary -----------------------------------------------------------------------
 

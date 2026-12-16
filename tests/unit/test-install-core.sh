@@ -2923,6 +2923,32 @@ _s902_eval() { # $1 = fragment; sets _s902_out / _s902_rc
 # drive cannot discriminate it.
 check_live "projects.conf gate probes at the write's authority (#1036 a V3)" \
     "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/projects.conf; then'
+
+# --- #1075 pr 2: the projects.conf row renders the roots list twin ------------
+# The row renders the SPACE-joined developer-typed roots list — the A4
+# charset strip would '?'-mask every inter-root space, so the twin is C0+DEL
+# printf-side (#1083 a A1). Drive through the REAL write block: the #902
+# extraction (staging chain → the row, stop needle on the log line so the
+# twin assignment AND the row ride the window), eval'd with an ESC-bearing
+# PROJECTS_ROOTS — the eval stubs control every byte, so the ESC-absence leg
+# is sound unscoped. (The twin assignment sits INSIDE the window by design —
+# the #902 and F19P consumer extractions capture it.)
+_s902r_frag="$(_s902_cut 'Observed staging chain (#902 sweep)' 'log "projects.conf written:')"
+_s902r_frag="$(printf '%s' "$_s902r_frag" | sed "s|/etc/opencode-permissions-kit/projects.conf|$_s902/live-p2.conf|g")"
+_s902_eval "PROJECTS_ROOTS='rootA$(printf '\033')rootB'
+_PRJ_CONF_TMP=\"$_s902/tmp-p2.$$\"  # tmp-tracking stub: the extracted chain skips the assignment
+$_s902r_frag"
+if printf '%s' "$_s902_out" | grep -qF 'Project roots: rootArootB' &&
+    ! printf '%s' "$_s902_out" | grep -q "$(printf '\033')"; then
+    pass "projects.conf row: ESC-bearing roots render the scrubbed twin (#1075 pr 2)"
+else
+    fail "projects.conf row ESC scrub broken (out=$(printf '%s' "$_s902_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "projects.conf row arms the C0+DEL twin (construct pin, #1075 pr 2)" \
+    "$LIB" -Fq '_PRJ_ROOTS_SHOW="$(printf'
+check_live "projects.conf row renders the twin (row pin, #1075 pr 2)" \
+    "$LIB" -Fq 'Project roots: $_PRJ_ROOTS_SHOW'
+
 check_live "install.conf stamp gate probes at the write's authority (#1036 a V3)" \
     "$LIB" -qF 'if sudo test -d /etc/opencode-permissions-kit/install.conf; then'
 check_live "step-8b backup gate probes at the write's authority (#1036 a V3, #1040 a R-a7)" \

@@ -214,6 +214,40 @@ if [ "$_bgw_rc" -ne 0 ] &&
 else
     fail "install.sh VERSION gate missing (rc=$_bgw_rc out=$_bgw_out) (#376 B3 sweep)"
 fi
+
+# --- #1075 pr 2: the fetched-VERSION refusal renders the network-content twin -
+# C0+DEL value idiom (the operator reads back what came down the wire),
+# printf-side renderer (#1083 a A1). Legs on the extracted REAL gate: a raw
+# ESC byte in the fetched VERSION renders deleted; a text-spelled escape
+# renders verbatim without becoming a real ESC byte.
+printf '1.0.0\033junk\n' >"$_BGW/VERSION"
+if _bgw_esc=$(SCRIPT_DIR="$_BGW/proj" sh "$_BGW/vergate.sh" 2>&1); then
+    _bgw_esc_rc=0
+else
+    _bgw_esc_rc=$?
+fi
+if [ "$_bgw_esc_rc" -ne 0 ] &&
+    printf '%s\n' "$_bgw_esc" | grep -qF "error: fetched VERSION file is malformed (expected x.y.z, got '1.0.0junk')" &&
+    ! printf '%s' "$_bgw_esc" | grep -q "$(printf '\033')"; then
+    pass "install.sh fetched-VERSION refusal: ESC bytes render the scrubbed twin (#1075 pr 2)"
+else
+    fail "install.sh fetched-VERSION ESC scrub broken (rc=$_bgw_esc_rc out=$(printf '%s' "$_bgw_esc" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+printf '1.0.0\\033junk\n' >"$_BGW/VERSION"
+if _bgw_ts=$(SCRIPT_DIR="$_BGW/proj" sh "$_BGW/vergate.sh" 2>&1); then
+    _bgw_ts_rc=0
+else
+    _bgw_ts_rc=$?
+fi
+if [ "$_bgw_ts_rc" -ne 0 ] &&
+    printf '%s\n' "$_bgw_ts" | grep -qF "error: fetched VERSION file is malformed (expected x.y.z, got '1.0.0\\033junk')" &&
+    ! printf '%s' "$_bgw_ts" | grep -q "$(printf '\033')"; then
+    pass "install.sh fetched-VERSION refusal: text-spelled escape renders verbatim, never a real ESC (#1075 pr 2, #1083 a A1 renderer)"
+else
+    fail "install.sh fetched-VERSION text-spelled leg broken (rc=$_bgw_ts_rc out=$(printf '%s' "$_bgw_ts" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "install.sh fetched-VERSION refusal arms the display twin (construct pin, #1075 pr 2)" \
+    "$INSTALL" -Fq '_ver_show="$(printf'
 # #211 b W4: the sourced-lib mode invariant needs a pin per lib —
 # shell-warn.sh was the only one here (log.sh via test-deploy-lib);
 # advisories.sh and ui.sh had no mode pin anywhere. Modes flipped 755 ->

@@ -1183,6 +1183,35 @@ check_live "uninstall.sh arms fail-safe kit-content-probe stubs (#968 W12)" \
 CONF="$WORK/orig.conf" # restore for any later sections
 
 echo ""
+# --- #1075 pr 2: the invocation trace renders the argv twin -------------------
+# The trace composes operator argv ($*) plus the resolved identity — the
+# C0+DEL scrub (faithful printable bytes) with the already-printf renderer
+# (values as arguments). Legs: a raw ESC in argv must not re-materialize on
+# stderr; a text-spelled escape must render verbatim text; clean argv
+# renders byte-identical. The trace is stderr-only under the debug env —
+# the absence legs are sound unscoped.
+_bb_esc_rc=0
+_bb_esc_out="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$WORK/nowhere" "$BRIDGE_BIN" "ar$(printf '\033')g1" arg2 2>&1)" || _bb_esc_rc=$?
+if printf '%s' "$_bb_esc_out" | grep -qF 'browser-bridge[debug]: invoked as' &&
+    printf '%s' "$_bb_esc_out" | grep -F 'invoked as' | grep -qF 'args: arg1 arg2' &&
+    ! printf '%s' "$_bb_esc_out" | grep -q "$(printf '\033')"; then
+    pass "invocation trace: ESC argv renders the scrubbed twin, clean args faithful (#1075 pr 2)"
+else
+    fail "invocation trace ESC scrub broken (out=$(printf '%s' "$_bb_esc_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+_bb_ts_rc=0
+_bb_ts_out="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$WORK/nowhere" "$BRIDGE_BIN" 'ar\033g' 2>&1)" || _bb_ts_rc=$?
+if printf '%s' "$_bb_ts_out" | grep -F 'invoked as' | grep -qF 'args: ar\033g' &&
+    ! printf '%s' "$_bb_ts_out" | grep -q "$(printf '\033')"; then
+    pass "invocation trace: text-spelled escape renders verbatim, never a real ESC (#1075 pr 2, #1083 a A1 renderer)"
+else
+    fail "invocation trace text-spelled leg broken (out=$(printf '%s' "$_bb_ts_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
+fi
+check_live "invocation trace pins the trace composition (composition pin; armament held by the sibling _bb_dbg pin, #1075 pr 2)" \
+    "$BRIDGE_BIN" -Fq '_bb_trace='
+check_live "invocation trace renders the scrubbed compose (row pin, #1075 pr 2)" \
+    "$BRIDGE_BIN" -Fq '_bb_dbg "$(printf'
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

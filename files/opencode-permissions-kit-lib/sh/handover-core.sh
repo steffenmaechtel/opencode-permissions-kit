@@ -424,6 +424,22 @@ handover_core() {
         getent group "$_ho_group" >/dev/null 2>&1 ||
             _ho_err "handover: group '$_ho_group' does not exist (agent user '$_ho_ag' unresolvable)"
     fi
+    # Display twin (#1075 Tier A pr 2) — armed AFTER the live-wins overwrite,
+    # ORDER-SENSITIVE: the OPENCODE_GROUP charset gate above runs BEFORE this
+    # block, and a gate before a live-wins assignment does not cover the
+    # render (the census method's order rule). $_ho_group here is the
+    # getent-class `id -gn` output (or the gate-clean conf value / literal
+    # fallback in the else arm) — a foreign system value the operator must
+    # read back, so the C0+DEL value idiom; backslash survives the strip
+    # (winbind-style DOMAIN\group), so the rows below render printf-side
+    # (#1083 a A1). The three loop rows and the real-run progress row
+    # render the twin (the progress row covered since the pr-01085
+    # round-a A2/B3/D1 finding). The group-existence refusal in the
+    # live-wins else arm renders the raw value — which there is always
+    # the gate-clean conf value or the literal fallback (the live-wins
+    # value never reaches that arm: it exists only when the probe
+    # returned empty). Raw $_ho_group stays the chown/chmod currency.
+    _ho_group_show="$(printf '%s' "$_ho_group" | tr -d '\000-\037\177')"
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue
         _ho_np=$(realpath -m "$_ho_a" 2>/dev/null || printf '%s' "$_ho_a")
@@ -707,7 +723,7 @@ PYEOF
             elif ! _ho_chain_sane "$_ho_a"; then
                 echo "  would refuse: '$_ho_a_show' crosses a symlinked path component (recursive chown/chmod would follow it)"
             else
-                echo "  would hand over: $_ho_a_show -> $_ho_user:$_ho_group (recursive, g+w)"
+                printf '%s\n' "  would hand over: $_ho_a_show -> $_ho_user:$_ho_group_show (recursive, g+w)"
                 # Sealed-pointer preview (#759, the 0.0.39i F4 match
                 # rule): the real run leaves them untouched — say so.
                 _ho_sealed_note "$_ho_a"
@@ -723,7 +739,7 @@ PYEOF
             sh "$LIBDIR/bin/opk" handover "$_ho_target" "$@"
     fi
     _ho_rc=0
-    ui_info "handing over to $_ho_user:$_ho_group (recursive, g+w) ..."
+    ui_info "handing over to $_ho_user:$_ho_group_show (recursive, g+w) ..."
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue
         # Render strip (issue #1055): the success rows and the worker
@@ -803,7 +819,7 @@ PYEOF
             # 2>/dev/null mask over both executors is gone)
             if [ ! -L "$_ho_a" ] && _ho_gwalk "$_ho_a" "$_ho_a_show" &&
                 _ho_owalk "$_ho_a" "$_ho_user" "$_ho_group" "$_ho_a_show"; then
-                echo "  handover: $_ho_a_show -> $_ho_user:$_ho_group"
+                printf '%s\n' "  handover: $_ho_a_show -> $_ho_user:$_ho_group_show"
             else
                 ui_error "handover failed: $_ho_a"
                 _ho_rc=1
@@ -813,7 +829,7 @@ PYEOF
             # every entry is dev's), then grant group write
             if [ ! -L "$_ho_a" ] && _ho_owalk "$_ho_a" "$_ho_user" "$_ho_group" "$_ho_a_show" &&
                 _ho_gwalk "$_ho_a" "$_ho_a_show"; then
-                echo "  handover: $_ho_a_show -> $_ho_user:$_ho_group"
+                printf '%s\n' "  handover: $_ho_a_show -> $_ho_user:$_ho_group_show"
             else
                 ui_error "handover failed: $_ho_a"
                 _ho_rc=1
