@@ -10,12 +10,9 @@ or `sudo` to "fix" it.
 These notes are written for a session running as `opencode` (check
 with `whoami`).
 
-## First stop
-
-`opk status` (no sudo) reports the kit's state. Run it before you
-diagnose a git failure. Kit management (`sudo opk …`) is the
-developer's job: when a note below says so, report what you did and
-what failed instead of working around it.
+Kit management (`sudo opk …`) is the developer's job: when a note
+below says so, report what you did and what failed instead of working
+around it.
 
 ## Getting the opencode version
 
