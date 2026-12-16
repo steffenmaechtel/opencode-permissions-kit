@@ -306,5 +306,37 @@ else
     fail "log(): degradation leg failed (file: $(cat "$DEGW/log/kit.log" 2>/dev/null | head -3))"
 fi
 
+# Tag-degrade discrimination (#1088 a Q3): the same tr stub must route the
+# TAG through its fallback too — a hostile $0 basename lands RAW in the
+# tag position. If the `|| _log_tag="$tag"` fallback were lost, the stub
+# yields an EMPTY tag (`[]`) and this grep misses — the leg reds.
+PATH="$DEGW/bin:$PATH" LOG_DIR="$DEGW/log" LOG_FILE="$DEGW/log/kit.log" \
+    sh -c '_d="$LOG_DIR" _f="$LOG_FILE"
+    . "$1"
+    LOG_DIR="$_d"; LOG_FILE="$_f"
+    log "tag degrade leg"' "scrub$(printf '\033')degrade.sh" "$LOG_SH" 2>/dev/null
+if grep -qF "$(printf 'scrub\033degrade.sh')" "$DEGW/log/kit.log"; then
+    pass "log(): tr unavailable — the raw tag still lands (the tag fallback is discriminated) (#1088 a Q3)"
+else
+    fail "log(): tag degradation leg failed (file: $(cat "$DEGW/log/kit.log" 2>/dev/null | tr -d '\000-\037\177' | head -3))"
+fi
+
+# --- N4. single-writer invariant: nothing outside log.sh writes $LOG_FILE --------
+# The channel scrub's premise (the log.sh site comment; the convergence
+# record §3 "ends structurally"): log() is the ONE writer — a direct
+# writer elsewhere bypasses the scrub silently and reopens the frontier
+# mode (#1088 a Q2). Absence pin over the shipped tree: ANY $LOG_FILE
+# reference outside sh/log.sh reds. A future legitimate reader owes its
+# own classification in the wave that adds it (update this pin then).
+_n_log_refs=$(find "$SCRIPT_DIR/../../files" -type f \( -name '*.sh' -o -name '*.py' \) -print0 |
+    xargs -0 grep -l 'LOG_FILE' 2>/dev/null |
+    grep -v 'opencode-permissions-kit-lib/sh/log.sh$' |
+    wc -l)
+if [ "$_n_log_refs" = 0 ]; then
+    pass "single-writer invariant: no LOG_FILE reference outside sh/log.sh (#1088 a Q2)"
+else
+    fail "single-writer invariant broken: $_n_log_refs file(s) outside sh/log.sh reference LOG_FILE — classify the reader/writer or route it through log() (#1088 a Q2)"
+fi
+
 # --- Summary ---------------------------------------------------------------------
 suite_done "log tests"

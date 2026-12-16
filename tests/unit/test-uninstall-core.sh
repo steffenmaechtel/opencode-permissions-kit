@@ -3915,9 +3915,10 @@ check_live "tui plugin loop rows render the twin — plugins leaf (row pin, wrap
 # "Pin-cost budget (unit suites)", the Tier-B prescription): an un_rc_q
 # stub accumulates a hostile label and the REAL section functions run
 # (real control flow, real rows — only un_rc_q and the probes' sudo are
-# stubbed; the driven sections' routes are host-independent, the F3
-# precedent). C0+DEL DELETES the planted ESC: every twin-rendered WARN
-# row prints without it. The log spot pin rides the same construct with
+# stubbed; the driven sections' routes are host-independent, the
+# pr-00263 a F3 precedent). C0+DEL DELETES the planted ESC: every
+# twin-rendered WARN row prints without it. The log spot pin rides the
+# same construct with
 # the REAL log() (sourced, LOG_FILE -> scratch) to cover the log arm —
 # the channel scrub's uninstall-side proof; the log row renders the
 # scrubbed label in the FILE.
@@ -3925,7 +3926,6 @@ _1076_w="$WORK/r1076"
 mkdir -p "$_1076_w"
 _1076_out=$(
     (
-        DRY_RUN=false
         sudo() { return 1; }
         un_rc_q() {
             _un_partial="${_un_partial:+$_un_partial, }rm$(printf '\033')op failed"
@@ -3953,7 +3953,6 @@ fi
 # reaches it.
 _1076_log_out=$(
     (
-        DRY_RUN=false
         sudo() { return 1; }
         un_rc_q() {
             _un_partial="${_un_partial:+$_un_partial, }rm$(printf '\033')op failed"
@@ -3973,6 +3972,43 @@ else
     fail "log spot pin scrub leg failed (out=$(printf '%s' "$_1076_log_out" | tr -d '\000-\037\177'), file: $(cat "$_1076_w/log/kit.log" 2>/dev/null | tr -d '\000-\037\177' | head -3))"
 fi
 rm -rf "${WORK:?}/r1076"
+
+# --- #1076 pr 1 fix wave a: row pins for the unpinned echo rows (Q4) -------------
+# The round-a review found 13 converted rows with no pin of any kind (Q4,
+# corrected list): a row-only twin revert ($_x back from $_x_disp) passed
+# the suites green. One presence pin per row fragment — row pins, not
+# drives (the Tier-B shape); the shared hostile drive above covers the
+# class behaviorally. The two gh_dir hint rows carry the IDENTICAL
+# physical fragment, so they share a COUNT pin (2 — deleting either row's
+# twin drops the count and reds).
+check_live "wrapper removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: wrapper removal failed ($_un_partial_disp)'
+check_live "xdg-open shim removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: xdg-open shim removal failed ($_un_partial_disp)'
+check_live "legacy conf removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: legacy conf removal failed ($_un_partial_disp)'
+check_live "legacy sudoers symlink removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: legacy sudoers symlink removal failed ($_un_partial_disp)'
+check_live "cli dispatcher removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: cli dispatcher removal failed ($_un_partial_disp)'
+check_live "cli not-kit-owned row renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq '$_un_cli_path_disp is not kit-owned'
+check_live "git-protection revert WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: git-protection revert failed ($_un_partial_disp)'
+check_live "config dirs closing WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'could not fully remove config dirs + runtime artifacts ($_un_partial_disp)'
+check_live "legacy library removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: legacy library removal failed ($_un_partial_disp)'
+check_live "legacy helper symlink removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: legacy helper symlink removal failed ($_un_partial_disp)'
+check_live "agents-backup [DRY] paste-me row renders the twins (row pin, #1088 a Q4)" \
+    "$LIB" -Fq "sudo mkdir -m 700 '\$_un_ag_dir_disp'"
+_ghdir_disp_n="$(live_src "$LIB" | grep -cF 'prints $_un_gh_dir_disp, unset it' || true)"
+if [ "$_ghdir_disp_n" = 2 ]; then
+    pass "both gh_dir degrade hints render the twin (count pin 2, #1088 a Q4)"
+else
+    fail "gh_dir degrade hints: $_ghdir_disp_n of 2 carry the twin spelling (#1088 a Q4)"
+fi
 
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"

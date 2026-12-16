@@ -317,10 +317,12 @@ un_sudoers_remove() {
             *)
                 # Display twin (#1076 pr 1): the link target is readlink
                 # read-back of a root-owned name — the operator must see
-                # what is really there, so C0+DEL (faithful printable
-                # bytes; A4 would '?'-mask foreign path bytes).
+                # what is really there, so C0+DEL (A4 would '?'-mask
+                # foreign path bytes). printf-side renderer: the strip
+                # keeps backslash and dash echo would re-materialize
+                # text-spelled escapes (#1083 a A1; #1088 a A1).
                 _un_leg_link_disp="$(printf '%s' "$_un_leg_link" | tr -d '\000-\037\177')"
-                echo "/etc/sudoers.d/opencode -> $_un_leg_link_disp is not kit-owned — left untouched."
+                printf '%s\n' "/etc/sudoers.d/opencode -> $_un_leg_link_disp is not kit-owned — left untouched."
                 ;;
         esac
     elif [ -e /etc/sudoers.d/opencode ]; then
@@ -1266,9 +1268,10 @@ un_library_remove() {
                 ;;
             *)
                 # Display twin (#1076 pr 1 — the legacy sudoers link
-                # comment): readlink read-back of a root-owned name.
+                # comment): readlink read-back of a root-owned name;
+                # printf-side renderer (#1083 a A1, #1088 a A1).
                 _un_pp_link_disp="$(printf '%s' "$_un_pp_link" | tr -d '\000-\037\177')"
-                echo "/usr/local/sbin/protect-projects.sh -> $_un_pp_link_disp is not kit-owned — left untouched."
+                printf '%s\n' "/usr/local/sbin/protect-projects.sh -> $_un_pp_link_disp is not kit-owned — left untouched."
                 ;;
         esac
     fi
@@ -1399,9 +1402,19 @@ un_user_remove() {
                     # paths (loop literal + gated OPENCODE_USER) — the
                     # defensive C0+DEL scrubs; clean values pass
                     # unchanged and the [DRY] row stays paste-able.
-                    _un_ag_dir_disp="$(printf '%s' "$_un_ag_dir" | tr -d '\000-\037\177')"
-                    _un_ag_src_disp="$(printf '%s' "$_un_ag_src" | tr -d '\000-\037\177')"
-                    _un_ag_dirname_disp="$(printf '%s' "$_un_ag_dirname" | tr -d '\000-\037\177')"
+                    # THESE twins degrade-to-raw (the log() precedent):
+                    # a tr-less host must not paste an empty-quoted
+                    # `cp -a '/.' '/'` shape (#1088 a A2) — the raw
+                    # values render instead. The WARN twins elsewhere in
+                    # this file have no fallback: their empty degrade is
+                    # cosmetic information loss on a tr-less host,
+                    # accepted (rows without a paste/record duty).
+                    _un_ag_dir_disp="$(printf '%s' "$_un_ag_dir" | tr -d '\000-\037\177')" ||
+                        _un_ag_dir_disp="$_un_ag_dir"
+                    _un_ag_src_disp="$(printf '%s' "$_un_ag_src" | tr -d '\000-\037\177')" ||
+                        _un_ag_src_disp="$_un_ag_src"
+                    _un_ag_dirname_disp="$(printf '%s' "$_un_ag_dirname" | tr -d '\000-\037\177')" ||
+                        _un_ag_dirname_disp="$_un_ag_dirname"
                     # The leaf follows the -m 700 doctrine of the shared
                     # backup root (#430): install-core.sh and update-core.sh
                     # create their leaves 700 — a plain `mkdir -p` leaf

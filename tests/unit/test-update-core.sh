@@ -2909,8 +2909,9 @@ live_src "$_DHB" | grep -F "printf" | grep -qF 'cannot re-source' &&
 # nature). The twin is C0+DEL (the operator reads the versions back to
 # verify the upgrade) with the printf-side renderer (#1083 a A1: the strip
 # keeps backslash; dash echo would re-materialize text-spelled escapes).
-# The log row stays RAW by commissioned boundary (Tier B, #1076) — the
-# absence leg scopes to the terminal row. Drive: install_binary runs REAL
+# The log row renders through the drive's log() STUB, which captures raw
+# and bypasses the log() channel scrub (#1076 pr 1) — the absence leg
+# scopes to the terminal row. Drive: install_binary runs REAL
 # — the pre-probe candidate is a real executable, opencode_version_line
 # answers the ESC-bearing stdout (the byte-hostile producer the row
 # renders), copy_binary_atomic/secure_binary stubbed post-source (#439 b
@@ -2943,8 +2944,8 @@ fi
 # The refusal fires exactly when the source gate has NOT run ($BINARY_PATH
 # not executable) — fully unvalidated operator argv on the render path.
 # Same A4 idiom as the _ubs_show trio; the absence leg scopes to the warn
-# row (the raw operand renders in the source gate's own log rows, Tier B
-# #1076 — this branch's log row is static text).
+# row (the drive's log() STUB captures raw, bypassing the #1076 pr 1
+# channel scrub — this branch's real log row is static text, scrub-passed).
 _ubp1641_esc="$WORK/no$(printf '\033')exe-opencode"
 _ubp1641_rc=0
 _ubp1641_out="$(BINARY_PATH="$_ubp1641_esc" SYSTEM_BIN="" BINARY_GROUP="$(id -gn)" \

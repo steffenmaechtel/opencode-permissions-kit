@@ -47,7 +47,7 @@ c9a544128491798825f2dcca72a35cdfe79052b51548b53377e5b35ece911f8f  files/opencode
 331d8ae84791f3e910f9f84c6fd5fe5f89bcb7719740d19b8ef329512904c1fc  files/opencode-permissions-kit-lib/sh/sudoers-deploy.sh
 120c92dd3c21c955213090b18523bb62883dcf1a1346f1c0ee89d69da378196b  files/opencode-permissions-kit-lib/sh/tui-plugin.sh
 258e56abd1d9f1a115cb24fbe38c91e17da80d321cec2bcafb55b0a99fee8fc9  files/opencode-permissions-kit-lib/sh/ui.sh
-597311b1fea9e66d810dc39ba6f59766e489162cb9866f888c875e0706e46b7e  files/opencode-permissions-kit-lib/sh/uninstall-core.sh
+0657400e0e6e09ea877b8f2ef3ed32432fff7ff60aff2ca1534e22eda4f3f052  files/opencode-permissions-kit-lib/sh/uninstall-core.sh
 dd84590418da6ca3025098cd30f430c88343fbe0ba8643e6eaf15d9e61227d9a  files/opencode-permissions-kit-lib/sh/update-check.sh
 8b44e8b81133a62f9851e924d7e0472139063efe01b234de76e83a1538efeba7  files/opencode-permissions-kit-lib/sh/update-core.sh
 8bc583c60527f15eb32c13ab37e434cbfa30135db3fe71a3eec1d5f535530ced  files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh
