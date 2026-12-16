@@ -51,7 +51,7 @@ c9a544128491798825f2dcca72a35cdfe79052b51548b53377e5b35ece911f8f  files/opencode
 dd84590418da6ca3025098cd30f430c88343fbe0ba8643e6eaf15d9e61227d9a  files/opencode-permissions-kit-lib/sh/update-check.sh
 8b44e8b81133a62f9851e924d7e0472139063efe01b234de76e83a1538efeba7  files/opencode-permissions-kit-lib/sh/update-core.sh
 8bc583c60527f15eb32c13ab37e434cbfa30135db3fe71a3eec1d5f535530ced  files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh
-d41a68d37337dff3c6316da2d975ec760b8df92b816be0f6d0a24df67c7ad93d  files/opencode-permissions-kit-lib/templates/AGENTS-HOST.md
+081f37edee0dbb7bf702c360c81321195540fb861fe49746337be80e75dec931  files/opencode-permissions-kit-lib/templates/AGENTS-HOST.md
 2fc5c12cfc89bfdb42bbf0b52f30a9432e9642a6383fe626ed4b87895d66218b  files/opencode-permissions-kit-lib/templates/opencode-deny-all.jsonc
 90470a99cd384017da554111bd0c0a45addaaf7eefdb4fb822f7b83a1c2fc9a7  files/opencode-permissions-kit-lib/templates/opencode.jsonc
 fbee5ed8182fc86a3d80db7caa35cef399c5dfb4dba5d39fa172c90276b0ffca  files/opencode-permissions-kit-lib/templates/sudoers.template

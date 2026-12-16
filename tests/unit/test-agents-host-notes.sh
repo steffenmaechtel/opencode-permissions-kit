@@ -209,17 +209,16 @@ echo "-- 3. the notes carry every failure-mode -> workaround pair --"
 # greps over markdown, each literal a single-line fragment chosen
 # against the file's wrap. The list is the notes' content contract, in
 # file order: every symptom and each workaround sentence of the three
-# failure pairs, plus the safety line, the scope line, the first stop,
+# failure pairs, plus the safety line, the scope line,
 # the fallback's ask-first lines (#1029: the heading, the reasons, the
 # ask, the pair's pointer to the fallback, the sanctioned worktree
 # command, the soft-default line) and the version note's symptom and
-# workaround (#904). Other instruction sentences -- both report lines
-# (First stop's and the ask sentence's report clause) and the push
+# workaround (#904). Other instruction sentences -- the report clauses
+# (the kit-management line's and the ask sentence's) and the push
 # note -- are not pinned (#770 b F1, c G1 G3; #1031 a S4).
 for _lit in \
     'never reach for' \
     'whoami' \
-    'opk status' \
     'opencode is not in the sudoers file.' \
     '/usr/local/lib/opencode-permissions-kit/bin/opencode --version' \
     'could not write config file' \
