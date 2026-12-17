@@ -132,7 +132,11 @@ wrapper_pairing_guard() {
         tools_from_config stop_merged_config_service sock_reachable \
         cwd_probe; do
         command -v "$_wpg" >/dev/null 2>&1 || {
-            echo "error: as-opencode-core.sh is version-skewed ($_wpg missing) — refusing to run" >&2
+            # Display twin (#1076 pr 3, the pairing-guard literal rows —
+            # the status.sh guard block's class): C0+DEL, echo byte-safe
+            # (function names are kit literals, vacuous-today).
+            _wpg_disp="$(printf '%s' "$_wpg" | tr -d '\000-\037\177')"
+            echo "error: as-opencode-core.sh is version-skewed ($_wpg_disp missing) — refusing to run" >&2
             return 1
         }
     done

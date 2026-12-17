@@ -4320,6 +4320,24 @@ live_src "$STATUS" | grep -F "printf" | grep -qF 'status-core.sh exists but is n
     pass "unreadable status-core row renders through printf (#953)" ||
     fail "unreadable status-core row must render through printf (#953)"
 
+# --- #1076 pr 3: the $LIBDIR resolver rows + the pairing-guard literals -----
+check_live "libdir twin assigned (construct pin, #1076 pr 3)" \
+    "$STATUS" -Fq '_libdir_show="$(printf'
+check_live "libdir twin raw-degrade fallback armed (#1097 a S1)" \
+    "$STATUS" -Fq '|| _libdir_show="$LIBDIR"'
+check_live "ui.sh-not-found row renders the twin (row pin, #1076 pr 3)" \
+    "$STATUS" -Fq 'expected $_libdir_show/sh/ui.sh'
+check_live "status-core-not-found row renders the twin (row pin, #1076 pr 3)" \
+    "$STATUS" -Fq 'expected $_libdir_show/sh/status-core.sh'
+check_live "ui guard twin assigned (construct pin, #1076 pr 3)" \
+    "$STATUS" -Fq '_sup_disp="$(printf'
+check_live "ui guard row renders the twin (row pin, #1076 pr 3)" \
+    "$STATUS" -Fq "function '\$_sup_disp' missing"
+check_live "status-core guard twin assigned (construct pin, #1076 pr 3)" \
+    "$STATUS" -Fq '_spg_disp="$(printf'
+check_live "status-core guard row renders the twin (row pin, #1076 pr 3)" \
+    "$STATUS" -Fq "function '\$_spg_disp' missing"
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

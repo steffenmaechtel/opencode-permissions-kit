@@ -25,6 +25,13 @@ agent_config_render() {
     _acr_template="$1"
     _acr_out="$2"
     _acr_mode="$3"
+    # Display twin (#1076 pr 3, the ledger's mode-gate row): the `*)`
+    # refusal renders the argv mode that FAILED the case whitelist —
+    # argv-class operand, C0+DEL printf-side (echo would re-materialize
+    # text-spelled escapes in a backslash-bearing mode, #1083 a A1).
+    # Vacuous-today: shipped callers pass on/off only. Raw $_acr_mode
+    # stays the case gate's operand.
+    _acr_mode_show="$(printf '%s' "$_acr_mode" | tr -d '\000-\037\177')"
     # Display twin (#1075 Tier A pr 2): the refusal rows below render the
     # SCRIPT_DIR-derived template path — the operator chooses the invocation
     # location. Path-shaped value: the A4 charset strip (pr-01066 a A4); it
@@ -45,7 +52,7 @@ agent_config_render() {
             fi
             ;;
         *)
-            echo "error: agent_config_render: mode must be on|off (got: '$_acr_mode')" >&2
+            printf '%s\n' "error: agent_config_render: mode must be on|off (got: '$_acr_mode_show')" >&2
             return 1
             ;;
     esac

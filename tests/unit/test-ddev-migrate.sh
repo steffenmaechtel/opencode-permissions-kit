@@ -3008,5 +3008,51 @@ live_src "$MIG" | grep -F "printf '%s\\n'" | grep -qF '"    dump: $DD_MIG_DUMP_D
     pass "dump path row renders through printf (#1054)" ||
     fail "dump path row must render through printf (#1054)"
 
+# --- #1076 pr 3: the list-pipeline collapse arms + the paste-me row ----------
+# The three bare list pipelines (dm_missing, dm_outside, the bin registry
+# list) gain collapse-not-delete (the #1083-corrected model, install-core's
+# FAILLIST pipeline): an empty entry renders the collapsed `?` row instead
+# of an invisible blank line, so the announced grep -c count hides no
+# silently dropped row. NO tr LF leg — the producers are line-based, a
+# stream-wide tr would merge the whole list into one row. The dm_missing
+# pipeline drives (clean/empty/ESC entries — the install-core FAILLIST
+# drive shape); the dm_outside and bin arms carry construct pins.
+check_live "import paste-me twin assigned (construct pin, #1076 pr 3)" \
+    "$MIG" -Fq '_mig_entry_show="$(printf'
+check_live "import paste-me twin carries the A4 strip class (#1097 b T5)" \
+    "$MIG" -Fq "_mig_entry_show=\"\$(printf '%s' \"\$_mig_entry\" | tr -c"
+check_live "import paste-me row renders the twin (row pin, #1076 pr 3)" \
+    "$MIG" -Fq 'sudo $_mig_entry_show import'
+check_live "dm_missing pipeline arms the collapse row (#1076 pr 3)" \
+    "$MIG" -Fq "sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^\$/?/' -e 's/|/ — /'"
+check_live "dm_outside pipeline arms the collapse row (construct pin, #1076 pr 3)" \
+    "$MIG" -Fq "-e 's/^\$/?/' -e 's/^/    /'"
+check_live "bin registry list arms the collapse row (construct pin, #1076 pr 3)" \
+    "$BIN_MIG" -Fq "-e 's/^\$/?/' -e 's/^/  /'"
+_ddm6_start="$(live_src "$MIG" | grep -nF "-e 's/^$/?/' -e 's/|/ — /'" | head -1 | cut -d: -f1)"
+_ddm6_src=""
+if [ -n "$_ddm6_start" ] && [ "$_ddm6_start" -gt 1 ]; then
+    _ddm6_src="$(sed -n "$((_ddm6_start - 1)),$_ddm6_start p" "$MIG")"
+fi
+if [ -n "$_ddm6_src" ] && printf '%s' "$_ddm6_src" | grep -qF 'sed -e'; then
+    _ddm6_rc=0
+    _ddm6_out=$(sh -c '
+        dm_missing="$(printf "%s" "$1")"
+        eval "$2"
+    ' _ "$(printf 'client-a|/m/a\n\nho\033st|/m/b')" "$_ddm6_src" 2>&1) || _ddm6_rc=$?
+    if [ "$_ddm6_rc" -eq 0 ] &&
+        [ "$(printf '%s\n' "$_ddm6_out" | grep -c .)" = "3" ] &&
+        printf '%s\n' "$_ddm6_out" | grep -qF '    client-a — /m/a' &&
+        printf '%s\n' "$_ddm6_out" | grep -qF '    ?' &&
+        printf '%s\n' "$_ddm6_out" | grep -qF '    ho?st — /m/b' &&
+        ! printf '%s' "$_ddm6_out" | grep -q "$(printf '\033')"; then
+        pass "dm_missing list: empty entry renders the collapsed row, ESC entries scrub, separator leg kept (#1076 pr 3)"
+    else
+        fail "dm_missing list drive broken (rc=$_ddm6_rc out=$(printf '%s' "$_ddm6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
+    fi
+else
+    fail "dm_missing pipeline block extractable (#1076 pr 3 drive skipped)"
+fi
+
 rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
 suite_done "ddev-migrate tests"

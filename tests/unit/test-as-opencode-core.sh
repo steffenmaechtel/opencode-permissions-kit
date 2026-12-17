@@ -755,4 +755,14 @@ else
     fail "broken-advisories start must survive rc 0 (rc=$_w7b_rc out=$_w7b_out)"
 fi
 
+# --- #1076 pr 3: the numeric counter row (the ledger's B row) ----------------
+# Vacuous even (digits cannot carry a control byte — the update-core
+# :1316 commissioned form): construct + row pins; the behavioral drive
+# above (the malformed-line legs) covers the row's render with clean
+# counts, byte-identical through the twin.
+check_live "counter twin assigned (construct pin, #1076 pr 3)" \
+    "$LIB" -Fq '_wr_bad_disp="$(printf'
+check_live "counter row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq '($_wr_bad_disp malformed line(s) skipped'
+
 suite_done "as-opencode-core lib tests"

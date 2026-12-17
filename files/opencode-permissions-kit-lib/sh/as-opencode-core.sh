@@ -273,7 +273,14 @@ wrapper_refusal() {
                 # not reported here either. The enumeration names every
                 # skip cause of wrapper_root_form_ok -- a new cause
                 # extends this line too.
-                echo "  ($_wr_bad malformed line(s) skipped in projects.conf — a project root is an absolute path"
+                # Display twin (#1076 pr 3, the ledger's numeric row):
+                # $_wr_bad is a loop counter — digits only, no byte
+                # hostility possible; C0+DEL for family uniformity,
+                # echo-side (the commissioned conversion, vacuous even —
+                # the update-core :1316 form). Raw $_wr_bad stays the
+                # -gt gate's operand.
+                _wr_bad_disp="$(printf '%s' "$_wr_bad" | tr -d '\000-\037\177')"
+                echo "  ($_wr_bad_disp malformed line(s) skipped in projects.conf — a project root is an absolute path"
                 echo "   without .., dot or empty segments, whitespace, or glob)"
             fi
         else

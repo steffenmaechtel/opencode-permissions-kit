@@ -243,6 +243,35 @@ fi
 # Wiring: all three call sites must use the shared helper.
 # #346 wave 3: the kit_source stays in the entry's bootstrap; the call
 # moved into do_plan_phase (install-core.sh).
+
+# --- #1076 pr 3: the git-check log spot pin ----------------------------------
+# The version row logs through the REAL log() (no stub — stubs bypass the
+# channel scrub; the _1076_log_out shape). The fake git stub shadows PATH;
+# the version itself is grep-gated at the probe (digits + dots only — no
+# hostile route exists for THIS row's variable part), so the pin proves
+# the real-loop route: the row lands in the scratch LOG_FILE. The double
+# LOG_DIR/LOG_FILE set is load-bearing (log.sh resets both at source time).
+GIT6LOG="$(work_new)"
+mkdir -p "$GIT6LOG/log" "$GIT6LOG/fakebin"
+printf '#!/bin/sh\ncase "$1" in --version) echo "git version 2.25.1" ;; esac\n' >"$GIT6LOG/fakebin/git"
+chmod +x "$GIT6LOG/fakebin/git"
+_git6_out=$(
+    PATH="$GIT6LOG/fakebin:$PATH"
+    LOG_DIR="$GIT6LOG/log" LOG_FILE="$GIT6LOG/log/kit.log"
+    # shellcheck disable=SC1090
+    . "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/log.sh"
+    LOG_DIR="$GIT6LOG/log" LOG_FILE="$GIT6LOG/log/kit.log"
+    # shellcheck disable=SC1090
+    . "$GITCHECK"
+    ui_warn() { :; }
+    ui_detail() { :; }
+    git_check_report
+) || true
+if grep -qF 'git check: version=2.25.1 floor=' "$GIT6LOG/log/kit.log" 2>/dev/null; then
+    pass "log spot pin: the git-check version row lands in LOG_FILE through the real loop (#1076 pr 3)"
+else
+    fail "log spot pin failed (git-check row, out=$(printf '%s' "$_git6_out" | tr -d '\000-\037\177' | head -2)) (#1076 pr 3)"
+fi
 if live_src "$INSTALL" | grep -q 'kit_source.*sh/git-check.sh' &&
     live_src "$INSTALL_CORE" | grep -q '^[[:space:]]*git_check_report$'; then
     pass "issue #118: install.sh sources + calls git_check_report (pre-flight)"
@@ -498,6 +527,27 @@ if printf '%s' "$_menu_body" | grep -q 'handover|container-backend|ddev-settings
     pass "menu(): abort hint names real subcommands (b X1)"
 else
     fail "menu(): abort hint names a subcommand that does not exist (b X1)"
+fi
+
+# --- #1076 pr 3: the mode-gate row (construct + row pins + ESC drive) --------
+# The `*)` refusal renders the argv mode that FAILED the case whitelist —
+# argv-class, C0+DEL printf-side. Vacuous-today (shipped callers pass
+# on/off only), but the arm is drivable: a hostile mode renders the
+# scrubbed copy, raw ESC never reaches the terminal.
+check_live "mode twin assigned (construct pin, #1076 pr 3)" \
+    "$RENDER" -Fq '_acr_mode_show="$(printf'
+check_live "mode-gate row renders the twin (row pin, #1076 pr 3)" \
+    "$RENDER" -Fq "got: '\$_acr_mode_show'"
+_rac6_out=$(
+    # shellcheck disable=SC1090
+    . "$RENDER"
+    agent_config_render /nonexistent "$TMPDIR/rac6-out" "of$(printf '\033')f" 2>&1
+) || true
+if printf '%s' "$_rac6_out" | grep -qF "agent_config_render: mode must be on|off (got: 'off')" &&
+    ! printf '%s' "$_rac6_out" | grep -q "$(printf '\033')"; then
+    pass "pr3 ESC drive: the mode-gate refusal renders the scrubbed argv mode (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: mode-gate arm broken (got: $(printf '%s' "$_rac6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
 fi
 
 # --- Summary ---

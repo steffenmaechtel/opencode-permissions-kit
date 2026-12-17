@@ -1339,6 +1339,34 @@ check_live "mktemp-failure row renders the twin (row pin, #1075 pr 2)" \
 check_live "directory-refusal row renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
     "$STAGEDWRITE" -Fq "destination '\$_sw_dst_show' is a directory"
 
+# --- #1076 pr 3: the dev_home_sane walk WARNING rows -------------------------
+# Kit-computed walk base/operand (B, C0+DEL on the printf rows) —
+# vacuous-today twins: construct pins; the row spellings carry row pins
+# (the walk behavior itself is driven by the symlink-in-home legs above,
+# whose clean-path renders stay byte-identical through the twins). The
+# base twin is assigned twice (function entry + per-iteration re-derive
+# after segment accumulation) — count pin 2.
+_dhs_bn="$(live_src "$STAGEDWRITE" | grep -cF '_dhs_base_show="$(printf' || true)"
+if [ "$_dhs_bn" = 2 ]; then
+    pass "walk base twin assigned at entry + per iteration (count pin 2, #1076 pr 3)"
+else
+    fail "walk base twin assignments: $_dhs_bn of 2 present (#1076 pr 3)"
+fi
+check_live "walk operand twin assigned (construct pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq '_dhs_path_show="$(printf'
+check_live "stage-seam twin assigned (construct pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq '_sw_stage_show="$(printf'
+check_live "mktemp-guard row renders the stage-seam twin (row pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq 'is $_sw_stage_show writable'
+check_live "dotdot-segment WARNING renders the twin (row pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq 'WARNING: $_dhs_base_show/../ is'
+check_live "base-symlink WARNING renders the twin (row pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq 'WARNING: $_dhs_base_show is a symlink inside'
+check_live "trailing-dotdot WARNING renders the twin (row pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq 'WARNING: $_dhs_base_show/.. is'
+check_live "path-symlink WARNING renders the twin (row pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq 'WARNING: $_dhs_path_show is a symlink inside'
+
 # --- summary -----------------------------------------------------------------------
 
 suite_done "staged-write / handover gate tests"

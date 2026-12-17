@@ -850,10 +850,16 @@ if [ "$(id -u)" != 0 ]; then
     # carries a literal backslash-n sequence -- the derived LIBDIR flows
     # into the fallback ui_error row ("... /management/status.sh not
     # found"). The old dash echo re-materialized the bytes into a forged
-    # transcript row; the printf render shows them literally.
-    # SHELL-FLAVOR disclosure (L4): discriminates under dash only -- a
-    # bash-as-sh echo prints the operand literally, so both spellings go
-    # green there.
+    # transcript row; the printf render showed them literally. Since the
+    # #1097 a M1 display twin, the row renders the A4 STRIP of the value
+    # (the backslash class is masked to '?' before any renderer — the
+    # echo hazard is structurally gone at this rowset), so the pin
+    # asserts the stripped spelling AND that no forged second line
+    # appears: the hostile dir name must surface as one row with its
+    # backslash shown as '?', never as a newline-split transcript.
+    # SHELL-FLAVOR disclosure (L4): the old literal-bytes leg
+    # discriminated under dash only; the stripped-spelling leg is
+    # shell-independent.
     SD_ESC="$WORK/sd-esc\\n"
     mkdir -p "$SD_ESC/bin" "$SD_ESC/management" "$SD_ESC/sh"
     cp "$KIT" "$SD_ESC/bin/opk"
@@ -862,10 +868,11 @@ if [ "$(id -u)" != 0 ]; then
     _es_rc=0
     _es_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_ESC/bin/opk" status --short 2>&1 >/dev/null)" || _es_rc=$?
     if [ "$_es_rc" -eq 1 ] &&
-        printf '%s' "$_es_out" | grep -qF 'sd-esc\n/management/status.sh not found'; then
-        pass "fallback render: a hostile dir name shows its bytes literally (#953)"
+        printf '%s' "$_es_out" | grep -qF 'sd-esc?n/management/status.sh not found' &&
+        ! printf '%s' "$_es_out" | grep -qF 'sd-esc\n/management/status.sh'; then
+        pass "fallback render: a hostile dir name shows the A4 strip, no forged line (#953, #1097 a M1)"
     else
-        fail "fallback render must not re-materialize escapes (rc=$_es_rc got: $_es_out) (#953)"
+        fail "fallback render must strip the hostile dir name (rc=$_es_rc got: $_es_out) (#953, #1097 a M1)"
     fi
 
     # config.sh's fallback twin (#953): runs at TOP LEVEL below the
@@ -3937,5 +3944,304 @@ if [ -n "$_rf_refresh" ]; then
 else
     fail "config refresh extractable (#1075 Tier A drives skipped)"
 fi
+
+# --- #1076 pr 3: bin/opk's DDEV_WIN_HOSTS seam rows ---------------------------
+check_live "opk hosts twin assigned (construct pin, #1076 pr 3)" \
+    "$KIT" -Fq '_khm_hosts_show="$(printf'
+check_live "opk already-present row renders the twin (row pin, #1076 pr 3)" \
+    "$KIT" -Fq 'all ddev hostnames already in $_khm_hosts_show'
+check_live "opk missing-from row renders the twin (row pin, #1076 pr 3)" \
+    "$KIT" -Fq 'missing from $_khm_hosts_show:'
+
+# --- #1076 pr 3: config.sh's pairing-guard literal + the add-flow log spot ---
+check_live "config guard twin assigned (construct pin, #1076 pr 3)" \
+    "$CONFIG_SH" -Fq '_cup_disp="$(printf'
+check_live "config guard row renders the twin (row pin, #1076 pr 3)" \
+    "$CONFIG_SH" -Fq "function '\$_cup_disp' missing"
+# Log spot pin: the remove flow's success row through the REAL log() (no
+# stub — stubs bypass the channel scrub; the _1076_log_out shape).
+# projects_remove never runs project_path_sane (TARGETS is raw operator
+# argv — the #1071 M1 note), so hostile bytes genuinely ride $p here: the
+# scratch conf carries the same hostile line, the grep -vxF flip removes
+# it, and the scrubbed row must land in LOG_FILE. The double
+# LOG_DIR/LOG_FILE set is load-bearing (log.sh resets both at source
+# time).
+_kp6_pr="$(extract_func "$CONFIG" projects_remove)" || true
+if [ -n "$_kp6_pr" ]; then
+    KP6LOG="$WORK/pr3-log"
+    mkdir -p "$KP6LOG/log"
+    _kp6_p="$WORK/pr3$(printf '\033')proj"
+    printf '%s\n' "$_kp6_p" >"$KP6LOG/projects.conf"
+    _kp6_out=$(sh -c '
+    ui_error() { echo "error: $*"; }
+    ui_warn() { echo "warn: $*"; }
+    ui_detail() { echo "detail: $*"; }
+    ui_info() { echo "info: $*"; }
+    ui_success() { echo "success: $*"; }
+    die() { echo "die: $*"; exit 1; }
+    confirm() { return 0; }
+    _tmp_track() { :; }
+    sudo() { "$@"; }
+    LOG_DIR="$1/log" LOG_FILE="$1/log/kit.log"
+    . "$4/sh/log.sh"
+    LOG_DIR="$1/log" LOG_FILE="$1/log/kit.log"
+    PROJECTS_CONF="$1/projects.conf"
+    TARGETS="$2"
+    eval "$3"
+    projects_remove
+' sh "$KP6LOG" "$_kp6_p" "$_kp6_pr" \
+        "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib" 2>&1) || true
+    if grep -qF 'project removed: ' "$KP6LOG/log/kit.log" 2>/dev/null &&
+        ! grep -q "$(printf '\033')" "$KP6LOG/log/kit.log" 2>/dev/null; then
+        pass "log spot pin: the project-removed row lands scrubbed in LOG_FILE through the real loop (hostile argv rides \$p) (#1076 pr 3)"
+    else
+        fail "log spot pin failed (config project-removed row, out=$(printf '%s' "$_kp6_out" | tr -d '\000-\037\177' | head -3)) (#1076 pr 3)"
+    fi
+else
+    fail "log spot pin: projects_remove not extractable (#1076 pr 3)"
+fi
+
+# --- #1076 pr 3: handover-core's Tier-A ESC drives (per-site behavioral) ------
+# The operator-argv fold: every refusal arm renders the twin of the value
+# that FAILED its gate. The drives plant an ESC byte at the argv/policy
+# seam and run the REAL flows — each arm asserts the scrubbed row AND no
+# raw ESC anywhere in the output (the discrimination: reverting a row to
+# its raw operand reds the no-raw-ESC leg). The walk-loop arms drive the
+# #422 executor-loop extraction with ESC-named fixtures.
+HO6_ESC="$(printf '\033')"
+
+# 1. slash/dotdot arm ($ ho_a twin)
+_ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
+    "$WORK/ho6${HO6_ESC}tree/sub/" 2>&1 >/dev/null)" || true
+if printf '%s' "$_ho6_out" | grep -qF "handover: '$WORK/ho6tree/sub/' carries a slash/dotdot path form" &&
+    ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the slash/dotdot refusal renders the scrubbed operand (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: slash/dotdot arm broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+
+# 2. dash-leading arm ($ ho_a twin, both spellings in the row)
+_ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
+    "-x${HO6_ESC}y" 2>&1 >/dev/null)" || true
+if printf '%s' "$_ho6_out" | grep -qF "handover: '-xy' starts with a dash — pass it as './-xy'" &&
+    ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the dash refusal renders the scrubbed operand in both spellings (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: dash arm broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+
+# 3. system-path arm ($ ho_np twin — realpath-normalized operand)
+_ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
+    "/etc/ho6${HO6_ESC}sys" 2>&1 >/dev/null)" || true
+if printf '%s' "$_ho6_out" | grep -qF "handover: refusing system path '/etc/ho6sys'" &&
+    ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the system-path refusal renders the scrubbed normalized operand (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: system-path arm broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+
+# 4. whole-home arm ($ ho_np twin)
+_ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
+    "/home/ho6${HO6_ESC}u" 2>&1 >/dev/null)" || true
+if printf '%s' "$_ho6_out" | grep -qF "handover: refusing whole home directory '/home/ho6u'" &&
+    ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the whole-home refusal renders the scrubbed operand (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: whole-home arm broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+
+# 5. .git pointer arm ($ ho_np twin)
+mkdir -p "$WORK/ho6${HO6_ESC}repo"
+: >"$WORK/ho6${HO6_ESC}repo/.git"
+_ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
+    "$WORK/ho6${HO6_ESC}repo/.git" 2>&1 >/dev/null)" || true
+if printf '%s' "$_ho6_out" | grep -qF "handover: refusing .git pointer '$WORK/ho6repo/.git'" &&
+    ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the .git-pointer refusal renders the scrubbed operand (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: .git-pointer arm broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+
+# 6. no-such-path arm ($ ho_a twin)
+_ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
+    "$WORK/ho6${HO6_ESC}missing" 2>&1 >/dev/null)" || true
+if printf '%s' "$_ho6_out" | grep -qF "handover: no such path: $WORK/ho6missing" &&
+    ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the no-such-path refusal renders the scrubbed operand (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: no-such-path arm broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+
+# 7. the declared-tree rows are VACUOUS-TODAY for hostile bytes and stay
+#    pin-covered only: the argv operand side can never match a declared
+#    tree while carrying an ESC (the realpath match forces identical
+#    spellings, the form gates pass ESC but the match still fails), and
+#    the policy side is parser-gated (the opk.json read refuses control
+#    bytes — the "unreadable" warn arm). The twins are defense-in-depth
+#    against a writer/reader regression; the existing clean-value drives
+#    (the belt-skip rows, the warn row) cover the render arms.
+#    The walk-loop arms ($ ho_a twin — the _ho_show complement twin, ESC
+#    renders as '?'): symlink refuse, chain refuse, both walk-failure
+#    rows — the #422 executor-loop extraction with ESC-named fixtures.
+#    The chown/chmod shims log (the W1 drive shape); the failing-shim
+#    variant makes both walks fail so the handover-failed rows fire.
+_ho6_pin="$(work_new)"
+mkdir -p "$_ho6_pin/bin"
+printf '#!/bin/sh\necho "chown $*" >> "$HO_LOG"\n' >"$_ho6_pin/bin/chown"
+printf '#!/bin/sh\necho "chmod $*" >> "$HO_LOG"\n' >"$_ho6_pin/bin/chmod"
+chmod +x "$_ho6_pin/bin/chown" "$_ho6_pin/bin/chmod"
+_ho6_loop_run() { # <target> <operand> -> stderr capture of one loop pass
+    _ho6_tgt="$1"
+    _ho6_op="$2"
+    rm -f "${_ho6_pin:?}/err"
+    HO_LOG="$_ho6_pin/log" _ho_target="$_ho6_tgt" _ho_user="$(id -un)" \
+    _ho_group="$(id -gn)" _ho_rc=0 \
+    PATH="$_ho6_pin/bin:$PATH" sh -c "$(
+        printf 'ui_info() { :; }\nui_error() { echo "$1" >&2; }\nset -- "%s"\n' "$_ho6_op"
+        extract_func "$HOCORE" _ho_chain_sane
+        extract_func "$HOCORE" _ho_show
+        extract_func "$HOCORE" _ho_gwalk
+        extract_func "$HOCORE" _ho_owalk
+        _ho_extract
+    )" >/dev/null 2>"$_ho6_pin/err" || true
+    cat "${_ho6_pin:?}/err" 2>/dev/null
+}
+mkdir -p "$WORK/ho6${HO6_ESC}real/tree"
+ln -s "$WORK/ho6${HO6_ESC}real" "$WORK/ho6${HO6_ESC}link"
+_ho6_err="$(_ho6_loop_run opencode "$WORK/ho6${HO6_ESC}link")" || true
+if printf '%s' "$_ho6_err" | grep -qF "handover: '$WORK/ho6?link' is a symlink — refusing" &&
+    ! printf '%s' "$_ho6_err" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the walk-loop symlink refusal renders the scrubbed operand (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: walk symlink-refusal arm broken (got: $(printf '%s' "$_ho6_err" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+_ho6_err="$(_ho6_loop_run opencode "$WORK/ho6${HO6_ESC}link/tree")" || true
+if printf '%s' "$_ho6_err" | grep -qF "handover: '$WORK/ho6?link/tree' crosses a symlinked path component — refusing" &&
+    ! printf '%s' "$_ho6_err" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the walk-loop chain refusal renders the scrubbed operand (#1076 pr 3)"
+else
+    fail "pr3 ESC drive: walk chain-refusal arm broken (got: $(printf '%s' "$_ho6_err" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+# the walk-failure rows: a failing chown shim fails every walk entry —
+# both directions render "handover failed: <scrubbed operand>"
+printf '#!/bin/sh\nexit 1\n' >"$_ho6_pin/bin/chown"
+chmod +x "$_ho6_pin/bin/chown"
+mkdir -p "$WORK/ho6${HO6_ESC}fail/tree"
+_ho6_err="$(_ho6_loop_run opencode "$WORK/ho6${HO6_ESC}fail/tree")" || true
+if printf '%s' "$_ho6_err" | grep -qF "handover failed: $WORK/ho6?fail/tree" &&
+    ! printf '%s' "$_ho6_err" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the walk-failure row renders the scrubbed operand (opencode arm, #1076 pr 3)"
+else
+    fail "pr3 ESC drive: walk-failure opencode arm broken (got: $(printf '%s' "$_ho6_err" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+_ho6_err="$(_ho6_loop_run me "$WORK/ho6${HO6_ESC}fail/tree")" || true
+if printf '%s' "$_ho6_err" | grep -qF "handover failed: $WORK/ho6?fail/tree" &&
+    ! printf '%s' "$_ho6_err" | grep -q "$HO6_ESC"; then
+    pass "pr3 ESC drive: the walk-failure row renders the scrubbed operand (me arm, #1076 pr 3)"
+else
+    fail "pr3 ESC drive: walk-failure me arm broken (got: $(printf '%s' "$_ho6_err" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+
+# row pins for the fold's rows the drives above (and the existing
+# clean-value drives) cover behaviorally, plus the count-2 pairs.
+check_live "pr3: sealed-counter row renders the twin (row pin, #1076 pr 3)" \
+    "$HOCORE" -Fq 'would leave $_hsn_n_disp sealed .git pointer(s) untouched'
+check_live "pr3: declared-tree warn row renders the twins (row pin, #1076 pr 3)" \
+    "$HOCORE" -Fq "takes back the declared container tree '\$_ho_decl_show'"
+_ho6_n="$(live_src "$HOCORE" | grep -cF '_ho_a_show="$(printf' || true)"
+if [ "$_ho6_n" = 2 ]; then
+    pass "pr3: both inline argv twins assigned (validation loop + declared-tree loop, count pin 2, #1076 pr 3)"
+else
+    fail "pr3: inline argv twins: $_ho6_n of 2 present (#1076 pr 3)"
+fi
+_ho6_n="$(live_src "$HOCORE" | grep -cF 'handover failed: $_ho_a_show' || true)"
+if [ "$_ho6_n" = 2 ]; then
+    pass "pr3: both walk-failure rows render the twin (count pin 2, #1076 pr 3)"
+else
+    fail "pr3: walk-failure rows: $_ho6_n of 2 carry the twin spelling (#1076 pr 3)"
+fi
+_ho6_n="$(live_src "$HOCORE" | grep -cF "declared path '\$_ho_decl_show' skipped" || true)"
+if [ "$_ho6_n" = 2 ]; then
+    pass "pr3: both belt-skip rows render the twin (count pin 2, #1076 pr 3)"
+else
+    fail "pr3: belt-skip rows: $_ho6_n of 2 carry the twin spelling (#1076 pr 3)"
+fi
+check_live "pr3: loop-B argv twin assigned (construct pin, #1076 pr 3)" \
+    "$HOCORE" -Fq '_ho_np_show="$(printf'
+check_live "pr3: declared-tree twin assigned (construct pin, #1076 pr 3)" \
+    "$HOCORE" -Fq '_ho_decl_show="$(printf'
+
+# --- Round a fix wave (#1097 a M1/M2/M3): the opk $LIBDIR cluster, the
+# --- wsl guard literal, config.sh's die rows ------------------------------
+check_live "opk libdir twin assigned (construct pin, #1097 a M1)" \
+    "$KIT" -Fq '_libdir_show="$(printf'
+check_live "opk libdir twin raw-degrade fallback armed (#1097 b B4)" \
+    "$KIT" -Fq '|| _libdir_show="$LIBDIR"'
+check_live "opk wsl guard twin assigned (construct pin, #1097 a M2)" \
+    "$KIT" -Fq '_wsl_fn_disp="$(printf'
+check_live "opk wsl guard row renders the twin (row pin, #1097 a M2)" \
+    "$KIT" -Fq "version-skewed (\$_wsl_fn_disp missing)"
+check_live "opk handover resolver row renders the twin (row pin, #1097 b T4)" \
+    "$KIT" -Fq 'handover: handover-core.sh not found (expected $_libdir_show/sh/handover-core.sh)'
+check_live "opk es-helper twin assigned (construct pin, #1097 b B3)" \
+    "$KIT" -Fq '_es_helper_show="$(printf'
+check_live "opk es-helper not-found row renders the twin (row pin, #1097 b B3)" \
+    "$KIT" -Fq 'ensure-shared: $_es_helper_show not found'
+check_live "opk es-helper paste-me row renders the twin (row pin, #1097 b B3)" \
+    "$KIT" -Fq -- '$_es_helper_show --opk-ensure-shared'
+check_live "opk status resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/status.sh not found'
+check_live "opk status-unreadable row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/status.sh exists but is not readable'
+check_live "opk doctor resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/doctor.sh not found'
+check_live "opk doctor-unreadable row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/doctor.sh exists but is not readable'
+check_live "opk management dispatch row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/$cmd.sh not found'
+check_live "opk update resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/update.sh not found'
+check_live "opk uninstall resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/uninstall.sh not found'
+check_live "opk ddev-hosts resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/ddev-hosts.sh not found'
+check_live "opk ddev-hosts-unreadable row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/ddev-hosts.sh exists but is not readable'
+check_live "opk wsl resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/wsl-browser-bridge.sh not found'
+check_live "opk wsl-unreadable row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/wsl-browser-bridge.sh exists but is not readable'
+check_live "opk openchamber stand-in row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq 'stand-in missing and no $_libdir_show/bin/browser-bridge'
+check_live "opk openchamber resolver row renders the twin (row pin, wrap-grepped, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/openchamber-core.sh) — is the kit installed?'
+check_live "opk git-heal row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq 'git-heal: git-heal-core.sh not found (expected $_libdir_show/sh/git-heal-core.sh)'
+check_live "opk git-protection row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq 'git-protection: core not found ($_libdir_show/sh/git-protection-core.sh)'
+_m1_n="$(live_src "$KIT" | grep -cF '"$4" >&2' || true)"
+if [ "$_m1_n" = 3 ]; then
+    pass "opk worker rows render the display arg (count pin 3, #1097 a M1)"
+else
+    fail "opk worker rows: $_m1_n of 3 carry the display arg (#1097 a M1)"
+fi
+check_live "opk worker missing-from row renders the display arg (row pin, #1097 a M1)" \
+    "$KIT" -Fq 'mid-run\n" "$2" "$4"'
+# Operand-order leg (#1097 b T1/T2): the scramble this round caught put
+# the display arg at slot 2 with the body written for slot 4 — the
+# per-line fragments above cannot see order. This pin anchors the arg
+# list itself: fn, then dir, then display LAST (the body binds $2=fn,
+# $3=dir, $4=display). Deleting or re-ordering any of the three args
+# reds this fragment.
+check_live "opk worker arg list: fn, dir, display-last (order pin, #1097 b T1)" \
+    "$KIT" -Fq '"$_kitfn" "${1:-$PWD}" "$_libdir_show'
+check_live "config libdir twin assigned (construct pin, #1097 a M3)" \
+    "$CONFIG_SH" -Fq '_libdir_disp="$(printf'
+check_live "config library-missing die renders the twin (row pin, #1097 a M3)" \
+    "$CONFIG_SH" -Fq 'Library missing at $_libdir_disp'
+check_live "config template-missing die renders the twin (row pin, #1097 a M3)" \
+    "$CONFIG_SH" -Fq ', $_libdir_disp/templates/opencode.jsonc'
+check_live "config libdir twin raw-degrade fallback armed (#1097 b B2)" \
+    "$CONFIG_SH" -Fq '|| _libdir_disp="$LIBDIR"'
 
 suite_done "CLI dispatcher tests"

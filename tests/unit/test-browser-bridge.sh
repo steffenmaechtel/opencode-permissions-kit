@@ -837,6 +837,40 @@ else
     fail "tab-escape decode broken (got: '$_fwd')"
 fi
 
+# 27g. #1076 pr 3: the proc-derived debug trace rows render the scrubbed
+#      copy. An ESC byte rides the OPK_WSL_C_ROOT seam (operator-only
+#      reachable; in production /proc/mounts content reaches the same
+#      value channel) — the not-executable row and the forwarding row
+#      must both render the C0+DEL trace-scrub copy (degrade-to-raw is
+#      the fail-soft debug path; a live tr never degrades here).
+_esc6root="$WORK/esc$(printf '\033')root"
+mkdir -p "$_esc6root/Windows/System32/WindowsPowerShell/v1.0"
+cat >"$_esc6root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<'PS'
+#!/bin/sh
+printf 'FORWARDED:%s\n' "$1"
+PS
+chmod 755 "$_esc6root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+_esc6_fwd="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$_esc6root" "$BRIDGE_BIN" -EncodedCommand ESC 2>&1 >/dev/null)" || true
+if printf '%s' "$_esc6_fwd" | grep -qF "forwarding to $WORK/escroot/Windows" &&
+    ! printf '%s' "$_esc6_fwd" | grep -q "$(printf '\033')"; then
+    pass "forwarding trace renders the mount-scan root scrubbed (ESC deleted mid-name, #1076 pr 3)"
+else
+    fail "forwarding trace carries raw bytes (got: $(printf '%s' "$_esc6_fwd" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+_esc6b_out="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$WORK/esc2$(printf '\033')root" "$BRIDGE_BIN" -EncodedCommand ESC 2>&1 >/dev/null)" || true
+if printf '%s' "$_esc6b_out" | grep -qF 'not executable by this caller' &&
+    ! printf '%s' "$_esc6b_out" | grep -q "$(printf '\033')"; then
+    pass "not-executable trace renders the mount-scan root scrubbed (ESC deleted, #1076 pr 3)"
+else
+    fail "not-executable trace carries raw bytes (got: $(printf '%s' "$_esc6b_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
+fi
+check_live "candidate twin assigned (construct pin, #1076 pr 3)" \
+    "$BRIDGE_BIN" -Fq '_opk_candidate_show="$(printf'
+check_live "not-executable row renders the twin (row pin, #1076 pr 3)" \
+    "$BRIDGE_BIN" -Fq 'not executable by this caller: $_opk_candidate_show'
+check_live "forwarding row scrubs inline (row pin, #1076 pr 3)" \
+    "$BRIDGE_BIN" -Fq 'forwarding to $(printf'
+
 # 28. the no-op hint goes to the controlling terminal, not stdout/stderr:
 #     under a pty (script -e) it must appear, detached it must not.
 if command -v script >/dev/null 2>&1; then

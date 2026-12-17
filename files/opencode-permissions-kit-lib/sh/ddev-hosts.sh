@@ -228,6 +228,15 @@ _dha_hostname() {
 ddev_hosts_add() {
     dha_arg="${1:-}"
     [ -n "$dha_arg" ] || dha_arg="$PWD"
+    # Display twin (#1076 pr 3, the ledger's DDEV_WIN_HOSTS seam rows —
+    # the triage ledger's boundary decision 3): the info rows below
+    # render the A4 charset strip of the path-shaped seam value. The
+    # strip masks backslash, so the echo rows stay byte-safe.
+    # Vacuous-today: the seam ships its kit default and only tests set
+    # it (operator-only reachable). Degrade-to-empty on a missing tr is
+    # the documented WARN-row choice (no paste duty). Raw
+    # $DDEV_WIN_HOSTS stays every read's operand.
+    dha_hosts_show="$(printf '%s' "$DDEV_WIN_HOSTS" | tr -c 'A-Za-z0-9_./-' '?')" || dha_hosts_show=""
 
     dha_conf="${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
     dha_dev="${DDEV_HOSTS_DEV_USER:-}"
@@ -292,7 +301,7 @@ ddev_hosts_add() {
             return 1
         }
         echo ""
-        echo "  Windows hosts file: $DDEV_WIN_HOSTS"
+        echo "  Windows hosts file: $dha_hosts_show"
         echo "  manual fallback (Windows PowerShell as admin):"
         # The hint is a placeholder, never the interpolated hostname — a
         # crafted project name must not land inside a command the user is
@@ -310,7 +319,7 @@ ddev_hosts_add() {
 
     dha_missing=$(ddev_hosts_missing "$dha_proj")
     if [ -z "$dha_missing" ]; then
-        echo "all hostnames already in $DDEV_WIN_HOSTS — nothing to do"
+        echo "all hostnames already in $dha_hosts_show — nothing to do"
         return 0
     fi
 
@@ -333,7 +342,7 @@ ddev_hosts_add() {
 $dha_missing
 DHA_LIST
     echo ""
-    echo "  Windows hosts file: $DDEV_WIN_HOSTS"
+    echo "  Windows hosts file: $dha_hosts_show"
     echo "  manual fallback (Windows PowerShell as admin):"
     echo "    Add-Content -Path 'C:\Windows\System32\drivers\etc\hosts' -Value '127.0.0.1 <hostname>'"
     return "$dha_rc"

@@ -333,7 +333,7 @@ check_live "setup enables linger for docker-rootless" "$SETUP" -Fq 'enable_linge
 check_live "setup runs dockerd-rootless-setuptool.sh as opencode" "$SETUP" -Fq 'dockerd-rootless-setuptool.sh'
 check_live "setup installs podman for podman-rootless" "$SETUP" -Fq 'apt_install uidmap dbus-user-session podman'
 check_live "setup adds Docker apt repo when docker-ce-rootless-extras missing" "$SETUP" -Fq 'get.docker.com'
-check_live "setup prints OPENCODE_DOCKER_HOST on stdout" "$SETUP" -Fq 'echo "OPENCODE_DOCKER_HOST=$SOCK"'
+check_live "setup prints OPENCODE_DOCKER_HOST on stdout" "$SETUP" -Fq 'echo "OPENCODE_DOCKER_HOST=$_sock_show"'
 check_live "setup reads opencode user from install.conf" "$SETUP" -Fq 'OPENCODE_USER="opencode"'
 check_live "setup checks systemd for docker-rootless" "$SETUP" -Fq 'systemctl --user is-active dbus'
 # #660 (pr-00657 a S1): the /run/user/<uid> diagnostic dump is a NAME
@@ -927,5 +927,53 @@ check_live "unknown-backend refusal arms the display twin (construct pin, #1075 
     "$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend" -Fq '_scb_backend_show="$(printf'
 check_live "unknown-backend refusal renders the twin (row pin, #1075 pr 2)" \
     "$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend" -Fq "Unknown backend: \$_scb_backend_show"
+
+# --- #1076 pr 3: the pkgs/SOCK echo rows + the linger log spot ---------------
+# Construct pins for the vacuous-today twins, row pins per converted row.
+SETUP="$REPO/files/opencode-permissions-kit-lib/bin/setup-container-backend"
+check_live "package-list twin assigned (construct pin, #1076 pr 3)" \
+    "$SETUP" -Fq '_pkgs_show="$(printf'
+check_live "socket twin assigned (construct pin, #1076 pr 3)" \
+    "$SETUP" -Fq '_sock_show="$(printf'
+check_live "pkgs twin raw-degrade fallback armed (#1097 a S2)" \
+    "$SETUP" -Fq '|| _pkgs_show="$pkgs"'
+check_live "sock twin raw-degrade fallback armed (#1097 a S2)" \
+    "$SETUP" -Fq '|| _sock_show="$SOCK"'
+check_live "installing row renders the twin (row pin, #1076 pr 3)" \
+    "$SETUP" -Fq 'Installing:$_pkgs_show'
+check_live "socket-ready row renders the twin (row pin, #1076 pr 3)" \
+    "$SETUP" -Fq 'Socket: $_sock_show'
+check_live "socket-recorded row renders the twin (row pin, #1076 pr 3)" \
+    "$SETUP" -Fq "Socket (recorded for the wrapper's re-probe): \$_sock_show"
+
+# Log spot pin: the linger-failed row through the REAL log() (no stub —
+# stubs bypass the channel scrub and prove nothing, the _1076_log_out
+# shape). Hostile bytes ride the OPENCODE_USER seam; the double
+# LOG_DIR/LOG_FILE set is load-bearing (log.sh resets both at source
+# time to /var/log — without the re-set the pin writes the host's real
+# log).
+_lg6_fn="$(extract_func "$SETUP" enable_linger)"
+if [ -n "$_lg6_fn" ]; then
+    _lg6_w="$(work_new)"
+    mkdir -p "$_lg6_w/log"
+    _lg6_out=$(
+        sh -c '
+            loginctl() { return 1; }
+            LOG_DIR="$1/log" LOG_FILE="$1/log/kit.log"
+            . "'"$REPO"'/files/opencode-permissions-kit-lib/sh/log.sh"
+            LOG_DIR="$1/log" LOG_FILE="$1/log/kit.log"
+            eval "$2"
+            OPENCODE_USER="op$(printf '\''\033'\'')code" enable_linger
+        ' sh "$_lg6_w" "$_lg6_fn" 2>&1
+    ) || true
+    if grep -qF 'linger enable FAILED for opcode' "$_lg6_w/log/kit.log" 2>/dev/null &&
+        ! grep -q "$(printf '\033')" "$_lg6_w/log/kit.log" 2>/dev/null; then
+        pass "log spot pin: the linger FAILED row lands scrubbed in LOG_FILE through the real loop (#1076 pr 3)"
+    else
+        fail "log spot pin scrub leg failed (linger row, out=$(printf '%s' "$_lg6_out" | tr -d '\000-\037\177' | head -2)) (#1076 pr 3)"
+    fi
+else
+    fail "log spot pin: enable_linger not extractable (#1076 pr 3)"
+fi
 
 suite_done "container backend tests"

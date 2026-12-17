@@ -2392,4 +2392,46 @@ else
     fail "readability joins: status-core site count drifted (pos=$_scp_pos want=11, neg=$_scp_neg want=3) (#946)"
 fi
 
+# --- Round a fix wave (#1097 a M4): the status-core $LIBDIR rows -------------
+check_live "core Library row twin assigned (construct pin, #1097 a M4)" \
+    "$LIB" -Fq '_st_libdir_show="$(printf'
+check_live "core Library row renders the twin (row pin, #1097 a M4)" \
+    "$LIB" -Fq 'ui_kv "Library" "$_st_libdir_show"'
+check_live "git-heal row twin assigned (construct pin, #1097 a M4)" \
+    "$LIB" -Fq '_st_gh_libdir_show="$(printf'
+check_live "git-heal row renders the twin (row pin, #1097 a M4)" \
+    "$LIB" -Fq 'incomplete under $_st_gh_libdir_show/git-heal'
+
+# --- #1076 pr 3: the leak-scan log spot pin ----------------------------------
+# The leak-scan rows log through the REAL log() — and the section
+# RE-SOURCES log.sh from $LIBDIR mid-call, so the fixture carries a
+# scratch COPY of log.sh with its default LOG_DIR pointed at the scratch
+# (the copy is the real log(): the channel scrub is byte-untouched; a
+# source-time reset to /var/log would point the write at the host's real
+# log). The unknown-config row fires deterministically on every host: a
+# guaranteed-nonexistent user makes [ -f $SCAN_CFG ] false; hostile bytes
+# ride the OPENCODE_USER seam into the row.
+mkdir -p "$WORK/ls6-lib/sh" "$WORK/ls6-log"
+sed "s|^LOG_DIR=\"/var/log/opencode-permissions-kit\"|LOG_DIR=\"$WORK/ls6-log\"|" \
+    "$REPO_FILES/sh/log.sh" >"$WORK/ls6-lib/sh/log.sh"
+_ls6_out=$(
+    PATH="$STUB:$PATH"
+    export PATH NO_COLOR=1
+    # shellcheck disable=SC1090
+    . "$UI_LIB"
+    # shellcheck disable=SC1090
+    . "$LIB"
+    OPENCODE_USER="op$(printf '\033')k-ls6"
+    LIBDIR="$WORK/ls6-lib"
+    LEAK_SCAN_DIRS="$WORK/ls6-dirs"
+    mkdir -p "$WORK/ls6-dirs"
+    status_section_leak_scan
+) 2>&1 || true
+if grep -qF 'leak scan: unknown, no agent config (/home/opk-ls6/' "$WORK/ls6-log/opencode-permissions-kit.log" 2>/dev/null &&
+    ! grep -q "$(printf '\033')" "$WORK/ls6-log/opencode-permissions-kit.log" 2>/dev/null; then
+    pass "log spot pin: the leak-scan unknown row lands scrubbed in LOG_FILE through the real loop (#1076 pr 3)"
+else
+    fail "log spot pin scrub leg failed (leak-scan unknown row, out=$(printf '%s' "$_ls6_out" | tr -d '\000-\037\177' | head -2)) (#1076 pr 3)"
+fi
+
 suite_done "status core tests"

@@ -154,7 +154,16 @@ doctor_ui_pairing_guard() {
     for _dup in ui_info ui_warn ui_error ui_detail ui_section \
         ui_kv ui_kv_warn ui_kv_ok ui_kv_bad ui_confirm; do
         command -v "$_dup" >/dev/null 2>&1 || {
-            echo "error: function '$_dup' missing from ui.sh — version-skewed (older or truncated), refusing to run" >&2
+            # Display twin (#1076 pr 3, the pairing-guard literal rows —
+            # the status.sh guard block's class): C0+DEL, echo byte-safe
+            # (function names are kit literals, vacuous-today).
+            # Degrade-to-raw when tr is unavailable (minimal-PATH arms,
+            # the test-doctor-core stub-PATH shape): the name is a kit
+            # literal, the raw bytes are faithful — and the refusal
+            # message must never degrade to an EMPTY name.
+            _dup_disp="$(printf '%s' "$_dup" | tr -d '\000-\037\177')" || _dup_disp="$_dup"
+            echo "error: function '$_dup_disp' missing from ui.sh — version-skewed (older or truncated),""\
+ refusing to run" >&2
             return 1
         }
     done
@@ -243,7 +252,13 @@ doctor_pairing_guard() {
         doctor_load_policy doctor_classify doctor_examples \
         _doctor_detect_path_ok doctor_roots_append _dgh_hookspath_read; do
         command -v "$_dpg" >/dev/null 2>&1 || {
-            ui_error "doctor: function '$_dpg' missing from doctor-core.sh — version-skewed entry/lib pairing, refusing to run"
+            # Display twin (the pairing-guard literal rows, #1076 pr 3 —
+            # pointer to the ui.sh guard block's class comment, the
+            # degrade-to-raw fallback included: minimal-PATH arms must
+            # still get the named refusal).
+            _dpg_disp="$(printf '%s' "$_dpg" | tr -d '\000-\037\177')" || _dpg_disp="$_dpg"
+            ui_error "doctor: function '$_dpg_disp' missing from doctor-core.sh — version-skewed entry/lib""\
+ pairing, refusing to run"
             return 1
         }
     done

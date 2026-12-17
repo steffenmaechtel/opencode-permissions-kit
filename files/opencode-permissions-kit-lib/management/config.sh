@@ -87,6 +87,15 @@ if [ "$_opk_stdin" = true ]; then
     SCRIPT_DIR="/usr/local/lib/opencode-permissions-kit/management"
 fi
 LIBDIR="/usr/local/lib/opencode-permissions-kit"
+# Display twin (#1076 pr 3, the ledger's $LIBDIR rows — M3): the die
+# rows below render the A4 charset strip of the path-shaped kit constant
+# (vacuous-today — hardcoded two lines up; family uniformity, "vacuous
+# even" per the update-core :1316 commissioned form). ui_error/die
+# render printf-family. The raw-degrade fallback keeps a tr-missing host
+# from aborting config.sh un-named AT SOURCE under set -eu (the S2
+# class — this file's twin runs top-level; #1097 b B2). Raw $LIBDIR
+# stays every resolver operand.
+_libdir_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')" || _libdir_disp="$LIBDIR"
 
 # === Shared UI helpers ===
 # Checkout copy first, then the deployed library; a plain fallback keeps
@@ -164,7 +173,11 @@ config_ui_pairing_guard() {
         ui_section ui_banner ui_have ui_atten ui_kv \
         ui_ask ui_confirm ui_menu; do
         command -v "$_cup" >/dev/null 2>&1 || {
-            echo "error: function '$_cup' missing from ui.sh — version-skewed (older or truncated), refusing to run" >&2
+            # Display twin (#1076 pr 3, the pairing-guard literal rows —
+            # the status.sh guard block's class): C0+DEL, echo byte-safe
+            # (function names are kit literals, vacuous-today).
+            _cup_disp="$(printf '%s' "$_cup" | tr -d '\000-\037\177')"
+            echo "error: function '$_cup_disp' missing from ui.sh — version-skewed (older or truncated), refusing to run" >&2
             return 1
         }
     done
@@ -377,7 +390,7 @@ need_install() {
     if [ ! -f "$INSTALL_CONF" ]; then
         die "Not installed yet. Run install.sh first."
     fi
-    [ -d "$LIBDIR" ] || die "Library missing at $LIBDIR. Run install.sh first."
+    [ -d "$LIBDIR" ] || die "Library missing at $_libdir_disp. Run install.sh first."
 }
 
 # --- projects ----------------------------------------------------------------
@@ -647,8 +660,7 @@ projects_remove() {
         # so every display row below renders the complement-form sanitized
         # copy (byte-identical with path-sane.sh's _pp_san). Raw $p stays
         # the gate/argv operands: the cd probe, the conf match, the -v
-        # rewrite. The log row stays raw by design (Tier B — the #1076
-        # population). The complement form also '?'-masks benign bytes in
+        # rewrite. The log arm is the log() channel scrub's (#1076 pr 1). The complement form also '?'-masks benign bytes in
         # ACCEPTED values (non-ASCII, mid-path ~) — deliberate: the idiom's
         # uniform shape; the raw operand keeps every removal exact.
         _pr_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
@@ -769,7 +781,7 @@ git_config_apply() {
         fi
     done
     [ -n "$template" ] || die "Template missing: tried $SCRIPT_DIR/../templates/opencode.jsonc""\
-, $LIBDIR/templates/opencode.jsonc"
+, $_libdir_disp/templates/opencode.jsonc"
 
     # Chain gate (review 0.0.39h F2): staged_write secures the destination
     # NAME only — a replaced PARENT (~/.config or ~/.config/opencode,

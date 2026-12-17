@@ -62,8 +62,9 @@ _bb_dbg() {
 # renderer is already printf-side (values as arguments — the #995 W6 note
 # above), so the composed string is scrubbed before the call. The sibling
 # _bb_dbg calls below render proc-derived mount-scan values — a different,
-# kit-internal class, routed to #1076's cluster batches as this wave's new
-# sweep find (they are not in the census's published Tier B inventory).
+# kit-internal class; #1076 pr 3 twin'd them with the same trace-scrub
+# degradation idiom (they were this wave's new sweep find, outside the
+# census's published Tier B inventory).
 _bb_trace="invoked as $(id -un 2>/dev/null || echo '?') uid=$(id -u 2>/dev/null || echo '?') args: $*"
 # The scrub degrades to the raw trace when tr is unavailable (a PATH-stripped
 # caller — the #995 W6 dead-awk leg runs PATH=/nonexistent): the bridge's
@@ -123,15 +124,25 @@ for _opk_root in $_opk_roots; do
     # (#1049 b A1).
     [ -n "$_opk_root" ] || continue
     _opk_candidate="$_opk_root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+    # Display twin (#1076 pr 3, the fold's proc-derived trace rows — the
+    # ledger's third row was absorbed by the :73 trace scrub): the
+    # mount-scan value is /proc/mounts-derived (kernel output) on the
+    # debug-gated stderr trace — the trace-scrub degradation idiom
+    # (C0+DEL, degrade to the raw value when tr is unavailable, the
+    # fail-soft debug path). Raw $_opk_candidate stays the -x probe's
+    # and exec's operand.
+    _opk_candidate_show="$(printf '%s' "$_opk_candidate" 2>/dev/null |
+        tr -d '\000-\037\177' 2>/dev/null || printf '%s' "$_opk_candidate")"
     if [ -x "$_opk_candidate" ]; then
         _opk_real="$_opk_candidate"
         break
     fi
-    _bb_dbg "not executable by this caller: $_opk_candidate"
+    _bb_dbg "not executable by this caller: $_opk_candidate_show"
 done
 
 if [ -n "$_opk_real" ]; then
-    _bb_dbg "forwarding to $_opk_real"
+    _bb_dbg "forwarding to $(printf '%s' "$_opk_real" 2>/dev/null |
+        tr -d '\000-\037\177' 2>/dev/null || printf '%s' "$_opk_real")"
     exec "$_opk_real" "$@"
 fi
 

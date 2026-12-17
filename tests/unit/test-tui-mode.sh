@@ -824,6 +824,34 @@ else
     failures=$((failures + 1))
 fi
 
+# --- #1076 pr 3: the skip-reason log spot pin --------------------------------
+# The registration-skip rows log through the REAL log() (no stub — stubs
+# bypass the channel scrub and prove nothing; the _1076_log_out shape).
+# Hostile bytes ride the $_tp_user_dir arg seam; the home-sane gates are
+# stubbed to refuse so the first skip row fires before any filesystem
+# act. The double LOG_DIR/LOG_FILE set is load-bearing: log.sh resets
+# both at source time to /var/log — without the re-set the pin writes
+# the host's real log.
+TUI6LOG="$TUIWORK/pr3-log"
+mkdir -p "$TUI6LOG/log"
+_tui6_out=$(
+    agent_home_sane() { return 1; }
+    dev_home_sane() { return 1; }
+    LOG_DIR="$TUI6LOG/log" LOG_FILE="$TUI6LOG/log/kit.log"
+    # shellcheck disable=SC1090
+    . "$REPO/files/opencode-permissions-kit-lib/sh/log.sh"
+    LOG_DIR="$TUI6LOG/log" LOG_FILE="$TUI6LOG/log/kit.log"
+    # shellcheck disable=SC1090
+    . "$TUIPLUGIN"
+    tui_plugin_sync_user 2 "$TUIWORK/tui$(printf '\033')dir" ocuser ocgroup "$REPO/files/opencode-permissions-kit-lib" ocagent "" 2>&1
+) || true
+if grep -qF 'tui plugin registration skipped: symlink in the chain to' "$TUI6LOG/log/kit.log" 2>/dev/null &&
+    ! grep -q "$(printf '\033')" "$TUI6LOG/log/kit.log" 2>/dev/null; then
+    pass "log spot pin: the tui skip row lands scrubbed in LOG_FILE through the real loop (#1076 pr 3)"
+else
+    fail "log spot pin scrub leg failed (tui skip row, out=$(printf '%s' "$_tui6_out" | tr -d '\000-\037\177' | head -2)) (#1076 pr 3)"
+fi
+
 # --- summary ------------------------------------------------------------------
 echo ""
 if [ "$failures" -gt 0 ]; then

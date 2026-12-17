@@ -41,6 +41,13 @@ staged_write() {
     _sw_src="$3"
     _sw_dst="$4"
     _sw_stage="${SW_STAGE_DIR:-/etc/opencode-permissions-kit}"
+    # Display twin (#1076 pr 3, the ledger's env-seam class — boundary
+    # decision 3; this is the operand the #1085-era note routed to
+    # #1076's cluster batches): the mktemp-failure row renders the A4
+    # charset strip of the path-shaped seam value. Vacuous-today: the
+    # seam ships its kit default and only tests set it (operator-only
+    # reachable). Raw $_sw_stage stays the mktemp operand.
+    _sw_stage_show="$(printf '%s' "$_sw_stage" | tr -c 'A-Za-z0-9_./-' '?')"
     # Display twin (#1075 Tier A pr 2): the refusal rows below render
     # $_sw_dst — callers pass getent-derived homes (DEFAULT_HOME joins), a
     # getent-class value on the render path. This is staged_write's OWN
@@ -49,13 +56,14 @@ staged_write() {
     # backslash, so the echo rows stay byte-safe. Raw $_sw_dst stays every
     # operand (mv, rm, gates). The mktemp row's $_sw_stage seam operand is
     # Tier B by the census's env-seam rule (boundary decision 3 names it
-    # B-able) — deliberately raw here, routed to #1076's cluster batches.
+    # B-able) — converted by #1076 pr 3 with the same wave's sweep (the
+    # seam twin above; the row below renders the strip).
     _sw_dst_show="$(printf '%s' "$_sw_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     _sw_tmp=$(_sw_sudo mktemp "$_sw_stage/.opk-stage.XXXXXX") || {
         # Named-cause mktemp guard (#479 a F18 sweep, the config.sh
         # #431 family): callers run set -eu — a raw rc 1 aborted with
         # only mktemp's own diagnostic, the interrupted write unnamed.
-        echo "error: staged_write mktemp failed (is $_sw_stage writable?) — deploy of $_sw_dst_show NOT applied" >&2
+        echo "error: staged_write mktemp failed (is $_sw_stage_show writable?) — deploy of $_sw_dst_show NOT applied" >&2
         return 1
     }
     # Register for the caller's scratch-cleanup trap (0.0.39e C3): the
@@ -213,6 +221,14 @@ dev_home_sane() {
     _dhs_base="$1"
     _dhs_path="$2"
     [ -n "$_dhs_base" ] || return 0
+    # Display twin (#1076 pr 3, the walk WARNING rows — printf rows
+    # outside the echo census): the walk base and operand are
+    # kit-computed (B) — C0+DEL on the printf rows (renderer-safe
+    # regardless of backslash content). Vacuous-today: callers pass
+    # getent/conf-derived kit paths, never operator text. Raw
+    # $_dhs_base/$_dhs_path stay every case gate's and walk's currency.
+    _dhs_base_show="$(printf '%s' "$_dhs_base" | tr -d '\000-\037\177')"
+    _dhs_path_show="$(printf '%s' "$_dhs_path" | tr -d '\000-\037\177')"
     case "$_dhs_path" in
         "$_dhs_base" | "$_dhs_base"/*) ;;
         *) return 0 ;;
@@ -228,25 +244,26 @@ dev_home_sane() {
                 # components only — a '..' segment walks OUTSIDE the base
                 # silently.
                 if [ "$_dhs_seg" = ".." ]; then
-                    printf '%s\n' "  WARNING: $_dhs_base/../ is a '..' segment inside the developer home""\
+                    printf '%s\n' "  WARNING: $_dhs_base_show/../ is a '..' segment inside the developer home""\
  — the kit never walks through it; the affected write is skipped." >&2
                     return 1
                 fi
                 _dhs_base="$_dhs_base/$_dhs_seg"
+                _dhs_base_show="$(printf '%s' "$_dhs_base" | tr -d '\000-\037\177')"
                 if [ -L "$_dhs_base" ]; then
-                    printf '%s\n' "  WARNING: $_dhs_base is a symlink inside the developer home — the kit never follows it""\
+                    printf '%s\n' "  WARNING: $_dhs_base_show is a symlink inside the developer home — the kit never follows it""\
  (user-managed); the affected write is skipped." >&2
                     return 1
                 fi
                 ;;
             *)
                 if [ "$_dhs_rest" = ".." ]; then
-                    printf '%s\n' "  WARNING: $_dhs_base/.. is a '..' segment inside the developer home""\
+                    printf '%s\n' "  WARNING: $_dhs_base_show/.. is a '..' segment inside the developer home""\
  — the kit never walks through it; the affected write is skipped." >&2
                     return 1
                 fi
                 if [ -L "$_dhs_path" ]; then
-                    printf '%s\n' "  WARNING: $_dhs_path is a symlink inside the developer home — the kit never follows it""\
+                    printf '%s\n' "  WARNING: $_dhs_path_show is a symlink inside the developer home — the kit never follows it""\
  (user-managed); the affected write is skipped." >&2
                     return 1
                 fi

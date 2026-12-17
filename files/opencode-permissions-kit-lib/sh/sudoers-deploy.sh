@@ -43,6 +43,17 @@ _sd_sudo() { ${SD_SUDO-sudo} "$@"; }
 sudoers_deploy() {
     _sd_template="$1"
     _sd_user="$2"
+    # Display twin (#1076 pr 3, the ledger's env-seam class — the triage
+    # ledger's boundary decision 3): the refusal rows below render the
+    # A4 charset strip of the path-shaped seam operands (template path,
+    # SD_CONF_DIR/SD_SUDOERS_D dirs). The strip masks backslash, so the
+    # echo rows stay byte-safe. Vacuous-today: every shipped caller
+    # passes kit-owned paths and the seams ship their kit defaults — the
+    # operator-only route (env overrides, a future caller) is why the
+    # rows are B, not C. Raw $_sd_template/$_sd_conf/$_sd_d stay the
+    # render/check operands; $_sd_user stays raw on the post-gate rows
+    # (charset-clean by the gate above, the :97 disposition).
+    _sd_template_show="$(printf '%s' "$_sd_template" | tr -c 'A-Za-z0-9_./-' '?')"
     # Display twin (issue #1012 e AE6, the #846 idiom): the REFUSAL row
     # renders the REJECTED value — the one render whose input is
     # unvalidated by definition. The post-gate rows below render the
@@ -68,11 +79,13 @@ sudoers_deploy() {
             ;;
     esac
     if [ ! -f "$_sd_template" ]; then
-        echo "error: sudoers template not found: $_sd_template" >&2
+        echo "error: sudoers template not found: $_sd_template_show" >&2
         return 1
     fi
     _sd_conf="${SD_CONF_DIR:-/etc/opencode-permissions-kit}"
     _sd_d="${SD_SUDOERS_D:-/etc/sudoers.d}"
+    _sd_conf_show="$(printf '%s' "$_sd_conf" | tr -c 'A-Za-z0-9_./-' '?')"
+    _sd_d_show="$(printf '%s' "$_sd_d" | tr -c 'A-Za-z0-9_./-' '?')"
     _sd_tmp=$(mktemp) || {
         # Named-cause mktemp guard (#479 a F18 sweep, the config.sh
         # #431 family): the file-missing arm above is loud — a dead
@@ -89,7 +102,7 @@ sudoers_deploy() {
     fi
     if ! sed -e "s/DEFAULT_USER/$_sd_user/g" "$_sd_template" >"$_sd_tmp"; then
         rm -f "$_sd_tmp"
-        echo "error: cannot render sudoers template: $_sd_template" >&2
+        echo "error: cannot render sudoers template: $_sd_template_show" >&2
         return 1
     fi
     if ! ${SD_VISUDO-/usr/sbin/visudo} -c -f "$_sd_tmp" >/dev/null 2>&1; then
@@ -99,7 +112,7 @@ sudoers_deploy() {
     fi
     if ! _sd_sudo mkdir -p "$_sd_conf"; then
         rm -f "$_sd_tmp"
-        echo "error: cannot create $_sd_conf (user '$_sd_user')." >&2
+        echo "error: cannot create $_sd_conf_show (user '$_sd_user')." >&2
         return 1
     fi
     # Planted-directory gate (#1037, the #1035 W2 class): GNU mv with an
@@ -113,7 +126,7 @@ sudoers_deploy() {
     # (the staged_write S1 contract).
     if _sd_sudo test -d "$_sd_conf/sudoers"; then
         rm -f "$_sd_tmp"
-        echo "error: $_sd_conf/sudoers is a directory — cannot install sudoers there (user '$_sd_user')." >&2
+        echo "error: $_sd_conf_show/sudoers is a directory — cannot install sudoers there (user '$_sd_user')." >&2
         return 1
     fi
     # Atomic replace (0.0.44a V10): `cp` onto the live-referenced sudoers
@@ -123,7 +136,7 @@ sudoers_deploy() {
     # filesystem, rename(2) is atomic), then mv -f.
     if ! _sd_stage=$(_sd_sudo mktemp "$_sd_conf/.sudoers.XXXXXXXX"); then
         rm -f "$_sd_tmp"
-        echo "error: cannot stage sudoers in $_sd_conf (user '$_sd_user')." >&2
+        echo "error: cannot stage sudoers in $_sd_conf_show (user '$_sd_user')." >&2
         return 1
     fi
     if ! _sd_sudo cp "$_sd_tmp" "$_sd_stage" ||
@@ -131,12 +144,12 @@ sudoers_deploy() {
         ! _sd_sudo mv -f "$_sd_stage" "$_sd_conf/sudoers"; then
         rm -f "$_sd_tmp"
         _sd_sudo rm -f "$_sd_stage" 2>/dev/null || true
-        echo "error: cannot install sudoers to $_sd_conf (user '$_sd_user')." >&2
+        echo "error: cannot install sudoers to $_sd_conf_show (user '$_sd_user')." >&2
         return 1
     fi
     rm -f "$_sd_tmp"
     if ! _sd_sudo ln -sf "$_sd_conf/sudoers" "$_sd_d/opencode-permissions-kit"; then
-        echo "error: cannot link sudoers into $_sd_d (user '$_sd_user')." >&2
+        echo "error: cannot link sudoers into $_sd_d_show (user '$_sd_user')." >&2
         return 1
     fi
     # Remove the pre-0.0.10 sudoers SYMLINK so only the new name is
@@ -151,15 +164,15 @@ sudoers_deploy() {
         case "$(_sd_sudo readlink "${_sd_d:?}/opencode" 2>/dev/null || true)" in
             /etc/opencode/*)
                 if ! _sd_sudo rm -f "${_sd_d:?}/opencode"; then
-                    echo "note: could not remove the legacy sudoers symlink ${_sd_d}/opencode — remove it manually." >&2
+                    echo "note: could not remove the legacy sudoers symlink ${_sd_d_show}/opencode — remove it manually." >&2
                 fi
                 ;;
             *)
-                echo "note: ${_sd_d}/opencode is not kit-owned — left untouched." >&2
+                echo "note: ${_sd_d_show}/opencode is not kit-owned — left untouched." >&2
                 ;;
         esac
     elif _sd_sudo test -e "${_sd_d:?}/opencode" 2>/dev/null; then
-        echo "note: ${_sd_d}/opencode is not kit-owned — left untouched." >&2
+        echo "note: ${_sd_d_show}/opencode is not kit-owned — left untouched." >&2
     fi
     return 0
 }

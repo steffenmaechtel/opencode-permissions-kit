@@ -35,10 +35,17 @@ _sb_sudo() { ${SB_SUDO-sudo} "$@"; }
 secure_binary() {
     _sb_bin="$1"
     _sb_group="$2"
+    # Display twin (#1076 pr 3, the ledger's destination-constant rows —
+    # this file's class comment): the refusal rows render the A4
+    # charset strip of the path-shaped kit constants (callers pass
+    # $SYSTEM_BIN and the fixed profile.d paths — vacuous-today; the
+    # strip masks backslash, so the echo rows stay byte-safe). Raw
+    # operands stay every executor's currency.
+    _sb_bin_show="$(printf '%s' "$_sb_bin" | tr -c 'A-Za-z0-9_./-' '?')"
     # pr-00263 a F25: chmod before chown — no cp-natural-755 window on
     # the live name between the two (the atomic helpers' order).
     if ! _sb_sudo chmod 750 "$_sb_bin" 2>/dev/null; then
-        echo "error: cannot chmod 750 $_sb_bin — aborting." >&2
+        echo "error: cannot chmod 750 $_sb_bin_show — aborting." >&2
         if command -v log >/dev/null 2>&1; then
             log "secure_binary FAILED: chmod 750 on $_sb_bin"
         fi
@@ -73,6 +80,9 @@ copy_binary_atomic() {
     _cba_src="$1"
     _cba_dst="$2"
     _cba_tmp="${_cba_dst}.tmp.$$"
+    # Display twin (the destination-constant rows, #1076 pr 3 — pointer
+    # to secure_binary's class comment).
+    _cba_dst_show="$(printf '%s' "$_cba_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     if ! _sb_sudo cp "$_cba_src" "$_cba_tmp"; then
         _sb_sudo rm -f "$_cba_tmp"
         return 1
@@ -86,7 +96,7 @@ copy_binary_atomic() {
     # too; a link to a FILE is still replaced (the staged_write S1
     # contract).
     if _sb_sudo [ -d "$_cba_dst" ]; then
-        echo "error: copy_binary_atomic: destination '$_cba_dst' is a directory""\
+        echo "error: copy_binary_atomic: destination '$_cba_dst_show' is a directory""\
  — refusing (mv would move the staged binary inside it)" >&2
         _sb_sudo rm -f "$_cba_tmp"
         return 1
@@ -117,6 +127,9 @@ copy_file_atomic() {
     _cfa_dst="$2"
     _cfa_mode="$3"
     _cfa_tmp="${_cfa_dst}.tmp.$$"
+    # Display twin (the destination-constant rows, #1076 pr 3 — pointer
+    # to secure_binary's class comment).
+    _cfa_dst_show="$(printf '%s' "$_cfa_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     if ! _sb_sudo cp "$_cfa_src" "$_cfa_tmp"; then
         _sb_sudo rm -f "$_cfa_tmp"
         return 1
@@ -131,7 +144,7 @@ copy_file_atomic() {
     # the path (e.g. /etc/profile.d, sourced by every login shell). Same
     # link semantics as the binary twin above.
     if _sb_sudo [ -d "$_cfa_dst" ]; then
-        echo "error: copy_file_atomic: destination '$_cfa_dst' is a directory""\
+        echo "error: copy_file_atomic: destination '$_cfa_dst_show' is a directory""\
  — refusing (mv would move the staged file inside it)" >&2
         _sb_sudo rm -f "$_cfa_tmp"
         return 1
