@@ -1475,10 +1475,16 @@ NEW_OPENCODE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || echo "$OPENCODE_USE
 if [ "$OPENCODE_USER" != "opencode" ] || [ "${OPENCODE_GROUP:-opencode}" != "opencode" ]; then
     _ai_u="$(printf '%s' "$OPENCODE_USER" | tr -c 'A-Za-z0-9_.-' '?')"
     _ai_g="$(printf '%s' "${OPENCODE_GROUP-absent}" | tr -c 'A-Za-z0-9_.-' '?')" # unset renders 'absent' (#887 a A1)
+    # The LIVE primary group renders through the same stamp allowlist
+    # (the #1076 user/group twin class) — since #932 it, not the conf
+    # value, reaches the kit's ownership operands (_gp_group).
+    _ai_gl="$(printf '%s' "$NEW_OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
     [ "$OPENCODE_USER" = "opencode" ] ||
         ui_warn "install.conf names OPENCODE_USER='$_ai_u' — the agent user is always 'opencode'"
     [ "${OPENCODE_GROUP:-opencode}" = "opencode" ] ||
-        ui_warn "install.conf names OPENCODE_GROUP='$_ai_g' — the sharing group is always 'opencode'"
+        ui_warn "install.conf names OPENCODE_GROUP='$_ai_g' — the sharing group follows the agent user's live"
+    [ "${OPENCODE_GROUP:-opencode}" = "opencode" ] ||
+        ui_warn "primary group '$_ai_gl' — this conf value does not drive the kit's ownership ops"
     ui_detail "the wrapper, the sudoers rules and the ddev hook are pinned to 'opencode' — a hand-edited value"
     ui_detail "leaves the kit split: the agent still runs as 'opencode', other surfaces act on the named user"
     ui_detail "root phases on the named user: service stop (binary updates), git config + home re-base (full updates)"

@@ -350,29 +350,34 @@ finally:
 # _ghc_root_ok <line>: reader-side conf-line gate for the on-sweep
 # (files.md contract — every consumer that runs root operations over
 # the roots re-validates each line; the uninstall-core reader mirror,
-# #674 a A1). rc 0: usable root, trailing-slash-stripped form in
-# _ghc_root_norm. rc 1: refused, form (non-absolute, dot/empty
-# segment, whitespace, glob character #665); rc 2: refused,
+# #674 a A1). rc 0: usable root, trailing "/" and "/." spellings
+# stripped into _ghc_root_norm. rc 1: refused, form (non-absolute,
+# dot/empty segment, whitespace, glob character #665); rc 2: refused,
 # agent home; rc 3: refused, system path (incl. the bare "/"
 # that strips to empty, #674 b D1) —
 # the caller maps each rc to its skip line.
 # The system-path and agent-home arms sit behind GH_CONF_RELAX (unit
 # scratch zones live under /tmp); the form arms never relax.
+# Strip BEFORE the form gate (#996 G1/G4, the _gh_root_ok/_gp_root_ok
+# order): the report surfaces must accept the same spellings the hook
+# fast path matches — a `x//` or `x/.` conf line renders rows instead
+# of silently disagreeing with the hooks.
 _ghc_root_ok() {
     _ghc_ro="$1"
     case "$_ghc_ro" in
         /*) ;;
         *) return 1 ;;
     esac
-    case "$_ghc_ro" in
-        *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*) return 1 ;;
-    esac
     while :; do
         case "$_ghc_ro" in
             */) _ghc_ro="${_ghc_ro%/}" ;;
+            */.) _ghc_ro="${_ghc_ro%/.}" ;;
             *) break ;;
         esac
     done
+    case "$_ghc_ro" in
+        *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*) return 1 ;;
+    esac
     # "/" strips to empty: rc 3 (system path), never the generic rc 1
     # form message — "/" is absolute and not malformed (#674 b D1).
     [ -n "$_ghc_ro" ] || return 3
@@ -715,7 +720,12 @@ _git_heal_on() {
             # and find's own rc (partial walk on an unreadable subtree)
             # was already swallowed by the pre-#695 `|| true` shape.
             # BOTH .git shapes (#777): the classic directory and the
-            # pointer FILE — the _gp_projects spelling.
+            # pointer FILE — the _gp_projects spelling. The
+            # enumeration universe ENDS here (#996 G5, recorded
+            # boundary): a symlinked .git matches neither type and is
+            # deliberately not enumerated (rare, self-limiting — the
+            # hooks cover the layout from the first developer git op;
+            # docs/how-to/git-heal-hooks.md "Limits").
             find "$_ghc_on_root" -name .git \( -type d -o -type f \) 2>/dev/null |
                 _ghc_progress_tee "finding .git entries" >>"$_ghc_on_raw" || true
         done <"$_ghc_on_conf"
@@ -1013,7 +1023,10 @@ _git_heal_status() {
         # silently loses its lockout rows otherwise — one notice per
         # affected root keeps the section honest (find rc 1 = errors
         # encountered, output still collected). BOTH .git shapes
-        # (#777): classic directories and pointer FILES.
+        # (#777): classic directories and pointer FILES. Symlinked
+        # .git layouts are outside the universe by disposition
+        # (#996 G5 — see the on-sweep comment above and the docs
+        # "Limits" note; the hooks cover them from the first op).
         find "$_ghc_stt_root" -name .git \( -type d -o -type f \) >>"$_ghc_stt_raw" 2>/dev/null ||
             {
                 # The root renders STRIPPED (pr-01059 a a4, the #846

@@ -204,6 +204,14 @@ the no-pack; no lockout).
 - If you share the machine with more than one developer user, each who
   wants the protection runs `opk git-heal on` for their own global
   gitconfig.
+- The `opk git-heal on` sweep and the `status` lockout scan enumerate
+  two `.git` shapes only: the classic directory and the pointer file.
+  A hand-made symlinked `.git` (`ln -s`) is outside that enumeration
+  universe — the sweep passes over it and the rows render nothing
+  (#996, recorded boundary). Self-limiting: the hooks fire on the
+  first developer git operation either way and the heal's own gates
+  resolve the linked gitdir, so the layout carries no lockout risk —
+  only the immediate-heal sweep and the report rows stay blind to it.
 
 ## The git-protection companion (#704)
 

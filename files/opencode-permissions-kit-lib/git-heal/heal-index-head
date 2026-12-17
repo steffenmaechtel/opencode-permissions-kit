@@ -236,12 +236,25 @@ _gh_live_group="$(id -gn "$_gh_agent" 2>/dev/null || true)"
 # every consumer that runs root operations over the roots re-validates
 # each line — the uninstall-core reader mirror, #243/#418/#247
 # precedent, extended to the heal in #674 a A1). rc 0: the line is a
-# usable root, normalized (trailing slashes stripped) in _gh_root_norm.
-# Refused lines say why (the hook-safe loud form — a skip line, never
-# an exit) and rc 1. The system-path and agent-home arms sit behind
-# GH_CONF_RELAX (unit scratch zones live under /tmp); the form arms
-# (absolute, dot/empty segment, whitespace, glob character #665) never
-# relax — a malformed line is refused in every mode.
+# usable root, normalized (trailing "/" and "/." spellings stripped) in
+# _gh_root_norm. Refused lines say why (the hook-safe loud form — a
+# skip line, never an exit) and rc 1. The system-path and agent-home
+# arms sit behind GH_CONF_RELAX (unit scratch zones live under /tmp);
+# the form arms (absolute, dot/empty segment, whitespace, glob
+# character #665) never relax — a malformed line is refused in every
+# mode.
+#
+# Strip BEFORE the form gate (#996 G1/G4, the one shared order across
+# hook fast path, authority and protection): a hand-edited trailing
+# "<root>/" — and now "<root>/." — spelling normalizes to its canonical
+# root, matching the hook strip loop and _gp_storage exactly. The old
+# order (form gate first) refused `x//` here while the hook stripped
+# and spawned it — the dead-heal asymmetry the round-3 sweep recorded.
+# The strip is the gate-class form (`*/`/`*/.` patterns): "/" and "/."
+# strip to EMPTY and take the rc-3 system-path arm below — `/x` by any
+# spelling is still `/`, never a project root. Interior empty/dot
+# segments (`x//y`, `x/./y`) survive the strip and stay refused by the
+# form arms.
 _gh_root_ok() {
     _gh_ro="$1"
     case "$_gh_ro" in
@@ -251,18 +264,19 @@ _gh_root_ok() {
             return 1
             ;;
     esac
+    while :; do
+        case "$_gh_ro" in
+            */) _gh_ro="${_gh_ro%/}" ;;
+            */.) _gh_ro="${_gh_ro%/.}" ;;
+            *) break ;;
+        esac
+    done
     case "$_gh_ro" in
         *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*)
             say "skip (conf): malformed root (dot, empty segment, whitespace, or glob): $_gh_ro"
             return 1
             ;;
     esac
-    while :; do
-        case "$_gh_ro" in
-            */) _gh_ro="${_gh_ro%/}" ;;
-            *) break ;;
-        esac
-    done
     # "/" strips to empty: a system path by any spelling (#674 b D1 —
     # this arm refused silently before, contradicting the loud-refusal
     # contract two lines up). Loud in every mode: it sits before the

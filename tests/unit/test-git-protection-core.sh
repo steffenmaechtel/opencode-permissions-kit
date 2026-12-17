@@ -535,6 +535,36 @@ else
     fail "root_ok: normalization (out=$_out4)"
 fi
 
+# Dot-form normalization (#996 G1/G4, strip-first order): `x//`, `x/.`
+# and `x/./` are the same root — the gate accepts exactly the spellings
+# the hook strip loop matches (the old form-gate-first order refused
+# them and split the fast path from the authority). Interior segments
+# keep refusing; "/" and "/." strip EMPTY into the rc-3 system arm.
+_out4=$(_core_run '
+    _t=0; _gp_root_ok "$WORK/roots/r1//" || _t=$?
+    echo "a=$_t n=$_gp_root_norm"
+    _t=0; _gp_root_ok "$WORK/roots/r1/." || _t=$?
+    echo "b=$_t n=$_gp_root_norm"
+    _t=0; _gp_root_ok "$WORK/roots/r1/./" || _t=$?
+    echo "c=$_t n=$_gp_root_norm"
+    _t=0; _gp_root_ok "$WORK/roots/r1//deep" || _t=$?
+    echo "d=$_t"
+    _t=0; _gp_root_ok "$WORK/roots/r1/./deep" || _t=$?
+    echo "e=$_t"
+    _t=0; _gp_root_ok "/." || _t=$?
+    echo "f=$_t"
+')
+if printf '%s' "$_out4" | grep -qF "a=0 n=$WORK/roots/r1" &&
+    printf '%s' "$_out4" | grep -qF "b=0 n=$WORK/roots/r1" &&
+    printf '%s' "$_out4" | grep -qF "c=0 n=$WORK/roots/r1" &&
+    printf '%s' "$_out4" | grep -qF "d=1" &&
+    printf '%s' "$_out4" | grep -qF "e=1" &&
+    printf '%s' "$_out4" | grep -qF "f=3"; then
+    pass "root_ok: trailing x//, x/., x/./. normalize — interior forms and /. refuse (#996 G1/G4)"
+else
+    fail "root_ok: dot-form arms (out=$_out4)"
+fi
+
 # --- 3. storage resolution ---------------------------------------------------------
 
 printf '%s\n' "$WORK/roots/r1" >"$CONF"
@@ -570,6 +600,22 @@ if [ "$_out" = "$WORK/envstorage" ]; then
     pass "storage: GP_STORAGE env wins over everything"
 else
     fail "storage: env override (got $_out)"
+fi
+
+# Dot-form strip on the value-class loop (#996 G4): the hook's storage
+# leg strips the same shapes — `x//` and `x/.` seam values are the one
+# storage, not two spellings of a foreign root.
+_out=$(_core_run 'GP_STORAGE="$WORK/envstorage//" _gp_storage')
+if [ "$_out" = "$WORK/envstorage" ]; then
+    pass "storage: a x// seam value strips to the canonical storage (#996 G1)"
+else
+    fail "storage: x// strip (got $_out)"
+fi
+_out=$(_core_run 'GP_STORAGE="$WORK/envstorage/." _gp_storage')
+if [ "$_out" = "$WORK/envstorage" ]; then
+    pass "storage: a x/. seam value strips to the canonical storage (#996 G4)"
+else
+    fail "storage: x/. strip (got $_out)"
 fi
 
 # agent-home roots are skipped by the derivation (the design: the
@@ -2656,6 +2702,49 @@ else
     fail "reheal: sticky-failure arm (rc=$_rc out=$_out) (#783 a A6)"
 fi
 
+# Banner honesty (#996 G6): nail failures are warn-only BY DESIGN, but
+# the success banner used to claim "closed for every migrated project"
+# across them — an UNNAILED pointer keeps the replaceable-pointer arm
+# open. One classic repo, chattr stubbed to fail: the migration
+# completes (rc 0, degraded), the sweep's tally lands, and the banner
+# must name the unnailed state and the remediation instead of the
+# success wording. The negative is scoped to the success phrase — the
+# migration-complete fact stays true and unrendered only in the warn
+# wording itself.
+mkdir -p "$WORK/bhsto" "$WORK/bh-roots"
+_mkrepo "$WORK/bh-roots/rbn"
+printf '%s\n' "$WORK/bh-roots" >"$CONF"
+_rc=0
+_out=$(GP_CHATTR_FAIL=1 _core_run 'GP_STORAGE="$WORK/bhsto"; export GP_STORAGE; _git_protection_on') || _rc=$?
+printf '%s\n' "$WORK/roots/r1" >"$CONF"
+if [ "$_rc" = 0 ] &&
+    [ -f "$WORK/bh-roots/rbn/.git" ] &&
+    [ ! -f "$WORK/bh-roots/rbn/.git.nailed" ] &&
+    printf '%s' "$_out" | grep -qF 'stayed UNNAILED' &&
+    printf '%s' "$_out" | grep -qF 'sudo opk git-protection nail' &&
+    ! printf '%s' "$_out" | grep -qF 'closed for every migrated project'; then
+    pass "on: a warn-only nail failure flips the banner to the unnailed warn (#996 G6)"
+else
+    fail "on: banner honesty arm (rc=$_rc out=$_out)"
+fi
+# The positive twin: the same pass with a working chattr keeps the
+# success wording (the banner condition is the tally, not the warn
+# path's existence).
+mkdir -p "$WORK/bhsto2" "$WORK/bh-roots2"
+_mkrepo "$WORK/bh-roots2/rbn2"
+printf '%s\n' "$WORK/bh-roots2" >"$CONF"
+_rc=0
+_out=$(_core_run 'GP_STORAGE="$WORK/bhsto2"; export GP_STORAGE; _git_protection_on') || _rc=$?
+printf '%s\n' "$WORK/roots/r1" >"$CONF"
+if [ "$_rc" = 0 ] &&
+    [ -f "$WORK/bh-roots2/rbn2/.git.nailed" ] &&
+    printf '%s' "$_out" | grep -qF 'closed for every migrated project' &&
+    ! printf '%s' "$_out" | grep -qF 'stayed UNNAILED'; then
+    pass "on: a clean nail keeps the success banner (#996 G6)"
+else
+    fail "on: banner positive arm (rc=$_rc out=$_out)"
+fi
+
 # #820 G9: a classic repo whose path fails the migration form gate
 # (whitespace here) fails the pass — and the aggregate warn must name
 # the remediation that can actually succeed ("move or rename the
@@ -3835,6 +3924,55 @@ else
     fail "security A4: /.. arm (rc=$_rc out=$_out)"
 fi
 
+# A4c (#966 G4): trailing "/" and "/." spellings normalize BEFORE the
+# parent derivation — raw, `${p%/*}` derived the PROJECT as its own
+# parent and `adopt <agent-home>/proj/` gated `$HOME/proj` while the
+# rc-2 exact-match arm checks `$HOME`: a tab-completed slash bypassed
+# the refusal. The run is WITHOUT GP_CONF_RELAX so the rc-2 arm is
+# live, and no fixture is needed under the agent home — the parent
+# gate precedes every existence check, nothing is created or touched.
+if [ -n "${_ahome:-}" ]; then
+    _out=$(
+        GP_STORAGE="$WORK/storage" GP_CONF="$CONF" GP_INSTALL_CONF="$IC" \
+            GP_ALLOW_NONROOT=1 sh -c '
+            # ui stubs ride INSIDE the eval string (the sh -c child
+            # inherits no suite functions): migrate renders its refusal
+            # through ui_error, and the pin greps that row.
+            ui_detail() { echo "detail: $*"; }
+            ui_warn() { echo "warn: $*"; }
+            ui_error() { echo "error: $*" >&2; }
+            ui_kv() { echo "kv: $1 $2"; }
+            ui_section() { echo "section: $*"; }
+            . "$1"
+            _gp_migrate_one "$2/proj/" yes
+            echo "slash_rc=$?"
+            _gp_migrate_one "$2/proj/." yes
+            echo "dot_rc=$?"
+        ' _ "$CORE" "$_ahome" 2>&1
+    )
+    if printf '%s' "$_out" | grep -qF 'project parent refused' &&
+        printf '%s' "$_out" | grep -qF 'slash_rc=1' &&
+        printf '%s' "$_out" | grep -qF 'dot_rc=1'; then
+        pass "security A4c: adopt-shaped x/ and x/. operands take the true parent gate (#966 G4)"
+    else
+        fail "security A4c: trailing-slash parent arm (out=$_out)"
+    fi
+else
+    echo "  SKIP  A4c needs a resolvable home (getent found none for $(id -un))"
+fi
+# The positive twin: a trailing slash on an ALLOWED tree still
+# migrates — the normalization must not break legit slashy operands.
+_mkrepo "$WORK/roots/r1/slashy"
+_rc=0
+_out=$(_core_run '_gp_migrate_one "$WORK/roots/r1/slashy/" yes') || _rc=$?
+if [ "$_rc" = 0 ] && [ -f "$WORK/roots/r1/slashy/.git" ] &&
+    [ -d "$WORK/storage/slashy.git" ] &&
+    printf '%s' "$_out" | grep -qF "migrated: $WORK/roots/r1/slashy -> "; then
+    pass "security A4c: a trailing slash on an allowed tree still migrates (#966 G4)"
+else
+    fail "security A4c: allowed slashy arm (rc=$_rc out=$_out)"
+fi
+
 # A4b (#793): a bare "/" passes the absolute gate and no form arm
 # matches a lone slash — the gate refuses it with the sibling
 # _gp_root_ok disposition (rc 3, the out-of-scope system root; "/"
@@ -3925,8 +4063,9 @@ fi
 # paths (every project classified foreign). The ./* arm rides along
 # for family parity (unreachable behind the absolute gate — the
 # wrapper sibling's note). Refused rc 1 with the class-enumerating
-# sanity message (migrate pinned below); the negative arm is A4c's
-# real-storage leg.
+# sanity message (the direct sane-gate arms below; MIGRATE never
+# reaches the gate with a trailing /. spelling any more — the #996 G4
+# reader strip normalizes it first, the flipped arm below pins that).
 _rc=0
 _out=$(_core_run '_gp_storage_sane "$WORK/storage/."') || _rc=$?
 if [ "$_rc" = 1 ]; then
@@ -3942,13 +4081,19 @@ else
     fail "security A4d: storage mid-/. arm (rc=$_rc out=$_out)"
 fi
 _mkrepo "$WORK/roots/r1/dotstor"
+# #996 G4 flipped this arm's contract: the _gp_storage reader strips
+# the trailing /. spelling BEFORE use-time, so migrate acts on the
+# canonical bytes and lands the gitdir in the ONE storage (the old
+# #802 refusal split the seam spellings into a foreign root the
+# membership compares never matched). The sane gate still refuses the
+# MID /./ spelling (unstrippable) — pinned above — and the pointer
+# must name the STRIPPED storage path, proving no dot bytes survive.
 _rc=0
 _out=$(_core_run 'GP_STORAGE="$WORK/storage/." _gp_migrate_one "$WORK/roots/r1/dotstor" yes') || _rc=$?
-if [ "$_rc" = 1 ] &&
-    printf '%s' "$_out" | grep -qF 'use-time sanity check (non-absolute, bare /,' &&
-    printf '%s' "$_out" | grep -qF 'dot-dot, dot segment, doubled slash, whitespace, glob, or symlinked?' &&
-    [ -d "$WORK/roots/r1/dotstor/.git" ]; then
-    pass "security A4d: migrate with a /. storage refused before any move (#802)"
+if [ "$_rc" = 0 ] &&
+    [ -f "$WORK/roots/r1/dotstor/.git" ] &&
+    [ "$(cat "$WORK/roots/r1/dotstor/.git")" = "gitdir: $WORK/storage/dotstor.git" ]; then
+    pass "security A4d: a x/. storage seam normalizes into the canonical storage (#996 G4)"
 else
     fail "security A4d: migrate /.-storage arm (rc=$_rc out=$_out)"
 fi
@@ -5248,5 +5393,18 @@ check_live "render-strip: nail no-storage-child continuation sits at column 0 (#
     "$CORE" -qE '^\(\$\(printf '\''%s'\'' "\$_gpn_gd"'
 check_live "render-strip: nail registration continuations sit at column 0 (#1012 i AJ2)" \
     "$CORE" -qE '^\$\(printf '\''%s'\'' "\$_gpn_gd"'
+
+# --- docs: the sharing-group naming (#996 G3) ---------------------------------------
+# Since #932 the storage side resolves the sharing group through the
+# agent user's LIVE primary group; the how-to page named the literal
+# `opencode` in three places and an operator diffing ls -ln against it
+# read every kit-written group as drift. The docs claims below are the
+# canonical raw docs-pin shape (markdown exemption, #472 — fragments
+# verified single-line against the page's wrap).
+DOCS_GP_HOWTO="$SCRIPT_DIR/../../docs/how-to/git-protection.md"
+check "docs: the storage constraints name the live primary group (#996 G3)" \
+    grep -qF -- '**live primary group**' "$DOCS_GP_HOWTO"
+check "docs: the pointer ownership rows name the agent-group placeholder (#996 G3)" \
+    grep -qF -- '<developer>:<agent-group> 664' "$DOCS_GP_HOWTO"
 
 suite_done "git-protection core tests"

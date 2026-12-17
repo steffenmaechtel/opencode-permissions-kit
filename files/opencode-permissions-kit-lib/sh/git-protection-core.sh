@@ -202,28 +202,38 @@ _gp_group() {
 # _gp_root_ok <line>: reader-side conf-line gate (the files.md
 # contract — every consumer that runs root operations over the roots
 # re-validates each line; the uninstall-core reader mirror, #674 a
-# A1). rc 0: usable root, trailing-slash-stripped form in
+# A1). rc 0: usable root, trailing "/" and "/." spellings stripped into
 # _gp_root_norm. rc 1: refused, form (non-absolute, dot/empty
 # segment, whitespace, glob character #665); rc 2: refused, agent
 # home; rc 3: refused, system path (incl. the bare "/" that strips
 # to empty, #674 b D1). The system-path and agent-home arms sit
 # behind GP_CONF_RELAX (unit scratch zones live under /tmp); the
 # form arms never relax.
+#
+# Strip BEFORE the form gate (#996 G1/G4 — the heal family's one
+# shared order: hook fast path, _gh_root_ok, _ghc_root_ok, here): a
+# hand-edited "<root>/" or "<root>/." line normalizes to its canonical
+# root instead of refusing while the hook strip loop matches it — the
+# `x//` asymmetry the round-3 sweep recorded (on succeeded on the
+# stripped storage while every spawned heal refused). The gate-class
+# strip patterns (`*/`/`*/.`) let "/" and "/." strip to EMPTY for the
+# rc-3 arm below; interior empty/dot segments survive and stay refused.
 _gp_root_ok() {
     _gpr_ro="$1"
     case "$_gpr_ro" in
         /*) ;;
         *) return 1 ;;
     esac
-    case "$_gpr_ro" in
-        *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*) return 1 ;;
-    esac
     while :; do
         case "$_gpr_ro" in
             */) _gpr_ro="${_gpr_ro%/}" ;;
+            */.) _gpr_ro="${_gpr_ro%/.}" ;;
             *) break ;;
         esac
     done
+    case "$_gpr_ro" in
+        *..* | /./ | */./* | ./* | */. | *//* | *[[:space:]]* | *[\*\?\[]*) return 1 ;;
+    esac
     # "/" strips to empty: rc 3 (system path), never the generic
     # rc 1 form message — "/" is absolute and not malformed.
     [ -n "$_gpr_ro" ] || return 3
@@ -262,7 +272,10 @@ _gp_conf_path() {
 # #704's design comment): explicit conf wins (GP_STORAGE test seam,
 # then GITDIR_STORAGE from install.conf — the marker "none" means
 # DECLINED, rc 2), else the derived default (_gp_storage_derive).
-# Echoes the path on rc 0, TRAILING SLASHES STRIPPED (#765 a M2):
+# Echoes the path on rc 0, TRAILING "/" AND "/." SPELLINGS STRIPPED
+# (#765 a M2; dot forms #996 G4 — the same shape the hook strip loops
+# carry, so a hand-edited spelling cannot split the fast path from the
+# protection CLI):
 # every consumer recognizes the storage by a prefix match
 # (`"$stor"/*` -- classification, the reference list, the nail and
 # revert gates), and a value spelled `/var/www/gitdirs/` made every
@@ -289,6 +302,7 @@ _gp_storage() {
     while :; do
         case "$_gps_out" in
             ?*/) _gps_out="${_gps_out%/}" ;;
+            ?*/.) _gps_out="${_gps_out%/.}" ;;
             *) break ;;
         esac
     done
@@ -1715,6 +1729,21 @@ _gp_entry_name() {
 # is refused — only a real directory migrates).
 _gp_migrate_one() {
     _gpm_p=$1 _gpm_nail=$2
+    # Operand normalization FIRST (#966 G4, the family's own strip
+    # idiom): trailing "/" and "/." spellings come off before every
+    # gate. Raw, `${_gpm_p%/*}` derived the PROJECT as its own parent —
+    # `adopt <agent-home>/proj/` gated `/home/<agent>/proj` (the rc-2
+    # arm is exact-match) instead of the agent home, so a
+    # tab-completed trailing slash bypassed the refusal and migrated a
+    # tree the kit classifies as refused. The gates and the mv below
+    # all act on the canonical bytes from here.
+    while :; do
+        case "$_gpm_p" in
+            ?*/) _gpm_p="${_gpm_p%/}" ;;
+            ?*/.) _gpm_p="${_gpm_p%/.}" ;;
+            *) break ;;
+        esac
+    done
     # Display twin (#931): every refusal/skip/failure row below renders
     # the scrubbed form; the raw value stays every gate's and op's
     # operand. The twin arms BEFORE the gates so even the refused
@@ -2955,9 +2984,19 @@ _git_protection_on() {
     rm -f "$_gpon_list"
     # pending pointers from earlier partial runs get their nail now
     _git_protection_nail
+    # Banner honesty (#996 G6): the success wording below is
+    # conditional on BOTH tallies — a nail failure is warn-only by
+    # design (degraded, reportable), but an UNNAILED pointer keeps the
+    # replaceable-pointer arm open, and "closed" over it overclaims.
     if [ "$_gpon_failed" -eq 0 ]; then
-        ui_success "migration complete — wholesale .git attacks (mv .git, rename-over,"
-        ui_success "rm, append, hardlink) are closed for every migrated project"
+        if [ "${_gpnl_failed:-0}" -eq 0 ]; then
+            ui_success "migration complete — wholesale .git attacks (mv .git, rename-over,"
+            ui_success "rm, append, hardlink) are closed for every migrated project"
+        else
+            ui_warn "migration complete, but $_gpnl_failed pointer(s) stayed UNNAILED (the"
+            ui_warn "chattr warnings above) — the replaceable-pointer arm stays open for them:"
+            ui_warn "sudo opk git-protection nail"
+        fi
     else
         # #820 G9: the remediation must match what the pass CAN fix. A
         # form-refused path (whitespace, glob, dot segments — the
@@ -3057,6 +3096,10 @@ _git_protection_nail() {
         ui_error "mktemp failed — cannot enumerate nail targets"
         exit 1
     }
+    # Failure tally (#996 G6): warn-only by design (a degraded,
+    # reportable state — docs "Friction"), but `on` reads the counter
+    # to keep its success banner honest across nail failures.
+    _gpnl_failed=0
     _gpnl_prc=0
     _gp_projects >"$_gpnl_list" || _gpnl_prc=$?
     if [ "$_gpnl_prc" -ge 2 ]; then
@@ -3079,6 +3122,7 @@ _git_protection_nail() {
         if _gp_nail_one "$_gpnl_proj" "$_gpnl_t"; then
             ui_detail "nailed: $(_gp_rowkey "$_gpnl_proj")"
         else
+            _gpnl_failed=$((_gpnl_failed + 1))
             ui_detail "left unnailed: $(_gp_rowkey "$_gpnl_proj") (see warnings above)"
         fi
     done <"$_gpnl_list"
