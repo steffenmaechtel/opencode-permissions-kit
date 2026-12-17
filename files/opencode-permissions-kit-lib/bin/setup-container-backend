@@ -146,7 +146,13 @@ apt_install() {
         fi
     done
     [ -z "$pkgs" ] && return 0
-    echo "  Installing:$pkgs ..."
+    # Display twin (#1076 pr 3, the ledger's $pkgs row): space-separated
+    # package label list — C0+DEL, never the A4 path strip (it would
+    # '?'-mask every space, the #1085 roots-list lesson). Vacuous-today:
+    # the callers pass fixed kit package names. Raw $pkgs stays the
+    # apt-get operand (the unquoted word-split install below).
+    _pkgs_show="$(printf '%s' "$pkgs" | tr -d '\000-\037\177')"
+    echo "  Installing:$_pkgs_show ..."
     apt-get update -qq 2>/dev/null || true
     # shellcheck disable=SC2086  # word splitting intended (package list)
     apt-get install -y $pkgs
@@ -450,21 +456,27 @@ setup_docker_rootless() {
 
     # The socket path.
     SOCK="unix:///run/user/$OC_UID/docker.sock"
+    # Display twin (#1076 pr 3, the ledger's $SOCK rows): kit-computed
+    # URI (numeric UID into a fixed literal — no byte hostility
+    # possible); C0+DEL for family uniformity, echo-side (the
+    # commissioned conversion, vacuous even — the update-core :1316
+    # numeric form). Raw $SOCK stays the wrapper's recorded value.
+    _sock_show="$(printf '%s' "$SOCK" | tr -d '\000-\037\177')"
     # pr-00263 a F13: the start's rc decides the message (the linger
     # sibling got this shape in #211 a F13) — a failed start must not
     # read as ready. The socket var still prints for the caller to
     # record: the wrapper re-probes it at every session start.
     if [ "$_dc_start_rc" -eq 0 ]; then
         echo "  ${GREEN}docker-rootless is ready for $OPENCODE_USER.${NC}"
-        echo "  Socket: $SOCK"
+        echo "  Socket: $_sock_show"
         log "docker-rootless provisioned for $OPENCODE_USER (socket=$SOCK)"
     else
         echo "  WARN: docker-rootless daemon start FAILED (rc=$_dc_start_rc) — not ready" >&2
-        echo "  Socket (recorded for the wrapper's re-probe): $SOCK" >&2
+        echo "  Socket (recorded for the wrapper's re-probe): $_sock_show" >&2
         log "docker-rootless daemon start FAILED (rc=$_dc_start_rc, socket=$SOCK)"
     fi
     # Print the socket for the caller to record.
-    echo "OPENCODE_DOCKER_HOST=$SOCK"
+    echo "OPENCODE_DOCKER_HOST=$_sock_show"
 }
 
 # --- podman-rootless setup ----------------------------------------------------

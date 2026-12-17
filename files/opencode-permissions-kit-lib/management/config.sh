@@ -164,7 +164,11 @@ config_ui_pairing_guard() {
         ui_section ui_banner ui_have ui_atten ui_kv \
         ui_ask ui_confirm ui_menu; do
         command -v "$_cup" >/dev/null 2>&1 || {
-            echo "error: function '$_cup' missing from ui.sh — version-skewed (older or truncated), refusing to run" >&2
+            # Display twin (#1076 pr 3, the pairing-guard literal rows —
+            # the status.sh guard block's class): C0+DEL, echo byte-safe
+            # (function names are kit literals, vacuous-today).
+            _cup_disp="$(printf '%s' "$_cup" | tr -d '\000-\037\177')"
+            echo "error: function '$_cup_disp' missing from ui.sh — version-skewed (older or truncated), refusing to run" >&2
             return 1
         }
     done
@@ -647,8 +651,7 @@ projects_remove() {
         # so every display row below renders the complement-form sanitized
         # copy (byte-identical with path-sane.sh's _pp_san). Raw $p stays
         # the gate/argv operands: the cd probe, the conf match, the -v
-        # rewrite. The log row stays raw by design (Tier B — the #1076
-        # population). The complement form also '?'-masks benign bytes in
+        # rewrite. The log arm is the log() channel scrub's (#1076 pr 1). The complement form also '?'-masks benign bytes in
         # ACCEPTED values (non-ASCII, mid-path ~) — deliberate: the idiom's
         # uniform shape; the raw operand keeps every removal exact.
         _pr_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"

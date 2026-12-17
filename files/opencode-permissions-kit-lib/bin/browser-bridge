@@ -123,15 +123,25 @@ for _opk_root in $_opk_roots; do
     # (#1049 b A1).
     [ -n "$_opk_root" ] || continue
     _opk_candidate="$_opk_root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+    # Display twin (#1076 pr 3, the fold's proc-derived trace rows — the
+    # ledger's third row was absorbed by the :73 trace scrub): the
+    # mount-scan value is /proc/mounts-derived (kernel output) on the
+    # debug-gated stderr trace — the trace-scrub degradation idiom
+    # (C0+DEL, degrade to the raw value when tr is unavailable, the
+    # fail-soft debug path). Raw $_opk_candidate stays the -x probe's
+    # and exec's operand.
+    _opk_candidate_show="$(printf '%s' "$_opk_candidate" 2>/dev/null |
+        tr -d '\000-\037\177' 2>/dev/null || printf '%s' "$_opk_candidate")"
     if [ -x "$_opk_candidate" ]; then
         _opk_real="$_opk_candidate"
         break
     fi
-    _bb_dbg "not executable by this caller: $_opk_candidate"
+    _bb_dbg "not executable by this caller: $_opk_candidate_show"
 done
 
 if [ -n "$_opk_real" ]; then
-    _bb_dbg "forwarding to $_opk_real"
+    _bb_dbg "forwarding to $(printf '%s' "$_opk_real" 2>/dev/null |
+        tr -d '\000-\037\177' 2>/dev/null || printf '%s' "$_opk_real")"
     exec "$_opk_real" "$@"
 fi
 

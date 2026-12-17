@@ -213,6 +213,14 @@ dev_home_sane() {
     _dhs_base="$1"
     _dhs_path="$2"
     [ -n "$_dhs_base" ] || return 0
+    # Display twin (#1076 pr 3, the walk WARNING rows — printf rows
+    # outside the echo census): the walk base and operand are
+    # kit-computed (B) — C0+DEL on the printf rows (renderer-safe
+    # regardless of backslash content). Vacuous-today: callers pass
+    # getent/conf-derived kit paths, never operator text. Raw
+    # $_dhs_base/$_dhs_path stay every case gate's and walk's currency.
+    _dhs_base_show="$(printf '%s' "$_dhs_base" | tr -d '\000-\037\177')"
+    _dhs_path_show="$(printf '%s' "$_dhs_path" | tr -d '\000-\037\177')"
     case "$_dhs_path" in
         "$_dhs_base" | "$_dhs_base"/*) ;;
         *) return 0 ;;
@@ -228,25 +236,26 @@ dev_home_sane() {
                 # components only — a '..' segment walks OUTSIDE the base
                 # silently.
                 if [ "$_dhs_seg" = ".." ]; then
-                    printf '%s\n' "  WARNING: $_dhs_base/../ is a '..' segment inside the developer home""\
+                    printf '%s\n' "  WARNING: $_dhs_base_show/../ is a '..' segment inside the developer home""\
  — the kit never walks through it; the affected write is skipped." >&2
                     return 1
                 fi
                 _dhs_base="$_dhs_base/$_dhs_seg"
+                _dhs_base_show="$(printf '%s' "$_dhs_base" | tr -d '\000-\037\177')"
                 if [ -L "$_dhs_base" ]; then
-                    printf '%s\n' "  WARNING: $_dhs_base is a symlink inside the developer home — the kit never follows it""\
+                    printf '%s\n' "  WARNING: $_dhs_base_show is a symlink inside the developer home — the kit never follows it""\
  (user-managed); the affected write is skipped." >&2
                     return 1
                 fi
                 ;;
             *)
                 if [ "$_dhs_rest" = ".." ]; then
-                    printf '%s\n' "  WARNING: $_dhs_base/.. is a '..' segment inside the developer home""\
+                    printf '%s\n' "  WARNING: $_dhs_base_show/.. is a '..' segment inside the developer home""\
  — the kit never walks through it; the affected write is skipped." >&2
                     return 1
                 fi
                 if [ -L "$_dhs_path" ]; then
-                    printf '%s\n' "  WARNING: $_dhs_path is a symlink inside the developer home — the kit never follows it""\
+                    printf '%s\n' "  WARNING: $_dhs_path_show is a symlink inside the developer home — the kit never follows it""\
  (user-managed); the affected write is skipped." >&2
                     return 1
                 fi

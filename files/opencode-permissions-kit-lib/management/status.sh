@@ -34,6 +34,12 @@ if [ "$STATUS_SHORT" = true ]; then
 fi
 
 LIBDIR="/usr/local/lib/opencode-permissions-kit"
+# Display twin (#1076 pr 3, the ledger's $LIBDIR rows): the resolver
+# refusal rows render the A4 charset strip of the path-shaped kit
+# constant. Vacuous-today (the constant is hardcoded two lines up —
+# the strip is family uniformity, "vacuous even" per the update-core
+# :1316 commissioned form). Raw $LIBDIR stays every resolver operand.
+_libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
 INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
 PROJECTS_CONF="/etc/opencode-permissions-kit/projects.conf"
 
@@ -85,7 +91,7 @@ elif [ -f "$UI_LIB" ]; then
 a damaged or half-deployed kit (fix: sudo opk update)" >&2
     exit 1
 else
-    echo "error: ui.sh not found (expected $LIBDIR/sh/ui.sh or next to status.sh in a checkout)" >&2
+    echo "error: ui.sh not found (expected $_libdir_show/sh/ui.sh or next to status.sh in a checkout)" >&2
     exit 1
 fi
 
@@ -108,7 +114,12 @@ status_ui_pairing_guard() {
     for _sup in ui_info ui_warn ui_detail ui_section ui_banner \
         ui_have ui_atten ui_miss ui_kv ui_kv_warn ui_kv_ok ui_kv_bad; do
         command -v "$_sup" >/dev/null 2>&1 || {
-            echo "error: function '$_sup' missing from ui.sh — version-skewed (older or truncated),""\
+            # Display twin (#1076 pr 3, the pairing-guard literal rows —
+            # same class as status.sh's other literal lists): C0+DEL,
+            # echo byte-safe (function names are kit literals,
+            # vacuous-today).
+            _sup_disp="$(printf '%s' "$_sup" | tr -d '\000-\037\177')"
+            echo "error: function '$_sup_disp' missing from ui.sh — version-skewed (older or truncated),""\
  refusing to run (fix: sudo opk update)" >&2
             return 1
         }
@@ -290,7 +301,7 @@ elif [ -f "$STATUS_CORE" ]; then
 $STATUS_CORE) — a damaged or half-deployed kit (fix: sudo opk update)" >&2
     exit 1
 else
-    echo "error: status-core.sh not found (expected $LIBDIR/sh/status-core.sh or next to status.sh in a checkout)" >&2
+    echo "error: status-core.sh not found (expected $_libdir_show/sh/status-core.sh or next to status.sh in a checkout)" >&2
     exit 1
 fi
 
@@ -326,7 +337,10 @@ status_pairing_guard() {
         _st_root_blocker status_groups_hits status_sock_agent_reachable \
         status_sudo_verdict status_win_interop_verdict _st_hookspath_read; do
         command -v "$_spg" >/dev/null 2>&1 || {
-            echo "error: function '$_spg' missing from status-core.sh — version-skewed entry/lib""\
+            # Display twin (the pairing-guard literal rows, #1076 pr 3 —
+            # pointer to the ui.sh guard block's class comment).
+            _spg_disp="$(printf '%s' "$_spg" | tr -d '\000-\037\177')"
+            echo "error: function '$_spg_disp' missing from status-core.sh — version-skewed entry/lib""\
  pairing, refusing to run (fix: sudo opk update)" >&2
             return 1
         }

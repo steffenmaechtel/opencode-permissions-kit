@@ -448,5 +448,20 @@ check "hostname mode: clean hostname reaches ddev hostname" \
     grep -qxF "ddev hostname myhost.test 127.0.0.1" "$DDEV_CALLS"
 rm -rf "$HOSTS_WORK"
 
+# --- #1076 pr 3: the DDEV_WIN_HOSTS seam rows (construct + row pins) --------
+# Vacuous-today seam twin (kit default ships, operator-only reachable):
+# construct pin on the assignment, row pins per converted row; the two
+# identical "Windows hosts file" info rows share a count pin (2).
+check_live "hosts seam twin assigned (construct pin, #1076 pr 3)" \
+    "$HOSTS" -Fq 'dha_hosts_show="$(printf'
+_dh6_n="$(live_src "$HOSTS" | grep -cF 'Windows hosts file: $dha_hosts_show' || true)"
+if [ "$_dh6_n" = 2 ]; then
+    pass "both hosts-file info rows render the twin (count pin 2, #1076 pr 3)"
+else
+    fail "hosts-file info rows: $_dh6_n of 2 carry the twin spelling (#1076 pr 3)"
+fi
+check_live "already-present row renders the twin (row pin, #1076 pr 3)" \
+    "$HOSTS" -Fq 'all hostnames already in $dha_hosts_show'
+
 # --- Summary -----------------------------------------------------------------------
 suite_done "ddev-hosts tests"

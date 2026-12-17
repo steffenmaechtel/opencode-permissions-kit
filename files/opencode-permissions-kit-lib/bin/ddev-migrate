@@ -225,9 +225,12 @@ case "${1:-}" in
             printf '%s\n' "ddev registry of $(_ddev_migrate_show "$dm_user"):"
             # Bare list, same scrub over the whole line (the #646 list-arm
             # idiom, run-collapsing): the parser's output is registry-
-            # derived, not operator-typed.
+            # derived, not operator-typed. Collapse-not-delete (the
+            # #1083-corrected model): an empty registry entry renders as
+            # the collapsed `?` row instead of an invisible blank line;
+            # no tr LF leg (line-based producer).
             ddev_migrate_registry "$dm_home/.ddev" |
-                LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^/  /'
+                LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^$/?/' -e 's/^/  /'
         fi
         ;;
     *)

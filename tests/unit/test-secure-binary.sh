@@ -368,6 +368,45 @@ fi
 
 # --- summary ----------------------------------------------------------------
 
+# --- #1076 pr 3: the destination-constant echo rows + the FAILED log spot ---
+# Kit constants (SYSTEM_BIN / profile.d destinations passed by callers —
+# vacuous-today): construct pins on the assignments, row pins per
+# converted row. The log spot pin runs the chmod-FAILED row through the
+# REAL log() (stubs bypass the channel scrub); the double
+# LOG_DIR/LOG_FILE set is load-bearing (log.sh resets both at source
+# time), hostile bytes ride the $1 operand seam.
+check_live "bin twin assigned (construct pin, #1076 pr 3)" \
+    "$LIB" -Fq '_sb_bin_show="$(printf'
+check_live "binary-dst twin assigned (construct pin, #1076 pr 3)" \
+    "$LIB" -Fq '_cba_dst_show="$(printf'
+check_live "file-dst twin assigned (construct pin, #1076 pr 3)" \
+    "$LIB" -Fq '_cfa_dst_show="$(printf'
+check_live "chmod-750 row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq 'cannot chmod 750 $_sb_bin_show'
+check_live "binary-dir refusal renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq "destination '\$_cba_dst_show' is a directory"
+check_live "file-dir refusal renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq "destination '\$_cfa_dst_show' is a directory"
+SB6LOGS="$WORK/sb6-logs"
+mkdir -p "$SB6LOGS/log"
+_sb6_out=$(
+    SB_SUDO=""
+    export SB_SUDO
+    LOG_DIR="$SB6LOGS/log" LOG_FILE="$SB6LOGS/log/kit.log"
+    # shellcheck disable=SC2030
+    . "$REPO/files/opencode-permissions-kit-lib/sh/log.sh"
+    LOG_DIR="$SB6LOGS/log" LOG_FILE="$SB6LOGS/log/kit.log"
+    . "$LIB"
+    secure_binary "$WORK/does$(printf '\033')notexist" somegroup 2>&1
+    echo "rc=$?"
+) || true
+if grep -qF 'secure_binary FAILED: chmod 750 on' "$SB6LOGS/log/kit.log" 2>/dev/null &&
+    ! grep -q "$(printf '\033')" "$SB6LOGS/log/kit.log" 2>/dev/null; then
+    pass "log spot pin: the chmod-FAILED row lands scrubbed in LOG_FILE through the real loop (#1076 pr 3)"
+else
+    fail "log spot pin scrub leg failed (secure-binary FAILED row) (#1076 pr 3)"
+fi
+
 echo ""
 echo "===================================="
 echo "  Passed: $passed  Failed: $failures"

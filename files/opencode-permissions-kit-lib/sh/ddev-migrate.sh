@@ -468,8 +468,14 @@ ddev_migrate_export() {
         # Registry-derived names and paths: scrubbed for display (#642 a S1),
         # run-collapsing like the helper (#642 b S2); the first | renders
         # as the name/path separator (further pipes stay literal data).
+        # Collapse-not-delete (the #1083-corrected model, install-core's
+        # re-seed pipeline): an empty entry renders as the collapsed `?`
+        # row — the announced grep -c count hides no silently dropped
+        # row. NO tr LF leg: the producer is line-based (a stream-wide
+        # tr would merge the whole list into one row — the LF leg is
+        # per-VALUE, never stream-wide).
         printf '%s\n' "$dm_missing" |
-            LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/|/ — /' -e 's/^/    /'
+            LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^$/?/' -e 's/|/ — /' -e 's/^/    /'
     fi
     # Same placement duty for registry entries OUTSIDE the given roots
     # (R-b4, the placement twin of R-a1): the early return below would
@@ -482,8 +488,10 @@ ddev_migrate_export() {
         echo "  WARNING: $(printf '%s\n' "$dm_outside" | grep -c .) registered ddev project(s)""\
  are OUTSIDE the given roots — NOT exported:"
         # Names are registry-derived: scrubbed for display (#642 a S1),
-        # run-collapsing like the helper (#642 b S2).
-        printf '%s\n' "$dm_outside" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^/    /'
+        # run-collapsing like the helper (#642 b S2). Collapse-not-delete
+        # (the #1083-corrected model — pointer to the dm_missing
+        # pipeline's class comment); no tr LF leg (line-based producer).
+        printf '%s\n' "$dm_outside" | LC_ALL=C sed -e 's/[^ -~][^ -~]*/?/g' -e 's/^$/?/' -e 's/^/    /'
     fi
     dm_list=$(ddev_migrate_projects "$dm_home/.ddev" "$@")
     [ -n "$dm_list" ] || {
@@ -880,8 +888,13 @@ ddev_migrate_latest_dir() {
 # registers it in the opencode registry and pulls images on first run.
 ddev_migrate_import() {
     _mig_entry='/usr/local/lib/opencode-permissions-kit/bin/ddev-migrate'
+    # Display twin (#1076 pr 3, the ledger's paste-me row): the fixed
+    # kit literal renders C0+DEL (echo byte-safe; vacuous even — the
+    # literal is hardcoded one line up, the update-core :1316
+    # commissioned form). Raw $_mig_entry stays the paste-me operand.
+    _mig_entry_show="$(printf '%s' "$_mig_entry" | tr -d '\000-\037\177')"
     [ "$(id -u)" = 0 ] || {
-        echo "ddev-migrate: import must run as root (sudo $_mig_entry import)"
+        echo "ddev-migrate: import must run as root (sudo $_mig_entry_show import)"
         return 1
     }
     dm_dir="${1:-$(ddev_migrate_latest_dir)}"

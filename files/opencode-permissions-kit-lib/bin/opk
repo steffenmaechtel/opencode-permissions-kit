@@ -536,10 +536,17 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
         case "$cmd" in
             ddev-hosts-check)
                 _khm=$(ddev_hosts_missing "${1:-$PWD}")
+                # Display twin (#1076 pr 3, the ledger's DDEV_WIN_HOSTS
+                # seam rows — boundary decision 3): the A4 charset strip
+                # of the path-shaped seam value (masks backslash, echo
+                # byte-safe). Vacuous-today: the seam ships its kit
+                # default, operator-only reachable. Raw $DDEV_WIN_HOSTS
+                # stays ddev_hosts_missing's operand.
+                _khm_hosts_show="$(printf '%s' "$DDEV_WIN_HOSTS" | tr -c 'A-Za-z0-9_./-' '?')"
                 if [ -z "$_khm" ]; then
-                    echo "all ddev hostnames already in $DDEV_WIN_HOSTS"
+                    echo "all ddev hostnames already in $_khm_hosts_show"
                 else
-                    echo "missing from $DDEV_WIN_HOSTS:"
+                    echo "missing from $_khm_hosts_show:"
                     printf '%s\n' "$_khm" | sed 's/^/  /'
                     echo "add them (one command each):"
                     printf '%s\n' "$_khm" | sed 's/^/  opk ddev-hosts-add /'

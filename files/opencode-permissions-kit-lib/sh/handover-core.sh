@@ -296,7 +296,13 @@ _ho_sealed_note() {
     done <"$_hsn_t"
     rm -f "$_hsn_t"
     if [ "$_hsn_n" -gt 0 ]; then
-        echo "  would leave $_hsn_n sealed .git pointer(s) untouched (git-protection, chattr +i)"
+        # Display twin (#1076 pr 3, the ledger's numeric B row): a loop
+        # counter — digits only, no byte hostility possible; C0+DEL for
+        # family uniformity, echo-side (the commissioned conversion,
+        # vacuous even — the update-core :1316 form). Raw $_hsn_n stays
+        # the -gt gate's operand.
+        _hsn_n_disp="$(printf '%s' "$_hsn_n" | tr -d '\000-\037\177')"
+        echo "  would leave $_hsn_n_disp sealed .git pointer(s) untouched (git-protection, chattr +i)"
     fi
     return 0
 }
@@ -443,6 +449,16 @@ handover_core() {
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue
         _ho_np=$(realpath -m "$_ho_a" 2>/dev/null || printf '%s' "$_ho_a")
+        # Display twin (#1076 pr 3, the operator-argv fold — the #1056
+        # fold-comment cluster): the refusal rows below render the argv
+        # value that FAILED each gate. Operator argv, C0+DEL — the
+        # renderers are ui_error/printf-family (no re-materialization
+        # leg, sh/ui.sh), so the composed rows paste faithfully.
+        # Vacuous-today is NOT claimed: argv is live operator input, the
+        # one genuinely hostile route in this file. Raw $_ho_a/$_ho_np
+        # stay every gate's, realpath's and executor's currency.
+        _ho_a_show="$(printf '%s' "$_ho_a" | tr -d '\000-\037\177')"
+        _ho_np_show="$(printf '%s' "$_ho_np" | tr -d '\000-\037\177')"
         # Same policy shape as project_path_sane: system roots AND
         # their subpaths are refused — /etc/apache2 or /usr/local/foo
         # must not pass just because they are not the exact root
@@ -461,13 +477,13 @@ handover_core() {
                 /var/games | /var/games/* | /var/lib | /var/lib/* | /var/local | /var/local/* | \
                 /var/lock | /var/lock/* | /var/log | /var/log/* | /var/mail | /var/mail/* | \
                 /var/opt | /var/opt/* | /var/run | /var/run/* | /var/spool | /var/spool/* | /var/yp | /var/yp/*)
-                _ho_err "handover: refusing system path '$_ho_np'""\
+                _ho_err "handover: refusing system path '$_ho_np_show'""\
  — hand over project trees, not system (sub)paths"
                 ;;
         esac
         case "$_ho_np" in
             /home/*) [ "$(dirname "$_ho_np")" = "/home" ] &&
-                _ho_err "handover: refusing whole home directory '$_ho_np' — hand over subpaths" ;;
+                _ho_err "handover: refusing whole home directory '$_ho_np_show' — hand over subpaths" ;;
         esac
         # Slash-terminated operands are symlink-gate-blind (0.0.44a
         # V2; dotdot final/mid components added 0.0.44b W3 — same
@@ -499,7 +515,7 @@ handover_core() {
         # cwd over-refuses there, never under.
         case "$_ho_a" in
             */ | */. | *//* | */./* | */.. | */../* | .. | ../*)
-                _ho_err "handover: '$_ho_a' carries a slash/dotdot path form — pass the path itself""\
+                _ho_err "handover: '$_ho_a_show' carries a slash/dotdot path form — pass the path itself""\
  (symlink gates cannot see through trailing slashes or .. components)"
                 ;;
         esac
@@ -515,7 +531,7 @@ handover_core() {
         # reaches this gate).
         case "$_ho_a" in
             -*)
-                _ho_err "handover: '$_ho_a' starts with a dash — pass it as './$_ho_a'""\
+                _ho_err "handover: '$_ho_a_show' starts with a dash — pass it as './$_ho_a_show'""\
  (dash-leading paths parse as command options, never as paths)"
                 ;;
         esac
@@ -530,12 +546,12 @@ handover_core() {
         if [ -f "$_ho_np" ]; then
             case "${_ho_np##*/}" in
                 .git)
-                    _ho_err "handover: refusing .git pointer '$_ho_np'""\
+                    _ho_err "handover: refusing .git pointer '$_ho_np_show'""\
  — hand over the project tree, not the pointer"
                     ;;
             esac
         fi
-        [ -e "$_ho_np" ] || _ho_err "handover: no such path: $_ho_a"
+        [ -e "$_ho_np" ] || _ho_err "handover: no such path: $_ho_a_show"
     done
     # Declared container-tree warning (#352 / #313 phase 3): when a
     # 'me' takeover covers -- or sits inside -- a tree the project
@@ -634,6 +650,14 @@ PYEOF
             else
                 printf '%s\n' "$_ho_trees" | while IFS= read -r _ho_decl; do
                     [ -n "$_ho_decl" ] || continue
+                    # Display twin (#1076 pr 3, the fold's $_ho_decl rows):
+                    # the skip/warn rows render the declared-tree value
+                    # that failed the form belt or matched the operand —
+                    # opk.json policy content (conf-derived, external),
+                    # C0+DEL printf-family (ui_detail/ui_warn). Raw
+                    # $_ho_decl stays the form gates' and realpath's
+                    # currency.
+                    _ho_decl_show="$(printf '%s' "$_ho_decl" | tr -d '\000-\037\177')"
                     # belt: only comparable relative path forms can
                     # be matched -- a STRICTER structural+shell set
                     # than doctor's path_error (which rejects globs
@@ -670,11 +694,11 @@ PYEOF
                             ;;
                     esac
                     if [ "$_ho_badform" = 1 ]; then
-                        ui_detail "declared path '$_ho_decl' skipped -- unusable form (doctor rejects it too)"
+                        ui_detail "declared path '$_ho_decl_show' skipped -- unusable form (doctor rejects it too)"
                         continue
                     fi
                     if [ "$_ho_badform" = 2 ]; then
-                        ui_detail "declared path '$_ho_decl' skipped -- unusable form (doctor accepts |&<>)"
+                        ui_detail "declared path '$_ho_decl_show' skipped -- unusable form (doctor accepts |&<>)"
                         continue
                     fi
                     _ho_tree="$(realpath -m "$_ho_policy_dir/$_ho_decl" 2>/dev/null ||
@@ -682,6 +706,11 @@ PYEOF
                     for _ho_a in "$@"; do
                         [ "$_ho_a" = "--dry-run" ] && continue
                         _ho_op="$(realpath -m "$_ho_a" 2>/dev/null || printf '%s' "$_ho_a")"
+                        # Display twin (the fold's argv operand on the
+                        # warn row, #1076 pr 3 — the class comment at the
+                        # _ho_decl twin above; fresh per-iteration value,
+                        # the loop-B twin is stale here).
+                        _ho_a_show="$(printf '%s' "$_ho_a" | tr -d '\000-\037\177')"
                         case "$_ho_op" in
                             "$_ho_tree" | "$_ho_tree"/*) ;; # operand covers/equals the tree
                             *)
@@ -691,7 +720,7 @@ PYEOF
                                 esac
                                 ;;
                         esac
-                        ui_warn "handover me: '$_ho_a' takes back the declared container tree '$_ho_decl'"
+                        ui_warn "handover me: '$_ho_a_show' takes back the declared container tree '$_ho_decl_show'"
                         ui_detail "you are taking back a declared container tree -- expect a clean rebuild of its outputs"
                         ui_detail "'opk doctor' reports the state after; re-declare nothing, rebuild the outputs"
                         break
@@ -745,10 +774,11 @@ PYEOF
         # Render strip (issue #1055): the success rows and the worker
         # recheck rows (the copy travels into both walks) print the
         # display copy; the ui_error refusals below render through
-        # printf %s — no re-materialization leg — and keep their raw
-        # operands (their control-byte leg is the render-batch six
-        # rowset). The raw operand stays every gate's and executor's
-        # currency.
+        # printf %s — no re-materialization leg — and print the same
+        # display copy since #1076 pr 3 (the operator-argv fold; the
+        # "raw operands" carve-out above named this file's rows as the
+        # render batch's). The raw operand stays every gate's and
+        # executor's currency.
         _ho_a_show=$(_ho_show "$_ho_a")
         # [ -L ] refuse + race-aware executors (review 0.0.39h F10;
         # TOCTOU window closed 0.0.43a F16; slash-form bypass closed
@@ -799,7 +829,7 @@ PYEOF
         # The owalk needs no leaf gate: chown -h is an lchown, safe
         # on a link operand by construction (#761 a C1).
         if [ -L "$_ho_a" ]; then
-            ui_error "handover: '$_ho_a' is a symlink — refusing (recursive chown/chmod follow it)"
+            ui_error "handover: '$_ho_a_show' is a symlink — refusing (recursive chown/chmod follow it)"
             _ho_rc=1
             continue
         fi
@@ -808,7 +838,8 @@ PYEOF
         # like the leaf refuse (a skip counts as a failed path, the
         # run continues with the remaining operands).
         if ! _ho_chain_sane "$_ho_a"; then
-            ui_error "handover: '$_ho_a' crosses a symlinked path component — refusing (recursive chown/chmod would follow it)"
+            ui_error "handover: '$_ho_a_show' crosses a symlinked path component —""\
+ refusing (recursive chown/chmod would follow it)"
             _ho_rc=1
             continue
         fi
@@ -821,7 +852,7 @@ PYEOF
                 _ho_owalk "$_ho_a" "$_ho_user" "$_ho_group" "$_ho_a_show"; then
                 printf '%s\n' "  handover: $_ho_a_show -> $_ho_user:$_ho_group_show"
             else
-                ui_error "handover failed: $_ho_a"
+                ui_error "handover failed: $_ho_a_show"
                 _ho_rc=1
             fi
         else
@@ -831,7 +862,7 @@ PYEOF
                 _ho_gwalk "$_ho_a" "$_ho_a_show"; then
                 printf '%s\n' "  handover: $_ho_a_show -> $_ho_user:$_ho_group_show"
             else
-                ui_error "handover failed: $_ho_a"
+                ui_error "handover failed: $_ho_a_show"
                 _ho_rc=1
             fi
         fi

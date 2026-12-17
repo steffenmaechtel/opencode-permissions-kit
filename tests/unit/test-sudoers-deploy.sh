@@ -436,6 +436,40 @@ check "planted dir: no sudoers.d link flipped" test ! -e "$WORK/plant-sdd/openco
 check_live "sudoers gate probes at the write's authority (#1037)" \
     "$LIB" -qF 'if _sd_sudo test -d "$_sd_conf/sudoers"; then'
 
+# --- #1076 pr 3: the env-seam echo rows (construct + row pins) ---------------
+# The three seam twins are vacuous-today (kit defaults ship; operator-only
+# reachable) — construct pins on the assignments, row pins per converted
+# row (the #1088 a Q4 shape). The two identical "not kit-owned" note rows
+# share a count pin (2).
+check_live "sudoers template twin assigned (construct pin, #1076 pr 3)" \
+    "$LIB" -Fq '_sd_template_show="$(printf'
+check_live "sudoers conf twin assigned (construct pin, #1076 pr 3)" \
+    "$LIB" -Fq '_sd_conf_show="$(printf'
+check_live "sudoers d twin assigned (construct pin, #1076 pr 3)" \
+    "$LIB" -Fq '_sd_d_show="$(printf'
+check_live "template-missing row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq 'template not found: $_sd_template_show'
+check_live "render-failed row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq 'cannot render sudoers template: $_sd_template_show'
+check_live "mkdir-failed row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq 'cannot create $_sd_conf_show'
+check_live "planted-dir row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq '$_sd_conf_show/sudoers is a directory'
+check_live "stage-failed row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq 'cannot stage sudoers in $_sd_conf_show'
+check_live "install-failed row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq 'cannot install sudoers to $_sd_conf_show'
+check_live "link-failed row renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq 'cannot link sudoers into $_sd_d_show'
+check_live "legacy-symlink note renders the twin (row pin, #1076 pr 3)" \
+    "$LIB" -Fq 'legacy sudoers symlink ${_sd_d_show}/opencode'
+_sd_d_note_n="$(live_src "$LIB" | grep -cF '${_sd_d_show}/opencode is not kit-owned' || true)"
+if [ "$_sd_d_note_n" = 2 ]; then
+    pass "both not-kit-owned notes render the twin (count pin 2, #1076 pr 3)"
+else
+    fail "not-kit-owned notes: $_sd_d_note_n of 2 carry the twin spelling (#1076 pr 3)"
+fi
+
 # --- summary ---------------------------------------------------------------
 
 echo ""

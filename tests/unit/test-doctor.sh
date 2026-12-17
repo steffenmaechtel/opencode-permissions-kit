@@ -2417,6 +2417,16 @@ live_src "$DOCTOR" | grep -F "printf" | grep -qF 'ui.sh exists but is not readab
     pass "unreadable-ui.sh row renders through printf (#953)" ||
     fail "unreadable-ui.sh row must render through printf (#953)"
 
+# --- #1076 pr 3: the pairing-guard literal rows -----------------------------
+check_live "ui guard twin assigned (construct pin, #1076 pr 3)" \
+    "$DOCTOR" -Fq '_dup_disp="$(printf'
+check_live "ui guard row renders the twin (row pin, #1076 pr 3)" \
+    "$DOCTOR" -Fq "function '\$_dup_disp' missing"
+check_live "doctor-core guard twin assigned (construct pin, #1076 pr 3)" \
+    "$DOCTOR" -Fq '_dpg_disp="$(printf'
+check_live "doctor-core guard row renders the twin (row pin, #1076 pr 3)" \
+    "$DOCTOR" -Fq "function '\$_dpg_disp' missing"
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

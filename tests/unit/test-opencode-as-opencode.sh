@@ -1728,4 +1728,10 @@ live_src "$WRAPPER_FILE" | grep -F "printf" | grep -qF 'as-opencode-core.sh not 
     pass "not-found row renders through printf (#953)" ||
     fail "not-found row must render through printf (#953)"
 
+# --- #1076 pr 3: the pairing-guard literal row ------------------------------
+check_live "wrapper guard twin assigned (construct pin, #1076 pr 3)" \
+    "$WRAPPER_FILE" -Fq '_wpg_disp="$(printf'
+check_live "wrapper guard row renders the twin (row pin, #1076 pr 3)" \
+    "$WRAPPER_FILE" -Fq 'version-skewed ($_wpg_disp missing)'
+
 suite_done "wrapper tests"
