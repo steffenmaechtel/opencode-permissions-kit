@@ -567,3 +567,11 @@ else
 fi
 
 echo "  ${GREEN}Passed: $passed${NC}"
+
+if [ "$failures" -gt 0 ]; then
+    echo "  ${RED}Failed: $failures${NC}"
+    exit 1
+else
+    echo "  All git-config tests passed."
+fi
+echo ""

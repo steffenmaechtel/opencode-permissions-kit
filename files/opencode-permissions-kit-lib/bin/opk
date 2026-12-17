@@ -40,9 +40,11 @@ LIBDIR="$(cd "$(dirname "$SELF")/.." && pwd -P)"
 # renders whatever path the checkout sits at, so the strip covers the
 # census's invocation-path class. The strip masks backslash and the
 # renderers are printf-family (sh/ui.sh, opk's fallback ui_error), so
-# the rows stay byte-safe. Raw $LIBDIR stays every resolver/executor
-# operand.
-_libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+# the rows stay byte-safe. The raw-degrade fallback keeps the refusal's
+# expected-path text faithful when tr is unavailable (the S1 pattern,
+# the status.sh sibling twin carries it too; #1097 b B4). Raw $LIBDIR
+# stays every resolver/executor operand.
+_libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')" || _libdir_show="$LIBDIR"
 
 # Shared UI helpers — same visual language as every kit script (labeled
 # error lines, colors off when piped). $LIBDIR is resolved above.
@@ -542,7 +544,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
                         exit 1
                     }
                     "$2" "$3"
-                ' _ "$LIBDIR/sh/ddev-hosts.sh" "$_libdir_show/sh/ddev-hosts.sh" "$_kitfn" "${1:-$PWD}"
+                ' _ "$LIBDIR/sh/ddev-hosts.sh" "$_kitfn" "${1:-$PWD}" "$_libdir_show/sh/ddev-hosts.sh"
         fi
         case "$cmd" in
             ddev-hosts-check)
@@ -810,7 +812,13 @@ OPENCODE_USER is empty or missing (fell back to 'opencode')"
             id -u "$_es_user" >/dev/null 2>&1 || _es_err "ensure-shared: user '$_es_user' does not exist"
         fi
         _es_helper="$LIBDIR/bin/ddev-as-opencode"
-        [ -f "$_es_helper" ] || _es_err "ensure-shared: $_es_helper not found — is the kit installed?"
+        # Display twin (#1097 b B3, the M1 class through a derived
+        # variable): the two rows below render the helper path — A4
+        # charset strip (path-shaped, derived from $LIBDIR; masks
+        # backslash, printf-family renderers byte-safe). Raw $_es_helper
+        # stays the -f probe's and both exec lines' operand.
+        _es_helper_show="$(printf '%s' "$_es_helper" | tr -c 'A-Za-z0-9_./-' '?')"
+        [ -f "$_es_helper" ] || _es_err "ensure-shared: $_es_helper_show not found — is the kit installed?"
         # Deliberately NO readability/exec guard (#946, per-arm semantics):
         # the helper executes as the TARGET user (`sudo -u`), so a
         # caller-side probe would wrong-refuse (the developer may lack
@@ -851,7 +859,7 @@ OPENCODE_USER is empty or missing (fell back to 'opencode')"
             # checkout's own path — developer-controlled, no
             # hostile-cwd input, but not quote-free by contract). The
             # actual path is on the info row above.
-            ui_detail "      sudo -u $_es_user $_es_helper --opk-ensure-shared \"<project>/.ddev\""
+            ui_detail "      sudo -u $_es_user $_es_helper_show --opk-ensure-shared \"<project>/.ddev\""
             exit "$_es_rc"
         fi
         ;;

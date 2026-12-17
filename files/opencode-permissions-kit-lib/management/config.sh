@@ -91,8 +91,11 @@ LIBDIR="/usr/local/lib/opencode-permissions-kit"
 # rows below render the A4 charset strip of the path-shaped kit constant
 # (vacuous-today — hardcoded two lines up; family uniformity, "vacuous
 # even" per the update-core :1316 commissioned form). ui_error/die
-# render printf-family. Raw $LIBDIR stays every resolver operand.
-_libdir_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+# render printf-family. The raw-degrade fallback keeps a tr-missing host
+# from aborting config.sh un-named AT SOURCE under set -eu (the S2
+# class — this file's twin runs top-level; #1097 b B2). Raw $LIBDIR
+# stays every resolver operand.
+_libdir_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')" || _libdir_disp="$LIBDIR"
 
 # === Shared UI helpers ===
 # Checkout copy first, then the deployed library; a plain fallback keeps

@@ -4175,10 +4175,20 @@ check_live "pr3: declared-tree twin assigned (construct pin, #1076 pr 3)" \
 # --- wsl guard literal, config.sh's die rows ------------------------------
 check_live "opk libdir twin assigned (construct pin, #1097 a M1)" \
     "$KIT" -Fq '_libdir_show="$(printf'
+check_live "opk libdir twin raw-degrade fallback armed (#1097 b B4)" \
+    "$KIT" -Fq '|| _libdir_show="$LIBDIR"'
 check_live "opk wsl guard twin assigned (construct pin, #1097 a M2)" \
     "$KIT" -Fq '_wsl_fn_disp="$(printf'
 check_live "opk wsl guard row renders the twin (row pin, #1097 a M2)" \
     "$KIT" -Fq "version-skewed (\$_wsl_fn_disp missing)"
+check_live "opk handover resolver row renders the twin (row pin, #1097 b T4)" \
+    "$KIT" -Fq 'handover: handover-core.sh not found (expected $_libdir_show/sh/handover-core.sh)'
+check_live "opk es-helper twin assigned (construct pin, #1097 b B3)" \
+    "$KIT" -Fq '_es_helper_show="$(printf'
+check_live "opk es-helper not-found row renders the twin (row pin, #1097 b B3)" \
+    "$KIT" -Fq 'ensure-shared: $_es_helper_show not found'
+check_live "opk es-helper paste-me row renders the twin (row pin, #1097 b B3)" \
+    "$KIT" -Fq -- '$_es_helper_show --opk-ensure-shared'
 check_live "opk status resolver row renders the twin (row pin, #1097 a M1)" \
     "$KIT" -Fq '$_libdir_show/management/status.sh not found'
 check_live "opk status-unreadable row renders the twin (row pin, #1097 a M1)" \
@@ -4217,11 +4227,21 @@ else
 fi
 check_live "opk worker missing-from row renders the display arg (row pin, #1097 a M1)" \
     "$KIT" -Fq 'mid-run\n" "$2" "$4"'
+# Operand-order leg (#1097 b T1/T2): the scramble this round caught put
+# the display arg at slot 2 with the body written for slot 4 — the
+# per-line fragments above cannot see order. This pin anchors the arg
+# list itself: fn, then dir, then display LAST (the body binds $2=fn,
+# $3=dir, $4=display). Deleting or re-ordering any of the three args
+# reds this fragment.
+check_live "opk worker arg list: fn, dir, display-last (order pin, #1097 b T1)" \
+    "$KIT" -Fq '"$_kitfn" "${1:-$PWD}" "$_libdir_show'
 check_live "config libdir twin assigned (construct pin, #1097 a M3)" \
     "$CONFIG_SH" -Fq '_libdir_disp="$(printf'
 check_live "config library-missing die renders the twin (row pin, #1097 a M3)" \
     "$CONFIG_SH" -Fq 'Library missing at $_libdir_disp'
 check_live "config template-missing die renders the twin (row pin, #1097 a M3)" \
     "$CONFIG_SH" -Fq ', $_libdir_disp/templates/opencode.jsonc'
+check_live "config libdir twin raw-degrade fallback armed (#1097 b B2)" \
+    "$CONFIG_SH" -Fq '|| _libdir_disp="$LIBDIR"'
 
 suite_done "CLI dispatcher tests"

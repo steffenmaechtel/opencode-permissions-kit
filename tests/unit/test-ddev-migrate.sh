@@ -3019,6 +3019,8 @@ live_src "$MIG" | grep -F "printf '%s\\n'" | grep -qF '"    dump: $DD_MIG_DUMP_D
 # drive shape); the dm_outside and bin arms carry construct pins.
 check_live "import paste-me twin assigned (construct pin, #1076 pr 3)" \
     "$MIG" -Fq '_mig_entry_show="$(printf'
+check_live "import paste-me twin carries the A4 strip class (#1097 b T5)" \
+    "$MIG" -Fq "_mig_entry_show=\"\$(printf '%s' \"\$_mig_entry\" | tr -c"
 check_live "import paste-me row renders the twin (row pin, #1076 pr 3)" \
     "$MIG" -Fq 'sudo $_mig_entry_show import'
 check_live "dm_missing pipeline arms the collapse row (#1076 pr 3)" \
