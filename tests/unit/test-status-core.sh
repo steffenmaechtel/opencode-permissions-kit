@@ -562,6 +562,46 @@ if ! printf '%s' "$_out" | grep -qF 'sticky bit missing' &&
 else
     fail "git-heal section: healed control fired (#653 W1; out=$(printf '%s' "$_out" | grep -E 'heal drift|planted' | head -3))"
 fi
+# #912 (the detector-probe false-clean class, the doctor twin): the
+# planted probe kept find's stderr suppressed and piped the count
+# through wc, so a find that could not run (unreadable or vanished
+# hooks dir) yielded 0 and the row silently skipped. A PATH stub
+# failing ONLY on the fixture hooks operand forces that death through
+# the intended arm; the run must render the skip row with find's own
+# cause, never a planted row. (The probe's mktemp-degradation arm is
+# unreachable here — the section's list mktemps abort first — and
+# stays unpinned, recorded as the accepted residual.)
+_912_find="$(command -v find)"
+mkdir -p "$WORK/ghs/findfail912"
+cat >"$WORK/ghs/findfail912/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$WORK/ghs/drift/clone/.git/hooks" ] && { echo "find: '\$1': Permission denied" >&2; exit 1; }
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$WORK/ghs/findfail912/find"
+_ghd_reset
+_out=$(
+    (
+        PATH="$WORK/ghs/findfail912:$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/ghs/devhome/.gitconfig"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$GH_CORE"
+        DEFAULT_USER="$(id -un)"
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs/lib"
+        PROJECTS_CONF="$WORK/ghs/projects.conf"
+        status_section_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -qF "hooks not checked in $WORK/ghs/drift/clone/.git/hooks — scan failed" &&
+    printf '%s' "$_out" | grep -qF 'Permission denied' &&
+    ! printf '%s' "$_out" | grep -qF 'non-sample entries'; then
+    pass "git-heal section: a dead hooks find renders the skip row, not a clean zero (#912)"
+else
+    fail "git-heal section: planted skip row missing (#912; out=$(printf '%s' "$_out" | grep -F 'planted' | head -2))"
+fi
 # Owner-mismatch arm: a FORMAT-AWARE stat stub (the detstub twin keys
 # on the last arg only and would corrupt the %A legs). %A on the
 # gitdir reports the healed sticky shape (the sticky row stays quiet —

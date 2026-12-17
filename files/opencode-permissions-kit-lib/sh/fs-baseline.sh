@@ -763,21 +763,36 @@ _fsb_heal_pin() {
 # hook planted before it keeps its exec bit and content. Informational
 # and uncounted (removal stays a human decision; the #653 detection
 # surface automates the report). Called for the main gitdir AND every
-# module gitdir. The wc guard degrades on a missing wc OR a failed find
-# (both stderr-suppressed) to "no warn" instead of aborting the
-# caller's set -e — the warn is informational, never load-bearing
-# (#655 b S1 pins the degraded branch).
+# module gitdir. The wc guard degrades on a missing wc to "no warn"
+# instead of aborting the caller's set -e — the warn is informational,
+# never load-bearing (#655 b S1 pins the degraded branch). A dead find
+# is NOT a clean zero: find's stderr is kept in a side file and a
+# non-empty one prints its own skip line naming the dir — an unreadable
+# or vanished hooks dir used to read as "no planted hooks", the exact
+# blind spot this warn exists for (the ddev-migrate detector idiom).
 _fsb_heal_hookwarn() {
     _fshw_gd=$1
     [ -d "$_fshw_gd/hooks" ] && [ ! -L "$_fshw_gd/hooks" ] || return 0
     # One TYPE line per entry (#785 a A1 sweep, the status/doctor twins'
     # class): a newline inside an entry's name cannot inflate the count.
+    _fshw_err=$(mktemp) || {
+        printf '  warn: git heal: hooks not scanned in %s/hooks — mktemp failed (is $TMPDIR writable?)\n' \
+            "$_fshw_gd" >&2
+        return 0
+    }
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_fshw_err"
+    fi
     _fshw_ns=$(_fsb_sudo find "$_fshw_gd/hooks" -mindepth 1 -maxdepth 1 \
-        ! -name '*.sample' -printf '%y\n' 2>/dev/null | wc -l 2>/dev/null || printf '0')
-    if [ "${_fshw_ns:-0}" -gt 0 ] 2>/dev/null; then
+        ! -name '*.sample' -printf '%y\n' 2>"$_fshw_err" | wc -l 2>/dev/null || printf '0')
+    if [ -s "$_fshw_err" ]; then
+        printf '  warn: git heal: hooks not scanned in %s/hooks — find failed (%s)\n' \
+            "$_fshw_gd" "$(head -1 "$_fshw_err")" >&2
+    elif [ "${_fshw_ns:-0}" -gt 0 ] 2>/dev/null; then
         printf '  warn: git heal: %s non-sample entries in %s/hooks — remove manually\n' \
             "$_fshw_ns" "$(printf '%s' "$_fshw_gd" | tr -d '\000-\037\177')" >&2
     fi
+    rm -f "$_fshw_err"
     return 0
 }
 

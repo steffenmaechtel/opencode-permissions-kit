@@ -464,15 +464,45 @@ ddev_devowned_flag() {
 # developer's own umask business and deliberately not reported. Heavy
 # generated subtrees are pruned like the heal itself (db_snapshots is
 # chmod 0777 by ddev, import dumps are transient). One capped entry is
-# enough (-quit); the .ddev start dir is included in the walk.
+# enough (-quit); the .ddev start dir is included in the walk. A scan
+# that could not run (unreadable subtree, vanished mid-scan, mktemp
+# failure) is NOT a clean "no drift": find's stderr is kept in a side
+# file, and any failure keeps rc 1 (the caller's no-verdict meaning)
+# while the dir names itself on stderr — UI_SILENT-gated, the
+# ddev-migrate detector idiom.
 ddev_reshare_needed() {
     _drn_dir="${1:-}"
     _drn_user="${2:-}"
     [ -n "$_drn_dir" ] && [ -d "$_drn_dir" ] || return 1
     [ -n "$_drn_user" ] || return 1
-    [ -n "$(find "$_drn_dir" \
-        -type d \( -name db_snapshots -o -name import-db -o -name import-files \) -prune -o \
-        ! -perm -g+w -user "$_drn_user" -print -quit 2>/dev/null)" ]
+    _drn_err=$(mktemp) || _drn_err=""
+    _drn_hit=""
+    _drn_note=""
+    if [ -z "$_drn_err" ]; then
+        _drn_note="group-write check skipped (mktemp failed — check TMPDIR / /tmp)"
+    else
+        if command -v _tmp_track >/dev/null 2>&1; then
+            _tmp_track "$_drn_err"
+        fi
+        # The `|| _drn_hit=""` keeps the assignment rc-0 under the
+        # callers' set -e (a dead find must not abort the run — the
+        # side file, not the rc, is the failure signal).
+        _drn_hit=$(find "$_drn_dir" \
+            -type d \( -name db_snapshots -o -name import-db -o -name import-files \) -prune -o \
+            ! -perm -g+w -user "$_drn_user" -print -quit 2>"$_drn_err") || _drn_hit=""
+        # A real hit is never suppressed by an unrelated stderr line;
+        # the note fires only over an empty (no-verdict) result.
+        if [ -s "$_drn_err" ] && [ -z "$_drn_hit" ]; then
+            _drn_note="group-write check skipped ($(head -1 "$_drn_err" | tr -d '\000-\037\177'))"
+            _drn_hit=""
+        fi
+        rm -f "$_drn_err"
+    fi
+    if [ -n "$_drn_note" ] && [ "${UI_SILENT:-0}" != 1 ]; then
+        _drn_show="$(printf '%s\n' "$_drn_dir" | tr -d '\000-\037\177')"
+        printf '%s\n' "  WARNING: ddev share: $_drn_show — $_drn_note" >&2
+    fi
+    [ -n "$_drn_hit" ]
 }
 
 # Bump when the scan's semantics change (new prune rules, new targets) —

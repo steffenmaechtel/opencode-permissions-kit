@@ -199,7 +199,9 @@ norm, absence warns); re-apply via
 `sudo opk update --refresh` (bare `sudo opk update` re-heals storage
 gitdirs only), a `repo keys`
 warn for suspicious repo-scope config
-keys, a `planted` warn for non-`.sample` hook content, and `worktree`
+keys, a `planted` warn for non-`.sample` hook content (an unreadable or
+vanished `hooks` dir renders a `planted` skip note naming the cause
+instead of a silent zero), and `worktree`
 warns for the registration pointer arms (display-only either way). A marker is an
 existing regular file (a
 symlink to one counts; a dangling symlink or a directory named
@@ -530,7 +532,9 @@ settings directories (a different writer); both failure modes live in
 
 Re-assert group-write on a `.ddev` tree a ddev run left without it — the
 short form of the fix `opk status` prints for its
-`ddev share … group-write missing` line. Needed for agent-side ddev
+`ddev share … group-write missing` line. A `.ddev` tree the scan cannot
+walk renders a `WARNING` skip note instead of a silent clean; no drift
+row is claimed for a tree that was not actually scanned. Needed for agent-side ddev
 sessions (they run without the healing hook), for ddev installs older
 than 1.25.6 (every invocation re-capped the modes), and for the
 tree-creating commands' explicit `0755`/`0644` writes, which ddev 1.25.6
@@ -747,7 +751,8 @@ norm, absence warns), a `repo keys` warn for suspicious repo-scope config
 keys (`core.fsmonitor`, `core.hooksPath`, `core.pager`, `core.editor`
 — the row names the keys; the agent-writable surface the issue
 names), a `planted` warn for non-`.sample` entries in
-`.git/hooks`, and `worktree` warns for registration pointer files that
+`.git/hooks` (an unreadable or vanished `hooks` dir renders a
+`planted` skip note naming the cause instead of a silent zero), and `worktree` warns for registration pointer files that
 left the healed contract (developer-owned; classic trees also sticky
 collection, no group write — the storage layout leaves them
 group-writable by design) or for a worktree's `.git` pointer that no

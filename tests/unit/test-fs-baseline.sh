@@ -574,6 +574,42 @@ else
     pass "heal: missing wc must not emit the warn (b S1)"
 fi
 
+# #912 (the detector-probe false-clean class): the hookwarn kept find's
+# stderr suppressed and piped the count through wc, so a find that
+# could not run (unreadable or vanished hooks dir) yielded 0 and the
+# warn silently skipped. A PATH stub failing ONLY on the fixture hooks
+# operand forces that death; the heal must stay rc 0 (the warn is
+# informational) and print its own skip line naming find's cause,
+# never the planted warn. (The probe's mktemp-degradation arm is
+# unreachable here — fs_baseline_root's own list mktemps abort first —
+# and stays unpinned, recorded as the accepted residual.)
+HG12="$WORK/healhookfindfail"
+HG12BIN="$WORK/healhookfindfail-bin"
+mkdir -p "$HG12/proj/.git/hooks" "$HG12BIN"
+printf 'c\n' >"$HG12/proj/.git/config"
+: >"$HG12/proj/.git/hooks/pre-commit"
+_912_find="$(command -v find)"
+cat >"$HG12BIN/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$HG12/proj/.git/hooks" ] && { echo "find: '\$1': Permission denied" >&2; exit 1; }
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$HG12BIN/find"
+HG12RC=0
+HG12OUT="$(FS_SUDO="" PATH="$HG12BIN:$PATH" \
+    sh -c '. "$1" && fs_baseline_root "$2" "$3" && echo BASELINE-RC0' \
+    _ "$LIB" "$HG12/proj" "$HGGRP" 2>&1)" || HG12RC=$?
+assert_eq "heal: a dead hooks find keeps the baseline green (rc 0, #912)" "0" "$HG12RC"
+if printf '%s\n' "$HG12OUT" | grep -qF 'hooks not scanned in' &&
+    printf '%s\n' "$HG12OUT" | grep -qF "$HG12/proj/.git/hooks — find failed" &&
+    printf '%s\n' "$HG12OUT" | grep -qF 'Permission denied' &&
+    printf '%s\n' "$HG12OUT" | grep -qF 'BASELINE-RC0' &&
+    ! printf '%s\n' "$HG12OUT" | grep -qF 'non-sample entries'; then
+    pass "heal: a dead hooks find renders its skip line, not a clean zero (#912)"
+else
+    fail "heal: hookwarn skip line missing (#912; out=$(printf '%s\n' "$HG12OUT" | grep -F 'hooks' | head -2))"
+fi
+
 # S6: the ==0 control arm — a samples-only hooks dir stays silent
 # (HG4 carries only pre-commit.sample; capture the driver output).
 HG4OUT="$(FS_SUDO="" sh -c '. "$1" && _fsb_heal_git "$2/" "$3"' _ "$LIB" "$HG4/proj2" "$HGGRP" 2>&1)"

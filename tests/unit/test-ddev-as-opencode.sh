@@ -96,7 +96,8 @@ _trap_cleanup() {
         "${RACESTUB:-}" "${RACESP:-}" "${RACESPS:-}" "${RACEC:-}" \
         "${RACECT:-}" "${RACEF:-}" "${RACEFT:-}" "${_112_dir:-}" \
         "${CB285:-}" "${SWAPF:-}" "${SWAPB:-}" "${SWAPR:-}" \
-        "${SWAPRB:-}" "${D2_dir:-}" "${D7STUB:-}" "${_696_dir:-}"
+        "${SWAPRB:-}" "${D2_dir:-}" "${D7STUB:-}" "${_696_dir:-}" \
+        "${RN912BIN:-}"
 }
 trap _trap_cleanup EXIT INT TERM
 
@@ -1452,16 +1453,62 @@ chmod 2775 "$RN/proj/.ddev/commands"
 check "reshare detect: pruned db_snapshots does not count (heal parity)" \
     sh -c ". \"\$1\" && ! ddev_reshare_needed \"\$2/proj/.ddev\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
 # 0.0.46a F6: description corrected — this pins find's UNKNOWN-user
-# error path (stderr swallowed, output empty, `!` holds); the -user
+# error path (the stderr lands in the predicate's side file; since
+# #912 it prints its own skip note, muted here so the suite output
+# stays clean — output stays empty, `!` holds); the -user
 # filter's exclusivity against a live second user is real but would
 # need root to construct and stays unpinned.
-if (. "$HANDOVER" && ! ddev_reshare_needed "$RN/proj/.ddev" "opencode-no-such-user-424242"); then
+if (. "$HANDOVER" && ! ddev_reshare_needed "$RN/proj/.ddev" "opencode-no-such-user-424242" 2>/dev/null); then
     pass "reshare detect: unknown user yields no findings (find -user error path; live second-user exclusivity needs root)"
 else
     fail "reshare detect: unknown user yields no findings (find -user error path; live second-user exclusivity needs root)"
 fi
 check "reshare detect: missing dir is a clean no-need" \
     sh -c ". \"\$1\" && ! ddev_reshare_needed \"\$2/does-not-exist\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
+# --- #912 (the detector-probe false-clean class) -----------------------
+# The probe suppressed find's stderr and read empty output as "no
+# reshare needed", silently skipping the report for a tree the walk
+# could not see (unreadable subtree, vanished mid-scan). A PATH stub
+# failing ONLY on the fixture .ddev operand forces that death; the
+# predicate must stay rc 1 (no verdict — the caller's `|| continue`
+# meaning) and the dir must name itself on stderr. The drift is
+# planted first, so the control proves the same fixture still
+# DETECTS with a healthy find — the stub arm's rc 1 is the no-verdict
+# arm, not the healthy-no-drift arm. mktemp-degradation twin: TMPDIR
+# at a nonexistent dir — mktemp is the predicate's first temp, so the
+# arm is reachable here.
+chmod 644 "$RN/proj/.ddev/config.yaml"
+_912_find="$(command -v find)"
+RN912BIN=$(mktemp -d)
+cat >"$RN912BIN/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$RN/proj/.ddev" ] && { echo "find: '\$1': Permission denied" >&2; exit 1; }
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$RN912BIN/find"
+_912_rc=0
+_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1" && ddev_reshare_needed "$2/proj/.ddev" "$3"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || _912_rc=$?
+if [ "$_912_rc" = 1 ] &&
+    printf '%s\n' "$_912_out" | grep -qF 'WARNING: ddev share:' &&
+    printf '%s\n' "$_912_out" | grep -qF 'group-write check skipped' &&
+    printf '%s\n' "$_912_out" | grep -qF 'Permission denied'; then
+    pass "reshare detect: a dead find renders the skip note and stays no-verdict (#912)"
+else
+    fail "reshare detect: #912 skip note missing (rc=$_912_rc; out=$_912_out)"
+fi
+check "reshare detect: the drifted fixture still detects with a healthy find (#912 control)" \
+    sh -c ". \"\$1\" && ddev_reshare_needed \"\$2/proj/.ddev\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
+_912_rc=0
+_912_out="$(TMPDIR="$RN912BIN/no-tmpdir" sh -c '. "$1" && ddev_reshare_needed "$2/proj/.ddev" "$3"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || _912_rc=$?
+if [ "$_912_rc" = 1 ] &&
+    printf '%s\n' "$_912_out" | grep -qF 'group-write check skipped (mktemp failed'; then
+    pass "reshare detect: a failing mktemp renders its own skip note (#912)"
+else
+    fail "reshare detect: #912 mktemp note missing (rc=$_912_rc; out=$_912_out)"
+fi
+chmod 664 "$RN/proj/.ddev/config.yaml"
 if live_src "$STATUS_CORE" | grep -q 'ddev_reshare_needed' &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "ddev share"'; then
     pass "reshare detect: status.sh wires ddev_reshare_needed per project root"

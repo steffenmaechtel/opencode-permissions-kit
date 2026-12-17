@@ -695,6 +695,64 @@ if ! printf '%s' "$_out" | grep -qF 'sticky bit missing' &&
 else
     fail "doctor git-heal: healed control fired (#653 W1; out=$(printf '%s' "$_out" | grep -E 'heal drift|planted' | head -3))"
 fi
+# #912 (the detector-probe false-clean class): the planted probe kept
+# find's stderr suppressed and piped the count through wc, so a find
+# that could not run (unreadable or vanished hooks dir) yielded 0 and
+# the row silently skipped. A PATH stub failing ONLY on the fixture
+# hooks operand forces that death through the intended arm; the run
+# must render the skip row with find's own cause, never a planted row.
+_912_find="$(command -v find)"
+mkdir -p "$WORK/dgh/findfail912"
+cat >"$WORK/dgh/findfail912/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$WORK/dgh/proj/.git/hooks" ] && { echo "find: '\$1': Permission denied" >&2; exit 1; }
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$WORK/dgh/findfail912/find"
+_ddr_reset
+_out=$(
+    (
+        PATH="$WORK/dgh/findfail912:$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/dgh/devhome/.gitconfig" \
+            GH_LIBDIR="$WORK/dgh/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        INSTALL_CONF="$WORK/dgh/install.conf"
+        DOCTOR_ROOT="$WORK/dgh/proj"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -qF "hooks not checked in $WORK/dgh/proj/.git/hooks — scan failed" &&
+    printf '%s' "$_out" | grep -qF 'Permission denied' &&
+    ! printf '%s' "$_out" | grep -qF 'non-sample entries'; then
+    pass "doctor git-heal: a dead hooks find renders the skip row, not a clean zero (#912)"
+else
+    fail "doctor git-heal: planted skip row missing (#912; out=$(printf '%s' "$_out" | grep -F 'planted' | head -2))"
+fi
+# #912 mktemp-degradation arm: doctor_git_heal mktemps nothing before
+# the probe, so a TMPDIR pointing at a nonexistent dir reaches the
+# probe's own mktemp — its own skip row must render, the planted row
+# stays silent.
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 TMPDIR="$WORK/dgh/no-tmpdir-912" \
+            GH_GITCONFIG="$WORK/dgh/devhome/.gitconfig" GH_LIBDIR="$WORK/dgh/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        INSTALL_CONF="$WORK/dgh/install.conf"
+        DOCTOR_ROOT="$WORK/dgh/proj"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -qF "hooks not checked in $WORK/dgh/proj/.git/hooks — mktemp failed" &&
+    ! printf '%s' "$_out" | grep -qF 'non-sample entries'; then
+    pass "doctor git-heal: a failing mktemp renders its own skip row (#912)"
+else
+    fail "doctor git-heal: mktemp skip row missing (#912; out=$(printf '%s' "$_out" | grep -F 'planted' | head -2))"
+fi
 # Owner-mismatch arm: FORMAT-AWARE stat stub (a last-arg-keyed stub
 # would corrupt the %A legs). %A on the gitdir reports the healed
 # sticky shape, %U on config a foreign owner, everything else the real

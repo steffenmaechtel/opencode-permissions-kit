@@ -954,13 +954,30 @@ status_section_git_heal() {
         # inflate it (the -print form counted one such file as 2).
         _st_gh_hk="$_st_gh_gd/hooks"
         if [ -d "$_st_gh_hk" ] && [ ! -L "$_st_gh_hk" ]; then
-            _st_gh_ns=$(find "$_st_gh_hk" -mindepth 1 -maxdepth 1 \
-                ! -name '*.sample' -printf '%y\n' 2>/dev/null | wc -l 2>/dev/null || printf '0')
-            if [ "${_st_gh_ns:-0}" -gt 0 ] 2>/dev/null; then
-                ui_kv_warn "planted" "$_st_gh_ns non-sample entries in ${_st_gh_gkey}/hooks"
-                ui_detail "(planted content survives the heal — it runs only if the"
-                ui_detail "entry is executable and that git call uses .git/hooks;"
-                ui_detail "inspect and remove manually)"
+            # find's stderr is kept in a side file (the ddev-migrate
+            # detector idiom): a dead find piped nothing into wc and the
+            # count read 0 — "no planted hooks" — over exactly the
+            # unreadable or mid-scan-vanished hooks dir this row exists
+            # to catch. A scan that could not run prints its own skip
+            # row (counted; ui_kv_warn's silent guard keeps the muted
+            # report mode's contract) instead of the clean zero.
+            _st_gh_err=$(mktemp) || _st_gh_err=""
+            if [ -z "$_st_gh_err" ]; then
+                ui_kv_warn "planted" "hooks not checked in ${_st_gh_gkey}/hooks — mktemp failed (check TMPDIR / /tmp)"
+            else
+                command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$_st_gh_err"
+                _st_gh_ns=$(find "$_st_gh_hk" -mindepth 1 -maxdepth 1 \
+                    ! -name '*.sample' -printf '%y\n' 2>"$_st_gh_err" | wc -l 2>/dev/null || printf '0')
+                if [ -s "$_st_gh_err" ]; then
+                    ui_kv_warn "planted" "hooks not checked in ${_st_gh_gkey}/hooks — scan failed"
+                    ui_detail "($(head -1 "$_st_gh_err" | tr -d '\000-\037\177'))"
+                elif [ "${_st_gh_ns:-0}" -gt 0 ] 2>/dev/null; then
+                    ui_kv_warn "planted" "$_st_gh_ns non-sample entries in ${_st_gh_gkey}/hooks"
+                    ui_detail "(planted content survives the heal — it runs only if the"
+                    ui_detail "entry is executable and that git call uses .git/hooks;"
+                    ui_detail "inspect and remove manually)"
+                fi
+                rm -f "$_st_gh_err"
             fi
         fi
         # Worktree registration arms (#653 check 4, the wave-2 close):
