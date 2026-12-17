@@ -4010,20 +4010,21 @@ else
     fail "gh_dir degrade hints: $_ghdir_disp_n of 2 carry the twin spelling (#1088 a Q4)"
 fi
 
-# --- #1088 b Q1/Q2: pins for fix wave a's own mechanisms ------------------------
+# --- #1088 b Q1/Q2 + #1088 c C1: pins for fix wave a's own mechanisms -----------
 # b-Q1: the three paste-row fallback arms (the A2 degrade-to-raw fix) —
-# the fragment is the fallback's continuation line (shfmt canonical form:
-# `||` ends the assignment line); deleting an arm removes its line and
-# reds (the Q4 row pin above stays green then — that is the gap b-Q1
-# named). b-Q2: the two readlink rows pin the RENDERER+twin spelling —
-# reverting `printf '%s\n'` back to `echo` reds (the exact regression
-# A1 fixes), as does a twin revert.
+# the fragment is the LEFT side + the `||` join (shfmt canonical form:
+# `||` ends the assignment line): it reds on an ARM deletion, on a SCRUB
+# deletion that leaves the continuation as an unconditional assignment,
+# and on a join deletion (c C1 — the continuation-only fragment missed
+# the scrub side). b-Q2: the two readlink rows pin the RENDERER+twin
+# spelling — reverting `printf '%s\n'` back to `echo` reds (the exact
+# regression A1 fixes), as does a twin revert.
 check_live "agents-backup dir twin degrades-to-raw (fallback pin, #1088 b Q1)" \
-    "$LIB" -Fq '_un_ag_dir_disp="$_un_ag_dir"'
+    "$LIB" -Fq "_un_ag_dir_disp=\"\$(printf '%s' \"\$_un_ag_dir\" | tr -d '\000-\037\177')\" ||"
 check_live "agents-backup src twin degrades-to-raw (fallback pin, #1088 b Q1)" \
-    "$LIB" -Fq '_un_ag_src_disp="$_un_ag_src"'
+    "$LIB" -Fq "_un_ag_src_disp=\"\$(printf '%s' \"\$_un_ag_src\" | tr -d '\000-\037\177')\" ||"
 check_live "agents-backup dirname twin degrades-to-raw (fallback pin, #1088 b Q1)" \
-    "$LIB" -Fq '_un_ag_dirname_disp="$_un_ag_dirname"'
+    "$LIB" -Fq "_un_ag_dirname_disp=\"\$(printf '%s' \"\$_un_ag_dirname\" | tr -d '\000-\037\177')\" ||"
 check_live "sudoers legacy link row renders printf-side with the twin (renderer+twin pin, #1088 b Q2)" \
     "$LIB" -Fq "printf '%s\n' \"/etc/sudoers.d/opencode -> \$_un_leg_link_disp is not kit-owned"
 check_live "helper link row renders printf-side with the twin (renderer+twin pin, #1088 b Q2)" \
