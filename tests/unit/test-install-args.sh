@@ -1482,6 +1482,16 @@ check_live "unknown-option row renders the twin (row pin, #1075 pr 2)" \
 # The fetched-VERSION row's construct + behavioral pins live in
 # test-bypass-guard.sh (the extracted-gate drive) — not duplicated here.
 
+# --- #1076 pr 2: install.sh pairing-guard rows render display twins ---------------
+check_live "ui pairing-guard row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq "function '\$_iup_disp' missing from ui.sh"
+check_live "core pairing-guard row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq "function '\$_ipg_disp' missing from install-core.sh"
+check_live "ui pairing-guard construct (construct pin, #1076 pr 2)" \
+    "$INSTALL" -Fq '_iup_disp="$(printf'
+check_live "core pairing-guard construct (construct pin, #1076 pr 2)" \
+    "$INSTALL" -Fq '_ipg_disp="$(printf'
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

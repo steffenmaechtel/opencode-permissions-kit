@@ -205,7 +205,19 @@ _kit_sums_fetch() {
     # context it would leak, which is what the arm's rm -f covers.
     if ! mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"; then
         rm -f "$_ksf_tmp"
-        echo "error: could not stage the integrity manifest into $_ksf_base — aborting" >&2
+        # Display twin (#1076 pr 2, the Tier-B echo family — this file's
+        # class comment; the install.sh sibling row converts identically):
+        # read-backs the operator must see faithfully (mktemp staging
+        # paths — a spaced $TMPDIR is realistic) take C0+DEL with the
+        # printf-side renderer (the strip keeps backslash, dash echo would
+        # re-materialize text-spelled escapes — #1083 a A1); path-shaped
+        # KIT_FILES literals take the A4 charset strip and stay echo-side;
+        # pairing-guard names are kit literals (C0+DEL, echo ok,
+        # vacuous-today). Assignment drift is the only live-hostile route;
+        # no twin carries a fallback — a tr failure dies loud under set -e
+        # (the b-S1 accepted shape). The raw value stays every operand.
+        _ksf_base_disp="$(printf '%s' "$_ksf_base" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: could not stage the integrity manifest into $_ksf_base_disp — aborting" >&2
         return 1
     fi
 }
@@ -228,12 +240,21 @@ _kit_sums_check() {
         *) _ksc_key="files/$_ksc_name" ;;
     esac
     if ! _ksc_want=$(_kit_sums_expected "$_ksc_man" "$_ksc_key"); then
-        echo "error: no unique SHA256SUMS entry for '$_ksc_name' (manifest and fetch list drifted) — aborting" >&2
+        # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+        # row; the install.sh sibling converts identically): the
+        # manifest-ref class renders printf-side with C0+DEL, the
+        # operator diagnoses the drifted name.
+        _ksc_name_disp="$(printf '%s' "$_ksc_name" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: no unique SHA256SUMS entry for '$_ksc_name_disp'""\
+ (manifest and fetch list drifted) — aborting" >&2
         return 1
     fi
     _ksc_got=$(sha256sum "$_ksc_file" | awk '{print $1}')
     if [ "$_ksc_want" != "$_ksc_got" ]; then
-        echo "error: SHA256 mismatch for $_ksc_name — aborting (the fetched file is NOT the released one)" >&2
+        # Display twin (#1076 pr 2 — the _ksc_name class comment above).
+        _ksc_name_disp="$(printf '%s' "$_ksc_name" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: SHA256 mismatch for $_ksc_name_disp — aborting""\
+ (the fetched file is NOT the released one)" >&2
         # Display twin (#1075 pr 2): $_ksc_want is awk field 1 of the
         # manifest line — network content on the fetch route and committed-
         # checkout content on the local-checkout route (the committed
@@ -372,7 +393,11 @@ fetch_kit() {
         _fk_sums="$base/SHA256SUMS"
     fi
     for f in $KIT_FILES; do
-        echo "  fetching $f ..." >&2
+        # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+        # row): $f is a KIT_FILES literal (kit-internal path shape) — the
+        # A4 strip, echo-side; per-iteration twin (assignment drift).
+        _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
+        echo "  fetching $_f_disp ..." >&2
         # Fetch to a temp file and refuse anything unsound (0.0.39e C1):
         # an empty-but-200 body landed in the deploy tree as root before —
         # the same guard ensure_local_file already carries.
@@ -396,7 +421,12 @@ fetch_kit() {
         _tmp_track "$_fk_tmp"
         if ! curl -fsSL "$_fk_url" -o "$_fk_tmp" || [ ! -s "$_fk_tmp" ]; then
             rm -f "$_fk_tmp"
-            echo "error: could not fetch $f from $_fk_url (failed or empty) — aborting" >&2
+            # Display twin (#1076 pr 2 — the fetching-row twin above; the
+            # mixed census row): the $f operand joins the twin set;
+            # $_fk_url STAYS raw (the S4 fetch-URL residual, recorded
+            # deliberately not done).
+            _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
+            echo "error: could not fetch $_f_disp from $_fk_url (failed or empty) — aborting" >&2
             return 1
         fi
         # Integrity gate (issue #478): the staged temp must match the
@@ -408,7 +438,9 @@ fetch_kit() {
         chmod 644 "$_fk_tmp"
         if ! mv "$_fk_tmp" "$_fk_dst"; then
             rm -f "$_fk_tmp"
-            echo "error: could not stage $f into the fetch tree — aborting" >&2
+            # Display twin (#1076 pr 2 — the fetching-row twin above; A4).
+            _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
+            echo "error: could not stage $_f_disp into the fetch tree — aborting" >&2
             return 1
         fi
     done
@@ -424,6 +456,14 @@ fetch_kit() {
 ensure_local_file() {
     local f="$1"
     [ -f "$FILES_ROOT/$f" ] && return 0
+    # Display twin (#1076 pr 2 — the class comment at the _ksf_base row):
+    # $f is a KIT_FILES literal (A4, echo-side) and $FILES_ROOT is the
+    # kit-computed deploy root (A4). Hoisted: every terminal row in this
+    # function renders one of the two; per-site drift is impossible
+    # within the function (f is parameter-bound). The raw values stay
+    # every operand (the probes, the curl, the flip).
+    _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
+    _files_root_disp="$(printf '%s' "$FILES_ROOT" | tr -c 'A-Za-z0-9_./-' '?')"
     # A directory swapped onto a kit-file name makes the flip succeed
     # by relocating the twin INSIDE it — GNU mv's dest-is-dir handling,
     # rc 0 (rename(2) itself would fail EISDIR file->dir) — so the
@@ -434,11 +474,11 @@ ensure_local_file() {
     # own surviving gate->op window is the same house shape. Refuse
     # loud before staging.
     if [ -d "$FILES_ROOT/$f" ]; then
-        echo "error: $FILES_ROOT/$f is a directory — cannot re-fetch into it" >&2
+        echo "error: $_files_root_disp/$_f_disp is a directory — cannot re-fetch into it" >&2
         return 1
     fi
     mkdir -p "$(dirname "$FILES_ROOT/$f")"
-    echo "  re-fetching missing $f ..." >&2
+    echo "  re-fetching missing $_f_disp ..." >&2
     # A failed fetch must never leave a partial (empty or HTML-error-body)
     # file in place — it would be deployed with sudo cp further down
     # (review 0.0.39a S3). Fetch to a temp file, move in only when sound.
@@ -452,20 +492,22 @@ ensure_local_file() {
     # created in the destination's own directory — the cause is that
     # dir's writability, no longer $TMPDIR.
     if ! _elf_tmp="$(mktemp "$FILES_ROOT/$f.opk-new.XXXXXX")"; then
-        echo "error: mktemp failed (staging dir unwritable?) — cannot re-fetch $f" >&2
+        echo "error: mktemp failed (staging dir unwritable?) — cannot re-fetch $_f_disp" >&2
         return 1
     fi
     _tmp_track "$_elf_tmp"
     if ! curl -fsSL "$KIT_BASE_URL/files/$f" -o "$_elf_tmp" 2>/dev/null || [ ! -s "$_elf_tmp" ]; then
         rm -f "$_elf_tmp"
-        echo "error: could not fetch $f from $KIT_BASE_URL — aborting (partial files are never deployed)" >&2
+        # Display twin (#1076 pr 2 — the hoisted twins; $KIT_BASE_URL
+        # STAYS raw — the S4 fetch-URL residual, recorded).
+        echo "error: could not fetch $_f_disp from $KIT_BASE_URL — aborting (partial files are never deployed)" >&2
         return 1
     fi
     # Same integrity gate as fetch_kit (issue #478): a re-fetched file
     # enters the deploy tree only when it matches the manifest.
     if [ -n "${_fk_sums:-}" ] && ! _kit_sums_check "$_elf_tmp" "$f" "$_fk_sums"; then
         rm -f "$_elf_tmp"
-        echo "error: re-fetched $f failed the SHA256SUMS check — aborting (partial files are never deployed)" >&2
+        echo "error: re-fetched $_f_disp failed the SHA256SUMS check — aborting (partial files are never deployed)" >&2
         return 1
     fi
     chmod 644 "$_elf_tmp"
@@ -479,7 +521,7 @@ ensure_local_file() {
     # create the twin beside it.
     if ! mv "$_elf_tmp" "$FILES_ROOT/$f"; then
         rm -f "$_elf_tmp"
-        echo "error: could not stage $f into $FILES_ROOT — aborting (partial files are never deployed)" >&2
+        echo "error: could not stage $_f_disp into $_files_root_disp — aborting (partial files are never deployed)" >&2
         return 1
     fi
 }
@@ -830,7 +872,11 @@ update_ui_pairing_guard() {
     for _uup in ui_info ui_success ui_warn ui_error ui_detail \
         ui_section ui_banner ui_kv ui_confirm; do
         command -v "$_uup" >/dev/null 2>&1 || {
-            echo "error: function '$_uup' missing from ui.sh — version-skewed (older or truncated), aborting" >&2
+            # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+            # row): $_uup iterates this hardcoded kit function list —
+            # C0+DEL, echo ok, vacuous-today.
+            _uup_disp="$(printf '%s' "$_uup" | tr -d '\000-\037\177')"
+            echo "error: function '$_uup_disp' missing from ui.sh — version-skewed (older or truncated), aborting" >&2
             return 1
         }
     done
@@ -1105,7 +1151,10 @@ floor_check() {
         _fc_show="$(printf '%s' "$_fc_bad" | tr -c 'A-Za-z0-9_.-' '?')"
         echo "error: malformed version stamp ('$_fc_show') — floor comparison refused" >&2
         echo "  a stamp must be major.minor.patch (digits, two dots, no leading" >&2
-        echo "  zeros); fix VERSION in $INSTALL_CONF or re-run install.sh" >&2
+        # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+        # row; A4): $INSTALL_CONF is the kit-computed conf path.
+        _install_conf_disp="$(printf '%s' "$INSTALL_CONF" | tr -c 'A-Za-z0-9_./-' '?')"
+        echo "  zeros); fix VERSION in $_install_conf_disp or re-run install.sh" >&2
         return 1
     fi
     _f1=${_fv%%.*}
@@ -1331,7 +1380,12 @@ if [ -f "$UPDATE_CORE" ]; then
     # shellcheck disable=SC1090
     . "$UPDATE_CORE"
 else
-    echo "error: update-core.sh not found (expected $LIBDIR/sh/update-core.sh or next to update.sh in a checkout)" >&2
+    # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+    # row; A4): $LIBDIR is the kit-computed library root; the row
+    # names the expected deployment path.
+    _lib_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+    echo "error: update-core.sh not found (expected $_lib_disp/sh/update-core.sh""\
+ or next to update.sh in a checkout)" >&2
     exit 1
 fi
 
@@ -1370,7 +1424,10 @@ update_pairing_guard() {
         resolve_latest_opencode_version sync_tui_registration \
         update_ensure_backup_dir version_major; do
         command -v "$_upg" >/dev/null 2>&1 || {
-            echo "error: function '$_upg' missing from update-core.sh — version-skewed entry/lib pairing, aborting" >&2
+            # Display twin (#1076 pr 2 — the _uup class comment; kit
+            # literal list, C0+DEL, echo ok, vacuous-today).
+            _upg_disp="$(printf '%s' "$_upg" | tr -d '\000-\037\177')"
+            echo "error: function '$_upg_disp' missing from update-core.sh — version-skewed entry/lib pairing, aborting" >&2
             return 1
         }
     done
@@ -1426,7 +1483,11 @@ if [ "$OPENCODE_USER" != "opencode" ] || [ "${OPENCODE_GROUP:-opencode}" != "ope
     ui_detail "leaves the kit split: the agent still runs as 'opencode', other surfaces act on the named user"
     ui_detail "root phases on the named user: service stop (binary updates), git config + home re-base (full updates)"
     ui_detail "answer 'n' below unless this is intended; restore OPENCODE_USER=opencode and OPENCODE_GROUP=opencode"
-    ui_detail "in $INSTALL_CONF"
+    # Display twin (#1076 pr 2 — the class comment at the _ksf_base row;
+    # A4): the notice block's closing row names the conf path; the
+    # _ai_u/_ai_g twins above are the #887-a-A1 idiom, unchanged.
+    _install_conf_disp="$(printf '%s' "$INSTALL_CONF" | tr -c 'A-Za-z0-9_./-' '?')"
+    ui_detail "in $_install_conf_disp"
     log "install.conf: non-canonical agent identity (OPENCODE_USER='$_ai_u' OPENCODE_GROUP='$_ai_g')"
 fi
 

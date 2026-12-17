@@ -62,6 +62,15 @@ update_redeploy_library() {
 
     ui_section "Re-deploying library files"
 
+    # Display twin (#1076 pr 2, the Tier-B echo family — this file's class
+    # comment): $LIBDIR is kit-computed (the deployed library root). A4
+    # (the path charset strip), echo-side byte-safe (A4 masks backslash,
+    # the #1083 a A1 dash-echo hazard); a live hostile value enters only
+    # via assignment drift; no fallback — a tr failure dies loud under
+    # set -e (the b-S1 accepted shape, #1088). Hoisted: every library row
+    # below renders it. The raw value stays every operand.
+    _lib_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+
     # Tree-level rollback (#376 B5, review #370 a B5): lib_deploy is
     # atomic PER ENTRY only — a failed or interrupted deploy leaves a
     # mixed old/new library set behind, previously healed solely by
@@ -74,7 +83,7 @@ update_redeploy_library() {
     # rm -rf of a live path) and the pre-update tree is restored.
     if ! update_ensure_backup_dir ||
         { [ -d "$LIBDIR" ] && ! cp -a "$LIBDIR" "$UPD_BACKUP_DIR/lib"; }; then
-        die "cannot back up the current library tree ($LIBDIR) before re-deploying — update aborted, nothing changed"
+        die "cannot back up the current library tree ($_lib_disp) before re-deploying — update aborted, nothing changed"
     fi
     # Deploy via the shared manifest (sh/deploy-lib.sh): the single source
     # of truth for what ships into $LIBDIR — layout, file set and modes
@@ -99,8 +108,14 @@ update_redeploy_library() {
                 log "lib_deploy failed; library tree restored from $UPD_BACKUP_DIR/lib (mixed state: $_ulb_failed)"
             else
                 ui_warn "library re-deploy FAILED and the automatic restore did not complete"
-                ui_warn "the pre-update tree is recoverable at $UPD_BACKUP_DIR/lib — restore manually:"
-                ui_warn "  sudo cp -a $UPD_BACKUP_DIR/lib/. $LIBDIR/"
+                # Display twin (#1076 pr 2 — the _lib_disp class comment;
+                # A4): paste-duty restore rows — $UPD_BACKUP_DIR resolves
+                # through update_ensure_backup_dir's mktemp -d, so its twin
+                # re-derives here (after the gate, before the render). No
+                # fallback: a tr failure dies loud under set -e (b-S1).
+                _ubd_disp="$(printf '%s' "$UPD_BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_warn "the pre-update tree is recoverable at $_ubd_disp/lib — restore manually:"
+                ui_warn "  sudo cp -a $_ubd_disp/lib/. $_lib_disp/"
                 log "lib_deploy failed; AUTOMATIC RESTORE INCOMPLETE, manual material: $UPD_BACKUP_DIR/lib"
             fi
         else
@@ -126,15 +141,19 @@ update_redeploy_library() {
         # Same failure discipline as the install twin's prune (pr-891 a
         # F1): a dangling symlink fails [ -e ], a failed rm must warn.
         if [ -e "$_opk_old" ] || [ -L "$_opk_old" ]; then
+            # Display twin (#1076 pr 2 — the _lib_disp class comment; A4):
+            # the retired-path literals derive from $LIBDIR; per-iteration
+            # twin (assignment drift).
+            _opk_old_disp="$(printf '%s' "$_opk_old" | tr -c 'A-Za-z0-9_./-' '?')"
             if sudo rm -f "$_opk_old" 2>/dev/null; then
-                ui_detail "removed old file: $_opk_old"
+                ui_detail "removed old file: $_opk_old_disp"
             else
-                ui_warn "could not remove old file: $_opk_old — remove it yourself"
+                ui_warn "could not remove old file: $_opk_old_disp — remove it yourself"
                 log "old-layout cleanup FAILED for $_opk_old"
             fi
         fi
     done
-    ui_success "library re-deployed: $LIBDIR"
+    ui_success "library re-deployed: $_lib_disp"
     log "library re-deployed: $LIBDIR (old-layout cleanup applied)"
 }
 
@@ -222,16 +241,24 @@ update_redeploy_wsl_bridge() {
 update_redeploy_cli_links() {
     # --- re-link wrapper + cli dispatcher ------------------------------------------
 
+    # Display twin (#1076 pr 2 — the _lib_disp class comment; A4,
+    # echo-side): separate function, per-site twin of the same
+    # kit-computed LIBDIR value.
+    _lib_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
     sudo ln -sf "$LIBDIR/bin/opencode-as-opencode" /usr/local/bin/opencode
-    ui_success "wrapper symlink refreshed: /usr/local/bin/opencode -> $LIBDIR/bin/opencode-as-opencode"
+    ui_success "wrapper symlink refreshed: /usr/local/bin/opencode -> $_lib_disp/bin/opencode-as-opencode"
     sudo rm -f /usr/local/bin/opencode-permissions-kit
     sudo ln -sf "$LIBDIR/bin/opk" /usr/local/bin/opk
-    ui_success "cli symlink refreshed: /usr/local/bin/opk -> $LIBDIR/bin/opk (legacy name removed)"
+    ui_success "cli symlink refreshed: /usr/local/bin/opk -> $_lib_disp/bin/opk (legacy name removed)"
 }
 
 update_redeploy_xdg_shim() {
     # --- xdg-open fallback shim (open@11 login fix for opencode 1.18.33+/2.0.18+, #257) ---
     # gate serves the full 1.x line and 2.x < 2.0.32
+
+    # Display twin (#1076 pr 2 — the _lib_disp class comment; A4,
+    # echo-side): same kit-computed LIBDIR value, own function hoist.
+    _lib_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
 
     # Position (#257): runs AFTER update_binary_upgrade in update.sh's
     # section order — the gate below reads the DEPLOYED binary's
@@ -281,13 +308,13 @@ update_redeploy_xdg_shim() {
             ui_detail "xdg-open fallback removed: a real xdg-open on PATH took over"
             log "xdg-open shim removed: real xdg-open present on PATH"
         else
-            ui_detail "xdg-open fallback active: /usr/local/bin/xdg-open -> $LIBDIR/bin/xdg-open"
+            ui_detail "xdg-open fallback active: /usr/local/bin/xdg-open -> $_lib_disp/bin/xdg-open"
             log "xdg-open shim active: /usr/local/bin/xdg-open"
         fi
     elif ! [ -e /usr/local/bin/xdg-open ] && ! [ -L /usr/local/bin/xdg-open ] &&
         ! xdg_open_real_exists; then
         sudo ln -s "$LIBDIR/bin/xdg-open" /usr/local/bin/xdg-open
-        ui_success "xdg-open fallback installed: /usr/local/bin/xdg-open -> $LIBDIR/bin/xdg-open"
+        ui_success "xdg-open fallback installed: /usr/local/bin/xdg-open -> $_lib_disp/bin/xdg-open"
         log "xdg-open shim symlink: /usr/local/bin/xdg-open -> $LIBDIR/bin/xdg-open"
     fi
 }
@@ -1133,7 +1160,12 @@ update_binary_resecure() {
     BINARY_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || echo "$OPENCODE_USER")"
     if [ -x "$SYSTEM_BIN" ]; then
         secure_binary "$SYSTEM_BIN" "$BINARY_GROUP" ||
-            die "cannot re-secure $SYSTEM_BIN — update aborted."
+            {
+                # Display twin (#1076 pr 2 — the _lib_disp class comment;
+                # A4, echo-side): SYSTEM_BIN is the kit constant.
+                _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
+                die "cannot re-secure $_sb_disp — update aborted."
+            }
     fi
 }
 
@@ -1313,7 +1345,12 @@ install_binary() {
             elif [ -f "$CONFDIR/install.conf" ]; then
                 # Dead probe: the stamp is conservative state — left
                 # unchanged and named, like the unparseable-version arms.
-                echo "  warn: OPENCODE_MAJOR stamp probe failed (grep rc=$_maj_probe_rc) — stamp left unchanged" >&2
+                # Display twin (#1076 pr 2, the ledger's numeric row):
+                # $_maj_probe_rc is a grep rc — digits only, no byte
+                # hostility possible; C0+DEL for family uniformity,
+                # echo-side (the commissioned conversion, vacuous even).
+                _mpr_disp="$(printf '%s' "$_maj_probe_rc" | tr -d '\000-\037\177')"
+                echo "  warn: OPENCODE_MAJOR stamp probe failed (grep rc=$_mpr_disp) — stamp left unchanged" >&2
                 log "rc OPENCODE_MAJOR stamp probe FAILED (grep rc=$_maj_probe_rc)"
             fi
         else
@@ -1329,7 +1366,8 @@ install_binary() {
     # byte-hostile by nature. The operator reads the versions back to verify
     # the upgrade, so the C0+DEL value idiom renders them faithfully;
     # backslash survives the strip, so the row renders printf-side (#1083 a
-    # A1). The log row below stays RAW — log rows are #1076's batch.
+    # A1). The log row below is the log() channel scrub's (#1076 pr 1) —
+    # no per-row twin.
     _ub_cur_show="$(printf '%s' "$current" | tr -d '\000-\037\177')"
     _ub_new_show="$(printf '%s' "$new" | tr -d '\000-\037\177')"
     printf '%s\n' "  opencode binary upgraded: ${_ub_cur_show} -> ${_ub_new_show}"
@@ -1581,7 +1619,7 @@ update_binary_source_sane() {
     # Render strip (#1075 Tier A, the pr-01079 ledger line): --binary-path
     # is operator argv — the three skip rows below show the sanitized
     # copy; the raw path stays every operand (the walk, the stat, the
-    # log rows — the log arm is #1076's batch).
+    # log rows — the log arm is the log() channel scrub's, #1076 pr 1).
     _ubs_show="$(printf '%s' "$_ubs_loc" | tr -c 'A-Za-z0-9_./-' '?')"
     # Degenerate-base refusal (#1007 b B2; #1007 c A1 wording): a
     # shape-invalid DEFAULT_USER EMPTIES the variable and /home/ becomes
@@ -1654,7 +1692,8 @@ update_binary_upgrade() {
             # strip, twin-interpolated — the strip masks backslash, so the
             # ui_warn render stays byte-safe. This branch's log row is
             # static text; the variable's raw renders live in the gate's
-            # own log rows (#1076's batch).
+            # own log rows — the log arm is the log() channel scrub's
+            # (#1076 pr 1).
             _ubp_show="$(printf '%s' "$BINARY_PATH" | tr -c 'A-Za-z0-9_./-' '?')"
             ui_warn "binary path not found or not executable: $_ubp_show — left untouched"
             log "opencode binary upgrade skipped: --binary-path not executable"
@@ -1752,14 +1791,26 @@ update_binary_upgrade() {
                         _ubu_tail="the binary was left unchanged;""\
  earlier update steps have already applied changes"
                     fi
-                    echo "error: pre-upgrade backup of $SYSTEM_BIN failed — binary upgrade aborted, $_ubu_tail" >&2
+                    # Display twin (#1076 pr 2, the ledger row): the
+                    # SYSTEM_BIN operand takes the A4 strip (kit constant,
+                    # the _lib_disp class comment); $_ubu_tail is a
+                    # kit-defined mode-tail literal — C0+DEL (labels),
+                    # echo-side, vacuous-today. Per-site twins, no
+                    # fallback (the b-S1 accepted shape).
+                    _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
+                    _ubt_disp="$(printf '%s' "$_ubu_tail" | tr -d '\000-\037\177')"
+                    echo "error: pre-upgrade backup of $_sb_disp failed — binary upgrade aborted, $_ubt_disp" >&2
                     log "opencode binary upgrade aborted: pre-upgrade backup copy FAILED"
                     return 1
                 }
         fi
         _maj_before=$(current_opencode_major)
         if install_binary "$SRC"; then
-            ui_detail "backup kept in $BACKUP_DIR (remove once you are satisfied)"
+            # Display twin (#1076 pr 2 — the _lib_disp class comment; A4):
+            # $BACKUP_DIR is the update_binary_upgrade-local bin backup
+            # ($UPD_BACKUP_DIR/bin); per-site twin.
+            _ubk_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_detail "backup kept in $_ubk_disp (remove once you are satisfied)"
             # A major flip (v1 <-> v2, issue #99) must re-anchor the TUI
             # registration even in --only-binary runs — the plugin dir is
             # binary-coupled, not kit-coupled.
@@ -1788,9 +1839,15 @@ update_binary_upgrade() {
                     ui_warn "candidate installed but a post-install step FAILED — installed binary is NOT verified"
                     ui_warn "(the step's own error line above names it: hardening or the OPENCODE_MAJOR stamp)"
                     if [ -f "$BACKUP_DIR/opencode.current" ]; then
-                        ui_warn "previous binary kept at $BACKUP_DIR/opencode.current — restore manually:"
-                        ui_warn "  sudo cp $BACKUP_DIR/opencode.current ${SYSTEM_BIN}.tmp"
-                        ui_warn "  sudo mv ${SYSTEM_BIN}.tmp $SYSTEM_BIN"
+                        # Display twin (#1076 pr 2 — the _lib_disp class
+                        # comment; A4): paste-duty restore rows (the cp/mv
+                        # lines) — no fallback, a tr failure dies loud
+                        # under set -e (the b-S1 accepted shape).
+                        _ubk_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+                        _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
+                        ui_warn "previous binary kept at $_ubk_disp/opencode.current — restore manually:"
+                        ui_warn "  sudo cp $_ubk_disp/opencode.current ${_sb_disp}.tmp"
+                        ui_warn "  sudo mv ${_sb_disp}.tmp $_sb_disp"
                         log "opencode binary upgrade failed post-copy; PARTIAL state (unhardened), backup kept: $BACKUP_DIR"
                     else
                         # 0.0.43b W6: no binary was executable before the

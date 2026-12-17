@@ -567,13 +567,13 @@ fi
 # a swallowed failure would let the rc-2 restore path promise a restore
 # point that does not exist.
 if live_src "$LIB" |
-    grep -qF 'error: pre-upgrade backup of $SYSTEM_BIN failed' &&
+    grep -qF 'error: pre-upgrade backup of $_sb_disp failed' &&
     live_src "$LIB" |
-    grep -A2 -F 'error: pre-upgrade backup of $SYSTEM_BIN failed' |
+    grep -A2 -F 'error: pre-upgrade backup of $_sb_disp failed' |
         grep -qF 'return 1'; then
-    pass "pre-upgrade binary backup failure aborts cause-loud (#371 A5 sweep)"
+    pass "pre-upgrade binary backup failure aborts cause-loud (#371 A5 sweep; twin spelling #1076 pr 2)"
 else
-    fail "pre-upgrade binary backup still bare or cause-less (#371 A5 sweep)"
+    fail "pre-upgrade binary backup still bare or cause-less (#371 A5 sweep; twin spelling #1076 pr 2)"
 fi
 
 # --- 16b. mode-true abort tail (#1040 R-d1) -----------------------------------
@@ -2975,5 +2975,169 @@ check_live "upgrade row arms the C0+DEL twin on both versions (construct pin, #1
     "$LIB" -Fq '_ub_cur_show="$(printf'
 check_live "upgrade row renders the twin interpolation (row pin, #1075 pr 2)" \
     "$LIB" -Fq 'opencode binary upgraded: ${_ub_cur_show} -> ${_ub_new_show}'
+
+# --- #1076 pr 2: the echo-row family drive (shared construct) ---------------------
+# The pr-2 ledger rows + the same-value sweep finds in update-core. The
+# drive plants hostile bytes at the VALUE SEAM (LIBDIR / UPD_BACKUP_DIR)
+# and runs the REAL update_redeploy_library (the suite's sh -c sourcing
+# shape — stubs sit BEFORE the source, the 0.0.46a F2 class note): the
+# success arm renders the A4 twins ('?'-masked: the success row, the
+# old-layout cleanup row) and the restore-failure arm renders the
+# paste-duty twins (the recoverable + cp rows; no fallback — a tr
+# failure dies loud under set -e, the b-S1 accepted shape). The raw
+# values stay every operand; the log arm is the log() channel scrub's
+# (#1076 pr 1, spot pin below).
+_1076uc_w="$WORK/r1076uc"
+mkdir -p "$_1076uc_w/lib$(printf '\033')x/wrapper" "$_1076uc_w/ubd"
+_1076uc_ok_out=$(
+    sh -c '
+        ui_section() { :; }
+        ui_detail() { echo "detail: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_error() { echo "error: $*"; }
+        die() { echo "die: $*"; exit 1; }
+        log() { :; }
+        trace() { :; }
+        sudo() { return 0; }
+        . "$2"
+        LIBDIR="$1/lib$(printf "\033")x"
+        UPD_BACKUP_DIR="$1/ubd"
+        update_ensure_backup_dir() { return 0; }
+        lib_deploy() { return 0; }
+        update_redeploy_library
+    ' _ "$_1076uc_w" "$LIB" 2>&1
+) || true
+if printf '%s' "$_1076uc_ok_out" | grep -qF "success: library re-deployed: $_1076uc_w/lib?x" &&
+    printf '%s' "$_1076uc_ok_out" | grep -qF 'removed old file: ' &&
+    printf '%s' "$_1076uc_ok_out" | grep -qF "$_1076uc_w/lib?x/wrapper" &&
+    ! printf '%s' "$_1076uc_ok_out" | grep -q "$(printf '\033')"; then
+    pass "echo-row family: the success-arm A4 twins '?'-mask the hostile LIBDIR through the real function (#1076 pr 2)"
+else
+    fail "echo-row family success leg failed (out=$(printf '%s' "$_1076uc_ok_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+fi
+
+mkdir -p "$_1076uc_w/ubd$(printf '\033')2/lib"
+_1076uc_rs_out=$(
+    sh -c '
+        ui_section() { :; }
+        ui_detail() { echo "detail: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_error() { echo "error: $*"; }
+        die() { echo "die: $*"; exit 1; }
+        log() { :; }
+        trace() { :; }
+        sudo() { return 0; }
+        . "$2"
+        LIBDIR="$1/lib2$(printf "\033")x"
+        UPD_BACKUP_DIR="$1/ubd$(printf "\033")2"
+        update_ensure_backup_dir() { return 0; }
+        lib_deploy() { return 1; }
+        update_redeploy_library
+    ' _ "$_1076uc_w" "$LIB" 2>&1
+) || true
+if printf '%s' "$_1076uc_rs_out" | grep -qF 'ubd?2/lib — restore manually:' &&
+    printf '%s' "$_1076uc_rs_out" | grep -qF 'ubd?2/lib/.' &&
+    printf '%s' "$_1076uc_rs_out" | grep -qF 'lib2?x/' &&
+    ! printf '%s' "$_1076uc_rs_out" | grep -q "$(printf '\033')"; then
+    pass "echo-row family: the paste-duty restore twins '?'-mask both hostile values through the real failure arm (#1076 pr 2)"
+else
+    fail "echo-row family restore leg failed (out=$(printf '%s' "$_1076uc_rs_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+fi
+
+# Log spot pin: the same hostile-LIBDIR construct through the REAL log()
+# (the g1070 infra shape — no log stub, LOG_FILE pointed at scratch): the
+# re-deployed log row lands scrubbed in the file, the raw ESC never
+# reaches it (the channel scrub's update-core-side proof).
+_1076uc_log_out=$(
+    sh -c '
+        ui_section() { :; }
+        ui_detail() { :; }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_error() { echo "error: $*"; }
+        die() { echo "die: $*"; exit 1; }
+        trace() { :; }
+        sudo() { return 0; }
+        . "$2"
+        LOG_DIR="$1/log" LOG_FILE="$1/log/kit.log"
+        . "$3"
+        LOG_DIR="$1/log" LOG_FILE="$1/log/kit.log"
+        LIBDIR="$1/lib$(printf "\033")x"
+        UPD_BACKUP_DIR="$1/ubd"
+        update_ensure_backup_dir() { return 0; }
+        lib_deploy() { return 0; }
+        update_redeploy_library
+    ' _ "$_1076uc_w" "$LIB" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/log.sh" 2>&1
+) || true
+if grep -qF 'libx (old-layout cleanup applied)' "$_1076uc_w/log/kit.log" &&
+    ! grep -q "$(printf '\033')" "$_1076uc_w/log/kit.log"; then
+    pass "log spot pin: the re-deployed row lands scrubbed (C0+DEL) in LOG_FILE through the real log() (#1076 pr 2)"
+else
+    fail "log spot pin scrub leg failed (out=$(printf '%s' "$_1076uc_log_out" | tr -d '\000-\037\177'), file: $(cat "$_1076uc_w/log/kit.log" 2>/dev/null | tr -d '\000-\037\177' | head -3))"
+fi
+rm -rf "${WORK:?}/r1076uc"
+
+# --- #1076 pr 2: row + construct pins ---------------------------------------------
+# ONE row pin per converted row no other test covers (rows already
+# pinned by the updated #371/#163 pins are skipped and named in the PR
+# body); fragment uniqueness checked with grep -cF at pin-writing time.
+check_live "lib-backup die renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'cannot back up the current library tree ($_lib_disp)'
+check_live "recoverable paste-me row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'recoverable at $_ubd_disp/lib'
+check_live "restore paste-me row renders both twins (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'sudo cp -a $_ubd_disp/lib/. $_lib_disp/'
+check_live "re-deploy success row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'library re-deployed: $_lib_disp'
+check_live "old-layout removal row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'removed old file: $_opk_old_disp'
+check_live "old-layout failure row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'could not remove old file: $_opk_old_disp'
+check_live "wrapper-symlink row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'wrapper symlink refreshed: /usr/local/bin/opencode -> $_lib_disp/'
+check_live "cli-symlink row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'cli symlink refreshed: /usr/local/bin/opk -> $_lib_disp/'
+check_live "xdg-active row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'xdg-open fallback active: /usr/local/bin/xdg-open -> $_lib_disp/'
+check_live "xdg-installed row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'xdg-open fallback installed: /usr/local/bin/xdg-open -> $_lib_disp/'
+check_live "re-secure die renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'cannot re-secure $_sb_disp'
+check_live "numeric probe row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'grep rc=$_mpr_disp) — stamp left unchanged'
+check_live "backup-kept row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'backup kept in $_ubk_disp'
+check_live "previous-binary paste-me row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'previous binary kept at $_ubk_disp/opencode.current'
+check_live "restore cp paste-me row renders both twins (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'sudo cp $_ubk_disp/opencode.current ${_sb_disp}.tmp'
+_1076uc_lib_n="$(live_src "$LIB" | grep -cF '_lib_disp="$(printf' || true)"
+if [ "$_1076uc_lib_n" = 3 ]; then
+    pass "LIBDIR construct armed at 3 hoists (count pin, #1076 pr 2)"
+else
+    fail "LIBDIR construct: $_1076uc_lib_n of 3 hoists (#1076 pr 2)"
+fi
+check_live "UPD_BACKUP_DIR construct at the restore arm (construct pin, #1076 pr 2)" \
+    "$LIB" -Fq '_ubd_disp="$(printf'
+check_live "old-layout construct per-iteration (construct pin, #1076 pr 2)" \
+    "$LIB" -Fq '_opk_old_disp="$(printf'
+_1076uc_sb_n="$(live_src "$LIB" | grep -cF '_sb_disp="$(printf' || true)"
+if [ "$_1076uc_sb_n" = 3 ]; then
+    pass "SYSTEM_BIN construct armed at 3 sites (count pin, #1076 pr 2)"
+else
+    fail "SYSTEM_BIN construct: $_1076uc_sb_n of 3 assignment sites (#1076 pr 2)"
+fi
+_1076uc_ubk_n="$(live_src "$LIB" | grep -cF '_ubk_disp="$(printf' || true)"
+if [ "$_1076uc_ubk_n" = 2 ]; then
+    pass "bin-backup construct armed at 2 sites (count pin, #1076 pr 2)"
+else
+    fail "bin-backup construct: $_1076uc_ubk_n of 2 assignment sites (#1076 pr 2)"
+fi
+check_live "mode-tail label construct (construct pin, #1076 pr 2)" \
+    "$LIB" -Fq '_ubt_disp="$(printf'
+check_live "numeric rc construct (construct pin, #1076 pr 2)" \
+    "$LIB" -Fq '_mpr_disp="$(printf'
 
 suite_done "update core tests"
