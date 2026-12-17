@@ -4148,6 +4148,16 @@ check_live "src_label construct armed before the render cluster (construct pin, 
     "$LIB" -Fq '_src_label_disp="$(printf'
 check_live "backup-step label construct (construct pin, #1076 pr 2)" \
     "$LIB" -Fq '_bkf_disp="$(printf'
+check_live "old-layout removal row renders the twin (row pin, #1076 pr 2 round a M3)" \
+    "$LIB" -Fq 'removed old file: $_opk_old_disp'
+check_live "old-layout failure row renders the twin (row pin, #1076 pr 2 round a M3)" \
+    "$LIB" -Fq 'could not remove old file: $_opk_old_disp'
+check_live "old-layout construct per-iteration (construct pin, #1076 pr 2 round a M3)" \
+    "$LIB" -Fq '_opk_old_disp="$(printf'
+check_live "mixed-tree inspection row renders the twin (row pin, #1076 pr 2 round a Q1)" \
+    "$LIB" -Fq 'the mixed tree is kept for inspection: $_ilb_disp'
+check_live "mixed-tree construct (construct pin, #1076 pr 2 round a Q1)" \
+    "$LIB" -Fq '_ilb_disp="$(printf'
 
 echo ""
 suite_done "install core tests"

@@ -104,15 +104,20 @@ update_redeploy_library() {
                 mv "$LIBDIR" "$_ulb_failed" 2>/dev/null &&
                 cp -a "$UPD_BACKUP_DIR/lib" "$LIBDIR"; then
                 ui_warn "library re-deploy FAILED — previous library tree restored"
-                ui_detail "the mixed tree is kept for inspection: $_ulb_failed"
+                # Display twin (#1076 pr 2 — the _lib_disp class comment;
+                # A4): the generated name is kit-computed ($_ulb_failed =
+                # $UPD_BACKUP_DIR + /lib-failed.$$); per-site twin.
+                _ulb_disp="$(printf '%s' "$_ulb_failed" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_detail "the mixed tree is kept for inspection: $_ulb_disp"
                 log "lib_deploy failed; library tree restored from $UPD_BACKUP_DIR/lib (mixed state: $_ulb_failed)"
             else
                 ui_warn "library re-deploy FAILED and the automatic restore did not complete"
                 # Display twin (#1076 pr 2 — the _lib_disp class comment;
                 # A4): paste-duty restore rows — $UPD_BACKUP_DIR resolves
-                # through update_ensure_backup_dir's mktemp -d, so its twin
-                # re-derives here (after the gate, before the render). No
-                # fallback: a tr failure dies loud under set -e (b-S1).
+                # through update_ensure_backup_dir (the hardcoded
+                # /var/backups root + date stamp), so its twin re-derives
+                # here (after the gate, before the render). No fallback:
+                # a tr failure dies loud under set -e (b-S1).
                 _ubd_disp="$(printf '%s' "$UPD_BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
                 ui_warn "the pre-update tree is recoverable at $_ubd_disp/lib — restore manually:"
                 ui_warn "  sudo cp -a $_ubd_disp/lib/. $_lib_disp/"
@@ -2102,7 +2107,13 @@ update_finalize_install_conf() {
     _ic_rc=0
     _ic_keep=$(grep -v -e '^VERSION=' -e '^OPENCODE_GROUP=' -e '^KIT_CHANNEL=' \
         -e '^DDEV_VERSION=' "$INSTALL_CONF" 2>/dev/null) || _ic_rc=$?
-    [ "$_ic_rc" -le 1 ] || die "cannot read $INSTALL_CONF (grep rc $_ic_rc) — install.conf left untouched"
+    [ "$_ic_rc" -le 1 ] || {
+        # Display twin (#1076 pr 2 — the _lib_disp class comment; A4):
+        # the die row names the conf path; the grep rc stays the
+        # recorded numeric disposition.
+        _install_conf_disp="$(printf '%s' "$INSTALL_CONF" | tr -c 'A-Za-z0-9_./-' '?')"
+        die "cannot read $_install_conf_disp (grep rc $_ic_rc) — install.conf left untouched"
+    }
     {
         if [ -n "$_ic_keep" ]; then printf '%s\n' "$_ic_keep"; fi
         echo "OPENCODE_GROUP=$NEW_OPENCODE_GROUP"

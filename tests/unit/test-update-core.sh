@@ -3139,5 +3139,13 @@ check_live "mode-tail label construct (construct pin, #1076 pr 2)" \
     "$LIB" -Fq '_ubt_disp="$(printf'
 check_live "numeric rc construct (construct pin, #1076 pr 2)" \
     "$LIB" -Fq '_mpr_disp="$(printf'
+check_live "conf-read die row renders the twin (row pin, #1076 pr 2 round a M2)" \
+    "$LIB" -Fq 'cannot read $_install_conf_disp (grep rc $_ic_rc)'
+check_live "conf-read construct (construct pin, #1076 pr 2 round a M2)" \
+    "$LIB" -Fq '_install_conf_disp="$(printf'
+check_live "mixed-tree inspection row renders the twin (row pin, #1076 pr 2 round a Q1)" \
+    "$LIB" -Fq 'the mixed tree is kept for inspection: $_ulb_disp'
+check_live "mixed-tree construct (construct pin, #1076 pr 2 round a Q1)" \
+    "$LIB" -Fq '_ulb_disp="$(printf'
 
 suite_done "update core tests"

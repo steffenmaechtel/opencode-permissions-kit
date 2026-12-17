@@ -400,13 +400,17 @@ do_plan_phase() {
     _bk_fail() {
         _BK_FAIL="${_BK_FAIL:+$_BK_FAIL, }$1"
         # Display twin (#1076 pr 2): $1 is a kit-defined backup-step label
-        # (every call site passes a quoted literal) — the C0+DEL value
-        # idiom, NOT A4 (labels carry spaces; A4 would mask them, the #1085
-        # roots-list lesson). Echo-side is safe for kit literals; assignment
-        # drift is the only live-hostile route. The raw label stays the
-        # log row's currency (the log() channel scrub covers that arm).
-        # Named _bkf_disp — a _bk_fail substring would join the recorder's
-        # call-count pin below (pr-00263 a F6 wiring count).
+        # — six call sites pass quoted literals, three pass composed
+        # kit-derived values (gitconfig-$DEFAULT_USER / gitconfig-$OPENCODE_USER:
+        # DEFAULT_USER is charset-stripped at the do_plan_phase gate before
+        # those sites, OPENCODE_USER is canonical; and rc-$(basename "$cf")
+        # over the fixed three-file rc list) — so the C0+DEL value idiom,
+        # NOT A4 (labels carry spaces; A4 would mask them, the #1085
+        # roots-list lesson). Echo-side is safe for kit-derived labels;
+        # assignment drift is the only live-hostile route. The raw label
+        # stays the log row's currency (the log() channel scrub covers
+        # that arm). Named _bkf_disp — a _bk_fail substring would join the
+        # recorder's call-count pin below (pr-00263 a F6 wiring count).
         _bkf_disp="$(printf '%s' "$1" | tr -d '\000-\037\177')"
         echo "  warn     backup copy failed: $_bkf_disp — the recovery material is incomplete" >&2
         log "backup copy FAILED: $1"
@@ -1846,7 +1850,11 @@ install_deploy_library() {
                 mv "$LIBDIR" "$_ilb_failed" 2>/dev/null &&
                 cp -a "$BACKUP_DIR/lib" "$LIBDIR"; then
                 ui_warn "library deploy FAILED — previous library tree restored"
-                ui_detail "the mixed tree is kept for inspection: $_ilb_failed"
+                # Display twin (#1076 pr 2 — the _lib_disp class comment;
+                # A4): the generated name is kit-computed ($_ilb_failed =
+                # $BACKUP_DIR + /lib-failed.$$); per-site twin.
+                _ilb_disp="$(printf '%s' "$_ilb_failed" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_detail "the mixed tree is kept for inspection: $_ilb_disp"
                 log "lib_deploy failed; library tree restored from $BACKUP_DIR/lib (mixed state: $_ilb_failed)"
             else
                 ui_warn "library deploy FAILED and the automatic restore did not complete"
@@ -1886,11 +1894,17 @@ install_deploy_library() {
         # A dangling symlink fails [ -e ] (follows links) and a failed rm
         # must not pass silently — a retired path that survives is exactly
         # the state this prune exists to eliminate (pr-891 a F1).
+        # Same failure discipline as the update twin's prune (0.0.29
+        # streamline): a dangling symlink fails [ -e ], a failed rm must
+        # warn. Display twin (#1076 pr 2 — the update-core twin's comment
+        # applies verbatim: the retired-path literals derive from $LIBDIR;
+        # per-iteration twin, A4).
+        _opk_old_disp="$(printf '%s' "$_opk_old" | tr -c 'A-Za-z0-9_./-' '?')"
         if [ -e "$_opk_old" ] || [ -L "$_opk_old" ]; then
             if sudo rm -f "$_opk_old" 2>/dev/null; then
-                ui_detail "removed old file: $_opk_old"
+                ui_detail "removed old file: $_opk_old_disp"
             else
-                ui_warn "could not remove old file: $_opk_old — remove it yourself"
+                ui_warn "could not remove old file: $_opk_old_disp — remove it yourself"
                 log "old-layout prune FAILED for $_opk_old"
             fi
         fi

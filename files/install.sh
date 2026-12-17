@@ -241,7 +241,8 @@ _kit_sums_check() {
         _ksc_name_disp="$(printf '%s' "$_ksc_name" | tr -d '\000-\037\177')"
         printf '%s\n' "error: SHA256 mismatch for $_ksc_name_disp — aborting""\
  (the fetched file is NOT the released one)" >&2
-        echo "       expected: $_ksc_want" >&2
+        _ksc_want_show="$(printf '%s' "$_ksc_want" | tr -d '\000-\037\177')"
+        printf '%s\n' "       expected: $_ksc_want_show" >&2
         echo "       actual:   $_ksc_got" >&2
         return 1
     fi
@@ -1211,10 +1212,16 @@ fi
 if [ "$OPENCHAMBER_POLICY" = yes ]; then
     ui_kv "OpenChamber" "policy pin active (sessions secured, self-update off)"
 fi
+# Display twin (#1076 pr 2 — the Tier-B echo family): the summary rows
+# name the kit-computed backup dir (A4) and the failed-label chain
+# (C0+DEL — the _bk_fail label class). ui_kv renders printf-side
+# (sh/ui.sh), so the C0+DEL strip's backslash survival is renderer-safe.
+_backup_dir_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+_bkc_disp="$(printf '%s' "${_BK_FAIL:-}" | tr -d '\000-\037\177')"
 if [ -z "${_BK_FAIL:-}" ]; then
-    ui_kv "Backup" "$BACKUP_DIR"
+    ui_kv "Backup" "$_backup_dir_disp"
 else
-    ui_kv "Backup" "$BACKUP_DIR (INCOMPLETE: $_BK_FAIL)"
+    ui_kv "Backup" "$_backup_dir_disp (INCOMPLETE: $_bkc_disp)"
 fi
 echo ""
 # WSL2 final exposure warning: a manually-applied wsl.conf restriction only

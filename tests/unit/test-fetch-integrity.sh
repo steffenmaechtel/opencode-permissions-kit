@@ -1060,39 +1060,47 @@ else
 fi
 
 extract_func "$UPDATE" ensure_local_file >"$WORK/elf1076.fn"
-_1076ef_out=$(
-    sh -c '
-        _tmp_track() { :; }
-        FILES_ROOT="$1/fr$(printf "\033")oot"
-        mkdir -p "$FILES_ROOT/f$(printf "\033")ile"
-        . "$2"
-        ensure_local_file "f$(printf "\033")ile"
-    ' _ "$WORK" "$WORK/elf1076.fn" 2>&1
-) || true
-if printf '%s' "$_1076ef_out" | grep -qF 'fr?oot/f?ile is a directory' &&
-    ! printf '%s' "$_1076ef_out" | grep -q "$(printf '\033')"; then
-    pass "ensure_local_file: the planted-directory refusal renders both A4 twins (#1076 pr 2)"
+if [ -s "$WORK/elf1076.fn" ]; then
+    _1076ef_out=$(
+        sh -c '
+            _tmp_track() { :; }
+            FILES_ROOT="$1/fr$(printf "\033")oot"
+            mkdir -p "$FILES_ROOT/f$(printf "\033")ile"
+            . "$2"
+            ensure_local_file "f$(printf "\033")ile"
+        ' _ "$WORK" "$WORK/elf1076.fn" 2>&1
+    ) || true
+    if printf '%s' "$_1076ef_out" | grep -qF 'fr?oot/f?ile is a directory' &&
+        ! printf '%s' "$_1076ef_out" | grep -q "$(printf '\033')"; then
+        pass "ensure_local_file: the planted-directory refusal renders both A4 twins (#1076 pr 2)"
+    else
+        fail "ensure_local_file drive leg failed (out=$(printf '%s' "$_1076ef_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+    fi
 else
-    fail "ensure_local_file drive leg failed (out=$(printf '%s' "$_1076ef_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+    fail "ensure_local_file extractable (#1076 pr 2 drive skipped)"
 fi
 
 extract_func "$INSTALL" _kit_sums_fetch >"$WORK/ksf1076.fn"
-_1076ks_out=$(
-    sh -c '
-        _tmp_track() { :; }
-        curl() { printf "%s  files/x\n" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" > "$4"; }
-        mv() { return 1; }
-        . "$2"
-        _kbase="$1/ksf$(printf "\033")d"
-        mkdir -p "$_kbase"
-        _kit_sums_fetch "$_kbase"
-    ' _ "$WORK" "$WORK/ksf1076.fn" 2>&1
-) || true
-if printf '%s' "$_1076ks_out" | grep -qF 'ksfd — aborting' &&
-    ! printf '%s' "$_1076ks_out" | grep -q "$(printf '\033')"; then
-    pass "_kit_sums_fetch: the stage-failure row renders the C0+DEL read-back twin printf-side, ESC deleted (#1076 pr 2)"
+if [ -s "$WORK/ksf1076.fn" ]; then
+    _1076ks_out=$(
+        sh -c '
+            _tmp_track() { :; }
+            curl() { printf "%s  files/x\n" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" > "$4"; }
+            mv() { return 1; }
+            . "$2"
+            _kbase="$1/ksf$(printf "\033")d"
+            mkdir -p "$_kbase"
+            _kit_sums_fetch "$_kbase"
+        ' _ "$WORK" "$WORK/ksf1076.fn" 2>&1
+    ) || true
+    if printf '%s' "$_1076ks_out" | grep -qF 'ksfd — aborting' &&
+        ! printf '%s' "$_1076ks_out" | grep -q "$(printf '\033')"; then
+        pass "_kit_sums_fetch: the stage-failure row renders the C0+DEL read-back twin printf-side, ESC deleted (#1076 pr 2)"
+    else
+        fail "_kit_sums_fetch drive leg failed (out=$(printf '%s' "$_1076ks_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+    fi
 else
-    fail "_kit_sums_fetch drive leg failed (out=$(printf '%s' "$_1076ks_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+    fail "_kit_sums_fetch extractable (#1076 pr 2 drive skipped)"
 fi
 
 # --- #1076 pr 2: row + construct pins ---------------------------------------------
@@ -1163,5 +1171,9 @@ check_live "update.sh ksf construct (construct pin, #1076 pr 2)" \
     "$UPDATE" -Fq '_ksf_base_disp="$(printf'
 check_live "update.sh files-root construct hoisted (construct pin, #1076 pr 2)" \
     "$UPDATE" -Fq '_files_root_disp="$(printf'
+check_live "install.sh expected-digest row renders the twin (row pin, #1076 pr 2 round a S1)" \
+    "$INSTALL" -Fq 'expected: $_ksc_want_show'
+check_live "install.sh expected-digest construct (construct pin, #1076 pr 2 round a S1)" \
+    "$INSTALL" -Fq '_ksc_want_show="$(printf'
 
 suite_done "fetch integrity tests"
