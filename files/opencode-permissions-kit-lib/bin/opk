@@ -857,8 +857,11 @@ OPENCODE_USER is empty or missing (fell back to 'opencode')"
             # before sudo even starts. $_es_user is charset-gated
             # above; $_es_helper is LIBDIR-derived (the install or
             # checkout's own path — developer-controlled, no
-            # hostile-cwd input, but not quote-free by contract). The
-            # actual path is on the info row above.
+            # hostile-cwd input, but not quote-free by contract), and
+            # the row below renders its A4 strip ($_es_helper_show,
+            # #1097 b B3) — the strip masks every quote-bearing byte,
+            # so the paste-me line stays inert by construction. The
+            # raw path is on the info row above.
             ui_detail "      sudo -u $_es_user $_es_helper_show --opk-ensure-shared \"<project>/.ddev\""
             exit "$_es_rc"
         fi
