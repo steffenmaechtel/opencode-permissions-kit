@@ -114,8 +114,9 @@ update_redeploy_library() {
                 ui_warn "library re-deploy FAILED and the automatic restore did not complete"
                 # Display twin (#1076 pr 2 — the _lib_disp class comment;
                 # A4): paste-duty restore rows — $UPD_BACKUP_DIR resolves
-                # through update_ensure_backup_dir (the hardcoded
-                # /var/backups root + date stamp), so its twin re-derives
+                # through update_ensure_backup_dir (the /var/backups
+                # default root — UPD_BACKUP_ROOT env-overridable for the
+                # unit suites — + a date stamp), so its twin re-derives
                 # here (after the gate, before the render). No fallback:
                 # a tr failure dies loud under set -e (b-S1).
                 _ubd_disp="$(printf '%s' "$UPD_BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
