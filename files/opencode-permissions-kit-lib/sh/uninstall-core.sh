@@ -273,7 +273,16 @@ un_sudoers_remove() {
         echo "sudoers removed."
         log "sudoers removed: /etc/sudoers.d/opencode-permissions-kit"
     else
-        echo "WARN: sudoers removal failed ($_un_partial) — remove manually: /etc/sudoers.d/opencode-permissions-kit" >&2
+        # Display twin (#1076 pr 1, the Tier-B echo family): the WARN
+        # renders $_un_partial — a comma+space joined list of kit-defined
+        # step labels (the un_rc_q accumulation; a live hostile value
+        # enters only via assignment drift), so the C0+DEL value idiom,
+        # NOT the A4 path strip (A4 masks every inter-label space — the
+        # #1085 roots-list lesson). Clean kit labels pass unchanged. The
+        # raw value stays the log row's currency: the log() channel
+        # scrub (this wave) covers the log arm.
+        _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+        echo "WARN: sudoers removal failed ($_un_partial_disp) — remove manually: /etc/sudoers.d/opencode-permissions-kit" >&2
         log "sudoers removal FAILED ($_un_partial)"
     fi
 
@@ -299,12 +308,21 @@ un_sudoers_remove() {
                     echo "Legacy sudoers symlink removed (/etc/sudoers.d/opencode)."
                     log "legacy sudoers symlink removed: /etc/sudoers.d/opencode"
                 else
-                    echo "WARN: legacy sudoers symlink removal failed ($_un_partial)" >&2
+                    # Display twin (#1076 pr 1 — the sudoers WARN comment).
+                    _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+                    echo "WARN: legacy sudoers symlink removal failed ($_un_partial_disp)" >&2
                     log "legacy sudoers symlink removal FAILED ($_un_partial)"
                 fi
                 ;;
             *)
-                echo "/etc/sudoers.d/opencode -> $_un_leg_link is not kit-owned — left untouched."
+                # Display twin (#1076 pr 1): the link target is readlink
+                # read-back of a root-owned name — the operator must see
+                # what is really there, so C0+DEL (A4 would '?'-mask
+                # foreign path bytes). printf-side renderer: the strip
+                # keeps backslash and dash echo would re-materialize
+                # text-spelled escapes (#1083 a A1; #1088 a A1).
+                _un_leg_link_disp="$(printf '%s' "$_un_leg_link" | tr -d '\000-\037\177')"
+                printf '%s\n' "/etc/sudoers.d/opencode -> $_un_leg_link_disp is not kit-owned — left untouched."
                 ;;
         esac
     elif [ -e /etc/sudoers.d/opencode ]; then
@@ -322,7 +340,9 @@ un_sudoers_remove() {
         if [ "$DRY_RUN" = true ]; then
             echo "  [DRY] sudo rmdir /etc/opencode (only if empty)"
         elif [ -n "$_un_partial" ]; then
-            echo "WARN: legacy conf removal failed ($_un_partial) — /etc/opencode kept, remove manually" >&2
+            # Display twin (#1076 pr 1 — the sudoers WARN comment).
+            _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+            echo "WARN: legacy conf removal failed ($_un_partial_disp) — /etc/opencode kept, remove manually" >&2
             log "legacy conf removal FAILED ($_un_partial): /etc/opencode"
         elif sudo rmdir /etc/opencode 2>/dev/null; then
             echo "Legacy conf dir removed (/etc/opencode)."
@@ -374,7 +394,9 @@ un_wrapper_remove() {
                 echo "Wrapper removed."
                 log "wrapper removed: /usr/local/bin/opencode"
             else
-                echo "WARN: wrapper removal failed ($_un_partial) — remove manually: /usr/local/bin/opencode" >&2
+                # Display twin (#1076 pr 1 — the sudoers WARN comment).
+                _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+                echo "WARN: wrapper removal failed ($_un_partial_disp) — remove manually: /usr/local/bin/opencode" >&2
                 log "wrapper removal FAILED ($_un_partial)"
             fi
         else
@@ -401,11 +423,20 @@ un_cli_remove() {
                     echo "CLI dispatcher removed."
                     log "cli removed: $_un_cli_path"
                 else
-                    echo "WARN: cli dispatcher removal failed ($_un_partial) — remove manually: $_un_cli_path" >&2
+                    # Display twins (#1076 pr 1): the WARN renders the
+                    # _un_partial label list (C0+DEL — the sudoers WARN
+                    # comment) AND the cli path (a kit loop literal —
+                    # same idiom; assignment drift is the only hostile
+                    # route, the twin is the defensive scrub).
+                    _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+                    _un_cli_path_disp="$(printf '%s' "$_un_cli_path" | tr -d '\000-\037\177')"
+                    echo "WARN: cli dispatcher removal failed ($_un_partial_disp) — remove manually: $_un_cli_path_disp" >&2
                     log "cli dispatcher removal FAILED ($_un_partial): $_un_cli_path"
                 fi
             else
-                echo "$_un_cli_path is not kit-owned — left untouched."
+                # Display twin (#1076 pr 1 — the cli WARN comment above).
+                _un_cli_path_disp="$(printf '%s' "$_un_cli_path" | tr -d '\000-\037\177')"
+                echo "$_un_cli_path_disp is not kit-owned — left untouched."
                 log "cli not kit-owned, left untouched: $_un_cli_path"
             fi
         fi
@@ -428,7 +459,9 @@ un_xdg_open_remove() {
             echo "xdg-open fallback removed."
             log "xdg-open shim removed: /usr/local/bin/xdg-open"
         else
-            echo "WARN: xdg-open shim removal failed ($_un_partial) — remove manually: /usr/local/bin/xdg-open" >&2
+            # Display twin (#1076 pr 1 — the sudoers WARN comment).
+            _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+            echo "WARN: xdg-open shim removal failed ($_un_partial_disp) — remove manually: /usr/local/bin/xdg-open" >&2
             log "xdg-open shim removal FAILED ($_un_partial)"
         fi
     else
@@ -470,7 +503,8 @@ un_tui_plugins_remove() {
             # failed WARN (the census listed that row by its $_un_partial
             # label only; the $_un_dir render is covered here since the
             # pr-01085 round-a A1/B1/D4 finding). Raw $_un_dir stays the
-            # gates'/rm's currency; the log rows stay raw (#1076's batch).
+            # gates'/rm's currency; the log arm is the log() channel
+            # scrub's (the #1076 pr 1 decision — no per-row log twin).
             _un_dir_disp="$(printf '%s' "$_un_dir" | tr -c 'A-Za-z0-9_./-' '?')"
             if [ "$_un_dev_skip" = 1 ] && [ "$_un_dir" = "$_un_dev_home/.config/opencode" ]; then
                 continue
@@ -517,7 +551,10 @@ un_tui_plugins_remove() {
                 unregister /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx \
                 --drop /usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx
             if [ -n "$_un_partial" ]; then
-                echo "WARN: plugin removal failed ($_un_partial) — remove manually:""\
+                # Display twin (#1076 pr 1 — the sudoers WARN comment);
+                # the $_un_dir render is the A4 loop twin armed above.
+                _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+                echo "WARN: plugin removal failed ($_un_partial_disp) — remove manually:""\
  ${_un_dir_disp:?}/plugins/opencode-permissions-kit (tui-register.py unregister)" >&2
                 log "plugin removal FAILED ($_un_partial): $_un_dir"
             fi
@@ -671,6 +708,13 @@ un_git_heal_remove() {
     echo ""
     echo "--- Removing git heal hooks ---"
     _un_gh_dir="/usr/local/lib/opencode-permissions-kit/git-heal/hooks"
+    # Display twin (#1076 pr 1): the two degrade hints render this kit
+    # constant — vacuous-today (a literal has no hostile route), the
+    # defensive twin arms the rows if the constant ever derives. C0+DEL
+    # value idiom, NOT A4: the hint block names ~/.gitconfig carriers,
+    # and a tilde-bearing derivation would be '?'-masked by A4 (the F5
+    # rationale).
+    _un_gh_dir_disp="$(printf '%s' "$_un_gh_dir" | tr -d '\000-\037\177')"
     _un_partial=""
     _un_revert_failed=0
     # Shape-gate DEFAULT_USER before it reaches sudo/getent argv
@@ -692,7 +736,7 @@ un_git_heal_remove() {
         '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.])
             echo "WARN: invalid developer name in install.conf ('$_un_gh_dev_disp') — cannot address a gitconfig." >&2
             echo "      as the developer, if 'git config --global core.hooksPath' still" >&2
-            echo "      prints $_un_gh_dir, unset it (--unset, or -f per file," >&2
+            echo "      prints $_un_gh_dir_disp, unset it (--unset, or -f per file," >&2
             echo "      ~/.gitconfig and ~/.config/git/config)" >&2
             log "git heal hooks: invalid DEFAULT_USER ($_un_gh_dev_disp) — gitconfig untouched"
             return 0
@@ -709,7 +753,7 @@ un_git_heal_remove() {
     if [ -z "$_un_gh_home" ]; then
         echo "WARN: no home for $DEFAULT_USER — cannot address their gitconfig." >&2
         echo "      as $DEFAULT_USER, if 'git config --global core.hooksPath' still" >&2
-        echo "      prints $_un_gh_dir, unset it (--unset, or -f per file," >&2
+        echo "      prints $_un_gh_dir_disp, unset it (--unset, or -f per file," >&2
         echo "      ~/.gitconfig and ~/.config/git/config)" >&2
         log "git heal hooks: no home for $DEFAULT_USER — gitconfig untouched"
         return 0
@@ -842,7 +886,10 @@ un_git_heal_remove() {
     if [ -n "$_un_partial" ]; then
         # The hint is the SAME version-independent -f form the sweep used
         # (G3: the former --global hint failed identically on old gits).
-        echo "WARN: could not unset core.hooksPath ($_un_partial) — as $DEFAULT_USER, remove manually:" >&2
+        # Display twin (#1076 pr 1 — the sudoers WARN comment; the labels
+        # here carry the scrubbed carrier copies already).
+        _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+        echo "WARN: could not unset core.hooksPath ($_un_partial_disp) — as $DEFAULT_USER, remove manually:" >&2
         echo "       git config -f $_un_gh_home_disp/.gitconfig --unset core.hooksPath" >&2
         echo "       git config -f $_un_gh_home_disp/.config/git/config --unset core.hooksPath" >&2
         log "git heal hooks: core.hooksPath unset FAILED ($_un_partial)"
@@ -1068,7 +1115,9 @@ un_safe_directory_remove() {
     fi
     if [ -n "$_un_partial" ]; then
         # The hint is the SAME exact-value form the sweep used.
-        echo "WARN: could not remove git safe.directory '*' ($_un_partial) —" >&2
+        # Display twin (#1076 pr 1 — the sudoers WARN comment).
+        _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+        echo "WARN: could not remove git safe.directory '*' ($_un_partial_disp) —" >&2
         echo "      as $OPENCODE_USER, remove manually:" >&2
         printf "       git config -f %s/.gitconfig --unset-all safe.directory '%s'\n" \
             "$_un_sd_home_disp" '^\*$' >&2
@@ -1146,7 +1195,9 @@ un_git_protection_remove() {
             echo "git-protection reverted (storage config dropped)."
             log "git-protection: reverted (off)"
         else
-            echo "WARN: git-protection revert failed ($_un_partial) — storage config" >&2
+            # Display twin (#1076 pr 1 — the sudoers WARN comment).
+            _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+            echo "WARN: git-protection revert failed ($_un_partial_disp) — storage config" >&2
             echo "      stays; re-run 'sudo opk git-protection off', or revert manually" >&2
             log "git-protection: revert FAILED ($_un_partial)"
         fi
@@ -1169,7 +1220,9 @@ un_library_remove() {
         echo "opencode library removed."
         log "library removed: /usr/local/lib/opencode-permissions-kit"
     else
-        echo "WARN: library removal failed ($_un_partial) — remove manually: /usr/local/lib/opencode-permissions-kit" >&2
+        # Display twin (#1076 pr 1 — the sudoers WARN comment).
+        _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+        echo "WARN: library removal failed ($_un_partial_disp) — remove manually: /usr/local/lib/opencode-permissions-kit" >&2
         log "library removal FAILED ($_un_partial)"
     fi
 
@@ -1188,7 +1241,9 @@ un_library_remove() {
             echo "Legacy library removed (/usr/local/lib/opencode)."
             log "legacy library removed: /usr/local/lib/opencode"
         else
-            echo "WARN: legacy library removal failed ($_un_partial) — remove manually: /usr/local/lib/opencode" >&2
+            # Display twin (#1076 pr 1 — the sudoers WARN comment).
+            _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+            echo "WARN: legacy library removal failed ($_un_partial_disp) — remove manually: /usr/local/lib/opencode" >&2
             log "legacy library removal FAILED ($_un_partial)"
         fi
     elif [ -d /usr/local/lib/opencode ]; then
@@ -1205,12 +1260,18 @@ un_library_remove() {
                     echo "Legacy helper symlink removed (/usr/local/sbin/protect-projects.sh)."
                     log "legacy helper symlink removed: /usr/local/sbin/protect-projects.sh"
                 else
-                    echo "WARN: legacy helper symlink removal failed ($_un_partial)" >&2
+                    # Display twin (#1076 pr 1 — the sudoers WARN comment).
+                    _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+                    echo "WARN: legacy helper symlink removal failed ($_un_partial_disp)" >&2
                     log "legacy helper symlink removal FAILED ($_un_partial)"
                 fi
                 ;;
             *)
-                echo "/usr/local/sbin/protect-projects.sh -> $_un_pp_link is not kit-owned — left untouched."
+                # Display twin (#1076 pr 1 — the legacy sudoers link
+                # comment): readlink read-back of a root-owned name;
+                # printf-side renderer (#1083 a A1, #1088 a A1).
+                _un_pp_link_disp="$(printf '%s' "$_un_pp_link" | tr -d '\000-\037\177')"
+                printf '%s\n' "/usr/local/sbin/protect-projects.sh -> $_un_pp_link_disp is not kit-owned — left untouched."
                 ;;
         esac
     fi
@@ -1235,7 +1296,9 @@ un_umask_remove() {
         echo "Umask profile removed."
         log "umask profile removed: /etc/profile.d/opencode-permissions-kit-umask.sh"
     else
-        echo "WARN: umask profile removal failed ($_un_partial) — remove manually:""\
+        # Display twin (#1076 pr 1 — the sudoers WARN comment).
+        _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+        echo "WARN: umask profile removal failed ($_un_partial_disp) — remove manually:""\
  /etc/profile.d/opencode-permissions-kit-umask.sh" >&2
         log "umask profile removal FAILED ($_un_partial)"
     fi
@@ -1333,6 +1396,29 @@ un_user_remove() {
                 if [ -n "$_un_ag_ls" ]; then
                     _un_ag_stamp="$(date +%Y%m%d-%H%M%S)"
                     _un_ag_dir="/var/backups/opencode-permissions-kit/$_un_ag_dirname-backup-$_un_ag_stamp"
+                    # Display twins (#1076 pr 1 — the sudoers WARN
+                    # comment): the [DRY] paste-me row and the backup
+                    # WARNING/success rows render the kit-computed backup
+                    # paths (loop literal + gated OPENCODE_USER) — the
+                    # defensive C0+DEL scrubs; clean values pass
+                    # unchanged and the [DRY] row stays paste-able.
+                    # THESE twins degrade-to-raw (the log() precedent):
+                    # a tr-less host must not paste an empty-quoted
+                    # `cp -a '/.' '/'` shape (#1088 a A2) — the raw
+                    # values render instead. The other fallback-less
+                    # twins degrade to EMPTY: on the WARN rows that is
+                    # cosmetic information loss (the paired log row
+                    # keeps the label in the record); on the fallback-
+                    # less paste-duty rows (the git-heal [DRY] unset
+                    # row, the git-protection mv hints) an empty
+                    # operand FAILS LOUD instead of running a wrong
+                    # command — accepted (#1088 b S1).
+                    _un_ag_dir_disp="$(printf '%s' "$_un_ag_dir" | tr -d '\000-\037\177')" ||
+                        _un_ag_dir_disp="$_un_ag_dir"
+                    _un_ag_src_disp="$(printf '%s' "$_un_ag_src" | tr -d '\000-\037\177')" ||
+                        _un_ag_src_disp="$_un_ag_src"
+                    _un_ag_dirname_disp="$(printf '%s' "$_un_ag_dirname" | tr -d '\000-\037\177')" ||
+                        _un_ag_dirname_disp="$_un_ag_dirname"
                     # The leaf follows the -m 700 doctrine of the shared
                     # backup root (#430): install-core.sh and update-core.sh
                     # create their leaves 700 — a plain `mkdir -p` leaf
@@ -1354,8 +1440,8 @@ un_user_remove() {
                     # claim.
                     if [ "$DRY_RUN" = true ]; then
                         echo "  [DRY] sudo mkdir -p '/var/backups/opencode-permissions-kit' &&""\
- sudo mkdir -m 700 '$_un_ag_dir' && sudo cp -a '$_un_ag_src/.' '$_un_ag_dir/' &&""\
- sudo chmod 700 '$_un_ag_dir'"
+ sudo mkdir -m 700 '$_un_ag_dir_disp' && sudo cp -a '$_un_ag_src_disp/.' '$_un_ag_dir_disp/' &&""\
+ sudo chmod 700 '$_un_ag_dir_disp'"
                     elif sudo mkdir -p "/var/backups/opencode-permissions-kit" 2>/dev/null &&
                         sudo mkdir -m 700 "$_un_ag_dir" &&
                         sudo cp -a "$_un_ag_src/." "$_un_ag_dir/" 2>/dev/null; then
@@ -1378,15 +1464,15 @@ un_user_remove() {
                             log "agents backup owner handover skipped: DEFAULT_USER '$DEFAULT_USER' missing"
                         fi
                         if ! sudo chmod 700 "$_un_ag_dir"; then
-                            echo "WARNING: could not enforce mode 700 on $_un_ag_dir — check it before restoring from there."
+                            echo "WARNING: could not enforce mode 700 on $_un_ag_dir_disp — check it before restoring from there."
                             log "agents backup mode assert failed: $_un_ag_dir"
                         fi
-                        echo "Agent resources backed up: $_un_ag_dir (restore with: cp -a $_un_ag_dir/. ~/$_un_ag_dirname/)"
+                        echo "Agent resources backed up: $_un_ag_dir_disp (restore with: cp -a $_un_ag_dir_disp/. ~/$_un_ag_dirname_disp/)"
                         log "agents backup before userdel: $_un_ag_dir"
                     else
                         # Names the failing commands like the WARN siblings
                         # (#211 f W2 — review-f class sweep).
-                        echo "WARNING: could not back up $_un_ag_src — its content will be deleted with the user (mkdir/cp failed)."
+                        echo "WARNING: could not back up $_un_ag_src_disp — its content will be deleted with the user (mkdir/cp failed)."
                         log "agents backup FAILED before userdel: $_un_ag_dirname (mkdir/cp)"
                     fi
                 fi
@@ -1832,7 +1918,11 @@ un_projects_revert() {
             _un_acl_gid="${_un_acl_pair#*:}"
             if [ -z "$_un_acl_gid" ]; then
                 _un_partial="${_un_partial:+$_un_partial, }${_un_acl_label} id unknown"
-                echo "    ${_un_acl_label} id unknown — its ACL entries left in place""\
+                # Display twin (#1076 pr 1 — the sudoers WARN comment):
+                # the label is a kit literal (the pair split) —
+                # vacuous-today, the defensive scrub.
+                _un_acl_label_disp="$(printf '%s' "$_un_acl_label" | tr -d '\000-\037\177')"
+                echo "    ${_un_acl_label_disp} id unknown — its ACL entries left in place""\
  (remove manually: setfacl -R -x g:<gid> -d -x g:<gid>)"
                 continue
             fi
@@ -1865,7 +1955,10 @@ un_projects_revert() {
         else
             log "project revert PARTIALLY completed ($_un_partial): $root"
             if [ "$_un_revert_failed" -eq 1 ]; then
-                echo "WARN: could not fully revert $_un_rootshow ($_un_partial)" >&2
+                # Display twin (#1076 pr 1 — the sudoers WARN comment);
+                # the root render is the _un_rootshow twin already.
+                _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+                echo "WARN: could not fully revert $_un_rootshow ($_un_partial_disp)" >&2
                 log "project revert FAILED for: $root ($_un_partial)"
             fi
         fi
@@ -1984,7 +2077,9 @@ un_config_dirs_remove() {
         # cause from false-WARNing; the openchamber arm sets the flag so
         # the state is never write-only here (#243 b Q2).
         if [ "$_un_revert_failed" -eq 1 ]; then
-            echo "WARN: could not fully remove config dirs + runtime artifacts ($_un_partial)" >&2
+            # Display twin (#1076 pr 1 — the sudoers WARN comment).
+            _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+            echo "WARN: could not fully remove config dirs + runtime artifacts ($_un_partial_disp)" >&2
         fi
     fi
 }

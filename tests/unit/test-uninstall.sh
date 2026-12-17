@@ -502,6 +502,15 @@ check_live "uninstall unknown-option refusal arms the display twin (construct pi
 check_live "uninstall unknown-option refusal renders the twin (row pin, #1075 pr 2)" \
     "$UNINSTALL" -Fq 'error: unknown option: $_uni_opt_show'
 
+# --- #1076 pr 1: the pairing-guard refusal renders the $_npg twin ---------------
+# The list literal ($_npg) has no hostile route (vacuous-today) — the twin is
+# the defensive C0+DEL scrub; the rendered output for clean values is pinned
+# behaviorally by test-uninstall-core.sh's pairing-guard drive (#413).
+check_live "pairing-guard refusal arms the display twin (construct pin, #1076 pr 1)" \
+    "$UNINSTALL" -Fq '_npg_disp="$(printf'
+check_live "pairing-guard refusal renders the twin (row pin, #1076 pr 1)" \
+    "$UNINSTALL" -Fq "function '\$_npg_disp' missing from uninstall-core.sh"
+
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
     exit 1

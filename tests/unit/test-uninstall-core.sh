@@ -3828,9 +3828,10 @@ fi
 # constraint — the loop body itself runs unmodified), getent stub answers an
 # ESC-bearing home, gates stubbed operand-selectively so arm 1 refuses at
 # agent_home_sane (the agent-chain gate) and arm 2 walks to the later rows. The A4 twin
-# masks ESC to '?'; the absence legs scope to the WARNING rows (the log
-# rows render raw by commissioned boundary, Tier B #1076 — the channel
-# discipline: a byte leg observes the channel the producer renders on).
+# masks ESC to '?'; the absence legs scope to the WARNING rows (the drive's
+# log() STUB captures raw — a stub bypasses the log() channel scrub, the
+# #1076 pr 1 decision — the channel discipline: a byte leg observes the
+# channel the producer renders on).
 _tui_esc_home="$WORK/tui$(printf '\033')home"
 mkdir -p "${_tui_esc_home:?}/.config/opencode/plugins-real"
 ln -s plugins-real "${_tui_esc_home:?}/.config/opencode/plugins"
@@ -3883,8 +3884,8 @@ fi
 # symlink, the removal section FAILS (un_rc_q stubbed to fail and
 # accumulate) — the removal-failed WARN renders the loop dir through the
 # twin. The symlink from drive B is removed first so the flow reaches the
-# removal. The absence leg scopes to the WARN rows (the log row renders
-# the raw path by commissioned boundary, Tier B #1076).
+# removal. The absence leg scopes to the WARN rows (the drive's log()
+# STUB captures raw — it bypasses the log() channel scrub, #1076 pr 1).
 rm -f "${_tui_esc_home:?}/.config/opencode/plugins"
 _tui_rcq=1
 _tui_c="$(_tui_run 0)"
@@ -3905,6 +3906,129 @@ check_live "tui plugin loop rows render the twin — chain arms (row pin, wrap-g
     "$LIB" -Fq 'the chain to $_un_dir_disp contains a symlink'
 check_live "tui plugin loop rows render the twin — plugins leaf (row pin, wrap-grepped; #1075 pr 2)" \
     "$LIB" -Fq '$_un_dir_disp/plugins is a symlink'
+
+# --- #1076 pr 1: the echo-row family drive (shared construct) --------------------
+# $_un_partial is a comma+space joined list of kit-defined step labels (the
+# un_rc_q accumulation) — a live hostile value enters only via assignment
+# drift, so the drive plants it at the CONSTRUCT level (the g1070 byte
+# plant; the shared-drive-plus-spot-pins process — agent/conventions.md,
+# "Pin-cost budget (unit suites)", the Tier-B prescription): an un_rc_q
+# stub accumulates a hostile label and the REAL section functions run
+# (real control flow, real rows — only un_rc_q and the probes' sudo are
+# stubbed; the driven sections' routes are host-independent, the
+# pr-00263 a F3 precedent). C0+DEL DELETES the planted ESC: every
+# twin-rendered WARN row prints without it. The log spot pin rides the
+# same construct with
+# the REAL log() (sourced, LOG_FILE -> scratch) to cover the log arm —
+# the channel scrub's uninstall-side proof; the log row renders the
+# scrubbed label in the FILE.
+_1076_w="$WORK/r1076"
+mkdir -p "$_1076_w"
+_1076_out=$(
+    (
+        sudo() { return 1; }
+        un_rc_q() {
+            _un_partial="${_un_partial:+$_un_partial, }rm$(printf '\033')op failed"
+            _un_revert_failed=1
+        }
+        log() { :; }
+        trace() { :; }
+        un_sudoers_remove
+        un_library_remove
+        un_umask_remove
+    ) 2>&1
+) || true
+if printf '%s' "$_1076_out" | grep -qF 'WARN: sudoers removal failed (rmop failed)' &&
+    printf '%s' "$_1076_out" | grep -qF 'WARN: library removal failed (rmop failed)' &&
+    printf '%s' "$_1076_out" | grep -qF 'WARN: umask profile removal failed (rmop failed)' &&
+    ! printf '%s' "$_1076_out" | grep -q "$(printf '\033')"; then
+    pass "echo-row family: the _un_partial WARN twins render the scrubbed label through the real sections (#1076 pr 1)"
+else
+    fail "echo-row family scrub leg failed (out=$(printf '%s' "$_1076_out" | tr -d '\000-\037\177')) (#1076 pr 1)"
+fi
+
+# Log spot pin: the same hostile-label construct through the REAL log()
+# (the g1070 infra shape — no log stub, LOG_FILE pointed at scratch): the
+# sudoers FAILED log row lands scrubbed in the file, the raw ESC never
+# reaches it.
+_1076_log_out=$(
+    (
+        sudo() { return 1; }
+        un_rc_q() {
+            _un_partial="${_un_partial:+$_un_partial, }rm$(printf '\033')op failed"
+            _un_revert_failed=1
+        }
+        trace() { :; }
+        LOG_DIR="$_1076_w/log" LOG_FILE="$_1076_w/log/kit.log"
+        . "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/log.sh"
+        LOG_DIR="$_1076_w/log" LOG_FILE="$_1076_w/log/kit.log"
+        un_sudoers_remove
+    ) 2>&1
+) || true
+if grep -qF 'sudoers removal FAILED (rmop failed)' "$_1076_w/log/kit.log" &&
+    ! grep -q "$(printf '\033')" "$_1076_w/log/kit.log"; then
+    pass "log spot pin: the sudoers FAILED row lands scrubbed in LOG_FILE through the real loop (#1076 pr 1)"
+else
+    fail "log spot pin scrub leg failed (out=$(printf '%s' "$_1076_log_out" | tr -d '\000-\037\177'), file: $(cat "$_1076_w/log/kit.log" 2>/dev/null | tr -d '\000-\037\177' | head -3))"
+fi
+rm -rf "${WORK:?}/r1076"
+
+# --- #1076 pr 1 fix wave a: row pins for the unpinned echo rows (Q4) -------------
+# The round-a review found 13 converted rows with no pin of any kind (Q4,
+# corrected list): a row-only twin revert ($_x back from $_x_disp) passed
+# the suites green. One presence pin per row fragment — row pins, not
+# drives (the Tier-B shape); the shared hostile drive above covers the
+# class behaviorally. The two gh_dir hint rows carry the IDENTICAL
+# physical fragment, so they share a COUNT pin (2 — deleting either row's
+# twin drops the count and reds).
+check_live "wrapper removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: wrapper removal failed ($_un_partial_disp)'
+check_live "xdg-open shim removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: xdg-open shim removal failed ($_un_partial_disp)'
+check_live "legacy conf removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: legacy conf removal failed ($_un_partial_disp)'
+check_live "legacy sudoers symlink removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: legacy sudoers symlink removal failed ($_un_partial_disp)'
+check_live "cli dispatcher removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: cli dispatcher removal failed ($_un_partial_disp)'
+check_live "cli not-kit-owned row renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq '$_un_cli_path_disp is not kit-owned'
+check_live "git-protection revert WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: git-protection revert failed ($_un_partial_disp)'
+check_live "config dirs closing WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'could not fully remove config dirs + runtime artifacts ($_un_partial_disp)'
+check_live "legacy library removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: legacy library removal failed ($_un_partial_disp)'
+check_live "legacy helper symlink removal WARN renders the twin (row pin, #1088 a Q4)" \
+    "$LIB" -Fq 'WARN: legacy helper symlink removal failed ($_un_partial_disp)'
+check_live "agents-backup [DRY] paste-me row renders the twins (row pin, #1088 a Q4)" \
+    "$LIB" -Fq "sudo mkdir -m 700 '\$_un_ag_dir_disp'"
+_ghdir_disp_n="$(live_src "$LIB" | grep -cF 'prints $_un_gh_dir_disp, unset it' || true)"
+if [ "$_ghdir_disp_n" = 2 ]; then
+    pass "both gh_dir degrade hints render the twin (count pin 2, #1088 a Q4)"
+else
+    fail "gh_dir degrade hints: $_ghdir_disp_n of 2 carry the twin spelling (#1088 a Q4)"
+fi
+
+# --- #1088 b Q1/Q2 + #1088 c C1: pins for fix wave a's own mechanisms -----------
+# b-Q1: the three paste-row fallback arms (the A2 degrade-to-raw fix) —
+# the fragment is the LEFT side + the `||` join (shfmt canonical form:
+# `||` ends the assignment line): it reds on an ARM deletion, on a SCRUB
+# deletion that leaves the continuation as an unconditional assignment
+# (c C1 — the continuation-only fragment missed exactly that shape), and
+# on a join deletion. b-Q2: the two readlink rows pin the RENDERER+twin
+# spelling — reverting `printf '%s\n'` back to `echo` reds (the exact
+# regression A1 fixes), as does a twin revert.
+check_live "agents-backup dir twin degrades-to-raw (fallback pin, #1088 b Q1)" \
+    "$LIB" -Fq "_un_ag_dir_disp=\"\$(printf '%s' \"\$_un_ag_dir\" | tr -d '\000-\037\177')\" ||"
+check_live "agents-backup src twin degrades-to-raw (fallback pin, #1088 b Q1)" \
+    "$LIB" -Fq "_un_ag_src_disp=\"\$(printf '%s' \"\$_un_ag_src\" | tr -d '\000-\037\177')\" ||"
+check_live "agents-backup dirname twin degrades-to-raw (fallback pin, #1088 b Q1)" \
+    "$LIB" -Fq "_un_ag_dirname_disp=\"\$(printf '%s' \"\$_un_ag_dirname\" | tr -d '\000-\037\177')\" ||"
+check_live "sudoers legacy link row renders printf-side with the twin (renderer+twin pin, #1088 b Q2)" \
+    "$LIB" -Fq "printf '%s\n' \"/etc/sudoers.d/opencode -> \$_un_leg_link_disp is not kit-owned"
+check_live "helper link row renders printf-side with the twin (renderer+twin pin, #1088 b Q2)" \
+    "$LIB" -Fq "printf '%s\n' \"/usr/local/sbin/protect-projects.sh -> \$_un_pp_link_disp is not kit-owned"
 
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"

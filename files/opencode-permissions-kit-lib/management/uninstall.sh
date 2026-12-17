@@ -269,7 +269,13 @@ un_pairing_guard() {
         un_opencode_user_gate un_developer_user_gate un_rc_q un_link_owned \
         _un_gh_cfgread _un_gh_cfgunset _un_sd_as; do
         command -v "$_npg" >/dev/null 2>&1 || {
-            echo "error: function '$_npg' missing from uninstall-core.sh — version-skewed entry/lib pairing, refusing to run" >&2
+            # Display twin (#1076 pr 1 — the sudoers WARN comment in
+            # sh/uninstall-core.sh): the refusal renders the pairing
+            # list literal ($_npg) — vacuous-today, the defensive
+            # C0+DEL scrub (assignment drift is the only hostile route).
+            _npg_disp="$(printf '%s' "$_npg" | tr -d '\000-\037\177')"
+            echo "error: function '$_npg_disp' missing from uninstall-core.sh — ""\
+version-skewed entry/lib pairing, refusing to run" >&2
             return 1
         }
     done

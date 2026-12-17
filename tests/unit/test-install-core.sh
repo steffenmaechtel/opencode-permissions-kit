@@ -3910,8 +3910,9 @@ else
     fail "_ddev_mig_gap_warn extractable (#952 S2 drive skipped)"
 fi
 # The shadow-binary row: the pickup candidate $1 rides the success echo
-# through the display twin (pr-01079 ledger line); the log row stays raw
-# by commissioned boundary (Tier B, #1076's batch). Extraction drive (the
+# through the display twin (pr-01079 ledger line); the log arm is
+# handled by the log() channel scrub (the #1076 pr 1 decision — no
+# raw-log boundary). Extraction drive (the
 # _f18 shape), REAL cp into the scratch BACKUP_DIR — the backup claim is
 # outcome-bearing — sudo stubbed (the rm is not the drive's subject).
 _rsb_src="$(sed -n '/^    remove_shadow_binary() {/,/^    }$/p' "$LIB")"
