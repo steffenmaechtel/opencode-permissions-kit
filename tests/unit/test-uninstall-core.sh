@@ -4014,9 +4014,9 @@ fi
 # b-Q1: the three paste-row fallback arms (the A2 degrade-to-raw fix) —
 # the fragment is the LEFT side + the `||` join (shfmt canonical form:
 # `||` ends the assignment line): it reds on an ARM deletion, on a SCRUB
-# deletion that leaves the continuation as an unconditional assignment,
-# and on a join deletion (c C1 — the continuation-only fragment missed
-# the scrub side). b-Q2: the two readlink rows pin the RENDERER+twin
+# deletion that leaves the continuation as an unconditional assignment
+# (c C1 — the continuation-only fragment missed exactly that shape), and
+# on a join deletion. b-Q2: the two readlink rows pin the RENDERER+twin
 # spelling — reverting `printf '%s\n'` back to `echo` reds (the exact
 # regression A1 fixes), as does a twin revert.
 check_live "agents-backup dir twin degrades-to-raw (fallback pin, #1088 b Q1)" \
