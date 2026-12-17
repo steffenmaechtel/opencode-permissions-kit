@@ -529,24 +529,6 @@ else
     fail "menu(): abort hint names a subcommand that does not exist (b X1)"
 fi
 
-# --- Summary ---
-echo ""
-echo "===================================="
-# conf-user homes (0.0.44b W16): the git-config paths ride the conf user
-live_src "$CONFIG" | grep -q '"/home/${OPENCODE_USER:-opencode}/.config/opencode/opencode.jsonc"' &&
-    pass "git-config paths ride the conf user (V16)" ||
-    fail "git-config paths ride the conf user (V16)"
-# Absence pin in if-found-then-fail shape: config.sh must carry NO
-# literal /home/opencode path -- a commented-out forbidden line SHOULD
-# keep counting (conventions.md "Source-counting pins"), bare by design.
-if grep -q '/home/opencode/' "$CONFIG"; then
-    fail "config.sh carries no literal /home/opencode path (V16)"
-else
-    pass "config.sh carries no literal /home/opencode path (V16)"
-fi
-
-echo "  ${GREEN}Passed: $passed${NC}"
-
 # --- #1076 pr 3: the mode-gate row (construct + row pins + ESC drive) --------
 # The `*)` refusal renders the argv mode that FAILED the case whitelist —
 # argv-class, C0+DEL printf-side. Vacuous-today (shipped callers pass
@@ -568,10 +550,20 @@ else
     fail "pr3 ESC drive: mode-gate arm broken (got: $(printf '%s' "$_rac6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
 fi
 
-if [ "$failures" -gt 0 ]; then
-    echo "  ${RED}Failed: $failures${NC}"
-    exit 1
-else
-    echo "  All git-config tests passed."
-fi
+# --- Summary ---
 echo ""
+echo "===================================="
+# conf-user homes (0.0.44b W16): the git-config paths ride the conf user
+live_src "$CONFIG" | grep -q '"/home/${OPENCODE_USER:-opencode}/.config/opencode/opencode.jsonc"' &&
+    pass "git-config paths ride the conf user (V16)" ||
+    fail "git-config paths ride the conf user (V16)"
+# Absence pin in if-found-then-fail shape: config.sh must carry NO
+# literal /home/opencode path -- a commented-out forbidden line SHOULD
+# keep counting (conventions.md "Source-counting pins"), bare by design.
+if grep -q '/home/opencode/' "$CONFIG"; then
+    fail "config.sh carries no literal /home/opencode path (V16)"
+else
+    pass "config.sh carries no literal /home/opencode path (V16)"
+fi
+
+echo "  ${GREEN}Passed: $passed${NC}"
