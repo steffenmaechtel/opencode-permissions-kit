@@ -1,7 +1,7 @@
 80447316529fc62014fbaa047fb67c51ac30e32830cda370405349d8d66d196c  VERSION
 e8286582b4a2f62c91e4fd880bff9e5e01302096f2126253daa0f1808e4769b6  files/etc/umask.sh
 adaae7c7836e082fb0f4e43f74b7bf9c9e3d2d099448e924ffed9b83713e982f  files/install.sh
-12ec039dfdba8b644ebd6c25e42a2fe07803181f7b899e28cc4b028ccbade304  files/opencode-permissions-kit-lib/bin/browser-bridge
+90b5f7544c3f5cbd20698d0535c61958ac8493e6a9c0a9d776697be6719ccc0e  files/opencode-permissions-kit-lib/bin/browser-bridge
 cc0600ce9007dd07229d2c9d0a2538ae17d7777f4586025169679a2410190f33  files/opencode-permissions-kit-lib/bin/cwd-check
 c79d0f2dbaa89972b54c1fa7a27b48a65c8b525f5c3dc49d3dc82e463447edd5  files/opencode-permissions-kit-lib/bin/ddev-as-opencode
 d0ff12181adb3f6da914c415c6ef3b48c4aaa1a209df93ca47bf7733f3d08707  files/opencode-permissions-kit-lib/bin/ddev-migrate
@@ -42,7 +42,7 @@ d6bc37b2b627c99ef4f579ed56a61b301a6d5ae49b73d7e7f9ed6199744eb964  files/opencode
 86c4966bfcc0832dd57c4f6f7a171b117f23fae5275d0328c9ee69000181868a  files/opencode-permissions-kit-lib/sh/render-agent-config.sh
 cdf7980018ddab4563b603b52f5dd12e4cca077011248c7cd03dea066aef0b46  files/opencode-permissions-kit-lib/sh/secure-binary.sh
 60936aaf33e619cc534c67113f1bf3121ae79be070bea6193fcb97d6b67de84c  files/opencode-permissions-kit-lib/sh/shell-warn.sh
-7b9310dbe02b11b485063d9f62b534def3eccd9f0a3d0b01d217dc4b686b8cb9  files/opencode-permissions-kit-lib/sh/staged-write.sh
+501e2ba9667a472b7a11f0e669e177de3b28c5d8db291fe3e71f79a19466e656  files/opencode-permissions-kit-lib/sh/staged-write.sh
 c9a544128491798825f2dcca72a35cdfe79052b51548b53377e5b35ece911f8f  files/opencode-permissions-kit-lib/sh/status-core.sh
 4eca23662a01fd5124e92328bb7187c9d66dace74215751143ad61951b8d305e  files/opencode-permissions-kit-lib/sh/sudoers-deploy.sh
 120c92dd3c21c955213090b18523bb62883dcf1a1346f1c0ee89d69da378196b  files/opencode-permissions-kit-lib/sh/tui-plugin.sh

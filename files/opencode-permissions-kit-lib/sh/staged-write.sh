@@ -41,6 +41,13 @@ staged_write() {
     _sw_src="$3"
     _sw_dst="$4"
     _sw_stage="${SW_STAGE_DIR:-/etc/opencode-permissions-kit}"
+    # Display twin (#1076 pr 3, the ledger's env-seam class — boundary
+    # decision 3; this is the operand the #1085-era note routed to
+    # #1076's cluster batches): the mktemp-failure row renders the A4
+    # charset strip of the path-shaped seam value. Vacuous-today: the
+    # seam ships its kit default and only tests set it (operator-only
+    # reachable). Raw $_sw_stage stays the mktemp operand.
+    _sw_stage_show="$(printf '%s' "$_sw_stage" | tr -c 'A-Za-z0-9_./-' '?')"
     # Display twin (#1075 Tier A pr 2): the refusal rows below render
     # $_sw_dst — callers pass getent-derived homes (DEFAULT_HOME joins), a
     # getent-class value on the render path. This is staged_write's OWN
@@ -49,13 +56,14 @@ staged_write() {
     # backslash, so the echo rows stay byte-safe. Raw $_sw_dst stays every
     # operand (mv, rm, gates). The mktemp row's $_sw_stage seam operand is
     # Tier B by the census's env-seam rule (boundary decision 3 names it
-    # B-able) — deliberately raw here, routed to #1076's cluster batches.
+    # B-able) — converted by #1076 pr 3 with the same wave's sweep (the
+    # seam twin above; the row below renders the strip).
     _sw_dst_show="$(printf '%s' "$_sw_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     _sw_tmp=$(_sw_sudo mktemp "$_sw_stage/.opk-stage.XXXXXX") || {
         # Named-cause mktemp guard (#479 a F18 sweep, the config.sh
         # #431 family): callers run set -eu — a raw rc 1 aborted with
         # only mktemp's own diagnostic, the interrupted write unnamed.
-        echo "error: staged_write mktemp failed (is $_sw_stage writable?) — deploy of $_sw_dst_show NOT applied" >&2
+        echo "error: staged_write mktemp failed (is $_sw_stage_show writable?) — deploy of $_sw_dst_show NOT applied" >&2
         return 1
     }
     # Register for the caller's scratch-cleanup trap (0.0.39e C3): the

@@ -1354,6 +1354,10 @@ else
 fi
 check_live "walk operand twin assigned (construct pin, #1076 pr 3)" \
     "$STAGEDWRITE" -Fq '_dhs_path_show="$(printf'
+check_live "stage-seam twin assigned (construct pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq '_sw_stage_show="$(printf'
+check_live "mktemp-guard row renders the stage-seam twin (row pin, #1076 pr 3)" \
+    "$STAGEDWRITE" -Fq 'is $_sw_stage_show writable'
 check_live "dotdot-segment WARNING renders the twin (row pin, #1076 pr 3)" \
     "$STAGEDWRITE" -Fq 'WARNING: $_dhs_base_show/../ is'
 check_live "base-symlink WARNING renders the twin (row pin, #1076 pr 3)" \
