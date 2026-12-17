@@ -1016,7 +1016,7 @@ check_live "install.sh verifies each staged temp before the mv (twin)" "$INSTALL
 # description deliberately claims presence, not order — #493 a C4: a
 # pin must not claim what it does not check.
 check_live "update.sh calls the whole-tree verify (call site anchored)" "$UPDATE" -Eq '^[[:space:]]+verify_fetched_tree$'
-check_live "update.sh heals through the verified path (ensure_local_file gate)" "$UPDATE" -qF 're-fetched $f failed the SHA256SUMS check'
+check_live "update.sh heals through the verified path (ensure_local_file gate)" "$UPDATE" -qF 're-fetched $_f_disp failed the SHA256SUMS check'
 check_live "update.sh names the break-glass in the abort messages" "$UPDATE" -qF 'KIT_SHA_VERIFY=0 disables verification'
 check_live "install.sh names the break-glass too (twin)" "$INSTALL" -qF 'KIT_SHA_VERIFY=0 disables verification'
 # The #1014 staged-flip shape: every fetch staging mktemp carries a
@@ -1028,5 +1028,152 @@ check_live "install.sh stages the manifest beside its destination (twin, #1014)"
 check_live "update.sh stages each file beside its destination (#1014)" "$UPDATE" -qF 'mktemp "$_fk_dst.opk-new.XXXXXX"'
 check_live "install.sh stages each file beside its destination (twin, #1014)" "$INSTALL" -qF 'mktemp "$_fk_dst.opk-new.XXXXXX"'
 check_live "ensure_local_file stages beside the live destination (#1014)" "$UPDATE" -qF 'mktemp "$FILES_ROOT/$f.opk-new.XXXXXX"'
+
+# --- #1076 pr 2: the fetch-row family drive (shared construct) --------------------
+# Hostile bytes planted at the value seams; the REAL code renders the
+# twin rows. Three routes, one construct:
+#   a) update.sh's fetch loop with a hostile KIT_FILES entry (the
+#      harness's own KIT_LIST seam, saved/restored around the run):
+#      the "fetching" row renders the A4 '?'-mask and the 404 arm
+#      renders the could-not-fetch row's $f operand twin. The row's
+#      $_fk_url operand STAYS RAW by the recorded S4 disposition, so
+#      this leg has NO whole-output ESC-absence assertion — the
+#      scrubbed twin fragments are the assertion (the handover's
+#      scoped-absence form).
+#   b) update.sh's ensure_local_file with hostile $f AND $FILES_ROOT
+#      (the parameter seam): the planted-directory refusal renders
+#      both A4 twins.
+#   c) install.sh's _kit_sums_fetch with a hostile staging base and a
+#      failing mv (the flip seam): the stage-failure row renders the
+#      C0+DEL read-back twin (printf-side).
+_1076fi_kl="$KIT_LIST"
+_1076fi_kc="$KIT_COUNT"
+KIT_LIST="VERSION x$(printf '\033')y"
+run_fetch_kit "$UPDATE" "$FIX"
+KIT_LIST="$_1076fi_kl"
+KIT_COUNT="$_1076fi_kc"
+if printf '%s' "$RUN_OUT" | grep -qF 'fetching x?y ...' &&
+    printf '%s' "$RUN_OUT" | grep -qF 'could not fetch x?y from'; then
+    pass "fetch-row family: the KIT_FILES twin '?'-masks the hostile name through the real loop, both rows (#1076 pr 2)"
+else
+    fail "fetch-row family loop leg failed (out=$(printf '%s' "$RUN_OUT" | tr -d '\000-\037\177' | tail -3)) (#1076 pr 2)"
+fi
+
+extract_func "$UPDATE" ensure_local_file >"$WORK/elf1076.fn"
+if [ -s "$WORK/elf1076.fn" ]; then
+    _1076ef_out=$(
+        sh -c '
+            _tmp_track() { :; }
+            FILES_ROOT="$1/fr$(printf "\033")oot"
+            mkdir -p "$FILES_ROOT/f$(printf "\033")ile"
+            . "$2"
+            ensure_local_file "f$(printf "\033")ile"
+        ' _ "$WORK" "$WORK/elf1076.fn" 2>&1
+    ) || true
+    if printf '%s' "$_1076ef_out" | grep -qF 'fr?oot/f?ile is a directory' &&
+        ! printf '%s' "$_1076ef_out" | grep -q "$(printf '\033')"; then
+        pass "ensure_local_file: the planted-directory refusal renders both A4 twins (#1076 pr 2)"
+    else
+        fail "ensure_local_file drive leg failed (out=$(printf '%s' "$_1076ef_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+    fi
+else
+    fail "ensure_local_file extractable (#1076 pr 2 drive skipped)"
+fi
+
+extract_func "$INSTALL" _kit_sums_fetch >"$WORK/ksf1076.fn"
+if [ -s "$WORK/ksf1076.fn" ]; then
+    _1076ks_out=$(
+        sh -c '
+            _tmp_track() { :; }
+            curl() { printf "%s  files/x\n" "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" > "$4"; }
+            mv() { return 1; }
+            . "$2"
+            _kbase="$1/ksf$(printf "\033")d"
+            mkdir -p "$_kbase"
+            _kit_sums_fetch "$_kbase"
+        ' _ "$WORK" "$WORK/ksf1076.fn" 2>&1
+    ) || true
+    if printf '%s' "$_1076ks_out" | grep -qF 'ksfd — aborting' &&
+        ! printf '%s' "$_1076ks_out" | grep -q "$(printf '\033')"; then
+        pass "_kit_sums_fetch: the stage-failure row renders the C0+DEL read-back twin printf-side, ESC deleted (#1076 pr 2)"
+    else
+        fail "_kit_sums_fetch drive leg failed (out=$(printf '%s' "$_1076ks_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+    fi
+else
+    fail "_kit_sums_fetch extractable (#1076 pr 2 drive skipped)"
+fi
+
+# --- #1076 pr 2: row + construct pins ---------------------------------------------
+# ONE row pin per converted row no other test covers (rows already
+# pinned by updated #1075/#478 pins are skipped and named in the PR
+# body); fragment uniqueness checked with grep -cF at pin-writing time.
+check_live "install.sh manifest-stage row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq 'into $_ksf_base_disp — aborting'
+check_live "install.sh no-unique-entry row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq "no unique SHA256SUMS entry for '\$_ksc_name_disp'"
+check_live "install.sh mismatch row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq 'SHA256 mismatch for $_ksc_name_disp'
+check_live "install.sh fetching row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq 'fetching $_f_disp ...'
+check_live "install.sh could-not-fetch row renders the f twin, URL stays raw (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq 'could not fetch $_f_disp from $_fk_url'
+check_live "install.sh stage row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq 'could not stage $_f_disp into the fetch tree'
+_1076fi_ikn="$(live_src "$INSTALL" | grep -cF '_ksc_name_disp="$(printf' || true)"
+if [ "$_1076fi_ikn" = 2 ]; then
+    pass "install.sh manifest-ref construct armed at 2 sites (count pin, #1076 pr 2)"
+else
+    fail "install.sh manifest-ref construct: $_1076fi_ikn of 2 assignment sites (#1076 pr 2)"
+fi
+_1076fi_ifn="$(live_src "$INSTALL" | grep -cF '_f_disp="$(printf' || true)"
+if [ "$_1076fi_ifn" = 3 ]; then
+    pass "install.sh KIT_FILES construct armed at 3 sites (count pin, #1076 pr 2)"
+else
+    fail "install.sh KIT_FILES construct: $_1076fi_ifn of 3 assignment sites (#1076 pr 2)"
+fi
+check_live "install.sh ksf construct (construct pin, #1076 pr 2)" \
+    "$INSTALL" -Fq '_ksf_base_disp="$(printf'
+check_live "update.sh manifest-stage row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'into $_ksf_base_disp — aborting'
+check_live "update.sh no-unique-entry row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq "no unique SHA256SUMS entry for '\$_ksc_name_disp'"
+check_live "update.sh mismatch row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'SHA256 mismatch for $_ksc_name_disp'
+check_live "update.sh fetching row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'fetching $_f_disp ...'
+check_live "update.sh could-not-fetch row renders the f twin, URL stays raw (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'could not fetch $_f_disp from $_fk_url'
+check_live "update.sh stage row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'could not stage $_f_disp into the fetch tree'
+check_live "update.sh directory-refusal row renders both twins (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq '$_files_root_disp/$_f_disp is a directory'
+check_live "update.sh re-fetching row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 're-fetching missing $_f_disp'
+check_live "update.sh mktemp-guard row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'cannot re-fetch $_f_disp'
+check_live "update.sh base-URL fetch row renders the f twin, URL stays raw (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'could not fetch $_f_disp from $KIT_BASE_URL'
+check_live "update.sh stage-into-root row renders both twins (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'could not stage $_f_disp into $_files_root_disp'
+_1076fi_ukn="$(live_src "$UPDATE" | grep -cF '_ksc_name_disp="$(printf' || true)"
+if [ "$_1076fi_ukn" = 2 ]; then
+    pass "update.sh manifest-ref construct armed at 2 sites (count pin, #1076 pr 2)"
+else
+    fail "update.sh manifest-ref construct: $_1076fi_ukn of 2 assignment sites (#1076 pr 2)"
+fi
+_1076fi_ufn="$(live_src "$UPDATE" | grep -cF '_f_disp="$(printf' || true)"
+if [ "$_1076fi_ufn" = 4 ]; then
+    pass "update.sh KIT_FILES construct armed at 4 sites (count pin, #1076 pr 2)"
+else
+    fail "update.sh KIT_FILES construct: $_1076fi_ufn of 4 assignment sites (#1076 pr 2)"
+fi
+check_live "update.sh ksf construct (construct pin, #1076 pr 2)" \
+    "$UPDATE" -Fq '_ksf_base_disp="$(printf'
+check_live "update.sh files-root construct hoisted (construct pin, #1076 pr 2)" \
+    "$UPDATE" -Fq '_files_root_disp="$(printf'
+check_live "install.sh expected-digest row renders the twin (row pin, #1076 pr 2 round a S1)" \
+    "$INSTALL" -Fq 'expected: $_ksc_want_show'
+check_live "install.sh expected-digest construct (construct pin, #1076 pr 2 round a S1)" \
+    "$INSTALL" -Fq '_ksc_want_show="$(printf'
 
 suite_done "fetch integrity tests"

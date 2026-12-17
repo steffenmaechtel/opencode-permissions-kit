@@ -3918,8 +3918,8 @@ fi
 _rsb_src="$(sed -n '/^    remove_shadow_binary() {/,/^    }$/p' "$LIB")"
 check_live "shadow-binary row arms the candidate display twin (#1075 Tier A, pr-01079 ledger line)" \
     "$LIB" -Fq '_rsb_disp="$(printf'
-check_live "shadow-binary success row renders the display twin (#1075 Tier A)" \
-    "$LIB" -Fq 'Removed user-local copy: $_rsb_disp (backup: $BACKUP_DIR/opencode-binary)'
+check_live "shadow-binary success row renders the display twin (#1075 Tier A; backup operand twin #1076 pr 2)" \
+    "$LIB" -Fq 'Removed user-local copy: $_rsb_disp (backup: $_backup_dir_disp/opencode-binary)'
 if [ -n "$_rsb_src" ]; then
     _rsb_w="$WORK/rsb1075"
     mkdir -p "$_rsb_w/bk" "$_rsb_w/ho$(printf '\033')st/.opencode/bin"
@@ -3987,6 +3987,177 @@ if [ -n "$_ddmf_src" ] && printf '%s' "$_ddmf_src" | grep -qF 'sed -e'; then
 else
     fail "FAILLIST pipeline block extractable (#1075 Tier A drive skipped)"
 fi
+
+# --- #1076 pr 2: the echo-row family drive (shared construct) ---------------------
+# The pr-2 ledger rows + the same-value sweep finds in install-core. The
+# drive plants hostile bytes at the VALUE SEAM and runs the REAL function
+# bodies (sed-extracted at their shipped indent — both targets are nested
+# definitions; the test-install-args recorder drive is the extraction
+# precedent). Classes proven in one plant: the A4 path twins render '?'
+# (the strip REPLACES, echo-side byte-safe — A4 masks backslash, the
+# #1083 a A1 hazard) and the C0+DEL label twin renders the ESC DELETED
+# (A4 would mask the label's spaces, the #1085 roots-list lesson). The
+# twin assignments carry no fallback (paste-duty rows without record
+# duty — a tr failure dies loud under set -e, the b-S1 accepted shape);
+# the raw values stay every operand (cp, rm; the log arm is the log()
+# channel scrub's, #1076 pr 1).
+_1076ic_w="$WORK/r1076ic"
+mkdir -p "$_1076ic_w"
+_1076ic_rsb="$(sed -n '/^    remove_shadow_binary() {/,/^    }$/p' "$LIB")"
+_1076ic_bkf="$(sed -n '/^    _bk_fail() {/,/^    }$/p' "$LIB")"
+if [ -n "$_1076ic_rsb" ] && [ -n "$_1076ic_bkf" ]; then
+    mkdir -p "$_1076ic_w/bk$(printf '\033')dir" "$_1076ic_w/sh$(printf '\033')adow/.opencode/bin"
+    : >"$_1076ic_w/sh$(printf '\033')adow/.opencode/bin/opencode"
+    _1076ic_out=$(
+        (
+            sudo() { return 0; }
+            log() { :; }
+            trace() { :; }
+            BACKUP_DIR="$_1076ic_w/bk$(printf '\033')dir"
+            eval "$_1076ic_rsb"
+            eval "$_1076ic_bkf"
+            remove_shadow_binary "$_1076ic_w/sh$(printf '\033')adow/.opencode/bin/opencode"
+            _bk_fail "gitconf$(printf '\033')ig-root"
+        ) 2>&1
+    ) || true
+    if printf '%s' "$_1076ic_out" | grep -qF 'bk?dir/opencode-binary' &&
+        printf '%s' "$_1076ic_out" | grep -qF 'sh?adow/.opencode/bin/opencode' &&
+        printf '%s' "$_1076ic_out" | grep -qF 'backup copy failed: gitconfig-root' &&
+        ! printf '%s' "$_1076ic_out" | grep -q "$(printf '\033')"; then
+        pass "echo-row family: A4 path twins '?'-mask, the C0+DEL label twin deletes the ESC — real bodies, one construct (#1076 pr 2)"
+    else
+        fail "echo-row family scrub leg failed (out=$(printf '%s' "$_1076ic_out" | tr -d '\000-\037\177')) (#1076 pr 2)"
+    fi
+else
+    fail "echo-row family blocks extractable (#1076 pr 2 drive skipped)"
+fi
+
+# Log spot pin: the same hostile-label construct through the REAL log()
+# (the g1070 infra shape — no log stub, LOG_FILE pointed at scratch): the
+# backup-copy FAILED row lands scrubbed in the file, the raw ESC never
+# reaches it (the channel scrub's install-core-side proof; the echo legs
+# above stay the terminal-row proof).
+_1076ic_log_out=$(
+    (
+        eval "$_1076ic_bkf"
+        LOG_DIR="$_1076ic_w/log" LOG_FILE="$_1076ic_w/log/kit.log"
+        . "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/log.sh"
+        LOG_DIR="$_1076ic_w/log" LOG_FILE="$_1076ic_w/log/kit.log"
+        _bk_fail "gitconf$(printf '\033')ig-root"
+    ) 2>&1
+) || true
+if grep -qF 'backup copy FAILED: gitconfig-root' "$_1076ic_w/log/kit.log" &&
+    ! grep -q "$(printf '\033')" "$_1076ic_w/log/kit.log"; then
+    pass "log spot pin: the backup-copy FAILED row lands scrubbed in LOG_FILE through the real log() (#1076 pr 2)"
+else
+    fail "log spot pin scrub leg failed (out=$(printf '%s' "$_1076ic_log_out" | tr -d '\000-\037\177'), file: $(cat "$_1076ic_w/log/kit.log" 2>/dev/null | tr -d '\000-\037\177' | head -3))"
+fi
+rm -rf "${WORK:?}/r1076ic"
+
+# --- #1076 pr 2: row + construct pins ---------------------------------------------
+# ONE row pin per converted row no other test covers (the bound
+# calibration; rows already pinned by updated #1075/#371/#163/#478 pins
+# are skipped and named in the PR body). Fragment uniqueness was checked
+# with grep -cF against the shipped file at pin-writing time: 1 → row
+# pin, 2+ → count pin (the two-Installed-rows lesson).
+check_live "menu row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'echo "  [$num] $_dir_disp"'
+check_live "menu row arms the twin (construct pin, indent-anchored against the _backup_dir_disp substring; #1076 pr 2)" \
+    "$LIB" -Fq '            _dir_disp="$(printf'
+check_live "backup-dir announce renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'Backup directory: $_backup_dir_disp'
+check_live "project-ACL announce renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'Project ACLs backed up to $_backup_dir_disp/'
+check_live "mkcert reuse row renders both twins printf-side (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'mkcert CA reused from $_src_label_disp -> $_caroot_disp'
+check_live "mkcert chain-symlink warn renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'the chain to $_caroot_disp contains a symlink'
+check_live "mkcert no-CA warn renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'no mkcert CA exists at $_caroot_disp — ddev'
+check_live "mkcert reuse-FAILED warn renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'mkcert CA reuse from $_src_label_disp FAILED'
+check_live "mkcert fallback no-CA warn renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'no mkcert CA exists at $_caroot_disp after the fallback'
+check_live "mkcert fresh-CA warn renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'a new one was created at $_caroot_disp'
+check_live "mkcert Import paste-me row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'Import $_caroot_disp/rootCA.pem'
+check_live "mkcert CAROOT paste-me row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'CAROOT=$_caroot_disp mkcert -install'
+check_live "mkcert install-attempt no-CA warn renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'no mkcert CA exists at $_caroot_disp after the install attempt'
+check_live "mkcert NOTE row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'copy your CA to $_caroot_disp.'
+check_live "lib-backup refusal renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'cannot back up the existing library tree ($_lib_disp)'
+check_live "pre-install recoverable paste-me row renders the twins (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'recoverable at $_backup_dir_disp/lib'
+check_live "pre-install restore paste-me row renders both twins (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'sudo cp -a $_backup_dir_disp/lib/. $_lib_disp/'
+check_live "deploy-success row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'kit library deployed: $_lib_disp'
+check_live "wrapper-success row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'wrapper installed: /usr/local/bin/opencode -> $_lib_disp/'
+check_live "cli-success row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'cli installed: opk -> $_lib_disp/'
+check_live "xdg-success row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'xdg-open fallback installed: /usr/local/bin/xdg-open -> $_lib_disp/'
+check_live "binary-reuse row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'reusing $_sb_disp'
+check_live "y-arm Copied row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'echo "Copied to $_sb_disp."'
+check_live "b-arm Copied row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'Copied to $_sb_disp. $_ocb_bk'
+_1076ic_inst_n="$(live_src "$LIB" | grep -cF 'echo "Installed to $_sb_disp."' || true)"
+if [ "$_1076ic_inst_n" = 2 ]; then
+    pass "both Installed rows render the twin (count pin 2, #1076 pr 2)"
+else
+    fail "Installed rows: $_1076ic_inst_n of 2 carry the twin spelling (#1076 pr 2)"
+fi
+_1076ic_cp_n="$(live_src "$LIB" | grep -cF 'binary $_oc_loc_disp""' || true)"
+if [ "$_1076ic_cp_n" = 2 ]; then
+    pass "y/b-arm copying-error rows render the source+target twins (count pin 2, #1076 pr 2)"
+else
+    fail "y/b copying-error rows: $_1076ic_cp_n of 2 carry the twin spelling (#1076 pr 2)"
+fi
+check_live "root-arm copying-error row renders the twin (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'binary /root/.opencode/bin/opencode -> $_sb_disp failed'
+check_live "dev-home copying-error row renders both twins (row pin, #1076 pr 2)" \
+    "$LIB" -Fq 'binary $_oc_dev_home_disp/.opencode/bin/opencode'
+_1076ic_sb_n="$(live_src "$LIB" | grep -cF '_sb_disp="$(printf' || true)"
+if [ "$_1076ic_sb_n" = 7 ]; then
+    pass "SYSTEM_BIN construct armed at 7 sites (count pin, #1076 pr 2)"
+else
+    fail "SYSTEM_BIN construct: $_1076ic_sb_n of 7 assignment sites (#1076 pr 2)"
+fi
+_1076ic_bkd_n="$(live_src "$LIB" | grep -cF '_backup_dir_disp="$(printf' || true)"
+if [ "$_1076ic_bkd_n" = 4 ]; then
+    pass "BACKUP_DIR construct armed at 4 sites (count pin, #1076 pr 2)"
+else
+    fail "BACKUP_DIR construct: $_1076ic_bkd_n of 4 assignment sites (#1076 pr 2)"
+fi
+_1076ic_lib_n="$(live_src "$LIB" | grep -cF '_lib_disp="$(printf' || true)"
+if [ "$_1076ic_lib_n" = 3 ]; then
+    pass "LIBDIR construct armed at 3 sites (count pin, #1076 pr 2)"
+else
+    fail "LIBDIR construct: $_1076ic_lib_n of 3 assignment sites (#1076 pr 2)"
+fi
+check_live "caroot construct hoisted (construct pin, #1076 pr 2)" \
+    "$LIB" -Fq '_caroot_disp="$(printf'
+check_live "src_label construct armed before the render cluster (construct pin, #1076 pr 2)" \
+    "$LIB" -Fq '_src_label_disp="$(printf'
+check_live "backup-step label construct (construct pin, #1076 pr 2)" \
+    "$LIB" -Fq '_bkf_disp="$(printf'
+check_live "old-layout removal row renders the twin (row pin, #1076 pr 2 round a M3)" \
+    "$LIB" -Fq 'removed old file: $_opk_old_disp'
+check_live "old-layout failure row renders the twin (row pin, #1076 pr 2 round a M3)" \
+    "$LIB" -Fq 'could not remove old file: $_opk_old_disp'
+check_live "old-layout construct per-iteration (construct pin, #1076 pr 2 round a M3)" \
+    "$LIB" -Fq '_opk_old_disp="$(printf'
+check_live "mixed-tree inspection row renders the twin (row pin, #1076 pr 2 round a Q1)" \
+    "$LIB" -Fq 'the mixed tree is kept for inspection: $_ilb_disp'
+check_live "mixed-tree construct (construct pin, #1076 pr 2 round a Q1)" \
+    "$LIB" -Fq '_ilb_disp="$(printf'
 
 echo ""
 suite_done "install core tests"

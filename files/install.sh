@@ -189,7 +189,20 @@ _kit_sums_fetch() {
     # context it would leak, which is what the arm's rm -f covers.
     if ! mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"; then
         rm -f "$_ksf_tmp"
-        echo "error: could not stage the integrity manifest into $_ksf_base — aborting" >&2
+        # Display twin (#1076 pr 2, the Tier-B echo family — this file's
+        # class comment): the values below are kit-internal on terminal
+        # rows. Read-backs the operator must see faithfully (mktemp
+        # staging paths — a spaced $TMPDIR is realistic) take C0+DEL with
+        # the printf-side renderer (the strip keeps backslash, dash echo
+        # would re-materialize text-spelled escapes — #1083 a A1);
+        # path-shaped KIT_FILES literals take the A4 charset strip and
+        # stay echo-side (A4 masks backslash); pairing-guard names are
+        # kit literals (C0+DEL, echo ok, vacuous-today). Assignment drift
+        # is the only live-hostile route; no twin carries a fallback — a
+        # tr failure dies loud under set -e (the b-S1 accepted shape).
+        # The raw value stays every operand.
+        _ksf_base_disp="$(printf '%s' "$_ksf_base" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: could not stage the integrity manifest into $_ksf_base_disp — aborting" >&2
         return 1
     fi
 }
@@ -212,13 +225,24 @@ _kit_sums_check() {
         *) _ksc_key="files/$_ksc_name" ;;
     esac
     if ! _ksc_want=$(_kit_sums_expected "$_ksc_man" "$_ksc_key"); then
-        echo "error: no unique SHA256SUMS entry for '$_ksc_name' (manifest and fetch list drifted) — aborting" >&2
+        # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+        # row): $_ksc_name is the fetch-list name passed in — the
+        # manifest-ref class renders printf-side with C0+DEL (the
+        # operator diagnoses the drifted name, so it renders faithfully;
+        # the sibling update.sh arm converts identically).
+        _ksc_name_disp="$(printf '%s' "$_ksc_name" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: no unique SHA256SUMS entry for '$_ksc_name_disp'""\
+ (manifest and fetch list drifted) — aborting" >&2
         return 1
     fi
     _ksc_got=$(sha256sum "$_ksc_file" | awk '{print $1}')
     if [ "$_ksc_want" != "$_ksc_got" ]; then
-        echo "error: SHA256 mismatch for $_ksc_name — aborting (the fetched file is NOT the released one)" >&2
-        echo "       expected: $_ksc_want" >&2
+        # Display twin (#1076 pr 2 — the _ksc_name class comment above).
+        _ksc_name_disp="$(printf '%s' "$_ksc_name" | tr -d '\000-\037\177')"
+        printf '%s\n' "error: SHA256 mismatch for $_ksc_name_disp — aborting""\
+ (the fetched file is NOT the released one)" >&2
+        _ksc_want_show="$(printf '%s' "$_ksc_want" | tr -d '\000-\037\177')"
+        printf '%s\n' "       expected: $_ksc_want_show" >&2
         echo "       actual:   $_ksc_got" >&2
         return 1
     fi
@@ -326,7 +350,11 @@ fetch_kit() {
         opencode-permissions-kit-lib/tui/opencode-danger.theme.json \
         opencode-permissions-kit-lib/tui/tui.json \
         opencode-permissions-kit-lib/tui/tui-danger.json; do
-        echo "  fetching $f ..." >&2
+        # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+        # row): $f is a KIT_FILES literal (kit-internal path shape) — the
+        # A4 strip, echo-side; per-iteration twin (assignment drift).
+        _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
+        echo "  fetching $_f_disp ..." >&2
         # Fetch to a temp file and refuse anything unsound (0.0.39e C1):
         # an empty-but-200 body (captive portal, broken mirror) previously
         # landed in the deploy tree as root — same guard ensure_local_file
@@ -352,7 +380,13 @@ fetch_kit() {
         _tmp_track "$_fk_tmp"
         if ! curl -fsSL "$_fk_url" -o "$_fk_tmp" || [ ! -s "$_fk_tmp" ]; then
             rm -f "$_fk_tmp"
-            echo "error: could not fetch $f from $_fk_url (failed or empty) — aborting" >&2
+            # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+            # row): the mixed census row (sweep find, the ledger's boundary
+            # decision 2) — the $f operand joins the twin set; $_fk_url
+            # STAYS raw (the S4 fetch-URL residual, recorded deliberately
+            # not done).
+            _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
+            echo "error: could not fetch $_f_disp from $_fk_url (failed or empty) — aborting" >&2
             return 1
         fi
         # Integrity gate (issue #478): the staged temp must match the
@@ -364,7 +398,9 @@ fetch_kit() {
         chmod 644 "$_fk_tmp"
         if ! mv "$_fk_tmp" "$_fk_dst"; then
             rm -f "$_fk_tmp"
-            echo "error: could not stage $f into the fetch tree — aborting" >&2
+            # Display twin (#1076 pr 2 — the fetching-row twin above; A4).
+            _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
+            echo "error: could not stage $_f_disp into the fetch tree — aborting" >&2
             return 1
         fi
     done
@@ -767,7 +803,11 @@ install_ui_pairing_guard() {
         ui_section ui_banner ui_have ui_add ui_atten \
         ui_kv ui_kv_warn ui_plan ui_ask ui_confirm ui_menu; do
         command -v "$_iup" >/dev/null 2>&1 || {
-            echo "error: function '$_iup' missing from ui.sh — version-skewed (older or truncated), aborting" >&2
+            # Display twin (#1076 pr 2 — the class comment at the _ksf_base
+            # row): $_iup iterates this hardcoded kit function list —
+            # C0+DEL, echo ok, vacuous-today.
+            _iup_disp="$(printf '%s' "$_iup" | tr -d '\000-\037\177')"
+            echo "error: function '$_iup_disp' missing from ui.sh — version-skewed (older or truncated), aborting" >&2
             return 1
         }
     done
@@ -1132,7 +1172,10 @@ install_pairing_guard() {
         install_getent_home_warn \
         install_deploy_library pickup_source_sane; do
         command -v "$_ipg" >/dev/null 2>&1 || {
-            echo "error: function '$_ipg' missing from install-core.sh — version-skewed entry/lib pairing, aborting" >&2
+            # Display twin (#1076 pr 2 — the _iup class comment; kit
+            # literal list, C0+DEL, echo ok, vacuous-today).
+            _ipg_disp="$(printf '%s' "$_ipg" | tr -d '\000-\037\177')"
+            echo "error: function '$_ipg_disp' missing from install-core.sh — version-skewed entry/lib pairing, aborting" >&2
             return 1
         }
     done
@@ -1169,10 +1212,16 @@ fi
 if [ "$OPENCHAMBER_POLICY" = yes ]; then
     ui_kv "OpenChamber" "policy pin active (sessions secured, self-update off)"
 fi
+# Display twin (#1076 pr 2 — the Tier-B echo family): the summary rows
+# name the kit-computed backup dir (A4) and the failed-label chain
+# (C0+DEL — the _bk_fail label class). ui_kv renders printf-side
+# (sh/ui.sh), so the C0+DEL strip's backslash survival is renderer-safe.
+_backup_dir_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+_bkc_disp="$(printf '%s' "${_BK_FAIL:-}" | tr -d '\000-\037\177')"
 if [ -z "${_BK_FAIL:-}" ]; then
-    ui_kv "Backup" "$BACKUP_DIR"
+    ui_kv "Backup" "$_backup_dir_disp"
 else
-    ui_kv "Backup" "$BACKUP_DIR (INCOMPLETE: $_BK_FAIL)"
+    ui_kv "Backup" "$_backup_dir_disp (INCOMPLETE: $_bkc_disp)"
 fi
 echo ""
 # WSL2 final exposure warning: a manually-applied wsl.conf restriction only

@@ -386,7 +386,7 @@ else
 fi
 check_live "#163: the manual-restore advice teaches the atomic shape" \
     "$UPDATE_CORE" \
-    -qF 'sudo mv ${SYSTEM_BIN}.tmp $SYSTEM_BIN'
+    -qF 'sudo mv ${_sb_disp}.tmp $_sb_disp'
 
 # --- 4. --only-binary (issue #24 feature) -----------------------------------------
 if live_src "$UPDATE" | grep -q -- '--only-binary)' &&
@@ -2605,6 +2605,30 @@ check_live "fetched-VERSION refusal arms the display twin (construct pin, #1075 
     "$UPDATE" -Fq '_ver_show="$(printf'
 check_live "fetched-VERSION refusal renders the twin (row pin, #1075 pr 2)" \
     "$UPDATE" -Fq "expected x.y.z, got '\$_ver_show'"
+
+# --- #1076 pr 2: update.sh conf/resolver/guard rows render display twins ----------
+check_live "floor-compare conf row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'fix VERSION in $_install_conf_disp'
+check_live "identity-notice conf row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'ui_detail "in $_install_conf_disp"'
+check_live "core-resolver row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq 'expected $_lib_disp/sh/update-core.sh'
+check_live "ui pairing-guard row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq "function '\$_uup_disp' missing from ui.sh"
+check_live "core pairing-guard row renders the twin (row pin, #1076 pr 2)" \
+    "$UPDATE" -Fq "function '\$_upg_disp' missing from update-core.sh"
+_1076uf_icn="$(live_src "$UPDATE" | grep -cF '_install_conf_disp="$(printf' || true)"
+if [ "$_1076uf_icn" = 2 ]; then
+    pass "INSTALL_CONF construct armed at 2 sites (count pin, #1076 pr 2)"
+else
+    fail "INSTALL_CONF construct: $_1076uf_icn of 2 assignment sites (#1076 pr 2)"
+fi
+check_live "LIBDIR construct at the resolver (construct pin, #1076 pr 2)" \
+    "$UPDATE" -Fq '_lib_disp="$(printf'
+check_live "ui pairing-guard construct (construct pin, #1076 pr 2)" \
+    "$UPDATE" -Fq '_uup_disp="$(printf'
+check_live "core pairing-guard construct (construct pin, #1076 pr 2)" \
+    "$UPDATE" -Fq '_upg_disp="$(printf'
 
 # --- Summary ----------------------------------------------------------------------
 suite_done "update-flags tests"

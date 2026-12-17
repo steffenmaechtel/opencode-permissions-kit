@@ -136,7 +136,20 @@ install_project_roots_select() {
     options=""
     for dir in /var/www/vhosts /var/www/html /var/www; do
         if [ -d "$dir" ]; then
-            echo "  [$num] $dir"
+            # Display twin (#1076 pr 2, the Tier-B echo family — this file's
+            # class comment): every twin below strips a kit-internal value
+            # for a terminal row. Path-shaped kit values take the A4 charset
+            # strip (tr -c to '?'), echo-side is byte-safe there (A4 masks
+            # backslash, the #1083 a A1 dash-echo hazard); labels and
+            # tool-stdout read-backs take C0+DEL (A4 would mask spaces) with
+            # the printf-side renderer. A live hostile value enters only via
+            # assignment drift; no twin carries a fallback — the rows are
+            # informational/paste-duty WITHOUT record duty, and a tr failure
+            # dies loud under set -e (the b-S1 accepted shape, #1088).
+            # $dir: this hardcoded roots list — vacuous-today. The raw value
+            # stays every operand.
+            _dir_disp="$(printf '%s' "$dir" | tr -c 'A-Za-z0-9_./-' '?')"
+            echo "  [$num] $_dir_disp"
             options="$options $dir"
             num=$((num + 1))
         fi
@@ -375,7 +388,10 @@ do_plan_phase() {
     # same-second rerun: PID suffix instead of clobbering existing material
     [ -e "$BACKUP_DIR" ] && BACKUP_DIR="$BACKUP_DIR.$$"
     mkdir -m 700 "$BACKUP_DIR" || exit 1
-    echo "Backup directory: $BACKUP_DIR"
+    # Display twin (#1076 pr 2 — the menu-row class comment; A4, echo-side):
+    # BACKUP_DIR is kit-computed ($_bk_root + date digits), no external input.
+    _backup_dir_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+    echo "Backup directory: $_backup_dir_disp"
     log "backup dir created: $BACKUP_DIR"
     # pr-00263 a F6: the backup dir is announced as recovery material —
     # a copy that failed must not be silent. Every failed copy records
@@ -383,7 +399,20 @@ do_plan_phase() {
     _BK_FAIL=""
     _bk_fail() {
         _BK_FAIL="${_BK_FAIL:+$_BK_FAIL, }$1"
-        echo "  warn     backup copy failed: $1 — the recovery material is incomplete" >&2
+        # Display twin (#1076 pr 2): $1 is a kit-defined backup-step label
+        # — six call sites pass quoted literals, three pass composed
+        # kit-derived values (gitconfig-$DEFAULT_USER / gitconfig-$OPENCODE_USER:
+        # DEFAULT_USER is charset-stripped at the do_plan_phase gate before
+        # those sites, OPENCODE_USER is canonical; and rc-$(basename "$cf")
+        # over the fixed three-file rc list) — so the C0+DEL value idiom,
+        # NOT A4 (labels carry spaces; A4 would mask them, the #1085
+        # roots-list lesson). Echo-side is safe for kit-derived labels;
+        # assignment drift is the only live-hostile route. The raw label
+        # stays the log row's currency (the log() channel scrub covers
+        # that arm). Named _bkf_disp — a _bk_fail substring would join the
+        # recorder's call-count pin below (pr-00263 a F6 wiring count).
+        _bkf_disp="$(printf '%s' "$1" | tr -d '\000-\037\177')"
+        echo "  warn     backup copy failed: $_bkf_disp — the recovery material is incomplete" >&2
         log "backup copy FAILED: $1"
     }
     # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
@@ -1075,7 +1104,10 @@ do_plan_phase() {
         # pr-00263 a F8: the success line must observe the copy (getfacl
         # absent or errored used to pass silently into recovery material).
         if sudo getfacl -R $PROJECTS_ROOTS 2>/dev/null >"$BACKUP_DIR/getfacl-R-projects.txt"; then
-            echo "Project ACLs backed up to $BACKUP_DIR/getfacl-R-projects.txt"
+            # Display twin (#1076 pr 2 — the menu-row class comment; A4,
+            # echo-side): same kit-computed BACKUP_DIR value.
+            _backup_dir_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+            echo "Project ACLs backed up to $_backup_dir_disp/getfacl-R-projects.txt"
         else
             echo "  warn     project ACL backup FAILED (getfacl absent or errored) — no ACL recovery material" >&2
             log "getfacl project backup FAILED"
@@ -1396,6 +1428,13 @@ do_ddev_phase() {
     # the directory itself is [ -L ]-gated — chown/chmod dereference a symlink
     # operand (review 0.0.39g S1).
     caroot="/home/$OPENCODE_USER/.local/share/mkcert"
+    # Display twin (#1076 pr 2 — the menu-row class comment; A4, echo-side):
+    # caroot is kit-computed (the agent-home layout over $OPENCODE_USER,
+    # whose rows are canonical-fallback gated upstream). Assigned once, so
+    # the twin is hoisted here (the PR 1 _un_gh_dir_disp precedent) and
+    # rendered by every mkcert row below; the raw path stays every operand
+    # (the gates, the staged writes, the log rows).
+    _caroot_disp="$(printf '%s' "$caroot" | tr -c 'A-Za-z0-9_./-' '?')"
     if [ ! -f "$caroot/rootCA.pem" ]; then
         # Chain gate (review 0.0.39h F2) BEFORE mkdir -p: every component of
         # the chain to $caroot (~/.local, ~/.local/share) is
@@ -1404,11 +1443,11 @@ do_ddev_phase() {
         # below into the link target. Skip loudly (user-managed); no CA will
         # exist, so warn like the other no-CA ends (0.0.39h F5).
         if ! agent_home_sane "$OPENCODE_USER" "$caroot"; then
-            ui_warn "mkcert: the chain to $caroot contains a symlink — CA provisioning skipped""\
+            ui_warn "mkcert: the chain to $_caroot_disp contains a symlink — CA provisioning skipped""\
  (the kit never follows links in the agent home) — or the home-sane gate was unavailable""\
  (staged-write.sh incomplete — fix: sudo opk update)."
-            ui_warn "no mkcert CA exists at $caroot — ddev HTTPS will use an untrusted or no certificate. ""\
-Remove a link in the chain or place your CA at $caroot and re-run — if the home-sane""\
+            ui_warn "no mkcert CA exists at $_caroot_disp — ddev HTTPS will use an untrusted or no certificate. ""\
+Remove a link in the chain or place your CA at $_caroot_disp and re-run — if the home-sane""\
  gate was unavailable instead: sudo opk update."
             log "mkcert CA provisioning skipped: symlink in the chain to $caroot (no CA""\
  provisioned) — or the home-sane gate was unavailable""\
@@ -1446,6 +1485,15 @@ Remove a link in the chain or place your CA at $caroot and re-run — if the hom
                 src="$DEV_HOME/.local/share/mkcert"
                 src_label="developer '$DEFAULT_USER'"
             fi
+            # Display twin (#1076 pr 2): src_label names the CA source for
+            # the reuse rows — the Windows arm builds it from the profile
+            # scan output (tool stdout), the developer arm from
+            # $DEFAULT_USER. C0+DEL (the label carries spaces/quotes; A4
+            # would mask them) and the printf-side renderer (the strip keeps
+            # backslash, dash echo would re-materialize text-spelled
+            # escapes — #1083 a A1). Both assignments sit above; the twin
+            # re-derives here before the only render cluster.
+            _src_label_disp="$(printf '%s' "$src_label" | tr -d '\000-\037\177')"
             if [ -n "$src" ]; then
                 # No && chain: a mid-chain failure silently skipped the chmod 600
                 # on the copied CA PRIVATE KEY (0.0.39e C2). Each step is explicit;
@@ -1459,10 +1507,15 @@ Remove a link in the chain or place your CA at $caroot and re-run — if the hom
                     [ ! -L "$caroot" ] &&
                     sudo chown "$OPENCODE_USER:$OPENCODE_GROUP" "$caroot" &&
                     sudo chmod 700 "$caroot"; then
-                    echo "  mkcert CA reused from $src_label -> $caroot (Windows browsers already trust it)"
+                    # Display twin (#1076 pr 2 — the menu-row class comment):
+                    # the ledger row. $_src_label_disp renders printf-side
+                    # (tool-stdout class, see its assignment above);
+                    # $_caroot_disp is the A4 hoisted twin — both byte-safe
+                    # in one printf row.
+                    printf '%s\n' "  mkcert CA reused from $_src_label_disp -> $_caroot_disp (Windows browsers already trust it)"
                     log "mkcert CA reused from $src_label for $OPENCODE_USER"
                 else
-                    ui_warn "mkcert CA reuse from $src_label FAILED — removing the partial copy, falling back to a new CA."
+                    ui_warn "mkcert CA reuse from $_src_label_disp FAILED — removing the partial copy, falling back to a new CA."
                     sudo rm -f "${caroot:?}/rootCA.pem" "${caroot:?}/rootCA-key.pem"
                     log "mkcert CA reuse FAILED (source: $src_label) — partial copy removed"
                     # The elif below no longer applies once this branch ran — do
@@ -1477,8 +1530,9 @@ Remove a link in the chain or place your CA at $caroot and re-run — if the hom
                         sudo -u "$OPENCODE_USER" env CAROOT="$caroot" mkcert -install >/dev/null 2>&1 || true
                     fi
                     if [ ! -f "$caroot/rootCA.pem" ]; then
-                        ui_warn "no mkcert CA exists at $caroot after the fallback""\
- — ddev HTTPS will use an untrusted or no certificate. Install mkcert or copy your CA to $caroot and re-run."
+                        # Display twin (#1076 pr 2 — the hoisted _caroot_disp).
+                        ui_warn "no mkcert CA exists at $_caroot_disp after the fallback""\
+ — ddev HTTPS will use an untrusted or no certificate. Install mkcert or copy your CA to $_caroot_disp and re-run."
                         log "mkcert CA fallback produced no CA at $caroot"
                     fi
                 fi
@@ -1496,19 +1550,23 @@ Remove a link in the chain or place your CA at $caroot and re-run — if the hom
                 fi
                 sudo -u "$OPENCODE_USER" env CAROOT="$caroot" mkcert -install >/dev/null 2>&1 || true
                 if [ -f "$caroot/rootCA.pem" ]; then
-                    ui_warn "mkcert: no existing CA found — a new one was created at $caroot."
+                    # Display twin (#1076 pr 2 — the hoisted _caroot_disp):
+                    # the Import row is paste-duty (the CAROOT= command line);
+                    # no fallback — a tr failure dies loud under set -e, the
+                    # b-S1 accepted shape for record-free rows.
+                    ui_warn "mkcert: no existing CA found — a new one was created at $_caroot_disp."
                     ui_warn "It is NOT trusted by the system or Windows stores (mkcert ran as '$OPENCODE_USER')""\
 : browsers will warn."
-                    ui_detail "Import $caroot/rootCA.pem into your browser, ""\
-or run 'sudo env CAROOT=$caroot mkcert -install' yourself."
+                    ui_detail "Import $_caroot_disp/rootCA.pem into your browser, ""\
+or run 'sudo env CAROOT=$_caroot_disp mkcert -install' yourself."
                     log "mkcert: no existing CA — new one created for $OPENCODE_USER (system trust store not updated)"
                 else
-                    ui_warn "no mkcert CA exists at $caroot after the install attempt""\
- — ddev HTTPS will use an untrusted or no certificate. Install mkcert or copy your CA to $caroot and re-run."
+                    ui_warn "no mkcert CA exists at $_caroot_disp after the install attempt""\
+ — ddev HTTPS will use an untrusted or no certificate. Install mkcert or copy your CA to $_caroot_disp and re-run."
                     log "mkcert: fresh-install attempt produced no CA at $caroot"
                 fi
             else
-                ui_warn "NOTE: mkcert not installed and no CA to reuse — install mkcert or copy your CA to $caroot."
+                ui_warn "NOTE: mkcert not installed and no CA to reuse — install mkcert or copy your CA to $_caroot_disp."
             fi
         fi
     fi
@@ -1768,8 +1826,13 @@ install_agents_form_normalize() {
 # loud too; the partial new tree stays but is inert (the wrapper/cli
 # symlinks are only created after this call).
 install_deploy_library() {
+    # Display twin (#1076 pr 2 — the menu-row class comment; A4, echo-side):
+    # $LIBDIR is kit-computed (the deployed library root). Hoisted: both
+    # render arms below (the backup refusal and the paste-duty restore row)
+    # are exclusive, the first arm exits.
+    _lib_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
     if [ -d "$LIBDIR" ] && ! cp -a "$LIBDIR" "$BACKUP_DIR/lib"; then
-        ui_error "cannot back up the existing library tree ($LIBDIR) — install aborted,""\
+        ui_error "cannot back up the existing library tree ($_lib_disp) — install aborted,""\
  the library was left unchanged; earlier install steps have already applied changes"
         exit 1
     fi
@@ -1787,12 +1850,21 @@ install_deploy_library() {
                 mv "$LIBDIR" "$_ilb_failed" 2>/dev/null &&
                 cp -a "$BACKUP_DIR/lib" "$LIBDIR"; then
                 ui_warn "library deploy FAILED — previous library tree restored"
-                ui_detail "the mixed tree is kept for inspection: $_ilb_failed"
+                # Display twin (#1076 pr 2 — the _lib_disp class comment;
+                # A4): the generated name is kit-computed ($_ilb_failed =
+                # $BACKUP_DIR + /lib-failed.$$); per-site twin.
+                _ilb_disp="$(printf '%s' "$_ilb_failed" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_detail "the mixed tree is kept for inspection: $_ilb_disp"
                 log "lib_deploy failed; library tree restored from $BACKUP_DIR/lib (mixed state: $_ilb_failed)"
             else
                 ui_warn "library deploy FAILED and the automatic restore did not complete"
-                ui_warn "the pre-install tree is recoverable at $BACKUP_DIR/lib — restore manually:"
-                ui_warn "  sudo cp -a $BACKUP_DIR/lib/. $LIBDIR/"
+                # Display twin (#1076 pr 2 — the menu-row class comment; A4):
+                # paste-duty restore rows (the cp line) — no fallback, a tr
+                # failure dies loud under set -e (b-S1 accepted). $_lib_disp
+                # is the function-top hoist.
+                _backup_dir_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_warn "the pre-install tree is recoverable at $_backup_dir_disp/lib — restore manually:"
+                ui_warn "  sudo cp -a $_backup_dir_disp/lib/. $_lib_disp/"
                 log "lib_deploy failed; AUTOMATIC RESTORE INCOMPLETE, manual material: $BACKUP_DIR/lib"
             fi
         else
@@ -1822,11 +1894,17 @@ install_deploy_library() {
         # A dangling symlink fails [ -e ] (follows links) and a failed rm
         # must not pass silently — a retired path that survives is exactly
         # the state this prune exists to eliminate (pr-891 a F1).
+        # Same failure discipline as the update twin's prune (0.0.29
+        # streamline): a dangling symlink fails [ -e ], a failed rm must
+        # warn. Display twin (#1076 pr 2 — the update-core twin's comment
+        # applies verbatim: the retired-path literals derive from $LIBDIR;
+        # per-iteration twin, A4).
+        _opk_old_disp="$(printf '%s' "$_opk_old" | tr -c 'A-Za-z0-9_./-' '?')"
         if [ -e "$_opk_old" ] || [ -L "$_opk_old" ]; then
             if sudo rm -f "$_opk_old" 2>/dev/null; then
-                ui_detail "removed old file: $_opk_old"
+                ui_detail "removed old file: $_opk_old_disp"
             else
-                ui_warn "could not remove old file: $_opk_old — remove it yourself"
+                ui_warn "could not remove old file: $_opk_old_disp — remove it yourself"
                 log "old-layout prune FAILED for $_opk_old"
             fi
         fi
@@ -2075,9 +2153,14 @@ do_deploy_phase() {
         # byte-identical) — the transcript row shows the sanitized
         # copy; the raw path stays every operand (cp, rm, log).
         _rsb_disp="$(printf '%s' "$1" | tr -c 'A-Za-z0-9_./-' '?')"
+        # Display twin (#1076 pr 2 — the menu-row class comment; A4,
+        # echo-side): the backup operand is the same kit-computed
+        # BACKUP_DIR value the announcement rows carry; per-site twin
+        # (assignment drift).
+        _backup_dir_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
         if cp "$1" "$BACKUP_DIR/opencode-binary" 2>/dev/null; then
             sudo rm -f "$1"
-            echo "Removed user-local copy: $_rsb_disp (backup: $BACKUP_DIR/opencode-binary)"
+            echo "Removed user-local copy: $_rsb_disp (backup: $_backup_dir_disp/opencode-binary)"
             log "user-local opencode binary removed: $1 (backed up to $BACKUP_DIR/opencode-binary)"
         else
             _bk_fail "opencode-binary (kept in place)"
@@ -2095,7 +2178,12 @@ do_deploy_phase() {
     if [ -x "$SYSTEM_BIN" ]; then
         secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"
         opencode_found=true
-        ui_detail "binary already secured under the kit — reusing $SYSTEM_BIN"
+        # Display twin (#1076 pr 2 — the menu-row class comment; A4,
+        # echo-side): SYSTEM_BIN is the kit constant (default or conf
+        # BINARY_PATH). Per-site twin — the value is re-derived here, the
+        # binary-arms below each carry their own.
+        _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
+        ui_detail "binary already secured under the kit — reusing $_sb_disp"
         log "binary reused on re-install: $SYSTEM_BIN"
     fi
 
@@ -2141,17 +2229,24 @@ do_deploy_phase() {
                         continue
                     fi
                     sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
+                    # Display twin (#1076 pr 2 — the menu-row class comment;
+                    # A4): the copying-error row is a mixed census row
+                    # (sweep find, the ledger's boundary decision 2 — the
+                    # constant operand joins the already-twin'd source).
+                    _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
                     copy_binary_atomic "$loc" "$SYSTEM_BIN" ||
                         {
                             echo "error: copying the opencode binary $_oc_loc_disp""\
- -> $SYSTEM_BIN failed — aborting" >&2
+ -> $_sb_disp failed — aborting" >&2
                             log "binary copy FAILED: $_oc_loc_disp -> $SYSTEM_BIN"
                             exit 1
                         }
                     secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"
                     remove_shadow_binary "$loc"
                     opencode_found=true
-                    echo "Copied to $SYSTEM_BIN."
+                    # Display twin (#1076 pr 2 — the y-arm _sb_disp above).
+                    _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
+                    echo "Copied to $_sb_disp."
                     log "binary copied: $_oc_loc_disp -> $SYSTEM_BIN"
                     break
                     ;;
@@ -2175,17 +2270,21 @@ do_deploy_phase() {
                         continue
                     fi
                     sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
+                    # Display twin (#1076 pr 2 — the y-arm block; A4, the
+                    # mixed-row sweep find).
+                    _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
                     copy_binary_atomic "$loc" "$SYSTEM_BIN" ||
                         {
                             echo "error: copying the opencode binary $_oc_loc_disp""\
- -> $SYSTEM_BIN failed — aborting" >&2
+ -> $_sb_disp failed — aborting" >&2
                             log "binary copy FAILED: $_oc_loc_disp -> $SYSTEM_BIN"
                             exit 1
                         }
                     secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"
                     remove_shadow_binary "$loc"
                     opencode_found=true
-                    echo "Copied to $SYSTEM_BIN. $_ocb_bk"
+                    _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
+                    echo "Copied to $_sb_disp. $_ocb_bk"
                     log "binary copied: $_oc_loc_disp -> $SYSTEM_BIN ($_ocb_bk)"
                     break
                     ;;
@@ -2229,15 +2328,19 @@ do_deploy_phase() {
             # the user's home.
             if [ -x "/root/.opencode/bin/opencode" ]; then
                 sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
+                # Display twin (#1076 pr 2 — the menu-row class comment; A4,
+                # echo-side): SYSTEM_BIN is the kit constant; per-site twin,
+                # the ledger row + its mixed siblings below.
+                _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
                 copy_binary_atomic "/root/.opencode/bin/opencode" "$SYSTEM_BIN" ||
                     {
-                        echo "error: copying the opencode binary /root/.opencode/bin/opencode -> $SYSTEM_BIN failed — aborting" >&2
+                        echo "error: copying the opencode binary /root/.opencode/bin/opencode -> $_sb_disp failed — aborting" >&2
                         log "binary copy FAILED: /root/.opencode/bin/opencode -> $SYSTEM_BIN"
                         exit 1
                     }
                 secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"
                 remove_shadow_binary "/root/.opencode/bin/opencode"
-                echo "Installed to $SYSTEM_BIN."
+                echo "Installed to $_sb_disp."
                 log "binary installed (official installer): /root/.opencode/bin/opencode -> $SYSTEM_BIN"
             elif [ -x "$DEV_HOME/.opencode/bin/opencode" ]; then
                 # The transcript rows below render the SANITIZED home
@@ -2257,16 +2360,17 @@ do_deploy_phase() {
                     exit 1
                 fi
                 sudo mkdir -p "$(dirname "$SYSTEM_BIN")"
+                _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
                 copy_binary_atomic "$DEV_HOME/.opencode/bin/opencode" "$SYSTEM_BIN" ||
                     {
                         echo "error: copying the opencode binary $_oc_dev_home_disp/.opencode/bin/opencode""\
- -> $SYSTEM_BIN failed — aborting" >&2
+ -> $_sb_disp failed — aborting" >&2
                         log "binary copy FAILED: $_oc_dev_home_disp/.opencode/bin/opencode -> $SYSTEM_BIN"
                         exit 1
                     }
                 secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"
                 remove_shadow_binary "$DEV_HOME/.opencode/bin/opencode"
-                echo "Installed to $SYSTEM_BIN."
+                echo "Installed to $_sb_disp."
                 log "binary installed (official installer): $_oc_dev_home_disp/.opencode/bin/opencode -> $SYSTEM_BIN"
             else
                 ui_error "Installation failed. Install opencode manually and re-run."
@@ -2620,17 +2724,21 @@ do_deploy_phase() {
     # when lib_deploy fails mid-deploy.
     install_deploy_library
     log "library deployed to $LIBDIR"
-    ui_success "kit library deployed: $LIBDIR"
+    # Display twin (#1076 pr 2 — the menu-row class comment; A4, echo-side):
+    # the deploy-success announcements; same kit-computed LIBDIR value as
+    # the install_deploy_library hoist (separate function, per-site twin).
+    _lib_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+    ui_success "kit library deployed: $_lib_disp"
 
     # Symlink: /usr/local/bin/opencode -> the wrapper (bin/opencode-as-opencode)
     sudo ln -sf "$LIBDIR/bin/opencode-as-opencode" /usr/local/bin/opencode
-    ui_success "wrapper installed: /usr/local/bin/opencode -> $LIBDIR/bin/opencode-as-opencode"
+    ui_success "wrapper installed: /usr/local/bin/opencode -> $_lib_disp/bin/opencode-as-opencode"
     log "wrapper symlink: /usr/local/bin/opencode -> $LIBDIR/bin/opencode-as-opencode"
 
     # CLI dispatcher: /usr/local/bin/opk -> bin/opk
     sudo rm -f /usr/local/bin/opencode-permissions-kit
     sudo ln -sf "$LIBDIR/bin/opk" /usr/local/bin/opk
-    ui_success "cli installed: opk -> $LIBDIR/bin/opk"
+    ui_success "cli installed: opk -> $_lib_disp/bin/opk"
     log "cli symlink: /usr/local/bin/opk -> $LIBDIR/bin/opk"
 
     # OpenChamber policy pin (issue #154): admin-owned file, read by
@@ -2730,7 +2838,10 @@ do_deploy_phase() {
     elif ! [ -e /usr/local/bin/xdg-open ] && ! [ -L /usr/local/bin/xdg-open ] &&
         ! xdg_open_real_exists; then
         sudo ln -s "$LIBDIR/bin/xdg-open" /usr/local/bin/xdg-open
-        ui_success "xdg-open fallback installed: /usr/local/bin/xdg-open -> $LIBDIR/bin/xdg-open"
+        # Display twin (#1076 pr 2 — the menu-row class comment; A4): the
+        # shim arm sits in its own function, per-site twin.
+        _lib_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+        ui_success "xdg-open fallback installed: /usr/local/bin/xdg-open -> $_lib_disp/bin/xdg-open"
         log "xdg-open shim symlink: /usr/local/bin/xdg-open -> $LIBDIR/bin/xdg-open"
     else
         log "xdg-open shim skipped: an xdg-open already exists ($(command -v xdg-open || echo /usr/local/bin/xdg-open))"

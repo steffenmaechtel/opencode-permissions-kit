@@ -1350,7 +1350,7 @@ fi
 # replace arm's site with the arm itself. Net zero, both conscious.
 _bk_n="$(live_src "$INSTALL_CORE" | grep -c '_bk_fail' || true)"
 [ "$_bk_n" = 10 ] &&
-    live_src "$INSTALL" | grep -qF 'INCOMPLETE: $_BK_FAIL' &&
+    live_src "$INSTALL" | grep -qF 'INCOMPLETE: $_bkc_disp' &&
     pass "backup failures record loudly + degrade the summary row (pr-00263 a F6 + d W1/W2)" ||
     fail "backup failure silence survived somewhere (pr-00263 a F6 + d W1/W2; _bk_fail sites: $_bk_n of 10)"
 # LOWS-1 (#372 I6): the count moved 2 -> 1 — the user-authored-config
@@ -1481,6 +1481,24 @@ check_live "unknown-option row renders the twin (row pin, #1075 pr 2)" \
     "$INSTALL" -Fq 'error: unknown option: $_opt_show'
 # The fetched-VERSION row's construct + behavioral pins live in
 # test-bypass-guard.sh (the extracted-gate drive) — not duplicated here.
+
+# --- #1076 pr 2: install.sh pairing-guard rows render display twins ---------------
+check_live "ui pairing-guard row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq "function '\$_iup_disp' missing from ui.sh"
+check_live "core pairing-guard row renders the twin (row pin, #1076 pr 2)" \
+    "$INSTALL" -Fq "function '\$_ipg_disp' missing from install-core.sh"
+check_live "ui pairing-guard construct (construct pin, #1076 pr 2)" \
+    "$INSTALL" -Fq '_iup_disp="$(printf'
+check_live "core pairing-guard construct (construct pin, #1076 pr 2)" \
+    "$INSTALL" -Fq '_ipg_disp="$(printf'
+check_live "summary Backup row renders the twin (row pin, #1076 pr 2 round a M1)" \
+    "$INSTALL" -Fq 'ui_kv "Backup" "$_backup_dir_disp"'
+check_live "summary INCOMPLETE row renders both twins (row pin, #1076 pr 2 round a M1)" \
+    "$INSTALL" -Fq 'ui_kv "Backup" "$_backup_dir_disp (INCOMPLETE: $_bkc_disp)"'
+check_live "summary backup-dir construct (construct pin, #1076 pr 2 round a M1)" \
+    "$INSTALL" -Fq '_backup_dir_disp="$(printf'
+check_live "summary label-chain construct (construct pin, #1076 pr 2 round a M1)" \
+    "$INSTALL" -Fq '_bkc_disp="$(printf'
 
 if [ "$failures" -gt 0 ]; then
     echo "  ${RED}$failures test(s) failed.${NC}"
