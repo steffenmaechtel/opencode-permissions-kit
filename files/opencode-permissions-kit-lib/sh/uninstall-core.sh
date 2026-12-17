@@ -1405,10 +1405,14 @@ un_user_remove() {
                     # THESE twins degrade-to-raw (the log() precedent):
                     # a tr-less host must not paste an empty-quoted
                     # `cp -a '/.' '/'` shape (#1088 a A2) — the raw
-                    # values render instead. The WARN twins elsewhere in
-                    # this file have no fallback: their empty degrade is
-                    # cosmetic information loss on a tr-less host,
-                    # accepted (rows without a paste/record duty).
+                    # values render instead. The other fallback-less
+                    # twins degrade to EMPTY: on the WARN rows that is
+                    # cosmetic information loss (the paired log row
+                    # keeps the label in the record); on the fallback-
+                    # less paste-duty rows (the git-heal [DRY] unset
+                    # row, the git-protection mv hints) an empty
+                    # operand FAILS LOUD instead of running a wrong
+                    # command — accepted (#1088 b S1).
                     _un_ag_dir_disp="$(printf '%s' "$_un_ag_dir" | tr -d '\000-\037\177')" ||
                         _un_ag_dir_disp="$_un_ag_dir"
                     _un_ag_src_disp="$(printf '%s' "$_un_ag_src" | tr -d '\000-\037\177')" ||

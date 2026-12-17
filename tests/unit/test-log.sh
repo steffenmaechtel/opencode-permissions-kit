@@ -328,14 +328,19 @@ fi
 # mode (#1088 a Q2). Absence pin over the shipped tree: ANY $LOG_FILE
 # reference outside sh/log.sh reds. A future legitimate reader owes its
 # own classification in the wave that adds it (update this pin then).
-_n_log_refs=$(find "$SCRIPT_DIR/../../files" -type f \( -name '*.sh' -o -name '*.py' \) -print0 |
+# Scope: ALL files under files/ — extension-less kit code (bin/opk,
+# git-heal/hooks/*) included (#1088 b Q4). The scanned-count floor keeps
+# an empty find set (path drift) from passing vacuously — the live_src
+# no-args-guard doctrine (#1088 b Q3).
+_n_scanned=$(find "$SCRIPT_DIR/../../files" -type f | wc -l)
+_n_log_refs=$(find "$SCRIPT_DIR/../../files" -type f -print0 |
     xargs -0 grep -l 'LOG_FILE' 2>/dev/null |
     grep -v 'opencode-permissions-kit-lib/sh/log.sh$' |
     wc -l)
-if [ "$_n_log_refs" = 0 ]; then
-    pass "single-writer invariant: no LOG_FILE reference outside sh/log.sh (#1088 a Q2)"
+if [ "$_n_log_refs" = 0 ] && [ "$_n_scanned" -ge 20 ]; then
+    pass "single-writer invariant: no LOG_FILE reference outside sh/log.sh ($_n_scanned files scanned) (#1088 a Q2)"
 else
-    fail "single-writer invariant broken: $_n_log_refs file(s) outside sh/log.sh reference LOG_FILE — classify the reader/writer or route it through log() (#1088 a Q2)"
+    fail "single-writer invariant broken: $_n_log_refs file(s) outside sh/log.sh reference LOG_FILE (scanned: $_n_scanned — a scan below the floor is a broken pin, not a clean verdict) (#1088 a Q2)"
 fi
 
 # --- Summary ---------------------------------------------------------------------
