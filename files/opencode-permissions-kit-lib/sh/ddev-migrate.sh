@@ -889,10 +889,11 @@ ddev_migrate_latest_dir() {
 ddev_migrate_import() {
     _mig_entry='/usr/local/lib/opencode-permissions-kit/bin/ddev-migrate'
     # Display twin (#1076 pr 3, the ledger's paste-me row): the fixed
-    # kit literal renders C0+DEL (echo byte-safe; vacuous even — the
-    # literal is hardcoded one line up, the update-core :1316
-    # commissioned form). Raw $_mig_entry stays the paste-me operand.
-    _mig_entry_show="$(printf '%s' "$_mig_entry" | tr -d '\000-\037\177')"
+    # kit literal renders the A4 charset strip (path-shaped constant —
+    # the menu row; echo byte-safe since the strip masks backslash;
+    # vacuous even — the literal is hardcoded one line up). Raw
+    # $_mig_entry stays the paste-me operand.
+    _mig_entry_show="$(printf '%s' "$_mig_entry" | tr -c 'A-Za-z0-9_./-' '?')"
     [ "$(id -u)" = 0 ] || {
         echo "ddev-migrate: import must run as root (sudo $_mig_entry_show import)"
         return 1

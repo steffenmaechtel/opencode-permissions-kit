@@ -32,6 +32,17 @@ set -u
 # shape: bin/ddev-migrate:13, bin/xdg-open:47.
 SELF="$(readlink -f "$0" 2>/dev/null || printf '%s' "$0")"
 LIBDIR="$(cd "$(dirname "$SELF")/.." && pwd -P)"
+# Display twin (#1076 pr 3, the ledger's $LIBDIR rows — this file's
+# cluster, the M1 class): the resolver/refusal rows render the A4
+# charset strip of the path-shaped value. $LIBDIR here is DERIVED from
+# the invocation location (readlink -f "$0") — deployed runs resolve to
+# the fixed root-owned constant (vacuous-today), but a checkout-mode run
+# renders whatever path the checkout sits at, so the strip covers the
+# census's invocation-path class. The strip masks backslash and the
+# renderers are printf-family (sh/ui.sh, opk's fallback ui_error), so
+# the rows stay byte-safe. Raw $LIBDIR stays every resolver/executor
+# operand.
+_libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
 
 # Shared UI helpers — same visual language as every kit script (labeled
 # error lines, colors off when piped). $LIBDIR is resolved above.
@@ -292,11 +303,11 @@ case "$cmd" in
         # raw interpreter failure leaks rc 2 the same way -- its own
         # guard refuses with exit 1 before the exec.
         if [ ! -f "$LIBDIR/management/status.sh" ]; then
-            ui_error "$LIBDIR/management/status.sh not found — is the kit installed?"
+            ui_error "$_libdir_show/management/status.sh not found — is the kit installed?"
             exit 1
         fi
         if [ ! -r "$LIBDIR/management/status.sh" ]; then
-            ui_error "$LIBDIR/management/status.sh exists but is not readable for this \
+            ui_error "$_libdir_show/management/status.sh exists but is not readable for this \
 user — a damaged or half-deployed kit (fix: sudo opk update)"
             exit 1
         fi
@@ -319,11 +330,11 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
         # with the warnings verdict the same way. The readability twin
         # rides too (#946, the status arm's shape).
         if [ ! -f "$LIBDIR/management/doctor.sh" ]; then
-            ui_error "$LIBDIR/management/doctor.sh not found — is the kit installed?"
+            ui_error "$_libdir_show/management/doctor.sh not found — is the kit installed?"
             exit 1
         fi
         if [ ! -r "$LIBDIR/management/doctor.sh" ]; then
-            ui_error "$LIBDIR/management/doctor.sh exists but is not readable for this \
+            ui_error "$_libdir_show/management/doctor.sh exists but is not readable for this \
 user — a damaged or half-deployed kit (fix: sudo opk update)"
             exit 1
         fi
@@ -331,7 +342,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
         ;;
     config | update)
         if [ ! -f "$LIBDIR/management/$cmd.sh" ]; then
-            ui_error "$LIBDIR/management/$cmd.sh not found — is the kit installed?"
+            ui_error "$_libdir_show/management/$cmd.sh not found — is the kit installed?"
             exit 1
         fi
         # Deliberately NO readability guard (#946, per-arm semantics): this
@@ -361,7 +372,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
         # Binary-only shorthand (issue #24): update.sh --yes --only-binary,
         # extra flags pass through (--binary-path for offline installs).
         if [ ! -f "$LIBDIR/management/update.sh" ]; then
-            ui_error "$LIBDIR/management/update.sh not found — is the kit installed?"
+            ui_error "$_libdir_show/management/update.sh not found — is the kit installed?"
             exit 1
         fi
         # Deliberately NO readability guard (#946, the config|update arm's
@@ -406,7 +417,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
             exit 1
         else
             ui_error "openchamber-secure: openchamber-core.sh not found (expected \
-$LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
+$_libdir_show/sh/openchamber-core.sh) — is the kit installed?"
             exit 1
         fi
         command -v openchamber_core >/dev/null 2>&1 || {
@@ -417,7 +428,7 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         ;;
     uninstall)
         if [ ! -f "$LIBDIR/management/uninstall.sh" ]; then
-            ui_error "$LIBDIR/management/uninstall.sh not found — is the kit installed?"
+            ui_error "$_libdir_show/management/uninstall.sh not found — is the kit installed?"
             exit 1
         fi
         # uninstall.sh expects the default user (no sudo prefix); it asks
@@ -433,12 +444,12 @@ $LIBDIR/sh/openchamber-core.sh) — is the kit installed?"
         # pairing guards below — its own guard refuses with the cause.
         [ -f "$LIBDIR/sh/ddev-hosts.sh" ] ||
             {
-                ui_error "$LIBDIR/sh/ddev-hosts.sh not found — is the kit installed?"
+                ui_error "$_libdir_show/sh/ddev-hosts.sh not found — is the kit installed?"
                 exit 1
             }
         [ -r "$LIBDIR/sh/ddev-hosts.sh" ] ||
             {
-                ui_error "$LIBDIR/sh/ddev-hosts.sh exists but is not readable for this \
+                ui_error "$_libdir_show/sh/ddev-hosts.sh exists but is not readable for this \
 user — a damaged or half-deployed kit (fix: sudo opk update)"
                 exit 1
             }
@@ -518,20 +529,20 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
             exec sudo -u "$_kitsu" env HOME="$_kit_home" \
                 sh -c '
                     [ -f "$1" ] || {
-                        printf "  error    %s not found — the kit library changed mid-run\n" "$1" >&2
+                        printf "  error    %s not found — the kit library changed mid-run\n" "$4" >&2
                         exit 1
                     }
                     [ -r "$1" ] || {
-                        printf "  error    %s exists but is not readable for this user\n" "$1" >&2
+                        printf "  error    %s exists but is not readable for this user\n" "$4" >&2
                         exit 1
                     }
                     . "$1"
                     command -v "$2" >/dev/null 2>&1 || {
-                        printf "  error    %s missing from %s — the kit library changed mid-run\n" "$2" "$1" >&2
+                        printf "  error    %s missing from %s — the kit library changed mid-run\n" "$2" "$4" >&2
                         exit 1
                     }
                     "$2" "$3"
-                ' _ "$LIBDIR/sh/ddev-hosts.sh" "$_kitfn" "${1:-$PWD}"
+                ' _ "$LIBDIR/sh/ddev-hosts.sh" "$_libdir_show/sh/ddev-hosts.sh" "$_kitfn" "${1:-$PWD}"
         fi
         case "$cmd" in
             ddev-hosts-check)
@@ -570,12 +581,12 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
         # and dash died raw before the pairing loop below.
         [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ] ||
             {
-                ui_error "$LIBDIR/sh/wsl-browser-bridge.sh not found — is the kit installed?"
+                ui_error "$_libdir_show/sh/wsl-browser-bridge.sh not found — is the kit installed?"
                 exit 1
             }
         [ -r "$LIBDIR/sh/wsl-browser-bridge.sh" ] ||
             {
-                ui_error "$LIBDIR/sh/wsl-browser-bridge.sh exists but is not readable for this \
+                ui_error "$_libdir_show/sh/wsl-browser-bridge.sh exists but is not readable for this \
 user — a damaged or half-deployed kit (fix: sudo opk update)"
                 exit 1
             }
@@ -593,7 +604,11 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
         # detail could be false after a successful deploy_tree).
         for _wsl_fn in browser_bridge_is_wsl browser_bridge_deploy_tree browser_bridge_write_conf; do
             command -v "$_wsl_fn" >/dev/null 2>&1 || {
-                ui_error "wsl-add-opencode-1-fix: wsl-browser-bridge.sh is version-skewed ($_wsl_fn missing) — refusing to run"
+                # Display twin (#1076 pr 3, the pairing-guard literal rows —
+                # the status.sh guard block's class): C0+DEL, ui_error
+                # renders printf-family (kit literals, vacuous-today).
+                _wsl_fn_disp="$(printf '%s' "$_wsl_fn" | tr -d '\000-\037\177')"
+                ui_error "wsl-add-opencode-1-fix: wsl-browser-bridge.sh is version-skewed ($_wsl_fn_disp missing) — refusing to run"
                 exit 1
             }
         done
@@ -624,7 +639,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
         if [ -f "$LIBDIR/bin/browser-bridge" ]; then
             browser_bridge_deploy_tree "$LIBDIR/bin/browser-bridge" "$LIBDIR"
         elif [ ! -x "$LIBDIR/wsl/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" ]; then
-            ui_error "stand-in missing and no $LIBDIR/bin/browser-bridge — run 'sudo opk update' first"
+            ui_error "stand-in missing and no $_libdir_show/bin/browser-bridge — run 'sudo opk update' first"
             exit 1
         fi
         # 0.0.45c C4: the write's rc decides the message — the old
@@ -668,7 +683,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
 user — a damaged or half-deployed kit (fix: sudo opk update)"
             exit 1
         else
-            ui_error "git-heal: git-heal-core.sh not found (expected $LIBDIR/sh/git-heal-core.sh) — is the kit installed?"
+            ui_error "git-heal: git-heal-core.sh not found (expected $_libdir_show/sh/git-heal-core.sh) — is the kit installed?"
             exit 1
         fi
         command -v git_heal_cli >/dev/null 2>&1 || {
@@ -703,7 +718,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
 user — a damaged or half-deployed kit (fix: sudo opk update)"
             exit 1
         else
-            ui_error "git-protection: core not found ($LIBDIR/sh/git-protection-core.sh) — is the kit installed?"
+            ui_error "git-protection: core not found ($_libdir_show/sh/git-protection-core.sh) — is the kit installed?"
             exit 1
         fi
         command -v git_protection_cli >/dev/null 2>&1 || {
@@ -734,7 +749,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
 user — a damaged or half-deployed kit (fix: sudo opk update)"
             exit 1
         else
-            ui_error "handover: handover-core.sh not found (expected $LIBDIR/sh/handover-core.sh) — is the kit installed?"
+            ui_error "handover: handover-core.sh not found (expected $_libdir_show/sh/handover-core.sh) — is the kit installed?"
             exit 1
         fi
         command -v handover_core >/dev/null 2>&1 || {

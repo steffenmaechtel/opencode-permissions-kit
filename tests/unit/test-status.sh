@@ -4323,6 +4323,8 @@ live_src "$STATUS" | grep -F "printf" | grep -qF 'status-core.sh exists but is n
 # --- #1076 pr 3: the $LIBDIR resolver rows + the pairing-guard literals -----
 check_live "libdir twin assigned (construct pin, #1076 pr 3)" \
     "$STATUS" -Fq '_libdir_show="$(printf'
+check_live "libdir twin raw-degrade fallback armed (#1097 a S1)" \
+    "$STATUS" -Fq '|| _libdir_show="$LIBDIR"'
 check_live "ui.sh-not-found row renders the twin (row pin, #1076 pr 3)" \
     "$STATUS" -Fq 'expected $_libdir_show/sh/ui.sh'
 check_live "status-core-not-found row renders the twin (row pin, #1076 pr 3)" \

@@ -38,8 +38,11 @@ LIBDIR="/usr/local/lib/opencode-permissions-kit"
 # refusal rows render the A4 charset strip of the path-shaped kit
 # constant. Vacuous-today (the constant is hardcoded two lines up —
 # the strip is family uniformity, "vacuous even" per the update-core
-# :1316 commissioned form). Raw $LIBDIR stays every resolver operand.
-_libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+# :1316 commissioned form). The raw-degrade fallback keeps the refusal's
+# expected-path text faithful when tr is unavailable (the doctor guard
+# twins' pattern — a truncated name would be the worse row). Raw $LIBDIR
+# stays every resolver operand.
+_libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')" || _libdir_show="$LIBDIR"
 INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
 PROJECTS_CONF="/etc/opencode-permissions-kit/projects.conf"
 

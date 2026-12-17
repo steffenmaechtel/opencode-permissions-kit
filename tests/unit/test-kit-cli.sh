@@ -850,10 +850,16 @@ if [ "$(id -u)" != 0 ]; then
     # carries a literal backslash-n sequence -- the derived LIBDIR flows
     # into the fallback ui_error row ("... /management/status.sh not
     # found"). The old dash echo re-materialized the bytes into a forged
-    # transcript row; the printf render shows them literally.
-    # SHELL-FLAVOR disclosure (L4): discriminates under dash only -- a
-    # bash-as-sh echo prints the operand literally, so both spellings go
-    # green there.
+    # transcript row; the printf render showed them literally. Since the
+    # #1097 a M1 display twin, the row renders the A4 STRIP of the value
+    # (the backslash class is masked to '?' before any renderer — the
+    # echo hazard is structurally gone at this rowset), so the pin
+    # asserts the stripped spelling AND that no forged second line
+    # appears: the hostile dir name must surface as one row with its
+    # backslash shown as '?', never as a newline-split transcript.
+    # SHELL-FLAVOR disclosure (L4): the old literal-bytes leg
+    # discriminated under dash only; the stripped-spelling leg is
+    # shell-independent.
     SD_ESC="$WORK/sd-esc\\n"
     mkdir -p "$SD_ESC/bin" "$SD_ESC/management" "$SD_ESC/sh"
     cp "$KIT" "$SD_ESC/bin/opk"
@@ -862,10 +868,11 @@ if [ "$(id -u)" != 0 ]; then
     _es_rc=0
     _es_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_ESC/bin/opk" status --short 2>&1 >/dev/null)" || _es_rc=$?
     if [ "$_es_rc" -eq 1 ] &&
-        printf '%s' "$_es_out" | grep -qF 'sd-esc\n/management/status.sh not found'; then
-        pass "fallback render: a hostile dir name shows its bytes literally (#953)"
+        printf '%s' "$_es_out" | grep -qF 'sd-esc?n/management/status.sh not found' &&
+        ! printf '%s' "$_es_out" | grep -qF 'sd-esc\n/management/status.sh'; then
+        pass "fallback render: a hostile dir name shows the A4 strip, no forged line (#953, #1097 a M1)"
     else
-        fail "fallback render must not re-materialize escapes (rc=$_es_rc got: $_es_out) (#953)"
+        fail "fallback render must strip the hostile dir name (rc=$_es_rc got: $_es_out) (#953, #1097 a M1)"
     fi
 
     # config.sh's fallback twin (#953): runs at TOP LEVEL below the
@@ -4163,5 +4170,58 @@ check_live "pr3: loop-B argv twin assigned (construct pin, #1076 pr 3)" \
     "$HOCORE" -Fq '_ho_np_show="$(printf'
 check_live "pr3: declared-tree twin assigned (construct pin, #1076 pr 3)" \
     "$HOCORE" -Fq '_ho_decl_show="$(printf'
+
+# --- Round a fix wave (#1097 a M1/M2/M3): the opk $LIBDIR cluster, the
+# --- wsl guard literal, config.sh's die rows ------------------------------
+check_live "opk libdir twin assigned (construct pin, #1097 a M1)" \
+    "$KIT" -Fq '_libdir_show="$(printf'
+check_live "opk wsl guard twin assigned (construct pin, #1097 a M2)" \
+    "$KIT" -Fq '_wsl_fn_disp="$(printf'
+check_live "opk wsl guard row renders the twin (row pin, #1097 a M2)" \
+    "$KIT" -Fq "version-skewed (\$_wsl_fn_disp missing)"
+check_live "opk status resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/status.sh not found'
+check_live "opk status-unreadable row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/status.sh exists but is not readable'
+check_live "opk doctor resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/doctor.sh not found'
+check_live "opk doctor-unreadable row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/doctor.sh exists but is not readable'
+check_live "opk management dispatch row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/$cmd.sh not found'
+check_live "opk update resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/update.sh not found'
+check_live "opk uninstall resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/management/uninstall.sh not found'
+check_live "opk ddev-hosts resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/ddev-hosts.sh not found'
+check_live "opk ddev-hosts-unreadable row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/ddev-hosts.sh exists but is not readable'
+check_live "opk wsl resolver row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/wsl-browser-bridge.sh not found'
+check_live "opk wsl-unreadable row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/wsl-browser-bridge.sh exists but is not readable'
+check_live "opk openchamber stand-in row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq 'stand-in missing and no $_libdir_show/bin/browser-bridge'
+check_live "opk openchamber resolver row renders the twin (row pin, wrap-grepped, #1097 a M1)" \
+    "$KIT" -Fq '$_libdir_show/sh/openchamber-core.sh) — is the kit installed?'
+check_live "opk git-heal row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq 'git-heal: git-heal-core.sh not found (expected $_libdir_show/sh/git-heal-core.sh)'
+check_live "opk git-protection row renders the twin (row pin, #1097 a M1)" \
+    "$KIT" -Fq 'git-protection: core not found ($_libdir_show/sh/git-protection-core.sh)'
+_m1_n="$(live_src "$KIT" | grep -cF '"$4" >&2' || true)"
+if [ "$_m1_n" = 3 ]; then
+    pass "opk worker rows render the display arg (count pin 3, #1097 a M1)"
+else
+    fail "opk worker rows: $_m1_n of 3 carry the display arg (#1097 a M1)"
+fi
+check_live "opk worker missing-from row renders the display arg (row pin, #1097 a M1)" \
+    "$KIT" -Fq 'mid-run\n" "$2" "$4"'
+check_live "config libdir twin assigned (construct pin, #1097 a M3)" \
+    "$CONFIG_SH" -Fq '_libdir_disp="$(printf'
+check_live "config library-missing die renders the twin (row pin, #1097 a M3)" \
+    "$CONFIG_SH" -Fq 'Library missing at $_libdir_disp'
+check_live "config template-missing die renders the twin (row pin, #1097 a M3)" \
+    "$CONFIG_SH" -Fq ', $_libdir_disp/templates/opencode.jsonc'
 
 suite_done "CLI dispatcher tests"

@@ -149,9 +149,11 @@ apt_install() {
     # Display twin (#1076 pr 3, the ledger's $pkgs row): space-separated
     # package label list — C0+DEL, never the A4 path strip (it would
     # '?'-mask every space, the #1085 roots-list lesson). Vacuous-today:
-    # the callers pass fixed kit package names. Raw $pkgs stays the
+    # the callers pass fixed kit package names. The raw-degrade fallback
+    # keeps a tr-missing host from aborting provisioning un-named under
+    # set -e (the browser-bridge fallback shape). Raw $pkgs stays the
     # apt-get operand (the unquoted word-split install below).
-    _pkgs_show="$(printf '%s' "$pkgs" | tr -d '\000-\037\177')"
+    _pkgs_show="$(printf '%s' "$pkgs" | tr -d '\000-\037\177')" || _pkgs_show="$pkgs"
     echo "  Installing:$_pkgs_show ..."
     apt-get update -qq 2>/dev/null || true
     # shellcheck disable=SC2086  # word splitting intended (package list)
@@ -460,8 +462,10 @@ setup_docker_rootless() {
     # URI (numeric UID into a fixed literal — no byte hostility
     # possible); C0+DEL for family uniformity, echo-side (the
     # commissioned conversion, vacuous even — the update-core :1316
-    # numeric form). Raw $SOCK stays the wrapper's recorded value.
-    _sock_show="$(printf '%s' "$SOCK" | tr -d '\000-\037\177')"
+    # numeric form). The raw-degrade fallback keeps a tr-missing host
+    # from aborting the socket rows un-named under set -e. Raw $SOCK
+    # stays the wrapper's recorded value.
+    _sock_show="$(printf '%s' "$SOCK" | tr -d '\000-\037\177')" || _sock_show="$SOCK"
     # pr-00263 a F13: the start's rc decides the message (the linger
     # sibling got this shape in #211 a F13) — a failed start must not
     # read as ready. The socket var still prints for the caller to

@@ -87,6 +87,12 @@ if [ "$_opk_stdin" = true ]; then
     SCRIPT_DIR="/usr/local/lib/opencode-permissions-kit/management"
 fi
 LIBDIR="/usr/local/lib/opencode-permissions-kit"
+# Display twin (#1076 pr 3, the ledger's $LIBDIR rows — M3): the die
+# rows below render the A4 charset strip of the path-shaped kit constant
+# (vacuous-today — hardcoded two lines up; family uniformity, "vacuous
+# even" per the update-core :1316 commissioned form). ui_error/die
+# render printf-family. Raw $LIBDIR stays every resolver operand.
+_libdir_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
 
 # === Shared UI helpers ===
 # Checkout copy first, then the deployed library; a plain fallback keeps
@@ -381,7 +387,7 @@ need_install() {
     if [ ! -f "$INSTALL_CONF" ]; then
         die "Not installed yet. Run install.sh first."
     fi
-    [ -d "$LIBDIR" ] || die "Library missing at $LIBDIR. Run install.sh first."
+    [ -d "$LIBDIR" ] || die "Library missing at $_libdir_disp. Run install.sh first."
 }
 
 # --- projects ----------------------------------------------------------------
@@ -772,7 +778,7 @@ git_config_apply() {
         fi
     done
     [ -n "$template" ] || die "Template missing: tried $SCRIPT_DIR/../templates/opencode.jsonc""\
-, $LIBDIR/templates/opencode.jsonc"
+, $_libdir_disp/templates/opencode.jsonc"
 
     # Chain gate (review 0.0.39h F2): staged_write secures the destination
     # NAME only — a replaced PARENT (~/.config or ~/.config/opencode,

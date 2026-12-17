@@ -285,7 +285,13 @@ status_section_core() {
         ui_kv_bad "User" "$OPENCODE_USER — MISSING"
     fi
     ui_kv "Wrapper" "/usr/local/bin/opencode -> $(readlink /usr/local/bin/opencode 2>/dev/null || echo missing)"
-    ui_kv "Library" "$LIBDIR"
+    # Display twin (#1076 pr 3, the ledger's $LIBDIR rows — M4): the A4
+    # charset strip of the path-shaped kit constant (caller-provided —
+    # status.sh's hardcoded value; vacuous-today, family uniformity).
+    # ui_kv renders printf-family. Raw $LIBDIR stays every resolver
+    # operand.
+    _st_libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+    ui_kv "Library" "$_st_libdir_show"
     # Config row aligned to the leak scan's -f semantics (issue #382): only a
     # REGULAR file at either path counts as a config. The old ls-probe treated
     # non-regular forms (dangling symlink, dir, fifo) as present — it printed
@@ -485,8 +491,12 @@ status_section_git_heal() {
     # "git-heal" (topic label, the state in the value); the old
     # "kit pieces" label split the same condition differently on the
     # two surfaces — one key per state across the twins.
-    [ "$_st_gh_ok" = 1 ] ||
-        ui_kv_warn "git-heal" "kit pieces incomplete under $LIBDIR/git-heal (fix: sudo opk update)"
+    [ "$_st_gh_ok" = 1 ] || {
+        # Display twin (the $LIBDIR rows, #1076 pr 3 — pointer to the
+        # Library row's class comment above).
+        _st_gh_libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
+        ui_kv_warn "git-heal" "kit pieces incomplete under $_st_gh_libdir_show/git-heal (fix: sudo opk update)"
+    }
     # State: read the developer's global gitconfig directly (status runs
     # unsudoed as the invoking user -- normally the developer).
     # XDG-aware (#818 a G2): the global layer is ~/.gitconfig merged

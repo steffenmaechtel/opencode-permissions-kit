@@ -2392,6 +2392,16 @@ else
     fail "readability joins: status-core site count drifted (pos=$_scp_pos want=11, neg=$_scp_neg want=3) (#946)"
 fi
 
+# --- Round a fix wave (#1097 a M4): the status-core $LIBDIR rows -------------
+check_live "core Library row twin assigned (construct pin, #1097 a M4)" \
+    "$LIB" -Fq '_st_libdir_show="$(printf'
+check_live "core Library row renders the twin (row pin, #1097 a M4)" \
+    "$LIB" -Fq 'ui_kv "Library" "$_st_libdir_show"'
+check_live "git-heal row twin assigned (construct pin, #1097 a M4)" \
+    "$LIB" -Fq '_st_gh_libdir_show="$(printf'
+check_live "git-heal row renders the twin (row pin, #1097 a M4)" \
+    "$LIB" -Fq 'incomplete under $_st_gh_libdir_show/git-heal'
+
 # --- #1076 pr 3: the leak-scan log spot pin ----------------------------------
 # The leak-scan rows log through the REAL log() — and the section
 # RE-SOURCES log.sh from $LIBDIR mid-call, so the fixture carries a

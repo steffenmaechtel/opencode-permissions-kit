@@ -935,6 +935,10 @@ check_live "package-list twin assigned (construct pin, #1076 pr 3)" \
     "$SETUP" -Fq '_pkgs_show="$(printf'
 check_live "socket twin assigned (construct pin, #1076 pr 3)" \
     "$SETUP" -Fq '_sock_show="$(printf'
+check_live "pkgs twin raw-degrade fallback armed (#1097 a S2)" \
+    "$SETUP" -Fq '|| _pkgs_show="$pkgs"'
+check_live "sock twin raw-degrade fallback armed (#1097 a S2)" \
+    "$SETUP" -Fq '|| _sock_show="$SOCK"'
 check_live "installing row renders the twin (row pin, #1076 pr 3)" \
     "$SETUP" -Fq 'Installing:$_pkgs_show'
 check_live "socket-ready row renders the twin (row pin, #1076 pr 3)" \
