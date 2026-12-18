@@ -66,21 +66,25 @@ _gh_hit=0
 if [ -f "$CONF" ]; then
     while IFS= read -r _gh_root; do
         case "$_gh_root" in '' | '#'*) continue ;; esac
-        # Trailing-slash normalization (#930 G1, #971 a C1): every
-        # reader of these values strips trailing slashes before
-        # matching -- heal-index-head's own _gh_root_ok gate (the
-        # standalone script this fast path spawns; it sources no core
-        # lib) and, on the report surfaces, _ghc_root_ok
-        # (sh/git-heal-core.sh) and _gp_storage
-        # (sh/git-protection-core.sh). A hand-edited "<root>/" line in
-        # projects.conf must not silently miss the pwd -P-canonicalized
-        # gitdir (hooks dead, `opk git-heal status` ON, zero output).
-        # The pattern needs a character in front of the slash, so "/"
-        # itself stays as written and the strip can never empty the
-        # root (an empty prefix would degenerate the case below).
+        # Trailing-slash and dot-form normalization (#930 G1, #971 a C1,
+        # #996 G1/G4): every reader of these values strips trailing "/"
+        # AND "/." spellings before matching — heal-index-head's own
+        # _gh_root_ok gate (the standalone script this fast path
+        # spawns; it sources no core lib) and, on the report surfaces,
+        # _ghc_root_ok (sh/git-heal-core.sh) and _gp_storage
+        # (sh/git-protection-core.sh). A hand-edited "<root>/" or
+        # "<root>/." line in projects.conf must not silently miss the
+        # pwd -P-canonicalized gitdir (hooks dead, `opk git-heal
+        # status` ON, zero output) — and with the gates strip-first
+        # now, the authority accepts exactly the spellings this loop
+        # matches. The patterns need a character in front of the
+        # slash, so "/" itself stays as written and the strip can
+        # never empty the root (an empty prefix would degenerate the
+        # case below).
         while :; do
             case "$_gh_root" in
                 ?*/) _gh_root="${_gh_root%/}" ;;
+                ?*/.) _gh_root="${_gh_root%/.}" ;;
                 *) break ;;
             esac
         done
@@ -102,18 +106,20 @@ fi
 # never a broken checkout (fail soft, the same discipline as $CONF).
 _gp_storage="${GP_STORAGE:-$(sed -n 's/^GITDIR_STORAGE=//p' \
     /etc/opencode-permissions-kit/install.conf 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")}"
-# Same trailing-slash normalization (#930 G1): a hand-edited trailing
-# slash on GITDIR_STORAGE must not miss the storage leg while every
-# reader normalizes (heal-index-head's own _gh_root_ok mirror is the
-# spawned-path reader; the strip's shape source is _gp_storage in
-# sh/git-protection-core.sh). `none` (the declined marker) has no
-# trailing slash and passes through untouched -- and the strip CREATES
-# that spelling from a hand-edited `none/` (#971 a A2: the adopt hint
-# then stays silent, the sensible outcome; the git-protection CLI
-# checks the marker pre-strip and labels `none/` differently).
+# Same trailing-slash and dot-form normalization (#930 G1, #996 G1/G4):
+# a hand-edited trailing "/" or "/." spelling on GITDIR_STORAGE must
+# not miss the storage leg while every reader normalizes (heal-index-
+# head's own _gh_root_ok mirror is the spawned-path reader; the
+# strip's shape source is _gp_storage in sh/git-protection-core.sh).
+# `none` (the declined marker) has no trailing slash and passes
+# through untouched -- and the strip CREATES that spelling from a
+# hand-edited `none/` (#971 a A2: the adopt hint then stays silent,
+# the sensible outcome; the git-protection CLI checks the marker
+# pre-strip and labels `none/` differently).
 while :; do
     case "$_gp_storage" in
         ?*/) _gp_storage="${_gp_storage%/}" ;;
+        ?*/.) _gp_storage="${_gp_storage%/.}" ;;
         *) break ;;
     esac
 done
@@ -181,9 +187,35 @@ if [ "$_gp_storage" != "none" ] && [ "${GP_NO_HINT:-}" != "1" ]; then
     fi
 fi
 
-if command -v sudo >/dev/null 2>&1 && sudo -n "$HEAL" "$cdg" 2>/dev/null; then
+# The fallback distinguishes the two "did not run" classes (#966 G6):
+# the heal's own refusals exit 1 with the cause on stderr — a blanket
+# 2>/dev/null discarded it and the skip line then steered debugging to
+# sudoers while the real cause was a refused conf line or gitdir shape.
+# The capture relays the failing leg's own output (heal refusal lines
+# or sudo's diagnostic), so the message names the real cause. Never
+# fails the git op: every path out is exit 0.
+_gh_rc=0
+_gh_out=""
+if command -v sudo >/dev/null 2>&1; then
+    _gh_out=$(sudo -n "$HEAL" "$cdg" 2>&1) || _gh_rc=$?
+    if [ "$_gh_rc" -eq 0 ]; then
+        exit 0
+    fi
+    printf '[opk git-heal %s] heal did not run (rc %s) -- agent main-checkout workflow may be locked\n' \
+        "${0##*/}" "$_gh_rc" >&2
+    if [ -n "$_gh_out" ]; then
+        # Per-line render strip (#1100 a X1): the capture carries the
+        # heal's say rows, which embed raw $gd / argv / conf-line
+        # values — agent-influenceable bytes. The family strip range is
+        # C0+DEL (conventions.md "Render-strip range"); the one kept
+        # byte is \n (012) so a multi-line capture stays multi-line —
+        # the single-value `tr -d '\000-\037\177'` idiom would JOIN the
+        # lines. ESC (033) and every other C0 byte die here; the C1
+        # trail-byte trade is the documented family stance.
+        printf '%s\n' "$_gh_out" | tr -d '\000-\011\013-\037\177' >&2
+    fi
     exit 0
 fi
-printf '[opk git-heal %s] heal skipped (sudo unavailable or failed) -- agent main-checkout workflow may be locked\n' \
+printf '[opk git-heal %s] heal skipped (sudo unavailable) -- agent main-checkout workflow may be locked\n' \
     "${0##*/}" >&2
 exit 0

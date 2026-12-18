@@ -129,7 +129,10 @@ no extra command.
 Default: a sibling of the first usable `projects.conf` root
 (`/var/www/vhosts` → `/var/www/gitdirs`). Override with
 `GITDIR_STORAGE=<path>` in `install.conf`. Constraints (measured in
-Phase A): the storage is developer-owned, group `opencode`, mode
+Phase A): the storage is developer-owned, group-writable for the agent
+user's **live primary group** (typically `opencode`; the live group of
+the agent user wins — a hand-edited `OPENCODE_GROUP` in install.conf
+does not reach the ownership ops), mode
 `3770`; its **parent** must not be group-writable (else the agent
 could move the whole storage aside); the filesystem must support
 `chattr` (ext4/xfs — not drvfs/9p, i.e. not `/mnt/c` on WSL).
@@ -217,7 +220,8 @@ state without any hooks.
   --refresh`) skips nailed pointers: `chattr +i` refuses `chgrp`/
   `chmod` even for root, which used to fail the whole refresh on
   pointer projects — and a pointer the kit sealed already ships
-  `<developer>:opencode 664`, so the skip loses nothing there. A
+  `<developer>:<agent-group> 664` (the agent user's live primary
+  group, typically `opencode`), so the skip loses nothing there. A
   pointer re-nailed by hand or carried sealed from an older kit
   keeps its drifted state: the seal blocks `chgrp`/`chmod` for
   everyone, and nothing reports the drift (issue #758).
@@ -225,7 +229,8 @@ state without any hooks.
   pointer used to fail wholesale (`chown -R`/`chmod` hit `EPERM` on
   the sealed file, reason masked): both walks skip sealed pointers
   now and `--dry-run` announces them (issue #759). The pointer stays
-  `<developer>:opencode 664` through any handover — by design.
+  `<developer>:<agent-group> 664` (the agent user's live primary
+  group) through any handover — by design.
 - `git worktree remove` over a nailed pointer ends in a partial
   remove (the registration goes, the directory delete hits `EPERM`):
   finish with `sudo chattr -i <worktree>/.git && sudo rm -rf

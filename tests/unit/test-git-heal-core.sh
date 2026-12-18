@@ -212,6 +212,46 @@ else
     fail "heal: conf trailing-slash arm (rc=$_hr_rc out=$_hr_out)"
 fi
 
+# Dot-form normalization (#996 G1/G4, strip-first order): `x//` and
+# `x/.` conf lines normalize to their canonical root — the authority
+# accepts exactly the spellings the hook strip loop matches (the old
+# form-gate-first order refused `x//` while the hook spawned it: the
+# dead-heal asymmetry). The malformed class stays for INTERIOR
+# segments: `x//y` survives the strip and refuses loud.
+printf '%s\n' "$WORK/r1//" >"$CONF"
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_PROJECTS_CONF="$CONF" \
+    "$HEAL" "$WORK/r1" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 1 ] &&
+    printf '%s' "$_hr_out" | grep -qF 'not a (common) gitdir shape' &&
+    ! printf '%s' "$_hr_out" | grep -qF 'outside kit-managed roots'; then
+    pass "heal: a x// conf root normalizes — the authority matches the hook strip (#996 G1)"
+else
+    fail "heal: x// normalization arm (rc=$_hr_rc out=$_hr_out)"
+fi
+printf '%s\n' "$WORK/r1/." >"$CONF"
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_PROJECTS_CONF="$CONF" \
+    "$HEAL" "$WORK/r1" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 1 ] &&
+    printf '%s' "$_hr_out" | grep -qF 'not a (common) gitdir shape' &&
+    ! printf '%s' "$_hr_out" | grep -qF 'outside kit-managed roots'; then
+    pass "heal: a x/. conf root normalizes — the silent-disable class is closed (#996 G4)"
+else
+    fail "heal: x/. normalization arm (rc=$_hr_rc out=$_hr_out)"
+fi
+printf '%s\n' "$WORK//r1" >"$CONF"
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_PROJECTS_CONF="$CONF" \
+    "$HEAL" "$WORK/r1" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 1 ] &&
+    printf '%s' "$_hr_out" | grep -qF 'skip (conf): malformed root' &&
+    ! printf '%s' "$_hr_out" | grep -qF 'not a (common) gitdir shape'; then
+    pass "heal: an interior empty segment still refuses (normalization is trailing-only, #996 G1)"
+else
+    fail "heal: interior-empty arm (rc=$_hr_rc out=$_hr_out)"
+fi
+
 # Form gates stay live under GH_CONF_RELAX, and a refused line never
 # poisons the good ones riding along in the same conf: the malformed
 # line is skipped loudly while the well-formed root still matches.
@@ -1137,6 +1177,11 @@ check "docs: the how-to page names the chown-failed row model (#833 a A1)" \
     grep -qF -- 'chown-failed <operand>` row' "$DOCS_HEAL_HOWTO"
 check "docs: the reference page names the chown-failed row model (#833 a A1)" \
     grep -qF -- 'chown-failed` row when the operand' "$DOCS_FILES_REF"
+# The #996 G5 disposition is a docs claim: the enumeration universe
+# boundary lives on the how-to page's Limits list (raw docs-pin shape,
+# single-line fragment verified against the wrap).
+check "docs: the Limits list states the symlinked-.git enumeration boundary (#996 G5)" \
+    grep -qF -- 'is outside that enumeration' "$DOCS_HEAL_HOWTO"
 
 # --- 4. hook bodies: byte-identity -------------------------------------------------
 
@@ -1423,17 +1468,43 @@ fi
 mv "$WORK/pic-aside" "$WORK/lib/git-heal/hooks/post-index-change"
 
 # Sudo exists but fails: the git op itself must survive, one stderr
-# line explains the skip (fail-loud pin for the hook's || arm).
+# line explains the skip — the "did not run" class names the rc and
+# relays the failing leg's own output (#966 G6: the old message
+# blamed sudoers for what was often the heal's own refusal; the stub
+# here exits 1 silently, so the relay adds no lines and the rc row
+# alone carries the arm). Nothing heals.
 printf '#!/bin/sh\nexit 1\n' >"$WORK/sbin/sudo"
 _before=$(_mlog)
 _hr_rc=0
 _out=$(env PATH="$WORK/sbin:$PATH" $(_gitenv) \
     git -C "$WORK/zone/repo" checkout -q -b sudo-broken 2>&1) || _hr_rc=$?
-if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_out" | grep -qF 'heal skipped (sudo unavailable or failed)' &&
+if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_out" | grep -qF 'heal did not run (rc 1)' &&
+    ! printf '%s' "$_out" | grep -qF 'sudo unavailable' &&
     [ "$(_mlog)" = "$_before" ]; then
-    pass "sudo-failed: the git op survives, the skip is one loud line, nothing heals"
+    pass "sudo-failed: the git op survives, the did-not-run row names the rc, nothing heals (#966 G6)"
 else
     fail "sudo-failed arm (rc=$_hr_rc out=$_out)"
+fi
+# The sudo-unavailable class keeps its own row (#966 G6): a controlled
+# PATH without sudo at all — the hook's stderr names unavailability,
+# never a fabricated rc. Externals enumerated (conventions.md "Test
+# sandbox", controlled PATH): git (rev-parse
+# in the repo cwd), sed (the install.conf storage read — silent on the
+# seam-less host), sh (the hook's own interpreter); printf is builtin.
+mkdir -p "$WORK/nosudo"
+ln -sf "$(command -v git)" "$WORK/nosudo/git"
+ln -sf "$(command -v sed)" "$WORK/nosudo/sed"
+printf '%s\n' "$WORK/zone" >"$CONF" # explicit: independent of the matrix's conf drift
+_hr_rc=0
+_out=$(cd "$WORK/zone/repo" && env PATH="$WORK/nosudo" GH_LIBDIR="$WORK/lib" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" GP_NO_HINT=1 GP_STORAGE=none \
+    "$WORK/lib/git-heal/hooks/post-checkout" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] && printf '%s' "$_out" | grep -qF 'heal skipped (sudo unavailable)' &&
+    ! printf '%s' "$_out" | grep -qF 'did not run'; then
+    pass "sudo-missing: the unavailable row is its own class, the hook exits 0 (#966 G6)"
+else
+    fail "sudo-missing arm (rc=$_hr_rc out=$_out)"
 fi
 # Restore the ORIGINAL flag-stripping stub — a bare `exec "$@"`
 # restore (the pre-#704 spelling) leaves a stub that dies on sudo's
@@ -1481,6 +1552,31 @@ if [ "$(_mlog)" -gt "$_before" ]; then
 else
     fail "hook: trailing-slash conf root missed the fast path (rc=$_hr_rc out=$_out)"
 fi
+# Dot-form normalization (#996 G1/G4): the hook's strip loop and the
+# authority's strip-first gate share one spelling universe — `x//` and
+# `x/.` conf roots fire the fast path AND the spawned heal authorizes
+# (the log grows; with the old gate order the heal refused rc 1 and the
+# hook printed the sudoers misattribution).
+printf '%s\n' "$WORK/zone//" "# comment" >"$CONF"
+_before=$(_mlog)
+_hr_rc=0
+_out=$(env PATH="$WORK/sbin:$PATH" $(_gitenv) GP_STORAGE=none \
+    git -C "$WORK/zone/repo" checkout -q -B dotconf-slashes 2>&1) || _hr_rc=$?
+if [ "$(_mlog)" -gt "$_before" ]; then
+    pass "hook: a conf root spelled 'x//' still heals (strip parity, #996 G1)"
+else
+    fail "hook: 'x//' conf root missed the fast path (rc=$_hr_rc out=$_out)"
+fi
+printf '%s\n' "$WORK/zone/." "# comment" >"$CONF"
+_before=$(_mlog)
+_hr_rc=0
+_out=$(env PATH="$WORK/sbin:$PATH" $(_gitenv) GP_STORAGE=none \
+    git -C "$WORK/zone/repo" checkout -q -B dotconf-dot 2>&1) || _hr_rc=$?
+if [ "$(_mlog)" -gt "$_before" ]; then
+    pass "hook: a conf root spelled 'x/.' still heals (strip parity, #996 G4)"
+else
+    fail "hook: 'x/.' conf root missed the fast path (rc=$_hr_rc out=$_out)"
+fi
 # Storage leg: GP_STORAGE spelled with a trailing slash still fires
 # (the strip must leave a non-storage value like `none` untouched --
 # it has no trailing slash and never matched this arm anyway).
@@ -1498,6 +1594,66 @@ if [ "$(_mlog)" -gt "$_before" ]; then
     pass "hook: a storage root spelled with a trailing slash still heals (#930 G1)"
 else
     fail "hook: trailing-slash storage missed the fast path (rc=$_hr_rc out=$_out)"
+fi
+# Dot-form storage leg (#996 G4): GP_STORAGE spelled `x/.` still fires.
+_before=$(_mlog)
+_hr_rc=0
+_out=$(env PATH="$WORK/sbin:$PATH" GH_LIBDIR="$WORK/lib" GH_PROJECTS_CONF="$CONF" \
+    GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+    GH_STORAGE="$WORK/gpstorage-zone" GP_NO_HINT=1 GP_STORAGE="$WORK/gpstorage-zone/." \
+    git -C "$WORK/gpstorage-zone" checkout -q -b dot-storage 2>&1) || _hr_rc=$?
+if [ "$(_mlog)" -gt "$_before" ]; then
+    pass "hook: a storage root spelled 'x/.' still heals (#996 G4)"
+else
+    fail "hook: dot-form storage missed the fast path (rc=$_hr_rc out=$_out)"
+fi
+
+# The refusal relay (#966 G6): the fast path matches, but the heal's
+# own reader gate refuses — GH_STORAGE carries a non-absolute value for
+# the heal (the hook's strip loop runs on GP_STORAGE, so the two legs
+# diverge by seam) and the flag-stripping stub sudo execs the heal with
+# the env inherited. The hook's row names the rc AND the refusal cause
+# rides through — no more sudoers misattribution for a legitimate
+# refusal.
+_hr_rc=0
+_out=$(env PATH="$WORK/sbin:$PATH" GH_LIBDIR="$WORK/lib" GH_PROJECTS_CONF="$CONF" \
+    GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+    GP_NO_HINT=1 GP_STORAGE="$WORK/gpstorage-zone" GH_STORAGE=relative \
+    git -C "$WORK/gpstorage-zone" checkout -q -b relay-arm 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF 'heal did not run (rc 1)' &&
+    printf '%s' "$_out" | grep -qF 'outside kit-managed roots' &&
+    ! printf '%s' "$_out" | grep -qF 'sudo unavailable'; then
+    pass "refusal relay: the heal's own cause rides the hook's did-not-run row (#966 G6)"
+else
+    fail "refusal relay arm (rc=$_hr_rc out=$_out)"
+fi
+
+# The relay's render strip (#1100 a X1): the heal's refusal rows echo
+# raw $gd — a repo inside a control-byte-named directory puts ESC
+# bytes into the capture, and the relay must not forward them raw.
+# Fixture: the repo dir name carries an ESC byte; the hook matches via
+# the STORAGE seam (GP_STORAGE), the heal's own legs (conf non-matching,
+# GH_STORAGE unset) refuse the gitdir, and the refusal row carries the
+# raw bytes the strip then removes. The TEXT survives (the strip kills
+# control bytes only); the ESC byte itself must not reach stderr.
+_esc_zone="$WORK/esc$(printf '\033')zone"
+git init -q "$_esc_zone/repo" 2>/dev/null
+git -C "$_esc_zone/repo" -c user.email=t@e -c user.name=t commit -q --allow-empty -m x
+git -C "$_esc_zone/repo" config core.hooksPath "$WORK/lib/git-heal/hooks"
+printf '%s\n' "$WORK/zone" >"$CONF" # deliberately non-matching conf root
+_hr_rc=0
+_out=$(env PATH="$WORK/sbin:$PATH" GH_LIBDIR="$WORK/lib" GH_PROJECTS_CONF="$CONF" \
+    GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+    GP_NO_HINT=1 GP_STORAGE="$_esc_zone" \
+    git -C "$_esc_zone/repo" checkout -q -B escx 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF 'heal did not run (rc 1)' &&
+    printf '%s' "$_out" | grep -qF 'outside kit-managed roots' &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "relay strip: the capture's control bytes die, the refusal text rides (#1100 a X1)"
+else
+    fail "relay strip arm (rc=$_hr_rc out=$_out)"
 fi
 
 # The adopt hint: a MANAGED tree with a classic .git layout carries

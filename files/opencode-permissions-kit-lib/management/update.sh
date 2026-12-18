@@ -1475,10 +1475,26 @@ NEW_OPENCODE_GROUP="$(id -gn "$OPENCODE_USER" 2>/dev/null || echo "$OPENCODE_USE
 if [ "$OPENCODE_USER" != "opencode" ] || [ "${OPENCODE_GROUP:-opencode}" != "opencode" ]; then
     _ai_u="$(printf '%s' "$OPENCODE_USER" | tr -c 'A-Za-z0-9_.-' '?')"
     _ai_g="$(printf '%s' "${OPENCODE_GROUP-absent}" | tr -c 'A-Za-z0-9_.-' '?')" # unset renders 'absent' (#887 a A1)
+    # The LIVE primary group renders through the same stamp allowlist
+    # (the #1076 user/group twin class) — since #932 it, not the conf
+    # value, reaches the kit's ownership operands (_gp_group). The
+    # resolution is re-derived here rather than read from
+    # NEW_OPENCODE_GROUP: that variable's own fallback echoes the user
+    # NAME on a failed id -gn, which must never render labeled as a
+    # group (#1100 a Q5) — an unresolvable user renders "unresolvable
+    # here" and the warn stays honest.
+    _ai_g_live="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"
+    if [ -n "$_ai_g_live" ]; then
+        _ai_gl="$(printf '%s' "$_ai_g_live" | tr -c 'A-Za-z0-9_.-' '?')"
+    else
+        _ai_gl="unresolvable here"
+    fi
     [ "$OPENCODE_USER" = "opencode" ] ||
         ui_warn "install.conf names OPENCODE_USER='$_ai_u' — the agent user is always 'opencode'"
     [ "${OPENCODE_GROUP:-opencode}" = "opencode" ] ||
-        ui_warn "install.conf names OPENCODE_GROUP='$_ai_g' — the sharing group is always 'opencode'"
+        ui_warn "install.conf names OPENCODE_GROUP='$_ai_g' — the sharing group follows the agent user's live"
+    [ "${OPENCODE_GROUP:-opencode}" = "opencode" ] ||
+        ui_warn "primary group '$_ai_gl' — this conf value does not drive the kit's ownership ops"
     ui_detail "the wrapper, the sudoers rules and the ddev hook are pinned to 'opencode' — a hand-edited value"
     ui_detail "leaves the kit split: the agent still runs as 'opencode', other surfaces act on the named user"
     ui_detail "root phases on the named user: service stop (binary updates), git config + home re-base (full updates)"
