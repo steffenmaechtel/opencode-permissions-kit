@@ -43,7 +43,7 @@ bf92f66b1d79d8d5107d797b9baf5d0936d575ba2655b98d7f49edbc389717e7  files/opencode
 cdf7980018ddab4563b603b52f5dd12e4cca077011248c7cd03dea066aef0b46  files/opencode-permissions-kit-lib/sh/secure-binary.sh
 60936aaf33e619cc534c67113f1bf3121ae79be070bea6193fcb97d6b67de84c  files/opencode-permissions-kit-lib/sh/shell-warn.sh
 501e2ba9667a472b7a11f0e669e177de3b28c5d8db291fe3e71f79a19466e656  files/opencode-permissions-kit-lib/sh/staged-write.sh
-0606bbd656fd65f4f430e71256aea618686472796ae60d14c6fc2778af04c7d8  files/opencode-permissions-kit-lib/sh/status-core.sh
+ccd716fca869cebde035cf8ffd13b1fdd8b5b5da8d9c67f0c9eec4ed0b175975  files/opencode-permissions-kit-lib/sh/status-core.sh
 4eca23662a01fd5124e92328bb7187c9d66dace74215751143ad61951b8d305e  files/opencode-permissions-kit-lib/sh/sudoers-deploy.sh
 120c92dd3c21c955213090b18523bb62883dcf1a1346f1c0ee89d69da378196b  files/opencode-permissions-kit-lib/sh/tui-plugin.sh
 258e56abd1d9f1a115cb24fbe38c91e17da80d321cec2bcafb55b0a99fee8fc9  files/opencode-permissions-kit-lib/sh/ui.sh

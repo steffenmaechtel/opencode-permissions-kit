@@ -1449,7 +1449,7 @@ status_section_advisories() {
         ADV_KNOWN_N=$(advisories_ids opencode | grep -c . || true)
         if [ "${ADV_KNOWN_N:-0}" -eq 0 ]; then
             ui_section "Security advisories"
-            ui_kv_warn "advisories database" "not checked — sh/advisories.sh carries no records (fix: sudo opk update)"
+            ui_kv_warn "advisories database" "not checked — no usable opencode records (fix: sudo opk update)"
             return 0
         fi
         ui_section "Security advisories"

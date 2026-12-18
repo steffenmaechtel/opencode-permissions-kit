@@ -1562,10 +1562,10 @@ fi
 # Scratch LIBDIR with the REAL shipped advisory database and a stub
 # opencode binary. Controlled PATH (tests/AGENTS.md, "Test sandbox
 # (unit suites)" — the controlled-PATH rule): a scratch bin with
-# symlinks to the section's few externals — stat, grep, sed, head — and
+# symlinks to the section's externals — stat, grep, sed, head, cut,
+# sort, tail, tr — and
 # deliberately NO sudo, NO timeout, NO curl (every network / privilege
 # probe degrades deterministically instead of hitting the host's tools).
-# 9.9.9 is beyond every shipped range -> ok row.
 # 9.9.9 is beyond every shipped range -> ok row.
 # cut, sort, tail and tr ride the harness PATH since #1000 U9: they are
 # REAL dependencies of the shipped advisories internals (cut in
@@ -1619,7 +1619,7 @@ fi
 # the functions stay real and the database reads empty.
 sed 's/^opencode|/#opencode|/' "$REPO_FILES/sh/advisories.sh" >"${ADV:?}/sh/advisories.sh"
 _out=$(_adv_run || true)
-if printf '%s' "$_out" | grep -q 'carries no records' &&
+if printf '%s' "$_out" | grep -q 'no usable opencode records' &&
     printf '%s' "$_out" | grep -q 'COUNTS warn=1' &&
     ! printf '%s' "$_out" | grep -q 'no known advisory affects this install'; then
     pass "advisories: a records-empty lib fires the counted warn, no false green (#1000 U9)"
