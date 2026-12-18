@@ -85,6 +85,14 @@ third-party app behavior:
   or anything else at that path skips the settings step with a warning
   (the bypass binaries are still handled).
 
+  The kit stages the pin only inside a **root-owned** `/etc/openchamber`:
+  an existing directory owned by another account (a third-party
+  OpenChamber deployment that handed the dir to its service user) is
+  never staged into — the write is skipped with a loud row (the
+  `openchamber-secure` command refuses instead). `sudo chown root:root
+  /etc/openchamber` adopts the directory, then re-run the install,
+  update or `opk openchamber-secure`.
+
 The manual equivalent of what the command writes:
 
 ```bash

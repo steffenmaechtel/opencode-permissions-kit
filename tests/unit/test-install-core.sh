@@ -2295,6 +2295,9 @@ if [ -n "$_f17i_block" ]; then
                 case "$1" in
                     mkdir | chown | chmod) return 0 ;;
                     test) return 1 ;;
+                    stat) shift; [ "$1" = -c ] && [ "$2" = '%u' ] && echo 0 && return 0
+                        [ "$1" = -c ] && [ "$2" = '%a' ] && echo 755 && return 0
+                        return 1 ;;
                     cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
                         printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
                     tee) shift; printf "TEE %s\n" "$1" >&2 ;;
@@ -2328,6 +2331,9 @@ if [ -n "$_f17i_block" ]; then
                 case "$1" in
                     mkdir | chown | chmod | mv | cat) return 0 ;;
                     test) return 1 ;;
+                    stat) shift; [ "$1" = -c ] && [ "$2" = '%u' ] && echo 0 && return 0
+                        [ "$1" = -c ] && [ "$2" = '%a' ] && echo 755 && return 0
+                        return 1 ;;
                     tee) return 1 ;;
                     *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
                 esac
@@ -2366,6 +2372,9 @@ if [ -n "$_f17i_block" ]; then
                     mkdir | chmod) return 0 ;;
                     chown) return 1 ;;
                     test) return 1 ;;
+                    stat) shift; [ "$1" = -c ] && [ "$2" = '%u' ] && echo 0 && return 0
+                        [ "$1" = -c ] && [ "$2" = '%a' ] && echo 755 && return 0
+                        return 1 ;;
                     cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
                         printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
                     tee) shift; printf "TEE %s\n" "$1" >&2 ;;
@@ -2403,6 +2412,9 @@ if [ -n "$_f17i_block" ]; then
                 case "$1" in
                     mkdir | chown | chmod) return 0 ;;
                     test) return 0 ;;
+                    stat) shift; [ "$1" = -c ] && [ "$2" = '%u' ] && echo 0 && return 0
+                        [ "$1" = -c ] && [ "$2" = '%a' ] && echo 755 && return 0
+                        return 1 ;;
                     cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
                         printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
                     tee) shift; printf "TEE %s\n" "$1" >&2 ;;
@@ -2425,6 +2437,222 @@ if [ -n "$_f17i_block" ]; then
 else
     fail "openchamber install block extractable (#482 F17)"
 fi
+
+# --- issue #933 S4: the staging-dir ownership gate at the install arm ----
+# Foreign-owned /etc/openchamber (a third-party deployment's service
+# account dir): stat answers a non-root uid — the pin is SKIPPED loud
+# before staging (no TEE/TRACK rows), the extract returns rc 0 (the
+# install continues past the skip, the divergence-gate direction).
+_f17i_own_rc=0
+_f17i_own_out=$(
+    sh -c '
+        _tmp_track() { echo "TRACK $1" >&2; }
+        ui_success() { :; }
+        ui_info() { :; }
+        ui_warn() { echo "warn: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        log() { echo "log: $*"; }
+        sudo() {
+            case "$1" in
+                mkdir | chown | chmod) return 0 ;;
+                test) return 1 ;;
+                stat) shift; [ "$1" = -c ] && [ "$2" = "%u" ] && echo 33 && return 0
+                    [ "$1" = -c ] && [ "$2" = "%a" ] && echo 755 && return 0
+                    return 1 ;;
+                cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
+                    printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
+                tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+                mv) shift; case "$1" in -*) shift ;; esac
+                    printf "MV %s -> %s\n" "$1" "$2" ;;
+                *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+            esac
+        }
+        eval "$1"
+    ' sh "$_f17i_block" 2>&1
+) || _f17i_own_rc=$?
+if [ "$_f17i_own_rc" -eq 0 ] &&
+    printf '%s' "$_f17i_own_out" | grep -qF 'openchamber policy pin NOT applied: /etc/openchamber is not root-owned or allows non-root writes, or could not be probed — the kit does not stage there' &&
+    printf '%s' "$_f17i_own_out" | grep -qF 'detail: adopt it: sudo chown root:root /etc/openchamber && sudo chmod go-w /etc/openchamber, then re-run install' &&
+    printf '%s' "$_f17i_own_out" | grep -qF 'log: openchamber policy pin SKIPPED: staging dir not root-secure or not assessable' &&
+    ! printf '%s' "$_f17i_own_out" | grep -q 'TEE' &&
+    ! printf '%s' "$_f17i_own_out" | grep -q 'TRACK'; then
+    pass "install.sh: a non-root-owned staging dir skips the pin loud before staging (#933 S4)"
+else
+    fail "install.sh: ownership gate arm (rc=$_f17i_own_rc out=$_f17i_own_out) (#933 S4)"
+fi
+
+# Mode-gap leg (pr-01110 a F1): a ROOT-owned but group/world-writable
+# staging dir (mode 1777) must refuse like the owner gap — the stat stub
+# answers %u=0 / %a=1777, the ownership arm fires on the mode bits, no
+# TEE/TRACK row.
+_f17i_mode_rc=0
+_f17i_mode_out=$(
+    sh -c '
+        _tmp_track() { echo "TRACK $1" >&2; }
+        ui_success() { :; }
+        ui_info() { :; }
+        ui_warn() { echo "warn: $*"; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        sudo() {
+            case "$1" in
+                mkdir | chown | chmod) return 0 ;;
+                test) return 1 ;;
+                stat) shift; [ "$1" = -c ] && [ "$2" = "%u" ] && echo 0 && return 0
+                    [ "$1" = -c ] && [ "$2" = "%a" ] && echo 1777 && return 0
+                    return 1 ;;
+                cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
+                    printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
+                tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+                mv) shift; case "$1" in -*) shift ;; esac
+                    printf "MV %s -> %s\n" "$1" "$2" ;;
+                *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+            esac
+        }
+        eval "$1"
+    ' sh "$_f17i_block" 2>&1
+) || _f17i_mode_rc=$?
+if [ "$_f17i_mode_rc" -eq 0 ] &&
+    printf '%s' "$_f17i_mode_out" | grep -qF 'openchamber policy pin NOT applied: /etc/openchamber is not root-owned or allows non-root writes, or could not be probed — the kit does not stage there' &&
+    ! printf '%s' "$_f17i_mode_out" | grep -q 'TEE' &&
+    ! printf '%s' "$_f17i_mode_out" | grep -q 'TRACK'; then
+    pass "install.sh: a root-owned group/world-writable staging dir skips the pin too (pr-01110 a F1)"
+else
+    fail "install.sh: mode-gap arm (rc=$_f17i_mode_rc out=$_f17i_mode_out) (pr-01110 a F1)"
+fi
+
+# Pin-coherence leg (pr-01110 a F6): the wrapper claim was skipped
+# (kit_link_owned stubbed to rc 1) — the pin arm skips loud instead of
+# writing a pin that names the kit wrapper while pointing at the foreign
+# binary. The extract defaults _oc_wrapper_claimed to 1 (unclaimed
+# drives stay on the write path), so the leg exports the skip explicitly.
+_f17i_wrc_rc=0
+_f17i_wrc_out=$(
+    sh -c '
+        _tmp_track() { echo "TRACK $1" >&2; }
+        ui_success() { :; }
+        ui_info() { :; }
+        ui_warn() { echo "warn: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        log() { echo "log: $*"; }
+        _oc_wrapper_claimed=0
+        export _oc_wrapper_claimed
+        sudo() {
+            case "$1" in
+                mkdir | chown | chmod) return 0 ;;
+                test) return 1 ;;
+                stat) shift; [ "$1" = -c ] && [ "$2" = "%u" ] && echo 0 && return 0
+                    [ "$1" = -c ] && [ "$2" = "%a" ] && echo 755 && return 0
+                    return 1 ;;
+                cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
+                    printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
+                tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+                mv) shift; case "$1" in -*) shift ;; esac
+                    printf "MV %s -> %s\n" "$1" "$2" ;;
+                *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+            esac
+        }
+        eval "$1"
+    ' sh "$_f17i_block" 2>&1
+) || _f17i_wrc_rc=$?
+if [ "$_f17i_wrc_rc" -eq 0 ] &&
+    printf '%s' "$_f17i_wrc_out" | grep -qF 'openchamber policy pin NOT applied: the wrapper claim above was skipped (foreign file at the name, or the ownership gate was unavailable)' &&
+    ! printf '%s' "$_f17i_wrc_out" | grep -q 'TEE' &&
+    ! printf '%s' "$_f17i_wrc_out" | grep -q 'TRACK'; then
+    pass "install.sh: a skipped wrapper claim skips the pin loud (pr-01110 a F6)"
+else
+    fail "install.sh: pin-coherence arm (rc=$_f17i_wrc_rc out=$_f17i_wrc_out) (pr-01110 a F6)"
+fi
+
+# --- issue #933 S1: install claims the /usr/local/bin names only when owned --
+# The three claim sites driven through the extracted block, with
+# kit_link_owned stubbed both ways (its behavioral pins live in
+# test-secure-binary.sh): owned -> the ln/rm fires; foreign -> the loud
+# skip rows and NO sudo call.
+_cli_block="$(sed -n '/^    # Symlink: \/usr\/local\/bin\/opencode -> the wrapper/,/^    # OpenChamber policy pin/p' "$LIB")"
+if [ -n "$_cli_block" ]; then
+    pass "install cli-claims block extractable (#933 S1)"
+    _cli_owned=$(
+        sh -c '
+            LIBDIR="/klo-ldir"
+            _lib_disp="/klo-ldir"
+            ui_success() { echo "success: $*"; }
+            ui_warn() { echo "warn: $*"; }
+            ui_detail() { :; }
+            log() { echo "log: $*"; }
+            sudo() { echo "SUDO: $*"; }
+            kit_link_owned() { return 0; }
+            eval "$1"
+        ' sh "$_cli_block" 2>&1
+    ) || true
+    if printf '%s' "$_cli_owned" | grep -qF 'SUDO: ln -sf /klo-ldir/bin/opencode-as-opencode /usr/local/bin/opencode' &&
+        printf '%s' "$_cli_owned" | grep -qF 'SUDO: rm -f /usr/local/bin/opencode-permissions-kit' &&
+        printf '%s' "$_cli_owned" | grep -qF 'SUDO: ln -sf /klo-ldir/bin/opk /usr/local/bin/opk' &&
+        [ "$(printf '%s' "$_cli_owned" | grep -c '^SUDO: ')" = 3 ]; then
+        pass "install cli-claims: all three names claimed when owned (#933 S1)"
+    else
+        fail "install cli-claims claim arm (out=$_cli_owned) (#933 S1)"
+    fi
+    _cli_skip=$(
+        sh -c '
+            LIBDIR="/klo-ldir"
+            _lib_disp="/klo-ldir"
+            ui_success() { :; }
+            ui_warn() { echo "warn: $*"; }
+            ui_detail() { :; }
+            log() { echo "log: $*"; }
+            sudo() { echo "SUDO: $*"; }
+            kit_link_owned() { return 1; }
+            eval "$1"
+        ' sh "$_cli_block" 2>&1
+    ) || true
+    if ! printf '%s' "$_cli_skip" | grep -q '^SUDO: ' &&
+        printf '%s' "$_cli_skip" | grep -qF 'warn: wrapper NOT installed: /usr/local/bin/opencode is not kit-owned (or the ownership gate was unavailable) — left untouched' &&
+        printf '%s' "$_cli_skip" | grep -qF 'warn: cli NOT installed: /usr/local/bin/opk is not kit-owned (or the ownership gate was unavailable) — left untouched' &&
+        printf '%s' "$_cli_skip" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned (or the ownership gate was unavailable) — left untouched'; then
+        pass "install cli-claims: foreign names skip loud, no sudo call (#933 S1)"
+    else
+        fail "install cli-claims skip arm (out=$_cli_skip) (#933 S1)"
+    fi
+else
+    fail "install cli-claims block extractable (#933 S1)"
+fi
+# Source pins: the claims route through the probe and the openchamber
+# probe rides the write's authority (sudo, the #164 rule).
+check_live "install claims bin names through kit_link_owned (#933 S1)" \
+    "$LIB" -qF 'if kit_link_owned /usr/local/bin/opencode; then'
+check_live "install probes the openchamber staging dir at the write's authority (#933 S4)" \
+    "$LIB" -qF '_oc_dir_owner="$(sudo stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""'
+check_live "install mode compare zero-pads before the bitwise and (pr-01110 a F1)" \
+    "$LIB" -qF '[ "$((0$_oc_dir_mode & 0022))" -ne 0 ]; then'
+# The pinned literal lives inside a comment (the F3 enumeration amendment)
+# — a comment-strip rider deletes the pinned bytes. Bare grep is the
+# sanctioned shape (conventions.md "Source-counting pins").
+check "install CONFDIR residual names the git-protection staging twins (pr-01110 a F3)" \
+    grep -Fq 'install.conf staging twins' "$LIB" # rider-inversion (comment-literal pin)
+
+# pr-01110 b B4: the F6 handoff depends on the ORDER inside
+# do_deploy_phase — the wrapper claim (sets _oc_wrapper_claimed) must sit
+# before the openchamber pin block (reads it). Line-number order over the
+# live source via live_src (the strip keeps line count, NR stays true).
+_kl_b4_claim="$(live_src "$LIB" | grep -n 'if kit_link_owned /usr/local/bin/opencode; then' | head -1 | cut -d: -f1)"
+_kl_b4_pin="$(live_src "$LIB" | grep -n '_oc_expected=' | head -1 | cut -d: -f1)"
+if [ -n "$_kl_b4_claim" ] && [ -n "$_kl_b4_pin" ] && [ "$_kl_b4_claim" -lt "$_kl_b4_pin" ]; then
+    pass "install claims the wrapper before the openchamber pin block (pr-01110 b B4)"
+else
+    fail "install F6 order (claim=${_kl_b4_claim:-none} pin=${_kl_b4_pin:-none}) (pr-01110 b B4)"
+fi
+# pr-01110 b B11: the loud stub body and the availability guard in
+# install.sh are the F4 fix constructs — pinned bytes (a revert to the
+# silent stub reddens).
+check_live "install.sh kit_link_owned stub answers loud (pr-01110 b B11)" \
+    "$SCRIPT_DIR/../../files/install.sh" -Fq 'kit_link_owned unavailable (secure-binary.sh incomplete)'
+check_live "install.sh guards kit_link_owned by availability (pr-01110 b B11)" \
+    "$SCRIPT_DIR/../../files/install.sh" -Fq 'command -v kit_link_owned'
+check_live "install.sh guards copy_binary_atomic by availability (pr-01110 c C8)" \
+    "$SCRIPT_DIR/../../files/install.sh" -Fq 'command -v copy_binary_atomic'
+check_live "install.sh guards copy_file_atomic by availability (pr-01110 c C8)" \
+    "$SCRIPT_DIR/../../files/install.sh" -Fq 'command -v copy_file_atomic'
 
 # --- #482 F44: install_deploy_library restores the pre-install tree ----------------
 # The #376 B5 update-twin pin's shape (test-update-core.sh §18):

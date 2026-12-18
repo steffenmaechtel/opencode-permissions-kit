@@ -428,7 +428,17 @@ done
     echo "error: ddev_handover_root unavailable (ddev-handover.sh missing or unreadable)" >&2
     return 1
 }
-[ -n "$_handover" ] || ddev_rootless_bindmounts() {
+# Deliberate mix note (pr-01110 d D5, evidence corrected pr-01110 e Q1):
+# the two load-flag guards nearby (ddev_handover_root,
+# ddev_devowned_enabled) are correct as-is — both functions are as old
+# as the shipped lib itself (defined since the file entered its current
+# path, 72d474af), so a present-but-old deployed lib still defines
+# them; only late-added functions need the availability spelling (the
+# C7 class below).
+# Availability-guarded (pr-01110 c C7, the B9 class): the function
+# postdates its lib file — a load-flag guard lets a present-but-old
+# deployed ddev-handover.sh rc-127 the call site.
+command -v ddev_rootless_bindmounts >/dev/null 2>&1 || ddev_rootless_bindmounts() {
     echo "error: ddev_rootless_bindmounts unavailable (ddev-handover.sh missing or unreadable)" >&2
     # rc 2 = the caller's "could not set" arm: the backend switch warns
     # with the manual fix instead of reporting an unevaluated gate as

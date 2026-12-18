@@ -88,6 +88,31 @@ openchamber_core() {
         ui_info "existing /etc/openchamber/policy.json diverges from the kit pin — replacing it"
     fi
     mkdir -p /etc/openchamber
+    # Staging-dir gate (issue #933 S4, the staged-write link discipline's
+    # dir half; pr-01110 a F1 widens it to the mode): mkdir -p on a
+    # PRE-EXISTING dir leaves owner and mode untouched — a third-party
+    # OpenChamber deployment's service-account /etc/openchamber (or a
+    # root-owned dir with group/other write bits) lets a non-root writer
+    # pre-plant a symlink at the pid-predictable temp name below and turn
+    # the root open into a write-through-link. Refuse loud before staging
+    # — this command's whole job is the pin, so it fails instead of
+    # staging unsafely (the final mv arm is safe but never reached from
+    # here). A stat failure answers empty -> refuse (fail-closed). The
+    # mode compare zero-pads BEFORE the bitwise and (probed in dash and
+    # bash: stat prints bare digits with no leading zero, read as
+    # decimal — 777 & 18 = 0 masks the 0777-family write bits, 755 &
+    # 18 = 18 false-refuses a healthy dir; the zero-pad restores the
+    # octal base and makes both correct).
+    _oc_dir_owner="$(stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""
+    _oc_dir_mode="$(stat -c %a /etc/openchamber 2>/dev/null)" || _oc_dir_mode=""
+    if [ "$_oc_dir_owner" != "0" ] || [ -z "$_oc_dir_mode" ] ||
+        [ "$((0$_oc_dir_mode & 0022))" -ne 0 ]; then
+        ui_error "openchamber-secure: /etc/openchamber is not root-owned, allows""\
+ non-root writes, or could not be probed — refusing to stage the policy pin there"
+        ui_detail "adopt it: sudo chown root:root /etc/openchamber""\
+ && sudo chmod go-w /etc/openchamber, then re-run opk openchamber-secure"
+        exit 1
+    fi
     # Planted-directory gate (#1035 W2, the ensure_local_file gate's
     # shape): GNU mv with an existing DIRECTORY at the destination
     # relocates the twin INSIDE it, rc 0 — the flip "succeeds" with no

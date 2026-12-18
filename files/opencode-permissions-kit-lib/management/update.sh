@@ -1000,16 +1000,36 @@ done
         echo "error: secure_binary unavailable (secure-binary.sh missing)" >&2
         return 1
     }
-[ -n "$_sbl" ] ||
+# Availability-guarded like kit_link_owned below (pr-01110 b B9): the
+# $_sbl load flag skips these stubs when a PRE-0.0.49b deployed library
+# (secure_binary present, copy_*_atomic not) was the sourced candidate —
+# the claims then rc-127 into their callers' die with the shell's
+# "not found" as the only diagnostic instead of this named cause.
+command -v copy_binary_atomic >/dev/null 2>&1 ||
     copy_binary_atomic() {
         echo "error: copy_binary_atomic unavailable (secure-binary.sh missing)" >&2
         return 1
     }
-[ -n "$_sbl" ] ||
+command -v copy_file_atomic >/dev/null 2>&1 ||
     copy_file_atomic() {
         echo "error: copy_file_atomic unavailable (secure-binary.sh missing)" >&2
         return 1
     }
+# kit_link_owned stub (install.sh's #456 used-set arm twin): update-core
+# asks it before claiming /usr/local/bin/opencode, opk and the legacy
+# alias name (issue #933 S1). Fail-CLOSED policy-gate semantics — when
+# the probe is unavailable the only safe answer is "not owned" (rc 1),
+# so the claim skips loud and a foreign file can never be unlinked
+# through a missing gate. Guarded by AVAILABILITY, not the $_sbl load
+# flag (pr-01110 a F4): a sourced PRE-WAVE deployed library sets $_sbl
+# without defining this function, so a load-flag guard would leave the
+# claims rc-127ing into the skip rows; the stub answers LOUD (the
+# agent_home_sane family shape) instead of silently.
+command -v kit_link_owned >/dev/null 2>&1 || kit_link_owned() {
+    echo "error: kit_link_owned unavailable (secure-binary.sh incomplete)""\
+ — bin-name claim gates closed, claims skip loudly" >&2
+    return 1
+}
 
 # Shared library deployment manifest (what ships into $LIBDIR, from
 # ONE list — install.sh deploys through it too). Same lookup order as

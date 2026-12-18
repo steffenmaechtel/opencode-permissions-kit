@@ -154,3 +154,33 @@ copy_file_atomic() {
         return 1
     fi
 }
+
+# kit_link_owned <path>
+# Ownership probe for the fixed /usr/local/bin claim names (issue #933
+# S1): true when <path> is ABSENT or a symlink whose readlink target
+# lies inside the kit library tree — the un_link_owned prefix rule
+# (#662 S3, uninstall's twin: the targets moved across eras, so the
+# match is a prefix, not one exact target; a dangling kit link still
+# counts as ours). A foreign REGULAR file or a foreign symlink at the
+# name is not kit content: install/update must not silently unlink it
+# (ln -sf) or delete it (rm -f). The probe rides the write's authority
+# (_sb_sudo — install/update claim the names under sudo, the #164
+# rule). KIT_LINK_OWN_BASE overrides the owned prefix for tests (the
+# SW_STAGE_DIR seam shape); an EMPTY override fails closed (not owned —
+# the empty-prefix degeneration: an empty base would make the pattern
+# `/*` and answer "owned" for every absolute target).
+kit_link_owned() {
+    _klo_path="$1"
+    _klo_base="${KIT_LINK_OWN_BASE:-/usr/local/lib/opencode-permissions-kit}"
+    [ -n "$_klo_base" ] || return 1
+    if _sb_sudo [ -L "$_klo_path" ]; then
+        case "$(_sb_sudo readlink "$_klo_path" 2>/dev/null || true)" in
+            "$_klo_base"/*) return 0 ;;
+        esac
+        return 1
+    fi
+    if _sb_sudo [ -e "$_klo_path" ]; then
+        return 1
+    fi
+    return 0
+}

@@ -129,6 +129,40 @@ sudoers_deploy() {
         echo "error: $_sd_conf_show/sudoers is a directory — cannot install sudoers there (user '$_sd_user')." >&2
         return 1
     fi
+    # Foreign-name gate (issue #933 S1, the legacy-name target-gate below
+    # is the sibling pattern; runs BEFORE the conf-side deploy so a
+    # refusal deploys nothing): the bare ln -sf at the end would silently
+    # unlink a foreign REGULAR file at the kit's sudoers.d name —
+    # realistically an admin's narrowed standalone copy — and re-activate
+    # the full grant with no row. Classify at the write's authority
+    # (_sd_sudo, the #164 rule): kit-owned = absent, a symlink whose
+    # target is exactly this $_sd_conf/sudoers, or a regular file
+    # byte-identical to the rendered grant (the openchamber
+    # content-divergence shape — an identical copy IS the kit grant, and
+    # the flip makes it the kit link again). A directory at the name
+    # refuses too (ln -sf would create the link INSIDE it, rc 0 — the
+    # #1037 class). Anything foreign survives with a loud refusal and
+    # rc 1 — the grant is not active at the kit name and every caller
+    # aborts on the rc; the classify->ln gap is the accepted gate->op
+    # window.
+    _sd_link="$_sd_d/opencode-permissions-kit"
+    _sd_link_owned=0
+    if _sd_sudo test -L "$_sd_link" 2>/dev/null; then
+        if [ "$(_sd_sudo readlink "$_sd_link" 2>/dev/null || true)" = "$_sd_conf/sudoers" ]; then
+            _sd_link_owned=1
+        fi
+    elif ! _sd_sudo test -e "$_sd_link" 2>/dev/null; then
+        _sd_link_owned=1
+    elif _sd_sudo test -f "$_sd_link" 2>/dev/null &&
+        [ "$(_sd_sudo cat "$_sd_link" 2>/dev/null || true)" = "$(cat "$_sd_tmp" 2>/dev/null || true)" ]; then
+        _sd_link_owned=1
+    fi
+    if [ "$_sd_link_owned" -ne 1 ]; then
+        rm -f "$_sd_tmp"
+        echo "error: $_sd_d_show/opencode-permissions-kit is not kit-owned — left untouched;""\
+ the kit grant is NOT active at this name (user '$_sd_user')." >&2
+        return 1
+    fi
     # Atomic replace (0.0.44a V10): `cp` onto the live-referenced sudoers
     # content is O_TRUNC+write — a kill mid-window leaves a truncated
     # sudoers live (the file's own 0.0.38 S1 rationale: broken sudoers.d

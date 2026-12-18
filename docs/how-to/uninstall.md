@@ -20,7 +20,12 @@ Run it as your default user (it asks for `sudo` where needed). Options:
   `opencode-permissions-kit` CLI names) — symlink removal is
   ownership-gated: a foreign file that replaced one of those names is
   detected and left untouched
-- sudoers rules, profile scripts, project ACLs/setgid
+- sudoers rules, profile scripts, project ACLs/setgid — sudoers rule
+  removal is ownership-gated: a foreign regular file that replaced the
+  kit's `/etc/sudoers.d/opencode-permissions-kit` name (for example a
+  narrowed standalone copy) is detected and left untouched; a symlink
+  whose target is a sudoers file — the kit's own grant, including an
+  override deploy's — is removed (its target file survives)
 - the `safe.directory '*'` trust-all-repositories grant the kit set in
   the **opencode user's** global git config — removed while the agent
   account still exists (the user-removal prompt below runs after it),

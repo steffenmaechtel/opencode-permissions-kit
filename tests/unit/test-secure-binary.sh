@@ -407,6 +407,68 @@ else
     fail "log spot pin scrub leg failed (secure-binary FAILED row) (#1076 pr 3)"
 fi
 
+# --- kit_link_owned: the /usr/local/bin claim-name probe (issue #933 S1) ----
+# Ownership classification for install/update's fixed bin names: owned =
+# absent or a symlink into the kit library tree (un_link_owned's prefix
+# rule, #662 S3 — dangling included); a foreign regular file or foreign
+# symlink is NOT owned. Runs SB_SUDO="" over scratch operands with the
+# KIT_LINK_OWN_BASE seam (the SW_STAGE_DIR shape).
+KLO="$(work_new)"
+mkdir -p "$KLO/base" "$KLO/base2" "$KLO/bin"
+printf 'kit target\n' >"$KLO/base/target"
+printf 'foreign\n' >"$KLO/foreign-target"
+ln -s "$KLO/base/target" "$KLO/bin/kit-link"
+ln -s "$KLO/base2/target" "$KLO/bin/sibling-link"
+ln -s "$KLO/base/gone" "$KLO/bin/dangling-kit-link"
+ln -s "$KLO/foreign-target" "$KLO/bin/foreign-link"
+printf 'foreign\n' >"$KLO/bin/foreign-file"
+_klo_run() {
+    (
+        SB_SUDO=""
+        KIT_LINK_OWN_BASE="$KLO/base"
+        export SB_SUDO KIT_LINK_OWN_BASE
+        # shellcheck disable=SC2030
+        . "$LIB"
+        kit_link_owned "$1"
+        echo "rc=$?"
+    )
+}
+_klo_a="$(_klo_run "$KLO/bin/absent")"
+case "$_klo_a" in *rc=0*) pass "kit_link_owned: absent name is owned (#933 S1)" ;; *) fail "kit_link_owned: absent (got [$_klo_a])" ;; esac
+_klo_b="$(_klo_run "$KLO/bin/kit-link")"
+case "$_klo_b" in *rc=0*) pass "kit_link_owned: symlink into the base is owned (#933 S1)" ;; *) fail "kit_link_owned: kit link (got [$_klo_b])" ;; esac
+_klo_c="$(_klo_run "$KLO/bin/dangling-kit-link")"
+case "$_klo_c" in *rc=0*) pass "kit_link_owned: dangling kit link still ours (#933 S1, the un_link_owned rule)" ;; *) fail "kit_link_owned: dangling (got [$_klo_c])" ;; esac
+_klo_d="$(_klo_run "$KLO/bin/sibling-link")"
+case "$_klo_d" in *rc=1*) pass "kit_link_owned: prefix sibling (base2) is foreign (#933 S1)" ;; *) fail "kit_link_owned: sibling (got [$_klo_d])" ;; esac
+_klo_e="$(_klo_run "$KLO/bin/foreign-file")"
+case "$_klo_e" in *rc=1*) pass "kit_link_owned: foreign regular file is not owned (#933 S1)" ;; *) fail "kit_link_owned: foreign file (got [$_klo_e])" ;; esac
+_klo_f="$(_klo_run "$KLO/bin/foreign-link")"
+case "$_klo_f" in *rc=1*) pass "kit_link_owned: foreign symlink is not owned (#933 S1)" ;; *) fail "kit_link_owned: foreign link (got [$_klo_f])" ;; esac
+_klo_g="$(
+    (
+        SB_SUDO=""
+        KIT_LINK_OWN_BASE=""
+        export SB_SUDO KIT_LINK_OWN_BASE
+        # shellcheck disable=SC2030
+        . "$LIB"
+        kit_link_owned "$KLO/base/target"
+        echo "rc=$?"
+    )
+)"
+case "$_klo_g" in
+    *rc=1*) pass "kit_link_owned: empty base fails closed (empty-prefix class, #933 S1)" ;;
+    *) fail "kit_link_owned: empty base (got [$_klo_g])" ;;
+esac
+# The probe rides the write's authority (_sb_sudo, the #164 rule) and
+# the empty-base guard sits BEFORE the case (the empty-prefix
+# degeneration — `"$empty"/*` in a case pattern matches every absolute
+# target, probed in this wave).
+check_live "kit_link_owned probes at the write's authority (#933 S1)" \
+    "$LIB" -qF 'if _sb_sudo [ -L "$_klo_path" ]; then'
+check_live "kit_link_owned guards the empty base before the case (#933 S1)" \
+    "$LIB" -qF '[ -n "$_klo_base" ] || return 1'
+
 echo ""
 echo "===================================="
 echo "  Passed: $passed  Failed: $failures"

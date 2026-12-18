@@ -722,6 +722,19 @@ command -v copy_file_atomic >/dev/null 2>&1 ||
         echo "error: copy_file_atomic unavailable (secure-binary.sh missing)" >&2
         return 1
     }
+# kit_link_owned stub (the #456 used-set arm shape): install-core asks it
+# before claiming /usr/local/bin/opencode, opk and the legacy alias name
+# (issue #933 S1). Fail-CLOSED policy-gate semantics — when the probe is
+# unavailable the only safe answer is "not owned" (rc 1), so the claim
+# skips loud and a foreign file can never be unlinked through a missing
+# gate. The stub answers LOUD (pr-01110 a F4, the agent_home_sane family
+# shape): a silent stub made the skip rows report "is not kit-owned" for
+# names the probe never classified.
+command -v kit_link_owned >/dev/null 2>&1 || kit_link_owned() {
+    echo "error: kit_link_owned unavailable (secure-binary.sh incomplete)""\
+ — bin-name claim gates closed, claims skip loudly" >&2
+    return 1
+}
 
 # Shared library deployment manifest: what ships into
 # /usr/local/lib/opencode-permissions-kit, from ONE list (install.sh

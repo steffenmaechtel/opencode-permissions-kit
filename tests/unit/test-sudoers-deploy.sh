@@ -272,6 +272,140 @@ check "legacy: foreign symlink announced (#748)" \
     grep -qF "$SDD/opencode is not kit-owned — left untouched." "$WORK/legacy-foreignlink.err"
 rm -f "${SDD:?}/opencode"
 
+# --- 2b. foreign-name gate at the sudoers.d kit name (issue #933 S1) --------
+# The bare ln -sf silently replaced a foreign REGULAR file at the kit's
+# sudoers.d name (an admin's narrowed standalone copy) on every
+# install/update. The gate classifies BEFORE the conf-side deploy:
+# kit-owned = absent, the kit-target symlink, or a byte-identical
+# regular file; anything foreign survives with a loud refusal, rc 1,
+# and NOTHING is deployed.
+
+rm -rf "$CONF"
+# The happy-path section left the kit link at the name — remove it
+# FIRST: the printf fixture would otherwise write THROUGH it (the
+# link then dangles at exactly the kit target and the classify reads
+# it as owned).
+rm -f "${SDD:?}/opencode-permissions-kit"
+printf '%s\n' 'alice narrowed' >"$SDD/opencode-permissions-kit"
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" alice
+    echo "rc=$?"
+) 2>"$WORK/fn-gate.err"
+case "$_sd_out" in
+    *rc=1*) pass "foreign-name: divergent file refused (rc=1, #933 S1)" ;;
+    *) fail "foreign-name: divergent file rc (got [$_sd_out]) (#933 S1)" ;;
+esac
+check "foreign-name: the foreign regular file survives (#933 S1)" \
+    test -f "$SDD/opencode-permissions-kit"
+check "foreign-name: refusal names the kit sudoers.d name (#933 S1)" \
+    grep -qF "opencode-permissions-kit is not kit-owned" "$WORK/fn-gate.err"
+check "foreign-name: nothing deployed (gate precedes the conf deploy, #933 S1)" \
+    test ! -e "$CONF/sudoers"
+rm -f "${SDD:?}/opencode-permissions-kit"
+
+# The byte-identical arm: a regular file carrying exactly the rendered
+# grant IS the kit grant (the openchamber content-divergence shape) —
+# the deploy claims the name and makes it the kit link again.
+rm -rf "$CONF"
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" alice
+    echo "rc=$?"
+)
+check "foreign-name: first deploy created the kit link" test -L "$SDD/opencode-permissions-kit"
+_grant="$(cat "$CONF/sudoers")"
+rm -f "${SDD:?}/opencode-permissions-kit"
+printf '%s\n' "$_grant" >"$SDD/opencode-permissions-kit"
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" alice
+    echo "rc=$?"
+)
+case "$_sd_out" in
+    *rc=0*) pass "foreign-name: byte-identical file claimed (rc=0, #933 S1)" ;;
+    *) fail "foreign-name: identical file rc (got [$_sd_out]) (#933 S1)" ;;
+esac
+check "foreign-name: identical file is now the kit symlink (#933 S1)" \
+    test -L "$SDD/opencode-permissions-kit"
+# The kit-target symlink arm: a further re-run re-links idempotently.
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" alice
+    echo "rc=$?"
+)
+case "$_sd_out" in
+    *rc=0*) pass "foreign-name: kit-target symlink re-linked (rc=0, #933 S1)" ;;
+    *) fail "foreign-name: kit symlink re-run rc (got [$_sd_out]) (#933 S1)" ;;
+esac
+
+# A foreign SYMLINK survives: the target is the suite's own scratch file
+# (the #746 b D5 shape — a host path would dangle on CI).
+touch "$WORK/fn-foreign-target"
+rm -f "${SDD:?}/opencode-permissions-kit"
+ln -s "$WORK/fn-foreign-target" "$SDD/opencode-permissions-kit"
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" alice
+    echo "rc=$?"
+) 2>"$WORK/fn-gate-link.err"
+case "$_sd_out" in
+    *rc=1*) pass "foreign-name: foreign symlink refused (rc=1, #933 S1)" ;;
+    *) fail "foreign-name: foreign symlink rc (got [$_sd_out]) (#933 S1)" ;;
+esac
+check "foreign-name: foreign symlink survives (#933 S1)" \
+    test -L "$SDD/opencode-permissions-kit"
+check "foreign-name: foreign symlink refusal names the name (#933 S1)" \
+    grep -qF "opencode-permissions-kit is not kit-owned" "$WORK/fn-gate-link.err"
+
+# A planted DIRECTORY at the name refuses too: ln -sf would create the
+# link INSIDE it, rc 0 (the #1037 class at the sudoers.d side).
+rm -rf "$CONF"
+rm -f "${SDD:?}/opencode-permissions-kit"
+mkdir -p "$SDD/opencode-permissions-kit"
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" alice
+    echo "rc=$?"
+) 2>"$WORK/fn-gate-dir.err"
+case "$_sd_out" in
+    *rc=1*) pass "foreign-name: planted directory refused (rc=1, #933 S1)" ;;
+    *) fail "foreign-name: planted dir rc (got [$_sd_out]) (#933 S1)" ;;
+esac
+check "foreign-name: the plant stays a directory (#933 S1)" \
+    test -d "$SDD/opencode-permissions-kit"
+check "foreign-name: no link inside the planted dir (#933 S1)" \
+    test ! -e "$SDD/opencode-permissions-kit/opencode-permissions-kit"
+check "foreign-name: nothing deployed for the planted dir (#933 S1)" \
+    test ! -e "$CONF/sudoers"
+rmdir "${SDD:?}/opencode-permissions-kit"
+rm -rf "$CONF"
+
+# Source pins: the classify chain at the write's authority and the
+# refusal row (site-unique needles, the #896 S5 shape).
+check_live "sudoers foreign-name gate classifies at the write's authority (#933 S1)" \
+    "$LIB" -qF 'if _sd_sudo test -L "$_sd_link" 2>/dev/null; then'
+check_live "sudoers foreign-name gate refuses before the conf deploy (#933 S1)" \
+    "$LIB" -qF 'the kit grant is NOT active at this name'
+
 # --- 3. invalid user charset ----------------------------------------------
 
 rm -rf "$CONF"
