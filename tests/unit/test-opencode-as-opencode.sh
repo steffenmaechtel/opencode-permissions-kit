@@ -1447,26 +1447,54 @@ w4_run() {
     _w4_body="$1"
     shift
     printf '%s\n' "$_w4_body" >"$_W4_CONF"
-    env "$@" sh -c 'eval "$1"; printf "CB=[%s] MAJOR=[%s] CH=[%s]\n" \
-        "${CONTAINER_BACKEND:-}" "${OPENCODE_MAJOR:-}" "${KIT_CHANNEL:-}"' sh "$_W4_BLOCK"
+    env "$@" sh -c 'eval "$1"; printf "V=[%s] CB=[%s] MAJOR=[%s] CH=[%s]\n" \
+        "${VERSION:-}" "${CONTAINER_BACKEND:-}" "${OPENCODE_MAJOR:-}" "${KIT_CHANNEL:-}"' sh "$_W4_BLOCK"
 }
 
 result=$(w4_run 'DEFAULT_USER=dev
 ' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=2 KIT_CHANNEL=stable) || true
 assert_eq "caller exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
-    "CB=[] MAJOR=[] CH=[]" "$result"
+    "V=[0.0.0] CB=[] MAJOR=[] CH=[]" "$result"
 
 result=$(w4_run 'CONTAINER_BACKEND=podman-rootless
 OPENCODE_MAJOR=2
 KIT_CHANNEL=master
 ' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=1 KIT_CHANNEL=stable) || true
 assert_eq "conf-stamped keys win over caller exports (control) (#935 W4)" \
-    "CB=[podman-rootless] MAJOR=[2] CH=[master]" "$result"
+    "V=[0.0.0] CB=[podman-rootless] MAJOR=[2] CH=[master]" "$result"
 
 result=$(w4_run 'DEFAULT_USER=dev
 ') || true
 assert_eq "no exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
-    "CB=[] MAJOR=[] CH=[]" "$result"
+    "V=[0.0.0] CB=[] MAJOR=[] CH=[]" "$result"
+
+# --- #967 D9 / #973 A-arm pins for the extraction conversion ------------------
+# The block no longer sources the conf whole-file: conf bytes must stay
+# DATA (a metachar line cannot execute as this wrapper's shell — D9),
+# the 0.0.0 sentinel must survive an absent VERSION stamp (the
+# unconditional-assignment regression the conversion's first draft
+# shipped), and a caller-exported VERSION must not outlive a conf that
+# lacks the key.
+result=$(w4_run 'VERSION=9.9.9
+') || true
+assert_eq "conf-stamped VERSION wins over the 0.0.0 sentinel (#967 D9)" \
+    "V=[9.9.9] CB=[] MAJOR=[] CH=[]" "$result"
+
+result=$(w4_run 'DEFAULT_USER=dev
+' VERSION=8.8.8) || true
+assert_eq "caller-exported VERSION cannot survive a conf lacking it (#973 seam)" \
+    "V=[0.0.0] CB=[] MAJOR=[] CH=[]" "$result"
+
+_W4_D9MARK="$_W4_CONF.d9marker"
+result=$(w4_run "VERSION=1; touch $_W4_D9MARK
+") || true
+if [ ! -e "$_W4_D9MARK" ] &&
+    [ "${result#V=[1; touch }" != "$result" ]; then
+    pass "metachar conf line stays data — no exec, literal value (#967 D9)"
+else
+    fail "metachar conf line executed or value mangled (#967 D9; marker=$([ -e "$_W4_D9MARK" ] && echo present || echo absent))"
+fi
+rm -f "$_W4_D9MARK"
 
 # --- #935 W5: the exec env carries the KIT's socket, never the caller's -------
 # sudoers env_keep passes DOCKER_HOST/XDG_RUNTIME_DIR across the sudo hop;

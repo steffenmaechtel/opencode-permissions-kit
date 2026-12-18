@@ -23,20 +23,36 @@
 set -u
 
 # OPK_INSTALL_CONF overrides the stamp path for tests (same convention as
-# ddev-handover.sh) — keeps the sourced mode stamp hermetic on hosts that
-# run a real kit install next to the repo checkout.
+# ddev-handover.sh) — keeps the extracted conf stamps hermetic on hosts
+# that run a real kit install next to the repo checkout.
 INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 
+# Conf keys by single-key extraction, never a whole-file source (#967 D9,
+# the #973 seam close): the conf is root-written but hand-editable, and
+# sourced bytes are SHELL — a metachar line executed here as the agent
+# user, a caller-exported key survived a conf lacking it. Extraction
+# assigns only what the conf stamps; the pre-inits below are the
+# not-stamped defaults. Idiom mirror: sh/handover-core.sh _ho_getconf
+# (last stamp wins, surrounding quotes stripped — the #786 class gate).
+_dau_conf_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
 OPENCODE_USER="opencode"
 CONTAINER_BACKEND=""
 OPENCODE_DOCKER_HOST=""
 OPENCODE_PODMAN_SOCKET=""
 # -r joins -f (#946, the resolver class): the caller is the agent user
 # (the uid gate below), so the caller-side probe is exact -- a mode-000
-# conf passed existence and dash died raw at the source before the
-# canonical fallbacks.
+# conf falls to the empty extraction (2>/dev/null above) and the
+# canonical defaults stand.
 if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
-    . "$INSTALL_CONF"
+    _dau_v="$(_dau_conf_get OPENCODE_USER)"
+    [ -n "$_dau_v" ] && OPENCODE_USER="$_dau_v"
+    _dau_v="$(_dau_conf_get CONTAINER_BACKEND)"
+    [ -n "$_dau_v" ] && CONTAINER_BACKEND="$_dau_v"
+    _dau_v="$(_dau_conf_get OPENCODE_DOCKER_HOST)"
+    [ -n "$_dau_v" ] && OPENCODE_DOCKER_HOST="$_dau_v"
+    _dau_v="$(_dau_conf_get OPENCODE_PODMAN_SOCKET)"
+    [ -n "$_dau_v" ] && OPENCODE_PODMAN_SOCKET="$_dau_v"
+    unset _dau_v
 elif [ -f "$INSTALL_CONF" ]; then
     echo "WARN: install.conf exists but is not readable for this user — proceeding with defaults" >&2
 fi

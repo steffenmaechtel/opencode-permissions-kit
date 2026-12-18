@@ -3971,7 +3971,7 @@ fi
 
 # --- #946: readability join in the conf read --------------------------------
 # Construct pin over the shipped lib (root-independent): un_context_load
-# sources install.conf as the plain caller -- the readability join = 1.
+# reads install.conf as the plain caller -- the readability join = 1.
 # A deletion drops the count and reds.
 _uc946_pos="$(live_src "$LIB" | grep -c '\[ -r "' || true)"
 if [ "$_uc946_pos" -eq 1 ]; then

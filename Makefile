@@ -40,6 +40,7 @@
     test-install-args \
     test-kit-files \
     test-conf-reader-strip \
+    test-conf-source-seam \
     test-charset-gate-idiom \
     test-tui-mode \
     test-uninstall \
@@ -208,6 +209,7 @@ help:
 	@echo "  make test-install-args  Run install.sh arg-parsing tests"
 	@echo "  make test-kit-files     Run kit file list consistency tests"
 	@echo "  make test-conf-reader-strip  Run conf reader quote-strip gate (issue #786)"
+	@echo "  make test-conf-source-seam  Run whole-file conf source seam gate (issues #973/#967)"
 	@echo "  make test-charset-gate-idiom Run conf-identity charset-gate idiom census"
 	@echo "  make test-uninstall     Run uninstall.sh tests"
 	@echo "  make test-uninstall-core  Run uninstall section-lib tests"
@@ -282,6 +284,7 @@ test: lint \
       test-workflows \
       test-kit-files \
       test-conf-reader-strip \
+      test-conf-source-seam \
       test-charset-gate-idiom \
       test-e2e-sources \
       test-pages \
@@ -716,6 +719,10 @@ test-kit-files:
 test-conf-reader-strip:
 	@echo "=== Conf Reader Quote-Strip Gate (issue #786) ==="
 	@./tests/unit/test-conf-reader-strip.sh
+
+test-conf-source-seam:
+	@echo "=== Conf Source Seam Gate (issues #973/#967) ==="
+	@./tests/unit/test-conf-source-seam.sh
 
 test-charset-gate-idiom:
 	@echo "=== Charset-Gate Idiom Census (#670 a M2 class) ==="

@@ -1104,21 +1104,41 @@ for _gpc_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/git-protection-cor
     fi
 done
 
+# Conf keys by single-key extraction, never a whole-file source (#973
+# sweep site, the #967 D9/U7 class close — this reader whole-file
+# sourced the conf beyond both issues' named inventories): sourced
+# bytes are SHELL — a metachar line executed in this update run, a
+# $-expansion line aborted this set -eu command, and a caller-exported
+# key survived a conf that lacks it. The pre-inits are the
+# not-stamped shape; the extraction assigns each key what the conf
+# stamps. The old save/restore dance around VERSION died with the
+# source: the repo's freshly-read VERSION can no longer be clobbered
+# by the conf's old stamp. OPENCHAMBER_POLICY rides the same
+# extraction — update-core's opt-in gate reads it as a variable
+# (the 12k e2e drive caught its absence). Idiom mirror:
+# sh/handover-core.sh _ho_getconf (last stamp wins, quotes stripped —
+# the #786 class gate).
 DEFAULT_USER=""
 OPENCODE_USER="opencode"
+OPENCODE_GROUP=""
 INSTALLED_VERSION=""
-# Save the version from the VERSION file (read above) before sourcing
-# install.conf, which also has a VERSION= line (the old stamp). We don't
-# want install.conf to overwrite the freshly-read VERSION from the repo.
-KIT_VERSION="$VERSION"
+OPENCHAMBER_POLICY=""
+_upd_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
 if [ -f "$INSTALL_CONF" ]; then
-    INSTALLED_VERSION=$(sed -n 's/^VERSION=//p' "$INSTALL_CONF" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
-    . "$INSTALL_CONF"
+    INSTALLED_VERSION="$(_upd_get VERSION)"
+    _upd_v="$(_upd_get DEFAULT_USER)"
+    [ -n "$_upd_v" ] && DEFAULT_USER="$_upd_v"
+    _upd_v="$(_upd_get OPENCODE_USER)"
+    [ -n "$_upd_v" ] && OPENCODE_USER="$_upd_v"
+    _upd_v="$(_upd_get OPENCODE_GROUP)"
+    [ -n "$_upd_v" ] && OPENCODE_GROUP="$_upd_v"
+    _upd_v="$(_upd_get OPENCHAMBER_POLICY)"
+    [ -n "$_upd_v" ] && OPENCHAMBER_POLICY="$_upd_v"
+    unset _upd_v
 fi
-VERSION="$KIT_VERSION"
 DEFAULT_USER="${DEFAULT_USER:-${SUDO_USER:-$(whoami)}}"
 OPENCODE_USER="${OPENCODE_USER:-opencode}"
-# Shape-gate the sourced value (#243 e X1 mirror, pr-00263 a F2b): the
+# Shape-gate the conf value (#243 e X1 mirror, pr-00263 a F2b): the
 # conf is root-owned but hand-editable; a shape-invalid value feeds the
 # id check, the sudo -u hop and the ddev-handover argv over the
 # projects.conf roots below — fall back to the canonical literal,

@@ -2636,9 +2636,9 @@ do_deploy_phase() {
             # removed (the stale-PATH-export cleanup pattern above) — leaving
             # it would keep the broken wrapper alive past the gate.
             # Reachability (R-a9): install.sh pins the canonical default at
-            # :710 and never sources install.conf, so the refusal arm below
+            # :710 and never reads install.conf, so the refusal arm below
             # is DEFENSE-IN-DEPTH here — the live path for hand-edited confs
-            # is the update heal (update.sh sources install.conf), which
+            # is the update heal (update.sh reads install.conf), which
             # carries the identical gate.
             if [ "$OPENCODE_USER" = "opencode" ]; then
                 # Legacy-spelling hygiene (#881 WO-1): the append probe

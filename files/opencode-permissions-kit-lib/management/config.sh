@@ -206,13 +206,43 @@ done
 # install.conf (canonical path since 0.0.10)
 INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
 
+# Conf keys by single-key extraction, never a whole-file source (#967
+# U7 + #973 A2, the seam close): the conf is root-written but
+# hand-editable, and sourced bytes are SHELL — a $-expansion line
+# aborted this set -eu command whole (rc 2, the U7 shape), a metachar
+# line executed as the invoking user, and a caller-exported key
+# survived a conf that lacks it. The pre-inits below are the
+# not-stamped shape; the extraction assigns each key what the conf
+# stamps — an absent or empty line leaves the pre-init standing.
+# Idiom mirror: sh/handover-core.sh _ho_getconf (last stamp wins,
+# quotes stripped — the #786 class gate).
 DEFAULT_USER=""
 OPENCODE_USER="opencode"
 OPENCODE_GROUP="opencode"
-# -r joins -f (#946 round a C1, the sibling-loop shape): the unreadable
-# conf warns and the defaults below apply.
+VERSION=""
+CONTAINER_BACKEND=""
+OPENCODE_DOCKER_HOST=""
+OPENCODE_PODMAN_SOCKET=""
+_cfg_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
+# -r joins -f (#946 round a C1, the sibling-loop shape): a mode-000 conf
+# falls to the empty extractions (2>/dev/null above) -- the unreadable
+# arm warns and the defaults below apply.
 if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
-    . "$INSTALL_CONF"
+    _cfg_v="$(_cfg_get VERSION)"
+    [ -n "$_cfg_v" ] && VERSION="$_cfg_v"
+    _cfg_v="$(_cfg_get DEFAULT_USER)"
+    [ -n "$_cfg_v" ] && DEFAULT_USER="$_cfg_v"
+    _cfg_v="$(_cfg_get OPENCODE_USER)"
+    [ -n "$_cfg_v" ] && OPENCODE_USER="$_cfg_v"
+    _cfg_v="$(_cfg_get OPENCODE_GROUP)"
+    [ -n "$_cfg_v" ] && OPENCODE_GROUP="$_cfg_v"
+    _cfg_v="$(_cfg_get CONTAINER_BACKEND)"
+    [ -n "$_cfg_v" ] && CONTAINER_BACKEND="$_cfg_v"
+    _cfg_v="$(_cfg_get OPENCODE_DOCKER_HOST)"
+    [ -n "$_cfg_v" ] && OPENCODE_DOCKER_HOST="$_cfg_v"
+    _cfg_v="$(_cfg_get OPENCODE_PODMAN_SOCKET)"
+    [ -n "$_cfg_v" ] && OPENCODE_PODMAN_SOCKET="$_cfg_v"
+    unset _cfg_v
 elif [ -f "$INSTALL_CONF" ]; then
     ui_warn "install.conf exists but is not readable for this user — falling back to defaults"
 fi
@@ -223,7 +253,7 @@ fi
 VERSION="$(printf '%s' "${VERSION:-}" | tr -c 'A-Za-z0-9_.-' '?')"
 DEFAULT_USER="${DEFAULT_USER:-${SUDO_USER:-$(whoami)}}"
 OPENCODE_USER="${OPENCODE_USER:-opencode}"
-# Shape-gate the sourced value (#243 e X1 mirror, pr-00263 a F2b): the
+# Shape-gate the conf value (#243 e X1 mirror, pr-00263 a F2b): the
 # conf is root-owned but hand-editable; a shape-invalid value silently
 # defangs the agent-home refusal in project_path_sane and feeds the
 # fs-baseline/ddev-handover argv below — fall back to the canonical
