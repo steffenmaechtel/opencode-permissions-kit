@@ -99,16 +99,16 @@ openchamber_core() {
     # staging unsafely (the final mv arm is safe but never reached from
     # here). A stat failure answers empty -> refuse (fail-closed). The
     # mode compare zero-pads BEFORE the bitwise and (probed in dash and
-    # bash: unpadded decimal digits drop the octal base — 0777 read as
-    # decimal 777 & 18 = 0 masks the 0777-family write bits, and
-    # decimal 755 & 18 = 18 false-refuses a healthy dir — the zero-pad
-    # makes both correct).
+    # bash: stat prints bare digits with no leading zero, read as
+    # decimal — 777 & 18 = 0 masks the 0777-family write bits, 755 &
+    # 18 = 18 false-refuses a healthy dir; the zero-pad restores the
+    # octal base and makes both correct).
     _oc_dir_owner="$(stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""
     _oc_dir_mode="$(stat -c %a /etc/openchamber 2>/dev/null)" || _oc_dir_mode=""
     if [ "$_oc_dir_owner" != "0" ] || [ -z "$_oc_dir_mode" ] ||
         [ "$((0$_oc_dir_mode & 0022))" -ne 0 ]; then
-        ui_error "openchamber-secure: /etc/openchamber is not root-owned or allows non-root writes""\
- — refusing to stage the policy pin there"
+        ui_error "openchamber-secure: /etc/openchamber is not root-owned, allows""\
+ non-root writes, or could not be probed — refusing to stage the policy pin there"
         ui_detail "adopt it: sudo chown root:root /etc/openchamber""\
  && sudo chmod go-w /etc/openchamber, then re-run opk openchamber-secure"
         exit 1

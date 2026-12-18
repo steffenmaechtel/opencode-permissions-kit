@@ -2821,20 +2821,20 @@ do_deploy_phase() {
             # is skipped loud like the divergence gate above (fail-closed:
             # no temp is opened); the final mv arm is safe but never
             # reached from here. The mode compare zero-pads BEFORE the
-            # bitwise and (probed in dash and bash: unpadded decimal
-            # digits drop the octal base — 0777 read as decimal 777 &
-            # 18 = 0 masks the 0777-family write bits, and decimal
-            # 755 & 18 = 18 false-refuses a healthy dir — the zero-pad
-            # makes both correct).
+            # bitwise and (probed in dash and bash: stat prints bare
+            # digits with no leading zero, read as decimal — 777 & 18
+            # = 0 masks the 0777-family write bits, 755 & 18 = 18
+            # false-refuses a healthy dir; the zero-pad restores the
+            # octal base and makes both correct).
             _oc_dir_owner="$(sudo stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""
             _oc_dir_mode="$(sudo stat -c %a /etc/openchamber 2>/dev/null)" || _oc_dir_mode=""
             if [ "$_oc_dir_owner" != "0" ] || [ -z "$_oc_dir_mode" ] ||
                 [ "$((0$_oc_dir_mode & 0022))" -ne 0 ]; then
                 ui_warn "openchamber policy pin NOT applied: /etc/openchamber is not root-owned""\
- or allows non-root writes — the kit does not stage there"
+ or allows non-root writes, or could not be probed — the kit does not stage there"
                 ui_detail "adopt it: sudo chown root:root /etc/openchamber""\
  && sudo chmod go-w /etc/openchamber, then re-run install"
-                log "openchamber policy pin SKIPPED: staging dir not root-secure"
+                log "openchamber policy pin SKIPPED: staging dir not root-secure or not assessable"
             elif [ "${_oc_wrapper_claimed:-1}" != 1 ]; then
                 # Pin coherence (pr-01110 a F6): the wrapper claim above
                 # was skipped (foreign file at /usr/local/bin/opencode) —
@@ -2845,10 +2845,10 @@ do_deploy_phase() {
                 # runs first in the same shell — install keeps both blocks in
                 # one phase body, update sequences cli_links before
                 # openchamber; the source-order pins hold both orders.
-                ui_warn "openchamber policy pin NOT applied: /usr/local/bin/opencode is not the kit wrapper""\
- (foreign file at the name — see the wrapper skip above)"
+                ui_warn "openchamber policy pin NOT applied: the wrapper claim above was skipped""\
+ (foreign file at the name, or the ownership gate was unavailable)"
                 ui_detail "adopt the kit wrapper first, then re-run install to write the pin"
-                log "openchamber policy pin SKIPPED: the pinned name is not the kit wrapper"
+                log "openchamber policy pin SKIPPED: the wrapper claim above was skipped"
             elif sudo test -d /etc/openchamber/policy.json; then
                 echo "  error: /etc/openchamber/policy.json is a directory — cannot write the pin" >&2
                 exit 1

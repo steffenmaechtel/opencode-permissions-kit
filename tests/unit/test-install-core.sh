@@ -2471,9 +2471,9 @@ _f17i_own_out=$(
     ' sh "$_f17i_block" 2>&1
 ) || _f17i_own_rc=$?
 if [ "$_f17i_own_rc" -eq 0 ] &&
-    printf '%s' "$_f17i_own_out" | grep -qF 'openchamber policy pin NOT applied: /etc/openchamber is not root-owned or allows non-root writes — the kit does not stage there' &&
+    printf '%s' "$_f17i_own_out" | grep -qF 'openchamber policy pin NOT applied: /etc/openchamber is not root-owned or allows non-root writes, or could not be probed — the kit does not stage there' &&
     printf '%s' "$_f17i_own_out" | grep -qF 'detail: adopt it: sudo chown root:root /etc/openchamber && sudo chmod go-w /etc/openchamber, then re-run install' &&
-    printf '%s' "$_f17i_own_out" | grep -qF 'log: openchamber policy pin SKIPPED: staging dir not root-secure' &&
+    printf '%s' "$_f17i_own_out" | grep -qF 'log: openchamber policy pin SKIPPED: staging dir not root-secure or not assessable' &&
     ! printf '%s' "$_f17i_own_out" | grep -q 'TEE' &&
     ! printf '%s' "$_f17i_own_out" | grep -q 'TRACK'; then
     pass "install.sh: a non-root-owned staging dir skips the pin loud before staging (#933 S4)"
@@ -2513,7 +2513,7 @@ _f17i_mode_out=$(
     ' sh "$_f17i_block" 2>&1
 ) || _f17i_mode_rc=$?
 if [ "$_f17i_mode_rc" -eq 0 ] &&
-    printf '%s' "$_f17i_mode_out" | grep -qF 'openchamber policy pin NOT applied: /etc/openchamber is not root-owned or allows non-root writes — the kit does not stage there' &&
+    printf '%s' "$_f17i_mode_out" | grep -qF 'openchamber policy pin NOT applied: /etc/openchamber is not root-owned or allows non-root writes, or could not be probed — the kit does not stage there' &&
     ! printf '%s' "$_f17i_mode_out" | grep -q 'TEE' &&
     ! printf '%s' "$_f17i_mode_out" | grep -q 'TRACK'; then
     pass "install.sh: a root-owned group/world-writable staging dir skips the pin too (pr-01110 a F1)"
@@ -2556,7 +2556,7 @@ _f17i_wrc_out=$(
     ' sh "$_f17i_block" 2>&1
 ) || _f17i_wrc_rc=$?
 if [ "$_f17i_wrc_rc" -eq 0 ] &&
-    printf '%s' "$_f17i_wrc_out" | grep -qF 'openchamber policy pin NOT applied: /usr/local/bin/opencode is not the kit wrapper (foreign file at the name — see the wrapper skip above)' &&
+    printf '%s' "$_f17i_wrc_out" | grep -qF 'openchamber policy pin NOT applied: the wrapper claim above was skipped (foreign file at the name, or the ownership gate was unavailable)' &&
     ! printf '%s' "$_f17i_wrc_out" | grep -q 'TEE' &&
     ! printf '%s' "$_f17i_wrc_out" | grep -q 'TRACK'; then
     pass "install.sh: a skipped wrapper claim skips the pin loud (pr-01110 a F6)"
@@ -2649,6 +2649,10 @@ check_live "install.sh kit_link_owned stub answers loud (pr-01110 b B11)" \
     "$SCRIPT_DIR/../../files/install.sh" -Fq 'kit_link_owned unavailable (secure-binary.sh incomplete)'
 check_live "install.sh guards kit_link_owned by availability (pr-01110 b B11)" \
     "$SCRIPT_DIR/../../files/install.sh" -Fq 'command -v kit_link_owned'
+check_live "install.sh guards copy_binary_atomic by availability (pr-01110 c C8)" \
+    "$SCRIPT_DIR/../../files/install.sh" -Fq 'command -v copy_binary_atomic'
+check_live "install.sh guards copy_file_atomic by availability (pr-01110 c C8)" \
+    "$SCRIPT_DIR/../../files/install.sh" -Fq 'command -v copy_file_atomic'
 
 # --- #482 F44: install_deploy_library restores the pre-install tree ----------------
 # The #376 B5 update-twin pin's shape (test-update-core.sh §18):

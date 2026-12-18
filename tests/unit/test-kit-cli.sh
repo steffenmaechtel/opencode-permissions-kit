@@ -616,7 +616,7 @@ if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
     _ocw2o_rc=0
     _ocw2o_out="$(_ocw2_drv 33 755)" || _ocw2o_rc=$?
     if [ "$_ocw2o_rc" -ne 0 ] &&
-        printf '%s' "$_ocw2o_out" | grep -qF 'is not root-owned or allows non-root writes — refusing to stage the policy pin there' &&
+        printf '%s' "$_ocw2o_out" | grep -qF 'is not root-owned, allows non-root writes, or could not be probed — refusing to stage the policy pin there' &&
         [ -z "$(find "$_ocw2" -mindepth 1 -print -quit 2>/dev/null)" ]; then
         pass "openchamber: a non-root-owned staging dir refuses before staging (#933 S4)"
     else
@@ -641,7 +641,7 @@ if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
     _ocw2m_rc=0
     _ocw2m_out="$(_ocw2_drv 0 1777)" || _ocw2m_rc=$?
     if [ "$_ocw2m_rc" -ne 0 ] &&
-        printf '%s' "$_ocw2m_out" | grep -qF 'is not root-owned or allows non-root writes — refusing to stage the policy pin there' &&
+        printf '%s' "$_ocw2m_out" | grep -qF 'is not root-owned, allows non-root writes, or could not be probed — refusing to stage the policy pin there' &&
         [ -z "$(find "$_ocw2" -mindepth 1 -print -quit 2>/dev/null)" ]; then
         pass "openchamber: a root-owned group/world-writable staging dir refuses too (pr-01110 a F1)"
     else
@@ -3073,7 +3073,7 @@ fi
 CONFIG="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/management/config.sh"
 _stubs=$(work_new)
 sed -n '/^\[ -n "\$_handover" \] || ddev_handover_root/,/^}$/p' "$CONFIG" >"$_stubs/ho.sh"
-sed -n '/^\[ -n "\$_handover" \] || ddev_rootless_bindmounts/,/^}$/p' "$CONFIG" >"$_stubs/rb.sh"
+sed -n '/^command -v ddev_rootless_bindmounts/,/^}$/p' "$CONFIG" >"$_stubs/rb.sh"
 sed -n '/^\[ -n "\$_handover" \] || ddev_devowned_enabled/,/^}$/p' "$CONFIG" >"$_stubs/dde.sh"
 sed -n '/^command -v fs_baseline_root/,/^}$/p' "$CONFIG" >"$_stubs/fsb.sh"
 for _s in ho rb fsb dde; do

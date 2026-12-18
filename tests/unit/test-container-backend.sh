@@ -256,6 +256,8 @@ echo ""
 echo "-- OPENCODE_GROUP (legacy WWW_GROUP removed) --"
 check_absent "config.sh has no WWW_GROUP fallback" \
     "$CONFIG" -Fq 'OPENCODE_GROUP:-${WWW_GROUP:-opencode}'
+check_live "config.sh guards ddev_rootless_bindmounts by availability (pr-01110 c C7)" \
+    "$CONFIG" -Fq 'command -v ddev_rootless_bindmounts'
 check_absent "status.sh has no WWW_GROUP fallback" \
     "$STATUS" -Fq 'OPENCODE_GROUP:-${WWW_GROUP:-opencode}'
 check "uninstall.sh has no WWW_GROUP fallback" \

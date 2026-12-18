@@ -273,13 +273,14 @@ un_sudoers_remove() {
     # b B2 widens the kit-shaped target).
     # B6 first — the probes below cannot distinguish "absent" from "sudo
     # itself failed"; a broken sudo would leave an ACTIVE kit grant
-    # behind silently (the class the legacy gate's comment names).
-    # /etc/sudoers.d exists on every sudo host the kit serves, so a
-    # failing probe here means sudo is unusable: route to the loud WARN
-    # instead of the quiet absent path.
+    # behind silently (the class the legacy gate's comment names). A
+    # failing probe here means sudo is unusable OR the drop-in dir is
+    # absent (exotic sudo builds): either way the names cannot be
+    # assessed — route to the loud WARN instead of the quiet absent path
+    # (pr-01110 c C11 widens the wording to both causes).
     if ! sudo test -d /etc/sudoers.d 2>/dev/null; then
-        echo "WARN: sudo unusable — the kit sudoers.d name could not be assessed;""\
- assess /etc/sudoers.d/opencode-permissions-kit manually" >&2
+        echo "WARN: /etc/sudoers.d is missing or sudo is unusable — the kit sudoers.d""\
+ names could not be assessed; assess them manually" >&2
         log "sudoers.d names NOT assessed: sudo probe failed"
     # Kit-shaped = a symlink whose target is a sudoers file inside some
     # conf dir (anchored */sudoers): the default deploy writes
@@ -289,8 +290,12 @@ un_sudoers_remove() {
     # foreign (b B2). Removing such a link never removes its target
     # file, so the foreign-content harm class the gate guards (an
     # admin's narrowed standalone COPY — a regular file) stays closed by
-    # the -L arm. The probes ride the rm's authority (sudo — the #198 a
-    # W1 rule: /etc/sudoers.d is 0750 on hardened hosts).
+    # the -L arm. Accepted trade (pr-01110 c C9): an admin's RE-POINTED
+    # narrowed grant via symlink (target <dir>/sudoers) is removed with
+    # the same arm — removing a link never removes its target file, and
+    # the override cohort's live grant must not survive uninstall. The
+    # probes ride the rm's authority (sudo — the #198 a W1 rule:
+    # /etc/sudoers.d is 0750 on hardened hosts).
     elif sudo test -L /etc/sudoers.d/opencode-permissions-kit; then
         _un_sd_target="$(sudo readlink /etc/sudoers.d/opencode-permissions-kit 2>/dev/null || true)"
         case "$_un_sd_target" in
@@ -362,7 +367,12 @@ un_sudoers_remove() {
                 printf '%s\n' "/etc/sudoers.d/opencode -> $_un_leg_link_disp is not kit-owned — left untouched."
                 ;;
         esac
-    elif [ -e /etc/sudoers.d/opencode ]; then
+    elif sudo test -e /etc/sudoers.d/opencode; then
+        # sudo-probed like every other probe in this gate (the #198 a W1
+        # rule; pr-01110 c C3): a developer-authority [ -e ] on a 0750
+        # dir answers false and, with broken sudo, printed the false
+        # "not a kit symlink" verdict below — with sudo broken the
+        # section-level health WARN above has already named the state.
         echo "/etc/sudoers.d/opencode exists but is not a kit symlink — left untouched."
     fi
     # Legacy conf dir: remove only the files pre-0.0.10 kits created there,

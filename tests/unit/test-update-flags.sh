@@ -981,10 +981,11 @@ OC164_BLOCK="$(sed -n '/^        _oc_expected=/,/^        fi$/p' "$UPDATE_CORE")
 # round-b fix wave, MEASURED with this sed range after the round-b
 # edits — the round-b ledger first said 83/+16 computed from guessed
 # deltas and the sweep axis's measurement corrected it to 93/+26 over
-# the pre-fix 67: 41 before #211 a F17's atomic stage+mv, +7 from #211
-# b W8's trap registration and mv-semantics comments, +1 from the #346
-# wave-2 area comment shape, +12 from #902's observed staging if/else —
-# the tee/chmod/mv arms branch — then +11 from #1035 W2's
+# the pre-fix 67: 41 before it — 21 after #211 a F17's atomic stage+mv,
+# +7 from #211 b W8's trap registration and mv-semantics comments, +1
+# from the #346 wave-2 area comment shape, +12 from #902's observed
+# staging if/else — the tee/chmod/mv arms branch (21+7+1+12 = 41) —
+# then +11 from #1035 W2's
 # planted-directory gate, whose sudo test -d refusal arm rides inside
 # the cut with the stub flowing through test's rc; then +15 from the
 # #933 S4 staging-dir ownership gate — comment block + stat probe +
@@ -1100,7 +1101,7 @@ if [ -n "$OC164_BLOCK" ] && [ -z "$_oc164_leak" ] && [ -z "$_oc164_lit" ]; then
     OC164_UID=33
     _out="$(oc164_run "$OC164_FIXED" || true)"
     OC164_UID=0
-    if printf '%s' "$_out" | grep -q '^WARN|openchamber policy pin NOT re-applied: .* is not root-owned or allows non-root writes' &&
+    if printf '%s' "$_out" | grep -q '^WARN|openchamber policy pin NOT re-applied: .* is not root-owned or allows non-root writes, or could not be probed' &&
         printf '%s' "$_out" | grep -q '^DETAIL|adopt it: sudo chown root:root .* && sudo chmod go-w .*, then re-run update' &&
         ! printf '%s' "$_out" | grep -q 'SUDO-WRITE tee' &&
         ! printf '%s' "$_out" | grep -q '^OK|'; then
@@ -1114,7 +1115,7 @@ if [ -n "$OC164_BLOCK" ] && [ -z "$_oc164_leak" ] && [ -z "$_oc164_lit" ]; then
     OC164_MODE=1777
     _out="$(oc164_run "$OC164_FIXED" || true)"
     OC164_MODE=755
-    if printf '%s' "$_out" | grep -q '^WARN|openchamber policy pin NOT re-applied: .* is not root-owned or allows non-root writes' &&
+    if printf '%s' "$_out" | grep -q '^WARN|openchamber policy pin NOT re-applied: .* is not root-owned or allows non-root writes, or could not be probed' &&
         ! printf '%s' "$_out" | grep -q 'SUDO-WRITE tee' &&
         ! printf '%s' "$_out" | grep -q '^OK|'; then
         pass "pr-01110 a F1: root-owned group/world-writable staging dir -> warn, no staging op"

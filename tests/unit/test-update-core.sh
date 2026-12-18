@@ -286,7 +286,8 @@ if ! printf '%s\n' "$_cl_skip" | grep -q '^SUDO: ' &&
     printf '%s\n' "$_cl_skip" | grep -qF 'warn: wrapper symlink NOT refreshed: /usr/local/bin/opencode is not kit-owned (or the ownership gate was unavailable) — left untouched' &&
     printf '%s\n' "$_cl_skip" | grep -qF 'warn: cli symlink NOT refreshed: /usr/local/bin/opk is not kit-owned (or the ownership gate was unavailable) — left untouched' &&
     printf '%s\n' "$_cl_skip" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned (or the ownership gate was unavailable) — left untouched' &&
-    printf '%s\n' "$_cl_skip" | grep -qF 'log: legacy cli removal SKIPPED'; then
+    printf '%s\n' "$_cl_skip" | grep -qF 'log: wrapper symlink SKIPPED: /usr/local/bin/opencode not kit-owned (or the ownership gate was unavailable)' &&
+    printf '%s\n' "$_cl_skip" | grep -qF 'log: legacy cli removal SKIPPED: not kit-owned (or the ownership gate was unavailable)'; then
     pass "cli-links section: foreign names skip loud with no sudo call (#933 S1)"
 else
     fail "cli-links skip arm broken (out=$_cl_skip)"
@@ -1732,9 +1733,9 @@ _w2oco_out=$(OPENCHAMBER_POLICY=yes sh -c '
     eval "$1"
     update_redeploy_openchamber
 ' sh "$_w2oc_fn" 2>&1) || true
-if printf '%s' "$_w2oco_out" | grep -qF 'openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned or allows non-root writes — the kit does not stage there' &&
+if printf '%s' "$_w2oco_out" | grep -qF 'openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned or allows non-root writes, or could not be probed — the kit does not stage there' &&
     printf '%s' "$_w2oco_out" | grep -qF 'detail: adopt it: sudo chown root:root /etc/openchamber && sudo chmod go-w /etc/openchamber, then re-run update' &&
-    printf '%s' "$_w2oco_out" | grep -qF 'log: openchamber policy pin NOT re-applied: staging dir not root-secure' &&
+    printf '%s' "$_w2oco_out" | grep -qF 'log: openchamber policy pin NOT re-applied: staging dir not root-secure or not assessable' &&
     ! printf '%s' "$_w2oco_out" | grep -qF 'TEE' &&
     ! printf '%s' "$_w2oco_out" | grep -qF 'MV'; then
     pass "openchamber re-apply: a non-root-owned staging dir refuses before staging (#933 S4)"
@@ -1767,7 +1768,7 @@ _w2ocm_out=$(OPENCHAMBER_POLICY=yes sh -c '
     eval "$1"
     update_redeploy_openchamber
 ' sh "$_w2oc_fn" 2>&1) || true
-if printf '%s' "$_w2ocm_out" | grep -qF 'openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned or allows non-root writes — the kit does not stage there' &&
+if printf '%s' "$_w2ocm_out" | grep -qF 'openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned or allows non-root writes, or could not be probed — the kit does not stage there' &&
     ! printf '%s' "$_w2ocm_out" | grep -qF 'TEE' &&
     ! printf '%s' "$_w2ocm_out" | grep -qF 'MV'; then
     pass "openchamber re-apply: a root-owned group/world-writable staging dir refuses too (pr-01110 a F1)"
@@ -1801,7 +1802,7 @@ _w2ocw_out=$(OPENCHAMBER_POLICY=yes _oc_wrapper_claimed=0 sh -c '
     eval "$1"
     update_redeploy_openchamber
 ' sh "$_w2oc_fn" 2>&1) || true
-if printf '%s' "$_w2ocw_out" | grep -qF 'openchamber policy pin NOT re-applied: /usr/local/bin/opencode is not the kit wrapper (foreign file at the name — see the wrapper skip above)' &&
+if printf '%s' "$_w2ocw_out" | grep -qF 'openchamber policy pin NOT re-applied: the wrapper claim above was skipped (foreign file at the name, or the ownership gate was unavailable)' &&
     ! printf '%s' "$_w2ocw_out" | grep -qF 'TEE' &&
     ! printf '%s' "$_w2ocw_out" | grep -qF 'MV'; then
     pass "openchamber re-apply: a skipped wrapper claim skips the pin loud (pr-01110 a F6)"

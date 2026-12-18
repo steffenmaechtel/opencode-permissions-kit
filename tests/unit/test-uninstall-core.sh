@@ -2549,7 +2549,7 @@ fi
 # pr-01110 b B6: broken sudo routes to the loud WARN arm, no rm, no
 # silent absent classification.
 _f3sudobroken="$(_un_f3_out sudo-broken 0)" || true
-if printf '%s' "$_f3sudobroken" | grep -q 'WARN: sudo unusable — the kit sudoers.d name could not be assessed' &&
+if printf '%s' "$_f3sudobroken" | grep -q 'WARN: /etc/sudoers.d is missing or sudo is unusable — the kit sudoers.d names could not be assessed' &&
     printf '%s' "$_f3sudobroken" | grep -q 'LOG:sudoers.d names NOT assessed' &&
     ! printf '%s' "$_f3sudobroken" | grep -q 'sudoers removed\.'; then
     pass "broken sudo routes to the loud assessment WARN (pr-01110 b B6)"
