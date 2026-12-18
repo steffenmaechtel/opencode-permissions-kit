@@ -18,7 +18,8 @@
 # the entry's helpers (ui_* from sh/ui.sh, log from sh/log.sh, die,
 # _tmp_track) plus the shared libs update.sh sources before the phases
 # (lib_deploy, sudoers_deploy, copy_file_atomic, copy_binary_atomic,
-# secure_binary, staged_write, agent_home_sane, tui_plugin_sync_user).
+# kit_link_owned, secure_binary, staged_write, agent_home_sane,
+# tui_plugin_sync_user).
 # update.sh sequences the sections in run order; cross-phase state stays
 # global by design: update_binary_resecure sets SYSTEM_BIN/BINARY_GROUP
 # (read by the helpers below it and update_binary_upgrade), and
@@ -251,11 +252,34 @@ update_redeploy_cli_links() {
     # echo-side): separate function, per-site twin of the same
     # kit-computed LIBDIR value.
     _lib_disp="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')"
-    sudo ln -sf "$LIBDIR/bin/opencode-as-opencode" /usr/local/bin/opencode
-    ui_success "wrapper symlink refreshed: /usr/local/bin/opencode -> $_lib_disp/bin/opencode-as-opencode"
-    sudo rm -f /usr/local/bin/opencode-permissions-kit
-    sudo ln -sf "$LIBDIR/bin/opk" /usr/local/bin/opk
-    ui_success "cli symlink refreshed: /usr/local/bin/opk -> $_lib_disp/bin/opk (legacy name removed)"
+    # Foreign-name gates (issue #933 S1 — install/update half of the
+    # uninstall twin's un_link_owned rule, #662 S3): the bare ln -sf/rm
+    # -f silently replaced a foreign REGULAR file at the name. Claim only
+    # an absent or kit-owned name; anything foreign survives with a loud
+    # skip row (the openchamber divergence-gate direction, 0.0.47a F1).
+    if kit_link_owned /usr/local/bin/opencode; then
+        sudo ln -sf "$LIBDIR/bin/opencode-as-opencode" /usr/local/bin/opencode
+        ui_success "wrapper symlink refreshed: /usr/local/bin/opencode -> $_lib_disp/bin/opencode-as-opencode"
+    else
+        ui_warn "wrapper symlink NOT refreshed: /usr/local/bin/opencode exists and is not kit-owned — left untouched"
+        ui_detail "adopt the kit wrapper: move that file aside and re-run update"
+        log "wrapper symlink SKIPPED: /usr/local/bin/opencode not kit-owned"
+    fi
+    if kit_link_owned /usr/local/bin/opk; then
+        sudo ln -sf "$LIBDIR/bin/opk" /usr/local/bin/opk
+        ui_success "cli symlink refreshed: /usr/local/bin/opk -> $_lib_disp/bin/opk"
+    else
+        ui_warn "cli symlink NOT refreshed: /usr/local/bin/opk exists and is not kit-owned — left untouched"
+        ui_detail "adopt the kit cli: move that file aside and re-run update"
+        log "cli symlink SKIPPED: /usr/local/bin/opk not kit-owned"
+    fi
+    if kit_link_owned /usr/local/bin/opencode-permissions-kit; then
+        sudo rm -f /usr/local/bin/opencode-permissions-kit
+        log "legacy cli name removed"
+    else
+        ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned — left untouched"
+        log "legacy cli removal SKIPPED: /usr/local/bin/opencode-permissions-kit not kit-owned"
+    fi
 }
 
 update_redeploy_xdg_shim() {
@@ -409,36 +433,51 @@ update_redeploy_openchamber() {
                 return 0
             fi
             sudo mkdir -p /etc/openchamber
-            # Atomic stage+mv (#211 a F17, opk twin): the live policy.json
-            # flips via rename only — a kill mid-tee used to leave a
-            # truncated file and a silently inactive pin.
-            _ocp_tmp="/etc/openchamber/policy.json.opk-new.$$"
-            # Registered BEFORE staging (#211 b W8, order per #211 c W3):
-            # the trap's rm -f tolerates an absent path, so an abort DURING
-            # the tee (temp created, write fails — ENOSPC under set -e) is
-            # covered too, not just aborts between staging and the flip.
-            _tmp_track "$_ocp_tmp"
-            # Observed staging chain (#902 sweep): a failing tee/chmod/mv
-            # (ENOSPC/EIO) used to die un-named under set -eu — the run now
-            # answers with the #164 "NOT re-applied" row family and leaves
-            # the live pin untouched; the success row only fires on rc 0.
-            if printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' |
-                sudo tee "$_ocp_tmp" >/dev/null; then
-                sudo chown root:root "$_ocp_tmp" 2>/dev/null || true
-                if sudo chmod 644 "$_ocp_tmp" &&
-                    sudo mv -f "$_ocp_tmp" /etc/openchamber/policy.json; then
-                    # mv replaces a symlink at policy.json rather than writing
-                    # through it (#211 b W19) — the announced replace is this
-                    # block's documented job.
-                    ui_success "openchamber policy pin re-applied: /etc/openchamber/policy.json"
-                    log "openchamber policy pin re-applied: /etc/openchamber/policy.json"
-                else
-                    ui_warn "openchamber policy pin NOT re-applied: flipping the staged pin failed — live pin left unchanged"
-                    log "rc openchamber policy flip FAILED — live pin untouched"
-                fi
+            # Staging-dir ownership gate (issue #933 S4, the staged-write
+            # link discipline's dir half): mkdir -p on a PRE-EXISTING dir
+            # leaves owner and mode untouched — a third-party OpenChamber
+            # deployment's service-account /etc/openchamber lets its owner
+            # pre-plant a symlink at the pid-predictable temp name below
+            # and turn the root tee into a write-through-link. Refuse the
+            # stage on a non-root-owned dir, loud like the divergence gate
+            # above (fail-closed: no temp is opened); the final mv arm is
+            # safe but never reached from here.
+            _oc_dir_owner="$(sudo stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""
+            if [ "$_oc_dir_owner" != "0" ]; then
+                ui_warn "openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned — the kit does not stage there"
+                log "openchamber policy pin NOT re-applied: staging dir not root-owned"
             else
-                ui_warn "openchamber policy pin NOT re-applied: staging failed — live pin left unchanged"
-                log "rc openchamber policy staging FAILED — live pin untouched"
+                # Atomic stage+mv (#211 a F17, opk twin): the live policy.json
+                # flips via rename only — a kill mid-tee used to leave a
+                # truncated file and a silently inactive pin.
+                _ocp_tmp="/etc/openchamber/policy.json.opk-new.$$"
+                # Registered BEFORE staging (#211 b W8, order per #211 c W3):
+                # the trap's rm -f tolerates an absent path, so an abort DURING
+                # the tee (temp created, write fails — ENOSPC under set -e) is
+                # covered too, not just aborts between staging and the flip.
+                _tmp_track "$_ocp_tmp"
+                # Observed staging chain (#902 sweep): a failing tee/chmod/mv
+                # (ENOSPC/EIO) used to die un-named under set -eu — the run now
+                # answers with the #164 "NOT re-applied" row family and leaves
+                # the live pin untouched; the success row only fires on rc 0.
+                if printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' |
+                    sudo tee "$_ocp_tmp" >/dev/null; then
+                    sudo chown root:root "$_ocp_tmp" 2>/dev/null || true
+                    if sudo chmod 644 "$_ocp_tmp" &&
+                        sudo mv -f "$_ocp_tmp" /etc/openchamber/policy.json; then
+                        # mv replaces a symlink at policy.json rather than writing
+                        # through it (#211 b W19) — the announced replace is this
+                        # block's documented job.
+                        ui_success "openchamber policy pin re-applied: /etc/openchamber/policy.json"
+                        log "openchamber policy pin re-applied: /etc/openchamber/policy.json"
+                    else
+                        ui_warn "openchamber policy pin NOT re-applied: flipping the staged pin failed — live pin left unchanged"
+                        log "rc openchamber policy flip FAILED — live pin untouched"
+                    fi
+                else
+                    ui_warn "openchamber policy pin NOT re-applied: staging failed — live pin left unchanged"
+                    log "rc openchamber policy staging FAILED — live pin untouched"
+                fi
             fi
         fi
     fi

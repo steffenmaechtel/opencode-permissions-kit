@@ -230,15 +230,26 @@ else
 fi
 
 # --- 7. cli-links section: the three sudo argv sites ------------------------------
-_cl_out=$(
+# The foreign-name gates (issue #933 S1) probe kit_link_owned before each
+# claim; the drive stubs it BOTH ways (the real probe's behavioral pins
+# live in test-secure-binary.sh — scratch operands, SB_SUDO=""). The
+# claim arm asserts the wiring (three sudo sites), the skip arm asserts
+# the loud foreign-name rows with NO sudo call.
+_cl_run() {
     (
         LIBDIR="$WORK/ldir"
+        KIT_LINK_FAKE="${1:-0}"
         ui_success() { echo "success: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
         sudo() { echo "SUDO: $*"; }
+        kit_link_owned() { return "$KIT_LINK_FAKE"; }
         . "$LIB"
         update_redeploy_cli_links
     ) 2>&1
-) || true
+}
+_cl_out=$(_cl_run 0 || true)
 if printf '%s\n' "$_cl_out" | grep -qF "SUDO: ln -sf $WORK/ldir/bin/opencode-as-opencode /usr/local/bin/opencode" &&
     printf '%s\n' "$_cl_out" | grep -qF 'SUDO: rm -f /usr/local/bin/opencode-permissions-kit' &&
     printf '%s\n' "$_cl_out" | grep -qF "SUDO: ln -sf $WORK/ldir/bin/opk /usr/local/bin/opk" &&
@@ -247,6 +258,16 @@ if printf '%s\n' "$_cl_out" | grep -qF "SUDO: ln -sf $WORK/ldir/bin/opencode-as-
     pass "cli-links section: wrapper + legacy rm + cli symlink, exactly three sudo sites"
 else
     fail "cli-links section broken (out=$_cl_out)"
+fi
+_cl_skip=$(_cl_run 1 || true)
+if ! printf '%s\n' "$_cl_skip" | grep -q '^SUDO: ' &&
+    printf '%s\n' "$_cl_skip" | grep -qF 'warn: wrapper symlink NOT refreshed: /usr/local/bin/opencode exists and is not kit-owned — left untouched' &&
+    printf '%s\n' "$_cl_skip" | grep -qF 'warn: cli symlink NOT refreshed: /usr/local/bin/opk exists and is not kit-owned — left untouched' &&
+    printf '%s\n' "$_cl_skip" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned — left untouched' &&
+    printf '%s\n' "$_cl_skip" | grep -qF 'log: legacy cli removal SKIPPED'; then
+    pass "cli-links section: foreign names skip loud with no sudo call (#933 S1)"
+else
+    fail "cli-links skip arm broken (out=$_cl_skip)"
 fi
 
 # --- 8. install.conf re-stamp: byte-exact splice lines + stable merge -----------
@@ -1609,6 +1630,8 @@ _w2ocg_out=$(OPENCHAMBER_POLICY=yes sh -c '
     sudo() {
         case "$1" in
             test) return 1 ;;
+            stat) shift; [ "$1" = -c ] && [ "$2" = '%u' ] && echo 0 && return 0
+                return 1 ;;
             mkdir | chown | chmod) return 0 ;;
             tee) shift; printf "TEE %s\n" "$1" >&2 ;;
             mv) shift; case "$1" in -*) shift ;; esac
@@ -1638,6 +1661,8 @@ _w2ocp_out=$(OPENCHAMBER_POLICY=yes sh -c '
     sudo() {
         case "$1" in
             test) return 0 ;;
+            stat) shift; [ "$1" = -c ] && [ "$2" = '%u' ] && echo 0 && return 0
+                return 1 ;;
             cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
                 printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
             mkdir | chown | chmod) return 0 ;;
@@ -1657,6 +1682,38 @@ if printf '%s' "$_w2ocp_out" | grep -qF '/etc/openchamber/policy.json is a direc
     pass "openchamber re-apply: a directory at the pin name skips loud before staging (#1035 W2)"
 else
     fail "openchamber re-apply planted-directory arm (out=$_w2ocp_out) (#1035 W2)"
+fi
+# Foreign-owned staging dir (issue #933 S4): stat answers a non-root uid —
+# the ownership gate refuses BEFORE any temp is opened (no TEE/MV), loud
+# as a NOT re-applied pair.
+_w2oco_out=$(OPENCHAMBER_POLICY=yes sh -c '
+    ui_warn() { echo "warn: $*"; }
+    ui_info() { :; }
+    ui_detail() { :; }
+    ui_success() { :; }
+    log() { echo "log: $*"; }
+    sudo() {
+        case "$1" in
+            test) return 1 ;;
+            stat) shift; [ "$1" = -c ] && [ "$2" = "%u" ] && echo 33 && return 0
+                return 1 ;;
+            mkdir | chown | chmod) return 0 ;;
+            tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+            mv) shift; case "$1" in -*) shift ;; esac
+                printf "MV %s -> %s\n" "$1" "$2" >&2 ;;
+            *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+        esac
+    }
+    eval "$1"
+    update_redeploy_openchamber
+' sh "$_w2oc_fn" 2>&1) || true
+if printf '%s' "$_w2oco_out" | grep -qF 'openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned — the kit does not stage there' &&
+    printf '%s' "$_w2oco_out" | grep -qF 'log: openchamber policy pin NOT re-applied: staging dir not root-owned' &&
+    ! printf '%s' "$_w2oco_out" | grep -qF 'TEE' &&
+    ! printf '%s' "$_w2oco_out" | grep -qF 'MV'; then
+    pass "openchamber re-apply: a non-root-owned staging dir refuses before staging (#933 S4)"
+else
+    fail "openchamber re-apply ownership arm (out=$_w2oco_out) (#933 S4)"
 fi
 
 # --- timeout two-class probe (#248) ----------------------------------------------

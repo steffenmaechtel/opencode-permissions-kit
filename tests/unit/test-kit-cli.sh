@@ -590,16 +590,18 @@ _ocw2_block="$(sed -n '/^    mkdir -p \/etc\/openchamber$/,/^    ui_success "pol
 _ocw2_leak="$(printf '%s' "$_ocw2_block" | grep -F '/etc/openchamber' || true)"
 if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
     pass "openchamber policy block extractable + scratch-prefixed (#1035 W2)"
-    _ocw2_drv() { # drives the policy block in a child sh (ui stubs echo)
-        sh -c '
+    _ocw2_drv() { # $1 = the fake stat uid (0 = root-owned, 33 = foreign)
+        _oc_stat_fake="$1" sh -c '
             ui_error() { echo "error: $*" >&2; }
+            ui_detail() { echo "detail: $*" >&2; }
             ui_info() { :; }
             ui_success() { :; }
+            stat() { echo "$_oc_stat_fake"; }
             eval "$1"
         ' sh "$_ocw2_block" 2>&1
     }
     # Green leg: the flip lands the pin, nothing stranded beside it.
-    _ocw2g_out="$(_ocw2_drv)" || true
+    _ocw2g_out="$(_ocw2_drv 0)" || true
     if [ "$(cat "$_ocw2/policy.json" 2>/dev/null)" = '{ "opencodeBinary": "/usr/local/bin/opencode" }' ] &&
         [ "$(ls -A "$_ocw2")" = "policy.json" ] &&
         ! printf '%s' "$_ocw2g_out" | grep -qF 'error:'; then
@@ -607,11 +609,23 @@ if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
     else
         fail "openchamber green leg broken (out=$_ocw2g_out ls=$(ls -A "$_ocw2")) (#1035 W2)"
     fi
-    # Planted leg: refusal named, the dir stays empty (no twin inside).
+    # Foreign-owned dir (issue #933 S4): the stat probe answers a
+    # non-root uid — the ownership gate refuses BEFORE staging, the dir
+    # stays empty (no temp, no pin).
     rm -f "${_ocw2:?}/policy.json"
+    _ocw2o_rc=0
+    _ocw2o_out="$(_ocw2_drv 33)" || _ocw2o_rc=$?
+    if [ "$_ocw2o_rc" -ne 0 ] &&
+        printf '%s' "$_ocw2o_out" | grep -qF 'is not root-owned — refusing to stage the policy pin there' &&
+        [ -z "$(find "$_ocw2" -mindepth 1 -print -quit 2>/dev/null)" ]; then
+        pass "openchamber: a non-root-owned staging dir refuses before staging (#933 S4)"
+    else
+        fail "openchamber ownership arm (rc=$_ocw2o_rc out=$_ocw2o_out ls=$(ls -A "$_ocw2")) (#933 S4)"
+    fi
+    # Planted leg: refusal named, the dir stays empty (no twin inside).
     mkdir -p "$_ocw2/policy.json"
     _ocw2p_rc=0
-    _ocw2p_out="$(_ocw2_drv)" || _ocw2p_rc=$?
+    _ocw2p_out="$(_ocw2_drv 0)" || _ocw2p_rc=$?
     if [ "$_ocw2p_rc" -ne 0 ] &&
         printf '%s' "$_ocw2p_out" | grep -qF "$_ocw2/policy.json is a directory — cannot install the policy pin into it" &&
         [ -z "$(find "$_ocw2/policy.json" -mindepth 1 -print -quit 2>/dev/null)" ]; then

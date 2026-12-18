@@ -12,6 +12,11 @@ stamp.
 
 Everything that spawns `opencode` through `PATH` gets the kit's wrapper at
 `/usr/local/bin/opencode` automatically — no tool configuration needed.
+The takeover replaces only a name that is absent or already kit-owned: a
+foreign file at `/usr/local/bin/opencode` (your own wrapper or another
+tool's binary) is left untouched, the install/update rows say so loudly,
+and the kit's enforcement stays off until you move that file aside and
+re-run install/update.
 Tools that take an explicit binary path (`OPENCODE_BINARY`,
 `CEZ_OPENCODE_BIN`, …) must point at the wrapper, not at
 `~/.opencode/bin/opencode`.

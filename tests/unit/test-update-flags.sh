@@ -977,16 +977,19 @@ fi
 OC164_BLOCK="$(sed -n '/^        _oc_expected=/,/^        fi$/p' "$UPDATE_CORE")"
 # #198 a W5: a drifted end anchor over-captures to EOF — bound the block
 # so anchor drift fails HERE, loudly, instead of surfacing later as a
-# confusing S1/S2 'got:' dump (the block is 52 lines at the #1035 wave:
+# confusing S1/S2 'got:' dump (the block is 67 lines at the #933 wave:
 # 41 before it — 21 after #211 a F17's atomic stage+mv, +7 from #211 b
 # W8's trap registration and mv-semantics comments, +1 from the #346
 # wave-2 area comment shape, +12 from #902's observed staging if/else —
 # the tee/chmod/mv arms branch — then +11 from #1035 W2's
 # planted-directory gate, whose sudo test -d refusal arm rides inside
-# the cut with the stub flowing through test's rc; bound = block + 4,
+# the cut with the stub flowing through test's rc; then +15 from the
+# #933 S4 staging-dir ownership gate — comment block + stat probe +
+# if/else/fi around the unchanged staging chain, whose sudo stat arm
+# the stub below answers; bound = block + 4,
 # the slack the ledger has carried since the 41-line era).
 if [ -n "$OC164_BLOCK" ] &&
-    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 56 ] &&
+    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 71 ] &&
     printf '%s' "$OC164_BLOCK" | grep -qF 'sudo test -f /etc/openchamber/policy.json'; then
     pass "openchamber gate block extractable from update-core.sh (issue #164)"
 else
@@ -1025,6 +1028,10 @@ oc164_run() {
                     command cat >/dev/null
                     echo "SUDO-WRITE tee"
                     ;;
+                # The #933 S4 ownership probe: root's stat answers the
+                # scenario uid — 0 (root-owned) everywhere by default, a
+                # non-root uid only in the S4 foreign-dir leg.
+                stat) echo "${OC164_UID:-0}" ;;
                 *) echo "SUDO-WRITE $*" ;;
             esac
         }
@@ -1075,6 +1082,20 @@ if [ -n "$OC164_BLOCK" ] && [ -z "$_oc164_leak" ] && [ -z "$_oc164_lit" ]; then
         pass "#164 S2: readable dir + kit shape -> write branch (control)"
     else
         fail "#164 S2: control must reach the write branch (got: $_out)"
+    fi
+    # S4 (issue #933): foreign-owned staging dir — the stat probe answers
+    # a non-root uid, the ownership gate skips the pin loud BEFORE any
+    # staging op (no SUDO-WRITE row at all; the divergence gate above is
+    # not even reached for kit-shaped content).
+    OC164_UID=33
+    _out="$(oc164_run "$OC164_FIXED" || true)"
+    OC164_UID=0
+    if printf '%s' "$_out" | grep -q '^WARN|openchamber policy pin NOT re-applied: .* is not root-owned' &&
+        ! printf '%s' "$_out" | grep -q 'SUDO-WRITE tee' &&
+        ! printf '%s' "$_out" | grep -q '^OK|'; then
+        pass "#933 S4: non-root-owned staging dir -> warn, no staging op"
+    else
+        fail "#933 S4: ownership gate must warn and not stage (got: $_out)"
     fi
     # S3 in-vitro sabotage: the old plain [ -f ] shape over the same blind
     # state MUST fire the sudo write — the discrimination proof. The

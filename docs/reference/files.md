@@ -212,6 +212,13 @@ the next kit install or full update; `opk update --only-binary` skips
 the sudoers re-deploy), and a lexicographically later sudoers.d
 fragment still overrides both lines.
 
+The symlink name is only ever claimed when it is absent, already the
+kit's own link, or a regular file whose content is byte-identical to the
+freshly rendered grant — a foreign file at the name (for example a
+narrowed standalone copy an admin installed to narrow the grant) is left
+untouched, the deploy refuses with an error, and the kit grant stays
+inactive until that file is removed and install/update re-run.
+
 ## /etc/profile.d/
 
 | Path | Purpose |
@@ -266,6 +273,12 @@ The deployed library mirrors the repository layout
 `templates/` = render sources and the agent host notes, `tui/` = TUI
 assets, `git-heal/` = the git heal hooks subsystem (#671; root-owned,
 executed by git and sudo — see [the how-to](../how-to/git-heal-hooks.md)).
+
+The fixed bin names are claimed only when absent or already kit-owned
+(the name is a symlink pointing into the kit library): a foreign file or
+a foreign symlink at `/usr/local/bin/opencode`, `/usr/local/bin/opk` or
+the legacy alias `/usr/local/bin/opencode-permissions-kit` is left
+untouched and the install/update rows say so loudly.
 
 | Path | Purpose |
 |---|---|
