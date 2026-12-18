@@ -2113,6 +2113,112 @@ else
     fail "hostile project name through the share-scan fix hint: placeholder, no hostile bytes (#942) (out=$_942_out)"
 fi
 
+# --- 7c. checkout-first lib resolution: db-dumps, hosts(win), advisories (#936) -----
+# The vintage-mixing fix (#936 U2 + round-2 U1): the db-dumps, hosts(win)
+# and advisories-database rows resolve their libs CHECKOUT-FIRST now --
+# the 0.0.46a F4 discipline the share-scan and update-check siblings
+# already follow. A checkout run (ST_CALL_DIR at the scratch checkout's
+# management dir) against an OLDER deployed lib (LIBDIR at a scratch
+# tree whose copy lacks the probe functions -- the deployed vintage's
+# truncation shape) must render the CHECKOUT vintage's verdicts, never
+# the deployed lib's false "outdated (fix: sudo opk update)" row (opk
+# update pulls from KIT_CHANNEL, not the checkout -- the old advice
+# dead-ended). Sabotage target per pin: the resolver line's checkout
+# candidate in sh/status-core.sh (reverting it to deployed-only re-fires
+# the outdated row and loses the marker).
+_936="$(work_new)"
+mkdir -p "${_936:?}/lib/sh" "${_936:?}/call/sh" "${_936:?}/call/management" \
+    "${_936:?}/roots/r/proj/.ddev"
+# Deployed vintage: truncated (definitions gone). Checkout vintage: the
+# probe functions present, answering markers the deployed stub cannot
+# produce (arm discrimination, L4).
+printf '# truncated copy: definitions gone\n' >"${_936:?}/lib/sh/ddev-migrate.sh"
+printf 'ddev_migrate_gap() { printf "CHKOUT-DUMPS 0 0\\n"; }\n' \
+    >"${_936:?}/call/sh/ddev-migrate.sh"
+printf 'ddev_migrate_projects() { :; }\nddev_migrate_home() { :; }\nddev_migrate_latest_dir() { :; }\n' \
+    >>"${_936:?}/call/sh/ddev-migrate.sh"
+printf '%s\n' "$_936/roots/r" >"${_936:?}/projects.conf"
+# db-dumps: the checkout stub's gap probe answers the marker; the row
+# renders it through _st_dbdump_gap's INCOMPLETE row (both functions
+# extracted -- the single-function extraction would leave the callee
+# undefined, the #1099 b D1 note's shape).
+_936_db_out="$(PATH='/usr/bin:/bin' sh -c '
+    . "$1"
+    DEFAULT_USER=dev
+    ST_CALL_DIR="$2/call/management"
+    LIBDIR="$2/lib"
+    PROJECTS_CONF="$2/projects.conf"
+    eval "$3"
+    eval "$4"
+    _st_ddev_db_dumps
+' x "$_gate_ui" "$_936" "$(extract_func "$LIB" _st_ddev_db_dumps)" "$(extract_func "$LIB" _st_dbdump_gap)" 2>&1)"
+if printf '%s' "$_936_db_out" | grep -qF 'CHKOUT-DUMPS' &&
+    ! printf '%s' "$_936_db_out" | grep -qF 'sh/ddev-migrate.sh outdated'; then
+    pass "db-dumps: checkout run against an older deployed lib renders the checkout verdict (#936)"
+else
+    fail "db-dumps: checkout-first vintage resolution broken (out=$_936_db_out) (#936)"
+fi
+# hosts(win): same fixture shape. The readiness guard needs /mnt/c with
+# the real Windows hosts file -- environment-dependent (WSL hosts only),
+# so the leg skips with a named marker where the mount is absent
+# (learnings L4(b) marking duty -- the house skip-echo idiom this suite
+# uses at the ACL arms) and the resolver wiring pin in
+# test-stdin-anchor.sh carries the non-WSL hosts.
+if [ -d /mnt/c ] && [ -f /mnt/c/Windows/System32/drivers/etc/hosts ]; then
+    printf '# truncated copy: definitions gone\n' >"${_936:?}/lib/sh/ddev-hosts.sh"
+    printf 'ddev_hosts_missing() { echo "CHKOUT-HOSTS"; }\n' >"${_936:?}/call/sh/ddev-hosts.sh"
+    _936_wh_out="$(PATH='/usr/bin:/bin' sh -c '
+        . "$1"
+        DEFAULT_USER=dev
+        OPENCODE_USER=nosuchopkuser456
+        ST_CALL_DIR="$2/call/management"
+        LIBDIR="$2/lib"
+        PROJECTS_CONF="$2/projects.conf"
+        eval "$3"
+        eval "$4"
+        _st_ddev_win_hosts
+    ' x "$_gate_ui" "$_936" "$(extract_func "$LIB" _st_ddev_win_hosts)" "$(extract_func "$LIB" _st_ddev_scan)" 2>&1)"
+    if printf '%s' "$_936_wh_out" | grep -qF 'CHKOUT-HOSTS' &&
+        ! printf '%s' "$_936_wh_out" | grep -qF 'sh/ddev-hosts.sh outdated'; then
+        pass "hosts(win): checkout run against an older deployed lib renders the checkout verdict (#936)"
+    else
+        fail "hosts(win): checkout-first vintage resolution broken (out=$_936_wh_out) (#936)"
+    fi
+else
+    echo "skip: hosts(win) vintage leg needs /mnt/c with the Windows hosts file — the resolver wiring pin (test-stdin-anchor.sh) carries the non-WSL hosts (#1107 a F2)"
+fi
+# advisories: the deployed vintage is the truncated stub; the checkout
+# vintage is the REAL shipped database (copied beside the scratch
+# management dir). The section then renders its healthy verdict through
+# the stub binary -- the section-6 fixture shape (controlled PATH: no
+# sudo/timeout/curl, the privilege probes degrade deterministically).
+# cut/sort/tail/tr ride the harness PATH since #1000 U9: real
+# dependencies of the shipped advisories internals (the #1108 note on
+# the section-6 fixture names the silent-failure record).
+printf '# truncated copy: definitions gone\n' >"${_936:?}/lib/sh/advisories.sh"
+cp "$REPO_FILES/sh/advisories.sh" "${_936:?}/call/sh/advisories.sh"
+mkdir -p "${_936:?}/lib/bin" "${_936:?}/libbin"
+for _t in stat grep sed head cut sort tail tr sh; do
+    ln -s "$(command -v "$_t")" "${_936:?}/libbin/$_t"
+done
+printf '#!/bin/sh\necho "opencode version 9.9.9"\n' >"${_936:?}/lib/bin/opencode"
+chmod 755 "${_936:?}/lib/bin/opencode"
+_936_adv_out="$(PATH="${_936:?}/libbin" NO_COLOR=1 sh -c '
+    . "$1"
+    ST_CALL_DIR="$2/call/management"
+    LIBDIR="$2/lib"
+    VERSION=0.0.0
+    OPENCODE_USER=nosuchopkuser456
+    eval "$3"
+    status_section_advisories
+' x "$_gate_ui" "$_936" "$(extract_func "$LIB" status_section_advisories)" 2>&1)"
+if printf '%s' "$_936_adv_out" | grep -qF 'no known advisory affects this install' &&
+    ! printf '%s' "$_936_adv_out" | grep -qF 'sh/advisories.sh outdated'; then
+    pass "advisories: checkout run against an older deployed lib renders the checkout verdict (#936)"
+else
+    fail "advisories: checkout-first vintage resolution broken (out=$_936_adv_out) (#936)"
+fi
+
 # --- 8. Git protection section (issue #764 topic 2) ---------------------------------
 # status_section_git_protection at function level: the real status-core
 # plus the real git-protection core, the ui helpers stubbed to tagged
@@ -2527,24 +2633,25 @@ fi
 # --- #946: the readability joins in the resolver guards ---------------------
 # Construct pins over the shipped lib (root-independent): the wave's
 # readability joins counted against the sanctioned sites -- positive
-# `[ -r "` = 11 LINES (round a joins: advisories, wsl-browser-bridge,
+# `[ -r "` = 14 LINES (round a joins: advisories, wsl-browser-bridge,
 # ddev-handover, ddev-migrate, ddev-hosts, log.sh; fix-wave joins: the
 # update-check and ddev-handover candidate-switch legs + the
 # ddev-terminal section gate; plus the two PRE-EXISTING git-config
 # probe lines at the _st_gh_* sites, kept in the count so the
-# composition stays explicit), negated `[ ! -r "` = 3 (the update-check
-# and advisories fallback gates + the PRE-EXISTING leak-scan root
-# probe). LINE counting is the explicit per-pin decision, with ONE
-# disclosed composition caveat: the _st_gh_gc||xgc probe line carries
-# TWO joins on one line -- deleting ONE clause of that pair keeps the
-# line matching and the count green; the pin reds on deleting the
-# whole line or any single-join site.
+# composition stays explicit; #936 adds the three checkout-first
+# candidate-switch joins -- advisories, ddev-migrate, ddev-hosts),
+# negated `[ ! -r "` = 3 (the update-check and advisories fallback
+# gates + the PRE-EXISTING leak-scan root probe). LINE counting is the
+# explicit per-pin decision, with ONE disclosed composition caveat: the
+# _st_gh_gc||xgc probe line carries TWO joins on one line -- deleting
+# ONE clause of that pair keeps the line matching and the count green;
+# the pin reds on deleting the whole line or any single-join site.
 _scp_pos="$(live_src "$LIB" | grep -c '\[ -r "' || true)"
 _scp_neg="$(live_src "$LIB" | grep -c '\[ ! -r "' || true)"
-if [ "$_scp_pos" -eq 11 ] && [ "$_scp_neg" -eq 3 ]; then
-    pass "readability joins: all 14 status-core resolver sites present (#946)"
+if [ "$_scp_pos" -eq 14 ] && [ "$_scp_neg" -eq 3 ]; then
+    pass "readability joins: all 17 status-core resolver sites present (#946)"
 else
-    fail "readability joins: status-core site count drifted (pos=$_scp_pos want=11, neg=$_scp_neg want=3) (#946)"
+    fail "readability joins: status-core site count drifted (pos=$_scp_pos want=14, neg=$_scp_neg want=3) (#946)"
 fi
 
 # --- Round a fix wave (#1097 a M4): the status-core $LIBDIR rows -------------

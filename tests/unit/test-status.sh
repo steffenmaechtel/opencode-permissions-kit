@@ -2842,10 +2842,11 @@ fi
 # way production observes it).
 
 # a) advisories: negated-guard fallback, complete block
-_a165="$(sed -n '/^    if \[ ! -f "\$LIBDIR\/sh\/advisories.sh" \] || \[ ! -r "\$LIBDIR\/sh\/advisories.sh" \]; then$/,/^    fi$/p' "$STATUS_CORE")"
-if printf '%s' "$_a165" | grep -qF 'if [ ! -f "$LIBDIR/sh/advisories.sh" ]' &&
+_a165="$(sed -n '/^    _st_adv=/,/^    fi$/p' "$STATUS_CORE")"
+if printf '%s' "$_a165" | grep -qF '_st_adv="$LIBDIR/sh/advisories.sh"' &&
+    printf '%s' "$_a165" | grep -qF 'if [ ! -f "$_st_adv" ] || [ ! -r "$_st_adv" ]' &&
     printf '%s' "$_a165" | grep -qF 'ui_kv_warn "advisories database" "missing or unreadable — security checks skipped (fix: sudo opk update)"'; then
-    pass "#165: advisories fallback block extractable (negated guard + counted row)"
+    pass "#165: advisories fallback block extractable (resolver + negated guard + counted row)"
 else
     fail "#165: advisories fallback block not extractable (anchor drift?)"
 fi
@@ -2886,14 +2887,22 @@ fi
 # truncation gate inserted between sourcing and body carries its own
 # 12sp ui_section — the extraction must span past the gate to the
 # body's real section header.
-_a165_head="$(sed -n '/^[[:space:]]*if \[ -f "\$LIBDIR\/sh\/advisories.sh" \] && \[ -r "\$LIBDIR\/sh\/advisories.sh" \]; then$/,/^        ui_section "Security advisories"$/p' "$STATUS_CORE")"
+# The head starts at the PRESENT-and-readable guard (4sp, distinct from
+# the 12sp truncation-gate if) and ends at the body's real 8sp section
+# header -- the #461 a Q3 truncation gate inserted between sourcing and
+# body carries its own 12sp ui_section, the extraction must span past
+# it. The drive evals _a165 (resolver + fallback, ends at the fallback
+# fi) + _a165_head + fi -- the faithful shipped prefix of the section.
+_a165_r1='/^    if \[ -f "\$_st_adv" \] && \[ -r "\$_st_adv" \]; then$/'
+_a165_r2='/^        ui_section "Security advisories"$/p'
+_a165_head="$(sed -n "$_a165_r1,$_a165_r2" "$STATUS_CORE")"
 if [ -n "$_a165_head" ]; then
     _a165_out=$(
         (
             ui_section() { printf 'SECTION|%s\n' "$1"; }
             ui_kv_warn() { printf 'WARN|%s|%s\n' "$1" "$2"; }
             LIBDIR="$_a165_dir"
-            eval "$(printf '%s\nfi\n' "$_a165_head")"
+            eval "$(printf '%s\n%s\nfi\n' "$_a165" "$_a165_head")"
         ) 2>&1
     ) || true
     if printf '%s' "$_a165_out" | grep -q '^SECTION|Security advisories$' &&
@@ -2981,7 +2990,7 @@ fi
 # c) ddev-migrate: compound guard + elif — complete block
 # The #946 join moved the guard's tail onto a continuation line — the
 # start anchor matches the FIRST physical line (ending in &&).
-_m165="$(sed -n '/^[[:space:]]*if \[ -n "\$DEFAULT_USER" \] && \[ -f "\$LIBDIR\/sh\/ddev-migrate.sh" \] &&$/,/^    fi$/p' "$STATUS_CORE")"
+_m165="$(sed -n '/^    _st_dml=/,/^    fi$/p' "$STATUS_CORE")"
 if printf '%s' "$_m165" | grep -qF 'ui_kv_warn "db dumps" "not checked — kit file sh/ddev-migrate.sh missing or unreadable (fix: sudo opk update)"'; then
     pass "#165: ddev-migrate block extractable (elif row present)"
 else
@@ -3050,7 +3059,7 @@ else
 fi
 # The #946 join moved the guard's tail onto a continuation line — the
 # start anchor matches the FIRST physical line (ending in &&).
-_h165="$(sed -n '/^[[:space:]]*if \[ "\$_st_hosts_ready" = true \] && \[ -f "\$LIBDIR\/sh\/ddev-hosts.sh" \] &&$/,/^    fi$/p' "$STATUS_CORE")"
+_h165="$(sed -n '/^    _st_dhs=/,/^    fi$/p' "$STATUS_CORE")"
 if printf '%s' "$_h165" | grep -qF 'ui_kv_warn "hosts (win)" "not checked — kit file sh/ddev-hosts.sh missing or unreadable (fix: sudo opk update)"'; then
     pass "#165: hosts guard block extractable (flag + lib + elif row)"
 else

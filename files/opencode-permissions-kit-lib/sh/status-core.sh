@@ -439,9 +439,17 @@ status_section_core() {
 # test (git-protection-core.sh) generalized to the drift loop
 # (#908 WO3). Two grounds make the pins deliberately never hold
 # there: the #779 sweep keeps agent worktrees working in storage
-# registration collections, and the #906 carve leaves the classic
-# layout's worktrees subtrees free too — a classic nested shape
-# (<proj>/.git/worktrees/w1/modules/S) is free by the same walk. A
+# registration collections, and the classic #655/#906 carve leaves
+# the classic layout's worktrees subtrees free too (#655's
+# registration contract is the classic half -- fs-baseline.sh's
+# sticky-only arm; #906 the storage-side modules twin) — a classic
+# nested shape (<proj>/.git/worktrees/w1/modules/S) is free by the
+# same walk. The heal twin (heal-index-head's free-ground comment)
+# cites the pair jointly -- "the classic #655/#906 design alike"; the
+# split is this comment's unpacking of that pair (#919): naming only
+# #906 for the classic half sent the reader hunting a storage
+# mechanism that does not apply there while missing the #655 contract
+# that does. A
 # pointer collapsing onto such a common gitdir — a worktree created
 # inside a submodule checkout that itself lives in an agent worktree
 # (<stor>/R.git/worktrees/w1/modules/S, the #907 d Q1 shape) — must
@@ -1387,11 +1395,24 @@ status_section_git_protection() {
 # instead of a vanished section: the verdict can never stay green over
 # security checks that never ran.
 status_section_advisories() {
+    # Checkout-first resolution (#936, the 0.0.46a F4 discipline the
+    # update-check and ddev-handover siblings follow): a checkout
+    # status.sh must render its OWN advisories database even when the
+    # deployed kit is older and its lib still lacks the probe functions
+    # -- deployed-first would render this section's verdicts from the
+    # deployed vintage and fire the false "outdated (fix: sudo opk
+    # update)" row even though the checkout copy is current (and opk
+    # update pulls from KIT_CHANNEL, not the checkout). Deployed mode
+    # resolves to the identical file anyway. Rides the entry's
+    # ST_CALL_DIR anchor (#405, review a A1/C1) -- same stdin-run
+    # discipline as update-check.sh above.
+    _st_adv="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/advisories.sh"
+    [ -f "$_st_adv" ] && [ -r "$_st_adv" ] || _st_adv="$LIBDIR/sh/advisories.sh"
     # -r joins -f (#946, the resolver class): a mode-000 lib passed the
     # existence gate, skipped the readable-source block below with its
     # truncation gate, and the section would vanish silently behind a
     # green summary -- the fallback row covers both causes.
-    if [ ! -f "$LIBDIR/sh/advisories.sh" ] || [ ! -r "$LIBDIR/sh/advisories.sh" ]; then
+    if [ ! -f "$_st_adv" ] || [ ! -r "$_st_adv" ]; then
         ui_section "Security advisories"
         ui_kv_warn "advisories database" "missing or unreadable — security checks skipped (fix: sudo opk update)"
     fi
@@ -1404,9 +1425,9 @@ status_section_advisories() {
     # existence and dash died raw at the source -- extending the
     # condition lets the truncation gate below render its counted warn
     # row instead.
-    if [ -f "$LIBDIR/sh/advisories.sh" ] && [ -r "$LIBDIR/sh/advisories.sh" ]; then
-        # shellcheck disable=SC1090
-        . "$LIBDIR/sh/advisories.sh"
+    if [ -f "$_st_adv" ] && [ -r "$_st_adv" ]; then
+        # shellcheck disable=SC1090  # checkout or deployed lib, resolved above
+        . "$_st_adv"
         # Truncation gate (#456 class sweep, #461 a Q3), INSERTED after
         # the sourcing on purpose: the probes exist only once the lib
         # ran, and an insertion (no wrapper, no dedent) keeps every
@@ -2228,14 +2249,24 @@ _st_ddev_db_dumps() {
     # exported, every retry silently skipped). Compares the dev user's
     # CURRENT registry under the configured roots against the newest
     # manifest — warns when databases are still missing, with or without a
-    # manifest. Needs the deployed lib's parser; silently skipped when the
-    # registry is unreadable for the caller.
+    # manifest. Needs the lib's parser (checkout or deployed vintage);
+    # silently skipped when the registry is unreadable for the caller.
+    # Checkout-first resolution (#936, the 0.0.46a F4 discipline the
+    # share-scan sibling above follows): a checkout status.sh must render
+    # its own detection even when the deployed kit is older and its lib
+    # still lacks the gap probe -- deployed-first would fire the false
+    # "outdated (fix: sudo opk update)" row even though the checkout copy
+    # is current (and opk update pulls from KIT_CHANNEL, not the
+    # checkout). Deployed mode resolves to the identical file anyway.
+    # Rides the entry's ST_CALL_DIR anchor (#405, review a A1/C1).
     # -r joins -f (#946, the resolver class -- the ddev-handover shape):
     # the raw dash death would kill the section mid-report.
-    if [ -n "$DEFAULT_USER" ] && [ -f "$LIBDIR/sh/ddev-migrate.sh" ] &&
-        [ -r "$LIBDIR/sh/ddev-migrate.sh" ]; then
-        # shellcheck disable=SC1090
-        . "$LIBDIR/sh/ddev-migrate.sh"
+    _st_dml="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/ddev-migrate.sh"
+    [ -f "$_st_dml" ] && [ -r "$_st_dml" ] || _st_dml="$LIBDIR/sh/ddev-migrate.sh"
+    if [ -n "$DEFAULT_USER" ] && [ -f "$_st_dml" ] &&
+        [ -r "$_st_dml" ]; then
+        # shellcheck disable=SC1090  # checkout or deployed lib, resolved above
+        . "$_st_dml"
         # Truncation gate (#456, the git_status_row pattern above): a
         # PRESENT-but-truncated ddev-migrate.sh would rc-127 the gap
         # probe silently — the row and its severity counter vanish
@@ -2357,12 +2388,22 @@ _st_ddev_win_hosts() {
         [ -n "${DEFAULT_USER:-}" ] && [ "$(id -u)" != "$(id -u "$OPENCODE_USER" 2>/dev/null || echo 1)" ]; then
         _st_hosts_ready=true
     fi
+    # Checkout-first resolution (#936, the 0.0.46a F4 discipline the
+    # share-scan sibling follows): a checkout status.sh must render its
+    # own detection even when the deployed kit is older and its lib still
+    # lacks ddev_hosts_missing -- deployed-first would fire the false
+    # "outdated (fix: sudo opk update)" row even though the checkout copy
+    # is current (and opk update pulls from KIT_CHANNEL, not the
+    # checkout). Deployed mode resolves to the identical file anyway.
+    # Rides the entry's ST_CALL_DIR anchor (#405, review a A1/C1).
     # -r joins -f (#946, the resolver class -- the ddev-handover shape):
     # the raw dash death would kill the section mid-report.
-    if [ "$_st_hosts_ready" = true ] && [ -f "$LIBDIR/sh/ddev-hosts.sh" ] &&
-        [ -r "$LIBDIR/sh/ddev-hosts.sh" ]; then
-        # shellcheck disable=SC1091  # deployed lib, checked above
-        . "$LIBDIR/sh/ddev-hosts.sh"
+    _st_dhs="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/ddev-hosts.sh"
+    [ -f "$_st_dhs" ] && [ -r "$_st_dhs" ] || _st_dhs="$LIBDIR/sh/ddev-hosts.sh"
+    if [ "$_st_hosts_ready" = true ] && [ -f "$_st_dhs" ] &&
+        [ -r "$_st_dhs" ]; then
+        # shellcheck disable=SC1091  # checkout or deployed lib, resolved above
+        . "$_st_dhs"
         # Truncation gate (#456 class sweep, #461 a Q3): a present-but-
         # truncated ddev-hosts.sh rc-127s inside the $(…) probe and the
         # `[ -n "$_st_m" ] || continue` swallows it — every hosts(win)
