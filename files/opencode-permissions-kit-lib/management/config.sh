@@ -428,11 +428,13 @@ done
     echo "error: ddev_handover_root unavailable (ddev-handover.sh missing or unreadable)" >&2
     return 1
 }
-# Deliberate mix note (pr-01110 d D5): the two load-flag guards nearby
-# (ddev_handover_root, ddev_devowned_enabled) are correct as-is — those
-# functions sit near the top of their lib file, so a present-but-old
-# deployed lib still defines them; only late-added functions need the
-# availability spelling (the C7 class below).
+# Deliberate mix note (pr-01110 d D5, evidence corrected pr-01110 e Q1):
+# the two load-flag guards nearby (ddev_handover_root,
+# ddev_devowned_enabled) are correct as-is — both functions are as old
+# as the shipped lib itself (defined since the file entered its current
+# path, 72d474af), so a present-but-old deployed lib still defines
+# them; only late-added functions need the availability spelling (the
+# C7 class below).
 # Availability-guarded (pr-01110 c C7, the B9 class): the function
 # postdates its lib file — a load-flag guard lets a present-but-old
 # deployed ddev-handover.sh rc-127 the call site.

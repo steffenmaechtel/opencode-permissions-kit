@@ -278,11 +278,15 @@ un_sudoers_remove() {
     # absent (exotic sudo builds): either way the names cannot be
     # assessed — route to the loud WARN instead of the quiet absent path
     # (pr-01110 c C11 widens the wording to both causes). Recorded
-    # residual (pr-01110 d D1): the verdict covers only THIS probe — a
-    # sudo flaking mid-section answers the later probes false (quiet
-    # absent); the window is one section of one command, and the
-    # structural fix (one shared verdict for the whole section) would
-    # re-open the round-b gate shape.
+    # residual (pr-01110 d D1, both outcomes named pr-01110 e Q2): the
+    # verdict covers only THIS probe — a sudo flaking mid-section either
+    # answers the later probes false (quiet absent) or, flaking between
+    # the -L probe and readlink, yields an empty target that lands in
+    # the foreign-symlink arm (a misleading verdict on the kit's own
+    # grant — nothing is removed, but assess manually rather than
+    # trusting the row); the window is one section of one command, and
+    # the structural fix (one shared verdict for the whole section)
+    # would re-open the round-b gate shape.
     if ! sudo test -d /etc/sudoers.d 2>/dev/null; then
         echo "WARN: /etc/sudoers.d is missing or sudo is unusable — the kit sudoers.d""\
  names could not be assessed; assess them manually" >&2

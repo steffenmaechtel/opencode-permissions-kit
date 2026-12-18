@@ -2576,9 +2576,12 @@ if printf '%s' "$_f3legacy" | grep -q '/etc/sudoers.d/opencode exists but is not
 else
     fail "legacy -e verdict arm (got: $_f3legacy) (pr-01110 d D2)"
 fi
-# The sudo-broken discriminator half: with sudo broken the legacy chain
-# must NOT print the verdict row (the old bare [ -e ] shape could
-# answer true on a readable dir and contradict the section WARN).
+# The suppression half (wording per pr-01110 e Q3): with sudo broken the
+# legacy chain must NOT print the verdict row. On typical dev hosts this
+# assert does NOT discriminate the bare-[ -e ] revert (the host's stat is
+# denied too, so both shapes print nothing) — it catches row-emitting
+# regressions; the host-conditional bare-revert red belongs to the
+# legacy-file leg above.
 if ! printf '%s' "$_f3sudobroken" | grep -q 'not a kit symlink'; then
     pass "broken sudo suppresses the legacy verdict row (pr-01110 d D2)"
 else
