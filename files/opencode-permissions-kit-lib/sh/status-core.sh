@@ -444,10 +444,12 @@ status_section_core() {
 # registration contract is the classic half -- fs-baseline.sh's
 # sticky-only arm; #906 the storage-side modules twin) — a classic
 # nested shape (<proj>/.git/worktrees/w1/modules/S) is free by the
-# same walk. Attribution matches the heal twin (heal-index-head's
-# free-ground comment, #919): naming only #906 for the classic half
-# sent the reader hunting a storage mechanism that does not apply
-# there while missing the #655 contract that does. A
+# same walk. The heal twin (heal-index-head's free-ground comment)
+# cites the pair jointly -- "the classic #655/#906 design alike"; the
+# split is this comment's unpacking of that pair (#919): naming only
+# #906 for the classic half sent the reader hunting a storage
+# mechanism that does not apply there while missing the #655 contract
+# that does. A
 # pointer collapsing onto such a common gitdir — a worktree created
 # inside a submodule checkout that itself lives in an agent worktree
 # (<stor>/R.git/worktrees/w1/modules/S, the #907 d Q1 shape) — must

@@ -2160,9 +2160,10 @@ else
 fi
 # hosts(win): same fixture shape. The readiness guard needs /mnt/c with
 # the real Windows hosts file -- environment-dependent (WSL hosts only),
-# so the leg skips NAMED where the mount is absent (learnings L4
-# marking duty) and the resolver wiring pin in test-stdin-anchor.sh
-# carries the non-WSL hosts.
+# so the leg skips with a named marker where the mount is absent
+# (learnings L4(b) marking duty -- the house skip-echo idiom this suite
+# uses at the ACL arms) and the resolver wiring pin in
+# test-stdin-anchor.sh carries the non-WSL hosts.
 if [ -d /mnt/c ] && [ -f /mnt/c/Windows/System32/drivers/etc/hosts ]; then
     printf '# truncated copy: definitions gone\n' >"${_936:?}/lib/sh/ddev-hosts.sh"
     printf 'ddev_hosts_missing() { echo "CHKOUT-HOSTS"; }\n' >"${_936:?}/call/sh/ddev-hosts.sh"
@@ -2183,6 +2184,8 @@ if [ -d /mnt/c ] && [ -f /mnt/c/Windows/System32/drivers/etc/hosts ]; then
     else
         fail "hosts(win): checkout-first vintage resolution broken (out=$_936_wh_out) (#936)"
     fi
+else
+    echo "skip: hosts(win) vintage leg needs /mnt/c with the Windows hosts file — the resolver wiring pin (test-stdin-anchor.sh) carries the non-WSL hosts (#1107 a F2)"
 fi
 # advisories: the deployed vintage is the truncated stub; the checkout
 # vintage is the REAL shipped database (copied beside the scratch

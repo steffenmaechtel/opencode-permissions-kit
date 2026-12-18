@@ -648,12 +648,13 @@ if [ "$_opk_stdin" = true ] && [ "$_opk_binonly" = true ]; then
     fi
 fi
 # The files/ root this update deploys from: SCRIPT_DIR is never exported
-# (it cannot survive the exec -- only _FETCH_TREE rides the environment,
-# above), so after the fetch+re-exec the re-exec'd copy re-derives it at
-# the top from its own $0: <fetch-tree>/files/opencode-permissions-kit-lib/
-# management -- the CHECKOUT shape (#936; a real checkout run resolves
-# the identical shape). ../.. is therefore the fetched files/ root --
-# or the checkout's.
+# (it cannot survive the exec -- the environment carries _FETCH_TREE and
+# UI_NO_STDIN_FALLBACK across it, above), so after the fetch+re-exec the
+# re-exec'd copy re-derives it at the top from its own $0:
+# <fetch-tree>/files/opencode-permissions-kit-lib/management -- the
+# CHECKOUT shape (#936; a real checkout run resolves the identical
+# shape). ../.. is therefore the fetched files/ root -- or the
+# checkout's.
 FILES_ROOT="$(cd "$SCRIPT_DIR/../.." 2>/dev/null && pwd -P)"
 
 # --- post-re-exec manifest context (issue #478) ---------------------------------
