@@ -2192,10 +2192,13 @@ fi
 # management dir). The section then renders its healthy verdict through
 # the stub binary -- the section-6 fixture shape (controlled PATH: no
 # sudo/timeout/curl, the privilege probes degrade deterministically).
+# cut/sort/tail/tr ride the harness PATH since #1000 U9: real
+# dependencies of the shipped advisories internals (the #1108 note on
+# the section-6 fixture names the silent-failure record).
 printf '# truncated copy: definitions gone\n' >"${_936:?}/lib/sh/advisories.sh"
 cp "$REPO_FILES/sh/advisories.sh" "${_936:?}/call/sh/advisories.sh"
 mkdir -p "${_936:?}/lib/bin" "${_936:?}/libbin"
-for _t in stat grep sed head sh; do
+for _t in stat grep sed head cut sort tail tr sh; do
     ln -s "$(command -v "$_t")" "${_936:?}/libbin/$_t"
 done
 printf '#!/bin/sh\necho "opencode version 9.9.9"\n' >"${_936:?}/lib/bin/opencode"
