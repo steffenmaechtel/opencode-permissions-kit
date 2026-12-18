@@ -1523,6 +1523,35 @@ if [ "$_912_out" = "RC=0 NOTE=" ]; then
 else
     fail "reshare detect: #1099 a A1 hit wiped (out=$_912_out)"
 fi
+# (#1099 b D2) the rc is the second discriminator in the handover too:
+# a signal-killed find dies nonzero WITHOUT writing any stderr — the
+# side file stays empty, no hit was printed, and the skip verdict (rc 2)
+# must fire anyway (the pre-#1099-b shape read the empty side file as a
+# clean no-verdict). The cause quotes the empty file (cosmetic empty
+# parens, the fs-baseline residual's shape) — the verdict is the pin.
+cat >"$RN912BIN/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$RN/proj/.ddev" ] && exit 1
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$RN912BIN/find"
+_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1"
+    _rc=0
+    ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
+    printf "RC=%s NOTE=%s\n" "$_rc" "${_drn_note:-}"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || true
+_912_line="$(printf '%s\n' "$_912_out" | grep -F 'RC=' | head -1)"
+case "$_912_line" in
+    "RC=2 NOTE=group-write check skipped ()")
+        pass "reshare detect: a silent (no-stderr) find death renders the skip verdict (#1099 b D2)"
+        ;;
+    "")
+        fail "reshare detect: #1099 b D2 silent-death marker missing (out=$_912_out)"
+        ;;
+    *)
+        fail "reshare detect: #1099 b D2 silent-death verdict wrong (out=$_912_line)"
+        ;;
+esac
 _912_out="$(TMPDIR="$RN912BIN/no-tmpdir" sh -c '. "$1"
     _rc=0
     ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
