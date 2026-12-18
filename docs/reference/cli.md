@@ -532,9 +532,10 @@ settings directories (a different writer); both failure modes live in
 
 Re-assert group-write on a `.ddev` tree a ddev run left without it — the
 short form of the fix `opk status` prints for its
-`ddev share … group-write missing` line. A `.ddev` tree the scan cannot
-walk renders a `WARNING` skip note instead of a silent clean; no drift
-row is claimed for a tree that was not actually scanned. Needed for agent-side ddev
+`ddev share … group-write missing` line. When the status scan cannot walk
+a `.ddev` tree, it renders a `WARNING` skip note instead of a silent
+clean; no drift row is claimed for a tree that was not actually scanned.
+Needed for agent-side ddev
 sessions (they run without the healing hook), for ddev installs older
 than 1.25.6 (every invocation re-capped the modes), and for the
 tree-creating commands' explicit `0755`/`0644` writes, which ddev 1.25.6
@@ -752,7 +753,8 @@ keys (`core.fsmonitor`, `core.hooksPath`, `core.pager`, `core.editor`
 — the row names the keys; the agent-writable surface the issue
 names), a `planted` warn for non-`.sample` entries in
 `.git/hooks` (an unreadable or vanished `hooks` dir renders a
-`planted` skip note naming the cause instead of a silent zero), and `worktree` warns for registration pointer files that
+`planted` skip note naming the cause instead of a silent zero),
+and `worktree` warns for registration pointer files that
 left the healed contract (developer-owned; classic trees also sticky
 collection, no group write — the storage layout leaves them
 group-writable by design) or for a worktree's `.git` pointer that no

@@ -709,6 +709,12 @@ cat >"$WORK/dgh/findfail912/find" <<EOF
 exec "$_912_find" "\$@"
 EOF
 chmod +x "$WORK/dgh/findfail912/find"
+# Deliberately a DEGRADED resolver configuration (differs from _dgh_run):
+# git-heal-core is not sourced here, so the pointer-classification arm is
+# off — the same shape the DGH_NO_GHC=1 degrade arm pins elsewhere. The
+# planted probe is pin-independent of that arm and the configuration is
+# deterministic on every host; recorded so a reader does not mis-assume
+# the driver's seams.
 _ddr_reset
 _out=$(
     (

@@ -24,13 +24,13 @@ c5b7597abccc8f83f5859dd59b09a3bf30fc9e2281407505bc6f070186dd8c23  files/opencode
 ae44a68448986b1aabecf2491807985a9e3dfb96ec21737a36755c299bb99940  files/opencode-permissions-kit-lib/py/tui-register.py
 7df759a8ebfe097aab7cd7774c2e7a301d37da4178f1248b9e2eda6cd06ced8b  files/opencode-permissions-kit-lib/sh/advisories.sh
 d2f3de5c31ff4267fa07f07e614d0b9eb52ec96f446913a05e395f27802bfd9c  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
-0d30335c5d97a6dba2b63d8ed756282c6a9a7a9359daec4e9cce823ed70ff757  files/opencode-permissions-kit-lib/sh/ddev-handover.sh
+a1b97f6baa542b5928be0fc95811e16ff91681a6c5fee350808c745285969f4d  files/opencode-permissions-kit-lib/sh/ddev-handover.sh
 936c24acf50dda71d3e28c82235948a8697a7b0659a773a3ec3b021c9c4d315f  files/opencode-permissions-kit-lib/sh/ddev-hosts.sh
 92ac0c100674ce5e6494a2857ccb938b10616922ab00cde25c1d658e56260d24  files/opencode-permissions-kit-lib/sh/ddev-migrate.sh
 99d41af2e1f928564ce0ff326c64f147788febfb31f7c5b1e84366596b42dee4  files/opencode-permissions-kit-lib/sh/ddev-terminal.sh
 5ae9453b0b31a7d26e13a776655ca314cd7ab7ed98bb539a93a81a467e536678  files/opencode-permissions-kit-lib/sh/deploy-lib.sh
 1a1fdb12f6e25fa2180648ff87dcdd603e06c57ab91f462caf00ae3f849e2401  files/opencode-permissions-kit-lib/sh/doctor-core.sh
-1b6305139bde7c2743deeb2537eaaa5e1c744b6b8177d853f91e455a3951ef92  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
+6f6a85c6c5431ec46879ba19fc95d9d5bc512405e0fb6670345937da53871ef2  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
 6dd73379b18824a720a180ed6e42e7ce00aa5e7c098e570d82bcf2f6f14f826d  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 79de3a38b3c5a3c17a914974decbd90063d1a83484f094e9ea06a97f0b5ca853  files/opencode-permissions-kit-lib/sh/git-protection-core.sh

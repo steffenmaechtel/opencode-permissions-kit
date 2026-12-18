@@ -484,12 +484,16 @@ ddev_reshare_needed() {
         if command -v _tmp_track >/dev/null 2>&1; then
             _tmp_track "$_drn_err"
         fi
-        # The `|| _drn_hit=""` keeps the assignment rc-0 under the
-        # callers' set -e (a dead find must not abort the run — the
-        # side file, not the rc, is the failure signal).
+        # The `|| :` masks the assignment rc for the callers' set -e
+        # WITHOUT touching the capture: find accumulates errors across
+        # `-quit`, so a walk that hits an unreadable entry before the
+        # drift match exits non-zero WITH the hit on stdout — wiping the
+        # capture here would lose a real finding (the guard below keeps
+        # the note for the empty result only). The side file, not the
+        # rc, is the failure signal; a printed hit is never suppressed.
         _drn_hit=$(find "$_drn_dir" \
             -type d \( -name db_snapshots -o -name import-db -o -name import-files \) -prune -o \
-            ! -perm -g+w -user "$_drn_user" -print -quit 2>"$_drn_err") || _drn_hit=""
+            ! -perm -g+w -user "$_drn_user" -print -quit 2>"$_drn_err") || :
         # A real hit is never suppressed by an unrelated stderr line;
         # the note fires only over an empty (no-verdict) result.
         if [ -s "$_drn_err" ] && [ -z "$_drn_hit" ]; then

@@ -581,8 +581,10 @@ fi
 # operand forces that death; the heal must stay rc 0 (the warn is
 # informational) and print its own skip line naming find's cause,
 # never the planted warn. (The probe's mktemp-degradation arm is
-# unreachable here — fs_baseline_root's own list mktemps abort first —
-# and stays unpinned, recorded as the accepted residual.)
+# unreachable here — under a broken TMPDIR the pass receivers count
+# their errors and return, and _fsb_heal_git's own list mktemp skips
+# the heal before the hookwarn is ever reached — and stays unpinned,
+# recorded as the accepted residual.)
 HG12="$WORK/healhookfindfail"
 HG12BIN="$WORK/healhookfindfail-bin"
 mkdir -p "$HG12/proj/.git/hooks" "$HG12BIN"
@@ -591,7 +593,7 @@ printf 'c\n' >"$HG12/proj/.git/config"
 _912_find="$(command -v find)"
 cat >"$HG12BIN/find" <<EOF
 #!/bin/sh
-[ "\$1" = "$HG12/proj/.git/hooks" ] && { echo "find: '\$1': Permission denied" >&2; exit 1; }
+[ "\$1" = "$HG12/proj/.git/hooks" ] && { printf 'find: %s: Permission denied\r\n' "\$1" >&2; exit 1; }
 exec "$_912_find" "\$@"
 EOF
 chmod +x "$HG12BIN/find"
@@ -601,13 +603,71 @@ HG12OUT="$(FS_SUDO="" PATH="$HG12BIN:$PATH" \
     _ "$LIB" "$HG12/proj" "$HGGRP" 2>&1)" || HG12RC=$?
 assert_eq "heal: a dead hooks find keeps the baseline green (rc 0, #912)" "0" "$HG12RC"
 if printf '%s\n' "$HG12OUT" | grep -qF 'hooks not scanned in' &&
-    printf '%s\n' "$HG12OUT" | grep -qF "$HG12/proj/.git/hooks — find failed" &&
+    printf '%s\n' "$HG12OUT" | grep -qF "$HG12/proj/.git/hooks — scan failed" &&
     printf '%s\n' "$HG12OUT" | grep -qF 'Permission denied' &&
     printf '%s\n' "$HG12OUT" | grep -qF 'BASELINE-RC0' &&
     ! printf '%s\n' "$HG12OUT" | grep -qF 'non-sample entries'; then
     pass "heal: a dead hooks find renders its skip line, not a clean zero (#912)"
 else
     fail "heal: hookwarn skip line missing (#912; out=$(printf '%s\n' "$HG12OUT" | grep -F 'hooks' | head -2))"
+fi
+# (#1099 a C1) the skip line strips control bytes from find's stderr
+# fragment — the LINE itself must equal its own stripped form (the
+# whole capture cannot be asserted: fs_baseline_root's progress redraw
+# lines legitimately carry \r).
+_912_skip="$(printf '%s\n' "$HG12OUT" | grep -F 'hooks not scanned in' | head -1)"
+if [ -n "$_912_skip" ] &&
+    [ "$_912_skip" = "$(printf '%s' "$_912_skip" | tr -d '\000-\037\177')" ]; then
+    pass "heal: the hookwarn skip line injects no control bytes (#1099 a C1)"
+else
+    fail "heal: hookwarn skip line carried raw control bytes (#1099 a C1)"
+fi
+# (#1099 a A2) the RC discriminates, not the side file: sudo's own
+# success-time stderr (the "unable to resolve host" chatter class)
+# lands in the side file through the compound redirect and must NOT
+# suppress the planted warn over a valid count. A sudo-faithful stub
+# (shift; exec real find) chatters to stderr and runs find SUCCESSFULLY
+# over a planted fixture — the planted row must fire; a dying find must
+# still render the note.
+HG13="$WORK/healsudochatter"
+HG13BIN="$WORK/healsudochatter-bin"
+mkdir -p "$HG13/proj/.git/hooks" "$HG13BIN"
+printf 'c\n' >"$HG13/proj/.git/config"
+: >"$HG13/proj/.git/hooks/pre-commit"
+_912_find="$(command -v find)"
+cat >"$HG13BIN/fake-sudo" <<EOF
+#!/bin/sh
+echo "sudo: unable to resolve host myhost" >&2
+shift
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$HG13BIN/fake-sudo"
+HG13OUT="$(FS_SUDO="$HG13BIN/fake-sudo" \
+    sh -c '. "$1" && _fsb_heal_hookwarn "$2/.git"' \
+    _ "$LIB" "$HG13/proj" 2>&1 || true)"
+if printf '%s\n' "$HG13OUT" | grep -qF '1 non-sample entries in' &&
+    ! printf '%s\n' "$HG13OUT" | grep -qF 'hooks not scanned in'; then
+    pass "heal: sudo success-time stderr keeps the planted warn (#1099 a A2)"
+else
+    fail "heal: chatter suppressed the planted warn (#1099 a A2; out=$(printf '%s\n' "$HG13OUT" | head -2))"
+fi
+cat >"$HG13BIN/fake-sudo" <<EOF
+#!/bin/sh
+echo "sudo: unable to resolve host myhost" >&2
+shift
+[ "\$1" = "$HG13/proj/.git/hooks" ] && { echo "find: '\$1': Permission denied" >&2; exit 1; }
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$HG13BIN/fake-sudo"
+HG13OUT="$(FS_SUDO="$HG13BIN/fake-sudo" \
+    sh -c '. "$1" && _fsb_heal_hookwarn "$2/.git"' \
+    _ "$LIB" "$HG13/proj" 2>&1 || true)"
+if printf '%s\n' "$HG13OUT" | grep -qF 'hooks not scanned in' &&
+    printf '%s\n' "$HG13OUT" | grep -qF 'scan failed' &&
+    ! printf '%s\n' "$HG13OUT" | grep -qF 'non-sample entries'; then
+    pass "heal: a real scan death still renders the note (#1099 a A2 control)"
+else
+    fail "heal: scan-death note missing (#1099 a A2 control; out=$(printf '%s\n' "$HG13OUT" | head -2))"
 fi
 
 # S6: the ==0 control arm — a samples-only hooks dir stays silent

@@ -1499,6 +1499,30 @@ else
 fi
 check "reshare detect: the drifted fixture still detects with a healthy find (#912 control)" \
     sh -c ". \"\$1\" && ddev_reshare_needed \"\$2/proj/.ddev\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
+# (#1099 a A1) find accumulates errors across -quit: an unreadable entry
+# walked BEFORE the match exits non-zero WITH the drift path on stdout.
+# The capture guard must keep the printed hit (rc masked, capture
+# untouched) — the drift row fires and the note stays silent, because
+# the note is for the EMPTY (no-verdict) result only.
+cat >"$RN912BIN/find" <<EOF
+#!/bin/sh
+if [ "\$1" = "$RN/proj/.ddev" ]; then
+    printf '%s/proj/.ddev/config.yaml\n' "$RN"
+    echo "find: '\$1/locked': Permission denied" >&2
+    exit 1
+fi
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$RN912BIN/find"
+_912_rc=0
+_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1" && ddev_reshare_needed "$2/proj/.ddev" "$3"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || _912_rc=$?
+if [ "$_912_rc" = 0 ] &&
+    ! printf '%s\n' "$_912_out" | grep -qF 'group-write check skipped'; then
+    pass "reshare detect: a printed hit survives a nonzero find rc (#1099 a A1)"
+else
+    fail "reshare detect: #1099 a A1 hit wiped (rc=$_912_rc; out=$_912_out)"
+fi
 _912_rc=0
 _912_out="$(TMPDIR="$RN912BIN/no-tmpdir" sh -c '. "$1" && ddev_reshare_needed "$2/proj/.ddev" "$3"' \
     _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || _912_rc=$?

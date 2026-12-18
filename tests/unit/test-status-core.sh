@@ -579,6 +579,11 @@ cat >"$WORK/ghs/findfail912/find" <<EOF
 exec "$_912_find" "\$@"
 EOF
 chmod +x "$WORK/ghs/findfail912/find"
+# Deliberately a DEGRADED resolver configuration (differs from _ghs_run):
+# GH_CORE is sourced WITHOUT the GH_STORAGE/GH_CONF_RELAX seam, so the
+# resolver runs storage-refused (deterministic empty, refused) — the
+# planted probe is pin-independent of the pointer/storage arms; recorded
+# so a reader does not mis-assume the driver's seams.
 _ghd_reset
 _out=$(
     (

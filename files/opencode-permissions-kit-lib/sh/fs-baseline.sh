@@ -765,34 +765,56 @@ _fsb_heal_pin() {
 # surface automates the report). Called for the main gitdir AND every
 # module gitdir. The wc guard degrades on a missing wc to "no warn"
 # instead of aborting the caller's set -e — the warn is informational,
-# never load-bearing (#655 b S1 pins the degraded branch). A dead find
-# is NOT a clean zero: find's stderr is kept in a side file and a
-# non-empty one prints its own skip line naming the dir — an unreadable
-# or vanished hooks dir used to read as "no planted hooks", the exact
-# blind spot this warn exists for (the ddev-migrate detector idiom).
+# never load-bearing (#655 b S1 pins the degraded branch). A failed
+# scan is NOT a clean zero: find's stderr is kept in a side file and a
+# nonzero scan rc (find dead, or sudo's) prints its own skip line
+# naming the dir — an unreadable or vanished hooks dir used to read as
+# "no planted hooks", the exact blind spot this warn exists for (the
+# ddev-migrate detector idiom). The RC discriminates, not the side
+# file: sudo legitimately writes stderr on success, and its chatter
+# must never suppress the planted warn over a valid count.
 _fsb_heal_hookwarn() {
     _fshw_gd=$1
     [ -d "$_fshw_gd/hooks" ] && [ ! -L "$_fshw_gd/hooks" ] || return 0
+    # The rendered path strips control bytes once for every arm below
+    # (the output discipline the heal's warn lines carry; the raw path
+    # stays the find and mktemp operand).
+    _fshw_show="$(printf '%s' "$_fshw_gd" | tr -d '\000-\037\177')"
     # One TYPE line per entry (#785 a A1 sweep, the status/doctor twins'
     # class): a newline inside an entry's name cannot inflate the count.
-    _fshw_err=$(mktemp) || {
+    _fshw_out=$(mktemp) || {
         printf '  warn: git heal: hooks not scanned in %s/hooks — mktemp failed (is $TMPDIR writable?)\n' \
-            "$_fshw_gd" >&2
+            "$_fshw_show" >&2
+        return 0
+    }
+    _fshw_err=$(mktemp) || {
+        rm -f "$_fshw_out"
+        printf '  warn: git heal: hooks not scanned in %s/hooks — mktemp failed (is $TMPDIR writable?)\n' \
+            "$_fshw_show" >&2
         return 0
     }
     if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_fshw_out"
         _tmp_track "$_fshw_err"
     fi
-    _fshw_ns=$(_fsb_sudo find "$_fshw_gd/hooks" -mindepth 1 -maxdepth 1 \
-        ! -name '*.sample' -printf '%y\n' 2>"$_fshw_err" | wc -l 2>/dev/null || printf '0')
-    if [ -s "$_fshw_err" ]; then
-        printf '  warn: git heal: hooks not scanned in %s/hooks — find failed (%s)\n' \
-            "$_fshw_gd" "$(head -1 "$_fshw_err")" >&2
+    # The RC, not the side file, discriminates: the redirect wraps the
+    # whole sudo compound, so sudo's own stderr ("unable to resolve
+    # host" on hosts with a resolution gap) lands beside find's — a
+    # non-empty file alone suppressed the planted warn over a valid
+    # count. rc nonzero (find death or sudo's) is the skip note; rc 0
+    # means the count is trustworthy and the stderr is upstream chatter.
+    _fshw_rc=0
+    _fsb_sudo find "$_fshw_gd/hooks" -mindepth 1 -maxdepth 1 \
+        ! -name '*.sample' -printf '%y\n' >"$_fshw_out" 2>"$_fshw_err" || _fshw_rc=$?
+    _fshw_ns=$(wc -l <"$_fshw_out" 2>/dev/null || printf '0')
+    if [ "$_fshw_rc" -ne 0 ]; then
+        printf '  warn: git heal: hooks not scanned in %s/hooks — scan failed (%s)\n' \
+            "$_fshw_show" "$(head -1 "$_fshw_err" | tr -d '\000-\037\177')" >&2
     elif [ "${_fshw_ns:-0}" -gt 0 ] 2>/dev/null; then
         printf '  warn: git heal: %s non-sample entries in %s/hooks — remove manually\n' \
-            "$_fshw_ns" "$(printf '%s' "$_fshw_gd" | tr -d '\000-\037\177')" >&2
+            "$_fshw_ns" "$_fshw_show" >&2
     fi
-    rm -f "$_fshw_err"
+    rm -f "$_fshw_out" "$_fshw_err"
     return 0
 }
 
