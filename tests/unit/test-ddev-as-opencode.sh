@@ -1453,13 +1453,15 @@ chmod 2775 "$RN/proj/.ddev/commands"
 check "reshare detect: pruned db_snapshots does not count (heal parity)" \
     sh -c ". \"\$1\" && ! ddev_reshare_needed \"\$2/proj/.ddev\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
 # 0.0.46a F6: description corrected — this pins find's UNKNOWN-user
-# error path (the stderr lands in the predicate's side file; since
-# #912 it prints its own skip note, muted here so the suite output
-# stays clean — output stays empty, `!` holds); the -user
-# filter's exclusivity against a live second user is real but would
-# need root to construct and stays unpinned.
+# error path. Since #912 the error lands in the predicate's side file;
+# since the tri-state contract (#1099 b D1) that answers the SKIP
+# verdict (rc 2 — the caller renders it as a counted row), not the
+# clean verdict (rc 1) the pin title's "no findings" wording once
+# meant. `!` accepts both, so the assertion holds either way; the
+# live second-user exclusivity is real but would need root to
+# construct and stays unpinned.
 if (. "$HANDOVER" && ! ddev_reshare_needed "$RN/proj/.ddev" "opencode-no-such-user-424242" 2>/dev/null); then
-    pass "reshare detect: unknown user yields no findings (find -user error path; live second-user exclusivity needs root)"
+    pass "reshare detect: unknown user answers the skip verdict (find -user error path; live second-user exclusivity needs root)"
 else
     fail "reshare detect: unknown user yields no findings (find -user error path; live second-user exclusivity needs root)"
 fi

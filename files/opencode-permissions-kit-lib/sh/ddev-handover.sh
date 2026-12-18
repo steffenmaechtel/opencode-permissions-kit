@@ -465,21 +465,25 @@ ddev_devowned_flag() {
 # generated subtrees are pruned like the heal itself (db_snapshots is
 # chmod 0777 by ddev, import dumps are transient). One capped entry is
 # enough (-quit); the .ddev start dir is included in the walk. Tri-state
-# rc contract: 0 = drift found, 1 = verified clean (the walk ran), 2 =
-# skipped — the scan could not run (unreadable subtree, vanished
-# mid-scan, mktemp failure, signal-killed walk) and the cause is in
-# $_drn_note for the caller to render as a counted row. The predicate
-# prints nothing: its only caller is status-core's share scan, a ui
-# context, where the counted row keeps a skipped scan from vanishing
-# behind a green summary (the #165 class).
+# rc contract: 0 = drift found, 1 = no drift — the walk ran clean, or
+# the entry guards refused (nothing to walk), 2 = skipped — the scan
+# could not run (unreadable subtree, vanished mid-scan, mktemp failure,
+# signal-killed walk) and the cause is in $_drn_note for the caller to
+# render as a counted row. The predicate prints nothing: its only
+# caller is status-core's share scan, a ui context, where the counted
+# row keeps a skipped scan from vanishing behind a green summary (the
+# #165 class).
 ddev_reshare_needed() {
     _drn_dir="${1:-}"
     _drn_user="${2:-}"
+    # The out-param reset precedes the entry guards: a guard return
+    # leaves a consistent state (no stale cause from a prior call
+    # surviving into the caller's rc-2 render on a later call).
+    _drn_hit=""
+    _drn_note=""
     [ -n "$_drn_dir" ] && [ -d "$_drn_dir" ] || return 1
     [ -n "$_drn_user" ] || return 1
     _drn_err=$(mktemp) || _drn_err=""
-    _drn_hit=""
-    _drn_note=""
     if [ -z "$_drn_err" ]; then
         _drn_note="group-write check skipped (mktemp failed — is \$TMPDIR writable?)"
         return 2
