@@ -1120,8 +1120,9 @@ p10_lane_c_hits() { # $1 root, $2 scope; loud on scan death (#519:
     # (skills-lint: scratch + .agents/skills; update-core: scratch
     # + files/; status: scratch + files/; wsl-exposure: files/;
     # workflows, line-length: explicit lists; sandbox-policy: an
-    # explicit tests/e2e '*.sh' walk -- prunes basename dumps since
-    # #596 (find -prune arm, closing the #593 b B2 latent false-red:
+    # explicit tests/e2e '*.sh' walk -- prunes basename dumps (#596)
+    # and cache (#1104) via find -prune arms (dumps closing the
+    # #593 b B2 latent false-red:
     # the historical green was content luck, not container ownership
     # -- dumps are readable on rootless/local checkouts, and a dumped
     # .sh with an unguarded rm-suffix shape would have false-redded
