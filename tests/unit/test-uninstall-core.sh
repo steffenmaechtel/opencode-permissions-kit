@@ -2307,6 +2307,20 @@ if [ -n "$_f2_bak_block" ]; then
     else
         fail "backup failure arm (got: $_out) (#211 f W2)"
     fi
+    # #978 channel leg: the WARNING row is a diagnostic — stderr, never
+    # the data channel. stderr discarded, the stdout capture must carry
+    # the stub's log row (the run happened) but NOT the WARNING text: a
+    # dropped >&2 interleaves it into `out=$(opk uninstall --yes)`
+    # captures, the issue's motivating scenario.
+    _out_so=$(F2BAKRC=1 _f2_bak_run 2>/dev/null) || true
+    _f2_ok=0
+    case "$_out_so" in *"WARNING: could not back up"*) _f2_ok=1 ;; esac
+    case "$_out_so" in *"log: agents backup FAILED before userdel: .agents (mkdir/cp)"*) ;; *) _f2_ok=1 ;; esac
+    if [ "$_f2_ok" -eq 0 ]; then
+        pass "agents-backup WARNING renders on stderr, stdout stays the data channel (#978)"
+    else
+        fail "agents-backup WARNING must not ride the stdout data channel (got: $_out_so) (#978)"
+    fi
     # LOWS-6 (#430): the mode re-assert sits in the THEN body, after the
     # ownership handover — its failure must degrade LOUD without
     # falsifying the backup claim (the copy already succeeded; routing
@@ -2395,6 +2409,25 @@ if [ -n "$_f2_bak_block" ]; then
     fi
 else
     fail "agents-backup loop extractable (#211 f W2)"
+fi
+
+# --- #978: every single-line WARNING row carries >&2 (class pin) --------------
+# The four agents-backup WARNING rows are the issue's named set; this
+# count guards all four at once — any row losing its redirect drops the
+# count below 4. The wrapped ${YELLOW} WARNING siblings and the WARN
+# continuation rows (redirect at the splice line's end) are covered by
+# their own behavioral arms above and stay outside this pattern by
+# spelling (the ${YELLOW} prefix). Line-level blindness, disclosed
+# (#1109 round a A1): the pattern matches `echo "WARNING:` and `>&2$`
+# on ONE physical line, so a FUTURE bare-WARNING row in the house
+# dq-splice form (echo literal and redirect split across the splice)
+# is invisible to this pin with AND without its redirect — such a row
+# needs its own behavioral arm; the four named rows have theirs.
+_un978_n="$(live_src "$LIB" | grep -c 'echo "WARNING:.*>&2$' || true)"
+if [ "$_un978_n" = 4 ]; then
+    pass "agents-backup WARNING rows render on stderr (count pin, #978)"
+else
+    fail "agents-backup WARNING rows must carry >&2 (count=$_un978_n expected 4) (#978)"
 fi
 
 # --- sudoers section arms, sourcing pin (moved from test-uninstall.sh) --------

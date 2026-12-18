@@ -121,10 +121,16 @@ else
     # constant prefixes stay verbatim (no label normalization here); the
     # bare echo spacers are constant text; ui_kv keeps its two-argument
     # %-14s format (already printf — equally safe, differently shaped).
+    # Channels mirror sh/ui.sh (#978): every severity renders on stdout
+    # like the renderer it stands in for. The old ui_error >&2 was a
+    # fossil of the pre-restyle `die() { echo … >&2; exit 1; }` it
+    # replaced (5912827f) — the channel was copied from the replaced
+    # code, never checked against the renderer (config.sh/update.sh/
+    # bin/opk aligned in one sweep).
     ui_info() { printf '%s\n' "  info     $1"; }
     ui_success() { printf '%s\n' "  success  $1"; }
     ui_warn() { printf '%s\n' "  warn     $1"; }
-    ui_error() { printf '%s\n' "  error     $1" >&2; }
+    ui_error() { printf '%s\n' "  error     $1"; }
     ui_detail() { printf '%s\n' "     $1"; }
     ui_section() {
         echo ""

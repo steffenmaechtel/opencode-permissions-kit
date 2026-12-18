@@ -1456,15 +1456,20 @@ un_user_remove() {
                             # undeliverable while the success echo below
                             # promised a restore. Loud like the chmod arm.
                             if ! sudo chown -R "$DEFAULT_USER" "$_un_ag_dir"; then
-                                echo "WARNING: could not hand the backup to '$DEFAULT_USER' — restoring needs sudo."
+                                # stderr like every WARN/WARNING sibling in
+                                # this file (#978): a diagnostic row, never
+                                # data — an `out=$(opk uninstall --yes)`
+                                # capture must not interleave it with the
+                                # success rows.
+                                echo "WARNING: could not hand the backup to '$DEFAULT_USER' — restoring needs sudo." >&2
                                 log "agents backup owner handover failed: $_un_ag_dir"
                             fi
                         else
-                            echo "WARNING: developer '$DEFAULT_USER' not found — backup stays agent/root-owned, restoring needs sudo."
+                            echo "WARNING: developer '$DEFAULT_USER' not found — backup stays agent/root-owned, restoring needs sudo." >&2
                             log "agents backup owner handover skipped: DEFAULT_USER '$DEFAULT_USER' missing"
                         fi
                         if ! sudo chmod 700 "$_un_ag_dir"; then
-                            echo "WARNING: could not enforce mode 700 on $_un_ag_dir_disp — check it before restoring from there."
+                            echo "WARNING: could not enforce mode 700 on $_un_ag_dir_disp — check it before restoring from there." >&2
                             log "agents backup mode assert failed: $_un_ag_dir"
                         fi
                         echo "Agent resources backed up: $_un_ag_dir_disp (restore with: cp -a $_un_ag_dir_disp/. ~/$_un_ag_dirname_disp/)"
@@ -1472,7 +1477,7 @@ un_user_remove() {
                     else
                         # Names the failing commands like the WARN siblings
                         # (#211 f W2 — review-f class sweep).
-                        echo "WARNING: could not back up $_un_ag_src_disp — its content will be deleted with the user (mkdir/cp failed)."
+                        echo "WARNING: could not back up $_un_ag_src_disp — its content will be deleted with the user (mkdir/cp failed)." >&2
                         log "agents backup FAILED before userdel: $_un_ag_dirname (mkdir/cp)"
                     fi
                 fi

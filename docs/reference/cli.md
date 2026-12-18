@@ -793,7 +793,12 @@ same way: a missing entry script fails with the not-found line ("…
 not found — is the kit installed?" is the message family, not
 status.sh's internal repair hint) and exit `1` — never the shell's raw
 missing-script failure, whose exit code (2 under dash) would collide
-with the warnings verdict. The same guards cover the
+with the warnings verdict. The not-found line itself rides the ui
+renderer's stdout channel — with an intact ui.sh and with the
+dispatcher's plain damaged-library fallback alike (issue #978: the
+fallback mirrors sh/ui.sh's channels, so a partially deployed kit
+never shifts severities between streams); the stdout discriminator
+above is unaffected because the row is not a verdict line. The same guards cover the
 found-but-unreadable shape (issue #946): an existing-but-unreadable
 entry script or sourced library (e.g. a half-deployed kit leaving a
 file root-owned 0600) refuses with the readable-guard line ("…
