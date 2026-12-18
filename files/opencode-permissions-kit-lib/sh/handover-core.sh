@@ -274,27 +274,30 @@ _ho_owalk() {
 # untouched (#759; what --dry-run announces must match what the run
 # does, the 0.0.39i F4 principle). Fail-soft by design: an unreadable
 # subtree or a failing helper suppresses the note — the note is
-# preview-only, the executor skip is the enforced arm (named-cause
-# mktemp guard per the shipped-code convention).
+# preview-only, the executor skip is the enforced arm.
 _ho_sealed_note() {
-    _hsn_t=$(mktemp "${TMPDIR:-/tmp}/opk-ho-note.XXXXXXXX") || {
-        echo "  note: sealed-pointer preview unavailable (mktemp failed — is \$TMPDIR writable?)" >&2
-        return 0
-    }
-    if command -v _tmp_track >/dev/null 2>&1; then
-        _tmp_track "$_hsn_t"
-    fi
-    find "$1" -name .git -type f -print >"$_hsn_t" 2>/dev/null || true
-    _hsn_n=0
-    while IFS= read -r _hsn_p; do
-        [ -n "$_hsn_p" ] || continue
-        _hsn_v=$(lsattr "$_hsn_p" 2>/dev/null)
-        _hsn_v=${_hsn_v%% *}
-        case "$_hsn_v" in
-            *i*) _hsn_n=$((_hsn_n + 1)) ;;
-        esac
-    done <"$_hsn_t"
-    rm -f "$_hsn_t"
+    # Newline-safe enumeration (#967 D7): the old preview wrote a
+    # `find -print` list and read it line-wise — a project path with an
+    # embedded LF split into two wrong rows, lsattr failed soft on
+    # both, and the sealed count missed (the note never printed). The
+    # count now rides the same find -exec per-file shape the enforced
+    # walks below use (newline-safe by construction — the path travels
+    # as one argv, never as a printed line): the worker probes one file
+    # per lsattr call and prints one marker row per sealed pointer; the
+    # parent counts marker rows. No temp file, no mktemp arm — an
+    # unwritable $TMPDIR cannot degrade the preview anymore; the
+    # fail-soft contract stays (an unreadable subtree or a failing
+    # helper yields an empty marker stream and no note).
+    _hsn_n=$(
+        find "$1" -name .git -type f -exec sh -c '
+            for _hsn_p in "$@"; do
+                _hsn_v=$(lsattr "$_hsn_p" 2>/dev/null)
+                case "${_hsn_v%% *}" in
+                *i*) printf "x\n" ;;
+                esac
+            done
+        ' _ {} + 2>/dev/null | wc -l
+    )
     if [ "$_hsn_n" -gt 0 ]; then
         # Display twin (#1076 pr 3, the ledger's numeric B row): a loop
         # counter — digits only, no byte hostility possible; C0+DEL for

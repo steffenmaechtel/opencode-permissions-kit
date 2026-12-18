@@ -1759,6 +1759,24 @@ echo keep >"$_ho759/tree/wt/file"
 touch "$_ho759/tree/.git.nailed" "$_ho759/tree/classic/.git.nailed"
 chmod 600 "$_ho759/tree/.git" "$_ho759/tree/wt/.git" "$_ho759/tree/file" "$_ho759/tree/wt/file"
 chmod 700 "$_ho759/tree/classic/.git"
+# D7 fixture (#967): a project path with an EMBEDDED NEWLINE. The old
+# line-wise preview split it into two wrong rows and missed its sealed
+# pointer entirely; the find -exec worker must see it as one argv. The
+# LF byte is built per the fixture rule (a bare $(printf '\n') is empty
+# — command substitution strips trailing newlines) and self-checked:
+# a wrong NL byte would silently turn the count pins into no-ops.
+NL=$(printf '\nX')
+NL=${NL%X}
+_ho759_nl="$_ho759/tree/proj${NL}line"
+mkdir -p "$_ho759_nl"
+printf 'gitdir: /var/tmp/ho759-storage/nl.git\n' >"$_ho759_nl/.git"
+touch "$_ho759_nl/.git.nailed"
+chmod 600 "$_ho759_nl/.git"
+if [ "$(printf '%s' "$NL" | od -An -tx1 | tr -d ' \n')" = "0a" ]; then
+    pass "D7 fixture: the project name carries exactly one LF byte"
+else
+    fail "D7 fixture: NL byte wrong ($(printf '%s' "$NL" | od -An -tx1))"
+fi
 cat >"$_ho759/bin/lsattr" <<'EOS'
 #!/bin/sh
 for _la in "$@"; do
@@ -1805,13 +1823,15 @@ else
     fail "759 owalk: a non-sealed entry missed its chown (log: $(cat "$_ho759/owalk.log" 2>/dev/null))"
 fi
 # dry-run preview note (the 0.0.39i F4 match rule): the sealed pointer
-# is announced as untouched — count 1 (the unnailed reg never counts).
+# is announced as untouched — count 2 since #967 D7: the EMBEDDED-NEWLINE
+# project's pointer now counts too (the old line-wise preview split its
+# path and missed it; revert the find -exec worker and this reds at 1).
 _ho759_note="$(PATH="$_ho759/bin:$PATH" sh -c '. "$1" && _ho_sealed_note "$2"' \
     _ "$HOCORE" "$_ho759/tree" 2>&1)"
-if printf '%s\n' "$_ho759_note" | grep -qF 'would leave 1 sealed .git pointer(s) untouched'; then
-    pass "759 dry-run note: the sealed pointer is announced as untouched"
+if printf '%s\n' "$_ho759_note" | grep -qF 'would leave 2 sealed .git pointer(s) untouched'; then
+    pass "759 dry-run note: both sealed pointers announced, newline project counted (#967 D7)"
 else
-    fail "759 dry-run note: sealed pointer not announced (got: $_ho759_note)"
+    fail "759 dry-run note: sealed count wrong (got: $_ho759_note)"
 fi
 # wiring pin: the note rides the REAL dry-run branch — the direct-drive
 # above pins the function alone; deleting the branch call stays green
@@ -1819,8 +1839,8 @@ fi
 _ho759_dry="$(OPK_INSTALL_CONF="$WORK/install.conf" PATH="$_ho759/bin:$PATH" \
     "$BIN/opk" handover me "$_ho759/tree" --dry-run 2>&1 || true)"
 if printf '%s\n' "$_ho759_dry" | grep -qF 'would hand over' &&
-    printf '%s\n' "$_ho759_dry" | grep -qF 'would leave 1 sealed .git pointer(s) untouched'; then
-    pass "759 dry-run wiring: the sealed-pointer note rides the preview"
+    printf '%s\n' "$_ho759_dry" | grep -qF 'would leave 2 sealed .git pointer(s) untouched'; then
+    pass "759 dry-run wiring: the sealed-pointer note rides the preview (#967 D7)"
 else
     fail "759 dry-run wiring: note missing from the preview (got: $_ho759_dry)"
 fi
@@ -1975,13 +1995,17 @@ if [ "$_ho759c2_rc" -ne 0 ] &&
 else
     fail "C4 gwalk: failure not loud (rc=$_ho759c2_rc out=$_ho759c2_out)"
 fi
-# C5: the note helper's mktemp arm executes its named-cause degrade.
-_ho759c5_out="$(TMPDIR="$_ho759/nonexistent-tmpdir" \
+# C5 (re-pinned for the #967 D7 shape): the note no longer touches
+# mktemp — an unwritable TMPDIR cannot degrade the preview. The old
+# mktemp arm died with the find -print temp file; this drive reddens
+# if that shape ever returns (the degrade message would come back and
+# the note would vanish).
+_ho759c5_out="$(TMPDIR="$_ho759/nonexistent-tmpdir" PATH="$_ho759/bin:$PATH" \
     sh -c '. "$1" && _ho_sealed_note "$2"' _ "$HOCORE" "$_ho759/tree" 2>&1)"
-if printf '%s\n' "$_ho759c5_out" | grep -qF 'sealed-pointer preview unavailable (mktemp failed'; then
-    pass "C5 note: mktemp failure degrades with the named cause (#761 a C5)"
+if printf '%s\n' "$_ho759c5_out" | grep -qF 'would leave 2 sealed .git pointer(s) untouched'; then
+    pass "C5 note: TMPDIR-independent count, no mktemp degrade arm (#967 D7)"
 else
-    fail "C5 note: mktemp arm silent (got: $_ho759c5_out)"
+    fail "C5 note: preview degraded or missing (got: $_ho759c5_out)"
 fi
 # C6: a .git-named FILE operand is refused at validation — both
 # spellings (B2: slashed AND bare, resolved against the cwd); the
