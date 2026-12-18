@@ -68,9 +68,11 @@ else
     # Channels mirror sh/ui.sh exactly (#978): its ui_warn/ui_error
     # render through _ui_label's plain printf on stdout, so the fallback
     # twins do too — a damaged-lib run must emit identical severities on
-    # identical channels as a healthy run (the pre-#978 >&2 was a fossil
-    # of the bare `echo … >&2` dispatcher errors f0aa3b68 replaced, not
-    # a renderer decision). ui_confirm below keeps stderr because ui.sh's
+    # identical channels as a healthy run. The pre-#978 >&2 was never a
+    # renderer decision: ui_error's came from the bare `echo … >&2`
+    # dispatcher errors f0aa3b68 replaced (the channel was copied from
+    # the replaced rows), ui_warn's from 342afed0 following that
+    # in-block precedent. ui_confirm below keeps stderr because ui.sh's
     # ui_confirm prompts on stderr.
     ui_error() { printf '%s\n' "  error    $1"; }
     ui_info() { printf '%s\n' "  info     $1"; }

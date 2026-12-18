@@ -1957,8 +1957,9 @@ else
 fi
 # C6: a .git-named FILE operand is refused at validation — both
 # spellings (B2: slashed AND bare, resolved against the cwd); the
-# capture keeps BOTH streams (B3: production ui_error writes stdout,
-# the fake lib's fallback stderr — a stdout-discard would false-red).
+# capture keeps BOTH streams (B3: production ui_error writes stdout
+# via ui.sh and the fake lib's fallback ui_error rides stdout too
+# since #978 — a stdout-discard would false-red on either renderer).
 _ho759c6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" \
     "$BIN/opk" handover me "$_ho759/tree/.git" 2>&1 || true)"
 if printf '%s\n' "$_ho759c6_out" | grep -qF 'refusing .git pointer'; then

@@ -2417,7 +2417,12 @@ fi
 # count below 4. The wrapped ${YELLOW} WARNING siblings and the WARN
 # continuation rows (redirect at the splice line's end) are covered by
 # their own behavioral arms above and stay outside this pattern by
-# spelling (the ${YELLOW} prefix).
+# spelling (the ${YELLOW} prefix). Line-level blindness, disclosed
+# (#1109 round a A1): the pattern matches `echo "WARNING:` and `>&2$`
+# on ONE physical line, so a FUTURE bare-WARNING row in the house
+# dq-splice form (echo literal and redirect split across the splice)
+# is invisible to this pin with AND without its redirect — such a row
+# needs its own behavioral arm; the four named rows have theirs.
 _un978_n="$(live_src "$LIB" | grep -c 'echo "WARNING:.*>&2$' || true)"
 if [ "$_un978_n" = 4 ]; then
     pass "agents-backup WARNING rows render on stderr (count pin, #978)"
