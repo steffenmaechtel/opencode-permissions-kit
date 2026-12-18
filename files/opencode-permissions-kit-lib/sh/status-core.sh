@@ -1437,6 +1437,21 @@ status_section_advisories() {
             ui_kv_warn "advisories database" "not checked — kit file sh/advisories.sh outdated (fix: sudo opk update)"
             return 0
         fi
+        # A present lib can also lose its RECORDS while keeping the
+        # probe functions (#1000 U9 — damaged merge, partial write): the
+        # presence gate above passes, advisories_matching comes back
+        # empty over the empty database, and the body renders the
+        # FALSE-GREEN "no known advisory affects this install" row while
+        # the freshness diff inflates the upstream-new warn over nothing
+        # (probed: functions + empty records render the ok row
+        # verbatim). Probe the database content itself: zero usable
+        # opencode records route to the counted-warn shape instead.
+        ADV_KNOWN_N=$(advisories_ids opencode | grep -c . || true)
+        if [ "${ADV_KNOWN_N:-0}" -eq 0 ]; then
+            ui_section "Security advisories"
+            ui_kv_warn "advisories database" "not checked — sh/advisories.sh carries no records (fix: sudo opk update)"
+            return 0
+        fi
         ui_section "Security advisories"
         # Installed version: probed fresh through the kit's sudo path (same
         # BOUNDED pattern as the wrapper's check — 0.0.43b W3: a wedged 2.x

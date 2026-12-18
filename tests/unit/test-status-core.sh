@@ -1566,9 +1566,21 @@ fi
 # deliberately NO sudo, NO timeout, NO curl (every network / privilege
 # probe degrades deterministically instead of hitting the host's tools).
 # 9.9.9 is beyond every shipped range -> ok row.
+# 9.9.9 is beyond every shipped range -> ok row.
+# cut, sort, tail and tr ride the harness PATH since #1000 U9: they are
+# REAL dependencies of the shipped advisories internals (cut in
+# advisories_matching/advisories_ids, sort AND tail in
+# advisories_version_cmp, tr in advisory_range_holds) — the old
+# stat/grep/sed/head PATH made those calls fail silently, the ok row
+# rendered over a matching that never ran (12 "cut: not found" errors
+# on the pre-fix host: the pin was green vacuously, the U9 class inside
+# the harness itself), and without tail version_cmp answers "lt" for
+# every pair (the empty _avc_hi falls to the lt branch — every range
+# "holds", 9.9.9 reads AFFECTED). The U9 record-count gate, which calls
+# advisories_ids on every run, surfaced the flaw.
 ADV="$WORK/adv"
 mkdir -p "$ADV/sh" "$ADV/bin" "$WORK/advbin"
-for _t in stat grep sed head; do
+for _t in stat grep sed head cut sort tail tr; do
     ln -s "$(command -v "$_t")" "$WORK/advbin/$_t"
 done
 cp "$REPO_FILES/sh/advisories.sh" "$ADV/sh/"
@@ -1595,6 +1607,34 @@ if printf '%s' "$_out" | grep -q 'opencode 9.9.9' &&
     pass "advisories: healthy binary renders the no-advisory ok row"
 else
     fail "advisories: healthy-binary leg broken (out=$(printf '%s' "$_out" | head -5))"
+fi
+# U9 (#1000): a present lib that lost its RECORDS while keeping the
+# probe functions (damaged merge / partial write) passes the
+# function-presence gate, ADV_HITS comes back empty over the empty
+# database, and the section used to render the FALSE-GREEN ok row
+# (probed verbatim on the pre-fix code) while the freshness diff
+# inflated the upstream-new warn over nothing. The record-count gate
+# routes the shape to its counted warn row instead. Fixture: the real
+# lib with every record commented out — the parsers skip '#'-lines, so
+# the functions stay real and the database reads empty.
+sed 's/^opencode|/#opencode|/' "$REPO_FILES/sh/advisories.sh" >"${ADV:?}/sh/advisories.sh"
+_out=$(_adv_run || true)
+if printf '%s' "$_out" | grep -q 'carries no records' &&
+    printf '%s' "$_out" | grep -q 'COUNTS warn=1' &&
+    ! printf '%s' "$_out" | grep -q 'no known advisory affects this install'; then
+    pass "advisories: a records-empty lib fires the counted warn, no false green (#1000 U9)"
+else
+    fail "advisories: records-empty lib must warn counted, not render the ok row (out=$(printf '%s' "$_out" | head -5)) (#1000 U9)"
+fi
+# control: the real database restores the ok row (the legs below need
+# the healthy shape back).
+cp "$REPO_FILES/sh/advisories.sh" "${ADV:?}/sh/advisories.sh"
+_out=$(_adv_run || true)
+if printf '%s' "$_out" | grep -q 'no known advisory affects this install' &&
+    printf '%s' "$_out" | grep -q 'COUNTS warn=0'; then
+    pass "advisories: the real database returns the ok row (U9 control)"
+else
+    fail "advisories: ok row must return with the real database (out=$(printf '%s' "$_out" | head -5)) (U9 control)"
 fi
 # missing binary: the C1/#166 gate — counted warn, upgrade-opencode fix
 rm -f "${ADV:?}/bin/opencode"
@@ -1645,7 +1685,9 @@ else
     fail "control arm: hostile stdio not effective -- the #510 pins would pass vacuously"
 fi
 mkdir -p "$WORK/advbin510"
-for _t in stat grep sed head cat python3; do
+# cut, sort, tail, tr: real advisories internals — the advbin repair
+# comment names the gap and the mechanisms (#1000 U9).
+for _t in stat grep sed head cut sort tail tr cat python3; do
     ln -s "$(command -v "$_t")" "$WORK/advbin510/$_t" 2>/dev/null || true
 done
 printf '#!/bin/sh\ncat "%s"\n' "$WORK/adv-feed-nb.json" >"$WORK/advbin510/curl"

@@ -650,6 +650,127 @@ check "openchamber-secure exempts kit-owned symlinks (F3)" [ "$_ocb_n" -ge 3 ]
 _rh_n="$(live_src "$OCCORE" | grep -c 'restart OpenChamber if it is running' || true)"
 check "openchamber-secure prints the restart hint on every completing path (0.0.47c C2)" [ "$_rh_n" -ge 4 ]
 
+# S2 (#1000): the settings-pin greps run as ROOT over developer-home
+# bytes — under the whole-home project-root opt-in (path-sane.sh's
+# walker) the agent can plant a FIFO at the settings path as a STANDING
+# file, and grep would open it as root and block until a writer appears
+# (verifier probe: grep -q on a writer-less FIFO -> rc 124). The
+# classification ([ -L ] first, then [ -f ]) gates every grep site: a
+# planted special file skips LOUD instead of hanging, absence stays the
+# silent no-pin case. Functional: the leftover-scan tail is extracted
+# (from the getent home resolution on — the /etc policy write sits
+# before it, nothing in the tail touches a real-tree path), the dev
+# home resolves to scratch via the getent stub, and each arm drives the
+# tail in a child sh under timeout — a regression back to the ungated
+# grep dies rc 124, the discriminator. Budget note: LOW severity, the
+# five-leg fixture exceeds the ~30-line pin-cost cap — the issue's fix
+# shape prescribes the classify-before-root-grep model with the
+# FIFO-probe verifier, the override arm applies (conventions.md,
+# "Pin-cost budget"), disclosed here per rule.
+OCS="$WORK/oc-s2"
+mkdir -p "$OCS"
+_ocs_tail="$(sed -n '/^    _oc_home=\$(getent passwd/,/^}/p' "$OCCORE" | sed '$d')"
+_ocs_drv() { # <home> <yes|ask> <bypass|nobypass>
+    timeout 10 sh -c '
+        OCS_HOME="$1"
+        ui_error() { echo "error: $*" >&2; }
+        ui_info() { :; }
+        ui_success() { echo "success: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        ui_confirm() { return 1; }
+        getent() {
+            [ "$1" = passwd ] && [ "$2" = ocsdev ] &&
+                printf "x:x:1000:100::%s:/bin/sh\n" "$OCS_HOME"
+        }
+        oc_bypass_bin() { [ "$OCS_BYPASS" = 1 ]; }
+        OCS_BYPASS=0
+        [ "$3" = bypass ] && OCS_BYPASS=1
+        OC_YES=false
+        [ "$2" = yes ] && OC_YES=true
+        _oc_duser=ocsdev
+        eval "$4"
+    ' sh "$1" "$2" "$3" "$_ocs_tail" 2>&1
+}
+# FIFO arm — the planted standing file, no bypass binaries: the root
+# run completes (rc 0, never 124) and the skip is loud down to the
+# degraded summary row.
+OCSF="$OCS/fifo"
+mkdir -p "$OCSF/.config/openchamber"
+mkfifo "$OCSF/.config/openchamber/settings.json"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSF" yes nobypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'settings pin not checked' &&
+    printf '%s' "$_ocs_out" | grep -qF 'is not a regular file' &&
+    printf '%s' "$_ocs_out" | grep -qF 'no leftover bypass binaries found (settings pin not checked above)' &&
+    printf '%s' "$_ocs_out" | grep -qF 'restart OpenChamber if it is running'; then
+    pass "openchamber: a planted FIFO at the settings path skips loud, the run completes (#1000 S2)"
+else
+    fail "openchamber FIFO arm (rc=$_ocs_rc got: $_ocs_out) (#1000 S2)"
+fi
+# Symlink arm — a settings path symlinked to a real pin file: the link
+# is NOT followed (the target carries the pin, the skip fires anyway).
+OCSS="$OCS/symlink"
+mkdir -p "$OCSS/.config/openchamber"
+printf '"opencodeBinary": "x"\n' >"$OCSS/.config/openchamber/real.json"
+ln -s real.json "$OCSS/.config/openchamber/settings.json"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSS" yes nobypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'settings pin not checked' &&
+    printf '%s' "$_ocs_out" | grep -qF 'is a symlink (user-managed or planted)' &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'settings pin: "opencodeBinary" in'; then
+    pass "openchamber: a symlink at the settings path skips loud, the target is not read (#1000 S2)"
+else
+    fail "openchamber symlink arm (rc=$_ocs_rc got: $_ocs_out) (#1000 S2)"
+fi
+# Regular-file control — the green flow is unchanged: the pin is
+# listed, the (stubbed) consent declines, no skip row.
+OCSR="$OCS/regular"
+mkdir -p "$OCSR/.config/openchamber"
+printf '"opencodeBinary": "x"\n' >"$OCSR/.config/openchamber/settings.json"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSR" ask nobypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'settings pin: "opencodeBinary" in' &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'settings pin not checked' &&
+    printf '%s' "$_ocs_out" | grep -qF 'restart OpenChamber if it is running'; then
+    pass "openchamber: a regular settings file with a pin is still detected and listed (#1000 S2 control)"
+else
+    fail "openchamber regular-file control (rc=$_ocs_rc got: $_ocs_out) (#1000 S2)"
+fi
+# Absent-file control — no settings file stays the silent no-pin case
+# with the original summary row.
+OCSA="$OCS/absent"
+mkdir -p "$OCSA/.config/openchamber"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSA" yes nobypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'no leftover bypass files found' &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'settings pin not checked'; then
+    pass "openchamber: an absent settings file stays the silent no-pin case (#1000 S2 control)"
+else
+    fail "openchamber absent-file control (rc=$_ocs_rc got: $_ocs_out) (#1000 S2)"
+fi
+# Recheck arm — the issue's second grep site: binaries present, the
+# consent answered --yes, the FIFO sits at the settings path. The
+# binaries are removed, the post-consent recheck skips instead of
+# hanging (pre-fix this leg blocked forever at the recheck grep).
+OCSW="$OCS/recheck"
+mkdir -p "$OCSW/.config/openchamber"
+mkfifo "$OCSW/.config/openchamber/settings.json"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSW" yes bypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'success: bypass binaries removed' &&
+    printf '%s' "$_ocs_out" | grep -qF 'settings pin not checked' &&
+    printf '%s' "$_ocs_out" | grep -qF 'restart OpenChamber if it is running'; then
+    pass "openchamber: the post-consent recheck skips a planted FIFO instead of hanging (#1000 S2)"
+else
+    fail "openchamber recheck arm (rc=$_ocs_rc got: $_ocs_out) (#1000 S2)"
+fi
+
 # unknown flag for openchamber-secure aborts before elevation (runs as
 # non-root with the fake sudo, so the flag check fires first). Direct
 # call: run_kit swallows stderr, ui_error writes to stderr.

@@ -2870,9 +2870,12 @@ fi
 # harness appends only the closing fi) the section still renders. The
 # fixture lib DEFINES the two probes: a healthy shape — since #461 a
 # Q3 an empty (truncated) advisories.sh correctly fires the outdated
-# gate instead of rendering the section.
+# gate instead of rendering the section. Since #1000 U9 the real guard
+# head also probes the record count (advisories_ids), so the healthy
+# stub prints one id line — an empty id list would fire the new
+# records gate and break the control.
 mkdir -p "$_a165_dir/sh"
-printf 'advisories_matching() { :; }\nadvisories_ids() { :; }\n' >"$_a165_dir/sh/advisories.sh"
+printf 'advisories_matching() { :; }\nadvisories_ids() { echo GHSA-stub-id; }\n' >"$_a165_dir/sh/advisories.sh"
 _a165_out=$(_a165_run "$_a165_dir" || true)
 if [ -z "$_a165_out" ]; then
     pass "#165: present advisories lib keeps the fallback silent (control)"

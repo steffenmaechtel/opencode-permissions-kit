@@ -80,7 +80,10 @@ third-party app behavior:
   other content is never overwritten by an update. `opk uninstall` removes
   it only when the file is still byte-identical to the pin the kit wrote
   (apart from trailing blank lines)
-  (a file you extended or replaced stays).
+  (a file you extended or replaced stays). The settings pin is only read
+  when `~/.config/openchamber/settings.json` is a regular file — a symlink
+  or anything else at that path skips the settings step with a warning
+  (the bypass binaries are still handled).
 
 The manual equivalent of what the command writes:
 
