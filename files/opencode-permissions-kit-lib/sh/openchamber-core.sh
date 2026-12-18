@@ -173,11 +173,31 @@ openchamber_core() {
         fi
     done
     _oc_settings="$_oc_home/.config/openchamber/settings.json"
-    if grep -q '"opencodeBinary"' "$_oc_settings" 2>/dev/null; then
+    # Classify before the root grep (#1000 S2): the whole-home
+    # project-root opt-in (path-sane.sh's walker) makes every file under
+    # the developer home agent-writable, so the settings path can carry
+    # a planted FIFO as a STANDING file — grep would open it as root and
+    # block until a writer appears (the root run hangs; probed rc 124).
+    # Only a regular, non-symlink file is read (the update-core
+    # marker-grep discipline: [ -L ] first, then [ -f ]); absence stays
+    # the silent no-pin case, everything else skips loud. The surviving
+    # classify->grep window is the accepted house shape.
+    _oc_st_skip=""
+    if [ -L "$_oc_settings" ]; then
+        ui_warn "settings pin not checked: $_oc_settings is a symlink (user-managed or planted)"
+        _oc_st_skip=1
+    elif [ -e "$_oc_settings" ] && [ ! -f "$_oc_settings" ]; then
+        ui_warn "settings pin not checked: $_oc_settings is not a regular file"
+        _oc_st_skip=1
+    elif grep -q '"opencodeBinary"' "$_oc_settings" 2>/dev/null; then
         _oc_found="x$_oc_found"
     fi
     if [ -z "$_oc_found" ]; then
-        ui_detail "no leftover bypass files found"
+        if [ -n "$_oc_st_skip" ]; then
+            ui_detail "no leftover bypass binaries found (settings pin not checked above)"
+        else
+            ui_detail "no leftover bypass files found"
+        fi
         ui_detail "restart OpenChamber if it is running (full stop + start)"
         exit 0
     fi
@@ -187,8 +207,12 @@ openchamber_core() {
         oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn" &&
             ui_detail "  $_oc_home/.opencode/bin/$_ocn"
     done
-    grep -q '"opencodeBinary"' "$_oc_settings" 2>/dev/null &&
+    # Same classification (#1000 S2) — no root grep on a non-regular
+    # file (the skip row above already named it).
+    if [ ! -L "$_oc_settings" ] && [ -f "$_oc_settings" ] &&
+        grep -q '"opencodeBinary"' "$_oc_settings" 2>/dev/null; then
         ui_detail "  settings pin: \"opencodeBinary\" in $_oc_settings"
+    fi
     if [ "$OC_YES" != true ]; then
         # (#370 a E3): default n (the conventions' system-change
         # direction, agent/conventions.md "Interactive prompts" —
@@ -208,7 +232,11 @@ openchamber_core() {
             rm -f "$_oc_home/.opencode/bin/$_ocn"
     done
     ui_success "bypass binaries removed (if present)"
-    if grep -q '"opencodeBinary"' "$_oc_settings" 2>/dev/null; then
+    # Reclassified at the recheck (#1000 S2): the consent prompt sat
+    # between the first scan and here — the path's state can have
+    # changed under the prompt.
+    if [ ! -L "$_oc_settings" ] && [ -f "$_oc_settings" ] &&
+        grep -q '"opencodeBinary"' "$_oc_settings" 2>/dev/null; then
         # Guard and execution share ONE resolution context (#244 f W2,
         # the e-S1 class): the guard runs inside the sudo context, so
         # a secure_path that differs from the caller's PATH cannot make
