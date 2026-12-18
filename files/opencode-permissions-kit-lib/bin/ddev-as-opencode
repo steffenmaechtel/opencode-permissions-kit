@@ -41,8 +41,10 @@ OPENCODE_DOCKER_HOST=""
 OPENCODE_PODMAN_SOCKET=""
 # -r joins -f (#946, the resolver class): the caller is the agent user
 # (the uid gate below), so the caller-side probe is exact -- a mode-000
-# conf falls to the empty extraction (2>/dev/null above) and the
-# canonical defaults stand.
+# conf takes the unreadable WARN arm below and the canonical defaults
+# stand; the helper's 2>/dev/null serves the check→read race (a
+# permission flip between the -r probe and the sed), not the mode-000
+# case.
 if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
     _dau_v="$(_dau_conf_get OPENCODE_USER)"
     [ -n "$_dau_v" ] && OPENCODE_USER="$_dau_v"

@@ -218,10 +218,11 @@ un_context_load() {
     DEFAULT_USER=""
     OPENCODE_GROUP=""
     _unc_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
-    # -r joins -f (#946, the resolver class): a mode-000 conf falls to
-    # the empty extractions (2>/dev/null above) -- the unreadable arm
-    # warns and the defaults apply (the maximally-robust uninstall
-    # doctrine).
+    # -r joins -f (#946, the resolver class): a mode-000 conf takes
+    # the unreadable WARN arm and the defaults apply (the
+    # maximally-robust uninstall doctrine); the helper's 2>/dev/null
+    # serves the check→read race (a permission flip between the -r
+    # probe and the sed), not the mode-000 case.
     if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
         trace "reading $INSTALL_CONF"
         _unc_v="$(_unc_get OPENCODE_USER)"

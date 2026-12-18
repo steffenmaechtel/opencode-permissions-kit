@@ -298,6 +298,11 @@ _ho_sealed_note() {
             done
         ' _ {} + 2>/dev/null | wc -l
     )
+    # wc shape discipline (round a B2): GNU and busybox print a bare
+    # digit on stdin, but a column-padding wc (the BSD shape) would
+    # leave leading spaces in the count AND the rendered note below —
+    # strip the longest space-ending prefix so both stay digit-only.
+    _hsn_n=${_hsn_n##* }
     if [ "$_hsn_n" -gt 0 ]; then
         # Display twin (#1076 pr 3, the ledger's numeric B row): a loop
         # counter — digits only, no byte hostility possible; C0+DEL for

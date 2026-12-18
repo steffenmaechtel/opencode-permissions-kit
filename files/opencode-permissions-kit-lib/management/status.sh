@@ -217,9 +217,10 @@ OPENCODE_PODMAN_SOCKET=""
 KIT_CHANNEL=""
 DDEV_VERSION=""
 _stc_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
-# -r joins -f (#946, the resolver class): a mode-000 conf falls to the
-# empty extractions (2>/dev/null above) -- the unreadable arm warns and
-# degrades to the defaults.
+# -r joins -f (#946, the resolver class): a mode-000 conf takes the
+# unreadable WARN arm and degrades to the defaults; the helper's
+# 2>/dev/null serves the check→read race (a permission flip between
+# the -r probe and the sed), not the mode-000 case.
 if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
     _stc_v="$(_stc_get VERSION)"
     [ -n "$_stc_v" ] && VERSION="$_stc_v"

@@ -10,21 +10,34 @@
 # (#967 D9/D5), a $-expansion line ABORTED every set -u/-eu reader
 # whole (rc 2, #967 U7), and a caller-exported key survived a conf
 # lacking it (#973 A1–A3). The conversion wave closed the named sites;
-# this suite reddens when any site reverts, or a new whole-file source
-# appears — the learnings.md "When a rule fails" escalation, the
-# test-conf-reader-strip.sh sibling shape.
+# this suite reddens when a converted site reverts or a new whole-file
+# source appears — the learnings.md "When a rule fails" escalation, the
+# test-conf-reader-strip.sh sibling shape. DETECTOR REACH (#1113 a B1,
+# honestly scoped): the `.`/`source` command spellings (including
+# command-substitution and eval-cat forms) with an operand naming the
+# conf, plus a one-hop variable dataflow (a variable assigned from a
+# conf path in the same file, later `.`- or `source`-commanded).
+# Beyond the reach, deliberately accepted: a conf path reaching a
+# source through two variable hops or through argv — the per-site
+# helper floors below still guard the seven converted sites directly.
 #
 # Arms:
 #   1. corpus  — zero live whole-file sources over the shipped shell
 #                corpus (continuation-joined view, comment lines
 #                skipped: a commented source is dead, the strip-gate
-#                detector comment model)
-#   2. floors  — the conversion sites still carry their extraction
+#                detector comment model); the scanner's rc is observed
+#                — a dying python fails the arm (#1113 a C1)
+#   2. scanner self-probes — the escape spellings the round-a review
+#                probed (indirect var, $(. , eval-cat, source) redden
+#                the detector; a dying scanner reddens the rc arm)
+#   3. floors  — the conversion sites still carry their extraction
 #                helpers, and the helper family keeps a site floor
-#   3. drives  — the caller-export leak stays closed per site (the
+#                (6 converted + handover-core's _ho_getconf = 7)
+#   4. drives  — the caller-export leak stays closed per site (the
 #                pre-init + extraction block, extracted and driven
-#                hermetically); metachar bytes stay data; a set -u
-#                reader survives a $-expansion conf line
+#                hermetically under a controlled PATH); metachar bytes
+#                stay data; a set -u reader survives a $-expansion
+#                conf line
 # Run: sh tests/unit/test-conf-source-seam.sh
 set -u
 
@@ -48,9 +61,12 @@ echo ""
 # --- 1. the shipped corpus: no whole-file conf source -------------------------
 # The scan joins backslash continuations BEFORE matching (the sweep
 # discipline: the house dq-splice puts operands on the second physical
-# line) and skips comment lines. The pattern keys on the `.` command
-# with an install.conf operand — any spelling of the variable or the
-# literal path.
+# line) and skips comment lines. The detector (#1113 a B1, widened):
+# (a) any `.` or `source` command — including command-substitution and
+# eval-cat forms — whose operand names the conf; (b) a one-hop
+# variable dataflow: a variable assigned from a conf path in the same
+# file, later `.`- or `source`-commanded. The scanner's rc is observed
+# (#1113 a C1): a dying python fails the arm instead of false-greening.
 set --
 for f in "$REPO/files/install.sh" "$REPO/files/etc/umask.sh" \
     "$LIB"/bin/* \
@@ -66,9 +82,17 @@ cat >"$_scan" <<'PY'
 import re
 import sys
 
-pat = re.compile(
-    r'(^|[;&|)\s])\.\s+[^#\n]*(INSTALL_CONF|install\.conf)'
-)
+# Command spellings: `.` or `source`, at a command position (line
+# start or after a statement separator), including inside a command
+# substitution (the `(` prefix) and the eval-cat indirection.
+cmd = re.compile(r'(^|[;&|)(\s])(?:\.|source)\s+[^#\n]*(INSTALL_CONF|install\.conf)')
+evl = re.compile(r'(^|[;&|)(\s])eval\s+[^#\n]*(INSTALL_CONF|install\.conf)')
+# One-hop variable dataflow: VAR="...install.conf..." (or from
+# $INSTALL_CONF) creates a conf-carrying name; a later `.`/`source`
+# command on exactly that name flags.
+asn = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)=(\"[^\n#]*|\'[^\n#]*|[^\n#]*)'
+                 r'(INSTALL_CONF|/[\w./-]*install\.conf)')
+use = re.compile(r'(^|[;&|)(\s])(?:\.|source)\s+["\']?\$([A-Za-z_][A-Za-z0-9_]*)["\']?\s*$')
 for path in sys.argv[1:]:
     try:
         src = open(path, encoding="utf-8", errors="replace").read()
@@ -76,17 +100,67 @@ for path in sys.argv[1:]:
         print("%s: unreadable (%s)" % (path, e))
         continue
     joined = src.replace("\\\n", "")
+    carriers = set()
     for lineno, line in enumerate(joined.splitlines(), 1):
         if line.lstrip().startswith("#"):
             continue
-        if pat.search(line):
+        if cmd.search(line) or evl.search(line):
             print("%s:%d: %s" % (path, lineno, line.strip()))
+            continue
+        m = asn.search(line)
+        if m:
+            carriers.add(m.group(1))
+    if carriers:
+        for lineno, line in enumerate(joined.splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            m = use.search(line.strip())
+            if m and m.group(2) in carriers:
+                print("%s:%d: %s" % (path, lineno, line.strip()))
 PY
-_rows="$(python3 "$_scan" "$@")"
-if [ -z "$_rows" ]; then
+_css_scan_rc=0
+_rows="$(python3 "$_scan" "$@" 2>/dev/null)" || _css_scan_rc=$?
+if [ "$_css_scan_rc" -ne 0 ]; then
+    fail "corpus: scanner died (rc=$_css_scan_rc — python3 missing? run sh tests/check-host.sh)"
+elif [ -z "$_rows" ]; then
     pass "corpus: no whole-file install.conf source in shipped shell"
 else
     fail "corpus: whole-file conf source(s) remain ($(printf '%s' "$_rows" | tr '\n' ';'))"
+fi
+
+# --- 1b. scanner self-probes: the escape spellings redden (#1113 a B1) ---------
+# The round-a review probed five escape shapes against the first-draft
+# detector; these arms pin the widened reach. Sabotage shape: the
+# constructs written EXACTLY as the review probed them — a detector
+# regression that loses an arm reds here, not in the corpus (the
+# corpus is clean either way).
+_probe="$WORK/probe-escape.sh"
+cat >"$_probe" <<'EOF'
+_css_conf_v="/etc/opencode-permissions-kit/install.conf"
+. "$_css_conf_v"
+VAR="$(. "$INSTALL_CONF"; echo hi)"
+eval "$(cat "$INSTALL_CONF")"
+source "$INSTALL_CONF"
+. "$INSTALL_CONF"
+EOF
+_rows="$(python3 "$_scan" "$_probe" 2>/dev/null)"
+if [ "$(printf '%s' "$_rows" | grep -c ':' || true)" -ge 5 ]; then
+    pass "scanner: all five escape spellings flag (indirect var, \$(., eval-cat, source, direct)"
+else
+    fail "scanner: escape spelling(s) missed (rows=$(printf '%s' "$_rows" | tr '\n' ';'))"
+fi
+# The rc arm (#1113 a C1): a dying scanner fails the corpus branch —
+# the capture shape with || rc, over a scanner that exits non-zero.
+cat >"$WORK/scan-die.py" <<'PY'
+import sys
+sys.exit(3)
+PY
+_css_die_rc=0
+_rows="$(python3 "$WORK/scan-die.py" "$_probe" 2>/dev/null)" || _css_die_rc=$?
+if [ "$_css_die_rc" -ne 0 ]; then
+    pass "scanner rc discipline: a dying python reddens the corpus arm (C1)"
+else
+    fail "scanner rc discipline: rc discarded (C1)"
 fi
 
 # --- 2. floors: the conversion sites keep their extraction helpers ------------
@@ -112,9 +186,11 @@ check_live "setup-container-backend extracts OPENCODE_USER inline" "$SCB" -qF 's
 # Site floor over the helper family (a count, so it rides live_src):
 # the repo reorg that empties the class must redden here, not pass
 # green over zero sites.
+# (#1113 a B3): handover-core's _ho_getconf IS the idiom's origin site —
+# it rides the floor like the converted six (7 sites total).
 _nsites="$(live_src "$STATUS_SH" "$CONFIG_SH" "$UPDATE_SH" "$UNINSTALL_CORE" \
-    "$WRAPPER" "$DAU" | grep -c 's/\^\$1=//p' || true)"
-if [ "${_nsites:-0}" -ge 6 ]; then
+    "$WRAPPER" "$DAU" "$LIB/sh/handover-core.sh" | grep -c 's/\^\$1=//p' || true)"
+if [ "${_nsites:-0}" -ge 7 ]; then
     pass "floors: the helper family holds ${_nsites} sites (6 converted + _ho_getconf)"
 else
     fail "floors: helper family collapsed (sites=${_nsites:-0})"
@@ -126,6 +202,16 @@ fi
 # and asserts the pre-init + extraction shape: caller exports die on a
 # conf lacking the keys. The extraction anchors are the wave's block
 # comments — one per site, drift-guarded by the helper greps above.
+# (#1113 a A4): the drives eval EXTRACTED SHIPPED CODE, so
+# they run under a CONTROLLED PATH — a scratch bin carrying the
+# blocks' few externals (sh, sed, tail) as symlinks, never the
+# inherited host PATH.
+CSS_BIN="$WORK/drive-bin"
+mkdir -p "$CSS_BIN"
+for _css_ext in sh sed tail; do
+    _css_real="$(command -v "$_css_ext")" && ln -s "$_css_real" "$CSS_BIN/$_css_ext"
+done
+unset _css_ext _css_real
 CSS_CONF="$WORK/drive-install.conf"
 
 css_drive() {
@@ -137,7 +223,7 @@ css_drive() {
     _css_body="$2"
     shift 2
     printf '%s\n' "$_css_body" >"$CSS_CONF"
-    env INSTALL_CONF="$CSS_CONF" "$@" \
+    env INSTALL_CONF="$CSS_CONF" PATH="$CSS_BIN" "$@" \
         sh -c 'trace() { :; }; eval "$1"; printf "U=[%s] D=[%s] G=[%s] C=[%s] V=[%s] I=[%s] OCP=[%s] DV=[%s]\n" \
             "${OPENCODE_USER:-}" "${DEFAULT_USER:-}" "${OPENCODE_GROUP:-}" \
             "${CONTAINER_BACKEND:-}" "${VERSION:-}" "${INSTALLED_VERSION:-}" \
@@ -214,7 +300,7 @@ rm -f "$_css_mark"
 # (rc 2) while it whole-file sourced the conf.
 printf 'OPENCODE_USER=$XDG_RUNTIME_DIR\n' >"$CSS_CONF"
 _css_u7_rc=0
-_css_u7="$(env -u XDG_RUNTIME_DIR INSTALL_CONF="$CSS_CONF" \
+_css_u7="$(env -u XDG_RUNTIME_DIR INSTALL_CONF="$CSS_CONF" PATH="$CSS_BIN" \
     sh -c 'set -u; eval "$1"; printf "U=[%s]\n" "${OPENCODE_USER:-}"' \
     sh "$_blk_status" 2>&1)" || _css_u7_rc=$?
 if [ "$_css_u7_rc" -eq 0 ] && [ "$_css_u7" = 'U=[$XDG_RUNTIME_DIR]' ]; then

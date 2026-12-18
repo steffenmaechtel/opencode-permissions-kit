@@ -115,7 +115,6 @@ if [ -f "$INSTALL_CONF" ]; then
     fi
     unset _scb_v
 fi
-OPENCODE_USER="${OPENCODE_USER:-opencode}"
 # Shape-gate the conf/env value (#860 F18, the ddev-as-opencode
 # sibling idiom). Flag shapes split against the two probes below
 # (probed, #890 a C1): bare `id "-n"` fails rc 1 — pre-fix the

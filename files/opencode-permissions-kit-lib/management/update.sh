@@ -1137,7 +1137,6 @@ if [ -f "$INSTALL_CONF" ]; then
     unset _upd_v
 fi
 DEFAULT_USER="${DEFAULT_USER:-${SUDO_USER:-$(whoami)}}"
-OPENCODE_USER="${OPENCODE_USER:-opencode}"
 # Shape-gate the conf value (#243 e X1 mirror, pr-00263 a F2b): the
 # conf is root-owned but hand-editable; a shape-invalid value feeds the
 # id check, the sudo -u hop and the ddev-handover argv over the

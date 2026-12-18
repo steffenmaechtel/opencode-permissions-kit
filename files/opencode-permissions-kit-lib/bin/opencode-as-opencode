@@ -63,8 +63,10 @@ KIT_CHANNEL=""
 _wbc_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
 # -r joins -f (#946, the resolver class): the wrapper runs as the
 # INVOKING user (the sudo hop happens later, inside the core) -- a
-# mode-000 conf falls to the empty extractions (2>/dev/null above) and
-# the pre-init defaults stand.
+# mode-000 conf takes the unreadable WARN arm below and the pre-init
+# defaults stand; the helper's 2>/dev/null serves the check→read race
+# (a permission flip between the -r probe and the sed), not the
+# mode-000 case.
 if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
     _wbc_v="$(_wbc_get VERSION)"
     [ -n "$_wbc_v" ] && VERSION="$_wbc_v"
@@ -89,7 +91,12 @@ fi
 # wrapper's resolved socket, never the invoking shell's own exports
 # (#935 W5): a disabled, unreachable or daemonless backend runs every arm
 # without either variable -- the printed verdict must stay true about the
-# env the session runs with.
+# env the session runs with. Placement after the conf read still names
+# an invariant worth recording: conf bytes are DATA under the
+# single-key extraction (only the six stamped keys are ever assigned),
+# so a hand-edited DOCKER_HOST conf line is inert by construction —
+# the unset here is what keeps the INVOKE SHELL's export out, not a
+# conf line.
 unset DOCKER_HOST XDG_RUNTIME_DIR
 
 # Container backend: docker-rootless or podman-rootless only. Unknown/missing

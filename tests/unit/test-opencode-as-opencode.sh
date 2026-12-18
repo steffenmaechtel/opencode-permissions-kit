@@ -1418,15 +1418,18 @@ else
 fi
 
 # --- #935 W4: conf-key reads have explicit empty-default semantics -----------
-# The entry sources install.conf WHOLE-FILE: a key the conf does not carry
-# stays at whatever the CALLING shell exported (the source only assigns
-# the keys the conf carries). The entry unsets the keys it consumes BEFORE
-# the source, so "${VAR:-}" means "not stamped by the conf", never "the
-# caller's export" — a conf lacking CONTAINER_BACKEND used to hand the
-# session the caller's exported backend. Behavioral drive: the conf-source
-# block (INSTALL_CONF= .. the backend case's esac) is extracted, the conf
-# literal rewritten to a scratch conf, and the seam driven from both sides
-# (#497 d N2 rewrite discipline, hermeticity asserted).
+# Since the conf-idiom conversion (#967 D9/#973 seam close) the entry
+# reads install.conf by single-key extraction behind pre-initialized
+# keys: a key the conf does not carry stays at its pre-init value, and
+# a CALLING-shell export of a consumed key cannot survive a conf that
+# lacks it — "${VAR:-}" means "not stamped by the conf", never "the
+# caller's export" (pre-conversion the whole-file source left the
+# caller's exported backend standing — a conf lacking
+# CONTAINER_BACKEND used to hand the session that value). Behavioral
+# drive: the conf-read block (INSTALL_CONF= .. the backend case's
+# esac) is extracted, the conf literal rewritten to a scratch conf,
+# and the seam driven from both sides (#497 d N2 rewrite discipline,
+# hermeticity asserted).
 echo ""
 echo "--- entry env contract (#935 W4/W5) ---"
 
@@ -1501,12 +1504,12 @@ rm -f "$_W4_D9MARK"
 # the disabled/unreachable/daemonless backend arms reached the bare exec
 # with nothing exported, so the invoking shell's own exports survived
 # env_reset into the agent session the wrapper had just announced as
-# container-less. The entry unsets both AFTER the conf source and before
+# container-less. The entry unsets both AFTER the conf read and before
 # any section runs (#972 a B2+D2: the version/help passthrough execs are
 # among the covered execs); the resolved branch re-exports the kit's own
 # values (overwrite, not append). Behavioral drive: the entry head block
-# (the W4 extraction carries both unsets + the conf source) then the exec
-# tail with the sudo exec rewritten to a recorder script (#497 d N2
+# (the W4 extraction carries both unsets + the conf-read block) then the
+# exec tail with the sudo exec rewritten to a recorder script (#497 d N2
 # rewrite discipline, hermeticity asserted).
 _W5_TAIL="$(sed -n '/^if \[ -n "\$CONTAINER_DOCKER_HOST" \]; then$/,$p' "$WRAPPER_FILE")"
 _W5_TAILSCRIPT="$TMPDIR/w5-tail.sh"
@@ -1542,7 +1545,7 @@ else
 fi
 
 # w5_run <docker-host> <xdg> <env assignment...> — run the entry head (the
-# W4 extraction carries both unsets + the conf source) then the rewritten
+# W4 extraction carries both unsets + the conf-read block) then the rewritten
 # tail, the entry's real order, with the resolver's run-state values and
 # the caller's exports.
 w5_run() {

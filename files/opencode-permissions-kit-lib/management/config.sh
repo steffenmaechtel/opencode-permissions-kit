@@ -225,8 +225,9 @@ OPENCODE_DOCKER_HOST=""
 OPENCODE_PODMAN_SOCKET=""
 _cfg_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
 # -r joins -f (#946 round a C1, the sibling-loop shape): a mode-000 conf
-# falls to the empty extractions (2>/dev/null above) -- the unreadable
-# arm warns and the defaults below apply.
+# takes the unreadable WARN arm and the defaults below apply; the
+# helper's 2>/dev/null serves the check→read race (a permission flip
+# between the -r probe and the sed), not the mode-000 case.
 if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
     _cfg_v="$(_cfg_get VERSION)"
     [ -n "$_cfg_v" ] && VERSION="$_cfg_v"
@@ -252,7 +253,6 @@ fi
 # the stamp — a clean stamp shows as written.
 VERSION="$(printf '%s' "${VERSION:-}" | tr -c 'A-Za-z0-9_.-' '?')"
 DEFAULT_USER="${DEFAULT_USER:-${SUDO_USER:-$(whoami)}}"
-OPENCODE_USER="${OPENCODE_USER:-opencode}"
 # Shape-gate the conf value (#243 e X1 mirror, pr-00263 a F2b): the
 # conf is root-owned but hand-editable; a shape-invalid value silently
 # defangs the agent-home refusal in project_path_sane and feeds the
