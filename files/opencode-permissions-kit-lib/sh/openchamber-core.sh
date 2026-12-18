@@ -88,19 +88,26 @@ openchamber_core() {
         ui_info "existing /etc/openchamber/policy.json diverges from the kit pin — replacing it"
     fi
     mkdir -p /etc/openchamber
-    # Staging-dir ownership gate (issue #933 S4, the staged-write link
-    # discipline's dir half): mkdir -p on a PRE-EXISTING dir leaves owner
-    # and mode untouched — a third-party OpenChamber deployment's
-    # service-account /etc/openchamber lets its owner pre-plant a symlink
-    # at the pid-predictable temp name below and turn the root open into
-    # a write-through-link. Refuse loud before staging — this command's
-    # whole job is the pin, so it fails instead of staging unsafely (the
-    # final mv arm is safe but never reached from here). A stat failure
-    # answers empty -> non-zero -> refuse (fail-closed).
+    # Staging-dir gate (issue #933 S4, the staged-write link discipline's
+    # dir half; pr-01110 a F1 widens it to the mode): mkdir -p on a
+    # PRE-EXISTING dir leaves owner and mode untouched — a third-party
+    # OpenChamber deployment's service-account /etc/openchamber (or a
+    # root-owned dir with group/other write bits) lets a non-root writer
+    # pre-plant a symlink at the pid-predictable temp name below and turn
+    # the root open into a write-through-link. Refuse loud before staging
+    # — this command's whole job is the pin, so it fails instead of
+    # staging unsafely (the final mv arm is safe but never reached from
+    # here). A stat failure answers empty -> refuse (fail-closed). The
+    # mode compare zero-pads BEFORE the bitwise and (probed: unpadded
+    # "1777" is decimal in shell arithmetic and masks the bits).
     _oc_dir_owner="$(stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""
-    if [ "$_oc_dir_owner" != "0" ]; then
-        ui_error "openchamber-secure: /etc/openchamber is not root-owned — refusing to stage the policy pin there"
-        ui_detail "adopt it: sudo chown root:root /etc/openchamber, then re-run opk openchamber-secure"
+    _oc_dir_mode="$(stat -c %a /etc/openchamber 2>/dev/null)" || _oc_dir_mode=""
+    if [ "$_oc_dir_owner" != "0" ] || [ -z "$_oc_dir_mode" ] ||
+        [ "$((0$_oc_dir_mode & 0022))" -ne 0 ]; then
+        ui_error "openchamber-secure: /etc/openchamber is not root-owned or allows non-root writes""\
+ — refusing to stage the policy pin there"
+        ui_detail "adopt it: sudo chown root:root /etc/openchamber""\
+ && sudo chmod go-w /etc/openchamber, then re-run opk openchamber-secure"
         exit 1
     fi
     # Planted-directory gate (#1035 W2, the ensure_local_file gate's

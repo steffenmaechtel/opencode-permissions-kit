@@ -213,11 +213,12 @@ the sudoers re-deploy), and a lexicographically later sudoers.d
 fragment still overrides both lines.
 
 The symlink name is only ever claimed when it is absent, already the
-kit's own link, or a regular file whose content is byte-identical to the
-freshly rendered grant — a foreign file at the name (for example a
-narrowed standalone copy an admin installed to narrow the grant) is left
-untouched, the deploy refuses with an error, and the kit grant stays
-inactive until that file is removed and install/update re-run.
+kit's own link, or a regular file whose content is identical to the
+freshly rendered grant apart from trailing blank lines — a foreign file
+at the name (for example a narrowed standalone copy an admin installed
+to narrow the grant) is left untouched, the deploy refuses with an
+error, and the kit grant stays inactive until that file is removed and
+install/update re-run.
 
 ## /etc/profile.d/
 

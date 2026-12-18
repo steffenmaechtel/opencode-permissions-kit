@@ -1038,18 +1038,19 @@ do_plan_phase() {
     fi
 
     sudo mkdir -p /etc/opencode-permissions-kit
-    # Recorded residual (issue #933 S4 class sweep, accepted): every
-    # CONFDIR staging open (the .opk-new.$$ conf temps here, update-core's
-    # install.conf twin, config.sh's rewrites, sudoers-deploy's
-    # .sudoers.XXXXXXXX stage, staged_write's default stage) assumes this
-    # dir is root-owned. mkdir -p leaves a PRE-EXISTING dir's owner
-    # untouched — but the name is kit-namespaced with no third-party
-    # ecosystem that would chown it (unlike /etc/openchamber, whose
-    # deployments legitimately hand the dir to a service account and get
-    # the S4 ownership gate at every arm): creating it foreign-owned
-    # requires root in the first place, so the residual sits behind a
-    # root-only precondition and is documented here instead of gated at
-    # each of the five staging sites.
+    # Recorded residual (issue #933 S4 class sweep, accepted; enumeration
+    # completed per pr-01110 a F3): every CONFDIR staging open (the
+    # .opk-new.$$ conf temps here, update-core's install.conf twin,
+    # config.sh's rewrites, sudoers-deploy's .sudoers.XXXXXXXX stage,
+    # staged_write's default stage, git-protection-core's two
+    # install.conf staging twins) assumes this dir is root-owned.
+    # mkdir -p leaves a PRE-EXISTING dir's owner untouched — but the name
+    # is kit-namespaced with no third-party ecosystem that would chown it
+    # (unlike /etc/openchamber, whose deployments legitimately hand the
+    # dir to a service account and get the S4 ownership gate at every
+    # arm): creating it foreign-owned requires root in the first place,
+    # so the residual sits behind a root-only precondition and is
+    # documented here instead of gated at each of the staging sites.
     if [ -n "$PROJECTS_ROOTS" ]; then
         # Atomic write (#482 F19 sweep, config.sh's projects_remove
         # shape): a kill mid-tee left a truncated projects.conf whose
@@ -2752,11 +2753,14 @@ do_deploy_phase() {
     # openchamber divergence-gate direction, 0.0.47a F1) — the admin's
     # content is never clobbered silently, the rows name the adoption path.
     if kit_link_owned /usr/local/bin/opencode; then
+        _oc_wrapper_claimed=1
         sudo ln -sf "$LIBDIR/bin/opencode-as-opencode" /usr/local/bin/opencode
         ui_success "wrapper installed: /usr/local/bin/opencode -> $_lib_disp/bin/opencode-as-opencode"
         log "wrapper symlink: /usr/local/bin/opencode -> $LIBDIR/bin/opencode-as-opencode"
     else
-        ui_warn "wrapper NOT installed: /usr/local/bin/opencode exists and is not kit-owned — left untouched"
+        _oc_wrapper_claimed=0
+        ui_warn "wrapper NOT installed: /usr/local/bin/opencode is not kit-owned""\
+ (or the ownership gate was unavailable) — left untouched"
         ui_detail "adopt the kit wrapper: move that file aside and re-run install"
         log "wrapper symlink SKIPPED: /usr/local/bin/opencode not kit-owned"
     fi
@@ -2771,14 +2775,16 @@ do_deploy_phase() {
         ui_success "cli installed: opk -> $_lib_disp/bin/opk"
         log "cli symlink: /usr/local/bin/opk -> $LIBDIR/bin/opk"
     else
-        ui_warn "cli NOT installed: /usr/local/bin/opk exists and is not kit-owned — left untouched"
+        ui_warn "cli NOT installed: /usr/local/bin/opk is not kit-owned""\
+ (or the ownership gate was unavailable) — left untouched"
         ui_detail "adopt the kit cli: move that file aside and re-run install"
         log "cli symlink SKIPPED: /usr/local/bin/opk not kit-owned"
     fi
     if kit_link_owned /usr/local/bin/opencode-permissions-kit; then
         sudo rm -f /usr/local/bin/opencode-permissions-kit
     else
-        ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned — left untouched"
+        ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned""\
+ (or the ownership gate was unavailable) — left untouched"
         log "legacy cli removal SKIPPED: /usr/local/bin/opencode-permissions-kit not kit-owned"
     fi
 
@@ -2803,21 +2809,39 @@ do_deploy_phase() {
         else
             ui_info "Pinning OpenChamber to the kit wrapper ..."
             sudo mkdir -p /etc/openchamber
-            # Staging-dir ownership gate (issue #933 S4, the staged-write
-            # link discipline's dir half): mkdir -p on a PRE-EXISTING dir
-            # leaves owner and mode untouched — a third-party OpenChamber
-            # deployment's service-account /etc/openchamber lets its owner
-            # pre-plant a symlink at the pid-predictable temp name below
-            # and turn the root tee into a write-through-link. Refuse the
-            # stage on a non-root-owned dir — the admin-owned situation is
-            # skipped loud like the divergence gate above (fail-closed: no
-            # temp is opened); the final mv arm is safe but never reached
-            # from here.
+            # Staging-dir gate (issue #933 S4, the staged-write link
+            # discipline's dir half; pr-01110 a F1 widens it to the mode):
+            # mkdir -p on a PRE-EXISTING dir leaves owner and mode
+            # untouched — a third-party OpenChamber deployment's
+            # service-account /etc/openchamber (or a root-owned dir with
+            # group/other write bits) lets a non-root writer pre-plant a
+            # symlink at the pid-predictable temp name below and turn the
+            # root tee into a write-through-link. Refuse the stage on a
+            # non-root-owned or writable dir — the admin-owned situation
+            # is skipped loud like the divergence gate above (fail-closed:
+            # no temp is opened); the final mv arm is safe but never
+            # reached from here. The mode compare zero-pads BEFORE the
+            # bitwise and (probed: unpadded "1777" is decimal in shell
+            # arithmetic and masks the bits).
             _oc_dir_owner="$(sudo stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""
-            if [ "$_oc_dir_owner" != "0" ]; then
-                ui_warn "openchamber policy pin NOT applied: /etc/openchamber is not root-owned — the kit does not stage there"
-                ui_detail "adopt it: sudo chown root:root /etc/openchamber, then re-run install"
-                log "openchamber policy pin SKIPPED: staging dir not root-owned"
+            _oc_dir_mode="$(sudo stat -c %a /etc/openchamber 2>/dev/null)" || _oc_dir_mode=""
+            if [ "$_oc_dir_owner" != "0" ] || [ -z "$_oc_dir_mode" ] ||
+                [ "$((0$_oc_dir_mode & 0022))" -ne 0 ]; then
+                ui_warn "openchamber policy pin NOT applied: /etc/openchamber is not root-owned""\
+ or allows non-root writes — the kit does not stage there"
+                ui_detail "adopt it: sudo chown root:root /etc/openchamber""\
+ && sudo chmod go-w /etc/openchamber, then re-run install"
+                log "openchamber policy pin SKIPPED: staging dir not root-secure"
+            elif [ "${_oc_wrapper_claimed:-1}" != 1 ]; then
+                # Pin coherence (pr-01110 a F6): the wrapper claim above
+                # was skipped (foreign file at /usr/local/bin/opencode) —
+                # the pin would name the kit wrapper while actually
+                # directing OpenChamber at the foreign binary. Skip loud;
+                # openchamber-secure stays the explicit force tool.
+                ui_warn "openchamber policy pin NOT applied: /usr/local/bin/opencode is not the kit wrapper""\
+ (foreign file at the name — see the wrapper skip above)"
+                ui_detail "adopt the kit wrapper first, then re-run install to write the pin"
+                log "openchamber policy pin SKIPPED: the pinned name is not the kit wrapper"
             elif sudo test -d /etc/openchamber/policy.json; then
                 echo "  error: /etc/openchamber/policy.json is a directory — cannot write the pin" >&2
                 exit 1

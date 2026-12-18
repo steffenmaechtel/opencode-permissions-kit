@@ -1015,8 +1015,16 @@ done
 # alias name (issue #933 S1). Fail-CLOSED policy-gate semantics — when
 # the probe is unavailable the only safe answer is "not owned" (rc 1),
 # so the claim skips loud and a foreign file can never be unlinked
-# through a missing gate.
-[ -n "$_sbl" ] || kit_link_owned() { return 1; }
+# through a missing gate. Guarded by AVAILABILITY, not the $_sbl load
+# flag (pr-01110 a F4): a sourced PRE-WAVE deployed library sets $_sbl
+# without defining this function, so a load-flag guard would leave the
+# claims rc-127ing into the skip rows; the stub answers LOUD (the
+# agent_home_sane family shape) instead of silently.
+command -v kit_link_owned >/dev/null 2>&1 || kit_link_owned() {
+    echo "error: kit_link_owned unavailable (secure-binary.sh incomplete)""\
+ — bin-name claim gates closed, claims skip loudly" >&2
+    return 1
+}
 
 # Shared library deployment manifest (what ships into $LIBDIR, from
 # ONE list — install.sh deploys through it too). Same lookup order as

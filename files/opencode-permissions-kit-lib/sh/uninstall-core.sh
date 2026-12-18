@@ -268,22 +268,43 @@ un_sudoers_remove() {
     echo "--- Removing sudoers ---"
     _un_partial=""
     _un_revert_failed=0
-    un_rc_q "rm sudoers" sudo rm -f /etc/sudoers.d/opencode-permissions-kit
-    if [ -z "$_un_partial" ]; then
-        echo "sudoers removed."
-        log "sudoers removed: /etc/sudoers.d/opencode-permissions-kit"
-    else
-        # Display twin (#1076 pr 1, the Tier-B echo family): the WARN
-        # renders $_un_partial — a comma+space joined list of kit-defined
-        # step labels (the un_rc_q accumulation; a live hostile value
-        # enters only via assignment drift), so the C0+DEL value idiom,
-        # NOT the A4 path strip (A4 masks every inter-label space — the
-        # #1085 roots-list lesson). Clean kit labels pass unchanged. The
-        # raw value stays the log row's currency: the log() channel
-        # scrub (this wave) covers the log arm.
-        _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
-        echo "WARN: sudoers removal failed ($_un_partial_disp) — remove manually: /etc/sudoers.d/opencode-permissions-kit" >&2
-        log "sudoers removal FAILED ($_un_partial)"
+    # Kit-ownership gate (pr-01110 a F2, the install/update foreign-name
+    # gate's uninstall twin): the kit's sudoers.d name is the symlink
+    # every kit since 0.0.10 wrote — CONFDIR/sudoers. Only that link
+    # (dangling included — readlink reads the link, not the target) goes;
+    # a foreign regular file at the name — realistically an admin's
+    # narrowed standalone copy, the exact content the install gate
+    # refuses to clobber — or a foreign symlink survives with a row,
+    # like every sibling destructive arm in this file. The probes ride
+    # the rm's authority (sudo — the #198 a W1 rule, same shape as the
+    # legacy gate below: /etc/sudoers.d is 0750 on hardened hosts).
+    if sudo test -L /etc/sudoers.d/opencode-permissions-kit; then
+        if [ "$(sudo readlink /etc/sudoers.d/opencode-permissions-kit 2>/dev/null || true)" = \
+            "/etc/opencode-permissions-kit/sudoers" ]; then
+            un_rc_q "rm sudoers" sudo rm -f /etc/sudoers.d/opencode-permissions-kit
+            if [ -z "$_un_partial" ]; then
+                echo "sudoers removed."
+                log "sudoers removed: /etc/sudoers.d/opencode-permissions-kit"
+            else
+                # Display twin (#1076 pr 1, the Tier-B echo family): the WARN
+                # renders $_un_partial — a comma+space joined list of kit-defined
+                # step labels (the un_rc_q accumulation; a live hostile value
+                # enters only via assignment drift), so the C0+DEL value idiom,
+                # NOT the A4 path strip (A4 masks every inter-label space — the
+                # #1085 roots-list lesson). Clean kit labels pass unchanged. The
+                # raw value stays the log row's currency: the log() channel
+                # scrub (this wave) covers the log arm.
+                _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+                echo "WARN: sudoers removal failed ($_un_partial_disp) — remove manually: /etc/sudoers.d/opencode-permissions-kit" >&2
+                log "sudoers removal FAILED ($_un_partial)"
+            fi
+        else
+            echo "WARN: /etc/sudoers.d/opencode-permissions-kit is a foreign symlink — left untouched" >&2
+            log "sudoers.d name NOT removed: /etc/sudoers.d/opencode-permissions-kit not kit-owned"
+        fi
+    elif sudo test -e /etc/sudoers.d/opencode-permissions-kit; then
+        echo "WARN: /etc/sudoers.d/opencode-permissions-kit is not kit-owned — left untouched" >&2
+        log "sudoers.d name NOT removed: /etc/sudoers.d/opencode-permissions-kit not kit-owned"
     fi
 
     # Legacy pre-0.0.10 kit names (0.0.43a F5): kits before v0.0.10 wrote

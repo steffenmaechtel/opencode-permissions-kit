@@ -590,18 +590,18 @@ _ocw2_block="$(sed -n '/^    mkdir -p \/etc\/openchamber$/,/^    ui_success "pol
 _ocw2_leak="$(printf '%s' "$_ocw2_block" | grep -F '/etc/openchamber' || true)"
 if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
     pass "openchamber policy block extractable + scratch-prefixed (#1035 W2)"
-    _ocw2_drv() { # $1 = the fake stat uid (0 = root-owned, 33 = foreign)
-        _oc_stat_fake="$1" sh -c '
+    _ocw2_drv() { # $1 = the fake stat uid, $2 = the fake stat mode
+        _oc_stat_fake="$1" _oc_mode_fake="$2" sh -c '
             ui_error() { echo "error: $*" >&2; }
             ui_detail() { echo "detail: $*" >&2; }
             ui_info() { :; }
             ui_success() { :; }
-            stat() { echo "$_oc_stat_fake"; }
+            stat() { if [ "$2" = %a ]; then echo "$_oc_mode_fake"; else echo "$_oc_stat_fake"; fi; }
             eval "$1"
         ' sh "$_ocw2_block" 2>&1
     }
     # Green leg: the flip lands the pin, nothing stranded beside it.
-    _ocw2g_out="$(_ocw2_drv 0)" || true
+    _ocw2g_out="$(_ocw2_drv 0 755)" || true
     if [ "$(cat "$_ocw2/policy.json" 2>/dev/null)" = '{ "opencodeBinary": "/usr/local/bin/opencode" }' ] &&
         [ "$(ls -A "$_ocw2")" = "policy.json" ] &&
         ! printf '%s' "$_ocw2g_out" | grep -qF 'error:'; then
@@ -614,9 +614,9 @@ if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
     # stays empty (no temp, no pin).
     rm -f "${_ocw2:?}/policy.json"
     _ocw2o_rc=0
-    _ocw2o_out="$(_ocw2_drv 33)" || _ocw2o_rc=$?
+    _ocw2o_out="$(_ocw2_drv 33 755)" || _ocw2o_rc=$?
     if [ "$_ocw2o_rc" -ne 0 ] &&
-        printf '%s' "$_ocw2o_out" | grep -qF 'is not root-owned — refusing to stage the policy pin there' &&
+        printf '%s' "$_ocw2o_out" | grep -qF 'is not root-owned or allows non-root writes — refusing to stage the policy pin there' &&
         [ -z "$(find "$_ocw2" -mindepth 1 -print -quit 2>/dev/null)" ]; then
         pass "openchamber: a non-root-owned staging dir refuses before staging (#933 S4)"
     else
@@ -625,13 +625,27 @@ if [ -n "$_ocw2_block" ] && [ -z "$_ocw2_leak" ]; then
     # Planted leg: refusal named, the dir stays empty (no twin inside).
     mkdir -p "$_ocw2/policy.json"
     _ocw2p_rc=0
-    _ocw2p_out="$(_ocw2_drv 0)" || _ocw2p_rc=$?
+    _ocw2p_out="$(_ocw2_drv 0 755)" || _ocw2p_rc=$?
     if [ "$_ocw2p_rc" -ne 0 ] &&
         printf '%s' "$_ocw2p_out" | grep -qF "$_ocw2/policy.json is a directory — cannot install the policy pin into it" &&
         [ -z "$(find "$_ocw2/policy.json" -mindepth 1 -print -quit 2>/dev/null)" ]; then
         pass "openchamber: a directory at the pin name refuses loud before staging (#1035 W2)"
     else
         fail "openchamber planted-directory arm (rc=$_ocw2p_rc out=$_ocw2p_out) (#1035 W2)"
+    fi
+    # Mode-gap leg (pr-01110 a F1): a ROOT-owned but group/world-writable
+    # dir (uid 0, mode 1777) refuses like the owner gap — the dir stays
+    # empty (no temp, no pin). The planted leg's directory comes down
+    # first: the empty-dir assert below owns the whole scratch.
+    rmdir "${_ocw2:?}/policy.json"
+    _ocw2m_rc=0
+    _ocw2m_out="$(_ocw2_drv 0 1777)" || _ocw2m_rc=$?
+    if [ "$_ocw2m_rc" -ne 0 ] &&
+        printf '%s' "$_ocw2m_out" | grep -qF 'is not root-owned or allows non-root writes — refusing to stage the policy pin there' &&
+        [ -z "$(find "$_ocw2" -mindepth 1 -print -quit 2>/dev/null)" ]; then
+        pass "openchamber: a root-owned group/world-writable staging dir refuses too (pr-01110 a F1)"
+    else
+        fail "openchamber mode-gap arm (rc=$_ocw2m_rc out=$_ocw2m_out ls=$(ls -A "$_ocw2")) (pr-01110 a F1)"
     fi
 else
     fail "openchamber policy block extraction/sandbox (empty or unrewritten path:$_ocw2_leak) (#1035 W2)"

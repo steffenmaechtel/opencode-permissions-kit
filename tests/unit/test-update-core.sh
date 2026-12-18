@@ -261,9 +261,9 @@ else
 fi
 _cl_skip=$(_cl_run 1 || true)
 if ! printf '%s\n' "$_cl_skip" | grep -q '^SUDO: ' &&
-    printf '%s\n' "$_cl_skip" | grep -qF 'warn: wrapper symlink NOT refreshed: /usr/local/bin/opencode exists and is not kit-owned — left untouched' &&
-    printf '%s\n' "$_cl_skip" | grep -qF 'warn: cli symlink NOT refreshed: /usr/local/bin/opk exists and is not kit-owned — left untouched' &&
-    printf '%s\n' "$_cl_skip" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned — left untouched' &&
+    printf '%s\n' "$_cl_skip" | grep -qF 'warn: wrapper symlink NOT refreshed: /usr/local/bin/opencode is not kit-owned (or the ownership gate was unavailable) — left untouched' &&
+    printf '%s\n' "$_cl_skip" | grep -qF 'warn: cli symlink NOT refreshed: /usr/local/bin/opk is not kit-owned (or the ownership gate was unavailable) — left untouched' &&
+    printf '%s\n' "$_cl_skip" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned (or the ownership gate was unavailable) — left untouched' &&
     printf '%s\n' "$_cl_skip" | grep -qF 'log: legacy cli removal SKIPPED'; then
     pass "cli-links section: foreign names skip loud with no sudo call (#933 S1)"
 else
@@ -1631,6 +1631,7 @@ _w2ocg_out=$(OPENCHAMBER_POLICY=yes sh -c '
         case "$1" in
             test) return 1 ;;
             stat) shift; [ "$1" = -c ] && [ "$2" = '%u' ] && echo 0 && return 0
+                [ "$1" = -c ] && [ "$2" = '%a' ] && echo 755 && return 0
                 return 1 ;;
             mkdir | chown | chmod) return 0 ;;
             tee) shift; printf "TEE %s\n" "$1" >&2 ;;
@@ -1662,6 +1663,7 @@ _w2ocp_out=$(OPENCHAMBER_POLICY=yes sh -c '
         case "$1" in
             test) return 0 ;;
             stat) shift; [ "$1" = -c ] && [ "$2" = '%u' ] && echo 0 && return 0
+                [ "$1" = -c ] && [ "$2" = '%a' ] && echo 755 && return 0
                 return 1 ;;
             cat) shift; [ "$1" = /etc/openchamber/policy.json ] &&
                 printf "%s" "{ \"opencodeBinary\": \"/usr/local/bin/opencode\" }" ;;
@@ -1689,13 +1691,14 @@ fi
 _w2oco_out=$(OPENCHAMBER_POLICY=yes sh -c '
     ui_warn() { echo "warn: $*"; }
     ui_info() { :; }
-    ui_detail() { :; }
+    ui_detail() { echo "detail: $*"; }
     ui_success() { :; }
     log() { echo "log: $*"; }
     sudo() {
         case "$1" in
             test) return 1 ;;
             stat) shift; [ "$1" = -c ] && [ "$2" = "%u" ] && echo 33 && return 0
+                [ "$1" = -c ] && [ "$2" = "%a" ] && echo 755 && return 0
                 return 1 ;;
             mkdir | chown | chmod) return 0 ;;
             tee) shift; printf "TEE %s\n" "$1" >&2 ;;
@@ -1707,13 +1710,81 @@ _w2oco_out=$(OPENCHAMBER_POLICY=yes sh -c '
     eval "$1"
     update_redeploy_openchamber
 ' sh "$_w2oc_fn" 2>&1) || true
-if printf '%s' "$_w2oco_out" | grep -qF 'openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned — the kit does not stage there' &&
-    printf '%s' "$_w2oco_out" | grep -qF 'log: openchamber policy pin NOT re-applied: staging dir not root-owned' &&
+if printf '%s' "$_w2oco_out" | grep -qF 'openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned or allows non-root writes — the kit does not stage there' &&
+    printf '%s' "$_w2oco_out" | grep -qF 'detail: adopt it: sudo chown root:root /etc/openchamber && sudo chmod go-w /etc/openchamber, then re-run update' &&
+    printf '%s' "$_w2oco_out" | grep -qF 'log: openchamber policy pin NOT re-applied: staging dir not root-secure' &&
     ! printf '%s' "$_w2oco_out" | grep -qF 'TEE' &&
     ! printf '%s' "$_w2oco_out" | grep -qF 'MV'; then
     pass "openchamber re-apply: a non-root-owned staging dir refuses before staging (#933 S4)"
 else
     fail "openchamber re-apply ownership arm (out=$_w2oco_out) (#933 S4)"
+fi
+
+# Mode-gap leg (pr-01110 a F1): a ROOT-owned but group/world-writable
+# staging dir (mode 1777) refuses like the owner gap — the stub answers
+# %u=0 / %a=1777, the ownership arm fires on the mode bits, no TEE/MV.
+_w2ocm_out=$(OPENCHAMBER_POLICY=yes sh -c '
+    ui_warn() { echo "warn: $*"; }
+    ui_info() { :; }
+    ui_detail() { :; }
+    ui_success() { :; }
+    log() { echo "log: $*"; }
+    sudo() {
+        case "$1" in
+            test) return 1 ;;
+            stat) shift; [ "$1" = -c ] && [ "$2" = "%u" ] && echo 0 && return 0
+                [ "$1" = -c ] && [ "$2" = "%a" ] && echo 1777 && return 0
+                return 1 ;;
+            mkdir | chown | chmod) return 0 ;;
+            tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+            mv) shift; case "$1" in -*) shift ;; esac
+                printf "MV %s -> %s\n" "$1" "$2" >&2 ;;
+            *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+        esac
+    }
+    eval "$1"
+    update_redeploy_openchamber
+' sh "$_w2oc_fn" 2>&1) || true
+if printf '%s' "$_w2ocm_out" | grep -qF 'openchamber policy pin NOT re-applied: /etc/openchamber is not root-owned or allows non-root writes — the kit does not stage there' &&
+    ! printf '%s' "$_w2ocm_out" | grep -qF 'TEE' &&
+    ! printf '%s' "$_w2ocm_out" | grep -qF 'MV'; then
+    pass "openchamber re-apply: a root-owned group/world-writable staging dir refuses too (pr-01110 a F1)"
+else
+    fail "openchamber re-apply mode-gap arm (out=$_w2ocm_out) (pr-01110 a F1)"
+fi
+
+# Pin-coherence leg (pr-01110 a F6): the wrapper claim was skipped —
+# the pin arm skips loud instead of writing a pin that names the kit
+# wrapper while pointing at the foreign binary (the function defaults
+# _oc_wrapper_claimed to 1, so standalone drives stay on the write path).
+_w2ocw_out=$(OPENCHAMBER_POLICY=yes _oc_wrapper_claimed=0 sh -c '
+    ui_warn() { echo "warn: $*"; }
+    ui_info() { :; }
+    ui_detail() { :; }
+    ui_success() { :; }
+    log() { echo "log: $*"; }
+    sudo() {
+        case "$1" in
+            test) return 1 ;;
+            stat) shift; [ "$1" = -c ] && [ "$2" = "%u" ] && echo 0 && return 0
+                [ "$1" = -c ] && [ "$2" = "%a" ] && echo 755 && return 0
+                return 1 ;;
+            mkdir | chown | chmod) return 0 ;;
+            tee) shift; printf "TEE %s\n" "$1" >&2 ;;
+            mv) shift; case "$1" in -*) shift ;; esac
+                printf "MV %s -> %s\n" "$1" "$2" >&2 ;;
+            *) echo "UNLISTED SUDO CALL: $1" >&2; return 99 ;;
+        esac
+    }
+    eval "$1"
+    update_redeploy_openchamber
+' sh "$_w2oc_fn" 2>&1) || true
+if printf '%s' "$_w2ocw_out" | grep -qF 'openchamber policy pin NOT re-applied: /usr/local/bin/opencode is not the kit wrapper (foreign file at the name — see the wrapper skip above)' &&
+    ! printf '%s' "$_w2ocw_out" | grep -qF 'TEE' &&
+    ! printf '%s' "$_w2ocw_out" | grep -qF 'MV'; then
+    pass "openchamber re-apply: a skipped wrapper claim skips the pin loud (pr-01110 a F6)"
+else
+    fail "openchamber re-apply pin-coherence arm (out=$_w2ocw_out) (pr-01110 a F6)"
 fi
 
 # --- timeout two-class probe (#248) ----------------------------------------------

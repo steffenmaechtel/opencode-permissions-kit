@@ -2437,19 +2437,55 @@ fi
 # section's own reset. The legacy arms below the first block read host
 # state read-only ([ -d /etc/opencode ] — absent on test hosts, the loop
 # skips; every rm rides the stubbed sudo either way).
-_un_f3_out() { # <sudo-rc> — drive the section REAL with a stubbed sudo
+_un_f3_out() { # <scenario> <sudo-rm-rc> — drive the section REAL, sudo stubbed
+    # scenario shapes the simulated filesystem (pr-01110 a F2): kit = the
+    # kit's own CONFDIR/sudoers link, foreign-file = a regular file at the
+    # name, foreign-link = a link elsewhere, absent = nothing at the name;
+    # the rm rc only matters in the kit scenario.
     (
         DRY_RUN=false
         _un_partial="stale"
         _un_revert_failed=1
-        _un_f3_rc="$1"
+        _un_f3_scenario="$1"
+        _un_f3_rc="$2"
         log() { echo "LOG:$*"; }
-        sudo() { return "$_un_f3_rc"; }
+        sudo() {
+            case "$1" in
+                test)
+                    shift
+                    if [ "$1" = -L ]; then
+                        [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] &&
+                            { [ "$_un_f3_scenario" = kit ] || [ "$_un_f3_scenario" = foreign-link ]; } && return 0
+                        return 1
+                    fi
+                    if [ "$1" = -e ]; then
+                        [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] &&
+                            [ "$_un_f3_scenario" = foreign-file ] && return 0
+                        return 1
+                    fi
+                    return 1
+                    ;;
+                readlink)
+                    [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] || return 0
+                    if [ "$_un_f3_scenario" = kit ]; then
+                        printf '%s' /etc/opencode-permissions-kit/sudoers
+                    elif [ "$_un_f3_scenario" = foreign-link ]; then
+                        printf '%s' /somewhere/foreign
+                    fi
+                    return 0
+                    ;;
+                rm) return "$_un_f3_rc" ;;
+                *)
+                    echo "UNLISTED SUDO CALL: $1" >&2
+                    return 99
+                    ;;
+            esac
+        }
         un_sudoers_remove
     ) 2>&1
 }
-_f3fail="$(_un_f3_out 1)" || true
-_f3ok="$(_un_f3_out 0)" || true
+_f3fail="$(_un_f3_out kit 1)" || true
+_f3ok="$(_un_f3_out kit 0)" || true
 if printf '%s' "$_f3fail" | grep -q 'WARN: sudoers removal failed' &&
     printf '%s' "$_f3fail" | grep -q 'LOG:sudoers removal FAILED' &&
     ! printf '%s' "$_f3fail" | grep -q 'sudoers removed\.' &&
@@ -2458,6 +2494,33 @@ if printf '%s' "$_f3fail" | grep -q 'WARN: sudoers removal failed' &&
     pass "sudoers section arms: failure WARNs, success echoes (pr-00263 a F3)"
 else
     fail "sudoers section arms (pr-00263 a F3, fail-out: $_f3fail / ok-out: $_f3ok)"
+fi
+# Foreign-name gate (pr-01110 a F2): a foreign regular file or a foreign
+# symlink at the kit sudoers.d name survives with a WARN + log row, no rm
+# fires; an absent name stays quiet. The rm stub logs through UNLISTED if
+# it were ever reached — the no-WARN-no-removed asserts prove it is not.
+_f3foreign="$(_un_f3_out foreign-file 0)" || true
+_f3flink="$(_un_f3_out foreign-link 0)" || true
+_f3absent="$(_un_f3_out absent 0)" || true
+if printf '%s' "$_f3foreign" | grep -q 'WARN: /etc/sudoers.d/opencode-permissions-kit is not kit-owned — left untouched' &&
+    printf '%s' "$_f3foreign" | grep -q 'LOG:sudoers.d name NOT removed: /etc/sudoers.d/opencode-permissions-kit not kit-owned' &&
+    ! printf '%s' "$_f3foreign" | grep -q 'sudoers removed\.'; then
+    pass "sudoers foreign regular file survives with the not-kit-owned rows (pr-01110 a F2)"
+else
+    fail "sudoers foreign-file arm (got: $_f3foreign) (pr-01110 a F2)"
+fi
+if printf '%s' "$_f3flink" | grep -q 'WARN: /etc/sudoers.d/opencode-permissions-kit is a foreign symlink — left untouched' &&
+    ! printf '%s' "$_f3flink" | grep -q 'sudoers removed\.'; then
+    pass "sudoers foreign symlink survives with the foreign-symlink row (pr-01110 a F2)"
+else
+    fail "sudoers foreign-link arm (got: $_f3flink) (pr-01110 a F2)"
+fi
+if ! printf '%s' "$_f3absent" | grep -q 'sudoers removed\.' &&
+    ! printf '%s' "$_f3absent" | grep -q 'WARN' &&
+    ! printf '%s' "$_f3absent" | grep -q 'NOT removed'; then
+    pass "sudoers absent name stays quiet (pr-01110 a F2)"
+else
+    fail "sudoers absent arm (got: $_f3absent) (pr-01110 a F2)"
 fi
 
 # --- pairing guard (#413, the finding's own entry): skewed pairing dies loud --------
@@ -3959,7 +4022,25 @@ _1076_w="$WORK/r1076"
 mkdir -p "$_1076_w"
 _1076_out=$(
     (
-        sudo() { return 1; }
+        # The sudoers section's removal arm now rides the kit-ownership
+        # gate (pr-01110 a F2) — the stub answers the gate's probes with
+        # the kit link so the rm (and its planted-ESC WARN) stays on the
+        # driven path; every other sudo call keeps failing.
+        sudo() {
+            case "$1" in
+                test)
+                    shift
+                    [ "$1" = -L ] && [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] && return 0
+                    return 1
+                    ;;
+                readlink)
+                    [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] &&
+                        printf '%s' /etc/opencode-permissions-kit/sudoers
+                    return 0
+                    ;;
+                *) return 1 ;;
+            esac
+        }
         un_rc_q() {
             _un_partial="${_un_partial:+$_un_partial, }rm$(printf '\033')op failed"
             _un_revert_failed=1
@@ -3986,7 +4067,24 @@ fi
 # reaches it.
 _1076_log_out=$(
     (
-        sudo() { return 1; }
+        # Same kit-link stub as the scrub leg above (pr-01110 a F2): the
+        # gate's probes must see the kit link so the FAILED log row stays
+        # on the driven path.
+        sudo() {
+            case "$1" in
+                test)
+                    shift
+                    [ "$1" = -L ] && [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] && return 0
+                    return 1
+                    ;;
+                readlink)
+                    [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] &&
+                        printf '%s' /etc/opencode-permissions-kit/sudoers
+                    return 0
+                    ;;
+                *) return 1 ;;
+            esac
+        }
         un_rc_q() {
             _un_partial="${_un_partial:+$_un_partial, }rm$(printf '\033')op failed"
             _un_revert_failed=1
