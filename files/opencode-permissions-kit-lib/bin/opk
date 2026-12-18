@@ -65,10 +65,17 @@ else
     # interprets the argument. The rows are display-only, so no scrub
     # twin rides along: the fallbacks must stay self-contained when the
     # library is damaged.
-    ui_error() { printf '%s\n' "  error    $1" >&2; }
+    # Channels mirror sh/ui.sh exactly (#978): its ui_warn/ui_error
+    # render through _ui_label's plain printf on stdout, so the fallback
+    # twins do too — a damaged-lib run must emit identical severities on
+    # identical channels as a healthy run (the pre-#978 >&2 was a fossil
+    # of the bare `echo … >&2` dispatcher errors f0aa3b68 replaced, not
+    # a renderer decision). ui_confirm below keeps stderr because ui.sh's
+    # ui_confirm prompts on stderr.
+    ui_error() { printf '%s\n' "  error    $1"; }
     ui_info() { printf '%s\n' "  info     $1"; }
     ui_success() { printf '%s\n' "  ok       $1"; }
-    ui_warn() { printf '%s\n' "  warn     $1" >&2; }
+    ui_warn() { printf '%s\n' "  warn     $1"; }
     ui_detail() { printf '%s\n' "           $1"; }
     # The sourced cores call helpers beyond opk's own six (round a G1:
     # git-protection-core's status/on/off paths render ui_section/ui_kv/

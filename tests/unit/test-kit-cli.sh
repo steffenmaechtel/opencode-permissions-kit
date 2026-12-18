@@ -82,7 +82,9 @@ export PATH
 # Dispatch through a symlink like /usr/local/bin does. The dispatcher
 # resolves LIBDIR as the parent of its own bin/ location. No sh/ui.sh in
 # the fake lib: the dispatcher must fall back to its built-in ui_error
-# (stderr) when the library is incomplete.
+# when the library is incomplete — on stdout, mirroring the renderer it
+# stands in for (#978: a damaged-lib run emits identical severities on
+# identical channels as a healthy run).
 BIN="$WORK/bin"
 mkdir -p "$BIN" "$LIB/bin"
 ln -s "$LIB/bin/opk" "$BIN/opk"
@@ -773,8 +775,9 @@ fi
 
 # unknown flag for openchamber-secure aborts before elevation (runs as
 # non-root with the fake sudo, so the flag check fires first). Direct
-# call: run_kit swallows stderr, ui_error writes to stderr.
-errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" openchamber-secure --bogus 2>&1 >/dev/null || true)"
+# call: run_kit swallows stderr, the ui_error row renders on stdout
+# (#978 — the fallback mirrors ui.sh's channels).
+errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" openchamber-secure --bogus 2>&1 || true)"
 case "$errout" in
     *"unknown flag"*)
         pass "openchamber-secure rejects unknown flags"
@@ -794,7 +797,7 @@ OC_NOLIB="$WORK/oc-nolib"
 mkdir -p "$OC_NOLIB/bin" "$OC_NOLIB/sh"
 cp "$BIN/opk" "$OC_NOLIB/bin/opk"
 _no_rc=0
-_no_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$OC_NOLIB/bin/opk" openchamber-secure --yes 2>&1 >/dev/null)" || _no_rc=$?
+_no_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$OC_NOLIB/bin/opk" openchamber-secure --yes 2>&1)" || _no_rc=$?
 if [ "$_no_rc" -ne 0 ] &&
     printf '%s' "$_no_out" | grep -qF "openchamber-core.sh not found"; then
     pass "resolver: a missing openchamber-core.sh refuses loud (#447, #165 class)"
@@ -803,7 +806,7 @@ else
 fi
 printf '# stub lib without the function\n' >"$OC_NOLIB/sh/openchamber-core.sh"
 _sk_rc=0
-_sk_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$OC_NOLIB/bin/opk" openchamber-secure --yes 2>&1 >/dev/null)" || _sk_rc=$?
+_sk_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$OC_NOLIB/bin/opk" openchamber-secure --yes 2>&1)" || _sk_rc=$?
 if [ "$_sk_rc" -ne 0 ] &&
     printf '%s' "$_sk_out" | grep -qF "version-skewed"; then
     pass "pairing guard: a function-less lib refuses with its own cause (#447)"
@@ -826,7 +829,7 @@ mkdir -p "$DH_NOLIB/bin" "$DH_NOLIB/sh"
 cp "$BIN/opk" "$DH_NOLIB/bin/opk"
 printf 'ddev_hosts_add() { :; }\n' >"$DH_NOLIB/sh/ddev-hosts.sh"
 _dhc_rc=0
-_dhc_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$DH_NOLIB/bin/opk" ddev-hosts-check "$WORK" 2>&1 >/dev/null)" || _dhc_rc=$?
+_dhc_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$DH_NOLIB/bin/opk" ddev-hosts-check "$WORK" 2>&1)" || _dhc_rc=$?
 if [ "$_dhc_rc" -ne 0 ] &&
     printf '%s' "$_dhc_out" | grep -qF "ddev_hosts_missing missing"; then
     pass "pairing guard: ddev-hosts-check refuses on a missing ddev_hosts_missing (#825 W2)"
@@ -835,7 +838,7 @@ else
 fi
 printf 'ddev_hosts_missing() { :; }\n' >"$DH_NOLIB/sh/ddev-hosts.sh"
 _dha_rc=0
-_dha_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$DH_NOLIB/bin/opk" ddev-hosts-add "$WORK" 2>&1 >/dev/null)" || _dha_rc=$?
+_dha_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$DH_NOLIB/bin/opk" ddev-hosts-add "$WORK" 2>&1)" || _dha_rc=$?
 if [ "$_dha_rc" -ne 0 ] &&
     printf '%s' "$_dha_out" | grep -qF "ddev_hosts_add missing"; then
     pass "pairing guard: ddev-hosts-add refuses on a missing ddev_hosts_add (#825 W2)"
@@ -851,7 +854,7 @@ mkdir -p "$WSL_NOLIB/bin" "$WSL_NOLIB/sh"
 cp "$BIN/opk" "$WSL_NOLIB/bin/opk"
 printf '# stub lib without the function\n' >"$WSL_NOLIB/sh/wsl-browser-bridge.sh"
 _wsl_rc=0
-_wsl_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$WSL_NOLIB/bin/opk" wsl-add-opencode-1-fix 2>&1 >/dev/null)" || _wsl_rc=$?
+_wsl_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$WSL_NOLIB/bin/opk" wsl-add-opencode-1-fix 2>&1)" || _wsl_rc=$?
 if [ "$_wsl_rc" -ne 0 ] &&
     printf '%s' "$_wsl_out" | grep -qF "version-skewed" &&
     ! printf '%s' "$_wsl_out" | grep -qF "not WSL"; then
@@ -866,7 +869,7 @@ fi
 # bare not-found fall-out with a false "nothing was changed" detail).
 printf 'browser_bridge_is_wsl() { return 1; }\nbrowser_bridge_deploy_tree() { :; }\n' >"$WSL_NOLIB/sh/wsl-browser-bridge.sh"
 _wsl2_rc=0
-_wsl2_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$WSL_NOLIB/bin/opk" wsl-add-opencode-1-fix 2>&1 >/dev/null)" || _wsl2_rc=$?
+_wsl2_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$WSL_NOLIB/bin/opk" wsl-add-opencode-1-fix 2>&1)" || _wsl2_rc=$?
 if [ "$_wsl2_rc" -ne 0 ] &&
     printf '%s' "$_wsl2_out" | grep -qF "browser_bridge_write_conf missing"; then
     pass "pairing guard: a partial wsl lib refuses naming the missing writer (#866 a B3)"
@@ -896,7 +899,7 @@ SD_NOLIB="$WORK/sd-nolib"
 mkdir -p "$SD_NOLIB/bin" "$SD_NOLIB/management"
 cp "$KIT" "$SD_NOLIB/bin/opk"
 _st_rc=0
-_st_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOLIB/bin/opk" status --short 2>&1 >/dev/null)" || _st_rc=$?
+_st_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOLIB/bin/opk" status --short 2>&1)" || _st_rc=$?
 if [ "$_st_rc" -eq 1 ] &&
     printf '%s' "$_st_out" | grep -qF "status.sh not found"; then
     pass "not-found guard: a missing status.sh refuses with exit 1, not rc 2 (#927)"
@@ -904,12 +907,22 @@ else
     fail "not-found guard: a missing status.sh must refuse exit 1 (rc=$_st_rc got: $_st_out) (#927)"
 fi
 _do_rc=0
-_do_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOLIB/bin/opk" doctor "$WORK" 2>&1 >/dev/null)" || _do_rc=$?
+_do_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOLIB/bin/opk" doctor "$WORK" 2>&1)" || _do_rc=$?
 if [ "$_do_rc" -eq 1 ] &&
     printf '%s' "$_do_out" | grep -qF "doctor.sh not found"; then
     pass "not-found guard: a missing doctor.sh refuses with exit 1, not rc 2 (#927)"
 else
     fail "not-found guard: a missing doctor.sh must refuse exit 1 (rc=$_do_rc got: $_do_out) (#927)"
+fi
+# #978 channel leg: the fallback ui_error mirrors sh/ui.sh's stdout —
+# stderr discarded, the not-found row must still surface. A >&2
+# regression on the fallback twin empties this capture (the pre-#978
+# shape) while every combined capture above stays green through it.
+_st_so="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOLIB/bin/opk" status --short 2>/dev/null)" || true
+if printf '%s' "$_st_so" | grep -qF "status.sh not found"; then
+    pass "fallback channel: the damaged-lib ui_error row renders on stdout (#978)"
+else
+    fail "fallback channel: the fallback ui_error must mirror ui.sh's stdout (got: $_st_so) (#978)"
 fi
 
 # --- #946: the readability twins (found-but-unreadable kit scripts) --------
@@ -937,7 +950,7 @@ if [ "$(id -u)" != 0 ]; then
     printf '# status stub\n' >"$SD_UNREAD/management/status.sh"
     chmod 000 "$SD_UNREAD/management/status.sh"
     _sr_rc=0
-    _sr_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_UNREAD/bin/opk" status --short 2>&1 >/dev/null)" || _sr_rc=$?
+    _sr_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_UNREAD/bin/opk" status --short 2>&1)" || _sr_rc=$?
     chmod 644 "$SD_UNREAD/management/status.sh"
     if [ "$_sr_rc" -eq 1 ] &&
         printf '%s' "$_sr_out" | grep -qF "exists but is not readable for this user"; then
@@ -957,7 +970,7 @@ if [ "$(id -u)" != 0 ]; then
     printf '# ui stub\n' >"$SD_NOUI/sh/ui.sh"
     chmod 000 "$SD_NOUI/sh/ui.sh"
     _ru_rc=0
-    _ru_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" status --short 2>&1 >/dev/null)" || _ru_rc=$?
+    _ru_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" status --short 2>&1)" || _ru_rc=$?
     if [ "$_ru_rc" -eq 1 ] &&
         printf '%s' "$_ru_out" | grep -qF "not found" &&
         ! printf '%s' "$_ru_out" | grep -qF "cannot open"; then
@@ -987,7 +1000,7 @@ if [ "$(id -u)" != 0 ]; then
     printf '# ui stub\n' >"$SD_ESC/sh/ui.sh"
     chmod 000 "$SD_ESC/sh/ui.sh"
     _es_rc=0
-    _es_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_ESC/bin/opk" status --short 2>&1 >/dev/null)" || _es_rc=$?
+    _es_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_ESC/bin/opk" status --short 2>&1)" || _es_rc=$?
     if [ "$_es_rc" -eq 1 ] &&
         printf '%s' "$_es_out" | grep -qF 'sd-esc?n/management/status.sh not found' &&
         ! printf '%s' "$_es_out" | grep -qF 'sd-esc\n/management/status.sh'; then
@@ -1029,7 +1042,7 @@ if [ "$(id -u)" != 0 ]; then
     printf '# git-heal stub\n' >"$SD_NOUI/sh/git-heal-core.sh"
     chmod 000 "$SD_NOUI/sh/git-heal-core.sh"
     _gh_rc=0
-    _gh_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" git-heal status 2>&1 >/dev/null)" || _gh_rc=$?
+    _gh_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$SD_NOUI/bin/opk" git-heal status 2>&1)" || _gh_rc=$?
     if [ "$_gh_rc" -eq 1 ] &&
         printf '%s' "$_gh_out" | grep -qF "exists but is not readable for this user"; then
         pass "readability guard: a mode-000 git-heal-core.sh refuses with exit 1 (#946)"
@@ -1039,24 +1052,27 @@ if [ "$(id -u)" != 0 ]; then
 fi
 # --- #953: config.sh's fallback twin (top level, #1053 a Q4) -----------------
 # The shipped fallback block extracted (live_src: comment-strip ridden)
-# and sourced in a scratch sh -- ui_info (stdout) and ui_error (stderr)
-# must each render a literal backslash-n operand as bytes, not as forged
-# rows. ROOT-INDEPENDENT by design (no mode-000 dependency), so this arm
-# lives OUTSIDE the `id -u != 0` guard and runs on root runners too.
-# SHELL-FLAVOR disclosure (L4): discriminates under dash (whose echo
-# interprets the operand) only -- under a bash-as-sh /bin/sh both
-# spellings print the backslash literally and the arm stays green.
+# and sourced in a scratch sh -- ui_info and ui_error must each render a
+# literal backslash-n operand as bytes, not as forged rows. #978: both
+# legs capture STDOUT-only — the fallback mirrors sh/ui.sh's channels,
+# so the ui_error leg doubles as the channel pin (a >&2 regression
+# empties the capture and reds here). ROOT-INDEPENDENT by design (no
+# mode-000 dependency), so this arm lives OUTSIDE the `id -u != 0` guard
+# and runs on root runners too. SHELL-FLAVOR disclosure (L4):
+# discriminates under dash (whose echo interprets the operand) only --
+# under a bash-as-sh /bin/sh both spellings print the backslash
+# literally and the arm stays green.
 _c953="$(live_src "$CONFIG_SH" | sed -n '/^    ui_info() {/,/^    UI_GREEN=/p')"
 if [ -n "$_c953" ]; then
     _c953_fb="$WORK/c-953-fb.sh"
     printf '%s\n' "$_c953" >"$_c953_fb"
-    _c953_out="$(sh -c '. "$1"; ui_info "esc\\nme"' _ "$_c953_fb")"
-    _c953_err="$(sh -c '. "$1"; ui_error "esc\\nme"' _ "$_c953_fb" 2>&1 1>/dev/null)"
+    _c953_out="$(sh -c '. "$1"; ui_info "esc\\nme"' _ "$_c953_fb" 2>/dev/null)"
+    _c953_eout="$(sh -c '. "$1"; ui_error "esc\\nme"' _ "$_c953_fb" 2>/dev/null)"
     if printf '%s' "$_c953_out" | grep -qF 'esc\nme' &&
-        printf '%s' "$_c953_err" | grep -qF 'esc\nme'; then
+        printf '%s' "$_c953_eout" | grep -qF 'esc\nme'; then
         pass "config.sh fallback renders a backslash operand literally (#953)"
     else
-        fail "config.sh fallback must not re-materialize escapes (out=$_c953_out err=$_c953_err) (#953)"
+        fail "config.sh fallback must not re-materialize escapes (out=$_c953_out err=$_c953_eout) (#953)"
     fi
 else
     fail "config.sh fallback block extractable (#953)"
@@ -1210,7 +1226,7 @@ if run_kit update >/dev/null 2>&1; then
 else
     pass "missing script exits non-zero"
 fi
-errout="$("$BIN/opk" update 2>&1 >/dev/null || true)"
+errout="$("$BIN/opk" update 2>&1 || true)"
 case "$errout" in
     *"not found"*)
         pass "missing script names the problem"
@@ -1259,7 +1275,7 @@ fi
 # loop skipped the flag: silent rc 0, nothing printed, a forgotten path
 # read as a clean dry run. Refuse loudly instead.
 _e2_rc=0
-errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me --dry-run 2>&1 >/dev/null)" || _e2_rc=$?
+errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me --dry-run 2>&1)" || _e2_rc=$?
 if [ "$_e2_rc" -ne 0 ] &&
     printf '%s' "$errout" | grep -qF "need at least one path"; then
     pass "handover me --dry-run without a path refused (#370 a E2)"
@@ -1401,7 +1417,7 @@ fi
 
 # unknown target -> usage error naming the choices (hermetic: explicit
 # install.conf — CI runners have no /etc/opencode-permissions-kit)
-errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover nobody "$WORK/ho-tree" 2>&1 >/dev/null || true)"
+errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover nobody "$WORK/ho-tree" 2>&1 || true)"
 case "$errout" in
     *"me or opencode"*)
         pass "handover rejects unknown target"
@@ -1421,7 +1437,7 @@ fi
 # system roots, their SUBPATHS, and whole home directories are refused
 # (0.0.39b S2: /etc/apache2 used to pass the exact-match blocklist)
 for _bad in / /usr /etc /var "/home/$(id -un)" /etc/apache2 /usr/local/foo /var/log /var/lib/docker; do
-    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_bad" 2>&1 >/dev/null || true)"
+    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_bad" 2>&1 || true)"
     case "$errout" in
         *"refusing"*)
             pass "handover refuses $_bad"
@@ -1437,7 +1453,7 @@ done
 # target — the symlink gate cannot see through trailing slashes, so the
 # operand FORMS are refused at validation (x/, x//, x/., link/ alike).
 for _slashed in "$WORK/ho-tree/sub/" "$WORK/ho-tree//" "$WORK/ho-tree/."; do
-    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_slashed" 2>&1 >/dev/null || true)"
+    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_slashed" 2>&1 || true)"
     case "$errout" in
         *"slash/dotdot path form"*)
             pass "handover refuses slash form $_slashed"
@@ -1451,7 +1467,7 @@ done
 # [ -L "x/./y" ] is blind to a symlinked INTERMEDIATE component — the
 # handover would run through the link instead of refusing it.
 for _middot in "$WORK/ho-tree/./sub" "$WORK/ho-tree/sub/./file"; do
-    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_middot" 2>&1 >/dev/null || true)"
+    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_middot" 2>&1 || true)"
     case "$errout" in
         *"slash/dotdot path form"*)
             pass "handover refuses mid-dot form $_middot (S7)"
@@ -1466,7 +1482,7 @@ done
 # gate-blind class as trailing slashes.
 ln -s "$WORK/ho-tree" "$WORK/ho-link"
 for _dotdot in "$WORK/ho-link/.." "$WORK/ho-tree/sub/../../ho-tree" "$WORK/ho-tree/sub/../sub"; do
-    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_dotdot" 2>&1 >/dev/null || true)"
+    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_dotdot" 2>&1 || true)"
     case "$errout" in
         *"slash/dotdot path form"*)
             pass "handover refuses dotdot form $_dotdot (W3)"
@@ -1476,7 +1492,7 @@ for _dotdot in "$WORK/ho-link/.." "$WORK/ho-tree/sub/../../ho-tree" "$WORK/ho-tr
             ;;
     esac
 done
-errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$WORK/ho-link/" 2>&1 >/dev/null || true)"
+errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$WORK/ho-link/" 2>&1 || true)"
 case "$errout" in
     *"slash/dotdot path form"*)
         pass "handover refuses symlink-with-slash before any gate"
@@ -1493,7 +1509,7 @@ esac
 # failed with no message naming the spelling as the cause. The ./
 # prefix is the working shape — the positive control drives it against
 # a real dash-named dir from a scratch cwd.
-errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me -x 2>&1 >/dev/null || true)"
+errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me -x 2>&1 || true)"
 case "$errout" in
     *"starts with a dash"*" './-x'"*)
         pass "handover refuses dash-leading operand with the ./ hint (D6)"
@@ -1587,7 +1603,7 @@ fi
 # elevate — the loop guard must stop the re-entry instead of recursing.
 rm -f "${WORK:?}/sudo-marker"
 if [ "$(id -u)" -ne 0 ]; then
-    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$WORK/ho-tree" 2>&1 >/dev/null || true)"
+    errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$WORK/ho-tree" 2>&1 || true)"
     if [ -f "$WORK/sudo-marker" ]; then
         pass "handover elevates via sudo"
     else
@@ -2185,7 +2201,7 @@ fi
 for _leaddot in ".." "../real/tree"; do
     _ld_rc=0
     _ld_err="$(cd "$HO_WALK/link-parent" &&
-        OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_leaddot" --dry-run 2>&1 >/dev/null)" || _ld_rc=$?
+        OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me "$_leaddot" --dry-run 2>&1)" || _ld_rc=$?
     case "$_ld_err" in
         *"slash/dotdot path form"*)
             pass "handover refuses leading-dotdot form '$_leaddot' from a symlinked cwd (#926)"
@@ -2230,7 +2246,7 @@ HO_NOLIB="$WORK/ho-nolib"
 mkdir -p "$HO_NOLIB/bin" "$HO_NOLIB/sh"
 cp "$BIN/opk" "$HO_NOLIB/bin/opk"
 _no_rc=0
-_no_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$HO_NOLIB/bin/opk" handover me "$WORK" 2>&1 >/dev/null)" || _no_rc=$?
+_no_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$HO_NOLIB/bin/opk" handover me "$WORK" 2>&1)" || _no_rc=$?
 if [ "$_no_rc" -ne 0 ] &&
     printf '%s' "$_no_out" | grep -qF "handover-core.sh not found"; then
     pass "resolver: a missing handover-core.sh refuses loud (#415, #165 class)"
@@ -2239,7 +2255,7 @@ else
 fi
 printf '# stub lib without the function\n' >"$HO_NOLIB/sh/handover-core.sh"
 _sk_rc=0
-_sk_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$HO_NOLIB/bin/opk" handover me "$WORK" 2>&1 >/dev/null)" || _sk_rc=$?
+_sk_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$HO_NOLIB/bin/opk" handover me "$WORK" 2>&1)" || _sk_rc=$?
 if [ "$_sk_rc" -ne 0 ] &&
     printf '%s' "$_sk_out" | grep -qF "version-skewed"; then
     pass "pairing guard: a function-less lib refuses with its own cause (#415)"
@@ -2286,6 +2302,18 @@ if printf '%s' "$out" | grep -qF "takes back the declared container tree 'tree'"
     pass "handover me . warns about the declared tree it covers"
 else
     fail "handover me . warns about the declared tree it covers (got: $out)"
+fi
+# #978 channel leg: the fallback ui_warn mirrors sh/ui.sh's stdout —
+# stderr discarded, the warning row must still surface (the pre-#978
+# fallback twin redirected it to stderr and emptied this capture).
+_hw_so="$(
+    cd "$HO_PROJ" &&
+        OPK_INSTALL_CONF="$WORK/install.conf" NO_COLOR=1 "$BIN/opk" handover me . --dry-run 2>/dev/null
+)" || true
+if printf '%s' "$_hw_so" | grep -qF "takes back the declared container tree 'tree'"; then
+    pass "fallback channel: the damaged-lib ui_warn row renders on stdout (#978)"
+else
+    fail "fallback channel: the fallback ui_warn must mirror ui.sh's stdout (got: $_hw_so) (#978)"
 fi
 
 # operand INSIDE the declared tree (partial takeover re-poisons too)
@@ -2674,7 +2702,7 @@ assert_eq "ensure-shared defaults to ./.ddev" \
 # nonexistent dir -> loud usage error BEFORE any sudo hop (nobody conf:
 # the happy path would elevate, the error path must not)
 rm -f "${WORK:?}/sudo-marker"
-errout="$(OPK_INSTALL_CONF="$WORK/install-nobody.conf" "$BIN/opk" ensure-shared "$WORK/does-not-exist" 2>&1 >/dev/null || true)"
+errout="$(OPK_INSTALL_CONF="$WORK/install-nobody.conf" "$BIN/opk" ensure-shared "$WORK/does-not-exist" 2>&1 || true)"
 case "$errout" in
     *"no such directory"*)
         pass "ensure-shared rejects nonexistent dirs"
@@ -2690,7 +2718,7 @@ else
 fi
 
 # more than one argument -> usage error
-errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" ensure-shared a b 2>&1 >/dev/null || true)"
+errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" ensure-shared a b 2>&1 || true)"
 case "$errout" in
     *"exactly one directory"*)
         pass "ensure-shared rejects extra arguments"
@@ -2701,7 +2729,7 @@ case "$errout" in
 esac
 
 # no install.conf / no OPENCODE_USER -> loud error, no elevation
-errout="$(OPK_INSTALL_CONF="$WORK/no-such.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 >/dev/null || true)"
+errout="$(OPK_INSTALL_CONF="$WORK/no-such.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 || true)"
 case "$errout" in
     *"is the kit installed"*)
         pass "ensure-shared names a missing install.conf"
@@ -2750,7 +2778,7 @@ check_live "ensure-shared: the empty-conf fallback names itself in the nonexiste
 # discriminator (deleting the gate runs the whole heal on the junk value
 # without any WARN).
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=-u\nVERSION=9.9.9\n' "$(id -un)" >"$WORK/install-flaguser.conf"
-errout="$(OPK_INSTALL_CONF="$WORK/install-flaguser.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 >/dev/null || true)"
+errout="$(OPK_INSTALL_CONF="$WORK/install-flaguser.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 || true)"
 case "$errout" in
     *"invalid OPENCODE_USER value in install.conf ('-u')"*)
         pass "ensure-shared shape-gates an option-shaped OPENCODE_USER (#835 W3)"
@@ -2762,7 +2790,7 @@ esac
 
 # missing helper -> loud error
 rm "${LIB:?}/bin/ddev-as-opencode"
-errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 >/dev/null || true)"
+errout="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" ensure-shared "$WORK/es-proj/.ddev" 2>&1 || true)"
 case "$errout" in
     *"is the kit installed"*)
         pass "ensure-shared names a missing helper"
@@ -4133,7 +4161,7 @@ HO6_ESC="$(printf '\033')"
 
 # 1. slash/dotdot arm ($ ho_a twin)
 _ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
-    "$WORK/ho6${HO6_ESC}tree/sub/" 2>&1 >/dev/null)" || true
+    "$WORK/ho6${HO6_ESC}tree/sub/" 2>&1)" || true
 if printf '%s' "$_ho6_out" | grep -qF "handover: '$WORK/ho6tree/sub/' carries a slash/dotdot path form" &&
     ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
     pass "pr3 ESC drive: the slash/dotdot refusal renders the scrubbed operand (#1076 pr 3)"
@@ -4143,7 +4171,7 @@ fi
 
 # 2. dash-leading arm ($ ho_a twin, both spellings in the row)
 _ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
-    "-x${HO6_ESC}y" 2>&1 >/dev/null)" || true
+    "-x${HO6_ESC}y" 2>&1)" || true
 if printf '%s' "$_ho6_out" | grep -qF "handover: '-xy' starts with a dash — pass it as './-xy'" &&
     ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
     pass "pr3 ESC drive: the dash refusal renders the scrubbed operand in both spellings (#1076 pr 3)"
@@ -4153,7 +4181,7 @@ fi
 
 # 3. system-path arm ($ ho_np twin — realpath-normalized operand)
 _ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
-    "/etc/ho6${HO6_ESC}sys" 2>&1 >/dev/null)" || true
+    "/etc/ho6${HO6_ESC}sys" 2>&1)" || true
 if printf '%s' "$_ho6_out" | grep -qF "handover: refusing system path '/etc/ho6sys'" &&
     ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
     pass "pr3 ESC drive: the system-path refusal renders the scrubbed normalized operand (#1076 pr 3)"
@@ -4163,7 +4191,7 @@ fi
 
 # 4. whole-home arm ($ ho_np twin)
 _ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
-    "/home/ho6${HO6_ESC}u" 2>&1 >/dev/null)" || true
+    "/home/ho6${HO6_ESC}u" 2>&1)" || true
 if printf '%s' "$_ho6_out" | grep -qF "handover: refusing whole home directory '/home/ho6u'" &&
     ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
     pass "pr3 ESC drive: the whole-home refusal renders the scrubbed operand (#1076 pr 3)"
@@ -4175,7 +4203,7 @@ fi
 mkdir -p "$WORK/ho6${HO6_ESC}repo"
 : >"$WORK/ho6${HO6_ESC}repo/.git"
 _ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
-    "$WORK/ho6${HO6_ESC}repo/.git" 2>&1 >/dev/null)" || true
+    "$WORK/ho6${HO6_ESC}repo/.git" 2>&1)" || true
 if printf '%s' "$_ho6_out" | grep -qF "handover: refusing .git pointer '$WORK/ho6repo/.git'" &&
     ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
     pass "pr3 ESC drive: the .git-pointer refusal renders the scrubbed operand (#1076 pr 3)"
@@ -4185,7 +4213,7 @@ fi
 
 # 6. no-such-path arm ($ ho_a twin)
 _ho6_out="$(OPK_INSTALL_CONF="$WORK/install.conf" "$BIN/opk" handover me \
-    "$WORK/ho6${HO6_ESC}missing" 2>&1 >/dev/null)" || true
+    "$WORK/ho6${HO6_ESC}missing" 2>&1)" || true
 if printf '%s' "$_ho6_out" | grep -qF "handover: no such path: $WORK/ho6missing" &&
     ! printf '%s' "$_ho6_out" | grep -q "$HO6_ESC"; then
     pass "pr3 ESC drive: the no-such-path refusal renders the scrubbed operand (#1076 pr 3)"
