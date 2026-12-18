@@ -977,22 +977,25 @@ fi
 OC164_BLOCK="$(sed -n '/^        _oc_expected=/,/^        fi$/p' "$UPDATE_CORE")"
 # #198 a W5: a drifted end anchor over-captures to EOF — bound the block
 # so anchor drift fails HERE, loudly, instead of surfacing later as a
-# confusing S1/S2 'got:' dump (the block is 83 lines at the pr-01110
-# fix wave: 41 before it — 21 after #211 a F17's atomic stage+mv, +7
-# from #211 b W8's trap registration and mv-semantics comments, +1 from
-# the #346 wave-2 area comment shape, +12 from #902's observed staging
-# if/else — the tee/chmod/mv arms branch — then +11 from #1035 W2's
+# confusing S1/S2 'got:' dump (the block is 93 lines at the pr-01110
+# round-b fix wave, MEASURED with this sed range after the round-b
+# edits — the round-b ledger first said 83/+16 computed from guessed
+# deltas and the sweep axis's measurement corrected it to 93/+26 over
+# the pre-fix 67: 41 before #211 a F17's atomic stage+mv, +7 from #211
+# b W8's trap registration and mv-semantics comments, +1 from the #346
+# wave-2 area comment shape, +12 from #902's observed staging if/else —
+# the tee/chmod/mv arms branch — then +11 from #1035 W2's
 # planted-directory gate, whose sudo test -d refusal arm rides inside
 # the cut with the stub flowing through test's rc; then +15 from the
 # #933 S4 staging-dir ownership gate — comment block + stat probe +
 # if/else/fi around the unchanged staging chain, whose sudo stat arm
-# the stub below answers; then +16 from the pr-01110 fix wave's F1 mode
-# arm (a second stat probe + the zero-pad bitwise compare in the same
-# if) plus the F5 adoption detail and the F6 pin-coherence elif; bound
-# = block + 4,
+# the stub below answers; then +26 from the pr-01110 fix waves (the F1
+# mode arm with its second stat probe + zero-pad compare, the F5
+# adoption detail, the F6 pin-coherence elif, and their widened
+# comments); bound = block + 4,
 # the slack the ledger has carried since the 41-line era).
 if [ -n "$OC164_BLOCK" ] &&
-    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 87 ] &&
+    [ "$(printf '%s\n' "$OC164_BLOCK" | wc -l)" -le 97 ] &&
     printf '%s' "$OC164_BLOCK" | grep -qF 'sudo test -f /etc/openchamber/policy.json'; then
     pass "openchamber gate block extractable from update-core.sh (issue #164)"
 else

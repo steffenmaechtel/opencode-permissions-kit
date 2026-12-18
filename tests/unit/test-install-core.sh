@@ -2631,6 +2631,25 @@ check_live "install mode compare zero-pads before the bitwise and (pr-01110 a F1
 check "install CONFDIR residual names the git-protection staging twins (pr-01110 a F3)" \
     grep -Fq 'install.conf staging twins' "$LIB" # rider-inversion (comment-literal pin)
 
+# pr-01110 b B4: the F6 handoff depends on the ORDER inside
+# do_deploy_phase — the wrapper claim (sets _oc_wrapper_claimed) must sit
+# before the openchamber pin block (reads it). Line-number order over the
+# live source via live_src (the strip keeps line count, NR stays true).
+_kl_b4_claim="$(live_src "$LIB" | grep -n 'if kit_link_owned /usr/local/bin/opencode; then' | head -1 | cut -d: -f1)"
+_kl_b4_pin="$(live_src "$LIB" | grep -n '_oc_expected=' | head -1 | cut -d: -f1)"
+if [ -n "$_kl_b4_claim" ] && [ -n "$_kl_b4_pin" ] && [ "$_kl_b4_claim" -lt "$_kl_b4_pin" ]; then
+    pass "install claims the wrapper before the openchamber pin block (pr-01110 b B4)"
+else
+    fail "install F6 order (claim=${_kl_b4_claim:-none} pin=${_kl_b4_pin:-none}) (pr-01110 b B4)"
+fi
+# pr-01110 b B11: the loud stub body and the availability guard in
+# install.sh are the F4 fix constructs — pinned bytes (a revert to the
+# silent stub reddens).
+check_live "install.sh kit_link_owned stub answers loud (pr-01110 b B11)" \
+    "$SCRIPT_DIR/../../files/install.sh" -Fq 'kit_link_owned unavailable (secure-binary.sh incomplete)'
+check_live "install.sh guards kit_link_owned by availability (pr-01110 b B11)" \
+    "$SCRIPT_DIR/../../files/install.sh" -Fq 'command -v kit_link_owned'
+
 # --- #482 F44: install_deploy_library restores the pre-install tree ----------------
 # The #376 B5 update-twin pin's shape (test-update-core.sh §18):
 # lib_deploy stubbed to rc 1 after half-planting a new file (the mixed

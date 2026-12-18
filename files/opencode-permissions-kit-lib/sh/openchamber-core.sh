@@ -98,8 +98,11 @@ openchamber_core() {
     # — this command's whole job is the pin, so it fails instead of
     # staging unsafely (the final mv arm is safe but never reached from
     # here). A stat failure answers empty -> refuse (fail-closed). The
-    # mode compare zero-pads BEFORE the bitwise and (probed: unpadded
-    # "1777" is decimal in shell arithmetic and masks the bits).
+    # mode compare zero-pads BEFORE the bitwise and (probed in dash and
+    # bash: unpadded decimal digits drop the octal base — 0777 read as
+    # decimal 777 & 18 = 0 masks the 0777-family write bits, and
+    # decimal 755 & 18 = 18 false-refuses a healthy dir — the zero-pad
+    # makes both correct).
     _oc_dir_owner="$(stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""
     _oc_dir_mode="$(stat -c %a /etc/openchamber 2>/dev/null)" || _oc_dir_mode=""
     if [ "$_oc_dir_owner" != "0" ] || [ -z "$_oc_dir_mode" ] ||

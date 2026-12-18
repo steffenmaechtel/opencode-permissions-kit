@@ -44,6 +44,17 @@ UNINSTALL_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/uninstal
 # value stays the form-gate/blocklist/fs_baseline_root operand.
 check_live "update arms the handover-loop conf rows with a display copy (#1012 b AB6)" \
     "$LIB" -Fq '_ucr_show="$(printf'
+# pr-01110 b B11/B9: the loud stub bodies and the availability guards are
+# the F4/F9 fix constructs — their bytes must stay pinned (a revert to
+# the silent stub or the $_sbl load flag was unpinned in round a).
+check_live "update.sh kit_link_owned stub answers loud (pr-01110 b B11)" \
+    "$UPDATE" -Fq 'kit_link_owned unavailable (secure-binary.sh incomplete)'
+check_live "update.sh guards kit_link_owned by availability (pr-01110 b B11)" \
+    "$UPDATE" -Fq 'command -v kit_link_owned'
+check_live "update.sh guards copy_binary_atomic by availability (pr-01110 b B9)" \
+    "$UPDATE" -Fq 'command -v copy_binary_atomic'
+check_live "update.sh guards copy_file_atomic by availability (pr-01110 b B9)" \
+    "$UPDATE" -Fq 'command -v copy_file_atomic'
 
 WORK="$(work_new)"
 
@@ -108,6 +119,17 @@ check "update.sh sequences the phases in run order" \
         _l2=$(printf "%s\n" "$_tail" | grep -nF "update_binary_resecure" | head -1 | cut -d: -f1)
         _l3=$(printf "%s\n" "$_tail" | grep -nF "    update_finalize_tui_files" | head -1 | cut -d: -f1)
         [ -n "$_l1" ] && [ -n "$_l2" ] && [ -n "$_l3" ] && [ "$_l1" -lt "$_l2" ] && [ "$_l2" -lt "$_l3" ]' _ "$UPDATE"
+
+# pr-01110 b B4: the F6 handoff depends on the ORDER inside the sequence —
+# update_redeploy_cli_links (sets _oc_wrapper_claimed) must run BEFORE
+# update_redeploy_openchamber (reads it); an order swap would silently
+# degrade the coherence gate to the unset default. Same tail view as the
+# pin above.
+check "update.sh sequences cli_links before openchamber (pr-01110 b B4)" \
+    sh -c '_tail=$(sed -n "/# --- phases, in run order/,\$p" "$1")
+        _c=$(printf "%s\n" "$_tail" | grep -nF "    update_redeploy_cli_links" | head -1 | cut -d: -f1)
+        _o=$(printf "%s\n" "$_tail" | grep -nF "    update_redeploy_openchamber" | head -1 | cut -d: -f1)
+        [ -n "$_c" ] && [ -n "$_o" ] && [ "$_c" -lt "$_o" ]' _ "$UPDATE"
 
 # --- 4. library re-deploy section: executes from the lib -------------------------
 _lib_run() {

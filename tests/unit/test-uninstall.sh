@@ -105,7 +105,7 @@ else
     # read-only at the AGENT's authority; the
     # anchored shapes cannot match an --unset-all line); any OTHER sudo
     # command in dry-run mode is a bug.
-    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo (test -f|test -e|cat) /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo test -L /etc/sudoers\.d/opencode-permissions-kit$|^sudo readlink /etc/sudoers\.d/opencode-permissions-kit$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+( --get-all)? core\.hooksPath$|^sudo -u [^ ]+ -H test -[efx] [^ ]+$|^sudo -u [^ ]+ -H git -C / config -f [^ ]+ --get-all safe\.directory$' "$WORK/log" 2>/dev/null || true)"
+    _destructive="$(grep -vE '^sudo -n true( |$)|^sudo ls -A /home/[^ ]*/\.(agents|claude)$|^sudo test -d /home/[^ ]*/\.(agents|claude)$|^sudo (test -f|test -e|cat) /etc/openchamber/policy\.json$|^sudo test -L /etc/sudoers\.d/opencode$|^sudo readlink /etc/sudoers\.d/opencode$|^sudo test -L /etc/sudoers\.d/opencode-permissions-kit$|^sudo readlink /etc/sudoers\.d/opencode-permissions-kit$|^sudo test -d /etc/sudoers\.d$|^sudo (test -f|cat|test -e) /etc/sysctl\.d/99-ddev-rootless\.conf$|^sudo git config -f [^ ]+( --get-all)? core\.hooksPath$|^sudo -u [^ ]+ -H test -[efx] [^ ]+$|^sudo -u [^ ]+ -H git -C / config -f [^ ]+ --get-all safe\.directory$' "$WORK/log" 2>/dev/null || true)"
     if [ -z "$_destructive" ]; then
         pass "--dry-run executes no destructive sudo command (only read-only probes)"
     else
@@ -173,11 +173,12 @@ done
 # the rm's authority — the -L probe and the readlink fire in the real
 # call sequence (the #198 a W1 shape: a developer-blind dir must not
 # hide an ACTIVE kit grant from removal).
-if grep -q '^sudo test -L /etc/sudoers\.d/opencode-permissions-kit$' "$WORK/log" 2>/dev/null &&
+if grep -q '^sudo test -d /etc/sudoers\.d$' "$WORK/log" 2>/dev/null &&
+    grep -q '^sudo test -L /etc/sudoers\.d/opencode-permissions-kit$' "$WORK/log" 2>/dev/null &&
     grep -q '^sudo readlink /etc/sudoers\.d/opencode-permissions-kit$' "$WORK/log" 2>/dev/null; then
-    pass "kit sudoers gate probes via sudo in the real call sequence (pr-01110 a F2)"
+    pass "kit sudoers gate probes via sudo in the real call sequence (pr-01110 a F2, b B6 health probe)"
 else
-    fail "kit sudoers gate must probe via sudo, not at developer authority (pr-01110 a F2)"
+    fail "kit sudoers gate must probe via sudo, not at developer authority (pr-01110 a F2, b B6)"
 fi
 # The wrapper/cli names are KIT-OWNERSHIP-gated since #662 S3 (like the
 # xdg-open shim before them, which was never in the list above): their

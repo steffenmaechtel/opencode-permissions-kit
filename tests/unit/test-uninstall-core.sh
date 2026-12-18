@@ -2441,7 +2441,10 @@ _un_f3_out() { # <scenario> <sudo-rm-rc> — drive the section REAL, sudo stubbe
     # scenario shapes the simulated filesystem (pr-01110 a F2): kit = the
     # kit's own CONFDIR/sudoers link, foreign-file = a regular file at the
     # name, foreign-link = a link elsewhere, absent = nothing at the name;
-    # the rm rc only matters in the kit scenario.
+    # override-link = an SD_CONF_DIR-override deploy's target (pr-01110 b
+    # B2 — kit-shaped, removed), sudo-broken = the health probe fails
+    # (pr-01110 b B6 — the loud WARN arm); the rm rc matters in the
+    # kit/override scenarios.
     (
         DRY_RUN=false
         _un_partial="stale"
@@ -2453,9 +2456,16 @@ _un_f3_out() { # <scenario> <sudo-rm-rc> — drive the section REAL, sudo stubbe
             case "$1" in
                 test)
                     shift
+                    # pr-01110 b B6: the health probe answers 0 on every
+                    # scenario except sudo-broken (where sudo itself fails).
+                    [ "$_un_f3_scenario" = sudo-broken ] && return 1
+                    if [ "$1" = -d ]; then
+                        [ "$2" = /etc/sudoers.d ] && return 0
+                        return 1
+                    fi
                     if [ "$1" = -L ]; then
                         [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] &&
-                            { [ "$_un_f3_scenario" = kit ] || [ "$_un_f3_scenario" = foreign-link ]; } && return 0
+                            { [ "$_un_f3_scenario" = kit ] || [ "$_un_f3_scenario" = foreign-link ] || [ "$_un_f3_scenario" = override-link ]; } && return 0
                         return 1
                     fi
                     if [ "$1" = -e ]; then
@@ -2469,6 +2479,10 @@ _un_f3_out() { # <scenario> <sudo-rm-rc> — drive the section REAL, sudo stubbe
                     [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] || return 0
                     if [ "$_un_f3_scenario" = kit ]; then
                         printf '%s' /etc/opencode-permissions-kit/sudoers
+                    elif [ "$_un_f3_scenario" = override-link ]; then
+                        # pr-01110 b B2: an SD_CONF_DIR-override deploy's
+                        # target — kit-shaped, must be removed
+                        printf '%s' /some/where/sudoers
                     elif [ "$_un_f3_scenario" = foreign-link ]; then
                         printf '%s' /somewhere/foreign
                     fi
@@ -2521,6 +2535,26 @@ if ! printf '%s' "$_f3absent" | grep -q 'sudoers removed\.' &&
     pass "sudoers absent name stays quiet (pr-01110 a F2)"
 else
     fail "sudoers absent arm (got: $_f3absent) (pr-01110 a F2)"
+fi
+# pr-01110 b B2: an override deploy's link (target /some/where/sudoers)
+# is kit-shaped — removed like the default cohort, not left as foreign.
+_f3override="$(_un_f3_out override-link 0)" || true
+if printf '%s' "$_f3override" | grep -q 'sudoers removed\.' &&
+    printf '%s' "$_f3override" | grep -q 'LOG:sudoers removed' &&
+    ! printf '%s' "$_f3override" | grep -q 'foreign'; then
+    pass "sudoers override-deploy link removed as kit-shaped (pr-01110 b B2)"
+else
+    fail "sudoers override arm (got: $_f3override) (pr-01110 b B2)"
+fi
+# pr-01110 b B6: broken sudo routes to the loud WARN arm, no rm, no
+# silent absent classification.
+_f3sudobroken="$(_un_f3_out sudo-broken 0)" || true
+if printf '%s' "$_f3sudobroken" | grep -q 'WARN: sudo unusable — the kit sudoers.d name could not be assessed' &&
+    printf '%s' "$_f3sudobroken" | grep -q 'LOG:sudoers.d names NOT assessed' &&
+    ! printf '%s' "$_f3sudobroken" | grep -q 'sudoers removed\.'; then
+    pass "broken sudo routes to the loud assessment WARN (pr-01110 b B6)"
+else
+    fail "sudo-broken arm (got: $_f3sudobroken) (pr-01110 b B6)"
 fi
 
 # --- pairing guard (#413, the finding's own entry): skewed pairing dies loud --------
@@ -4030,6 +4064,7 @@ _1076_out=$(
             case "$1" in
                 test)
                     shift
+                    [ "$1" = -d ] && [ "$2" = /etc/sudoers.d ] && return 0
                     [ "$1" = -L ] && [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] && return 0
                     return 1
                     ;;
@@ -4074,6 +4109,7 @@ _1076_log_out=$(
             case "$1" in
                 test)
                     shift
+                    [ "$1" = -d ] && [ "$2" = /etc/sudoers.d ] && return 0
                     [ "$1" = -L ] && [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] && return 0
                     return 1
                     ;;

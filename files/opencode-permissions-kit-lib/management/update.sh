@@ -1000,12 +1000,17 @@ done
         echo "error: secure_binary unavailable (secure-binary.sh missing)" >&2
         return 1
     }
-[ -n "$_sbl" ] ||
+# Availability-guarded like kit_link_owned below (pr-01110 b B9): the
+# $_sbl load flag skips these stubs when a PRE-0.0.49b deployed library
+# (secure_binary present, copy_*_atomic not) was the sourced candidate —
+# the claims then rc-127 into their callers' die with the shell's
+# "not found" as the only diagnostic instead of this named cause.
+command -v copy_binary_atomic >/dev/null 2>&1 ||
     copy_binary_atomic() {
         echo "error: copy_binary_atomic unavailable (secure-binary.sh missing)" >&2
         return 1
     }
-[ -n "$_sbl" ] ||
+command -v copy_file_atomic >/dev/null 2>&1 ||
     copy_file_atomic() {
         echo "error: copy_file_atomic unavailable (secure-binary.sh missing)" >&2
         return 1

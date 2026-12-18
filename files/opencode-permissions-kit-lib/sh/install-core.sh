@@ -2762,7 +2762,7 @@ do_deploy_phase() {
         ui_warn "wrapper NOT installed: /usr/local/bin/opencode is not kit-owned""\
  (or the ownership gate was unavailable) — left untouched"
         ui_detail "adopt the kit wrapper: move that file aside and re-run install"
-        log "wrapper symlink SKIPPED: /usr/local/bin/opencode not kit-owned"
+        log "wrapper symlink SKIPPED: /usr/local/bin/opencode not kit-owned (or the ownership gate was unavailable)"
     fi
 
     # CLI dispatcher: /usr/local/bin/opk -> bin/opk, legacy alias removed.
@@ -2778,14 +2778,14 @@ do_deploy_phase() {
         ui_warn "cli NOT installed: /usr/local/bin/opk is not kit-owned""\
  (or the ownership gate was unavailable) — left untouched"
         ui_detail "adopt the kit cli: move that file aside and re-run install"
-        log "cli symlink SKIPPED: /usr/local/bin/opk not kit-owned"
+        log "cli symlink SKIPPED: /usr/local/bin/opk not kit-owned (or the ownership gate was unavailable)"
     fi
     if kit_link_owned /usr/local/bin/opencode-permissions-kit; then
         sudo rm -f /usr/local/bin/opencode-permissions-kit
     else
         ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned""\
  (or the ownership gate was unavailable) — left untouched"
-        log "legacy cli removal SKIPPED: /usr/local/bin/opencode-permissions-kit not kit-owned"
+        log "legacy cli removal SKIPPED: not kit-owned (or the ownership gate was unavailable)"
     fi
 
     # OpenChamber policy pin (issue #154): admin-owned file, read by
@@ -2821,8 +2821,11 @@ do_deploy_phase() {
             # is skipped loud like the divergence gate above (fail-closed:
             # no temp is opened); the final mv arm is safe but never
             # reached from here. The mode compare zero-pads BEFORE the
-            # bitwise and (probed: unpadded "1777" is decimal in shell
-            # arithmetic and masks the bits).
+            # bitwise and (probed in dash and bash: unpadded decimal
+            # digits drop the octal base — 0777 read as decimal 777 &
+            # 18 = 0 masks the 0777-family write bits, and decimal
+            # 755 & 18 = 18 false-refuses a healthy dir — the zero-pad
+            # makes both correct).
             _oc_dir_owner="$(sudo stat -c %u /etc/openchamber 2>/dev/null)" || _oc_dir_owner=""
             _oc_dir_mode="$(sudo stat -c %a /etc/openchamber 2>/dev/null)" || _oc_dir_mode=""
             if [ "$_oc_dir_owner" != "0" ] || [ -z "$_oc_dir_mode" ] ||
@@ -2837,7 +2840,11 @@ do_deploy_phase() {
                 # was skipped (foreign file at /usr/local/bin/opencode) —
                 # the pin would name the kit wrapper while actually
                 # directing OpenChamber at the foreign binary. Skip loud;
-                # openchamber-secure stays the explicit force tool.
+                # openchamber-secure stays the explicit force tool. The :-1 default
+                # (an unset read proceeds) is safe only while the claim block
+                # runs first in the same shell — install keeps both blocks in
+                # one phase body, update sequences cli_links before
+                # openchamber; the source-order pins hold both orders.
                 ui_warn "openchamber policy pin NOT applied: /usr/local/bin/opencode is not the kit wrapper""\
  (foreign file at the name — see the wrapper skip above)"
                 ui_detail "adopt the kit wrapper first, then re-run install to write the pin"
