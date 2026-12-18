@@ -809,7 +809,7 @@ _fsb_heal_hookwarn() {
     _fshw_ns=$(wc -l <"$_fshw_out" 2>/dev/null || printf '0')
     if [ "$_fshw_rc" -ne 0 ]; then
         printf '  warn: git heal: hooks not scanned in %s/hooks — scan failed (%s)\n' \
-            "$_fshw_show" "$(head -1 "$_fshw_err" | tr -d '\000-\037\177')" >&2
+            "$_fshw_show" "$(tail -1 "$_fshw_err" | tr -d '\000-\037\177')" >&2
     elif [ "${_fshw_ns:-0}" -gt 0 ] 2>/dev/null; then
         printf '  warn: git heal: %s non-sample entries in %s/hooks — remove manually\n' \
             "$_fshw_ns" "$_fshw_show" >&2

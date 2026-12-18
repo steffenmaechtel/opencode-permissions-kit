@@ -192,10 +192,10 @@ opk ensure-shared <project>/.ddev
 
 `opk status` detects the state per project (a `ddev share … group-write
 missing` line) so a failing `git pull` on `.ddev/` content does not stay
-unexplained. A `.ddev` tree the scan cannot walk (unreadable subtree, or
-the directory vanishing mid-scan) renders a `WARNING` skip note naming
-the cause instead of a silent clean — no drift row is claimed for a tree
-that was not actually scanned. Its fix hint — and the fallback `opk ensure-shared` prints
+unexplained. When the status scan cannot walk a `.ddev` tree, it renders
+a counted `ddev share` skip warning instead of a silent clean — no drift
+row is claimed for a tree that was not actually scanned.
+Its fix hint — and the fallback `opk ensure-shared` prints
 when the heal could not run — carry a `<project>/.ddev` placeholder
 instead of the real path, for the same reason as the retry hints above:
 hostile directory names must never land inside a pasted command. The

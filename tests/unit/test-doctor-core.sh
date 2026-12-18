@@ -729,7 +729,7 @@ _out=$(
         doctor_git_heal
     ) 2>&1 || true
 )
-if printf '%s' "$_out" | grep -qF "hooks not checked in $WORK/dgh/proj/.git/hooks — scan failed" &&
+if printf '%s' "$_out" | grep -qF "hooks not scanned in $WORK/dgh/proj/.git/hooks — scan failed" &&
     printf '%s' "$_out" | grep -qF 'Permission denied' &&
     ! printf '%s' "$_out" | grep -qF 'non-sample entries'; then
     pass "doctor git-heal: a dead hooks find renders the skip row, not a clean zero (#912)"
@@ -753,11 +753,42 @@ _out=$(
         doctor_git_heal
     ) 2>&1 || true
 )
-if printf '%s' "$_out" | grep -qF "hooks not checked in $WORK/dgh/proj/.git/hooks — mktemp failed" &&
+if printf '%s' "$_out" | grep -qF "hooks not scanned in $WORK/dgh/proj/.git/hooks — mktemp failed" &&
     ! printf '%s' "$_out" | grep -qF 'non-sample entries'; then
     pass "doctor git-heal: a failing mktemp renders its own skip row (#912)"
 else
     fail "doctor git-heal: mktemp skip row missing (#912; out=$(printf '%s' "$_out" | grep -F 'planted' | head -2))"
+fi
+# (#1099 b D2) the rc is the second discriminator: a signal-killed find
+# dies nonzero WITHOUT writing any stderr — the side file stays empty
+# and the skip row must render anyway (the pre-#1099-b shape read the
+# empty side file as a clean zero).
+mkdir -p "$WORK/dgh/silent912"
+cat >"$WORK/dgh/silent912/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$WORK/dgh/proj/.git/hooks" ] && exit 1
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$WORK/dgh/silent912/find"
+_ddr_reset
+_out=$(
+    (
+        PATH="$WORK/dgh/silent912:$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/dgh/devhome/.gitconfig" \
+            GH_LIBDIR="$WORK/dgh/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        INSTALL_CONF="$WORK/dgh/install.conf"
+        DOCTOR_ROOT="$WORK/dgh/proj"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -qF "hooks not scanned in $WORK/dgh/proj/.git/hooks — scan failed" &&
+    ! printf '%s' "$_out" | grep -qF 'non-sample entries'; then
+    pass "doctor git-heal: a silent (no-stderr) find death renders the skip row (#1099 b D2)"
+else
+    fail "doctor git-heal: silent-death skip row missing (#1099 b D2; out=$(printf '%s' "$_out" | grep -F 'planted' | head -2))"
 fi
 # Owner-mismatch arm: FORMAT-AWARE stat stub (a last-arg-keyed stub
 # would corrupt the %A legs). %A on the gitdir reports the healed

@@ -954,22 +954,31 @@ status_section_git_heal() {
         # inflate it (the -print form counted one such file as 2).
         _st_gh_hk="$_st_gh_gd/hooks"
         if [ -d "$_st_gh_hk" ] && [ ! -L "$_st_gh_hk" ]; then
-            # find's stderr is kept in a side file (the ddev-migrate
-            # detector idiom): a dead find piped nothing into wc and the
-            # count read 0 — "no planted hooks" — over exactly the
-            # unreadable or mid-scan-vanished hooks dir this row exists
-            # to catch. A scan that could not run prints its own skip
-            # row (counted; ui_kv_warn's silent guard keeps the muted
-            # report mode's contract) instead of the clean zero.
+            # The stderr side file AND the rc discriminate (the
+            # fs-baseline twin's shape): a dead find piped nothing into
+            # wc and the count read 0 — "no planted hooks" — over
+            # exactly the unreadable or mid-scan-vanished hooks dir
+            # this row exists to catch, and a signal-killed find dies
+            # nonzero WITHOUT writing any stderr, so the rc is the
+            # second discriminator. A scan that could not run prints
+            # its own skip row (counted; ui_kv_warn's silent guard
+            # keeps the muted report mode's contract) instead of the
+            # clean zero; the count comes from a second side file.
+            _st_gh_out=$(mktemp) || _st_gh_out=""
             _st_gh_err=$(mktemp) || _st_gh_err=""
-            if [ -z "$_st_gh_err" ]; then
-                ui_kv_warn "planted" "hooks not checked in ${_st_gh_gkey}/hooks — mktemp failed (check TMPDIR / /tmp)"
+            if [ -z "$_st_gh_out" ] || [ -z "$_st_gh_err" ]; then
+                ui_kv_warn "planted" "hooks not scanned in ${_st_gh_gkey}/hooks — mktemp failed (is \$TMPDIR writable?)"
+                rm -f "${_st_gh_out:-}" "${_st_gh_err:-}"
             else
-                command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$_st_gh_err"
-                _st_gh_ns=$(find "$_st_gh_hk" -mindepth 1 -maxdepth 1 \
-                    ! -name '*.sample' -printf '%y\n' 2>"$_st_gh_err" | wc -l 2>/dev/null || printf '0')
-                if [ -s "$_st_gh_err" ]; then
-                    ui_kv_warn "planted" "hooks not checked in ${_st_gh_gkey}/hooks — scan failed"
+                command -v _tmp_track >/dev/null 2>&1 &&
+                    _tmp_track "$_st_gh_out" &&
+                    _tmp_track "$_st_gh_err"
+                _st_gh_rc=0
+                find "$_st_gh_hk" -mindepth 1 -maxdepth 1 \
+                    ! -name '*.sample' -printf '%y\n' >"$_st_gh_out" 2>"$_st_gh_err" || _st_gh_rc=$?
+                _st_gh_ns=$(wc -l <"$_st_gh_out" 2>/dev/null || printf '0')
+                if [ "$_st_gh_rc" -ne 0 ]; then
+                    ui_kv_warn "planted" "hooks not scanned in ${_st_gh_gkey}/hooks — scan failed"
                     ui_detail "($(head -1 "$_st_gh_err" | tr -d '\000-\037\177'))"
                 elif [ "${_st_gh_ns:-0}" -gt 0 ] 2>/dev/null; then
                     ui_kv_warn "planted" "$_st_gh_ns non-sample entries in ${_st_gh_gkey}/hooks"
@@ -977,7 +986,7 @@ status_section_git_heal() {
                     ui_detail "entry is executable and that git call uses .git/hooks;"
                     ui_detail "inspect and remove manually)"
                 fi
-                rm -f "$_st_gh_err"
+                rm -f "$_st_gh_out" "$_st_gh_err"
             fi
         fi
         # Worktree registration arms (#653 check 4, the wave-2 close):
@@ -1991,6 +2000,11 @@ _st_ddev_share_scan() {
         if ! command -v ddev_reshare_needed >/dev/null 2>&1; then
             ui_kv_warn "ddev share" "not checked — kit file sh/ddev-handover.sh outdated (fix: sudo opk update)"
         elif [ -f "$PROJECTS_CONF" ] && [ -s "$PROJECTS_CONF" ]; then
+            # _drn_note is ddev_reshare_needed's out-param (the skip
+            # cause on its rc-2 verdict, reset at every call) — the
+            # initialization documents the cross-file contract for the
+            # set -u reader (the _ghc_pt_out idiom).
+            _drn_note=""
             while IFS= read -r _st_root; do
                 [ -z "$_st_root" ] && continue
                 case "$_st_root" in '#'*) continue ;; esac
@@ -2019,23 +2033,37 @@ _st_ddev_share_scan() {
                 # piped runs stay byte-identical to a bare find.
                 _st_ddev_scan "ddev share: scanning $_st_rootshow" "$_st_root" "$_st_share_list"
                 while IFS= read -r _st_d; do
-                    ddev_reshare_needed "$_st_d" "$OPENCODE_USER" || continue
                     # Render strip (#846 sweep): the scanned project dir
                     # name is agent-influenced — the rows print the
                     # tr-stripped form, the operand above stays raw.
                     _st_dkey=$(printf '%s\n' "$(dirname "$_st_d")/.ddev" | tr -d '\000-\037\177')
-                    ui_kv_warn "ddev share" "$_st_dkey: group-write missing (a ddev run without the following heal)"
-                    ui_detail "fix: any ddev command in this project (your hook heals), or:"
-                    # Short form since issue #159 — the dispatcher's ensure-shared
-                    # subcommand wraps the sudo -u ddev-as-opencode heal. The
-                    # path part stays the "<project>/.ddev" PLACEHOLDER, never
-                    # the interpolated $_st_dkey (#942 — the #824/#925 D4
-                    # placeholder rule): the scan-derived name is only
-                    # control-byte-stripped, so a planted quote/backtick/$
-                    # byte survives the strip and breaks the printed quotes —
-                    # and the pasted ensure-shared command does the sudo hop
-                    # itself. The actual path is on the warn row above.
-                    ui_detail "      opk ensure-shared \"<project>/.ddev\""
+                    # Tri-state contract: 0 = drift (row below), 1 =
+                    # verified clean (no row), 2 = skipped — the cause
+                    # rides $_drn_note and renders as a COUNTED warn
+                    # row: a scan that could not run must not vanish
+                    # behind a green summary (the #165 class — the
+                    # mktemp skip above counts the same way).
+                    _st_drn_rc=0
+                    ddev_reshare_needed "$_st_d" "$OPENCODE_USER" || _st_drn_rc=$?
+                    case "$_st_drn_rc" in
+                        0)
+                            ui_kv_warn "ddev share" "$_st_dkey: group-write missing (a ddev run without the following heal)"
+                            ui_detail "fix: any ddev command in this project (your hook heals), or:"
+                            # Short form since issue #159 — the dispatcher's ensure-shared
+                            # subcommand wraps the sudo -u ddev-as-opencode heal. The
+                            # path part stays the "<project>/.ddev" PLACEHOLDER, never
+                            # the interpolated $_st_dkey (#942 — the #824/#925 D4
+                            # placeholder rule): the scan-derived name is only
+                            # control-byte-stripped, so a planted quote/backtick/$
+                            # byte survives the strip and breaks the printed quotes —
+                            # and the pasted ensure-shared command does the sudo hop
+                            # itself. The actual path is on the warn row above.
+                            ui_detail "      opk ensure-shared \"<project>/.ddev\""
+                            ;;
+                        2)
+                            ui_kv_warn "ddev share" "$_st_dkey: $_drn_note"
+                            ;;
+                    esac
                 done <"$_st_share_list"
                 rm -f "$_st_share_list"
             done <"$PROJECTS_CONF"

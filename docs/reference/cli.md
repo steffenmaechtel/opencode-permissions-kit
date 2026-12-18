@@ -533,9 +533,9 @@ settings directories (a different writer); both failure modes live in
 Re-assert group-write on a `.ddev` tree a ddev run left without it — the
 short form of the fix `opk status` prints for its
 `ddev share … group-write missing` line. When the status scan cannot walk
-a `.ddev` tree, it renders a `WARNING` skip note instead of a silent
-clean; no drift row is claimed for a tree that was not actually scanned.
-Needed for agent-side ddev
+a `.ddev` tree, it renders a counted `ddev share` skip warning instead of
+a silent clean; no drift row is claimed for a tree that was not actually
+scanned. Needed for agent-side ddev
 sessions (they run without the healing hook), for ddev installs older
 than 1.25.6 (every invocation re-capped the modes), and for the
 tree-creating commands' explicit `0755`/`0644` writes, which ddev 1.25.6

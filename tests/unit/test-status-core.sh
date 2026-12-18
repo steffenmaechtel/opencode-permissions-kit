@@ -600,12 +600,46 @@ _out=$(
         status_section_git_heal
     ) 2>&1 || true
 )
-if printf '%s' "$_out" | grep -qF "hooks not checked in $WORK/ghs/drift/clone/.git/hooks — scan failed" &&
+if printf '%s' "$_out" | grep -qF "hooks not scanned in $WORK/ghs/drift/clone/.git/hooks — scan failed" &&
     printf '%s' "$_out" | grep -qF 'Permission denied' &&
     ! printf '%s' "$_out" | grep -qF 'non-sample entries'; then
     pass "git-heal section: a dead hooks find renders the skip row, not a clean zero (#912)"
 else
     fail "git-heal section: planted skip row missing (#912; out=$(printf '%s' "$_out" | grep -F 'planted' | head -2))"
+fi
+# (#1099 b D2) the rc is the second discriminator: a signal-killed find
+# dies nonzero WITHOUT writing any stderr — the side file stays empty
+# and the skip row must render anyway (the pre-#1099-b shape read the
+# empty side file as a clean zero).
+_912_find="$(command -v find)"
+mkdir -p "$WORK/ghs/silent912"
+cat >"$WORK/ghs/silent912/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$WORK/ghs/drift/clone/.git/hooks" ] && exit 1
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$WORK/ghs/silent912/find"
+_ghd_reset
+_out=$(
+    (
+        PATH="$WORK/ghs/silent912:$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/ghs/devhome/.gitconfig"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$GH_CORE"
+        DEFAULT_USER="$(id -un)"
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs/lib"
+        PROJECTS_CONF="$WORK/ghs/projects.conf"
+        status_section_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -qF "hooks not scanned in $WORK/ghs/drift/clone/.git/hooks — scan failed" &&
+    ! printf '%s' "$_out" | grep -qF 'non-sample entries'; then
+    pass "git-heal section: a silent (no-stderr) find death renders the skip row (#1099 b D2)"
+else
+    fail "git-heal section: silent-death skip row missing (#1099 b D2; out=$(printf '%s' "$_out" | grep -F 'planted' | head -2))"
 fi
 # Owner-mismatch arm: a FORMAT-AWARE stat stub (the detstub twin keys
 # on the last arg only and would corrupt the %A legs). %A on the
@@ -1962,6 +1996,40 @@ if printf '%s' "$_gate_share_out" | grep -qF 'sh/ddev-handover.sh outdated'; the
     pass "share-scan gate fires on a truncated ddev-handover.sh (executed, #456)"
 else
     fail "share-scan gate must fire on a truncated ddev-handover.sh (out=$_gate_share_out) (#456)"
+fi
+
+# (#1099 b D1) the tri-state contract EXECUTED at the caller: a skipped
+# (rc 2) leg must render the COUNTED warn row — the #165 class (a scan
+# that could not run must not vanish behind a green summary). The
+# detection lib is the scratch truncated copy (definitions gone, so the
+# child's own stub is the only ddev_reshare_needed definition command-v
+# can see); the stub answers 2 with a cause whose fragment no other row
+# carries (arm discrimination), the real ui helpers render, and the
+# tally marker proves the row COUNTED (UI_ROWS_WARN bumped).
+printf '%s\n' "${_gate_scratch:?}/proj" >"${_gate_scratch:?}/projects.conf"
+mkdir -p "${_gate_scratch:?}/proj/.ddev"
+# Both functions eval: the share scan calls _st_ddev_scan (the walk
+# helper), which the single-function extraction would leave undefined.
+_gate_d1_out="$(PATH='/usr/bin:/bin' sh -c '
+    . "$1"
+    OPENCODE_USER=nosuchopkuser456
+    ST_CALL_DIR="$2/call/management"
+    LIBDIR="$2/lib"
+    PROJECTS_CONF="$2/projects.conf"
+    ddev_reshare_needed() {
+        _drn_note="group-write check skipped (find: boom)"
+        return 2
+    }
+    eval "$3"
+    eval "$4"
+    _st_ddev_share_scan
+    printf "TALLY=%s\n" "${UI_ROWS_WARN:-0}"
+' x "$_gate_ui" "$_gate_scratch" "$(extract_func "$LIB" _st_ddev_share_scan)" "$(extract_func "$LIB" _st_ddev_scan)" 2>&1)"
+if printf '%s' "$_gate_d1_out" | grep -qF 'group-write check skipped (find: boom)' &&
+    printf '%s' "$_gate_d1_out" | grep -qF 'TALLY=1'; then
+    pass "share scan: a skipped (rc 2) leg renders the counted warn row (#1099 b D1)"
+else
+    fail "share scan: rc-2 counted row missing (#1099 b D1; out=$_gate_d1_out)"
 fi
 
 # (#942) executed hostile drive through the share scan's fix hint: the

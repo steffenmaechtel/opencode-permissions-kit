@@ -1470,13 +1470,13 @@ check "reshare detect: missing dir is a clean no-need" \
 # reshare needed", silently skipping the report for a tree the walk
 # could not see (unreadable subtree, vanished mid-scan). A PATH stub
 # failing ONLY on the fixture .ddev operand forces that death; the
-# predicate must stay rc 1 (no verdict — the caller's `|| continue`
-# meaning) and the dir must name itself on stderr. The drift is
+# predicate's tri-state contract answers 2 = skipped with the cause in
+# $_drn_note (the caller renders it as a counted row). The drift is
 # planted first, so the control proves the same fixture still
-# DETECTS with a healthy find — the stub arm's rc 1 is the no-verdict
-# arm, not the healthy-no-drift arm. mktemp-degradation twin: TMPDIR
-# at a nonexistent dir — mktemp is the predicate's first temp, so the
-# arm is reachable here.
+# DETECTS with a healthy find (rc 0) — the stub arm's rc 2 is the
+# skipped arm, not the healthy-no-drift arm (rc 1). mktemp-degradation
+# twin: TMPDIR at a nonexistent dir — mktemp is the predicate's first
+# temp, so the arm is reachable here.
 chmod 644 "$RN/proj/.ddev/config.yaml"
 _912_find="$(command -v find)"
 RN912BIN=$(mktemp -d)
@@ -1486,16 +1486,15 @@ cat >"$RN912BIN/find" <<EOF
 exec "$_912_find" "\$@"
 EOF
 chmod +x "$RN912BIN/find"
-_912_rc=0
-_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1" && ddev_reshare_needed "$2/proj/.ddev" "$3"' \
-    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || _912_rc=$?
-if [ "$_912_rc" = 1 ] &&
-    printf '%s\n' "$_912_out" | grep -qF 'WARNING: ddev share:' &&
-    printf '%s\n' "$_912_out" | grep -qF 'group-write check skipped' &&
-    printf '%s\n' "$_912_out" | grep -qF 'Permission denied'; then
-    pass "reshare detect: a dead find renders the skip note and stays no-verdict (#912)"
+_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1"
+    _rc=0
+    ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
+    printf "RC=%s NOTE=%s\n" "$_rc" "${_drn_note:-}"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || true
+if [ "$_912_out" = "RC=2 NOTE=group-write check skipped (find: '$RN/proj/.ddev': Permission denied)" ]; then
+    pass "reshare detect: a dead find renders the skip verdict with its cause (#912)"
 else
-    fail "reshare detect: #912 skip note missing (rc=$_912_rc; out=$_912_out)"
+    fail "reshare detect: #912 skip verdict wrong (out=$_912_out)"
 fi
 check "reshare detect: the drifted fixture still detects with a healthy find (#912 control)" \
     sh -c ". \"\$1\" && ddev_reshare_needed \"\$2/proj/.ddev\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
@@ -1514,23 +1513,28 @@ fi
 exec "$_912_find" "\$@"
 EOF
 chmod +x "$RN912BIN/find"
-_912_rc=0
-_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1" && ddev_reshare_needed "$2/proj/.ddev" "$3"' \
-    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || _912_rc=$?
-if [ "$_912_rc" = 0 ] &&
-    ! printf '%s\n' "$_912_out" | grep -qF 'group-write check skipped'; then
+_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1"
+    _rc=0
+    ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
+    printf "RC=%s NOTE=%s\n" "$_rc" "${_drn_note:-}"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || true
+if [ "$_912_out" = "RC=0 NOTE=" ]; then
     pass "reshare detect: a printed hit survives a nonzero find rc (#1099 a A1)"
 else
-    fail "reshare detect: #1099 a A1 hit wiped (rc=$_912_rc; out=$_912_out)"
+    fail "reshare detect: #1099 a A1 hit wiped (out=$_912_out)"
 fi
-_912_rc=0
-_912_out="$(TMPDIR="$RN912BIN/no-tmpdir" sh -c '. "$1" && ddev_reshare_needed "$2/proj/.ddev" "$3"' \
-    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || _912_rc=$?
-if [ "$_912_rc" = 1 ] &&
-    printf '%s\n' "$_912_out" | grep -qF 'group-write check skipped (mktemp failed'; then
-    pass "reshare detect: a failing mktemp renders its own skip note (#912)"
+_912_out="$(TMPDIR="$RN912BIN/no-tmpdir" sh -c '. "$1"
+    _rc=0
+    ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
+    printf "RC=%s NOTE=%s\n" "$_rc" "${_drn_note:-}"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || true
+# mktemp's own diagnostic precedes the marker line in the merged
+# capture — assert on the marker line, not the whole capture.
+_912_line="$(printf '%s\n' "$_912_out" | grep -F 'RC=' | head -1)"
+if [ "$_912_line" = "RC=2 NOTE=group-write check skipped (mktemp failed — is \$TMPDIR writable?)" ]; then
+    pass "reshare detect: a failing mktemp renders its own skip verdict (#912)"
 else
-    fail "reshare detect: #912 mktemp note missing (rc=$_912_rc; out=$_912_out)"
+    fail "reshare detect: #912 mktemp verdict missing (out=$_912_out)"
 fi
 chmod 664 "$RN/proj/.ddev/config.yaml"
 if live_src "$STATUS_CORE" | grep -q 'ddev_reshare_needed' &&

@@ -664,10 +664,12 @@ HG13OUT="$(FS_SUDO="$HG13BIN/fake-sudo" \
     _ "$LIB" "$HG13/proj" 2>&1 || true)"
 if printf '%s\n' "$HG13OUT" | grep -qF 'hooks not scanned in' &&
     printf '%s\n' "$HG13OUT" | grep -qF 'scan failed' &&
+    printf '%s\n' "$HG13OUT" | grep -qF 'Permission denied' &&
+    ! printf '%s\n' "$HG13OUT" | grep -qF 'unable to resolve host' &&
     ! printf '%s\n' "$HG13OUT" | grep -qF 'non-sample entries'; then
-    pass "heal: a real scan death still renders the note (#1099 a A2 control)"
+    pass "heal: a real scan death still renders the note, quoting the find cause (#1099 a A2, #1099 b D4)"
 else
-    fail "heal: scan-death note missing (#1099 a A2 control; out=$(printf '%s\n' "$HG13OUT" | head -2))"
+    fail "heal: scan-death note missing or quoting the chatter (#1099 a A2/#1099 b D4; out=$(printf '%s\n' "$HG13OUT" | head -2))"
 fi
 
 # S6: the ==0 control arm — a samples-only hooks dir stays silent

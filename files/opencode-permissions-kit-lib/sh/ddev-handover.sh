@@ -464,12 +464,14 @@ ddev_devowned_flag() {
 # developer's own umask business and deliberately not reported. Heavy
 # generated subtrees are pruned like the heal itself (db_snapshots is
 # chmod 0777 by ddev, import dumps are transient). One capped entry is
-# enough (-quit); the .ddev start dir is included in the walk. A scan
-# that could not run (unreadable subtree, vanished mid-scan, mktemp
-# failure) is NOT a clean "no drift": find's stderr is kept in a side
-# file, and any failure keeps rc 1 (the caller's no-verdict meaning)
-# while the dir names itself on stderr — UI_SILENT-gated, the
-# ddev-migrate detector idiom.
+# enough (-quit); the .ddev start dir is included in the walk. Tri-state
+# rc contract: 0 = drift found, 1 = verified clean (the walk ran), 2 =
+# skipped — the scan could not run (unreadable subtree, vanished
+# mid-scan, mktemp failure, signal-killed walk) and the cause is in
+# $_drn_note for the caller to render as a counted row. The predicate
+# prints nothing: its only caller is status-core's share scan, a ui
+# context, where the counted row keeps a skipped scan from vanishing
+# behind a green summary (the #165 class).
 ddev_reshare_needed() {
     _drn_dir="${1:-}"
     _drn_user="${2:-}"
@@ -479,33 +481,32 @@ ddev_reshare_needed() {
     _drn_hit=""
     _drn_note=""
     if [ -z "$_drn_err" ]; then
-        _drn_note="group-write check skipped (mktemp failed — check TMPDIR / /tmp)"
-    else
-        if command -v _tmp_track >/dev/null 2>&1; then
-            _tmp_track "$_drn_err"
-        fi
-        # The `|| :` masks the assignment rc for the callers' set -e
-        # WITHOUT touching the capture: find accumulates errors across
-        # `-quit`, so a walk that hits an unreadable entry before the
-        # drift match exits non-zero WITH the hit on stdout — wiping the
-        # capture here would lose a real finding (the guard below keeps
-        # the note for the empty result only). The side file, not the
-        # rc, is the failure signal; a printed hit is never suppressed.
-        _drn_hit=$(find "$_drn_dir" \
-            -type d \( -name db_snapshots -o -name import-db -o -name import-files \) -prune -o \
-            ! -perm -g+w -user "$_drn_user" -print -quit 2>"$_drn_err") || :
-        # A real hit is never suppressed by an unrelated stderr line;
-        # the note fires only over an empty (no-verdict) result.
-        if [ -s "$_drn_err" ] && [ -z "$_drn_hit" ]; then
-            _drn_note="group-write check skipped ($(head -1 "$_drn_err" | tr -d '\000-\037\177'))"
-            _drn_hit=""
-        fi
+        _drn_note="group-write check skipped (mktemp failed — is \$TMPDIR writable?)"
+        return 2
+    fi
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_drn_err"
+    fi
+    # The `|| :` masks the assignment rc for the callers' set -e
+    # WITHOUT touching the capture: find accumulates errors across
+    # `-quit`, so a walk that hits an unreadable entry before the
+    # drift match exits non-zero WITH the hit on stdout — wiping the
+    # capture here would lose a real finding (the guard below keeps
+    # the skip verdict for the empty result only). The side file and
+    # the rc together are the failure signal: a signal-killed find
+    # writes no stderr at all, so the rc is the second discriminator.
+    _drn_rc=0
+    _drn_hit=$(find "$_drn_dir" \
+        -type d \( -name db_snapshots -o -name import-db -o -name import-files \) -prune -o \
+        ! -perm -g+w -user "$_drn_user" -print -quit 2>"$_drn_err") || _drn_rc=$?
+    # A real hit is never suppressed by an unrelated stderr line; the
+    # skip verdict fires only over an empty (no-verdict) result.
+    if { [ -s "$_drn_err" ] || [ "$_drn_rc" -ne 0 ]; } && [ -z "$_drn_hit" ]; then
+        _drn_note="group-write check skipped ($(head -1 "$_drn_err" | tr -d '\000-\037\177'))"
         rm -f "$_drn_err"
+        return 2
     fi
-    if [ -n "$_drn_note" ] && [ "${UI_SILENT:-0}" != 1 ]; then
-        _drn_show="$(printf '%s\n' "$_drn_dir" | tr -d '\000-\037\177')"
-        printf '%s\n' "  WARNING: ddev share: $_drn_show — $_drn_note" >&2
-    fi
+    rm -f "$_drn_err"
     [ -n "$_drn_hit" ]
 }
 
