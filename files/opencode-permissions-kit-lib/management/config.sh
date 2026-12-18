@@ -1139,13 +1139,14 @@ refresh() {
             # issue #245): raw-conf entries no writer gate ever saw —
             # dot/empty-segment spellings (`link/.`) dodge the [ -L ]
             # gate below ([ -L "path/." ] is false, measured) AND would
-            # put the recursive baseline on the link's target through
-            # the belt (the belt itself now loops every trailing slash
-            # and refuses `/` loud — sh/fs-baseline.sh's `_fsbp_root` —
-            # so the belt alone no longer aborts on `link//`; the form
-            # gate is the load-bearing leg for the dot forms); a bare
-            # `.` or relative spelling would hand fs_baseline_root the
-            # invoking CWD (measured, b X1). Absolute first, then
+            # put the recursive baseline on the link's target: the belt
+            # (fs_baseline_root) refuses these spellings outright rc-1
+            # at its own form arms (sh/fs-baseline.sh — the #1100 b S1
+            # correction of this paragraph), which under the shipped
+            # set -e callers aborts the whole run — this reader form
+            # gate is what converts those aborts into loud skips; a
+            # bare `.` or relative spelling would hand fs_baseline_root
+            # the invoking CWD (measured, b X1). Absolute first, then
             # dots/empty segments, then whitespace — the writer's arm
             # order
             # (path-sane.sh); the system-path blocklist and the
