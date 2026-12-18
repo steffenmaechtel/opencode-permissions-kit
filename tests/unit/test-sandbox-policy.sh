@@ -842,7 +842,18 @@ sfx_scan() {
     # select what is PRINTED, not what is descended. Basename-scoped at
     # any depth, mirroring pin10 lane c's --exclude-dir=dumps
     # (#587, PR #593): living e2e scripts stay in the walk.
-    find "$_sx_dir" -name dumps -prune -o \
+    # #1104: prune basename cache the same way — tests/e2e/cache/
+    # (gitignored) holds the DOWNLOADED upstream opencode installer
+    # (lib.sh e2e_resolve_cache; per-run byte-compare refresh, #969 B7).
+    # Its bytes are upstream's, not shipped kit code, and since
+    # 2026-12-17 (opencode 2.6.0) they carry an unguarded rm at :423 —
+    # every local e2e run re-streams the shape into this walk, every
+    # following full make test reds at tests/e2e/cache/install.sh:423.
+    # Content-level patches to the downloaded bytes are futile (the
+    # byte-compare swap overwrites them); the stable cut is the path
+    # prune. No tracked path under tests/ contains /cache/ — living
+    # e2e scripts stay in the walk.
+    find "$_sx_dir" \( -name dumps -o -name cache \) -prune -o \
         \( -name "${2:-test-*.sh}" -o -path '*/lib/*.sh' \) ! -name 'test-sandbox-policy.sh' -print |
         sort >"$_sx_list"
     set --
@@ -972,6 +983,33 @@ if grep -q 'section-probe.sh' "$VIOL" && grep -q 'PX/live-evil' "$VIOL" &&
 else
     fail "self-probe: check 3 must scan living e2e scripts but prune dumps run evidence (#596)"
     grep -E 'section-probe|dumps/run' "$VIOL" || true
+fi
+
+# self-probe (#1104): cache artifacts are pruned from the tests/e2e
+# walk the same way. tests/e2e/cache/ (gitignored) holds the DOWNLOADED
+# upstream opencode installer (lib.sh e2e_resolve_cache; per-run
+# byte-compare refresh, #969 B7) — since 2026-12-17 (opencode 2.6.0)
+# its bytes carry an unguarded rm at :423, so every local e2e run
+# re-streams a flagged shape and the next full make test reds. A
+# readable cache/ carrying a .sh with the offending shape must NOT
+# land in the violation list, while a living e2e script with the SAME
+# shape still must — the pair discriminates the prune from both
+# directions (a scan death fails loud above).
+mkdir -p "$PROBE_DIR/e2e/cache"
+printf '#!/bin/sh\n# probe: living e2e script, unguarded suffix -- must be caught\nrm -f "$PX/live-evil"\n' \
+    >"$PROBE_DIR/e2e/cache-probe.sh"
+printf '#!/bin/sh\n# probe: cached copy, same shape -- must NOT be caught (#1104)\nrm -f "$PX/cached-evil"\n' \
+    >"$PROBE_DIR/e2e/cache/installer.sh"
+: >"$VIOL"
+if ! sfx_scan "$PROBE_DIR/e2e" '*.sh' >"$VIOL"; then
+    fail "sfx_scan died on the e2e cache probe scan -- check 3 self-probes unreliable (#519)"
+fi
+if grep -q 'cache-probe.sh' "$VIOL" && grep -q 'PX/live-evil' "$VIOL" &&
+    ! grep -q '/cache/' "$VIOL"; then
+    pass "self-probe: cache artifacts pruned from the walk, living e2e scripts kept (#1104)"
+else
+    fail "self-probe: check 3 must scan living e2e scripts but prune cache artifacts (#1104)"
+    grep -E 'cache-probe|/cache/' "$VIOL" || true
 fi
 
 # --- 4. trap coverage floor: receivers must sit under an armed trap ------------
