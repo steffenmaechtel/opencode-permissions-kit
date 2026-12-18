@@ -1463,7 +1463,7 @@ check "reshare detect: pruned db_snapshots does not count (heal parity)" \
 if (. "$HANDOVER" && ! ddev_reshare_needed "$RN/proj/.ddev" "opencode-no-such-user-424242" 2>/dev/null); then
     pass "reshare detect: unknown user answers the skip verdict (find -user error path; live second-user exclusivity needs root)"
 else
-    fail "reshare detect: unknown user yields no findings (find -user error path; live second-user exclusivity needs root)"
+    fail "reshare detect: unknown user unexpectedly answered drift (find -user error path; live second-user exclusivity needs root)"
 fi
 check "reshare detect: missing dir is a clean no-need" \
     sh -c ". \"\$1\" && ! ddev_reshare_needed \"\$2/does-not-exist\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"

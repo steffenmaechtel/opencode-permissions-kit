@@ -2038,7 +2038,8 @@ _st_ddev_share_scan() {
                     # tr-stripped form, the operand above stays raw.
                     _st_dkey=$(printf '%s\n' "$(dirname "$_st_d")/.ddev" | tr -d '\000-\037\177')
                     # Tri-state contract: 0 = drift (row below), 1 =
-                    # verified clean (no row), 2 = skipped — the cause
+                    # no drift (walk ran clean, or the entry guards
+                    # refused — no row), 2 = skipped — the cause
                     # rides $_drn_note and renders as a COUNTED warn
                     # row: a scan that could not run must not vanish
                     # behind a green summary (the #165 class — the
