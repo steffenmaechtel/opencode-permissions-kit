@@ -2870,6 +2870,11 @@ check_live "gate refusal skip row fragment 2 (#1007 a A1)" "$LIB" \
     -qF 'the current binary stays in place'
 check_live "update binary gate named in the pairing guard (#1007 a A1)" "$UPDATE_ENTRY" \
     -qF 'update_binary_source_sane'
+# The canonical-identity notice's live-group row re-resolves id -gn
+# (#1100 a Q5): NEW_OPENCODE_GROUP's fallback echoes the user NAME and
+# must not render labeled as a group — the guard line is the pin.
+check_live "update live-group warn re-resolves id -gn (#1100 a Q5)" "$UPDATE_ENTRY" \
+    -qF '_ai_g_live="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"'
 
 # ESC drive (#1075 Tier A, the pr-01079 ledger line): --binary-path is
 # operator argv — an ESC-named source must render the skip row from the

@@ -204,7 +204,15 @@ if command -v sudo >/dev/null 2>&1; then
     printf '[opk git-heal %s] heal did not run (rc %s) -- agent main-checkout workflow may be locked\n' \
         "${0##*/}" "$_gh_rc" >&2
     if [ -n "$_gh_out" ]; then
-        printf '%s\n' "$_gh_out" >&2
+        # Per-line render strip (#1100 a X1): the capture carries the
+        # heal's say rows, which embed raw $gd / argv / conf-line
+        # values — agent-influenceable bytes. The family strip range is
+        # C0+DEL (conventions.md "Render-strip range"); the one kept
+        # byte is \n (012) so a multi-line capture stays multi-line —
+        # the single-value `tr -d '\000-\037\177'` idiom would JOIN the
+        # lines. ESC (033) and every other C0 byte die here; the C1
+        # trail-byte trade is the documented family stance.
+        printf '%s\n' "$_gh_out" | tr -d '\000-\011\013-\037\177' >&2
     fi
     exit 0
 fi

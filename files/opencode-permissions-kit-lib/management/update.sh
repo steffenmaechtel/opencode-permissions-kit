@@ -1477,8 +1477,18 @@ if [ "$OPENCODE_USER" != "opencode" ] || [ "${OPENCODE_GROUP:-opencode}" != "ope
     _ai_g="$(printf '%s' "${OPENCODE_GROUP-absent}" | tr -c 'A-Za-z0-9_.-' '?')" # unset renders 'absent' (#887 a A1)
     # The LIVE primary group renders through the same stamp allowlist
     # (the #1076 user/group twin class) — since #932 it, not the conf
-    # value, reaches the kit's ownership operands (_gp_group).
-    _ai_gl="$(printf '%s' "$NEW_OPENCODE_GROUP" | tr -c 'A-Za-z0-9_.-' '?')"
+    # value, reaches the kit's ownership operands (_gp_group). The
+    # resolution is re-derived here rather than read from
+    # NEW_OPENCODE_GROUP: that variable's own fallback echoes the user
+    # NAME on a failed id -gn, which must never render labeled as a
+    # group (#1100 a Q5) — an unresolvable user renders "unresolvable
+    # here" and the warn stays honest.
+    _ai_g_live="$(id -gn "$OPENCODE_USER" 2>/dev/null || true)"
+    if [ -n "$_ai_g_live" ]; then
+        _ai_gl="$(printf '%s' "$_ai_g_live" | tr -c 'A-Za-z0-9_.-' '?')"
+    else
+        _ai_gl="unresolvable here"
+    fi
     [ "$OPENCODE_USER" = "opencode" ] ||
         ui_warn "install.conf names OPENCODE_USER='$_ai_u' — the agent user is always 'opencode'"
     [ "${OPENCODE_GROUP:-opencode}" = "opencode" ] ||

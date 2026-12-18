@@ -218,6 +218,14 @@ _gp_group() {
 # stripped storage while every spawned heal refused). The gate-class
 # strip patterns (`*/`/`*/.`) let "/" and "/." strip to EMPTY for the
 # rc-3 arm below; interior empty/dot segments survive and stay refused.
+#
+# Deliberate divergence from the uninstall-core reader mirror (the
+# citation above; #1100 a Q3 acknowledgment): the mirror keeps the
+# writer-parity order — form gate FIRST, refusing `x//` and `x/.`
+# lines loud — while this gate normalizes them to their canonical
+# root. One hand-edited spelling class therefore ACTS under this
+# family and SKIPS under uninstall: the safe direction (under-clean,
+# loud skip row), and the mirror's own comment names the split.
 _gp_root_ok() {
     _gpr_ro="$1"
     case "$_gpr_ro" in
@@ -275,16 +283,21 @@ _gp_conf_path() {
 # Echoes the path on rc 0, TRAILING "/" AND "/." SPELLINGS STRIPPED
 # (#765 a M2; dot forms #996 G4 — the same shape the hook strip loops
 # carry, so a hand-edited spelling cannot split the fast path from the
-# protection CLI):
-# every consumer recognizes the storage by a prefix match
-# (`"$stor"/*` -- classification, the reference list, the nail and
-# revert gates), and a value spelled `/var/www/gitdirs/` made every
-# kit-written pointer look foreign while the orphan pass reported the
-# live entries. The slash is spelling, not location; `/` itself stays
-# as written (the pattern below needs a character in front of the
-# slash). rc 1 when nothing is derivable; rc 2 when explicitly
-# declined. The caller re-validates any derived path through
-# _gp_root_ok before creating anything.
+# protection CLI): every consumer recognizes the storage by a prefix
+# match (`"$stor"/*` -- classification, the reference list, the nail
+# and revert gates), and a value spelled `/var/www/gitdirs/` made
+# every kit-written pointer look foreign while the orphan pass
+# reported the live entries. The slash is spelling, not location; `/`
+# itself stays as written (the pattern below needs a character in
+# front of the slash). The dot form extends the documented
+# spelling-creation class to `none/.` (#1100 a X2, the `none/`
+# sibling from #971 a A2): the declined-marker check above runs on
+# the RAW value, so `none/.` passes as a path, strips to `none` here,
+# and consumers treat it exactly like the documented `none/` shape —
+# the CLI labels it "storage missing" rather than declined, by the
+# same pre-strip design. rc 1 when nothing is derivable; rc 2 when
+# explicitly declined. The caller re-validates any derived path
+# through _gp_root_ok before creating anything.
 _gp_storage() {
     if [ -n "${GP_STORAGE:-}" ]; then
         _gps_out=$GP_STORAGE
@@ -1650,7 +1663,8 @@ _gp_unnest() {
 }
 
 # _gp_conf_root_p <dir>: rc 0 when <dir> is a projects.conf ROOT line
-# (trailing slashes stripped — the reader gate's normalization). The
+# (trailing "/" and "/." spellings stripped — the same reader-gate
+# normalization _gp_root_ok carries, the #1100 a S1 parity). The
 # naming rule's "directly under a conf root" test (#764 topic 1). A
 # lexical compare on purpose: the migration path is form-gated
 # upstream (no dot or empty segment), and a path the `on` sweep took
@@ -1671,6 +1685,7 @@ _gp_conf_root_p() {
         while :; do
             case "$_gpnr_n" in
                 */) _gpnr_n="${_gpnr_n%/}" ;;
+                */.) _gpnr_n="${_gpnr_n%/.}" ;;
                 *) break ;;
             esac
         done

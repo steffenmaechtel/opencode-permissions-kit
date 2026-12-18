@@ -251,10 +251,21 @@ _gh_live_group="$(id -gn "$_gh_agent" 2>/dev/null || true)"
 # order (form gate first) refused `x//` here while the hook stripped
 # and spawned it — the dead-heal asymmetry the round-3 sweep recorded.
 # The strip is the gate-class form (`*/`/`*/.` patterns): "/" and "/."
-# strip to EMPTY and take the rc-3 system-path arm below — `/x` by any
-# spelling is still `/`, never a project root. Interior empty/dot
-# segments (`x//y`, `x/./y`) survive the strip and stay refused by the
-# form arms.
+# strip to EMPTY for the loud system-path arm below (this function's
+# contract is rc 1 — the "rc 3" taxonomy belongs to the
+# _gp_root_ok/_ghc_root_ok twins), and "/" stays "/" by any of its
+# spellings ("/", "/.", "/./") — never a project root. Interior
+# empty/dot segments (`x//y`, `x/./y`) survive the strip and stay
+# refused by the form arms.
+#
+# Deliberate divergence from the uninstall-core reader mirror (the
+# citation above; #1100 a Q3 acknowledgment): the mirror keeps the
+# writer-parity order — form gate FIRST, refusing `x//` and `x/.`
+# lines loud — while this gate (and the heal family with it)
+# normalizes them to their canonical root. One hand-edited spelling
+# class therefore ACTS under the heal family and SKIPS under
+# uninstall: the safe direction (under-clean, loud skip row), and the
+# mirror's own comment names the split.
 _gh_root_ok() {
     _gh_ro="$1"
     case "$_gh_ro" in

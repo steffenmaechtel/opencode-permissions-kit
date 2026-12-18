@@ -1138,14 +1138,16 @@ refresh() {
             # Form gate, writer parity (review a S1/S2, completed b X1,
             # issue #245): raw-conf entries no writer gate ever saw —
             # dot/empty-segment spellings (`link/.`) dodge the [ -L ]
-            # gate below ([ -L "path/." ] is false, measured) AND the
-            # helper belt's one-slash strip, putting the recursive
-            # baseline on the link's target; a double slash (`link//`)
-            # reaches the belt as `link/` and its rc-1 refusal aborts
-            # the whole run under set -e; a bare `.` or relative
-            # spelling would hand fs_baseline_root the invoking CWD
-            # (measured, b X1). Absolute first, then dots/empty
-            # segments, then whitespace — the writer's arm order
+            # gate below ([ -L "path/." ] is false, measured) AND would
+            # put the recursive baseline on the link's target through
+            # the belt (the belt itself now loops every trailing slash
+            # and refuses `/` loud — sh/fs-baseline.sh's `_fsbp_root` —
+            # so the belt alone no longer aborts on `link//`; the form
+            # gate is the load-bearing leg for the dot forms); a bare
+            # `.` or relative spelling would hand fs_baseline_root the
+            # invoking CWD (measured, b X1). Absolute first, then
+            # dots/empty segments, then whitespace — the writer's arm
+            # order
             # (path-sane.sh); the system-path blocklist and the
             # agent-home refusal ride below (#247).
             case "$p" in

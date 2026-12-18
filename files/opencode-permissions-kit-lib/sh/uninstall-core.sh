@@ -1765,17 +1765,31 @@ un_projects_revert() {
                 ;;
         esac
         # Writer-parity normalization (#243 c X1), after the dot gate:
-        # project_path_sane strips one trailing slash before its
-        # blocklist (sh/path-sane.sh `_pp="${1%/}"`) — the reader mirrors
-        # that so the bare arms without /* siblings (/home, /var) are
-        # not open to their trailing-slash spellings: /home/ and
-        # /var/ passed gate + blocklist lexically while the writer
-        # refuses the stripped form. Placed here, not earlier: every
-        # `//` form is already the dot gate's catch above, so at most
-        # ONE trailing slash can remain and one strip is exact.
+        # project_path_sane strips EVERY trailing slash before its
+        # blocklist (sh/path-sane.sh — the #377 F1 loop; the reader
+        # mirrors the normalized compare, its single strip stays exact
+        # because the dot gate above already refused every `//` form).
+        # The reader mirrors that so the bare arms without /* siblings
+        # (/home, /var) are not open to their trailing-slash spellings:
+        # /home/ and /var/ passed gate + blocklist lexically while the
+        # writer refuses the stripped form. Placed here, not earlier:
+        # every `//` form is already the dot gate's catch above, so at
+        # most ONE trailing slash can remain and one strip is exact.
         # `/` strips to the empty string — keep it as `/` (the
         # blocklist's `/` arm refuses it). The skip echo below prints
         # the normalized path, still naming the conf entry.
+        #
+        # Deliberate divergence from the heal family (#1100 a Q3): the
+        # reader gates in sh/git-protection-core.sh (_gp_root_ok),
+        # heal-index-head (_gh_root_ok) and sh/git-heal-core.sh
+        # (_ghc_root_ok) normalize `x//` and `x/.` spellings BEFORE
+        # their form gate — a hand-edited line in those spellings ACTS
+        # under the heal/protection family while this mirror refuses it
+        # loud ("Skipping malformed project path") and its revert ops
+        # never visit the root. That direction is under-clean and safe;
+        # this mirror keeps the writer-parity order on purpose (the
+        # path-sane gate twin), and the family gates' own comments name
+        # the same split from their side.
         _un_root="${root%/}"
         [ -n "$_un_root" ] || _un_root="/"
         root="$_un_root"

@@ -1235,6 +1235,16 @@ if [ "$_en_out" = p ]; then
 else
     fail "entry-name: trailing-slash conf line (got '$_en_out')"
 fi
+# conf line with a dot-form spelling (#1100 a S1): the conf-root
+# reader strips the /. spelling like every family reader — a project
+# directly under that root takes the plain basename, not the prefix.
+printf '%s/.\n' "$WORK/roots/r1" >"$CONF"
+_en "$WORK/roots/r1/p"
+if [ "$_en_out" = p ]; then
+    pass "entry-name: a x/. conf line still detects the root (#1100 a S1)"
+else
+    fail "entry-name: x/. conf line (got '$_en_out')"
+fi
 _en_out=$(_core_run 'GP_CONF="$WORK/no-such.conf" _gp_entry_name "$WORK/roots/r1/sub/p"')
 if [ "$_en_out" = sub-p ]; then
     pass "entry-name: no conf -> no root, the nested project keeps its prefix"

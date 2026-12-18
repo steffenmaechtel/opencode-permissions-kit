@@ -1629,6 +1629,33 @@ else
     fail "refusal relay arm (rc=$_hr_rc out=$_out)"
 fi
 
+# The relay's render strip (#1100 a X1): the heal's refusal rows echo
+# raw $gd — a repo inside a control-byte-named directory puts ESC
+# bytes into the capture, and the relay must not forward them raw.
+# Fixture: the repo dir name carries an ESC byte; the hook matches via
+# the STORAGE seam (GP_STORAGE), the heal's own legs (conf non-matching,
+# GH_STORAGE unset) refuse the gitdir, and the refusal row carries the
+# raw bytes the strip then removes. The TEXT survives (the strip kills
+# control bytes only); the ESC byte itself must not reach stderr.
+_esc_zone="$WORK/esc$(printf '\033')zone"
+git init -q "$_esc_zone/repo" 2>/dev/null
+git -C "$_esc_zone/repo" -c user.email=t@e -c user.name=t commit -q --allow-empty -m x
+git -C "$_esc_zone/repo" config core.hooksPath "$WORK/lib/git-heal/hooks"
+printf '%s\n' "$WORK/zone" >"$CONF" # deliberately non-matching conf root
+_hr_rc=0
+_out=$(env PATH="$WORK/sbin:$PATH" GH_LIBDIR="$WORK/lib" GH_PROJECTS_CONF="$CONF" \
+    GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" \
+    GP_NO_HINT=1 GP_STORAGE="$_esc_zone" \
+    git -C "$_esc_zone/repo" checkout -q -B escx 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF 'heal did not run (rc 1)' &&
+    printf '%s' "$_out" | grep -qF 'outside kit-managed roots' &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "relay strip: the capture's control bytes die, the refusal text rides (#1100 a X1)"
+else
+    fail "relay strip arm (rc=$_hr_rc out=$_out)"
+fi
+
 # The adopt hint: a MANAGED tree with a classic .git layout carries
 # the wholesale arm — the hook says so and names the command. GP_NO_HINT
 # is unset for this arm (the matrix blanket silences it).
