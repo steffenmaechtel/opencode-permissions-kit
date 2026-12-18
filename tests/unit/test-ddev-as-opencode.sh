@@ -96,7 +96,8 @@ _trap_cleanup() {
         "${RACESTUB:-}" "${RACESP:-}" "${RACESPS:-}" "${RACEC:-}" \
         "${RACECT:-}" "${RACEF:-}" "${RACEFT:-}" "${_112_dir:-}" \
         "${CB285:-}" "${SWAPF:-}" "${SWAPB:-}" "${SWAPR:-}" \
-        "${SWAPRB:-}" "${D2_dir:-}" "${D7STUB:-}" "${_696_dir:-}"
+        "${SWAPRB:-}" "${D2_dir:-}" "${D7STUB:-}" "${_696_dir:-}" \
+        "${RN912BIN:-}"
 }
 trap _trap_cleanup EXIT INT TERM
 
@@ -1452,16 +1453,121 @@ chmod 2775 "$RN/proj/.ddev/commands"
 check "reshare detect: pruned db_snapshots does not count (heal parity)" \
     sh -c ". \"\$1\" && ! ddev_reshare_needed \"\$2/proj/.ddev\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
 # 0.0.46a F6: description corrected — this pins find's UNKNOWN-user
-# error path (stderr swallowed, output empty, `!` holds); the -user
-# filter's exclusivity against a live second user is real but would
-# need root to construct and stays unpinned.
-if (. "$HANDOVER" && ! ddev_reshare_needed "$RN/proj/.ddev" "opencode-no-such-user-424242"); then
-    pass "reshare detect: unknown user yields no findings (find -user error path; live second-user exclusivity needs root)"
+# error path. Since #912 the error lands in the predicate's side file;
+# since the tri-state contract (#1099 b D1) that answers the SKIP
+# verdict (rc 2 — the caller renders it as a counted row), not the
+# clean verdict (rc 1) the pin title's "no findings" wording once
+# meant. `!` accepts both, so the assertion holds either way; the
+# live second-user exclusivity is real but would need root to
+# construct and stays unpinned.
+if (. "$HANDOVER" && ! ddev_reshare_needed "$RN/proj/.ddev" "opencode-no-such-user-424242" 2>/dev/null); then
+    pass "reshare detect: unknown user answers the skip verdict (find -user error path; live second-user exclusivity needs root)"
 else
-    fail "reshare detect: unknown user yields no findings (find -user error path; live second-user exclusivity needs root)"
+    fail "reshare detect: unknown user unexpectedly answered drift (find -user error path; live second-user exclusivity needs root)"
 fi
 check "reshare detect: missing dir is a clean no-need" \
     sh -c ". \"\$1\" && ! ddev_reshare_needed \"\$2/does-not-exist\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
+# --- #912 (the detector-probe false-clean class) -----------------------
+# The probe suppressed find's stderr and read empty output as "no
+# reshare needed", silently skipping the report for a tree the walk
+# could not see (unreadable subtree, vanished mid-scan). A PATH stub
+# failing ONLY on the fixture .ddev operand forces that death; the
+# predicate's tri-state contract answers 2 = skipped with the cause in
+# $_drn_note (the caller renders it as a counted row). The drift is
+# planted first, so the control proves the same fixture still
+# DETECTS with a healthy find (rc 0) — the stub arm's rc 2 is the
+# skipped arm, not the healthy-no-drift arm (rc 1). mktemp-degradation
+# twin: TMPDIR at a nonexistent dir — mktemp is the predicate's first
+# temp, so the arm is reachable here.
+chmod 644 "$RN/proj/.ddev/config.yaml"
+_912_find="$(command -v find)"
+RN912BIN=$(mktemp -d)
+cat >"$RN912BIN/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$RN/proj/.ddev" ] && { echo "find: '\$1': Permission denied" >&2; exit 1; }
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$RN912BIN/find"
+_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1"
+    _rc=0
+    ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
+    printf "RC=%s NOTE=%s\n" "$_rc" "${_drn_note:-}"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || true
+if [ "$_912_out" = "RC=2 NOTE=group-write check skipped (find: '$RN/proj/.ddev': Permission denied)" ]; then
+    pass "reshare detect: a dead find renders the skip verdict with its cause (#912)"
+else
+    fail "reshare detect: #912 skip verdict wrong (out=$_912_out)"
+fi
+check "reshare detect: the drifted fixture still detects with a healthy find (#912 control)" \
+    sh -c ". \"\$1\" && ddev_reshare_needed \"\$2/proj/.ddev\" \"\$3\"" _ "$HANDOVER" "$RN" "$RN_U"
+# (#1099 a A1) find accumulates errors across -quit: an unreadable entry
+# walked BEFORE the match exits non-zero WITH the drift path on stdout.
+# The capture guard must keep the printed hit (rc masked, capture
+# untouched) — the drift row fires and the note stays silent, because
+# the note is for the EMPTY (no-verdict) result only.
+cat >"$RN912BIN/find" <<EOF
+#!/bin/sh
+if [ "\$1" = "$RN/proj/.ddev" ]; then
+    printf '%s/proj/.ddev/config.yaml\n' "$RN"
+    echo "find: '\$1/locked': Permission denied" >&2
+    exit 1
+fi
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$RN912BIN/find"
+_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1"
+    _rc=0
+    ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
+    printf "RC=%s NOTE=%s\n" "$_rc" "${_drn_note:-}"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || true
+if [ "$_912_out" = "RC=0 NOTE=" ]; then
+    pass "reshare detect: a printed hit survives a nonzero find rc (#1099 a A1)"
+else
+    fail "reshare detect: #1099 a A1 hit wiped (out=$_912_out)"
+fi
+# (#1099 b D2) the rc is the second discriminator in the handover too:
+# a signal-killed find dies nonzero WITHOUT writing any stderr — the
+# side file stays empty, no hit was printed, and the skip verdict (rc 2)
+# must fire anyway (the pre-#1099-b shape read the empty side file as a
+# clean no-verdict). The cause quotes the empty file (cosmetic empty
+# parens, the fs-baseline residual's shape) — the verdict is the pin.
+cat >"$RN912BIN/find" <<EOF
+#!/bin/sh
+[ "\$1" = "$RN/proj/.ddev" ] && exit 1
+exec "$_912_find" "\$@"
+EOF
+chmod +x "$RN912BIN/find"
+_912_out="$(PATH="$RN912BIN:$PATH" sh -c '. "$1"
+    _rc=0
+    ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
+    printf "RC=%s NOTE=%s\n" "$_rc" "${_drn_note:-}"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || true
+_912_line="$(printf '%s\n' "$_912_out" | grep -F 'RC=' | head -1)"
+case "$_912_line" in
+    "RC=2 NOTE=group-write check skipped ()")
+        pass "reshare detect: a silent (no-stderr) find death renders the skip verdict (#1099 b D2)"
+        ;;
+    "")
+        fail "reshare detect: #1099 b D2 silent-death marker missing (out=$_912_out)"
+        ;;
+    *)
+        fail "reshare detect: #1099 b D2 silent-death verdict wrong (out=$_912_line)"
+        ;;
+esac
+_912_out="$(TMPDIR="$RN912BIN/no-tmpdir" sh -c '. "$1"
+    _rc=0
+    ddev_reshare_needed "$2/proj/.ddev" "$3" || _rc=$?
+    printf "RC=%s NOTE=%s\n" "$_rc" "${_drn_note:-}"' \
+    _ "$HANDOVER" "$RN" "$RN_U" 2>&1)" || true
+# mktemp's own diagnostic precedes the marker line in the merged
+# capture — assert on the marker line, not the whole capture.
+_912_line="$(printf '%s\n' "$_912_out" | grep -F 'RC=' | head -1)"
+if [ "$_912_line" = "RC=2 NOTE=group-write check skipped (mktemp failed — is \$TMPDIR writable?)" ]; then
+    pass "reshare detect: a failing mktemp renders its own skip verdict (#912)"
+else
+    fail "reshare detect: #912 mktemp verdict missing (out=$_912_out)"
+fi
+chmod 664 "$RN/proj/.ddev/config.yaml"
 if live_src "$STATUS_CORE" | grep -q 'ddev_reshare_needed' &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "ddev share"'; then
     pass "reshare detect: status.sh wires ddev_reshare_needed per project root"

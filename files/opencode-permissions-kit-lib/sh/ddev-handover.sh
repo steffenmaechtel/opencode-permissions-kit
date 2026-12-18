@@ -464,15 +464,54 @@ ddev_devowned_flag() {
 # developer's own umask business and deliberately not reported. Heavy
 # generated subtrees are pruned like the heal itself (db_snapshots is
 # chmod 0777 by ddev, import dumps are transient). One capped entry is
-# enough (-quit); the .ddev start dir is included in the walk.
+# enough (-quit); the .ddev start dir is included in the walk. Tri-state
+# rc contract: 0 = drift found, 1 = no drift — the walk ran clean, or
+# the entry guards refused (nothing to walk), 2 = skipped — the scan
+# could not run (unreadable subtree, vanished mid-scan, mktemp failure,
+# signal-killed walk) and the cause is in $_drn_note for the caller to
+# render as a counted row. The predicate prints nothing: its only
+# caller is status-core's share scan, a ui context, where the counted
+# row keeps a skipped scan from vanishing behind a green summary (the
+# #165 class).
 ddev_reshare_needed() {
     _drn_dir="${1:-}"
     _drn_user="${2:-}"
+    # The out-param reset precedes the entry guards: a guard return
+    # leaves a consistent state (no stale cause from a prior call
+    # surviving into the caller's rc-2 render on a later call).
+    _drn_hit=""
+    _drn_note=""
     [ -n "$_drn_dir" ] && [ -d "$_drn_dir" ] || return 1
     [ -n "$_drn_user" ] || return 1
-    [ -n "$(find "$_drn_dir" \
+    _drn_err=$(mktemp) || _drn_err=""
+    if [ -z "$_drn_err" ]; then
+        _drn_note="group-write check skipped (mktemp failed — is \$TMPDIR writable?)"
+        return 2
+    fi
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_drn_err"
+    fi
+    # The `|| :` masks the assignment rc for the callers' set -e
+    # WITHOUT touching the capture: find accumulates errors across
+    # `-quit`, so a walk that hits an unreadable entry before the
+    # drift match exits non-zero WITH the hit on stdout — wiping the
+    # capture here would lose a real finding (the guard below keeps
+    # the skip verdict for the empty result only). The side file and
+    # the rc together are the failure signal: a signal-killed find
+    # writes no stderr at all, so the rc is the second discriminator.
+    _drn_rc=0
+    _drn_hit=$(find "$_drn_dir" \
         -type d \( -name db_snapshots -o -name import-db -o -name import-files \) -prune -o \
-        ! -perm -g+w -user "$_drn_user" -print -quit 2>/dev/null)" ]
+        ! -perm -g+w -user "$_drn_user" -print -quit 2>"$_drn_err") || _drn_rc=$?
+    # A real hit is never suppressed by an unrelated stderr line; the
+    # skip verdict fires only over an empty (no-verdict) result.
+    if { [ -s "$_drn_err" ] || [ "$_drn_rc" -ne 0 ]; } && [ -z "$_drn_hit" ]; then
+        _drn_note="group-write check skipped ($(head -1 "$_drn_err" | tr -d '\000-\037\177'))"
+        rm -f "$_drn_err"
+        return 2
+    fi
+    rm -f "$_drn_err"
+    [ -n "$_drn_hit" ]
 }
 
 # Bump when the scan's semantics change (new prune rules, new targets) —

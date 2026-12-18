@@ -1027,13 +1027,39 @@ doctor_git_heal() {
         # inflate it (the -print form counted one such file as 2).
         _dgh_hk="$_dgh_gd/hooks"
         if [ -d "$_dgh_hk" ] && [ ! -L "$_dgh_hk" ]; then
-            _dgh_ns=$(find "$_dgh_hk" -mindepth 1 -maxdepth 1 \
-                ! -name '*.sample' -printf '%y\n' 2>/dev/null | wc -l 2>/dev/null || printf '0')
-            if [ "${_dgh_ns:-0}" -gt 0 ] 2>/dev/null; then
-                ui_kv_warn "planted" "$_dgh_ns non-sample entries in ${_dgh_gkey}/hooks"
-                ui_detail "(planted content survives the heal — it runs only if the"
-                ui_detail "entry is executable and that git call uses .git/hooks;"
-                ui_detail "inspect and remove manually)"
+            # The stderr side file AND the rc discriminate (the
+            # fs-baseline twin's shape): a dead find piped nothing into
+            # wc and the count read 0 — "no planted hooks" — over
+            # exactly the unreadable or mid-scan-vanished hooks dir
+            # this row exists to catch, and a signal-killed find dies
+            # nonzero WITHOUT writing any stderr, so the rc is the
+            # second discriminator. A scan that could not run prints
+            # its own skip row (counted; ui_kv_warn's silent guard
+            # keeps the muted report mode's contract) instead of the
+            # clean zero; the count comes from a second side file.
+            _dgh_out=$(mktemp) || _dgh_out=""
+            _dgh_err=$(mktemp) || _dgh_err=""
+            if [ -z "$_dgh_out" ] || [ -z "$_dgh_err" ]; then
+                ui_kv_warn "planted" "hooks not scanned in ${_dgh_gkey}/hooks — mktemp failed (is \$TMPDIR writable?)"
+                rm -f "${_dgh_out:-}" "${_dgh_err:-}"
+            else
+                command -v _tmp_track >/dev/null 2>&1 &&
+                    _tmp_track "$_dgh_out" &&
+                    _tmp_track "$_dgh_err"
+                _dgh_rc=0
+                find "$_dgh_hk" -mindepth 1 -maxdepth 1 \
+                    ! -name '*.sample' -printf '%y\n' >"$_dgh_out" 2>"$_dgh_err" || _dgh_rc=$?
+                _dgh_ns=$(wc -l <"$_dgh_out" 2>/dev/null || printf '0')
+                if [ "$_dgh_rc" -ne 0 ]; then
+                    ui_kv_warn "planted" "hooks not scanned in ${_dgh_gkey}/hooks — scan failed"
+                    ui_detail "($(head -1 "$_dgh_err" | tr -d '\000-\037\177'))"
+                elif [ "${_dgh_ns:-0}" -gt 0 ] 2>/dev/null; then
+                    ui_kv_warn "planted" "$_dgh_ns non-sample entries in ${_dgh_gkey}/hooks"
+                    ui_detail "(planted content survives the heal — it runs only if the"
+                    ui_detail "entry is executable and that git call uses .git/hooks;"
+                    ui_detail "inspect and remove manually)"
+                fi
+                rm -f "$_dgh_out" "$_dgh_err"
             fi
         fi
         for _dgh_f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
