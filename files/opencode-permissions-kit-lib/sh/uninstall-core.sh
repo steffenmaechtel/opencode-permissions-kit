@@ -277,11 +277,16 @@ un_sudoers_remove() {
     # failing probe here means sudo is unusable OR the drop-in dir is
     # absent (exotic sudo builds): either way the names cannot be
     # assessed — route to the loud WARN instead of the quiet absent path
-    # (pr-01110 c C11 widens the wording to both causes).
+    # (pr-01110 c C11 widens the wording to both causes). Recorded
+    # residual (pr-01110 d D1): the verdict covers only THIS probe — a
+    # sudo flaking mid-section answers the later probes false (quiet
+    # absent); the window is one section of one command, and the
+    # structural fix (one shared verdict for the whole section) would
+    # re-open the round-b gate shape.
     if ! sudo test -d /etc/sudoers.d 2>/dev/null; then
         echo "WARN: /etc/sudoers.d is missing or sudo is unusable — the kit sudoers.d""\
  names could not be assessed; assess them manually" >&2
-        log "sudoers.d names NOT assessed: sudo probe failed"
+        log "sudoers.d names NOT assessed: probe failed (sudo or missing dir)"
     # Kit-shaped = a symlink whose target is a sudoers file inside some
     # conf dir (anchored */sudoers): the default deploy writes
     # CONFDIR/sudoers, an SD_CONF_DIR-override deploy writes

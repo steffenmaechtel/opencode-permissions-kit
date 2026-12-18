@@ -2443,8 +2443,10 @@ _un_f3_out() { # <scenario> <sudo-rm-rc> — drive the section REAL, sudo stubbe
     # name, foreign-link = a link elsewhere, absent = nothing at the name;
     # override-link = an SD_CONF_DIR-override deploy's target (pr-01110 b
     # B2 — kit-shaped, removed), sudo-broken = the health probe fails
-    # (pr-01110 b B6 — the loud WARN arm); the rm rc matters in the
-    # kit/override scenarios.
+    # (pr-01110 b B6 — the loud WARN arm), legacy-file = a regular file
+    # at the LEGACY name (pr-01110 d D2 — drives the sudo-probed legacy
+    # -e arm's verdict row); the rm rc matters in the kit/override
+    # scenarios.
     (
         DRY_RUN=false
         _un_partial="stale"
@@ -2471,6 +2473,14 @@ _un_f3_out() { # <scenario> <sudo-rm-rc> — drive the section REAL, sudo stubbe
                     if [ "$1" = -e ]; then
                         [ "$2" = /etc/sudoers.d/opencode-permissions-kit ] &&
                             [ "$_un_f3_scenario" = foreign-file ] && return 0
+                        # pr-01110 d D2: the LEGACY name's -e probe (sudo
+                        # authority since C3) — a regular file at the
+                        # legacy name answers through the stub, so a
+                        # revert to developer-authority [ -e ] (which
+                        # consults the HOST instead) loses the row and
+                        # reds the leg.
+                        [ "$2" = /etc/sudoers.d/opencode ] &&
+                            [ "$_un_f3_scenario" = legacy-file ] && return 0
                         return 1
                     fi
                     return 1
@@ -2555,6 +2565,24 @@ if printf '%s' "$_f3sudobroken" | grep -q 'WARN: /etc/sudoers.d is missing or su
     pass "broken sudo routes to the loud assessment WARN (pr-01110 b B6)"
 else
     fail "sudo-broken arm (got: $_f3sudobroken) (pr-01110 b B6)"
+fi
+# pr-01110 d D2: the legacy chain's verdict row driven through the
+# sudo-probed -e arm — the row prints ONLY when the probe answers via
+# the stub (a revert to bare developer-authority [ -e ] consults the
+# host, finds nothing, and the leg reds).
+_f3legacy="$(_un_f3_out legacy-file 0)" || true
+if printf '%s' "$_f3legacy" | grep -q '/etc/sudoers.d/opencode exists but is not a kit symlink — left untouched.'; then
+    pass "legacy -e verdict row driven through the sudo-probed arm (pr-01110 d D2)"
+else
+    fail "legacy -e verdict arm (got: $_f3legacy) (pr-01110 d D2)"
+fi
+# The sudo-broken discriminator half: with sudo broken the legacy chain
+# must NOT print the verdict row (the old bare [ -e ] shape could
+# answer true on a readable dir and contradict the section WARN).
+if ! printf '%s' "$_f3sudobroken" | grep -q 'not a kit symlink'; then
+    pass "broken sudo suppresses the legacy verdict row (pr-01110 d D2)"
+else
+    fail "sudo-broken legacy verdict leak (got: $_f3sudobroken) (pr-01110 d D2)"
 fi
 
 # --- pairing guard (#413, the finding's own entry): skewed pairing dies loud --------
