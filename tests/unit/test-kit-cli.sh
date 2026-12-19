@@ -2214,9 +2214,10 @@ fi
 # the kernel cwd (pwd -P) — the symlinked-cwd pins below judge the
 # PHYSICAL chain, and the dry-run preview reads the same verdict the
 # real run acts on. Every sh -c arm that CALLS the walk sources
-# $HOCORE inside the arm (dash has no export -f — an unsourced arm
-# dies rc 127 and a !-driven refuse pin passes vacuously; the fixed
-# #948 test defect). The executor-loop arm below assembles
+# $HOCORE inside the arm (dash has no export -f — an unsourced arm's
+# walk call dies rc 127, `!` inverts it, and the refuse pin passes
+# vacuously; the fixed #948 test defect). The executor-loop arm below
+# assembles
 # differently: extract_func inlines the walk's definitions, no
 # sourcing — and that route carries its OWN vacuity: an empty
 # extraction makes the arm die rc 127 inside the refuse branch, which
@@ -2334,9 +2335,10 @@ esac
 
 # the executor loop refuses the operand; nothing reaches the shims.
 # Extraction-emptiness guard (#1119 b Q1): a drifted lib (renamed
-# function) would inline NOTHING — the arm dies rc 127 inside
-# `! _ho_chain_sane`, the refuse branch prints exactly the string
-# below and both pin legs go green over a lib that never ran the walk
+# function) would inline NOTHING — the walk call then dies rc 127
+# inside `! _ho_chain_sane`, `!` makes the refuse branch RUN and
+# print exactly the string below (the arm exits rc 1), and both pin
+# legs go green over a lib that never ran the walk
 # (reproduced, round b). House shape (the config-ESC drives): extract
 # into a variable, fail loud on empty, assemble from the variable.
 rm -f "${_ho_pin_dir:?}/log"
@@ -4420,14 +4422,27 @@ _ho6_loop_run() { # <target> <operand> -> stderr capture of one loop pass
     _ho6_tgt="$1"
     _ho6_op="$2"
     rm -f "${_ho6_pin:?}/err"
+    # Extraction-emptiness guard (#1119 c C1, the 2343 shape): a
+    # drifted lib would inline nothing — the arm dies rc 127 inside
+    # `! _ho_chain_sane` and the chain-refusal leg below greens over a
+    # lib that never ran the walk. Fail loud on any empty extraction.
+    _ho6_fn_sane="$(extract_func "$HOCORE" _ho_chain_sane)"
+    _ho6_fn_show="$(extract_func "$HOCORE" _ho_show)"
+    _ho6_fn_gwalk="$(extract_func "$HOCORE" _ho_gwalk)"
+    _ho6_fn_owalk="$(extract_func "$HOCORE" _ho_owalk)"
+    if [ -z "$_ho6_fn_sane" ] || [ -z "$_ho6_fn_show" ] ||
+        [ -z "$_ho6_fn_gwalk" ] || [ -z "$_ho6_fn_owalk" ]; then
+        echo "executor loop (ho6): extract_func came back empty (lib drift) — drive skipped (#1119 c C1)" >&2
+        return 1
+    fi
     HO_LOG="$_ho6_pin/log" _ho_target="$_ho6_tgt" _ho_user="$(id -un)" \
     _ho_group="$(id -gn)" _ho_rc=0 \
     PATH="$_ho6_pin/bin:$PATH" sh -c "$(
         printf 'ui_info() { :; }\nui_error() { echo "$1" >&2; }\nset -- "%s"\n' "$_ho6_op"
-        extract_func "$HOCORE" _ho_chain_sane
-        extract_func "$HOCORE" _ho_show
-        extract_func "$HOCORE" _ho_gwalk
-        extract_func "$HOCORE" _ho_owalk
+        printf '%s\n' "$_ho6_fn_sane"
+        printf '%s\n' "$_ho6_fn_show"
+        printf '%s\n' "$_ho6_fn_gwalk"
+        printf '%s\n' "$_ho6_fn_owalk"
         _ho_extract
     )" >/dev/null 2>"$_ho6_pin/err" || true
     cat "${_ho6_pin:?}/err" 2>/dev/null
