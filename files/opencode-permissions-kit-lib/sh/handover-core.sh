@@ -87,11 +87,12 @@
 # anchor degenerates to empty and the join names a root-anchored
 # /operand nothing resolves. A relative operand from a cwd already
 # dead at VALIDATION is refused loud by the [ -e ] gate before the
-# walk (probed 2026-12-19: chown fails ENOENT, find tolerates
-# silently — the gate is what keeps the class loud); in the
-# validation-to-exec race window the operand reaches and passes the
-# walk harmlessly — the executors fail loud from that same dead cwd.
-# Absolute operands never join an anchor.)
+# walk (probed 2026-12-19: chown and find fail ENOENT loud on a named
+# operand — only the bare-dot root is silently tolerated; what the
+# gate buys is the early UNPRIVILEGED refusal with a named cause); in
+# the validation-to-exec race window the operand reaches and passes
+# the walk harmlessly — the executors fail loud from that same dead
+# cwd. Absolute operands never join an anchor.)
 # Validation refuses the dot/dotdot/slash forms outright (leading
 # dotdot included, see the form gate). String ops only: spaced paths
 # survive.

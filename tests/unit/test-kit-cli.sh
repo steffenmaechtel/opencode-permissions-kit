@@ -2218,8 +2218,11 @@ fi
 # dies rc 127 and a !-driven refuse pin passes vacuously; the fixed
 # #948 test defect). The executor-loop arm below assembles
 # differently: extract_func inlines the walk's definitions, no
-# sourcing, and its refuse is rc/grep-based (immune to the 127
-# vacuity).
+# sourcing — and that route carries its OWN vacuity: an empty
+# extraction makes the arm die rc 127 inside the refuse branch, which
+# prints exactly the grepped string, so both pin legs go green over a
+# lib that never ran the walk. Its extraction is therefore
+# emptiness-guarded in the config-ESC drives' shape.
 HO_WALK="$WORK/ho-walk"
 mkdir -p "$HO_WALK/real/tree"
 : >"$HO_WALK/real/tree/file"
@@ -2269,7 +2272,7 @@ _s1_nl=${_s1_nl%X}
 mkdir -p "$HO_WALK/lfproj$_s1_nl/real"
 ln -s "$HO_WALK/real" "$HO_WALK/lfproj$_s1_nl/link"
 if (. "$HOCORE" && cd "$HO_WALK/lfproj$_s1_nl" && _ho_chain_sane link/tree); then
-    fail "chain walk: an LF-named cwd keeps the anchor faithful (#1119 a S1)"
+    fail "chain walk: an LF-named cwd must keep the anchor faithful (#1119 a S1)"
 else
     pass "chain walk: an LF-named cwd keeps the anchor faithful (#1119 a S1)"
 fi
@@ -2329,20 +2332,31 @@ case "$_dry948" in
         ;;
 esac
 
-# the executor loop refuses the operand; nothing reaches the shims
+# the executor loop refuses the operand; nothing reaches the shims.
+# Extraction-emptiness guard (#1119 b Q1): a drifted lib (renamed
+# function) would inline NOTHING — the arm dies rc 127 inside
+# `! _ho_chain_sane`, the refuse branch prints exactly the string
+# below and both pin legs go green over a lib that never ran the walk
+# (reproduced, round b). House shape (the config-ESC drives): extract
+# into a variable, fail loud on empty, assemble from the variable.
 rm -f "${_ho_pin_dir:?}/log"
-HO_LOG="$_ho_pin_dir/log" _ho_target=me _ho_user="$(id -un)" \
-_ho_group="$(id -gn)" _ho_rc=0 \
-PATH="$_ho_pin_dir/bin:$PATH" sh -c "$(
-    printf 'ui_info() { :; }\nui_error() { echo "$1" >&2; }\nset -- "%s"\n' "$HO_WALK/link-parent/tree"
-    extract_func "$HOCORE" _ho_chain_sane
-    _ho_extract
-)" >/dev/null 2>"$WORK/ho-walk-loop.err" || true
-if [ ! -e "$_ho_pin_dir/log" ] &&
-    grep -qF "crosses a symlinked path component" "$WORK/ho-walk-loop.err"; then
-    pass "executor loop: a symlinked parent refuses the operand loud, no chown/chmod runs (#422)"
+_ho_loop_fn="$(extract_func "$HOCORE" _ho_chain_sane)"
+if [ -z "$_ho_loop_fn" ]; then
+    fail "executor loop: extract_func came back empty (_ho_chain_sane drift) — pin drives nothing (#1119 b Q1)"
 else
-    fail "executor loop: a symlinked parent must refuse loud without running the executors (#422)"
+    HO_LOG="$_ho_pin_dir/log" _ho_target=me _ho_user="$(id -un)" \
+    _ho_group="$(id -gn)" _ho_rc=0 \
+    PATH="$_ho_pin_dir/bin:$PATH" sh -c "$(
+        printf 'ui_info() { :; }\nui_error() { echo "$1" >&2; }\nset -- "%s"\n' "$HO_WALK/link-parent/tree"
+        printf '%s\n' "$_ho_loop_fn"
+        _ho_extract
+    )" >/dev/null 2>"$WORK/ho-walk-loop.err" || true
+    if [ ! -e "$_ho_pin_dir/log" ] &&
+        grep -qF "crosses a symlinked path component" "$WORK/ho-walk-loop.err"; then
+        pass "executor loop: a symlinked parent refuses the operand loud, no chown/chmod runs (#422)"
+    else
+        fail "executor loop: a symlinked parent must refuse loud without running the executors (#422)"
+    fi
 fi
 
 # --- #926: leading-dotdot operands are refused at the form gate ---------------------
