@@ -946,10 +946,16 @@ assert_eq "openchamber guard: wiped library, literal policy -> NOTE via the fall
 # A2 relative-value guard (#1117 a A2): a RELATIVE pin value never
 # resolves (it would classify against this process's CWD, not the spawn
 # CWD) — the deterministic pre-#974 verdict stands: a hang warning.
+# The run happens FROM a hostile scratch cwd whose bin/oc resolves onto
+# the kit-tree wrapper, so the arm discriminates the guard itself
+# (#1117 b-M1): deleting the `/*)` guard lets readlink -f resolve the
+# value kit-shaped from this cwd and the verdict flips to quiet.
+mkdir -p "$TMPDIR/oc-hostile/bin"
+ln -s "$OC_KIT_WRAPPER" "$TMPDIR/oc-hostile/bin/oc"
 printf '{ "opencodeBinary": "bin/oc" }\n' \
     >"$TMPDIR/oc-pinchain/.config/openchamber/settings.json"
 oc_rc=0
-out=$(oc_run "$TMPDIR/oc-pinchain") || oc_rc=$?
+out=$(cd "$TMPDIR/oc-hostile" && oc_run "$TMPDIR/oc-pinchain") || oc_rc=$?
 assert_eq "openchamber guard: relative-pin child exits 0 (#499)" "0" "$oc_rc"
 assert_eq "openchamber guard: a relative pin value keeps the deterministic warning (#1117 a A2)" "1" \
     "$(printf '%s' "$out" | grep -c 'will hang')"

@@ -352,8 +352,10 @@ status_section_core() {
         # (#968 W10, #1012 a A2), the same classification the bins loop
         # below runs. Only ABSOLUTE values resolve: a relative value is
         # resolved against THIS process's CWD, which is not the spawn's
-        # CWD — it keeps the deterministic pre-#974 literal compare
-        # (issue #1117 a A2). A literal value resolves through the
+        # CWD — relative values take no comparison at all, and the
+        # pre-#974 verdict parity holds because they never matched the
+        # absolute literals there either (issue #1117 a A2). A literal
+        # value resolves through the
         # deployed name — if that name points foreign, the verdict
         # flips (the spawn lands on the foreign binary).
         _oc_pol_kit=0

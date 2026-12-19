@@ -767,9 +767,12 @@ do_plan_phase() {
         # binary). A REAL file there (a manual official-installer
         # install) is a valid pickup source (issue #372 I4). The literal
         # exclusion stays as the pass arm for the readlink-failure leg
-        # (chain resolution above, issue #974 A5) — live only when the
-        # readlink command itself fails while -x passes: a dangling
-        # wrapper name is already absorbed by the -x probe.
+        # (chain resolution above, issue #974 A5) — decisive when the
+        # readlink command itself fails while -x passes (a dangling
+        # wrapper name is absorbed by -x first) AND for a foreign
+        # symlink at this name (healthy readlink, non-kit endpoint):
+        # there the clause is the only skip condition, since
+        # pickup_source_sane passes out-of-base paths unwalked.
         if [ -x "$loc" ] && [ "$_oc_loc_wrapper" = 0 ] &&
             { [ "$loc" != "/usr/local/bin/opencode" ] || [ ! -L "$loc" ]; }; then
             # Same gate the deploy phase runs (#1007 a C1): a source the
@@ -2248,9 +2251,11 @@ do_deploy_phase() {
         # wrapper-script bytes as the managed binary. Dev-home
         # candidates are closed by the pickup gate below (#965); the
         # literal exclusion stays as the pass arm for the
-        # readlink-failure leg — live only when the readlink command
+        # readlink-failure leg — decisive when the readlink command
         # itself fails while -x passes (a dangling wrapper name is
-        # already absorbed by the -x probe).
+        # absorbed by -x first) AND for a foreign symlink at this name
+        # (healthy readlink, non-kit endpoint): there the clause is the
+        # only skip condition.
         _oc_loc_wrapper=0
         case "$loc" in
             "$DEV_HOME"/*) ;;

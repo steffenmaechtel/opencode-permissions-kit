@@ -23,9 +23,10 @@ Run it as your default user (it asks for `sudo` where needed). Options:
   removed when its chain resolves into the kit library tree (routed
   through a convenience name) OR its one-level target merely routes
   through it while ending elsewhere (the name is kit-shaped — `rm`
-  removes the link, never its target); a link that neither resolves
-  into the tree nor names it in its target is left untouched like any
-  foreign file
+  removes the link, never its target); a link whose target names the
+  tree while the library behind it is wiped (a dangling leftover) is
+  removed the same way; a link that neither resolves into the tree nor
+  names it in its target is left untouched like any foreign file
 - sudoers rules, profile scripts, project ACLs/setgid — sudoers rule
   removal is ownership-gated: a foreign regular file that replaced the
   kit's `/etc/sudoers.d/opencode-permissions-kit` name (for example a

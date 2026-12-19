@@ -1897,6 +1897,46 @@ fi
 rm -f "${OCV_HOME:?}/.config/openchamber/settings.json"
 printf '{ "opencodeBinary": "%s" }\n' "$OCV_KITBIN" >"$OCV_POLICY"
 
+# 5c. guard discrimination (#1117 b-M1): a RELATIVE pin value under a
+#     hostile CWD — the drive runs FROM a scratch dir whose bin/oc
+#     resolves onto the kit-tree wrapper. With the `/*)` guard the
+#     relative value never resolves (deterministic bypass/hang verdict);
+#     deleting the guard makes readlink -f resolve it kit-shaped from
+#     this cwd and the verdict flips — the arm reds. Exercises both
+#     status-core guards (the OCV block carries policy AND settings).
+mkdir -p "$OCV_ROOT/hostile/bin"
+ln -s "$OCV_ROOT/pinchain/deep/wrapper" "$OCV_ROOT/hostile/bin/oc"
+ocv_run_from() { # <cwd> — ocv_run with the eval cwd relocated
+    (
+        cd "$1" || exit 1
+        PATH="$OCV_HBIN"
+        export PATH
+        ui_kv() { printf '%s %s\n' "$1" "$2"; }
+        ui_kv_ok() { printf '%s %s\n' "$1" "$2"; }
+        ui_kv_warn() { printf '%s %s\n' "$1" "$2"; }
+        ui_kv_bad() { printf '%s %s\n' "$1" "$2"; }
+        eval "$OCV_BLOCK"
+    )
+}
+printf '{ "opencodeBinary": "bin/oc" }\n' \
+    >"$OCV_HOME/.config/openchamber/settings.json"
+out="$(ocv_run_from "$OCV_ROOT/hostile")" || true
+if printf '%s' "$out" | grep -q 'leftover bypass files present'; then
+    pass "verdict matrix: relative settings pin stays a leftover under a hostile cwd (guard on, #1117 b-M1)"
+else
+    fail "verdict matrix: the settings /*) guard must keep the relative value unresolved (got: $out)"
+fi
+rm -f "${OCV_HOME:?}/.config/openchamber/settings.json"
+printf '{ "opencodeBinary": "bin/oc" }\n' >"$OCV_POLICY"
+out="$(ocv_run_from "$OCV_ROOT/hostile")" || true
+if printf '%s' "$out" | grep -q 'policy pin missing'; then
+    pass "verdict matrix: relative policy value stays unsecured under a hostile cwd (guard on, #1117 b-M1)"
+else
+    fail "verdict matrix: the policy /*) guard must keep the relative value unresolved (got: $out)"
+fi
+rm -f "${OCV_POLICY:?}"
+printf '{ "opencodeBinary": "%s" }\n' "$OCV_KITBIN" >"$OCV_POLICY"
+
 # 6. F3 under policy: only the kit symlink remains (plain binary and
 #    settings pin removed) -> secured without a leftover note
 rm -f "${OCV_HOME:?}/.opencode/bin/opencode" "${OCV_HOME:?}/.config/openchamber/settings.json"
