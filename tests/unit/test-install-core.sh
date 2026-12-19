@@ -3754,6 +3754,160 @@ check_live "refused prompt wording present (#1007 a C1)" "$LIB" \
     -qF 'opencode binary found but refused (see the skip rows above'
 check_live "refusal flag set in the loop arm (#1007 a C1)" "$LIB" \
     -qF '_oc_pickup_refused=true'
+
+# --- A5 chain resolution (#974): the pickup loops never take a wrapper
+# chain ---------------------------------------------------------------
+# A candidate OUTSIDE the dev home whose symlink chain ends at the kit
+# wrapper script is the wrapper too — copying it would deploy
+# wrapper-script bytes as the managed binary. The preview loop is driven
+# behaviorally (span capture, host literals rewritten to scratch
+# fixtures, the OC_BLOCK technique): a two-link chain lands on the
+# kit-tree suffix pattern and must be excluded, a chain to a foreign
+# binary must still be announced (not over-excluded), and the rewritten
+# /usr/local/bin/opencode name keeps both of its #372 I4 forms. The
+# deploy pickup loop shares the identical construct — the count pins
+# below bind it (the loop's own flow is pinned by the #965/#1007 arms).
+_a5_w="$WORK/a5chain"
+mkdir -p "$_a5_w/home" "$_a5_w/rootbin" "$_a5_w/syslocal" "$_a5_w/usrbin" \
+    "$_a5_w/mid" "$_a5_w/foreign" "$_a5_w/wr/opencode-permissions-kit/bin"
+: >"$_a5_w/wr/opencode-permissions-kit/bin/opencode-as-opencode"
+chmod 755 "$_a5_w/wr/opencode-permissions-kit/bin/opencode-as-opencode"
+: >"$_a5_w/foreign/opencode"
+chmod 755 "$_a5_w/foreign/opencode"
+# Hermetic bin (tests/AGENTS.md, controlled PATH): the extracted block's
+# externals — the display twin's tr and the chain walk's readlink —
+# never reach the host PATH.
+_a5_bin="$_a5_w/bin"
+mkdir -p "$_a5_bin"
+_a5_missing=""
+for _a5_t in tr readlink; do
+    if _a5_tp="$(command -v "$_a5_t" 2>/dev/null)" && [ -n "$_a5_tp" ]; then
+        ln -s "$_a5_tp" "$_a5_bin/$_a5_t"
+    else
+        _a5_missing="$_a5_missing $_a5_t"
+    fi
+done
+[ -z "$_a5_missing" ] ||
+    fail "A5 drive hermetic bin incomplete:$_a5_missing"
+_a5_prev="$(awk '/^    OC_BINARY_FOUND=""$/{f=1} f{print} f&&/^    done$/{exit}' "$LIB")"
+[ -n "$_a5_prev" ] ||
+    fail "preview pickup loop extractable by span (A5; the span opens at OC_BINARY_FOUND)"
+_a5_prev_rw="$(printf '%s\n' "$_a5_prev" |
+    sed -e "s|/root/.opencode/bin/opencode|$_a5_w/rootbin/opencode|g" \
+        -e "s|/usr/local/bin/opencode|$_a5_w/syslocal/opencode|g" \
+        -e "s|/usr/bin/opencode|$_a5_w/usrbin/opencode|g")"
+# The rewrite is verified, not trusted (#497 d N2): no host literal
+# survives — a missed literal leaves the eval on host operands.
+_a5_lit="$(printf '%s\n' "$_a5_prev_rw" |
+    grep -F -e '/root/.opencode' -e '/usr/local/bin/opencode' \
+        -e '/usr/bin/opencode' | head -n 1)"
+if [ -n "$_a5_prev_rw" ] && [ -z "$_a5_lit" ]; then
+    : # rewrite hermetic — a FOREIGN new literal added to the block is
+    # neither rewritten nor asserted here (the #497 c M4 residual,
+    # recorded at the OCV harness)
+else
+    fail "A5 preview rewrite sandbox (surviving literal:$_a5_lit)"
+fi
+_a5_run() {
+    sh -c '
+        PATH="$1"; export PATH
+        DEV_HOME="$3"
+        ui_have() { :; }
+        ui_add() { :; }
+        log() { :; }
+        pickup_source_sane() { return 0; }
+        eval "$2"
+        printf "FOUND=[%s]\n" "${OC_BINARY_FOUND:-}"
+    ' _ "$_a5_bin" "$_a5_prev_rw" "$_a5_w/home"
+}
+# chain to the kit wrapper (two links, the candidate itself a symlink):
+# excluded, nothing announced
+ln -s "$_a5_w/wr/opencode-permissions-kit/bin/opencode-as-opencode" "$_a5_w/mid/opencode"
+ln -s "$_a5_w/mid/opencode" "$_a5_w/usrbin/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[]" ]; then
+    pass "A5: a candidate chained onto the kit wrapper is never announced (#974 A5)"
+else
+    fail "A5 wrapper-chain candidate must not be announced (out=$_a5_out)"
+fi
+# chain to a FOREIGN binary: still announced — the exclusion must not
+# widen past the kit wrapper
+ln -sf "$_a5_w/foreign/opencode" "$_a5_w/mid/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[$_a5_w/usrbin/opencode]" ]; then
+    pass "A5: a chain to a foreign binary is still announced (not over-excluded)"
+else
+    fail "A5 foreign-chain candidate must stay a pickup source (out=$_a5_out)"
+fi
+# the rewritten /usr/local/bin/opencode name keeps its #372 I4 forms:
+# wrapper SYMLINK excluded — the loop falls through to the still-planted
+# foreign chain (arm 2), which is announced
+ln -sf "$_a5_w/wr/opencode-permissions-kit/bin/opencode-as-opencode" "$_a5_w/syslocal/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[$_a5_w/usrbin/opencode]" ]; then
+    pass "A5: the /usr/local/bin/opencode wrapper symlink stays excluded (#372 I4, chain-resolved)"
+else
+    fail "A5 wrapper-symlink exclusion regressed (out=$_a5_out)"
+fi
+# ...a REAL file there is a valid pickup source (issue #372 I4)
+rm -f "${_a5_w:?}/syslocal/opencode"
+: >"$_a5_w/syslocal/opencode"
+chmod 755 "$_a5_w/syslocal/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[$_a5_w/syslocal/opencode]" ]; then
+    pass "A5: a real file at /usr/local/bin/opencode stays a pickup source (#372 I4)"
+else
+    fail "A5 real-file pickup at the system name regressed (out=$_a5_out)"
+fi
+# plain non-dev-home candidate (no chain): announced — the resolution
+# must not swallow plain files
+: >"$_a5_w/rootbin/opencode"
+chmod 755 "$_a5_w/rootbin/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[$_a5_w/rootbin/opencode]" ]; then
+    pass "A5: a plain non-dev-home candidate is still announced"
+else
+    fail "A5 plain candidate must stay a pickup source (out=$_a5_out)"
+fi
+# readlink-failure leg (#1117 a B1, a-C7's live shape): the readlink
+# COMMAND itself fails while -x passes — the printf fallback keeps the
+# raw candidate name and the literal exclusion decides both ways. The
+# rootbin fixture from the plain arm is removed first (it precedes
+# syslocal in the candidate order and would win the break), and the
+# usrbin foreign chain from the chain arms with it.
+rm -f "${_a5_w:?}/rootbin/opencode" "${_a5_w:?}/usrbin/opencode"
+rm -f "${_a5_bin:?}/readlink"
+printf '#!/bin/sh\nexit 1\n' >"$_a5_bin/readlink"
+ln -sf "$_a5_w/wr/opencode-permissions-kit/bin/opencode-as-opencode" "$_a5_w/syslocal/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[]" ]; then
+    pass "A5: readlink failure, wrapper symlink still excluded via the literal arm (#1117 a B1)"
+else
+    fail "A5 readlink-failure exclusion arm broken (out=$_a5_out)"
+fi
+rm -f "${_a5_w:?}/syslocal/opencode"
+: >"$_a5_w/syslocal/opencode"
+chmod 755 "$_a5_w/syslocal/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[$_a5_w/syslocal/opencode]" ]; then
+    pass "A5: readlink failure, real file still announced via the literal arm (#1117 a B1)"
+else
+    fail "A5 readlink-failure pickup arm broken (out=$_a5_out)"
+fi
+_a5_rl="$(command -v readlink 2>/dev/null)" && ln -sf "$_a5_rl" "$_a5_bin/readlink"
+[ -n "$_a5_rl" ] || fail "A5 drive readlink restore failed"
+# the deploy pickup loop carries the IDENTICAL construct — count pins
+# (a deletion or a scope weakening reds; the shared literal exclusion
+# keeps its own #372 I4 count pin above).
+_a5_loops="$(live_src "$LIB" |
+    grep -cF '*/opencode-permissions-kit/bin/opencode-as-opencode) _oc_loc_wrapper=1 ;;' || true)"
+_a5_conds="$(live_src "$LIB" | grep -cF '[ -x "$loc" ] && [ "$_oc_loc_wrapper" = 0 ] &&' || true)"
+if [ "$_a5_loops" = 2 ] && [ "$_a5_conds" = 2 ]; then
+    pass "A5 chain resolution wired in both pickup loops (preview + deploy) (#974 A5)"
+else
+    fail "A5 construct count drifted (loops=$_a5_loops/2 conds=$_a5_conds/2) (#974 A5)"
+fi
+
 # B3: the plan-phase backend readers take the LAST occurrence (the stable
 # merge preserves duplicate lines a hand-edit leaves behind — without the
 # tail a duplicated key yields a two-line value the case cannot match).

@@ -158,10 +158,14 @@ copy_file_atomic() {
 # kit_link_owned <path>
 # Ownership probe for the fixed /usr/local/bin claim names (issue #933
 # S1): true when <path> is ABSENT or a symlink whose readlink target
-# lies inside the kit library tree — the un_link_owned prefix rule
-# (#662 S3, uninstall's twin: the targets moved across eras, so the
-# match is a prefix, not one exact target; a dangling kit link still
-# counts as ours). A foreign REGULAR file or a foreign symlink at the
+# lies inside the kit library tree. One-level bytewise DELIBERATELY
+# (#933 S1 names the foreign-symlink refusal as the contract): since
+# #974, un_link_owned (uninstall's gate) also owns chain-endpoint links
+# — this probe does not, so a chained kit link at a claim name is
+# REMOVED by uninstall while install/update REFUSE to re-claim it
+# (fail-safe: the kit never clobbers a name it cannot classify; the
+# asymmetry is recorded in the #974 round-a dispositions, pr-01117).
+# A foreign REGULAR file or a foreign symlink at the
 # name is not kit content: install/update must not silently unlink it
 # (ln -sf) or delete it (rm -f). The probe rides the write's authority
 # (_sb_sudo — install/update claim the names under sudo, the #164

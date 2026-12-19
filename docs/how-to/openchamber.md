@@ -83,7 +83,10 @@ third-party app behavior:
   (a file you extended or replaced stays). The settings pin is only read
   when `~/.config/openchamber/settings.json` is a regular file — a symlink
   or anything else at that path skips the settings step with a warning
-  (the bypass binaries are still handled).
+  (the bypass binaries are still handled). A pin whose value is a symlink
+  chain ending at the kit wrapper counts as pinned to the wrapper (the
+  same name-classification the bypass binaries use) — the kit resolves
+  the chain instead of comparing the literal path.
 
   The kit stages the pin only inside a **root-owned** `/etc/openchamber`:
   an existing directory owned by another account (a third-party

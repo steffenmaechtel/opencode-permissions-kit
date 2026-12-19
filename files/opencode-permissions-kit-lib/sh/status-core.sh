@@ -341,10 +341,34 @@ status_section_core() {
     # one developer.
     _oc_policy="/etc/openchamber/policy.json"
     _oc_secured=false
-    if [ -f "$_oc_policy" ] &&
-        [ "$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
-            "$_oc_policy" 2>/dev/null | tail -n 1)" = "/usr/local/bin/opencode" ]; then
-        _oc_secured=true
+    if [ -f "$_oc_policy" ]; then
+        _oc_pol_val="$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+            "$_oc_policy" 2>/dev/null | tail -n 1)"
+        # Chain resolution (issue #974 A7, the psw twin idiom): a policy
+        # pin VALUE whose chain ends at the kit wrapper secures like the
+        # literal — OpenChamber spawns through the link and lands on the
+        # wrapper. The bare literal stays the pass arm for the
+        # readlink-failure leg; the suffix pattern is name-only
+        # (#968 W10, #1012 a A2), the same classification the bins loop
+        # below runs. Only ABSOLUTE values resolve: a relative value is
+        # resolved against THIS process's CWD, which is not the spawn's
+        # CWD — relative values take no comparison at all, and the
+        # pre-#974 verdict parity holds because they never matched the
+        # absolute literals there either (issue #1117 a A2). A literal
+        # value resolves through the
+        # deployed name — if that name points foreign, the verdict
+        # flips (the spawn lands on the foreign binary).
+        _oc_pol_kit=0
+        case "$_oc_pol_val" in
+            /*)
+                case "$(readlink -f "$_oc_pol_val" 2>/dev/null || printf '%s' "$_oc_pol_val")" in
+                    */opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pol_kit=1 ;;
+                esac
+                ;;
+        esac
+        if [ "$_oc_pol_kit" = 1 ]; then
+            _oc_secured=true
+        fi
     fi
     # Home via getent, /home/<user> only as fallback (0.0.47b W2, the
     # 0.0.43a F12 class — relocated homes must not blank the verdicts).
@@ -373,7 +397,21 @@ status_section_core() {
     if [ -f "$_oc_home/.config/openchamber/settings.json" ]; then
         _oc_pin=$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
             "$_oc_home/.config/openchamber/settings.json" 2>/dev/null | tail -n 1)
-        if [ -z "$_oc_pin" ] || [ "$_oc_pin" = "/usr/local/bin/opencode" ]; then
+        # Chain resolution (issue #974 A7, the policy-pin twin above):
+        # a settings pin VALUE whose chain ends at the kit wrapper is
+        # not a bypass; the bare literal stays the pass arm for the
+        # readlink-failure leg. Only ABSOLUTE values resolve (a
+        # relative value would classify against this process's CWD, not
+        # OpenChamber's spawn CWD — issue #1117 a A2).
+        _oc_pin_kit=0
+        case "$_oc_pin" in
+            /*)
+                case "$(readlink -f "$_oc_pin" 2>/dev/null || printf '%s' "$_oc_pin")" in
+                    */opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pin_kit=1 ;;
+                esac
+                ;;
+        esac
+        if [ "$_oc_pin_kit" = 1 ]; then
             _oc_pin=""
         fi
     fi
@@ -2554,8 +2592,19 @@ status_section_wsl2() {
                     2.*) if ! xdg_shim_needed_for 2 "$ADV_VER"; then _st_xdg_unneeded=1; fi ;;
                 esac
             fi
-            if [ -L /usr/local/bin/xdg-open ] &&
-                [ "$(readlink /usr/local/bin/xdg-open 2>/dev/null || true)" = "$LIBDIR/bin/xdg-open" ]; then
+            # Chain resolution (issue #974 sibling, the un_link_owned
+            # OR-rule): kit-owned when the canonical endpoint OR the
+            # one-level target text names the shim — the bytes arm
+            # covers symlinked LIBDIR parents (where -f canonicalizes
+            # away from the literal) and the readlink-failure leg
+            # (library wipe; the broken-row leg below keeps its verdict
+            # either way).
+            _st_xdg_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null || true)"
+            _st_xdg_bytes="$(readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
+            _st_xdg_kit=0
+            case "$_st_xdg_link" in "$LIBDIR/bin/xdg-open") _st_xdg_kit=1 ;; esac
+            case "$_st_xdg_bytes" in "$LIBDIR/bin/xdg-open") _st_xdg_kit=1 ;; esac
+            if [ -L /usr/local/bin/xdg-open ] && [ "$_st_xdg_kit" = 1 ]; then
                 if [ -x "$LIBDIR/bin/xdg-open" ]; then
                     ui_kv_ok "xdg-open fallback" "deployed (kit shim at /usr/local/bin/xdg-open)"
                 else

@@ -740,12 +740,41 @@ do_plan_phase() {
         # probe, the wrapper-symlink exclusion, the gate, the found
         # stamp).
         _oc_loc_disp="$(printf '%s' "$loc" | tr -c 'A-Za-z0-9_./-' '?')"
+        # Chain resolution (issue #974 A5, the psw/oc_bypass_bin idiom):
+        # a candidate OUTSIDE the dev home whose chain ends at the kit
+        # wrapper script (e.g. /usr/bin/opencode ->
+        # /usr/local/bin/opencode -> $LIBDIR/bin/opencode-as-opencode)
+        # IS the wrapper — copying it would deploy wrapper-script bytes
+        # as the managed binary. Dev-home candidates are already closed
+        # (#965: the pickup gate refuses every dev-home final-component
+        # symlink, loud), so the resolution scopes to the other names;
+        # DEV_HOME is constructed non-empty (the /home/$DEFAULT_USER
+        # default), so the containment case cannot degenerate to `/*`.
+        # The suffix pattern is name-only (#968 W10, #1012 a A2) — a
+        # checkout-tree wrapper classifies kit like the deployed one.
+        _oc_loc_wrapper=0
+        case "$loc" in
+            "$DEV_HOME"/*) ;;
+            *)
+                case "$(readlink -f "$loc" 2>/dev/null || printf '%s' "$loc")" in
+                    */opencode-permissions-kit/bin/opencode-as-opencode) _oc_loc_wrapper=1 ;;
+                esac
+                ;;
+        esac
         # /usr/local/bin/opencode is skipped only as the kit WRAPPER
         # SYMLINK (present after any completed install — copying it over
         # the secured binary would deploy the wrapper script as the
         # binary). A REAL file there (a manual official-installer
-        # install) is a valid pickup source (issue #372 I4).
-        if [ -x "$loc" ] && { [ "$loc" != "/usr/local/bin/opencode" ] || [ ! -L "$loc" ]; }; then
+        # install) is a valid pickup source (issue #372 I4). The literal
+        # exclusion stays as the pass arm for the readlink-failure leg
+        # (chain resolution above, issue #974 A5) — decisive when the
+        # readlink command itself fails while -x passes (a dangling
+        # wrapper name is absorbed by -x first) AND for a foreign
+        # symlink at this name (healthy readlink, non-kit endpoint):
+        # there the clause is the only skip condition, since
+        # pickup_source_sane passes out-of-base paths unwalked.
+        if [ -x "$loc" ] && [ "$_oc_loc_wrapper" = 0 ] &&
+            { [ "$loc" != "/usr/local/bin/opencode" ] || [ ! -L "$loc" ]; }; then
             # Same gate the deploy phase runs (#1007 a C1): a source the
             # deploy will refuse must never be announced here — the
             # gate's loud skip rows print and the preview moves to the
@@ -2216,10 +2245,31 @@ do_deploy_phase() {
         # Same symlink-aware /usr/local/bin/opencode exclusion as the
         # inventory loop in do_plan_phase (issue #372 I4): the wrapper
         # symlink is never a pickup source; a real file is.
+        # Chain resolution (issue #974 A5, the preview-loop twin): a
+        # non-dev-home candidate whose chain ends at the kit wrapper
+        # script is excluded the same way — the copy would deploy
+        # wrapper-script bytes as the managed binary. Dev-home
+        # candidates are closed by the pickup gate below (#965); the
+        # literal exclusion stays as the pass arm for the
+        # readlink-failure leg — decisive when the readlink command
+        # itself fails while -x passes (a dangling wrapper name is
+        # absorbed by -x first) AND for a foreign symlink at this name
+        # (healthy readlink, non-kit endpoint): there the clause is the
+        # only skip condition.
+        _oc_loc_wrapper=0
+        case "$loc" in
+            "$DEV_HOME"/*) ;;
+            *)
+                case "$(readlink -f "$loc" 2>/dev/null || printf '%s' "$loc")" in
+                    */opencode-permissions-kit/bin/opencode-as-opencode) _oc_loc_wrapper=1 ;;
+                esac
+                ;;
+        esac
         # #965: the pickup-source gate runs BEFORE the prompt — a planted
         # (linked or foreign-owned) source is skipped loudly and never
         # offered for copy.
-        if [ -x "$loc" ] && { [ "$loc" != "/usr/local/bin/opencode" ] || [ ! -L "$loc" ]; }; then
+        if [ -x "$loc" ] && [ "$_oc_loc_wrapper" = 0 ] &&
+            { [ "$loc" != "/usr/local/bin/opencode" ] || [ ! -L "$loc" ]; }; then
             if ! pickup_source_sane "$loc"; then
                 _oc_pickup_refused=true
                 continue
