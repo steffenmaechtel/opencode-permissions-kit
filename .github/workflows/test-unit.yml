@@ -168,6 +168,8 @@ jobs:
         run: ./tests/unit/test-kit-files.sh
       - name: Run conf reader quote-strip gate (issue #786)
         run: ./tests/unit/test-conf-reader-strip.sh
+      - name: Run conf source seam gate (issues #973/#967)
+        run: ./tests/unit/test-conf-source-seam.sh
       - name: Run charset-gate idiom census (#670 a M2 class)
         run: ./tests/unit/test-charset-gate-idiom.sh
       - name: Run TUI mode display tests

@@ -192,21 +192,60 @@ if [ -f "$DEPLOY_LIB" ] && [ -r "$DEPLOY_LIB" ]; then
     . "$DEPLOY_LIB"
 fi
 
+# Conf keys by single-key extraction, never a whole-file source (#967
+# U7 + #973 A1, the seam close): the conf is root-written but
+# hand-editable, and sourced bytes are SHELL — a $-expansion line
+# aborted this set -u report whole (rc 2, the U7 shape), a metachar
+# line executed as the invoking user, and a caller-exported key
+# survived a conf that lacks it (opk status runs without sudo — the
+# developer's exported env is present at every read). The pre-inits
+# below are the not-stamped shape; the extraction overwrites each key
+# with exactly what the conf stamps — a present-but-empty line
+# collapses to not-stamped (empty extraction). DDEV_VERSION rides the
+# same extraction: the ddev row's stamp fallback (status-core) reads
+# it as a variable — the status-core header lists it among the
+# globals this entry provides. Idiom mirror:
+# sh/handover-core.sh _ho_getconf (last stamp wins, quotes stripped —
+# the #786 class gate).
 VERSION="0.0.0"
 DEFAULT_USER=""
 OPENCODE_USER="opencode"
 OPENCODE_GROUP=""
-# -r joins -f (#946, the resolver class): a mode-000 conf passed
-# existence and dash died raw at the source before any shape gate --
-# the unreadable arm warns and degrades to the defaults below.
+CONTAINER_BACKEND=""
+OPENCODE_DOCKER_HOST=""
+OPENCODE_PODMAN_SOCKET=""
+KIT_CHANNEL=""
+DDEV_VERSION=""
+_stc_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
+# -r joins -f (#946, the resolver class): a mode-000 conf takes the
+# unreadable WARN arm and degrades to the defaults; the helper's
+# 2>/dev/null serves the check→read race (a permission flip between
+# the -r probe and the sed), not the mode-000 case.
 if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
-    # shellcheck disable=SC1090
-    . "$INSTALL_CONF"
+    _stc_v="$(_stc_get VERSION)"
+    [ -n "$_stc_v" ] && VERSION="$_stc_v"
+    _stc_v="$(_stc_get DEFAULT_USER)"
+    [ -n "$_stc_v" ] && DEFAULT_USER="$_stc_v"
+    _stc_v="$(_stc_get OPENCODE_USER)"
+    [ -n "$_stc_v" ] && OPENCODE_USER="$_stc_v"
+    _stc_v="$(_stc_get OPENCODE_GROUP)"
+    [ -n "$_stc_v" ] && OPENCODE_GROUP="$_stc_v"
+    _stc_v="$(_stc_get CONTAINER_BACKEND)"
+    [ -n "$_stc_v" ] && CONTAINER_BACKEND="$_stc_v"
+    _stc_v="$(_stc_get OPENCODE_DOCKER_HOST)"
+    [ -n "$_stc_v" ] && OPENCODE_DOCKER_HOST="$_stc_v"
+    _stc_v="$(_stc_get OPENCODE_PODMAN_SOCKET)"
+    [ -n "$_stc_v" ] && OPENCODE_PODMAN_SOCKET="$_stc_v"
+    _stc_v="$(_stc_get KIT_CHANNEL)"
+    [ -n "$_stc_v" ] && KIT_CHANNEL="$_stc_v"
+    _stc_v="$(_stc_get DDEV_VERSION)"
+    [ -n "$_stc_v" ] && DDEV_VERSION="$_stc_v"
+    unset _stc_v
 elif [ -f "$INSTALL_CONF" ]; then
     ui_kv_warn "install.conf" "exists but is not readable for this user — rows \
 degrade to defaults (fix: sudo opk update)"
 fi
-# Shape-gate the sourced value (#243 e X1 mirror, pr-00263 a F2b): a
+# Shape-gate the conf value (#243 e X1 mirror, pr-00263 a F2b): a
 # shape-invalid value feeds id -gn and the report rows below — fall
 # back to the canonical literal, loudly; sanitized WARN (a F9 class).
 case "$OPENCODE_USER" in

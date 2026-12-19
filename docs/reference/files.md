@@ -135,12 +135,14 @@ Key notes:
   resolves the sharing group as the agent user's LIVE primary group —
   the conf value only falls back (a stale entry cannot lock the agent
   out of its own storage). A garbage-shaped value falls back to the
-  canonical literal — behind a sanitized WARN at every sourced
+  canonical literal — behind a sanitized WARN at every conf-value
   fallback, handover and the heal hooks (git-protection's per-call
   helper gate bounces quietly; `opk update`'s pre-flight notice
   surfaces the value) — and every writer of the keys refuses to write
   a shape-invalid `OPENCODE_GROUP` / backend / `DDEV_VERSION` value
-  into the conf at all (the file is sourced by root-run kit code).
+  into the conf at all (the readers extract single keys — conf bytes
+  stay data, never shell — and the writer gates keep every value
+  shape-clean for the rows and operands that consume it).
 - `DDEV_VERSION` is a fallback — `status.sh` reports the live
   `ddev --version` (directly, or through the ddev-as-opencode helper when
   run as root, since ddev ≥ 1.25.4 refuses root).

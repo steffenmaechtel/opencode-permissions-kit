@@ -1418,15 +1418,19 @@ else
 fi
 
 # --- #935 W4: conf-key reads have explicit empty-default semantics -----------
-# The entry sources install.conf WHOLE-FILE: a key the conf does not carry
-# stays at whatever the CALLING shell exported (the source only assigns
-# the keys the conf carries). The entry unsets the keys it consumes BEFORE
-# the source, so "${VAR:-}" means "not stamped by the conf", never "the
-# caller's export" — a conf lacking CONTAINER_BACKEND used to hand the
-# session the caller's exported backend. Behavioral drive: the conf-source
-# block (INSTALL_CONF= .. the backend case's esac) is extracted, the conf
-# literal rewritten to a scratch conf, and the seam driven from both sides
-# (#497 d N2 rewrite discipline, hermeticity asserted).
+# Since the conf-idiom conversion (#967 D9/#973 seam close) the entry
+# reads install.conf by single-key extraction behind pre-initialized
+# keys: a key the conf does not carry stays at its pre-init value, and
+# a CALLING-shell export of a consumed key cannot survive a conf that
+# lacks it — "${VAR:-}" means "not stamped by the conf", never "the
+# caller's export". (Era note, #1113 b G2: the caller-export leak
+# lived only BEFORE #935 — that wave closed it with the
+# unset-BEFORE-source block; the conf-idiom conversion then replaced
+# the unset block with pre-init + extraction, the same contract in
+# the new idiom.) Behavioral drive: the conf-read block (INSTALL_CONF=
+# .. the backend case's esac) is extracted, the conf literal rewritten
+# to a scratch conf, and the seam driven from both sides (#497 d N2
+# rewrite discipline, hermeticity asserted).
 echo ""
 echo "--- entry env contract (#935 W4/W5) ---"
 
@@ -1447,38 +1451,66 @@ w4_run() {
     _w4_body="$1"
     shift
     printf '%s\n' "$_w4_body" >"$_W4_CONF"
-    env "$@" sh -c 'eval "$1"; printf "CB=[%s] MAJOR=[%s] CH=[%s]\n" \
-        "${CONTAINER_BACKEND:-}" "${OPENCODE_MAJOR:-}" "${KIT_CHANNEL:-}"' sh "$_W4_BLOCK"
+    env "$@" sh -c 'eval "$1"; printf "V=[%s] CB=[%s] MAJOR=[%s] CH=[%s]\n" \
+        "${VERSION:-}" "${CONTAINER_BACKEND:-}" "${OPENCODE_MAJOR:-}" "${KIT_CHANNEL:-}"' sh "$_W4_BLOCK"
 }
 
 result=$(w4_run 'DEFAULT_USER=dev
 ' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=2 KIT_CHANNEL=stable) || true
 assert_eq "caller exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
-    "CB=[] MAJOR=[] CH=[]" "$result"
+    "V=[0.0.0] CB=[] MAJOR=[] CH=[]" "$result"
 
 result=$(w4_run 'CONTAINER_BACKEND=podman-rootless
 OPENCODE_MAJOR=2
 KIT_CHANNEL=master
 ' CONTAINER_BACKEND=docker-rootless OPENCODE_MAJOR=1 KIT_CHANNEL=stable) || true
 assert_eq "conf-stamped keys win over caller exports (control) (#935 W4)" \
-    "CB=[podman-rootless] MAJOR=[2] CH=[master]" "$result"
+    "V=[0.0.0] CB=[podman-rootless] MAJOR=[2] CH=[master]" "$result"
 
 result=$(w4_run 'DEFAULT_USER=dev
 ') || true
 assert_eq "no exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
-    "CB=[] MAJOR=[] CH=[]" "$result"
+    "V=[0.0.0] CB=[] MAJOR=[] CH=[]" "$result"
+
+# --- #967 D9 / #973 A-arm pins for the extraction conversion ------------------
+# The block no longer sources the conf whole-file: conf bytes must stay
+# DATA (a metachar line cannot execute as this wrapper's shell — D9),
+# the 0.0.0 sentinel must survive an absent VERSION stamp (the
+# unconditional-assignment regression the conversion's first draft
+# shipped), and a caller-exported VERSION must not outlive a conf that
+# lacks the key.
+result=$(w4_run 'VERSION=9.9.9
+') || true
+assert_eq "conf-stamped VERSION wins over the 0.0.0 sentinel (#967 D9)" \
+    "V=[9.9.9] CB=[] MAJOR=[] CH=[]" "$result"
+
+result=$(w4_run 'DEFAULT_USER=dev
+' VERSION=8.8.8) || true
+assert_eq "caller-exported VERSION cannot survive a conf lacking it (#973 seam)" \
+    "V=[0.0.0] CB=[] MAJOR=[] CH=[]" "$result"
+
+_W4_D9MARK="$_W4_CONF.d9marker"
+result=$(w4_run "VERSION=1; touch $_W4_D9MARK
+") || true
+if [ ! -e "$_W4_D9MARK" ] &&
+    [ "${result#V=[1; touch }" != "$result" ]; then
+    pass "metachar conf line stays data — no exec, literal value (#967 D9)"
+else
+    fail "metachar conf line executed or value mangled (#967 D9; marker=$([ -e "$_W4_D9MARK" ] && echo present || echo absent))"
+fi
+rm -f "$_W4_D9MARK"
 
 # --- #935 W5: the exec env carries the KIT's socket, never the caller's -------
 # sudoers env_keep passes DOCKER_HOST/XDG_RUNTIME_DIR across the sudo hop;
 # the disabled/unreachable/daemonless backend arms reached the bare exec
 # with nothing exported, so the invoking shell's own exports survived
 # env_reset into the agent session the wrapper had just announced as
-# container-less. The entry unsets both AFTER the conf source and before
+# container-less. The entry unsets both AFTER the conf read and before
 # any section runs (#972 a B2+D2: the version/help passthrough execs are
 # among the covered execs); the resolved branch re-exports the kit's own
 # values (overwrite, not append). Behavioral drive: the entry head block
-# (the W4 extraction carries both unsets + the conf source) then the exec
-# tail with the sudo exec rewritten to a recorder script (#497 d N2
+# (the W4 extraction carries both unsets + the conf-read block) then the
+# exec tail with the sudo exec rewritten to a recorder script (#497 d N2
 # rewrite discipline, hermeticity asserted).
 _W5_TAIL="$(sed -n '/^if \[ -n "\$CONTAINER_DOCKER_HOST" \]; then$/,$p' "$WRAPPER_FILE")"
 _W5_TAILSCRIPT="$TMPDIR/w5-tail.sh"
@@ -1514,7 +1546,7 @@ else
 fi
 
 # w5_run <docker-host> <xdg> <env assignment...> — run the entry head (the
-# W4 extraction carries both unsets + the conf source) then the rewritten
+# W4 extraction carries both unsets + the conf-read block) then the rewritten
 # tail, the entry's real order, with the resolver's run-state values and
 # the caller's exports.
 w5_run() {

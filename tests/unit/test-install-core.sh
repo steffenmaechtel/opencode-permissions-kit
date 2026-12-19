@@ -3374,9 +3374,19 @@ else
 fi
 
 # --- #932 S3: the conf-stamp write arms are charset-gated ------------------------
-# Every consumer sources install.conf as root (uninstall-core, config.sh,
-# update.sh, status.sh) — a value carrying a newline injects conf lines the
-# sourcing adopts (OPENCHAMBER_POLICY=no, arbitrary assignments). The gate
+# Every reader extracts single keys from install.conf — the seven
+# conversion sites (status, config, update, uninstall-core, the
+# wrapper, ddev-as-opencode, setup-container-backend — the #967/#973
+# conf-idiom conversion) plus the four pre-existing extraction
+# origins (handover, git-heal, ddev-migrate, git-protection), all
+# held by the seam suite's floors arm; setup-container-backend rides
+# its own guard row there (inline extraction) — so conf bytes are
+# DATA at every read. But the charset
+# gates stay load-bearing: extracted values still feed shape gates,
+# report rows and probe operands downstream, and a value carrying a
+# newline would still inject conf LINES (the split key's readers see
+# a truncated value, and the injected line becomes a forged stamp
+# under last-stamp-wins). The gate
 # block + heredoc + flip are cut and driven against the scratch conf (the
 # #902 fragment idiom): a green stamp, one loud refusal per ungated key,
 # and the newline probe — the injected line never lands, the live conf

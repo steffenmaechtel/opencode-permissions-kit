@@ -141,7 +141,7 @@ un_rc_q() { # <op label> <command...>
     fi
 }
 
-# Shape-gate the sourced value (#243 e X1, tightened #243 f X1):
+# Shape-gate the conf value (#243 e X1, tightened #243 f X1):
 # install.conf is root-owned but hand-editable, and the writer stamps
 # a literal here (install.sh sets OPENCODE_USER="opencode" and its
 # conf heredoc carries that literal — the writer's charset gate
@@ -158,7 +158,7 @@ un_rc_q() { # <op label> <command...>
 # for a customized agent; the mismatch residual is recorded in the
 # review chain, snapshot f).
 # (Wrapped as a function for unit pinning, #346 wave 4; called by
-# un_context_load right after install.conf is sourced.)
+# un_context_load right after install.conf is read.)
 un_opencode_user_gate() {
     case "$OPENCODE_USER" in
         '' | *[!A-Za-z0-9_.-]* | [.-]* | *[.])
@@ -200,19 +200,41 @@ un_developer_user_gate() {
 # install.conf sourcing + sharing-group/kit-id context: the entry
 # calls this before the first prompt (see the body comments).
 un_context_load() {
-    # Source install.conf (canonical path since 0.0.10).
+    # install.conf (canonical path since 0.0.10) — read by single-key
+    # extraction, never a whole-file source (#973 A3 + #967 D9, the
+    # class close): sourced bytes are SHELL (a metachar line executed
+    # in this uninstall run), and with no pre-set of the consumed keys
+    # a CALLER-EXPORTED name survived a conf lacking the key — the
+    # user-addressed arms below (id -gn, getent, gpasswd/chown reverts)
+    # then addressed the exported name (the A3 seam; the normal
+    # `sudo opk uninstall` path strips the env via env_reset, the
+    # direct root-side call does not). The pre-inits are the
+    # not-stamped shape; the extraction assigns each key what the conf
+    # stamps — the gates below still shape-check the values. Idiom
+    # mirror: sh/handover-core.sh _ho_getconf (last stamp wins, quotes
+    # stripped — the #786 class gate).
     INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
-    # -r joins -f (#946, the resolver class): a mode-000 conf passed
-    # existence and dash died raw at the source before the user gates
-    # below -- the unreadable arm warns and the defaults apply (the
-    # maximally-robust uninstall doctrine).
+    OPENCODE_USER="opencode"
+    DEFAULT_USER=""
+    OPENCODE_GROUP=""
+    _unc_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
+    # -r joins -f (#946, the resolver class): a mode-000 conf takes
+    # the unreadable WARN arm and the defaults apply (the
+    # maximally-robust uninstall doctrine); the helper's 2>/dev/null
+    # serves the check→read race (a permission flip between the -r
+    # probe and the sed), not the mode-000 case.
     if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
-        trace "sourcing $INSTALL_CONF"
-        . "$INSTALL_CONF"
+        trace "reading $INSTALL_CONF"
+        _unc_v="$(_unc_get OPENCODE_USER)"
+        [ -n "$_unc_v" ] && OPENCODE_USER="$_unc_v"
+        _unc_v="$(_unc_get DEFAULT_USER)"
+        [ -n "$_unc_v" ] && DEFAULT_USER="$_unc_v"
+        _unc_v="$(_unc_get OPENCODE_GROUP)"
+        [ -n "$_unc_v" ] && OPENCODE_GROUP="$_unc_v"
+        unset _unc_v
     elif [ -f "$INSTALL_CONF" ]; then
         echo "WARN: install.conf exists but is not readable for this user — proceeding with defaults" >&2
     fi
-    OPENCODE_USER="${OPENCODE_USER:-opencode}"
     un_opencode_user_gate
     un_developer_user_gate
     # Sharing group: the opencode user's own usergroup; prefer the live
@@ -1766,7 +1788,7 @@ un_projects_revert() {
         # slash cannot dodge it (#243 c Q1) while the predicate stays
         # exactly the writer's strip-then-compare shape; `//` forms
         # are the dot gate's job below. The compared value itself is
-        # shape-gated right after install.conf is sourced (#243 e X1):
+        # shape-gated right after install.conf is read (#243 e X1):
         # a corrupted conf value cannot defang this refusal.
         # pr-00263 a F10: getent alongside the literal spelling — a
         # relocated agent home refuses too (the config.sh twin).

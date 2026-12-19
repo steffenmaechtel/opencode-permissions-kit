@@ -408,7 +408,7 @@ update_redeploy_umask() {
 update_redeploy_openchamber() {
     # --- OpenChamber policy pin (issue #154) ---------------------------------------
     # Re-apply only when the install opted in (install.conf
-    # OPENCHAMBER_POLICY=yes — sourced above). A policy.json without the opt-in
+    # OPENCHAMBER_POLICY=yes — read above). A policy.json without the opt-in
     # is admin-owned and never touched here; without the opt-in the file is
     # also never created (opt-in only, see the design record).
     # 0.0.47a F1: the re-apply is additionally gated on the file still being

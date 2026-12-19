@@ -42,34 +42,61 @@ fi
 PROJECTS_CONF="/etc/opencode-permissions-kit/projects.conf"
 
 INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
+# Conf keys by single-key extraction, never a whole-file source (#967
+# D9, the #973 seam close — the conversion of the unset-block shape this
+# site shipped in the #935 wave): the conf is root-written but
+# hand-editable, and sourced bytes are SHELL — a metachar line executed
+# here as the invoking user, a $-expansion line aborted this set -e
+# wrapper. The pre-inits below are the not-stamped shape: an
+# invoking-shell export of any consumed key cannot survive a conf that
+# lacks it ("${VAR:-}" means "not stamped", never "the caller exported
+# it"), and the extraction assigns each key what the conf stamps — an
+# absent or empty line leaves the pre-init standing. Idiom mirror:
+# sh/handover-core.sh _ho_getconf (last
+# stamp wins, quotes stripped — the #786 class gate).
 VERSION="0.0.0"
-# Conf keys this wrapper consumes (env-fallback seam): unset BEFORE the
-# source so a caller-exported value cannot leak through a conf that lacks
-# the key -- after the source, "${VAR:-}" must mean "the conf did not
-# stamp it", never "the invoking shell exported it" (the whole-file source
-# assigns only the keys the conf carries; the conf is root-written at
-# install/update and is the only legitimate source for these).
-unset CONTAINER_BACKEND OPENCODE_DOCKER_HOST OPENCODE_PODMAN_SOCKET \
-    OPENCODE_MAJOR KIT_CHANNEL
+CONTAINER_BACKEND=""
+OPENCODE_DOCKER_HOST=""
+OPENCODE_PODMAN_SOCKET=""
+OPENCODE_MAJOR=""
+KIT_CHANNEL=""
+_wbc_get() { sed -n "s/^$1=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//"; }
 # -r joins -f (#946, the resolver class): the wrapper runs as the
 # INVOKING user (the sudo hop happens later, inside the core) -- a
-# mode-000 conf passed existence and dash died raw at the source before
-# the defaults and the unset block below.
+# mode-000 conf takes the unreadable WARN arm below and the pre-init
+# defaults stand; the helper's 2>/dev/null serves the check→read race
+# (a permission flip between the -r probe and the sed), not the
+# mode-000 case.
 if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
-    . "$INSTALL_CONF"
+    _wbc_v="$(_wbc_get VERSION)"
+    [ -n "$_wbc_v" ] && VERSION="$_wbc_v"
+    _wbc_v="$(_wbc_get CONTAINER_BACKEND)"
+    [ -n "$_wbc_v" ] && CONTAINER_BACKEND="$_wbc_v"
+    _wbc_v="$(_wbc_get OPENCODE_DOCKER_HOST)"
+    [ -n "$_wbc_v" ] && OPENCODE_DOCKER_HOST="$_wbc_v"
+    _wbc_v="$(_wbc_get OPENCODE_PODMAN_SOCKET)"
+    [ -n "$_wbc_v" ] && OPENCODE_PODMAN_SOCKET="$_wbc_v"
+    _wbc_v="$(_wbc_get OPENCODE_MAJOR)"
+    [ -n "$_wbc_v" ] && OPENCODE_MAJOR="$_wbc_v"
+    _wbc_v="$(_wbc_get KIT_CHANNEL)"
+    [ -n "$_wbc_v" ] && KIT_CHANNEL="$_wbc_v"
+    unset _wbc_v
 elif [ -f "$INSTALL_CONF" ]; then
     echo "WARN: install.conf exists but is not readable for this user — proceeding with defaults" >&2
 fi
 # The sudoers env_keep carries DOCKER_HOST/XDG_RUNTIME_DIR into EVERY
 # exec this wrapper makes -- the version/help passthrough arms included
 # (#972 a B2+D2) -- so the caller's own exports are unset HERE, after the
-# conf source and before any section runs. The env_keep exists for THIS
+# conf read and before any section runs. The env_keep exists for THIS
 # wrapper's resolved socket, never the invoking shell's own exports
 # (#935 W5): a disabled, unreachable or daemonless backend runs every arm
 # without either variable -- the printed verdict must stay true about the
-# env the session runs with. Placement after the source also closes the
-# hand-edit class: a conf line injecting DOCKER_HOST cannot survive into
-# any exec either.
+# env the session runs with. Placement after the conf read still names
+# an invariant worth recording: conf bytes are DATA under the
+# single-key extraction (only the six stamped keys are ever assigned),
+# so a hand-edited DOCKER_HOST conf line is inert by construction —
+# the unset here is what keeps the INVOKE SHELL's export out, not a
+# conf line.
 unset DOCKER_HOST XDG_RUNTIME_DIR
 
 # Container backend: docker-rootless or podman-rootless only. Unknown/missing

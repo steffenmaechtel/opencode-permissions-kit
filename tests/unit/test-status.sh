@@ -205,7 +205,7 @@ run_case() {
         CONTAINER_BACKEND="$1"
         OPENCODE_DOCKER_HOST="${2:-}"
         OPENCODE_PODMAN_SOCKET="${3:-}"
-        # status.sh sources install.conf before this block — OPENCODE_USER
+        # status.sh reads install.conf before this block — OPENCODE_USER
         # is always set there (the linger probe uses it). Mirror that.
         OPENCODE_USER="${OPENCODE_USER:-opencode}"
         status_section_backend

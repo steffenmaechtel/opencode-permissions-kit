@@ -96,13 +96,25 @@ for cand in "$LIBDIR/sh/log.sh" "$(dirname "$0")/../sh/log.sh"; do
     fi
 done
 
-# Read install.conf for OPENCODE_USER.
+# Read install.conf for OPENCODE_USER — by single-key extraction,
+# never a whole-file source (#967 D5, the D9 sibling site): conf bytes
+# are DATA, not shell — a hand-edited metachar line must not execute
+# in this helper, and a caller-exported value must not survive a conf
+# lacking the key. Extraction mirrors the family idiom (sh/handover-
+# core.sh _ho_getconf): last stamp wins, surrounding quotes stripped
+# (the #786 class gate). Fail-soft on a missing or unreadable conf —
+# the empty extraction degrades to the default below, closing the #946
+# resolver-class raw death this -f-only whole-file arm carried (a
+# special builtin's failed redirection is fatal under dash).
 OPENCODE_USER="opencode"
 INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
 if [ -f "$INSTALL_CONF" ]; then
-    . "$INSTALL_CONF"
+    _scb_v="$(sed -n "s/^OPENCODE_USER=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")"
+    if [ -n "$_scb_v" ]; then
+        OPENCODE_USER="$_scb_v"
+    fi
+    unset _scb_v
 fi
-OPENCODE_USER="${OPENCODE_USER:-opencode}"
 # Shape-gate the conf/env value (#860 F18, the ddev-as-opencode
 # sibling idiom). Flag shapes split against the two probes below
 # (probed, #890 a C1): bare `id "-n"` fails rc 1 — pre-fix the
