@@ -20,24 +20,32 @@
 # Beyond the reach, deliberately accepted: a conf path reaching a
 # source through two variable hops or through argv — the per-site
 # helper floors below still guard the seven converted sites directly.
+# Carrier bias, by design (#1113 b E5/F5): ANY assignment naming the
+# conf mints a carrier (the kit's own OPK_INSTALL_CONF convention
+# included) and the set is name-sticky — a name reused for a legit
+# sourced library flags loudly; zero carrier/use intersections today
+# (computed round b), the noise trade is taken on purpose.
 #
-# Arms:
-#   1. corpus  — zero live whole-file sources over the shipped shell
+# Arms (numbered to match the section headers):
+#   1.  corpus — zero live whole-file sources over the shipped shell
 #                corpus (continuation-joined view, comment lines
 #                skipped: a commented source is dead, the strip-gate
 #                detector comment model); the scanner's rc is observed
-#                — a dying python fails the arm (#1113 a C1)
-#   2. scanner self-probes — the escape spellings the round-a review
-#                probed (indirect var, $(. , eval-cat, source) redden
-#                the detector; a dying scanner reddens the rc arm)
-#   3. floors  — the conversion sites still carry their extraction
+#                through the shared capture helper — a dying python
+#                fails the arm (#1113 a C1, b F1)
+#   1b. scanner self-probes — the eleven escape spellings the reviews
+#                probed (5 round-a + suffix, braced, glued, chain,
+#                export-carrier, multi-assignment) redden the detector
+#                at an exact count; a dying scanner reddens the rc arm
+#   2.  floors — the conversion sites still carry their extraction
 #                helpers, and the helper family keeps a site floor
-#                (6 converted + handover-core's _ho_getconf = 7)
-#   4. drives  — the caller-export leak stays closed per site (the
+#                (the whole 10-file family: 6 converted + the four
+#                pre-existing extraction origins)
+#   3.  drives — the caller-export leak stays closed per site (the
 #                pre-init + extraction block, extracted and driven
-#                hermetically under a controlled PATH); metachar bytes
-#                stay data; a set -u reader survives a $-expansion
-#                conf line
+#                hermetically under a controlled PATH whose injection
+#                is itself pinned, b F2); metachar bytes stay data; a
+#                set -u reader survives a $-expansion conf line
 # Run: sh tests/unit/test-conf-source-seam.sh
 set -u
 
@@ -84,15 +92,21 @@ import sys
 
 # Command spellings: `.` or `source`, at a command position (line
 # start or after a statement separator), including inside a command
-# substitution (the `(` prefix) and the eval-cat indirection.
-cmd = re.compile(r'(^|[;&|)(\s])(?:\.|source)\s+[^#\n]*(INSTALL_CONF|install\.conf)')
+# substitution (the `(` prefix) and the eval-cat indirection; the
+# verb takes whitespace or a directly-glued quote (round b E1/E2).
+cmd = re.compile(r'(^|[;&|)(\s])(?:\.|source)(?:\s+|(?=["\']))'
+                 r'[^#\n]*(INSTALL_CONF|install\.conf)')
 evl = re.compile(r'(^|[;&|)(\s])eval\s+[^#\n]*(INSTALL_CONF|install\.conf)')
-# One-hop variable dataflow: VAR="...install.conf..." (or from
-# $INSTALL_CONF) creates a conf-carrying name; a later `.`/`source`
-# command on exactly that name flags.
-asn = re.compile(r'^\s*([A-Za-z_][A-Za-z0-9_]*)=(\"[^\n#]*|\'[^\n#]*|[^\n#]*)'
-                 r'(INSTALL_CONF|/[\w./-]*install\.conf)')
-use = re.compile(r'(^|[;&|)(\s])(?:\.|source)\s+["\']?\$([A-Za-z_][A-Za-z0-9_]*)["\']?\s*$')
+# One-hop variable dataflow: ANY assignment on the line (several per
+# line, export/local/readonly-prefixed included — round b E1/E3)
+# whose RHS names the conf mints a carrier; a later `.`/`source`
+# command on exactly that name flags, whatever suffix the command
+# line carries (redirects, chains — no EOL anchor, round b E1/G1).
+asn = re.compile(r'(?:^|[;}&(\s])(?:export\s+|local\s+|readonly\s+)?'
+                 r'([A-Za-z_][A-Za-z0-9_]*)=(?:"[^"\n]*|\'[^\'\n]*|[^\s;&|()#"\']*)'
+                 r'(?:INSTALL_CONF|[\w./-]*install\.conf)')
+use = re.compile(r'(^|[;&|)(\s])(?:\.|source)(?:\s+|(?=["\']))'
+                 r'["\']?\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?["\']?')
 for path in sys.argv[1:]:
     try:
         src = open(path, encoding="utf-8", errors="replace").read()
@@ -100,39 +114,47 @@ for path in sys.argv[1:]:
         print("%s: unreadable (%s)" % (path, e))
         continue
     joined = src.replace("\\\n", "")
+    lines = joined.splitlines()
     carriers = set()
-    for lineno, line in enumerate(joined.splitlines(), 1):
+    for line in lines:
+        if line.lstrip().startswith("#"):
+            continue
+        for m in asn.finditer(line):
+            carriers.add(m.group(1))
+    for lineno, line in enumerate(lines, 1):
         if line.lstrip().startswith("#"):
             continue
         if cmd.search(line) or evl.search(line):
             print("%s:%d: %s" % (path, lineno, line.strip()))
             continue
-        m = asn.search(line)
-        if m:
-            carriers.add(m.group(1))
-    if carriers:
-        for lineno, line in enumerate(joined.splitlines(), 1):
-            if line.lstrip().startswith("#"):
-                continue
-            m = use.search(line.strip())
-            if m and m.group(2) in carriers:
+        for m in use.finditer(line):
+            if m.group(2) in carriers:
                 print("%s:%d: %s" % (path, lineno, line.strip()))
+                break
 PY
-_css_scan_rc=0
-_rows="$(python3 "$_scan" "$@" 2>/dev/null)" || _css_scan_rc=$?
+# THE capture shape both arms share (round b F1): the die-arm drives
+# THIS function — deleting the || rc capture here reds the die arm,
+# not just the corpus arm.
+_css_scan_run() {
+    _css_scan_rc=0
+    _css_rows="$(python3 "$@" 2>/dev/null)" || _css_scan_rc=$?
+}
+_css_scan_run "$_scan" "$@"
 if [ "$_css_scan_rc" -ne 0 ]; then
-    fail "corpus: scanner died (rc=$_css_scan_rc — python3 missing? run sh tests/check-host.sh)"
-elif [ -z "$_rows" ]; then
+    fail "corpus: scanner died (rc=$_css_scan_rc — python3 missing, run sh tests/check-host.sh, or a scan.py regression: run the scanner on one file for the traceback)"
+elif [ -z "$_css_rows" ]; then
     pass "corpus: no whole-file install.conf source in shipped shell"
 else
-    fail "corpus: whole-file conf source(s) remain ($(printf '%s' "$_rows" | tr '\n' ';'))"
+    fail "corpus: whole-file conf source(s) remain ($(printf '%s' "$_css_rows" | tr '\n' ';'))"
 fi
 
-# --- 1b. scanner self-probes: the escape spellings redden (#1113 a B1) ---------
-# The round-a review probed five escape shapes against the first-draft
-# detector; these arms pin the widened reach. Sabotage shape: the
-# constructs written EXACTLY as the review probed them — a detector
-# regression that loses an arm reds here, not in the corpus (the
+# --- 1b. scanner self-probes: the escape spellings redden (#1113 a B1, b E1/E2) --
+# The #1113 round-a review probed five escape shapes against the first-draft
+# detector; round b probed the widening's own gaps (suffix, braced,
+# glued, export-prefixed, multi-assignment). These arms pin the full
+# reach — sabotage shape: the constructs written EXACTLY as probed; a
+# detector regression that loses an arm reds here (the exact-count
+# assert has zero tolerance both directions), not in the corpus (the
 # corpus is clean either way).
 _probe="$WORK/probe-escape.sh"
 cat >"$_probe" <<'EOF'
@@ -142,25 +164,34 @@ VAR="$(. "$INSTALL_CONF"; echo hi)"
 eval "$(cat "$INSTALL_CONF")"
 source "$INSTALL_CONF"
 . "$INSTALL_CONF"
+. "$_css_conf_v" 2>/dev/null
+. "${_css_conf_v}"
+."$_css_conf_v"
+. "$_css_conf_v" || exit 1
+export _css_e="$INSTALL_CONF"
+. "$_css_e"
+A=x _css_m="/etc/opencode-permissions-kit/install.conf"
+. "$_css_m" >/dev/null 2>&1
 EOF
-_rows="$(python3 "$_scan" "$_probe" 2>/dev/null)"
-if [ "$(printf '%s' "$_rows" | grep -c ':' || true)" -ge 5 ]; then
-    pass "scanner: all five escape spellings flag (indirect var, \$(., eval-cat, source, direct)"
+_css_scan_run "$_scan" "$_probe"
+_css_probe_n="$(printf '%s' "$_css_rows" | grep -c ':' || true)"
+if [ "$_css_probe_n" -eq 11 ]; then
+    pass "scanner: all eleven escape spellings flag (5 round-a + suffix, braced, glued, chain, export-carrier, multi-assignment)"
 else
-    fail "scanner: escape spelling(s) missed (rows=$(printf '%s' "$_rows" | tr '\n' ';'))"
+    fail "scanner: escape spelling(s) missed or double-counted (n=$_css_probe_n rows=$(printf '%s' "$_css_rows" | tr '\n' ';'))"
 fi
-# The rc arm (#1113 a C1): a dying scanner fails the corpus branch —
-# the capture shape with || rc, over a scanner that exits non-zero.
+# The rc arm (#1113 a C1, b F1): a dying scanner reddens THE shared
+# capture helper the corpus arm runs — deleting its || rc capture
+# reds this arm, not a re-implementation of the shape.
 cat >"$WORK/scan-die.py" <<'PY'
 import sys
 sys.exit(3)
 PY
-_css_die_rc=0
-_rows="$(python3 "$WORK/scan-die.py" "$_probe" 2>/dev/null)" || _css_die_rc=$?
-if [ "$_css_die_rc" -ne 0 ]; then
-    pass "scanner rc discipline: a dying python reddens the corpus arm (C1)"
+_css_scan_run "$WORK/scan-die.py" "$_probe"
+if [ "$_css_scan_rc" -ne 0 ]; then
+    pass "scanner rc discipline: a dying python reddens the shared capture helper the corpus arm runs (C1, b F1)"
 else
-    fail "scanner rc discipline: rc discarded (C1)"
+    fail "scanner rc discipline: rc discarded in the shared helper (C1, b F1)"
 fi
 
 # --- 2. floors: the conversion sites keep their extraction helpers ------------
@@ -186,12 +217,15 @@ check_live "setup-container-backend extracts OPENCODE_USER inline" "$SCB" -qF 's
 # Site floor over the helper family (a count, so it rides live_src):
 # the repo reorg that empties the class must redden here, not pass
 # green over zero sites.
-# (#1113 a B3): handover-core's _ho_getconf IS the idiom's origin site —
-# it rides the floor like the converted six (7 sites total).
+# (#1113 a B3, b E6): handover-core's _ho_getconf is the idiom's origin
+# site, and the three pre-existing family members ride the same floor —
+# the union is the whole helper family (10 sites).
 _nsites="$(live_src "$STATUS_SH" "$CONFIG_SH" "$UPDATE_SH" "$UNINSTALL_CORE" \
-    "$WRAPPER" "$DAU" "$LIB/sh/handover-core.sh" | grep -c 's/\^\$1=//p' || true)"
-if [ "${_nsites:-0}" -ge 7 ]; then
-    pass "floors: the helper family holds ${_nsites} sites (6 converted + _ho_getconf)"
+    "$WRAPPER" "$DAU" "$LIB/sh/handover-core.sh" "$LIB/sh/git-heal-core.sh" \
+    "$LIB/sh/ddev-migrate.sh" "$LIB/sh/git-protection-core.sh" |
+    grep -c 's/\^\$1=//p' || true)"
+if [ "${_nsites:-0}" -ge 10 ]; then
+    pass "floors: the helper family holds ${_nsites} sites (6 converted + handover/git-heal/ddev-migrate/git-protection extraction origins)"
 else
     fail "floors: helper family collapsed (sites=${_nsites:-0})"
 fi
@@ -202,16 +236,22 @@ fi
 # and asserts the pre-init + extraction shape: caller exports die on a
 # conf lacking the keys. The extraction anchors are the wave's block
 # comments — one per site, drift-guarded by the helper greps above.
-# (#1113 a A4): the drives eval EXTRACTED SHIPPED CODE, so
+# (#1113 a A4, b F2): the drives eval EXTRACTED SHIPPED CODE, so
 # they run under a CONTROLLED PATH — a scratch bin carrying the
-# blocks' few externals (sh, sed, tail) as symlinks, never the
-# inherited host PATH.
+# blocks' few externals (sh, tail) plus a RECORDING sed wrapper, never
+# the inherited host PATH. The wrapper marks its own invocation: a
+# drive run that resolves sed from the host PATH (a dropped PATH
+# injection) leaves the marker absent and reddens the F2 arm below.
+_css_real_sed="$(command -v sed)" || _css_real_sed="/usr/bin/sed"
 CSS_BIN="$WORK/drive-bin"
 mkdir -p "$CSS_BIN"
-for _css_ext in sh sed tail; do
+for _css_ext in sh tail; do
     _css_real="$(command -v "$_css_ext")" && ln -s "$_css_real" "$CSS_BIN/$_css_ext"
 done
 unset _css_ext _css_real
+printf '#!/bin/sh\necho css-bin-sed >"%s"\nexec "%s" "$@"\n' \
+    "$WORK/css-sed-marker" "$_css_real_sed" >"$CSS_BIN/sed"
+chmod 755 "$CSS_BIN/sed"
 CSS_CONF="$WORK/drive-install.conf"
 
 css_drive() {
@@ -284,7 +324,12 @@ assert_eq "uninstall-core: caller exports die on a conf lacking the keys" \
 # Metachar arm (representative site, status.sh — the wrapper has its own
 # in test-opencode-as-opencode.sh): conf bytes stay DATA. A metachar
 # line must not execute as the reading shell; the extracted value is
-# the literal string.
+# the literal string. (#1113 b F3: under the controlled PATH `touch`
+# is unprovisioned BY DESIGN — provisioning it would weaken the
+# hermeticity — so the MARKER half of the assert is a belt that only
+# bites if the PATH injection is ever dropped (then the host PATH
+# carries touch and an exec makes the marker); the load-bearing half
+# under the controlled PATH is the literal-output compare.)
 _css_mark="$WORK/metachar-marker"
 _out="$(css_drive "$_blk_status" "OPENCODE_USER=hi; touch $_css_mark
 ")"
@@ -307,6 +352,16 @@ if [ "$_css_u7_rc" -eq 0 ] && [ "$_css_u7" = 'U=[$XDG_RUNTIME_DIR]' ]; then
     pass "status.sh: set -u survives a \$-expansion conf line (literal value)"
 else
     fail "status.sh: strict-mode reader aborted or value wrong (rc=$_css_u7_rc out=$_css_u7)"
+fi
+
+# (#1113 b F2): the controlled PATH is not a claim — the drives' sed
+# calls resolved through the recording wrapper, or the injection was
+# dropped and the host PATH answered. Red direction: delete the
+# PATH= prefix from css_drive or this arm's env — no marker, red.
+if [ -f "$WORK/css-sed-marker" ]; then
+    pass "drives ran under the controlled PATH (the recording sed answered)"
+else
+    fail "drives ran under the host PATH — the controlled-PATH injection is gone (b F2)"
 fi
 
 suite_done "conf-source-seam tests"

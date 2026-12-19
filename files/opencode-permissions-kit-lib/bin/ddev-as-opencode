@@ -58,7 +58,6 @@ if [ -f "$INSTALL_CONF" ] && [ -r "$INSTALL_CONF" ]; then
 elif [ -f "$INSTALL_CONF" ]; then
     echo "WARN: install.conf exists but is not readable for this user — proceeding with defaults" >&2
 fi
-OPENCODE_USER="${OPENCODE_USER:-opencode}"
 # Shape-gate the conf/env value (#670 a M2, the status.sh/update.sh/
 # config.sh/doctor sibling idiom): an option-shaped value (`-u`, `--`)
 # makes `id -u "$OPENCODE_USER"` parse the value as a FLAG and print

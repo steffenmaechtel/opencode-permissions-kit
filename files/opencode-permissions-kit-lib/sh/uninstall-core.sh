@@ -235,7 +235,6 @@ un_context_load() {
     elif [ -f "$INSTALL_CONF" ]; then
         echo "WARN: install.conf exists but is not readable for this user — proceeding with defaults" >&2
     fi
-    OPENCODE_USER="${OPENCODE_USER:-opencode}"
     un_opencode_user_gate
     un_developer_user_gate
     # Sharing group: the opencode user's own usergroup; prefer the live

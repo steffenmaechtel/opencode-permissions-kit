@@ -1423,13 +1423,14 @@ fi
 # keys: a key the conf does not carry stays at its pre-init value, and
 # a CALLING-shell export of a consumed key cannot survive a conf that
 # lacks it — "${VAR:-}" means "not stamped by the conf", never "the
-# caller's export" (pre-conversion the whole-file source left the
-# caller's exported backend standing — a conf lacking
-# CONTAINER_BACKEND used to hand the session that value). Behavioral
-# drive: the conf-read block (INSTALL_CONF= .. the backend case's
-# esac) is extracted, the conf literal rewritten to a scratch conf,
-# and the seam driven from both sides (#497 d N2 rewrite discipline,
-# hermeticity asserted).
+# caller's export". (Era note, #1113 b G2: the caller-export leak
+# lived only BEFORE #935 — that wave closed it with the
+# unset-BEFORE-source block; the conf-idiom conversion then replaced
+# the unset block with pre-init + extraction, the same contract in
+# the new idiom.) Behavioral drive: the conf-read block (INSTALL_CONF=
+# .. the backend case's esac) is extracted, the conf literal rewritten
+# to a scratch conf, and the seam driven from both sides (#497 d N2
+# rewrite discipline, hermeticity asserted).
 echo ""
 echo "--- entry env contract (#935 W4/W5) ---"
 

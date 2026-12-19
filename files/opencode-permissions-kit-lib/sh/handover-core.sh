@@ -298,7 +298,7 @@ _ho_sealed_note() {
             done
         ' _ {} + 2>/dev/null | wc -l
     )
-    # wc shape discipline (round a B2): GNU and busybox print a bare
+    # wc shape discipline (#1113 a B2): GNU and busybox print a bare
     # digit on stdin, but a column-padding wc (the BSD shape) would
     # leave leading spaces in the count AND the rendered note below —
     # strip the longest space-ending prefix so both stay digit-only.
