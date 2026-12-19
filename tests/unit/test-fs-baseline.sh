@@ -1933,8 +1933,15 @@ fi
 # region scan: the -c source must stay pure ASCII (#510, the
 # argv-decode class; the doctor prefilter idiom detects any 8th-bit
 # byte — ui text outside this region is deliberately UTF-8 and NOT
-# scanned)
-if sed -n "/^    python3 -I -c '$/,^' \"\\\$1\"\$/p" "$LIB" |
+# scanned). Both range addresses carry their / delimiters — the second
+# address once missed its leading /, sed refused the whole expression
+# ("char 25: unexpected ','") and the pin scanned empty input, green
+# vacuously (#1123). The extraction is asserted non-empty first, so a
+# drifted anchor reds loud instead of re-opening that vacuity.
+_fsb_cregion="$(sed -n "/^    python3 -I -c '$/,/^' \"\\\$1\"\$/p" "$LIB")"
+if [ -z "$_fsb_cregion" ]; then
+    fail "fs-baseline -c region extractable (anchors drifted?) (#510, #1123)"
+elif printf '%s\n' "$_fsb_cregion" |
     LC_ALL=C grep -q "$(printf '[\200-\377]')"; then
     fail "fs-baseline -c source must stay pure ASCII (#510 argv-decode class)"
 else

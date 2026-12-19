@@ -226,7 +226,11 @@ if (
     git_check_report && git_status_row
     _rc1=$?
     PATH="/nonexistent"
-    git_check_report
+    # The empty-PATH leg's probe failure IS the tested degradation: with
+    # nothing resolvable, git_probe_version's grep/head print "not found"
+    # on stderr — expected noise, muted here (the arm owns the muting);
+    # rc + warn counts stay the asserted channel (#1123).
+    git_check_report 2>/dev/null
     _rc2=$?
     # restore BEFORE the assertions below — they need grep back
     PATH="$_oldpath"
