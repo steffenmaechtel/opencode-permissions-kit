@@ -1639,6 +1639,19 @@ un_user_remove() {
 # window #420 a A5 named (the walk starting below the scan root) is
 # CLOSED (#421): the worker head rechecks [ -L "$_root" ] per batch
 # and refuses loud — the two-worker class sweep _fsb_pass rides.
+# (#994 D7-sibling): the PRE-find starvation window is closed too —
+# xargs runs the worker even on an EMPTY operand stream (no -r): a
+# root swapped to a symlink before find starts streams nothing (the
+# find's own ! -type l excludes the link root), and the old -r shape
+# never invoked the worker — rc 0, a green revert over an unwalked
+# tree. The recheck above now fires unconditionally; a legitimately
+# empty tree (zero opencode-owned entries, real root) runs the worker
+# once with zero operands and stays green — the observable outcome
+# is unchanged. Remaining residual: the RUNNING batch mid-batch root
+# swap — a swap after a batch head redirects that batch's remaining
+# operands through the link (the batch window of the microsecond
+# gap; the handover twin's executor comment records the same shape,
+# #980 a A1).
 # _un_show <value>: the display twin for the conf-root and worker
 # render copies — the _ddev_migrate_show program (LC_ALL=C sed:
 # non-printable AND backslash runs collapse run-wise to one '?' each)
@@ -1684,7 +1697,7 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     # runs collapse run-wise, so the worker's dash echo cannot
     # re-materialize \n-style sequences into forged rows.
     _unr_show="$(_un_show "$_unr_root")"
-    sudo xargs -0 -r sh -c '
+    sudo xargs -0 sh -c '
         # $1 = scan root (the component walk bound), $2 = the chown
         # target, $3 = the stripped display copy of the scan root
         # (render-only), then the batch of NUL-separated operands xargs
@@ -1698,7 +1711,11 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
         # and this batch redirects every walk test (and the chown)
         # through it, where components are real directories and no
         # gate fires. Fail the batch loud; the degraded closing counts
-        # the root as left behind (un_rc_q).
+        # the root as left behind (un_rc_q). This head runs even on an
+        # EMPTY operand stream (xargs carries no -r, #994): a root
+        # swapped to a symlink BEFORE find starts starved the old -r
+        # shape — xargs skipped the worker, rc 0, a green revert over
+        # an unwalked tree. The recheck now fires unconditionally.
         if [ -L "$_root" ]; then
             # Render strip (issue #1012 b AB10, the #846 idiom): the
             # display copy arrives as an ARGUMENT — the worker string
@@ -1981,8 +1998,11 @@ un_projects_revert() {
             # immediately before each chown — lives in _un_revert_chown
             # (#267, the _fsb_pass shape; leaf and mid-walk parent swaps
             # never retarget the chown — a swap of the ROOT itself
-            # between scan and worker remains, the recorded _fsb_pass
-            # residual, see the helper's header).
+            # surfaces at the worker batch-head recheck, #421, and the
+            # pre-find starvation window is closed too, #994: the worker
+            # runs even on an empty stream; the RUNNING batch mid-batch
+            # root swap remains, the recorded _fsb_pass residual, see
+            # the helper's header).
             # DRY names the real command shape, not the helper (the
             # un_rc_q [DRY] echo would print "_un_revert_chown <root>").
             if [ "$DRY_RUN" = true ]; then

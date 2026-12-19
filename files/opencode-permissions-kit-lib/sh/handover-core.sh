@@ -30,7 +30,9 @@
 #
 # The #215-era protection set (leaf [ -L ] refuse up front, [ ! -L ]
 # recheck immediately before each executor, direction-dependent
-# order, chown -R -h, find ! -type l) is extended by the exec-time
+# order, chown -R -h, and the find's scan-time link filter — the
+# latter dropped by #994 D7, the worker's exec-time leaf skip and
+# batch-head refusal replaced it) is extended by the exec-time
 # component walk of #422: _ho_chain_sane re-tests every component of
 # the operand's chain immediately before the executors -- a parent
 # swapped for a symlink between validation and the executors resolves
@@ -41,10 +43,12 @@
 # re-own): sealed git-protection pointers are skipped (chattr +i
 # refuses chmod/chown even for root), both workers re-test every
 # parent component and the scan root at exec time (#761 a C2, the
-# _fsb_pass gates), the gwalk skips links at every stage while the
-# owalk lchowns them (the 0.0.44a V24 link semantics carried over,
-# #761 a C1), and the old wholesale 2>/dev/null over the executors
-# is gone -- a failing entry names itself.
+# _fsb_pass gates), the gwalk's worker skips every link operand at
+# exec time (no scan-time filter since #994 D7 — a swapped scan root
+# must reach the head recheck) while the owalk lchowns them (the
+# 0.0.44a V24 link semantics carried over, #761 a C1), and the old
+# wholesale 2>/dev/null over the executors is gone -- a failing
+# entry names itself.
 
 # Generic ownership switch between the two kit users, for
 # mixed-owner trees (e.g. a checkout where BOTH the developer and
@@ -111,11 +115,17 @@ _ho_chain_sane() {
 # the immutable flag, #704/#754) refuse chmod even for root (EPERM —
 # the seal IS the protection) and are SKIPPED: the pointer ships
 # dev:opencode 664 before its nail, so g+w already holds on every
-# kit-created pointer. Symlinks are excluded at every stage of THIS
-# walk: plain chmod WOULD follow an operand link, so find drops them
-# at scan time (! -type l) and the worker re-checks the leaf at exec
-# time — the skip is the guard, never chmod itself (#761 a C1/C7;
-# the re-own walk below includes links instead). Parents get the
+# kit-created pointer. Symlinks are never chmod'd by THIS walk: plain
+# chmod WOULD follow an operand link, so the worker skips every link
+# entry at exec time (the leaf re-check below) — the skip is the
+# guard, never chmod itself (#761 a C1/C7; the re-own walk below
+# includes links instead, chown -h is an lchown). The find carries NO
+# ! -type l filter (#994 D7): the old scan-time drop emptied the batch
+# when the scan root itself was a symlink — rc 0, the head recheck
+# below never ran, and the me-target arm printed its success row over
+# a missing g+w leg. Unfiltered, the swapped root arrives as the
+# batch's sole operand, the worker fires, and the recheck refuses it
+# loud — the owalk twin's shape. Parents get the
 # #211 a F1 treatment (#761 a C2): every component between the scan
 # root and the operand is re-tested per entry, and the scan root per
 # batch (the #421 shape of the _fsb_pass worker) — an operand whose
@@ -148,7 +158,10 @@ _ho_show() {
 }
 
 _ho_gwalk() {
-    find "$1" ! -type l -exec sh -c '
+    # No ! -type l filter (the header names the reason: #994 D7) — a
+    # symlinked scan root must reach the worker so its head recheck
+    # can refuse the batch loud.
+    find "$1" -exec sh -c '
         _root=$1
         # Render strip (issue #1055): the display copy travels as the
         # fixed argv AFTER the root — the worker string stays
@@ -823,9 +836,11 @@ PYEOF
         # it was never only the previous-handover g+w case).
         # Plain chmod WOULD follow an operand link — the validation
         # gates plus the gwalk worker's exec-time [ -L ] recheck are
-        # load-bearing for the chmod half's operands (find -P skips
-        # link operands at scan time there, the worker re-checks at
-        # exec time); BOTH workers additionally re-test every parent
+        # load-bearing for the chmod half's operands (the gwalk find
+        # carries no link filter, #994 D7: scanned links and a
+        # symlinked scan root reach the worker, which skips the link
+        # entries and refuses the root at the batch head); BOTH
+        # workers additionally re-test every parent
         # component per entry and the scan root per batch (#761 a
         # C2, the _fsb_pass gates) — a mid-walk swap of a parent
         # skips the operand instead of acting through it; a mid-walk

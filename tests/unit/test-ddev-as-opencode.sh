@@ -399,6 +399,37 @@ DF_NONE_OUT=$(DDEV_DEV_OWNED=true PATH="$DF_STUB:$PATH" sh "$HELPER" --opk-devow
 check "devowned-flag: project without .ddev/config.yaml is a clean no-op" \
     [ "$DF_NONE_RC" = 0 ] && [ -z "$DF_NONE_OUT" ]
 
+DF_EMPTY_RC=0
+mkdir -p "$DF/empty/.ddev"
+: >"$DF/empty/.ddev/config.yaml"
+DF_EMPTY_OUT=$(DDEV_DEV_OWNED=true PATH="$DF_STUB:$PATH" sh "$HELPER" --opk-devowned-flag "$DF/empty" 2>&1) ||
+    DF_EMPTY_RC=$?
+# D8 (#994): a zero-byte config.yaml has no records — the old awk
+# emitted zero output, moved it over the config and still printed the
+# success row (false success + a repeat no-op write per scan). The
+# zero-record arm now opens the file with the block.
+check "devowned-flag: a zero-byte config.yaml still gets the flag (#994 D8)" \
+    [ "$(grep -c '^disable_settings_management: true' "$DF/empty/.ddev/config.yaml")" = 1 ]
+check "devowned-flag: the empty-config block opens the file (flag at line 3, #994 D8)" \
+    [ "$(sed -n '3p' "$DF/empty/.ddev/config.yaml")" = "disable_settings_management: true" ]
+check "devowned-flag: the empty-config write exits 0 (#994 D8)" \
+    [ "$DF_EMPTY_RC" = 0 ]
+check "devowned-flag: the empty-config success row prints — earned, the reader confirms (#994 D8)" \
+    sh -c "printf '%s' \"\$1\" | grep -qF 'commit it'" _ "$DF_EMPTY_OUT"
+
+# D8 wiring (#994): the success row rides the post-write presence
+# assertion — the reader guard must precede the row inside the writer.
+# The behavioral pins above stay green once the zero-record arm exists,
+# so deleting the guard (back to the unconditional row) reds only this
+# wiring pin.
+_df_row_n="$(sed -n '/^ddev_devowned_flag() {/,/^}$/p' "$HANDOVER" | grep -n 'dev-owned flag written' | cut -d: -f1)"
+_df_grd_n="$(sed -n '/^ddev_devowned_flag() {/,/^}$/p' "$HANDOVER" | grep -n 'if ddev_devowned_flagged' | cut -d: -f1)"
+if [ -n "$_df_row_n" ] && [ -n "$_df_grd_n" ] && [ "$_df_grd_n" -lt "$_df_row_n" ]; then
+    pass "devowned-flag: the success row rides the ddev_devowned_flagged presence guard (#994 D8)"
+else
+    fail "devowned-flag: success row not guarded by the reader re-read (row=$_df_row_n guard=$_df_grd_n) (#994 D8)"
+fi
+
 check_live "devowned-flag: helper sources the sibling ddev-handover.sh lib" "$HELPER" -q 'sh/ddev-handover.sh'
 if live_src "$HELPER" | awk '/--opk-devowned-flag/{h=NR} /DDEV=""/{d=NR} END{exit !(h>0 && d>0 && h<d)}'; then
     pass "devowned-flag: handled before the ddev binary resolution"
@@ -2032,13 +2063,14 @@ if printf '%s\n' "$_d925b_out" | grep -q 'dev-owned handback:' &&
 else
     fail "hostile project name through the handback rows: scrubbed, no raw bytes (#925 D7)"
 fi
-# Class pins over the source: all four failure arms spell the
-# placeholder (count 4 mirrors the #810 sweep below) and none still
+# Class pins over the source: all five retry-hint arms spell the
+# placeholder (count 5 mirrors the #810 sweep below; the fifth arm is
+# the #994 D8 post-write assertion's unflagged warn) and none still
 # interpolates the project path into the pasted command.
 _n_925=$(live_src "$HANDOVER" | grep -cF 'config handover \"<project-path>\"' || true)
-[ "$_n_925" -eq 4 ] &&
-    pass "all four dev-owned-flag retry hints carry the placeholder (#925 D4)" ||
-    fail "dev-owned-flag retry hint placeholder drifted (got $_n_925 of 4) (#925 D4)"
+[ "$_n_925" -eq 5 ] &&
+    pass "all five dev-owned-flag retry hints carry the placeholder (#925 D4)" ||
+    fail "dev-owned-flag retry hint placeholder drifted (got $_n_925 of 5) (#925 D4)"
 check_absent "no retry hint interpolates the project path anymore (#925 D4)" \
     "$HANDOVER" -qF 'config handover \"${1:-}\"'
 # #925 round a A2 executed drive: the docroot REFUSAL row renders the
@@ -3337,15 +3369,16 @@ _n_w9=$(live_src "$HANDOVER" | grep -c 'warn: project-root hand\(back\|over\) in
     pass "all three project-root warn lines present (#211 b W9)" ||
     fail "all three project-root warn lines present (got $_n_w9) (#211 b W9)"
 
-# issue #810: all four dev-owned-flag retry hints carry the sudo spelling
-# of the update remediation (count 4 = the three single-line hints plus
-# the continuation line of the wrapped one — the class sweep found the
-# wrapped fourth site the issue table missed). A re-wrap that splits a
-# fragment shifts the count and names itself here.
+# issue #810: all five dev-owned-flag retry hints carry the sudo spelling
+# of the update remediation (count 5 = the three single-line hints, the
+# continuation line of the wrapped one, and the #994 D8 post-write
+# assertion's unflagged warn — the class sweep found the wrapped fourth
+# site the issue table missed). A re-wrap that splits a fragment shifts
+# the count and names itself here.
 _n_810=$(live_src "$HANDOVER" | grep -c 'sudo opk update --refresh' || true)
-[ "$_n_810" -eq 4 ] &&
-    pass "all four dev-owned-flag retry hints carry 'sudo opk update --refresh' (issue #810)" ||
-    fail "dev-owned-flag retry hint sudo spelling drifted (got $_n_810 of 4) (issue #810)"
+[ "$_n_810" -eq 5 ] &&
+    pass "all five dev-owned-flag retry hints carry 'sudo opk update --refresh' (issue #810)" ||
+    fail "dev-owned-flag retry hint sudo spelling drifted (got $_n_810 of 5) (issue #810)"
 grep -q 'warn: dev-owned handback incomplete for $dhb_show (root inode' "$HANDOVER" &&
     pass "root-inode handback warn line present (#211 b W9)" ||
     fail "root-inode handback warn line present (#211 b W9)"

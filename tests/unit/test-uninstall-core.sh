@@ -929,6 +929,82 @@ esac
 check "worker: the refused batch fails the pass — never a green revert (#421)" \
     sh -c '[ "$1" -ne 0 ]' _ "$UNR2_RC"
 
+# --- #994: the pre-find starvation window is closed --------------------------
+# The #421 head recheck could never fire on an EMPTY operand stream: a
+# root swapped to a symlink BEFORE find starts streams nothing (the
+# real find's ! -type l excludes the link root), and xargs -r skipped
+# the worker entirely — rc 0, a green revert over an unwalked tree.
+# xargs now carries no -r: the worker runs even on an empty stream,
+# the recheck fires, the pass fails loud. Two arms: the symlinked-root
+# starvation refuses; a legitimately-empty tree with a REAL root stays
+# green and silent (the no--r regression guard).
+UNR3="$(work_new)"
+UNR3S="$(work_new)"
+mkdir -p "$UNR3/victim" "$UNR3S/bin"
+printf 'victim\n' >"$UNR3/victim/regular.conf"
+ln -s "$UNR3/victim" "$UNR3/root"
+cat >"$UNR3S/bin/find" <<'EOF'
+#!/bin/sh
+# the real find's ! -type l excludes a symlinked scan root — the
+# pre-swap starvation streamed zero operands
+exit 0
+EOF
+cat >"$UNR3S/bin/chown" <<'EOF'
+#!/bin/sh
+echo "chown $*" >>"$CHOWN_LOG"
+exit 0
+EOF
+chmod +x "$UNR3S/bin/find" "$UNR3S/bin/chown"
+: >"$WORK/unr3-chown.log"
+UNR3_RC=0
+UNR3_OUT=$(PATH="$UNR3S/bin:$PATH" CHOWN_LOG="$WORK/unr3-chown.log" sh -c '
+    . "$1"
+    sudo() { "$@"; }
+    UN_OC_UID=60000
+    UN_OC_GID=60002
+    DEFAULT_USER=devuser
+    UN_DEV_GROUP=devgroup
+    _un_revert_chown "$2"
+' _ "$LIB" "$UNR3/root" 2>&1) || UNR3_RC=$?
+case "$UNR3_OUT" in
+    *"was replaced by a symlink"*)
+        pass "worker: an empty stream still fires the root recheck — pre-find starvation closed (#994)"
+        ;;
+    *) fail "worker: empty-stream starvation must refuse loud (got: $UNR3_OUT) (#994)" ;;
+esac
+check "worker: the empty-stream refusal fails the pass (#994)" \
+    sh -c '[ "$1" -ne 0 ]' _ "$UNR3_RC"
+check_absent "worker: nothing chowned through the symlinked empty stream (#994)" \
+    "$WORK/unr3-chown.log" -q .
+
+# control: a legitimately-empty tree with a REAL root stays green and
+# silent — the no--r regression guard (the worker now runs once with
+# zero operands, the recheck passes, nothing chowned).
+UNR4="$(work_new)"
+UNR4S="$(work_new)"
+mkdir -p "$UNR4/root" "$UNR4S/bin"
+cp "$UNR3S/bin/find" "$UNR4S/bin/find"
+cp "$UNR3S/bin/chown" "$UNR4S/bin/chown"
+: >"$WORK/unr4-chown.log"
+UNR4_RC=0
+UNR4_OUT=$(PATH="$UNR4S/bin:$PATH" CHOWN_LOG="$WORK/unr4-chown.log" sh -c '
+    . "$1"
+    sudo() { "$@"; }
+    UN_OC_UID=60000
+    UN_OC_GID=60002
+    DEFAULT_USER=devuser
+    UN_DEV_GROUP=devgroup
+    _un_revert_chown "$2"
+' _ "$LIB" "$UNR4/root" 2>&1) || UNR4_RC=$?
+check "worker: a legitimately-empty tree with a real root stays green (#994)" \
+    sh -c '[ "$1" -eq 0 ]' _ "$UNR4_RC"
+case "$UNR4_OUT" in
+    *"symlink"*) fail "worker: empty real tree must stay silent (got: $UNR4_OUT) (#994)" ;;
+    *) pass "worker: the empty real tree stays silent (#994)" ;;
+esac
+check_absent "worker: the empty real tree chowns nothing (#994)" \
+    "$WORK/unr4-chown.log" -q .
+
 # --- issue #245: a symlinked conf root is skipped, never operated on ----
 # Measured (issue #245 comment, ext4 + overlayfs): a projects.conf entry
 # that IS a symlink to a directory passes [ ! -d ] (it follows), and the

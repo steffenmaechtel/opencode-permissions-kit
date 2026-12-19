@@ -186,7 +186,10 @@ _ddev_handover_show() {
 # hides the change. A blank line before and after the block, never
 # doubled. Caller echoes/prints. Callers: the root-run handover scan,
 # and the opencode-uid ddev-as-opencode (dev-owned flag mode, issue
-# #149 — best-effort there).
+# #149 — best-effort there). The success row is EARNED (#994 D8): a
+# post-write presence assertion re-reads the written config through
+# the reader twin and warns instead of printing success when the flag
+# did not persist.
 ddev_devowned_flag() {
     [ -f "${1:-}/.ddev/config.yaml" ] || return 0
     # Display twin of $ddf_cfg below: the scrubbed config path for every
@@ -211,7 +214,11 @@ ddev_devowned_flag() {
     # fails to read that project's config entirely. Keep this pattern in
     # sync with ddev_devowned_flagged's — including the space-before-
     # colon admission (issue #843 F3): a `key :` spelling ddev can
-    # parse must count as present or the insert duplicates it.
+    # parse must count as present or the insert duplicates it. The
+    # post-write presence assertion below rides the READER itself
+    # (#994 D8): writer/reader pattern drift can no longer print a
+    # false success — a written flag the reader does not recognize
+    # warns instead.
     if grep -q '^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
         return 0
     fi
@@ -296,6 +303,16 @@ ddev_devowned_flag() {
         END {                       # anchor was the last line
             if (pending) {
                 print ""; print c1; print c2
+                print "disable_settings_management: true"
+            } else if (!done && NR == 0) {
+                # Zero-record config (#994 D8): an EMPTY (zero-byte)
+                # config.yaml has no records, so the per-record insert
+                # arms above never fire — zero bytes staged, moved over
+                # the config, success row printed over a flag that was
+                # never written. The block opens the file, the
+                # no-anchor placement (issue #28); no records follow,
+                # no trailing blank line.
+                print c1; print c2
                 print "disable_settings_management: true"
             }
         }
@@ -383,7 +400,23 @@ ddev_devowned_flag() {
                             printf '%s\n' "  note: $ddf_show ownership changed to the running user""\
  (original $ddf_note unrestorable as this user$ddf_kept)" >&2
                         fi
-                        printf '%s\n' "  dev-owned flag written: $ddf_show (disable_settings_management: true — commit it)"
+                        # Post-write presence assertion (#994 D8): the
+                        # success row is EARNED, never unconditional —
+                        # the reader twin re-reads the written config
+                        # and its verdict decides the row. The empty-
+                        # config shape (flag never inserted, mv landed,
+                        # success printed) is gone; every residual
+                        # silent-miss shape — an anchor lost between
+                        # the presence grep and the awk, a raced mv —
+                        # warns loud instead, and the per-scan caller
+                        # repeats the write either way.
+                        if ddev_devowned_flagged "${1:-}"; then
+                            printf '%s\n' "  dev-owned flag written: $ddf_show (disable_settings_management: true — commit it)"
+                        else
+                            printf '%s\n' "  WARNING: dev-owned flag write to $ddf_show did not persist the flag""\
+ (config re-reads as unflagged; retry: sudo opk config handover \"<project-path>\" or""\
+ sudo opk update --refresh)" >&2
+                        fi
                     fi
                 else
                     # mv failed — the ORIGINAL is untouched: the temp
