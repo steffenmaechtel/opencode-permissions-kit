@@ -30,7 +30,9 @@
 #
 # The #215-era protection set (leaf [ -L ] refuse up front, [ ! -L ]
 # recheck immediately before each executor, direction-dependent
-# order, chown -R -h, find ! -type l) is extended by the exec-time
+# order, chown -R -h, and the find's scan-time link filter — the
+# latter dropped by #994 D7, the worker's exec-time leaf skip and
+# batch-head refusal replaced it) is extended by the exec-time
 # component walk of #422: _ho_chain_sane re-tests every component of
 # the operand's chain immediately before the executors -- a parent
 # swapped for a symlink between validation and the executors resolves
@@ -41,10 +43,12 @@
 # re-own): sealed git-protection pointers are skipped (chattr +i
 # refuses chmod/chown even for root), both workers re-test every
 # parent component and the scan root at exec time (#761 a C2, the
-# _fsb_pass gates), the gwalk skips links at every stage while the
-# owalk lchowns them (the 0.0.44a V24 link semantics carried over,
-# #761 a C1), and the old wholesale 2>/dev/null over the executors
-# is gone -- a failing entry names itself.
+# _fsb_pass gates), the gwalk's worker skips every link operand at
+# exec time (no scan-time filter since #994 D7 — a swapped scan root
+# must reach the head recheck) while the owalk lchowns them (the
+# 0.0.44a V24 link semantics carried over, #761 a C1), and the old
+# wholesale 2>/dev/null over the executors is gone -- a failing
+# entry names itself.
 
 # Generic ownership switch between the two kit users, for
 # mixed-owner trees (e.g. a checkout where BOTH the developer and

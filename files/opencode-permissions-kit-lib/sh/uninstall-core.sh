@@ -1647,7 +1647,11 @@ un_user_remove() {
 # tree. The recheck above now fires unconditionally; a legitimately
 # empty tree (zero opencode-owned entries, real root) runs the worker
 # once with zero operands and stays green — the observable outcome
-# is unchanged.
+# is unchanged. Remaining residual: the RUNNING batch mid-batch root
+# swap — a swap after a batch head redirects that batch's remaining
+# operands through the link (the batch window of the microsecond
+# gap; the handover twin's executor comment records the same shape,
+# #980 a A1).
 # _un_show <value>: the display twin for the conf-root and worker
 # render copies — the _ddev_migrate_show program (LC_ALL=C sed:
 # non-printable AND backslash runs collapse run-wise to one '?' each)
