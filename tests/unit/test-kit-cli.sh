@@ -2210,7 +2210,20 @@ fi
 # skips loud on the first link. Three pins: the walker itself, the
 # dry-run preview (0.0.39i F4 parity: what --dry-run announces must
 # match the real run), and the loop's refuse through the extracted
-# executor (nothing reaches chown/chmod).
+# executor (nothing reaches chown/chmod). #948 anchors the walk at
+# the kernel cwd (pwd -P) — the symlinked-cwd pins below judge the
+# PHYSICAL chain, and the dry-run preview reads the same verdict the
+# real run acts on. Every sh -c arm that CALLS the walk sources
+# $HOCORE inside the arm (dash has no export -f — an unsourced arm's
+# walk call dies rc 127, `!` inverts it, and the refuse pin passes
+# vacuously; the fixed #948 test defect). The executor-loop arm below
+# assembles
+# differently: extract_func inlines the walk's definitions, no
+# sourcing — and that route carries its OWN vacuity: an empty
+# extraction makes the arm die rc 127 inside the refuse branch, which
+# prints exactly the grepped string, so both pin legs go green over a
+# lib that never ran the walk. Its extraction is therefore
+# emptiness-guarded in the config-ESC drives' shape.
 HO_WALK="$WORK/ho-walk"
 mkdir -p "$HO_WALK/real/tree"
 : >"$HO_WALK/real/tree/file"
@@ -2221,7 +2234,7 @@ ln -s "$HO_WALK/real" "$HO_WALK/link-parent"
 check "chain walk: a clean absolute chain passes (#422)" \
     _ho_chain_sane "$HO_WALK/real/tree"
 check "chain walk: a symlinked parent component refuses (#422)" \
-    sh -c '! _ho_chain_sane "$1"' _ "$HO_WALK/link-parent/tree"
+    sh -c '! (. "$1" && _ho_chain_sane "$2")' _ "$HOCORE" "$HO_WALK/link-parent/tree"
 if (. "$HOCORE" && cd "$HO_WALK/real" && _ho_chain_sane tree); then
     pass "chain walk: relative operands resolve against the cwd (#422)"
 else
@@ -2231,6 +2244,43 @@ if (. "$HOCORE" && mkdir -p "$HO_WALK/spaced root" && _ho_chain_sane "$HO_WALK/s
     pass "chain walk: spaced paths survive the string-op walk (#422)"
 else
     fail "chain walk: spaced paths survive the string-op walk (#422)"
+fi
+# #948: the walk anchors at the kernel cwd (pwd -P), never the logical
+# $PWD — from INSIDE a symlinked cwd the verdict rides the PHYSICAL
+# chain (the old $PWD join kept the link spelled in the walked chain
+# and over-refused every admitted relative form; probed 2026-12-19:
+# dash and bash-as-sh alike set the logical PWD on cd into a link).
+if (. "$HOCORE" && cd "$HO_WALK/link-parent" && _ho_chain_sane tree); then
+    pass "chain walk: from a symlinked cwd the relative operand judges the physical chain (#948)"
+else
+    fail "chain walk: from a symlinked cwd the relative operand must judge the physical chain (#948)"
+fi
+# the other direction stays a refuse, judged on the KERNEL chain:
+# from inside the link ../link-parent/tree resolves to the linked
+# parent, and the walked (normalized) chain carries the symlink
+if (. "$HOCORE" && cd "$HO_WALK/link-parent" && _ho_chain_sane "../link-parent/tree"); then
+    fail "chain walk: from a symlinked cwd a kernel-chain link refuses (#948)"
+else
+    pass "chain walk: from a symlinked cwd a kernel-chain link refuses (#948)"
+fi
+# a S1: the anchor survives an LF-named kernel cwd — command
+# substitution strips trailing LF bytes, so a plain $(pwd -P) join
+# lost the name's last byte, named a phantom sibling and the belt
+# passed vacuously there (probed 2026-12-19); the sentinel-guarded
+# anchor keeps the byte and judges the real chain
+_s1_nl="$(printf '\012X')"
+_s1_nl=${_s1_nl%X}
+mkdir -p "$HO_WALK/lfproj$_s1_nl/real"
+ln -s "$HO_WALK/real" "$HO_WALK/lfproj$_s1_nl/link"
+if (. "$HOCORE" && cd "$HO_WALK/lfproj$_s1_nl" && _ho_chain_sane link/tree); then
+    fail "chain walk: an LF-named cwd must keep the anchor faithful (#1119 a S1)"
+else
+    pass "chain walk: an LF-named cwd keeps the anchor faithful (#1119 a S1)"
+fi
+if (. "$HOCORE" && cd "$HO_WALK/lfproj$_s1_nl" && _ho_chain_sane real); then
+    pass "chain walk: an LF-named cwd admits a clean relative operand (#1119 a S1)"
+else
+    fail "chain walk: an LF-named cwd must admit a clean relative operand (#1119 a S1)"
 fi
 # The realpath-absent fallback (#437 a C4): a PATH-shadowed FAILING
 # realpath drives the || printf arm — the walk runs on the raw prefixed
@@ -2244,6 +2294,14 @@ check "chain walk: realpath-absent fallback still refuses a linked parent (#437 
     sh -c '! (. "$1" && PATH="$2" _ho_chain_sane "$3")' _ "$HOCORE" "$_nrb" "$HO_WALK/link-parent/tree"
 check "chain walk: realpath-absent fallback passes a clean chain (#437 a C4)" \
     sh -c '. "$1" && PATH="$2" _ho_chain_sane "$3"' _ "$HOCORE" "$_nrb" "$HO_WALK/real/tree"
+# the fallback keeps the kernel anchor too (#948): the pwd -P join runs
+# BEFORE the realpath probe, so the raw prefixed form is physical — the
+# clean relative operand passes where the old logical join refused it
+if (. "$HOCORE" && cd "$HO_WALK/link-parent" && PATH="$_nrb" _ho_chain_sane tree); then
+    pass "chain walk: realpath-absent fallback from a symlinked cwd judges the physical chain (#948)"
+else
+    fail "chain walk: realpath-absent fallback from a symlinked cwd must judge the physical chain (#948)"
+fi
 
 # dry-run previews the chain refuse like the leaf refuse (F4 parity)
 out="$(run_kit handover me "$HO_WALK/link-parent/tree" --dry-run)"
@@ -2256,34 +2314,68 @@ case "$out" in
         ;;
 esac
 
-# the executor loop refuses the operand; nothing reaches the shims
+# #948 side effect (the F4 nuance): the dry run walks the SAME
+# kernel-cwd anchor as the real run — from INSIDE the symlinked cwd a
+# clean-kernel-chain operand is previewed as a handover, not as the
+# phantom refuse the old logical join announced (probed: the wrapper
+# inherits the caller's logical PWD, so this drive exercises the
+# divergent-PWD shape through the real wrapper)
+_dry948="$(cd "$HO_WALK/link-parent" && run_kit handover me tree --dry-run)"
+case "$_dry948" in
+    *"would refuse"*)
+        fail "handover --dry-run from a symlinked cwd must not announce the phantom refuse (#948, got: $_dry948)"
+        ;;
+    *"would hand over"*)
+        pass "handover --dry-run from a symlinked cwd previews the physical-chain verdict (#948)"
+        ;;
+    *)
+        fail "handover --dry-run from a symlinked cwd must preview the handover (#948, got: $_dry948)"
+        ;;
+esac
+
+# the executor loop refuses the operand; nothing reaches the shims.
+# Extraction-emptiness guard (#1119 b Q1): a drifted lib (renamed
+# function) would inline NOTHING — the walk call then dies rc 127
+# inside `! _ho_chain_sane`, `!` makes the refuse branch RUN and
+# print exactly the string below, and both pin legs go green over a
+# lib that never ran the walk (the drive discards the arm's rc —
+# the stderr grep and the absent log are all that decide)
+# (reproduced, round b). House shape (the config-ESC drives): extract
+# into a variable, fail loud on empty, assemble from the variable.
 rm -f "${_ho_pin_dir:?}/log"
-HO_LOG="$_ho_pin_dir/log" _ho_target=me _ho_user="$(id -un)" \
-_ho_group="$(id -gn)" _ho_rc=0 \
-PATH="$_ho_pin_dir/bin:$PATH" sh -c "$(
-    printf 'ui_info() { :; }\nui_error() { echo "$1" >&2; }\nset -- "%s"\n' "$HO_WALK/link-parent/tree"
-    extract_func "$HOCORE" _ho_chain_sane
-    _ho_extract
-)" >/dev/null 2>"$WORK/ho-walk-loop.err" || true
-if [ ! -e "$_ho_pin_dir/log" ] &&
-    grep -qF "crosses a symlinked path component" "$WORK/ho-walk-loop.err"; then
-    pass "executor loop: a symlinked parent refuses the operand loud, no chown/chmod runs (#422)"
+_ho_loop_fn="$(extract_func "$HOCORE" _ho_chain_sane)"
+if [ -z "$_ho_loop_fn" ]; then
+    fail "executor loop: extract_func came back empty (_ho_chain_sane drift) — pin drives nothing (#1119 b Q1)"
 else
-    fail "executor loop: a symlinked parent must refuse loud without running the executors (#422)"
+    HO_LOG="$_ho_pin_dir/log" _ho_target=me _ho_user="$(id -un)" \
+    _ho_group="$(id -gn)" _ho_rc=0 \
+    PATH="$_ho_pin_dir/bin:$PATH" sh -c "$(
+        printf 'ui_info() { :; }\nui_error() { echo "$1" >&2; }\nset -- "%s"\n' "$HO_WALK/link-parent/tree"
+        printf '%s\n' "$_ho_loop_fn"
+        _ho_extract
+    )" >/dev/null 2>"$WORK/ho-walk-loop.err" || true
+    if [ ! -e "$_ho_pin_dir/log" ] &&
+        grep -qF "crosses a symlinked path component" "$WORK/ho-walk-loop.err"; then
+        pass "executor loop: a symlinked parent refuses the operand loud, no chown/chmod runs (#422)"
+    else
+        fail "executor loop: a symlinked parent must refuse loud without running the executors (#422)"
+    fi
 fi
 
 # --- #926: leading-dotdot operands are refused at the form gate ---------------------
-# ".." and "../x" match none of the mid/trailing patterns and slip past
-# validation into the executors — under a symlinked logical cwd the
-# exec-time walk then checks a phantom chain (it joins the logical $PWD
-# and normalizes lexically: realpath -s consumes the ".." against the
-# link's parent) while find/chown resolve the raw operand from the
-# kernel cwd. Probed 2026-12-05: from a symlinked cwd the pre-fix walk
-# ADMITTED ../real/tree while the kernel-resolved chain carried a
-# symlink. Driven through the real wrapper from INSIDE the link, on an
-# operand that resolves to a real tree — the refusal must name the FORM
-# gate ("slash/dotdot path form", leg-specific: the walk's refuse says
-# "crosses a symlinked path component"), never the walk's verdict.
+# ".." and "../x" match none of the mid/trailing patterns and would slip
+# past validation into the executors. Probed 2026-12-05: under a
+# symlinked logical cwd the PRE-#948 walk checked a phantom chain (it
+# joined the logical $PWD and normalized lexically, so the ".." consumed
+# the link's parent on paper) and ADMITTED ../real/tree while the
+# kernel-resolved chain carried a symlink. #948 re-anchors the walk at
+# the kernel cwd, which closes that phantom mechanism — the gate STAYS
+# as the resolution-shape-independent belt (every dotdot class refused,
+# see the form-gate comment). Driven through the real wrapper from
+# INSIDE the link, on an operand that resolves to a real tree — the
+# refusal must name the FORM gate ("slash/dotdot path form", leg-
+# specific: the walk's refuse says "crosses a symlinked path
+# component"), never the walk's verdict.
 for _leaddot in ".." "../real/tree"; do
     _ld_rc=0
     _ld_err="$(cd "$HO_WALK/link-parent" &&
@@ -2298,9 +2390,11 @@ for _leaddot in ".." "../real/tree"; do
     esac
 done
 # the dot-LEADING forms stay admitted (#926 commission edge): the new
-# gate arm must not swallow "." / "./x" — they carry no ".." to consume
-# and the lexical join keeps any symlink inside the walked chain, so a
-# symlinked cwd over-refuses there (never under). Both dry-run clean
+# gate arm must not swallow "." / "./x" — they carry no ".." to
+# consume, and since #948 the walk anchors at the kernel cwd, so these
+# forms judge the PHYSICAL chain (this comment's pre-#948 text claimed
+# a symlinked cwd over-refuses here — that over-refusal is gone; the
+# symlinked-cwd pins above pin the new behavior). Both dry-run clean
 # from a PHYSICAL cwd and hand the plan back (rc 0, "would hand over").
 for _plaindot in "." "./tree"; do
     _pd_rc=0
@@ -4329,14 +4423,31 @@ _ho6_loop_run() { # <target> <operand> -> stderr capture of one loop pass
     _ho6_tgt="$1"
     _ho6_op="$2"
     rm -f "${_ho6_pin:?}/err"
+    # Extraction-emptiness guard (#1119 c C1, the 2343 shape): a
+    # drifted lib would inline nothing — the walk call dies rc 127
+    # inside `! _ho_chain_sane`, `!` makes the refuse branch run and
+    # print exactly the chain-refusal leg's grep target, and that leg
+    # greens over a lib that never ran the walk. Fail loud on any
+    # empty extraction, naming the drifted member.
+    _ho6_fn_sane="$(extract_func "$HOCORE" _ho_chain_sane)"
+    _ho6_fn_show="$(extract_func "$HOCORE" _ho_show)"
+    _ho6_fn_gwalk="$(extract_func "$HOCORE" _ho_gwalk)"
+    _ho6_fn_owalk="$(extract_func "$HOCORE" _ho_owalk)"
+    for _ho6_chk in "_ho_chain_sane:$_ho6_fn_sane" "_ho_show:$_ho6_fn_show" \
+        "_ho_gwalk:$_ho6_fn_gwalk" "_ho_owalk:$_ho6_fn_owalk"; do
+        if [ -z "${_ho6_chk#*:}" ]; then
+            echo "executor loop (ho6): extract_func came back empty (${_ho6_chk%%:*} drift) — drive skipped (#1119 c C1)" >&2
+            return 1
+        fi
+    done
     HO_LOG="$_ho6_pin/log" _ho_target="$_ho6_tgt" _ho_user="$(id -un)" \
     _ho_group="$(id -gn)" _ho_rc=0 \
     PATH="$_ho6_pin/bin:$PATH" sh -c "$(
         printf 'ui_info() { :; }\nui_error() { echo "$1" >&2; }\nset -- "%s"\n' "$_ho6_op"
-        extract_func "$HOCORE" _ho_chain_sane
-        extract_func "$HOCORE" _ho_show
-        extract_func "$HOCORE" _ho_gwalk
-        extract_func "$HOCORE" _ho_owalk
+        printf '%s\n' "$_ho6_fn_sane"
+        printf '%s\n' "$_ho6_fn_show"
+        printf '%s\n' "$_ho6_fn_gwalk"
+        printf '%s\n' "$_ho6_fn_owalk"
         _ho_extract
     )" >/dev/null 2>"$_ho6_pin/err" || true
     cat "${_ho6_pin:?}/err" 2>/dev/null

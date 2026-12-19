@@ -75,18 +75,50 @@
 # agent_home_sane, staged-write.sh). Walks EVERY component of the
 # operand's absolute lexical chain — realpath -s normalizes without
 # ever resolving symlinks, so the walk sees the ORIGINAL names the
-# executors act on; a relative operand is prefixed with $PWD first
-# (validation refuses the dot/dotdot/slash forms — leading dotdot
-# included, see the form gate: a ".." consumed lexically against a
-# symlinked logical $PWD would anchor the walk on a chain the
-# kernel-resolving executors never touch). String ops only: spaced
-# paths survive.
+# executors act on; a relative operand is prefixed with the KERNEL
+# cwd (pwd -P — the same cwd the find/chown/chmod executors resolve
+# their raw operands from, #948). Never the logical $PWD: under a
+# symlinked logical cwd the old $PWD join kept the link spelled in
+# the walked chain (a phantom chain the executors never touch) and
+# over-refused every admitted relative form. When realpath is absent
+# the #437 fallback keeps the raw prefixed form — the pwd -P join
+# keeps that arm physical-anchored too. (If the kernel cwd cannot be
+# determined at all — the directory deleted under the process — the
+# anchor degenerates to empty and the join names a root-anchored
+# /operand nothing resolves. A relative operand from a cwd already
+# dead at VALIDATION is refused loud by the [ -e ] gate before the
+# walk (probed 2026-12-19: chown and find fail ENOENT loud on a named
+# operand — only the bare-dot root is silently tolerated; what the
+# gate buys is the early UNPRIVILEGED refusal with a named cause); in
+# the validation-to-exec race window the operand reaches and passes
+# the walk harmlessly — the executors fail loud from that same dead
+# cwd. Absolute operands never join an anchor.)
+# Validation refuses the dot/dotdot/slash forms outright (leading
+# dotdot included, see the form gate). String ops only: spaced paths
+# survive.
 # Returns 1 on the FIRST link component.
 _ho_chain_sane() {
     _hcs_path="$1"
     case "$_hcs_path" in
         /*) ;;
-        *) _hcs_path="$PWD/$_hcs_path" ;;
+        *)
+            # Sentinel-guarded anchor: command substitution strips
+            # trailing LF bytes, so a kernel cwd named with a trailing
+            # LF loses its last byte in a plain $(pwd -P) and the join
+            # names a phantom sibling — the belt passed vacuously
+            # there (probed 2026-12-19, #1119 a S1). The sentinel
+            # carries the cwd through the substitution whole; the
+            # strips peel the sentinel, then pwd's terminating
+            # newline. An undeterminable cwd leaves sentinel-only
+            # output and degenerates to the empty anchor as before.
+            _hcs_anchor="$(
+                pwd -P
+                printf x
+            )"
+            _hcs_anchor="${_hcs_anchor%x}"
+            _hcs_anchor="${_hcs_anchor%?}"
+            _hcs_path="$_hcs_anchor/$_hcs_path"
+            ;;
     esac
     _hcs_path="$(realpath -s "$_hcs_path" 2>/dev/null || printf '%s' "$_hcs_path")"
     _hcs_rest="${_hcs_path#/}"
@@ -520,20 +552,21 @@ handover_core() {
         # a form error, but "x/", "x/..", "a/../b" and "x/./y" into
         # a project tree are exactly the bypasses.
         # LEADING dotdot forms join the refusal (#926): ".." and
-        # "../x" matched none of the mid/trailing patterns — and the
-        # exec-time walk cannot inspect them faithfully either. The walk joins the
-        # logical $PWD and normalizes lexically (realpath -s), so
-        # under a symlinked logical cwd "../x" checks a phantom chain
-        # (the ".." consumes the link's parent on paper) while
-        # find/chown/chmod resolve the raw operand from the kernel
-        # cwd (the physical parent) — the re-walk would inspect a
-        # chain the executors never touch. Refusing the spelling
-        # outright is resolution-shape-independent. The dot-LEADING
-        # forms stay admitted: "." and "./x" carry no ".." to
-        # consume, the lexical join keeps any symlink inside the
-        # walked chain (realpath -s strips the dot lexically — for
-        # these forms that is only the leading "./"), so a symlinked
-        # cwd over-refuses there, never under.
+        # "../x" matched none of the mid/trailing patterns. Refusing
+        # the spelling outright is resolution-shape-independent: the
+        # belt keeps every dotdot class refused whatever the exec-time
+        # walk anchors at (#948 anchors it at the kernel cwd, where a
+        # LEADING ".." happens to consume lexically the way the kernel
+        # resolves it — the mid/trailing forms behind a link component
+        # stay kernel-divergent and refused above), and the walk never
+        # rides a ".." component at all. The dot-LEADING forms stay
+        # admitted: "." and "./x" carry no ".." to consume, and with
+        # the kernel-cwd anchor (#948) the walked chain IS the chain
+        # the executors resolve — realpath -s strips only the leading
+        # "./". Validation's realpath -m reading and the walk's pwd -P
+        # join AGREE for these forms: the old logical-anchor
+        # over-refusal of "." and "./x" under a symlinked cwd is gone
+        # (they used to refuse there, they pass now).
         case "$_ho_a" in
             */ | */. | *//* | */./* | */.. | */../* | .. | ../*)
                 _ho_err "handover: '$_ho_a_show' carries a slash/dotdot path form — pass the path itself""\
