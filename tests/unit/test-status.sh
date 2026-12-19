@@ -1900,10 +1900,12 @@ printf '{ "opencodeBinary": "%s" }\n' "$OCV_KITBIN" >"$OCV_POLICY"
 # 5c. guard discrimination (#1117 b-M1): a RELATIVE pin value under a
 #     hostile CWD — the drive runs FROM a scratch dir whose bin/oc
 #     resolves onto the kit-tree wrapper. With the `/*)` guard the
-#     relative value never resolves (deterministic bypass/hang verdict);
-#     deleting the guard makes readlink -f resolve it kit-shaped from
-#     this cwd and the verdict flips — the arm reds. Exercises both
-#     status-core guards (the OCV block carries policy AND settings).
+#     relative value never resolves (the settings arm keeps the pin as
+#     a leftover, the policy arm stays unsecured — the deterministic
+#     pre-#974 verdicts); deleting the guard makes readlink -f resolve
+#     it kit-shaped from this cwd and the verdict flips — the arm reds.
+#     Exercises both status-core guards (the OCV block carries policy
+#     AND settings).
 mkdir -p "$OCV_ROOT/hostile/bin"
 ln -s "$OCV_ROOT/pinchain/deep/wrapper" "$OCV_ROOT/hostile/bin/oc"
 ocv_run_from() { # <cwd> — ocv_run with the eval cwd relocated
