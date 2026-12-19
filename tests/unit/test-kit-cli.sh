@@ -2210,7 +2210,12 @@ fi
 # skips loud on the first link. Three pins: the walker itself, the
 # dry-run preview (0.0.39i F4 parity: what --dry-run announces must
 # match the real run), and the loop's refuse through the extracted
-# executor (nothing reaches chown/chmod).
+# executor (nothing reaches chown/chmod). #948 anchors the walk at
+# the kernel cwd (pwd -P) — the symlinked-cwd pins below judge the
+# PHYSICAL chain, and the dry-run preview reads the same verdict the
+# real run acts on. Every sh -c arm sources $HOCORE first: dash has
+# no export -f, an unsourced arm dies rc 127 and a !-driven refuse
+# pin passes vacuously (the fixed #948 test defect).
 HO_WALK="$WORK/ho-walk"
 mkdir -p "$HO_WALK/real/tree"
 : >"$HO_WALK/real/tree/file"
@@ -2221,7 +2226,7 @@ ln -s "$HO_WALK/real" "$HO_WALK/link-parent"
 check "chain walk: a clean absolute chain passes (#422)" \
     _ho_chain_sane "$HO_WALK/real/tree"
 check "chain walk: a symlinked parent component refuses (#422)" \
-    sh -c '! _ho_chain_sane "$1"' _ "$HO_WALK/link-parent/tree"
+    sh -c '! (. "$1" && _ho_chain_sane "$2")' _ "$HOCORE" "$HO_WALK/link-parent/tree"
 if (. "$HOCORE" && cd "$HO_WALK/real" && _ho_chain_sane tree); then
     pass "chain walk: relative operands resolve against the cwd (#422)"
 else
@@ -2231,6 +2236,24 @@ if (. "$HOCORE" && mkdir -p "$HO_WALK/spaced root" && _ho_chain_sane "$HO_WALK/s
     pass "chain walk: spaced paths survive the string-op walk (#422)"
 else
     fail "chain walk: spaced paths survive the string-op walk (#422)"
+fi
+# #948: the walk anchors at the kernel cwd (pwd -P), never the logical
+# $PWD — from INSIDE a symlinked cwd the verdict rides the PHYSICAL
+# chain (the old $PWD join kept the link spelled in the walked chain
+# and over-refused every admitted relative form; probed 2026-12-19:
+# dash and bash-as-sh alike set the logical PWD on cd into a link).
+if (. "$HOCORE" && cd "$HO_WALK/link-parent" && _ho_chain_sane tree); then
+    pass "chain walk: from a symlinked cwd the relative operand judges the physical chain (#948)"
+else
+    fail "chain walk: from a symlinked cwd the relative operand must judge the physical chain (#948)"
+fi
+# the other direction stays a refuse, judged on the KERNEL chain:
+# from inside the link ../link-parent/tree resolves to the linked
+# parent, and the walked (normalized) chain carries the symlink
+if (. "$HOCORE" && cd "$HO_WALK/link-parent" && _ho_chain_sane "../link-parent/tree"); then
+    fail "chain walk: from a symlinked cwd a kernel-chain link refuses (#948)"
+else
+    pass "chain walk: from a symlinked cwd a kernel-chain link refuses (#948)"
 fi
 # The realpath-absent fallback (#437 a C4): a PATH-shadowed FAILING
 # realpath drives the || printf arm — the walk runs on the raw prefixed
@@ -2244,6 +2267,14 @@ check "chain walk: realpath-absent fallback still refuses a linked parent (#437 
     sh -c '! (. "$1" && PATH="$2" _ho_chain_sane "$3")' _ "$HOCORE" "$_nrb" "$HO_WALK/link-parent/tree"
 check "chain walk: realpath-absent fallback passes a clean chain (#437 a C4)" \
     sh -c '. "$1" && PATH="$2" _ho_chain_sane "$3"' _ "$HOCORE" "$_nrb" "$HO_WALK/real/tree"
+# the fallback keeps the kernel anchor too (#948): the pwd -P join runs
+# BEFORE the realpath probe, so the raw prefixed form is physical — the
+# clean relative operand passes where the old logical join refused it
+if (. "$HOCORE" && cd "$HO_WALK/link-parent" && PATH="$_nrb" _ho_chain_sane tree); then
+    pass "chain walk: realpath-absent fallback from a symlinked cwd judges the physical chain (#948)"
+else
+    fail "chain walk: realpath-absent fallback from a symlinked cwd must judge the physical chain (#948)"
+fi
 
 # dry-run previews the chain refuse like the leaf refuse (F4 parity)
 out="$(run_kit handover me "$HO_WALK/link-parent/tree" --dry-run)"
@@ -2253,6 +2284,25 @@ case "$out" in
         ;;
     *)
         fail "handover --dry-run must preview the chain refuse (#422, got: $out)"
+        ;;
+esac
+
+# #948 side effect (the F4 nuance): the dry run walks the SAME
+# kernel-cwd anchor as the real run — from INSIDE the symlinked cwd a
+# clean-kernel-chain operand is previewed as a handover, not as the
+# phantom refuse the old logical join announced (probed: the wrapper
+# inherits the caller's logical PWD, so this drive exercises the
+# divergent-PWD shape through the real wrapper)
+_dry948="$(cd "$HO_WALK/link-parent" && run_kit handover me tree --dry-run)"
+case "$_dry948" in
+    *"would refuse"*)
+        fail "handover --dry-run from a symlinked cwd must not announce the phantom refuse (#948, got: $_dry948)"
+        ;;
+    *"would hand over"*)
+        pass "handover --dry-run from a symlinked cwd previews the physical-chain verdict (#948)"
+        ;;
+    *)
+        fail "handover --dry-run from a symlinked cwd must preview the handover (#948, got: $_dry948)"
         ;;
 esac
 
@@ -2273,17 +2323,19 @@ else
 fi
 
 # --- #926: leading-dotdot operands are refused at the form gate ---------------------
-# ".." and "../x" match none of the mid/trailing patterns and slip past
-# validation into the executors — under a symlinked logical cwd the
-# exec-time walk then checks a phantom chain (it joins the logical $PWD
-# and normalizes lexically: realpath -s consumes the ".." against the
-# link's parent) while find/chown resolve the raw operand from the
-# kernel cwd. Probed 2026-12-05: from a symlinked cwd the pre-fix walk
-# ADMITTED ../real/tree while the kernel-resolved chain carried a
-# symlink. Driven through the real wrapper from INSIDE the link, on an
-# operand that resolves to a real tree — the refusal must name the FORM
-# gate ("slash/dotdot path form", leg-specific: the walk's refuse says
-# "crosses a symlinked path component"), never the walk's verdict.
+# ".." and "../x" match none of the mid/trailing patterns and would slip
+# past validation into the executors. Probed 2026-12-05: under a
+# symlinked logical cwd the PRE-#948 walk checked a phantom chain (it
+# joined the logical $PWD and normalized lexically, so the ".." consumed
+# the link's parent on paper) and ADMITTED ../real/tree while the
+# kernel-resolved chain carried a symlink. #948 re-anchors the walk at
+# the kernel cwd, which closes that phantom mechanism — the gate STAYS
+# as the resolution-shape-independent belt (every dotdot class refused,
+# see the form-gate comment). Driven through the real wrapper from
+# INSIDE the link, on an operand that resolves to a real tree — the
+# refusal must name the FORM gate ("slash/dotdot path form", leg-
+# specific: the walk's refuse says "crosses a symlinked path
+# component"), never the walk's verdict.
 for _leaddot in ".." "../real/tree"; do
     _ld_rc=0
     _ld_err="$(cd "$HO_WALK/link-parent" &&

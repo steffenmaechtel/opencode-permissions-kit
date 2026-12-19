@@ -75,18 +75,27 @@
 # agent_home_sane, staged-write.sh). Walks EVERY component of the
 # operand's absolute lexical chain — realpath -s normalizes without
 # ever resolving symlinks, so the walk sees the ORIGINAL names the
-# executors act on; a relative operand is prefixed with $PWD first
-# (validation refuses the dot/dotdot/slash forms — leading dotdot
-# included, see the form gate: a ".." consumed lexically against a
-# symlinked logical $PWD would anchor the walk on a chain the
-# kernel-resolving executors never touch). String ops only: spaced
-# paths survive.
+# executors act on; a relative operand is prefixed with the KERNEL
+# cwd (pwd -P — the same cwd the find/chown/chmod executors resolve
+# their raw operands from, #948). Never the logical $PWD: under a
+# symlinked logical cwd the old $PWD join kept the link spelled in
+# the walked chain (a phantom chain the executors never touch) and
+# over-refused every admitted relative form. When realpath is absent
+# the #437 fallback keeps the raw prefixed form — the pwd -P join
+# keeps that arm physical-anchored too. (If the kernel cwd cannot be
+# determined at all — the directory deleted under the process — the
+# anchor degenerates to empty; a relative operand from that dead cwd
+# never reaches the walk (the validation [ -e ] refuses it loud
+# first, probed) and absolute operands never join an anchor.)
+# Validation refuses the dot/dotdot/slash forms outright (leading
+# dotdot included, see the form gate). String ops only: spaced paths
+# survive.
 # Returns 1 on the FIRST link component.
 _ho_chain_sane() {
     _hcs_path="$1"
     case "$_hcs_path" in
         /*) ;;
-        *) _hcs_path="$PWD/$_hcs_path" ;;
+        *) _hcs_path="$(pwd -P)/$_hcs_path" ;;
     esac
     _hcs_path="$(realpath -s "$_hcs_path" 2>/dev/null || printf '%s' "$_hcs_path")"
     _hcs_rest="${_hcs_path#/}"
@@ -520,20 +529,20 @@ handover_core() {
         # a form error, but "x/", "x/..", "a/../b" and "x/./y" into
         # a project tree are exactly the bypasses.
         # LEADING dotdot forms join the refusal (#926): ".." and
-        # "../x" matched none of the mid/trailing patterns — and the
-        # exec-time walk cannot inspect them faithfully either. The walk joins the
-        # logical $PWD and normalizes lexically (realpath -s), so
-        # under a symlinked logical cwd "../x" checks a phantom chain
-        # (the ".." consumes the link's parent on paper) while
-        # find/chown/chmod resolve the raw operand from the kernel
-        # cwd (the physical parent) — the re-walk would inspect a
-        # chain the executors never touch. Refusing the spelling
-        # outright is resolution-shape-independent. The dot-LEADING
-        # forms stay admitted: "." and "./x" carry no ".." to
-        # consume, the lexical join keeps any symlink inside the
-        # walked chain (realpath -s strips the dot lexically — for
-        # these forms that is only the leading "./"), so a symlinked
-        # cwd over-refuses there, never under.
+        # "../x" matched none of the mid/trailing patterns. Refusing
+        # the spelling outright is resolution-shape-independent: the
+        # belt keeps every dotdot class refused whatever the exec-time
+        # walk anchors at (#948 anchors it at the kernel cwd, where a
+        # LEADING ".." happens to consume lexically the way the kernel
+        # resolves it — the mid/trailing forms behind a link component
+        # stay kernel-divergent and refused above), and the walk never
+        # rides a ".." component at all. The dot-LEADING forms stay
+        # admitted: "." and "./x" carry no ".." to consume, and with
+        # the kernel-cwd anchor (#948) the walked chain IS the chain
+        # the executors resolve — realpath -s strips only the leading
+        # "./", so no form here shifts its verdict between a logical
+        # and a physical cwd reading (the old logical-anchor
+        # over-refusal under a symlinked cwd is gone).
         case "$_ho_a" in
             */ | */. | *//* | */./* | */.. | */../* | .. | ../*)
                 _ho_err "handover: '$_ho_a_show' carries a slash/dotdot path form — pass the path itself""\
