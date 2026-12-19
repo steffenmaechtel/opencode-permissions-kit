@@ -363,7 +363,7 @@ _out="$(css_drive "$_blk_status" 'VERSION=1.0.0
 if [ -f "$WORK/css-sed-marker" ]; then
     pass "F2 canary: css_drive's PATH injection answered (the wrapper minted the marker alone)"
 else
-    fail "F2 canary: css_drive runs under the host PATH — its injection is gone (b F2, c I1)"
+    fail "F2 canary: css_drive runs under the host PATH — its injection is gone (#1113 b F2, c I1)"
 fi
 
 # set -u arm (representative site): a $-expansion conf line must not
@@ -392,7 +392,7 @@ fi
 if [ -f "$WORK/css-sed-marker" ]; then
     pass "F2 canary: the u7 arm's PATH injection answered (the wrapper minted the marker alone)"
 else
-    fail "F2 canary: the u7 arm runs under the host PATH — its injection is gone (b F2, c I1)"
+    fail "F2 canary: the u7 arm runs under the host PATH — its injection is gone (#1113 b F2, c I1)"
 fi
 
 suite_done "conf-source-seam tests"
