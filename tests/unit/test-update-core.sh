@@ -3244,10 +3244,12 @@ fi
 
 # Construct pin (L6): deleting the driver's sudo stub re-opens the TTY
 # password prompt silently — CI stays green (no TTY there), only
-# interactive hosts pay. The pin names the stub bytes so the deletion
-# reds everywhere (#1123).
+# interactive hosts pay. LINE-ANCHORED regex on purpose: a grep -F of
+# the bare stub text matched the pin's OWN argument line (and the
+# unrelated failbackup arm) and stayed green over the deleted stub —
+# the sabotage cycle caught that self-match vacuity (#1123, L4).
 check "binary upgrade real-install driver stubs sudo to refuse (TTY hosts must not be prompted) (#1123)" \
-    grep -qF 'sudo() { return 1; }' "$SCRIPT_DIR/test-update-core.sh"
+    grep -qE '^    sudo\(\) \{ return 1; \}$' "$SCRIPT_DIR/test-update-core.sh"
 
 # --- #1075 pr 2, the #1083 round-a A2 find: the ungated --binary-path row -----
 # The refusal fires exactly when the source gate has NOT run ($BINARY_PATH

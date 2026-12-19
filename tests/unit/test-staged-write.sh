@@ -62,9 +62,12 @@ export OPK_HANDOVER_STAMP_DIR
 
 # Construct pin (L6): deleting the seam export re-opens the real-tree
 # stamp write (/etc default, refused only because the suite user is
-# unprivileged). The pin names the export so the deletion reds (#1123).
+# unprivileged). LINE-ANCHORED regex on purpose: a grep -F of the bare
+# export text matched the pin's OWN argument line and stayed green over
+# the deleted export — the sabotage cycle caught that self-match
+# vacuity (#1123, L4).
 check "handover stamp seam: OPK_HANDOVER_STAMP_DIR exported to scratch (#1123)" \
-    grep -qF 'export OPK_HANDOVER_STAMP_DIR' "$SCRIPT_DIR/test-staged-write.sh"
+    grep -qE '^export OPK_HANDOVER_STAMP_DIR$' "$SCRIPT_DIR/test-staged-write.sh"
 
 echo ""
 echo "staged-write + handover symlink gates (0.0.39g S1/S2 + follow-ups)"
