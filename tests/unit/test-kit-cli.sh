@@ -1970,6 +1970,39 @@ if [ -f "$_ho962/log" ]; then
 else
     pass "962 owalk: no entry chowned through the swapped root (D8)"
 fi
+# D7 (#994): the gwalk find carries NO ! -type l filter — a scan root
+# swapped to a symlink BEFORE find starts still yields a batch (the
+# root itself as the sole operand), so the worker fires and its head
+# recheck refuses loud. The old scan-time filter emptied the batch with
+# rc 0: no warn, nothing refused, the caller printed its success row
+# over a missing g+w leg. Function-level drive, the 962 owalk twin:
+# assert the warn AND that nothing was chmodded through the swap (the
+# worker rc is find's, not portable — not asserted).
+_ho994="$(work_new)"
+mkdir -p "$_ho994/root" "$_ho994/away" "$_ho994/bin"
+echo a >"$_ho994/root/file1"
+echo v >"$_ho994/away/file2"
+mv "$_ho994/root" "$_ho994/root.bak"
+ln -s "$_ho994/away" "$_ho994/root"
+cat >"$_ho994/bin/chmod" <<'EOS'
+#!/bin/sh
+echo "chmod $*" >>"${HO994_LOG:?}"
+exit 0
+EOS
+chmod 755 "$_ho994/bin/chmod"
+_ho994_out="$(HO994_LOG="$_ho994/log" PATH="$_ho994/bin:$PATH" \
+    sh -c '. "$1" && _ho_gwalk "$2" "$(_ho_show "$2")"' \
+    _ "$HOCORE" "$_ho994/root" 2>&1 || true)"
+if printf '%s\n' "$_ho994_out" | grep -qF 'became a symlink'; then
+    pass "994 gwalk: a scan root symlinked before the scan refuses the batch (D7)"
+else
+    fail "994 gwalk: symlinked root not refused (out=$_ho994_out)"
+fi
+if [ -f "$_ho994/log" ]; then
+    fail "994 gwalk: entries were chmodded through the swap (log: $(cat "$_ho994/log"))"
+else
+    pass "994 gwalk: no entry chmodded through the symlinked root (D7)"
+fi
 # C4: a failing entry fails the walk loud AND names itself (the
 # un-masked stderr the wave promises).
 cat >"$_ho759c2/bin/chmod" <<'EOS'
