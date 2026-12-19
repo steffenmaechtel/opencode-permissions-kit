@@ -337,11 +337,14 @@ _ddev_migrate_list_has_db() {
         # VALID shapes ddev resolves (issue #843 sibling sweep,
         # pr-00868 a W1): the plain `key:` match read a quoted/`key :`
         # omit list as absent, so the exporter ran against a project
-        # whose db ddev omits. The admitted class is wider than the
-        # valid shapes (degenerate quotes, glued `key :value`) and
-        # lands only on configs ddev rejects outright (the over-skip
-        # direction is safe: the skipped export would have failed
-        # loudly).
+        # whose db ddev omits. Trailing-whitespace block scalars and
+        # wrapped flow lists are further VALID spellings ddev
+        # resolves (issue #934 D1) — trimmed / continuation-joined
+        # below, so the omission reads as ddev resolves it. The
+        # remaining admitted class beyond the valid shapes (degenerate
+        # quotes, glued `key :value`) lands only on configs ddev
+        # rejects outright (the over-skip direction is safe: the
+        # skipped export would have failed loudly).
         $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
@@ -353,7 +356,21 @@ _ddev_migrate_list_has_db() {
             sub(/[[:space:]]+#.*$/, "", line)
             sub(/^#.*$/, "", line)
             if (line ~ /^\[/) {
-                sub(/^\[/, "", line); sub(/\].*$/, "", line)
+                # A wrapped flow list (`[a,` newline ` b]`) is a VALID
+                # spelling ddev resolves to both items (issue #934
+                # D1): the first-fragment exit dropped every
+                # continuation item and the db omission went unseen.
+                # Join lines until the closing bracket; comments and
+                # CR are stripped per line (getline records bypass the
+                # main-loop CRLF guard and the in-arm strips).
+                sub(/^\[/, "", line)
+                while (line !~ /\]/ && (getline nxt > 0)) {
+                    gsub(/\r/, "", nxt)
+                    sub(/[[:space:]]+#.*$/, "", nxt)
+                    sub(/^#.*$/, "", nxt)
+                    line = line " " nxt
+                }
+                sub(/\].*$/, "", line)
                 gsub(/["'\'']/, "", line)
                 if (line ~ /(^|[^A-Za-z0-9_-])db([^A-Za-z0-9_-]|$)/) found = 1
                 done = 1; exit
@@ -367,6 +384,12 @@ _ddev_migrate_list_has_db() {
                 sub(/^[[:space:]]*-[[:space:]]*/, "", line)
                 sub(/[[:space:]]+#.*$/, "", line)
                 gsub(/["'\'']/, "", line)
+                # A trailing-whitespace scalar (`- db   `) is a VALID
+                # spelling yaml.v3 resolves to `db` (issue #934 D1):
+                # the exact match below read the omission as absent
+                # and the export ran against a db-less project. Trim
+                # like the hosts flow arm first.
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
                 if (line == "db") found = 1
             } else if ($0 ~ /^[^[:space:]]/) {
                 inlist = 0
@@ -378,6 +401,8 @@ _ddev_migrate_list_has_db() {
 }
 
 # ddev_migrate_has_db <approot> <dev-ddev-home>
+# <dev-ddev-home> is the dev user's .ddev DIRECTORY (the global config
+# is read from there) — callers append .ddev to the raw getent home.
 # True (0) when the project at <approot> HAS a db container — only those
 # are exportable. False when `omit_containers: [db]` (project config) or
 # `omit_containers_global: [db]` (global config) omits it — ddev only
@@ -761,10 +786,15 @@ ddev_migrate_export() {
             _dm_manifest_add "SKIP|$dm_n|$dm_ar|handover-done"
             continue
         fi
-        # Projects without a db container (omit_containers: [db]) have
-        # nothing to export — ddev export-db would just fail.
-        if ! ddev_migrate_has_db "$dm_ar" "$dm_home"; then
-            echo "    SKIP: no db container (omit_containers)"
+        # Projects without a db container (omit_containers in the
+        # project config, omit_containers_global in the global config)
+        # have nothing to export — ddev export-db would just fail.
+        # dm_home is the RAW getent home and the global config lives
+        # INSIDE <home>/.ddev — pass the .ddev dir (a raw home
+        # resolved <home>/global_config.yaml, nonexistent, and the
+        # global-omit gate never fired; issue #934 D5).
+        if ! ddev_migrate_has_db "$dm_ar" "$dm_home/.ddev"; then
+            echo "    SKIP: no db container (omit_containers / omit_containers_global)"
             _dm_manifest_add "SKIP|$dm_n|$dm_ar|no-db-container"
             continue
         fi

@@ -48,15 +48,33 @@ _ddev_hosts_yaml_list() {
         # VALID shapes ddev resolves (issue #843 sibling sweep,
         # pr-00868 a W2): the plain `key:` match read quoted
         # additional_hostnames/additional_fqdns EMPTY and dropped every
-        # entry from the hosts list. The admitted class is wider than
-        # the valid shapes (degenerate quotes, glued `key :value`) and
-        # lands only on configs ddev rejects outright.
+        # entry from the hosts list. Trailing-whitespace block scalars
+        # and wrapped flow lists are further VALID spellings ddev
+        # resolves (issue #934 D1) — trimmed / continuation-joined
+        # below, so the list reads as ddev resolves it. The remaining
+        # admitted class beyond the valid shapes (degenerate quotes,
+        # glued `key :value`) lands only on configs ddev rejects
+        # outright.
         $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
             sub(/[[:space:]]+#.*$/, "", line)
             if (line ~ /^\[/) {
-                sub(/^\[/, "", line); sub(/\].*$/, "", line)
+                # A wrapped flow list (`[a,` newline ` b]`) is a VALID
+                # spelling ddev resolves to both hostnames (issue #934
+                # D1): the first-fragment exit dropped every
+                # continuation item and the hosts hint under-reported.
+                # Join lines until the closing bracket; comments and
+                # CR are stripped per line (getline records bypass the
+                # main-loop CRLF guard and the in-arm strips).
+                sub(/^\[/, "", line)
+                while (line !~ /\]/ && (getline nxt > 0)) {
+                    gsub(/\r/, "", nxt)
+                    sub(/[[:space:]]+#.*$/, "", nxt)
+                    sub(/^#.*$/, "", nxt)
+                    line = line " " nxt
+                }
+                sub(/\].*$/, "", line)
                 n = split(line, a, ",")
                 for (i = 1; i <= n; i++) {
                     gsub(/^[[:space:]]+|[[:space:]]+$/, "", a[i])
@@ -73,6 +91,11 @@ _ddev_hosts_yaml_list() {
                 sub(/^[[:space:]]*-[[:space:]]*/, "", line)
                 sub(/[[:space:]]+#.*$/, "", line)
                 gsub(/["'\'']/, "", line)
+                # Trailing whitespace on a block scalar (`- shop   `)
+                # survives into the hostname and defeats the
+                # hosts-file grep (issue #934 D1 sibling) — trim like
+                # the flow arm above.
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
                 if (line != "") print line
             } else if ($0 ~ /^[^[:space:]]/) {
                 inlist = 0

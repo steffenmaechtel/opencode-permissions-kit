@@ -259,7 +259,13 @@ rm -rf "${WORK:?}/devhome123" "${WORK:?}/ochome"
 
 # --- 3. omit_containers detection -------------------------------------------------
 
-has_db() { sh -c ". \"\$1\" && if ddev_migrate_has_db \"\$2\" \"\$3\"; then echo yes; else echo no; fi" _ "$MIG" "$1" "$WORK/devhome/.ddev"; }
+# The helper mirrors the export loop's PRODUCTION caller shape: the RAW
+# home operand with .ddev appended AT THE CALL (the old contract-shape
+# spelling — passing the .ddev dir directly — masked the shipped
+# caller's raw-home mis-shape: the global-omit pins went green while
+# production resolved <home>/global_config.yaml, which never exists;
+# issue #934 D5).
+has_db() { sh -c ". \"\$1\" && if ddev_migrate_has_db \"\$2\" \"\$3/.ddev\"; then echo yes; else echo no; fi" _ "$MIG" "$1" "$WORK/devhome"; }
 
 mkproj() {
     mkdir -p "$WORK/$1/.ddev"
@@ -311,12 +317,34 @@ mkproj p843e 'omit_containers:
   - '"'"'db'"'"''
 assert_eq "single-quoted block omit item has NO db (#868 b Q3)" "no" "$(has_db "$WORK/p843e")"
 
+# issue #934 D1: trailing-whitespace block scalars and wrapped flow
+# lists are VALID yaml spellings ddev resolves — the exact match / the
+# first-fragment exit read the db omission as absent and the export
+# cycle ran against a db-less project. Trailing whitespace is spelled
+# with printf octal escapes so the load-bearing bytes stay visible.
+mkproj p934a "$(printf 'omit_containers:\n  - db\040\040')"
+assert_eq "block omit_containers with trailing whitespace has NO db (#934)" "no" "$(has_db "$WORK/p934a")"
+
+mkproj p934b "$(printf 'omit_containers:\n  - ddev-ssh-agent\040\040')"
+assert_eq "block list with trailing whitespace without db keeps the db (#934)" "yes" "$(has_db "$WORK/p934b")"
+
+mkproj p934c 'omit_containers: [ddev-ssh-agent,
+ db]'
+assert_eq "wrapped flow list with db in the continuation has NO db (#934)" "no" "$(has_db "$WORK/p934c")"
+
 printf 'omit_containers_global: [db]\n' >"$WORK/devhome/.ddev/global_config.yaml"
 assert_eq "global omit_containers_global [db] has NO db" "no" "$(has_db "$WORK/p1")"
 printf 'omit_containers_global:\n  - db\n' >"$WORK/devhome/.ddev/global_config.yaml"
 assert_eq "global block omit has NO db" "no" "$(has_db "$WORK/p1")"
 rm -f "${WORK:?}/devhome/.ddev/global_config.yaml"
 assert_eq "missing global config keeps the db" "yes" "$(has_db "$WORK/p1")"
+
+# The helper above mirrors the export loop's caller shape; this static
+# pin holds the SHIPPED call to the same shape — a revert to the raw
+# home would re-mask the global-omit gate behind green harness pins
+# (issue #934 D5).
+check_live "export loop passes the .ddev home to has_db (production caller shape, #934 D5)" \
+    "$MIG" -qF 'ddev_migrate_has_db "$dm_ar" "$dm_home/.ddev"'
 
 # --- 4. export loop with a fake ddev ----------------------------------------------
 # The fake ddev logs every invocation; export-db writes the dump to the
