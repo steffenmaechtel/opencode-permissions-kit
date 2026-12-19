@@ -2337,8 +2337,9 @@ esac
 # Extraction-emptiness guard (#1119 b Q1): a drifted lib (renamed
 # function) would inline NOTHING — the walk call then dies rc 127
 # inside `! _ho_chain_sane`, `!` makes the refuse branch RUN and
-# print exactly the string below (the arm exits rc 1), and both pin
-# legs go green over a lib that never ran the walk
+# print exactly the string below, and both pin legs go green over a
+# lib that never ran the walk (the drive discards the arm's rc —
+# the stderr grep and the absent log are all that decide)
 # (reproduced, round b). House shape (the config-ESC drives): extract
 # into a variable, fail loud on empty, assemble from the variable.
 rm -f "${_ho_pin_dir:?}/log"
@@ -4423,18 +4424,22 @@ _ho6_loop_run() { # <target> <operand> -> stderr capture of one loop pass
     _ho6_op="$2"
     rm -f "${_ho6_pin:?}/err"
     # Extraction-emptiness guard (#1119 c C1, the 2343 shape): a
-    # drifted lib would inline nothing — the arm dies rc 127 inside
-    # `! _ho_chain_sane` and the chain-refusal leg below greens over a
-    # lib that never ran the walk. Fail loud on any empty extraction.
+    # drifted lib would inline nothing — the walk call dies rc 127
+    # inside `! _ho_chain_sane`, `!` makes the refuse branch run and
+    # print exactly the chain-refusal leg's grep target, and that leg
+    # greens over a lib that never ran the walk. Fail loud on any
+    # empty extraction, naming the drifted member.
     _ho6_fn_sane="$(extract_func "$HOCORE" _ho_chain_sane)"
     _ho6_fn_show="$(extract_func "$HOCORE" _ho_show)"
     _ho6_fn_gwalk="$(extract_func "$HOCORE" _ho_gwalk)"
     _ho6_fn_owalk="$(extract_func "$HOCORE" _ho_owalk)"
-    if [ -z "$_ho6_fn_sane" ] || [ -z "$_ho6_fn_show" ] ||
-        [ -z "$_ho6_fn_gwalk" ] || [ -z "$_ho6_fn_owalk" ]; then
-        echo "executor loop (ho6): extract_func came back empty (lib drift) — drive skipped (#1119 c C1)" >&2
-        return 1
-    fi
+    for _ho6_chk in "_ho_chain_sane:$_ho6_fn_sane" "_ho_show:$_ho6_fn_show" \
+        "_ho_gwalk:$_ho6_fn_gwalk" "_ho_owalk:$_ho6_fn_owalk"; do
+        if [ -z "${_ho6_chk#*:}" ]; then
+            echo "executor loop (ho6): extract_func came back empty (${_ho6_chk%%:*} drift) — drive skipped (#1119 c C1)" >&2
+            return 1
+        fi
+    done
     HO_LOG="$_ho6_pin/log" _ho_target="$_ho6_tgt" _ho_user="$(id -un)" \
     _ho_group="$(id -gn)" _ho_rc=0 \
     PATH="$_ho6_pin/bin:$PATH" sh -c "$(
