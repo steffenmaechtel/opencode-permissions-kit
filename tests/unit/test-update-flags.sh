@@ -1046,6 +1046,11 @@ oc164_run() {
                 *) echo "SUDO-WRITE $*" ;;
             esac
         }
+        # The block registers its staged temp via _tmp_track (update-core's
+        # trap helper); the driver never defined it, so every leg printed
+        # an "eval: _tmp_track: not found" stderr row (#1123). No-op stub:
+        # temp tracking is not this pin's asserted channel.
+        _tmp_track() { :; }
         eval "$1"
     )
 }

@@ -3212,7 +3212,11 @@ live_src "$_DHB" | grep -F "printf" | grep -qF 'cannot re-source' &&
 # — the pre-probe candidate is a real executable, opencode_version_line
 # answers the ESC-bearing stdout (the byte-hostile producer the row
 # renders), copy_binary_atomic/secure_binary stubbed post-source (#439 b
-# B2), the daemon-stop sudo legs carry || true.
+# B2), the daemon-stop sudo legs carry || true. sudo is stubbed to
+# REFUSE: those || true legs then take their denial path
+# deterministically — a real sudo on a TTY host got a live password
+# prompt here while no-TTY hosts (CI) silently denied (#1123, L4: the
+# denial must be deterministic, not environment luck).
 _ubp1327_rc=0
 _ubp1327_cand="$WORK/f2-candidate"
 _ubp1327_out="$(SYSTEM_BIN="$WORK/f2-candidate" BINARY_GROUP="$(id -gn)" \
@@ -3222,6 +3226,7 @@ OPENCODE_USER="$(id -un)" sh -c '
     ui_success() { :; }
     ui_warn() { printf "warn: %s\n" "$*"; }
     log() { printf "log: %s\n" "$*"; }
+    sudo() { return 1; }
     . "$1"
     _opk_timeout_ok() { return 1; }
     opencode_version_line() { printf "1.0.0%sv\n" "$(printf "\033")"; }
@@ -3236,6 +3241,13 @@ if printf '%s' "$_ubp1327_row" | grep -qF 'opencode binary upgraded: 1.0.0v -> 1
 else
     fail "upgrade row ESC scrub broken (row=$(printf '%s' "$_ubp1327_row" | tr -d '\000-\037\177')) (#1075 pr 2)"
 fi
+
+# Construct pin (L6): deleting the driver's sudo stub re-opens the TTY
+# password prompt silently — CI stays green (no TTY there), only
+# interactive hosts pay. The pin names the stub bytes so the deletion
+# reds everywhere (#1123).
+check "binary upgrade real-install driver stubs sudo to refuse (TTY hosts must not be prompted) (#1123)" \
+    grep -qF 'sudo() { return 1; }' "$SCRIPT_DIR/test-update-core.sh"
 
 # --- #1075 pr 2, the #1083 round-a A2 find: the ungated --binary-path row -----
 # The refusal fires exactly when the source gate has NOT run ($BINARY_PATH
