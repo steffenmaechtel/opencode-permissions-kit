@@ -18,13 +18,21 @@
 # conf, plus a one-hop variable dataflow (a variable assigned from a
 # conf path in the same file, later `.`- or `source`-commanded).
 # Beyond the reach, deliberately accepted: a conf path reaching a
-# source through two variable hops or through argv — the per-site
-# helper floors below still guard the seven converted sites directly.
+# source through two variable hops or through argv; carrier-mint
+# gaps at exotic quote spellings (glued-quote and escaped-quote RHS
+# shapes, (#1113 c H2) — zero corpus occurrences) — the per-site
+# helper floors below still guard the seven converted sites
+# directly. Verb-in-prose trade, documented (#1113 c H1): the cmd
+# verb matches after any whitespace, so a prose string naming the
+# conf ("cannot source $INSTALL_CONF" in an echo row) flags as a
+# fail-loud false positive — the noise trade the carriers already
+# take, extended to the verb; no real corpus line is near today.
 # Carrier bias, by design (#1113 b E5/F5): ANY assignment naming the
 # conf mints a carrier (the kit's own OPK_INSTALL_CONF convention
 # included) and the set is name-sticky — a name reused for a legit
 # sourced library flags loudly; zero carrier/use intersections today
-# (computed round b), the noise trade is taken on purpose.
+# (recomputed round c with the v3 patterns), the noise trade is
+# taken on purpose.
 #
 # Arms (numbered to match the section headers):
 #   1.  corpus — zero live whole-file sources over the shipped shell
@@ -44,7 +52,7 @@
 #   3.  drives — the caller-export leak stays closed per site (the
 #                pre-init + extraction block, extracted and driven
 #                hermetically under a controlled PATH whose injection
-#                is itself pinned, b F2); metachar bytes stay data; a
+#                is itself pinned, #1113 b F2); metachar bytes stay data; a
 #                set -u reader survives a $-expansion conf line
 # Run: sh tests/unit/test-conf-source-seam.sh
 set -u
@@ -93,15 +101,15 @@ import sys
 # Command spellings: `.` or `source`, at a command position (line
 # start or after a statement separator), including inside a command
 # substitution (the `(` prefix) and the eval-cat indirection; the
-# verb takes whitespace or a directly-glued quote (round b E1/E2).
+# verb takes whitespace or a directly-glued quote (#1113 b E1/E2).
 cmd = re.compile(r'(^|[;&|)(\s])(?:\.|source)(?:\s+|(?=["\']))'
                  r'[^#\n]*(INSTALL_CONF|install\.conf)')
 evl = re.compile(r'(^|[;&|)(\s])eval\s+[^#\n]*(INSTALL_CONF|install\.conf)')
 # One-hop variable dataflow: ANY assignment on the line (several per
-# line, export/local/readonly-prefixed included — round b E1/E3)
+# line, export/local/readonly-prefixed included — #1113 b E1/E3)
 # whose RHS names the conf mints a carrier; a later `.`/`source`
 # command on exactly that name flags, whatever suffix the command
-# line carries (redirects, chains — no EOL anchor, round b E1/G1).
+# line carries (redirects, chains — no EOL anchor, #1113 b E1/G1).
 asn = re.compile(r'(?:^|[;}&(\s])(?:export\s+|local\s+|readonly\s+)?'
                  r'([A-Za-z_][A-Za-z0-9_]*)=(?:"[^"\n]*|\'[^\'\n]*|[^\s;&|()#"\']*)'
                  r'(?:INSTALL_CONF|[\w./-]*install\.conf)')
@@ -132,7 +140,7 @@ for path in sys.argv[1:]:
                 print("%s:%d: %s" % (path, lineno, line.strip()))
                 break
 PY
-# THE capture shape both arms share (round b F1): the die-arm drives
+# THE capture shape both arms share (#1113 b F1): the die-arm drives
 # THIS function — deleting the || rc capture here reds the die arm,
 # not just the corpus arm.
 _css_scan_run() {
@@ -141,7 +149,7 @@ _css_scan_run() {
 }
 _css_scan_run "$_scan" "$@"
 if [ "$_css_scan_rc" -ne 0 ]; then
-    fail "corpus: scanner died (rc=$_css_scan_rc — python3 missing, run sh tests/check-host.sh, or a scan.py regression: run the scanner on one file for the traceback)"
+    fail "corpus: scanner died (rc=$_css_scan_rc — python3 missing, run sh tests/check-host.sh, or a scan.py regression: re-create the scanner from this suite's heredoc and run it on one file for the traceback)"
 elif [ -z "$_css_rows" ]; then
     pass "corpus: no whole-file install.conf source in shipped shell"
 else
@@ -149,13 +157,16 @@ else
 fi
 
 # --- 1b. scanner self-probes: the escape spellings redden (#1113 a B1, b E1/E2) --
-# The #1113 round-a review probed five escape shapes against the first-draft
-# detector; round b probed the widening's own gaps (suffix, braced,
-# glued, export-prefixed, multi-assignment). These arms pin the full
+# The #1113 round-a review probed five escape shapes against the
+# first-draft detector; the #1113 round-b pass probed the widening's
+# own gaps (suffix, chain, braced, glued, export-prefixed,
+# multi-assignment — six new spellings). These arms pin the full
 # reach — sabotage shape: the constructs written EXACTLY as probed; a
-# detector regression that loses an arm reds here (the exact-count
-# assert has zero tolerance both directions), not in the corpus (the
-# corpus is clean either way).
+# detector regression that loses an arm reds here, not in the corpus
+# (the corpus is clean either way). The exact-count assert has zero
+# tolerance both directions — a future deliberate spelling addition
+# to the probe heredoc bumps the asserted count with it (the fail
+# row prints n=<actual> for the diff).
 _probe="$WORK/probe-escape.sh"
 cat >"$_probe" <<'EOF'
 _css_conf_v="/etc/opencode-permissions-kit/install.conf"
@@ -189,9 +200,9 @@ sys.exit(3)
 PY
 _css_scan_run "$WORK/scan-die.py" "$_probe"
 if [ "$_css_scan_rc" -ne 0 ]; then
-    pass "scanner rc discipline: a dying python reddens the shared capture helper the corpus arm runs (C1, b F1)"
+    pass "scanner rc discipline: a dying python reddens the shared capture helper the corpus arm runs (#1113 a C1, b F1)"
 else
-    fail "scanner rc discipline: rc discarded in the shared helper (C1, b F1)"
+    fail "scanner rc discipline: rc discarded in the shared helper (#1113 a C1, b F1)"
 fi
 
 # --- 2. floors: the conversion sites keep their extraction helpers ------------
@@ -324,12 +335,13 @@ assert_eq "uninstall-core: caller exports die on a conf lacking the keys" \
 # Metachar arm (representative site, status.sh — the wrapper has its own
 # in test-opencode-as-opencode.sh): conf bytes stay DATA. A metachar
 # line must not execute as the reading shell; the extracted value is
-# the literal string. (#1113 b F3: under the controlled PATH `touch`
-# is unprovisioned BY DESIGN — provisioning it would weaken the
-# hermeticity — so the MARKER half of the assert is a belt that only
-# bites if the PATH injection is ever dropped (then the host PATH
-# carries touch and an exec makes the marker); the load-bearing half
-# under the controlled PATH is the literal-output compare.)
+# the literal string. (#1113 b F3, c I2: under the controlled PATH
+# `touch` is unprovisioned BY DESIGN — provisioning it would weaken
+# the hermeticity. The MARKER half of the assert is a belt that bites
+# only in the COMPOUND world — a whole-file-source revert AND a
+# dropped PATH injection together (only then does an exec reach a
+# host-PATH touch); the load-bearing half is the literal-output
+# compare, which reds an exec regression under every PATH.)
 _css_mark="$WORK/metachar-marker"
 _out="$(css_drive "$_blk_status" "OPENCODE_USER=hi; touch $_css_mark
 ")"
@@ -340,10 +352,29 @@ else
 fi
 rm -f "$_css_mark"
 
+# (#1113 c I1) F2 canary 1 — css_drive's OWN PATH injection, asserted
+# in isolation: the marker is reset FIRST, so the u7 arm's independent
+# injection (below) cannot mask this path. Red direction: drop
+# css_drive's PATH prefix → this drive resolves sed from the host →
+# no marker here, red.
+rm -f "${WORK:?}/css-sed-marker"
+_out="$(css_drive "$_blk_status" 'VERSION=1.0.0
+')"
+if [ -f "$WORK/css-sed-marker" ]; then
+    pass "F2 canary: css_drive's PATH injection answered (the wrapper minted the marker alone)"
+else
+    fail "F2 canary: css_drive runs under the host PATH — its injection is gone (b F2, c I1)"
+fi
+
 # set -u arm (representative site): a $-expansion conf line must not
 # abort a strict-mode reader — the U7 shape killed status.sh whole
 # (rc 2) while it whole-file sourced the conf.
 printf 'OPENCODE_USER=$XDG_RUNTIME_DIR\n' >"$CSS_CONF"
+# (#1113 b F2, c I1) F2 canary 2 — the u7 arm's OWN PATH injection:
+# the reset leaves only this arm able to mint the marker before the
+# assert below. Red direction: drop this env's PATH prefix → no
+# marker, red.
+rm -f "${WORK:?}/css-sed-marker"
 _css_u7_rc=0
 _css_u7="$(env -u XDG_RUNTIME_DIR INSTALL_CONF="$CSS_CONF" PATH="$CSS_BIN" \
     sh -c 'set -u; eval "$1"; printf "U=[%s]\n" "${OPENCODE_USER:-}"' \
@@ -354,14 +385,14 @@ else
     fail "status.sh: strict-mode reader aborted or value wrong (rc=$_css_u7_rc out=$_css_u7)"
 fi
 
-# (#1113 b F2): the controlled PATH is not a claim — the drives' sed
-# calls resolved through the recording wrapper, or the injection was
-# dropped and the host PATH answered. Red direction: delete the
-# PATH= prefix from css_drive or this arm's env — no marker, red.
+# (#1113 b F2, c I1): each injection path has now been asserted alone
+# (canary 1 above, canary 2 here) — a partial drop of EITHER PATH
+# prefix reds its own canary; the mutual masking the single shared
+# marker allowed (c I1) is structurally closed.
 if [ -f "$WORK/css-sed-marker" ]; then
-    pass "drives ran under the controlled PATH (the recording sed answered)"
+    pass "F2 canary: the u7 arm's PATH injection answered (the wrapper minted the marker alone)"
 else
-    fail "drives ran under the host PATH — the controlled-PATH injection is gone (b F2)"
+    fail "F2 canary: the u7 arm runs under the host PATH — its injection is gone (b F2, c I1)"
 fi
 
 suite_done "conf-source-seam tests"

@@ -3376,9 +3376,12 @@ fi
 # --- #932 S3: the conf-stamp write arms are charset-gated ------------------------
 # Every reader extracts single keys from install.conf — the seven
 # conversion sites (status, config, update, uninstall-core, the
-# wrapper, ddev-as-opencode, setup-container-backend, the #967/#973
-# conf-idiom conversion; the seam suite's floors arm holds the whole
-# family) — so conf bytes are DATA at every read — but the charset
+# wrapper, ddev-as-opencode, setup-container-backend — the #967/#973
+# conf-idiom conversion) plus the four pre-existing extraction
+# origins (handover, git-heal, ddev-migrate, git-protection), all
+# held by the seam suite's floors arm; setup-container-backend rides
+# its own guard row there (inline extraction) — so conf bytes are
+# DATA at every read. But the charset
 # gates stay load-bearing: extracted values still feed shape gates,
 # report rows and probe operands downstream, and a value carrying a
 # newline would still inject conf LINES (the split key's readers see
