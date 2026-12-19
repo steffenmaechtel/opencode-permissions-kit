@@ -570,7 +570,7 @@ handover_core() {
         case "$_ho_a" in
             */ | */. | *//* | */./* | */.. | */../* | .. | ../*)
                 _ho_err "handover: '$_ho_a_show' carries a slash/dotdot path form — pass the path itself""\
- (symlink gates cannot see through trailing slashes or .. components)"
+ (symlink gates cannot see through trailing slashes, dot components or .. components)"
                 ;;
         esac
         # Dash-leading operands join the refusal (#962 D6): the bare
