@@ -341,10 +341,21 @@ status_section_core() {
     # one developer.
     _oc_policy="/etc/openchamber/policy.json"
     _oc_secured=false
-    if [ -f "$_oc_policy" ] &&
-        [ "$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
-            "$_oc_policy" 2>/dev/null | tail -n 1)" = "/usr/local/bin/opencode" ]; then
-        _oc_secured=true
+    if [ -f "$_oc_policy" ]; then
+        _oc_pol_val="$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+            "$_oc_policy" 2>/dev/null | tail -n 1)"
+        # Chain resolution (issue #974 A7, the psw twin idiom): a policy
+        # pin VALUE whose chain ends at the kit wrapper secures like the
+        # literal — OpenChamber spawns through the link and lands on the
+        # wrapper. The bare literal stays the pass arm for the
+        # readlink-failure leg; the suffix pattern is name-only
+        # (#968 W10, #1012 a A2), the same classification the bins loop
+        # below runs.
+        if [ -n "$_oc_pol_val" ]; then
+            case "$(readlink -f "$_oc_pol_val" 2>/dev/null || printf '%s' "$_oc_pol_val")" in
+                */opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_secured=true ;;
+            esac
+        fi
     fi
     # Home via getent, /home/<user> only as fallback (0.0.47b W2, the
     # 0.0.43a F12 class — relocated homes must not blank the verdicts).
@@ -373,8 +384,14 @@ status_section_core() {
     if [ -f "$_oc_home/.config/openchamber/settings.json" ]; then
         _oc_pin=$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
             "$_oc_home/.config/openchamber/settings.json" 2>/dev/null | tail -n 1)
-        if [ -z "$_oc_pin" ] || [ "$_oc_pin" = "/usr/local/bin/opencode" ]; then
-            _oc_pin=""
+        # Chain resolution (issue #974 A7, the policy-pin twin above):
+        # a settings pin VALUE whose chain ends at the kit wrapper is
+        # not a bypass; the bare literal stays the pass arm for the
+        # readlink-failure leg.
+        if [ -n "$_oc_pin" ]; then
+            case "$(readlink -f "$_oc_pin" 2>/dev/null || printf '%s' "$_oc_pin")" in
+                */opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pin="" ;;
+            esac
         fi
     fi
     # OpenChamber installed at all? (command or config dir — the installation
@@ -2554,8 +2571,15 @@ status_section_wsl2() {
                     2.*) if ! xdg_shim_needed_for 2 "$ADV_VER"; then _st_xdg_unneeded=1; fi ;;
                 esac
             fi
-            if [ -L /usr/local/bin/xdg-open ] &&
-                [ "$(readlink /usr/local/bin/xdg-open 2>/dev/null || true)" = "$LIBDIR/bin/xdg-open" ]; then
+            # Chain resolution (issue #974 sibling, the un_link_owned
+            # idiom): a chained kit shim link resolves through
+            # readlink -f — it renders the "deployed" row instead of
+            # falling to the real-xdg arm; the ONE-LEVEL readlink stays
+            # the pass arm for the readlink-failure leg (library wipe,
+            # the broken-row leg below keeps its verdict either way).
+            _st_xdg_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null ||
+                readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
+            if [ -L /usr/local/bin/xdg-open ] && [ "$_st_xdg_link" = "$LIBDIR/bin/xdg-open" ]; then
                 if [ -x "$LIBDIR/bin/xdg-open" ]; then
                     ui_kv_ok "xdg-open fallback" "deployed (kit shim at /usr/local/bin/xdg-open)"
                 else

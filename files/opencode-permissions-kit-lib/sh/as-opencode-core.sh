@@ -488,8 +488,18 @@ openchamber_guard() {
     if [ -f "$HOME/.config/openchamber/settings.json" ]; then
         _oc_pin=$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
             "$HOME/.config/openchamber/settings.json" 2>/dev/null | tail -n 1)
-        if [ -z "$_oc_pin" ] || [ "$_oc_pin" = "/usr/local/bin/opencode" ]; then
-            _oc_pin=""
+        # Chain resolution (issue #974 A7, the psw twin idiom): a pin
+        # VALUE whose chain ends at the kit wrapper secures the same way
+        # the literal does — OpenChamber spawns through the link and
+        # lands on the wrapper. readlink -f walks the chain; the bare
+        # literal stays the pass arm for the readlink-failure leg (a
+        # dangling wrapper name, the pre-#974 compare). The suffix
+        # pattern is name-only (#968 W10, #1012 a A2), the same
+        # classification the bins loop above runs.
+        if [ -n "$_oc_pin" ]; then
+            case "$(readlink -f "$_oc_pin" 2>/dev/null || printf '%s' "$_oc_pin")" in
+                */opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pin="" ;;
+            esac
         fi
     fi
     if [ -z "$_oc_bins" ] && [ -z "$_oc_pin" ]; then
@@ -499,9 +509,22 @@ openchamber_guard() {
     # (openchamber: policy wins, never falls back). Leftovers are inert —
     # name BOTH kinds (0.0.47a F2: a pin-only leftover must not dangle
     # behind an empty binaries list).
-    if [ -f /etc/openchamber/policy.json ] &&
-        [ "$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
-            /etc/openchamber/policy.json 2>/dev/null | tail -n 1)" = "/usr/local/bin/opencode" ]; then
+    # Chain resolution (issue #974 A7, the settings-pin twin above): the
+    # policy pin VALUE resolves through the same case — a chained policy
+    # value secures like the literal; the literal stays the pass arm for
+    # the readlink-failure leg.
+    _oc_pol_val=""
+    if [ -f /etc/openchamber/policy.json ]; then
+        _oc_pol_val="$(sed -n 's/.*"opencodeBinary"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+            /etc/openchamber/policy.json 2>/dev/null | tail -n 1)"
+    fi
+    _oc_pol_secured=0
+    if [ -n "$_oc_pol_val" ]; then
+        case "$(readlink -f "$_oc_pol_val" 2>/dev/null || printf '%s' "$_oc_pol_val")" in
+            */opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pol_secured=1 ;;
+        esac
+    fi
+    if [ "$_oc_pol_secured" = 1 ]; then
         note "${CYAN}NOTE: OpenChamber is pinned to the kit wrapper via /etc/openchamber/policy.json;${NC}"
         if [ -n "$_oc_bins" ]; then
             note "${CYAN}leftover bypass binaries are inert and safe to remove:$_oc_bins${NC}"

@@ -443,14 +443,26 @@ un_sudoers_remove() {
 # foreign file or a link to anywhere else is left untouched (the path
 # is named in the output when present).
 un_link_owned() {
-    # un_link_owned <path>: true iff <path> is a symlink whose readlink
-    # target lies inside /usr/local/lib/opencode-permissions-kit/ —
-    # dangling included (readlink reads the link, not the target: a
-    # leftover kit link after a library wipe is still ours). Pre-0.0.10
-    # links ($LIBDIR was /usr/local/lib/opencode before c1b5c919) miss
-    # the prefix and land in the not-owned arm — the path is named in
-    # the output; every update since 0.0.10 re-links to current targets.
+    # un_link_owned <path>: true iff <path> is a symlink that is
+    # kit-owned — OWNED when the resolved chain endpoint lies inside
+    # /usr/local/lib/opencode-permissions-kit/ (issue #974 A6, the
+    # psw/oc_bypass_bin idiom: readlink -f walks the FULL chain, so a
+    # link routed through a foreign convenience name — the deployed
+    # name -> ~/bin/kit-oc -> the kit wrapper — is ours) OR when the
+    # ONE-LEVEL target names the tree (the pre-#974 bytes rule, kept
+    # verbatim: rm removes the link NAME and never follows the target,
+    # so the byte shape decides removal — the wiped-library leftover
+    # (dangling, one-level bytes still name the tree) and the
+    # `..`-routed bytes (pinned deliberate, review a A3) stay owned).
+    # A chain that starts AND ends outside the kit is not ours.
+    # Pre-0.0.10 links ($LIBDIR was /usr/local/lib/opencode before
+    # c1b5c919) miss the prefix and land in the not-owned arm — the
+    # path is named in the output; every update since 0.0.10 re-links
+    # to current targets.
     [ -L "$1" ] || return 1
+    case "$(readlink -f "$1" 2>/dev/null || true)" in
+        /usr/local/lib/opencode-permissions-kit/*) return 0 ;;
+    esac
     case "$(readlink "$1" 2>/dev/null || true)" in
         /usr/local/lib/opencode-permissions-kit/*) return 0 ;;
     esac
@@ -525,11 +537,22 @@ un_cli_remove() {
 un_xdg_open_remove() {
     # xdg-open fallback shim: remove ONLY the kit-owned symlink — a real
     # xdg-open (xdg-utils) or anything else at that path is not ours.
+    # Chain resolution (issue #974 A6, the un_link_owned idiom): a
+    # chained shim link (the deployed name -> a foreign convenience name
+    # -> the kit shim) resolves through readlink -f and is removed; the
+    # ONE-LEVEL readlink stays the pass arm for the readlink-failure leg
+    # (deep-dangling chain, library wipe). The compare stays the EXACT
+    # shim target on the canonical endpoint — a canonically-kit shim is
+    # kit content even when its bytes route through `..` (unlike the
+    # un_link_owned prefix sites, no byte-shape history to preserve
+    # here); a chain ending at any other kit file (the wrapper included)
+    # is not the shim and survives.
     echo ""
     echo "--- Removing xdg-open fallback ---"
+    _un_xdg_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null ||
+        readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
     if [ -L /usr/local/bin/xdg-open ] &&
-        [ "$(readlink /usr/local/bin/xdg-open 2>/dev/null || true)" \
-            = "/usr/local/lib/opencode-permissions-kit/bin/xdg-open" ]; then
+        [ "$_un_xdg_link" = "/usr/local/lib/opencode-permissions-kit/bin/xdg-open" ]; then
         _un_partial=""
         _un_revert_failed=0
         un_rc_q "rm xdg-open shim" sudo rm -f /usr/local/bin/xdg-open
@@ -1329,29 +1352,39 @@ un_library_remove() {
     fi
     if [ -L /usr/local/sbin/protect-projects.sh ]; then
         _un_pp_link="$(readlink /usr/local/sbin/protect-projects.sh 2>/dev/null || true)"
-        case "$_un_pp_link" in
-            /usr/local/lib/opencode/*)
-                _un_partial=""
-                _un_revert_failed=0
-                un_rc_q "rm legacy helper symlink" sudo rm -f /usr/local/sbin/protect-projects.sh
-                if [ -z "$_un_partial" ]; then
-                    echo "Legacy helper symlink removed (/usr/local/sbin/protect-projects.sh)."
-                    log "legacy helper symlink removed: /usr/local/sbin/protect-projects.sh"
-                else
-                    # Display twin (#1076 pr 1 — the sudoers WARN comment).
-                    _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
-                    echo "WARN: legacy helper symlink removal failed ($_un_partial_disp)" >&2
-                    log "legacy helper symlink removal FAILED ($_un_partial)"
-                fi
-                ;;
-            *)
-                # Display twin (#1076 pr 1 — the legacy sudoers link
-                # comment): readlink read-back of a root-owned name;
-                # printf-side renderer (#1083 a A1, #1088 a A1).
-                _un_pp_link_disp="$(printf '%s' "$_un_pp_link" | tr -d '\000-\037\177')"
-                printf '%s\n' "/usr/local/sbin/protect-projects.sh -> $_un_pp_link_disp is not kit-owned — left untouched."
-                ;;
+        # Chain resolution (issue #974 A6, the un_link_owned OR-rule):
+        # owned when the resolved chain endpoint lies in the legacy
+        # library (a chained legacy link) OR the one-level target names
+        # it (the pre-#974 bytes rule, kept verbatim — rm removes the
+        # link NAME, never the target). A chain that starts AND ends
+        # outside the legacy library is left untouched.
+        _un_pp_owned=0
+        case "$(readlink -f /usr/local/sbin/protect-projects.sh 2>/dev/null || true)" in
+            /usr/local/lib/opencode/*) _un_pp_owned=1 ;;
         esac
+        case "$_un_pp_link" in
+            /usr/local/lib/opencode/*) _un_pp_owned=1 ;;
+        esac
+        if [ "$_un_pp_owned" = 1 ]; then
+            _un_partial=""
+            _un_revert_failed=0
+            un_rc_q "rm legacy helper symlink" sudo rm -f /usr/local/sbin/protect-projects.sh
+            if [ -z "$_un_partial" ]; then
+                echo "Legacy helper symlink removed (/usr/local/sbin/protect-projects.sh)."
+                log "legacy helper symlink removed: /usr/local/sbin/protect-projects.sh"
+            else
+                # Display twin (#1076 pr 1 — the sudoers WARN comment).
+                _un_partial_disp="$(printf '%s' "$_un_partial" | tr -d '\000-\037\177')"
+                echo "WARN: legacy helper symlink removal failed ($_un_partial_disp)" >&2
+                log "legacy helper symlink removal FAILED ($_un_partial)"
+            fi
+        else
+            # Display twin (#1076 pr 1 — the legacy sudoers link
+            # comment): readlink read-back of a root-owned name;
+            # printf-side renderer (#1083 a A1, #1088 a A1).
+            _un_pp_link_disp="$(printf '%s' "$_un_pp_link" | tr -d '\000-\037\177')"
+            printf '%s\n' "/usr/local/sbin/protect-projects.sh -> $_un_pp_link_disp is not kit-owned — left untouched."
+        fi
     fi
 }
 

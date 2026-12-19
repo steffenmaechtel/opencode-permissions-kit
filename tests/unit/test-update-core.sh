@@ -1957,11 +1957,13 @@ else
 fi
 
 # --- #257: the xdg shim section gates on the deployed version ---------------------
-# Execution against /usr/local/bin literals is not hermetic (sandbox
-# policy) — the gate LOGIC is execution-pinned in test-deploy-lib.sh,
-# the run ORDER in test-update-flags.sh, the deploy behavior in e2e.
-# Here: the section consults the gate on BOTH sides (withhold/remove)
-# and names the cause in each arm.
+# Execution against the raw /usr/local/bin literals is not hermetic
+# (sandbox policy) — the gate LOGIC is execution-pinned in
+# test-deploy-lib.sh, the run ORDER in test-update-flags.sh, the deploy
+# behavior in e2e. Here: the section consults the gate on BOTH sides
+# (withhold/remove) and names the cause in each arm — and the #974
+# chain legs below execute hermetically via the literal-rewrite drive
+# (the OC_BLOCK technique).
 if live_src "$LIB" | grep -qF 'if ! xdg_shim_needed_for "${_xds_maj:-}" "$_xds_trip"; then' &&
     live_src "$LIB" | grep -qF 'needs no fallback' &&
     live_src "$LIB" | grep -qF 'withheld: opencode ${_xds_trip:-<unparsed>} opens without one (>= $XDG_SHIM_FIX_VERSION)'; then
@@ -1975,6 +1977,121 @@ if live_src "$LIB" | grep -qF '_xds_ver=$(opencode_version_line)'; then
     pass "xdg shim section probes the deployed binary for its version basis (#257)"
 else
     fail "the shim gate must probe the deployed binary, not a stamp (#257)"
+fi
+
+# --- #974 sibling: the xdg legs recognize a chained kit shim ----------------------
+# Both removal legs compare the EXACT shim target on the RESOLVED chain
+# (readlink -f, the un_link_owned idiom): a chained kit shim is removed
+# on either leg (the pre-#974 code never saw it — re-linking could not
+# fix it and the heal legs never matched: the maintenance dead-end), a
+# foreign chain never is, and the one-level deployed shape keeps both
+# verdicts. The whole function runs under the literal-rewrite drive
+# (OC_BLOCK technique): extract_func, the /usr/local/bin/xdg-open
+# literal rewritten to a scratch link, LIBDIR pointed at a scratch kit
+# tree, hermetic PATH for the block's externals, stubs for the probes
+# and the privileged verbs.
+_xsc_w="$WORK/xsc"
+_xsc_link="$_xsc_w/xdg-open"
+_xsc_tgt="$_xsc_w/kit/bin/xdg-open"
+_xsc_src="$(extract_func "$LIB" update_redeploy_xdg_shim)"
+[ -n "$_xsc_src" ] || fail "update_redeploy_xdg_shim extractable (#974 sibling span)"
+_xsc_rw="$(printf '%s\n' "$_xsc_src" | sed "s|/usr/local/bin/xdg-open|$_xsc_link|g")"
+_xsc_lit="$(printf '%s\n' "$_xsc_rw" | grep -F '/usr/local/bin/xdg-open' | head -n 1)"
+if [ -n "$_xsc_rw" ] && [ -z "$_xsc_lit" ]; then
+    : # rewrite hermetic
+else
+    fail "xdg shim rewrite sandbox (surviving literal:$_xsc_lit)"
+fi
+mkdir -p "$_xsc_w/kit/bin" "$_xsc_w/mid" "$_xsc_w/foreign" "$_xsc_w/bin"
+_xsc_missing=""
+for _xsc_t in tr sed grep head readlink; do
+    if _xsc_tp="$(command -v "$_xsc_t" 2>/dev/null)" && [ -n "$_xsc_tp" ]; then
+        ln -s "$_xsc_tp" "$_xsc_w/bin/$_xsc_t"
+    else
+        _xsc_missing="$_xsc_missing $_xsc_t"
+    fi
+done
+[ -z "$_xsc_missing" ] || fail "xdg shim drive hermetic bin incomplete:$_xsc_missing"
+: >"$_xsc_tgt"
+chmod 755 "$_xsc_tgt"
+: >"$_xsc_w/foreign/xdg-open"
+chmod 755 "$_xsc_w/foreign/xdg-open"
+_xsc_log="$_xsc_w/log"
+_xsc_run() { # $1 = shim needed (1|0), $2 = xdg_open_real_exists rc
+    (
+        PATH="$_xsc_w/bin"
+        export PATH
+        LIBDIR="$_xsc_w/kit"
+        XDG_SHIM_FIX_VERSION="2.0.32"
+        _upd_bb_sourced=1
+        _xsc_real="$2"
+        sudo() { printf 'sudo %s\n' "$*" >>"$_xsc_log"; }
+        ui_detail() { printf 'detail %s\n' "$*"; }
+        ui_success() { printf 'success %s\n' "$*"; }
+        log() { :; }
+        opencode_version_line() { printf 'opencode v1.19.6\n'; }
+        if [ "$1" = 1 ]; then
+            xdg_shim_needed_for() { return 0; }
+        else
+            xdg_shim_needed_for() { return 1; }
+        fi
+        xdg_open_real_exists() { return "$_xsc_real"; }
+        eval "$_xsc_rw"
+        update_redeploy_xdg_shim
+    ) 2>&1
+}
+_xsc_chain() { # <target> — plant link -> mid/shim -> <target>
+    rm -f "${_xsc_link:?}"
+    ln -sf "$1" "$_xsc_w/mid/shim"
+    ln -sf "$_xsc_w/mid/shim" "$_xsc_link"
+}
+# leg 2 (shim still needed, confirmed real xdg-open): chained kit shim removed
+_xsc_chain "$_xsc_tgt"
+: >"$_xsc_log"
+_xsc_out="$(_xsc_run 1 0)" || true
+if printf '%s' "$_xsc_out" | grep -q 'a real xdg-open on PATH took over' &&
+    grep -qF "rm -f $_xsc_link" "$_xsc_log"; then
+    pass "xdg shim: leg 2 removes a chained kit shim when a real xdg-open took over (#974)"
+else
+    fail "xdg shim leg 2 must remove the chained kit shim (out=$_xsc_out log=$(cat "$_xsc_log"))"
+fi
+# leg 1 (binary opens without one): chained kit shim removed
+: >"$_xsc_log"
+_xsc_out="$(_xsc_run 0 0)" || true
+if printf '%s' "$_xsc_out" | grep -q 'opens without one' &&
+    grep -qF "rm -f $_xsc_link" "$_xsc_log"; then
+    pass "xdg shim: leg 1 removes a chained kit shim when the binary opens without one (#974)"
+else
+    fail "xdg shim leg 1 must remove the chained kit shim (out=$_xsc_out log=$(cat "$_xsc_log"))"
+fi
+# the shim-stays arm: needed + no confirmed real -> active row, no rm
+: >"$_xsc_log"
+_xsc_out="$(_xsc_run 1 1)" || true
+if printf '%s' "$_xsc_out" | grep -q 'fallback active' &&
+    ! grep -qF 'rm -f' "$_xsc_log"; then
+    pass "xdg shim: the shim-stays arm is untouched by the chain resolution (#974)"
+else
+    fail "xdg shim shim-stays arm regressed (out=$_xsc_out log=$(cat "$_xsc_log"))"
+fi
+# a foreign chain is never removed (not over-recognized)
+_xsc_chain "$_xsc_w/foreign/xdg-open"
+: >"$_xsc_log"
+_xsc_out="$(_xsc_run 0 0)" || true
+if ! grep -qF 'rm -f' "$_xsc_log" && ! printf '%s' "$_xsc_out" | grep -q '^success '; then
+    pass "xdg shim: a foreign chain is never removed or re-linked (#974)"
+else
+    fail "xdg shim must not touch a foreign chain (out=$_xsc_out log=$(cat "$_xsc_log"))"
+fi
+# the one-level deployed shape keeps its verdict (pre-#974 arm)
+rm -f "${_xsc_link:?}"
+ln -s "$_xsc_tgt" "$_xsc_link"
+: >"$_xsc_log"
+_xsc_out="$(_xsc_run 0 0)" || true
+if grep -qF "rm -f $_xsc_link" "$_xsc_log" &&
+    printf '%s' "$_xsc_out" | grep -q 'opens without one'; then
+    pass "xdg shim: the one-level deployed shape still removes (pre-#974 arm)"
+else
+    fail "xdg shim one-level arm regressed (out=$_xsc_out log=$(cat "$_xsc_log"))"
 fi
 
 # --- update_git_protection_consent (#704): the one-time question + the pass --------

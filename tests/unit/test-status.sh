@@ -1615,12 +1615,15 @@ else
     fail "status lost the OpenChamber state line"
 fi
 # detection reuses the wrapper's semantics: a pin on the kit wrapper itself
-# is not a bypass, an empty pin counts as unset
+# is not a bypass, an empty pin counts as unset; the compare is
+# chain-resolved (#974 A7) — the suffix pattern is name-only like the
+# bins loop, the bare literal stays the readlink-failure pass arm
 if live_src "$STATUS_CORE" | grep -q '_oc_secured=true' &&
-    live_src "$STATUS_CORE" | grep -qF '[ "$_oc_pin" = "/usr/local/bin/opencode" ]'; then
-    pass "status pin detection matches the wrapper semantics"
+    live_src "$STATUS_CORE" | grep -qF '*/opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pin="" ;;' &&
+    live_src "$STATUS_CORE" | grep -qF '*/opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_secured=true ;;'; then
+    pass "status pin detection matches the wrapper semantics (chain-resolved, #974 A7)"
 else
-    fail "status pin detection diverges from the wrapper"
+    fail "status pin detection diverges from the wrapper (#974 A7)"
 fi
 # home resolution via getent with /home/<user> fallback (0.0.47b W2, the
 # 0.0.43a F12 class): relocated homes must not blank the verdicts.
@@ -1810,6 +1813,39 @@ else
     fail "verdict matrix: settings pin without policy -> BYPASSED (got: $out)"
 fi
 
+# 4a. A7 chain resolution (#974): a settings pin VALUE chained onto the
+#     kit wrapper is not a bypass — the chain-resolved compare recognizes
+#     the endpoint (a two-link chain discriminates the readlink -f walk
+#     from a one-level glance). Arm 3's fake shadow binary is removed
+#     first, so the verdict isolates the PIN (no bins, no policy).
+rm -f "${OCV_HOME:?}/.opencode/bin/opencode"
+mkdir -p "$OCV_ROOT/pinchain/mid" "$OCV_ROOT/pinchain/deep"
+ln -s "$OCV_WRAPPER" "$OCV_ROOT/pinchain/deep/wrapper"
+ln -s "$OCV_ROOT/pinchain/deep/wrapper" "$OCV_ROOT/pinchain/mid/oc"
+ln -s "$OCV_ROOT/pinchain/mid/oc" "$OCV_ROOT/pinchain/entry"
+printf '{ "opencodeBinary": "%s" }\n' "$OCV_ROOT/pinchain/entry" \
+    >"$OCV_HOME/.config/openchamber/settings.json"
+out="$(ocv_run without)" || true
+if printf '%s' "$out" | grep -q 'policy pin missing' &&
+    ! printf '%s' "$out" | grep -q 'BYPASSED'; then
+    pass "verdict matrix: settings pin chained onto the kit wrapper is not a bypass (#974 A7)"
+else
+    fail "verdict matrix: chained settings pin must not read as a bypass (#974 A7) (got: $out)"
+fi
+
+# 4b. not over-recognized: a chain ending at a FOREIGN binary stays a bypass
+: >"$OCV_ROOT/evil-bin"
+ln -sf "$OCV_ROOT/evil-bin" "$OCV_ROOT/pinchain/mid/evil"
+ln -sf "$OCV_ROOT/pinchain/mid/evil" "$OCV_ROOT/pinchain/entry-evil"
+printf '{ "opencodeBinary": "%s" }\n' "$OCV_ROOT/pinchain/entry-evil" \
+    >"$OCV_HOME/.config/openchamber/settings.json"
+out="$(ocv_run without)" || true
+if printf '%s' "$out" | grep -q 'BYPASSED'; then
+    pass "verdict matrix: a chain ending outside the kit stays a bypass (#974 A7)"
+else
+    fail "verdict matrix: foreign chain must stay BYPASSED (#974 A7) (got: $out)"
+fi
+
 # 5. policy pins the kit bin -> secured, leftovers noted as inert
 printf '{ "opencodeBinary": "%s" }\n' "$OCV_KITBIN" >"$OCV_POLICY"
 out="$(ocv_run without)" || true
@@ -1818,6 +1854,17 @@ if printf '%s' "$out" | grep -q 'secured via policy pin' &&
     pass "verdict matrix: policy secures, leftovers called inert"
 else
     fail "verdict matrix: policy secures, leftovers called inert (got: $out)"
+fi
+
+# 5a. A7 chain resolution (#974): the policy pin VALUE chained onto the
+#     wrapper secures like the literal — leftovers (the 4b foreign-chain
+#     settings pin) stay inert
+printf '{ "opencodeBinary": "%s" }\n' "$OCV_ROOT/pinchain/entry" >"$OCV_POLICY"
+out="$(ocv_run without)" || true
+if printf '%s' "$out" | grep -q 'secured via policy pin'; then
+    pass "verdict matrix: policy pin chained onto the kit wrapper secures (#974 A7)"
+else
+    fail "verdict matrix: chained policy pin must secure (#974 A7) (got: $out)"
 fi
 
 # 6. F3 under policy: only the kit symlink remains (plain binary and
@@ -1881,6 +1928,87 @@ else
     fail "#282: failed probe output leaked into the capture: '$_p282'"
 fi
 OCV_BLOCK=$_282_saved_block
+
+# --- xdg-open fallback row: chain resolution (#974 sibling) ----------------------
+# The row block is extracted by span (from _st_xdg_unneeded=0 through the
+# row cascade's fi), the /usr/local/bin/xdg-open literal rewritten to a
+# scratch link, LIBDIR pointed at a scratch kit tree (the OC_BLOCK
+# technique; rewrite verified hermetic, hermetic readlink PATH). A
+# chained kit shim renders the "deployed" row — the pre-#974 code
+# mislabeled it "not needed — real xdg-open present"; a foreign chain
+# still falls to the real-xdg arm; the one-level deployed shape keeps
+# its row; the dangling leg keeps its "broken" verdict.
+_stx_w="$WORK/stxdg"
+_stx_link="$_stx_w/xdg-open"
+_stx_tgt="$_stx_w/kit/bin/xdg-open"
+_stx_src="$(awk '/^            _st_xdg_unneeded=0$/{f=1} f{print}
+    f&&/deploys the shim when no real xdg-open exists/{g=1} g&&/^            fi$/{exit}' "$STATUS_CORE")"
+[ -n "$_stx_src" ] || fail "xdg row block extractable by span (#974 sibling)"
+_stx_rw="$(printf '%s\n' "$_stx_src" | sed "s|/usr/local/bin/xdg-open|$_stx_link|g")"
+_stx_lit="$(printf '%s\n' "$_stx_rw" | grep -F '/usr/local/bin/xdg-open' | head -n 1)"
+if [ -n "$_stx_rw" ] && [ -z "$_stx_lit" ]; then
+    : # rewrite hermetic
+else
+    fail "xdg row rewrite sandbox (surviving literal:$_stx_lit)"
+fi
+_stx_bin="$_stx_w/bin"
+mkdir -p "$_stx_bin" "$_stx_w/kit/bin" "$_stx_w/mid" "$_stx_w/foreign"
+_stx_tp="$(command -v readlink 2>/dev/null)" && ln -s "$_stx_tp" "$_stx_bin/readlink"
+: >"$_stx_tgt"
+chmod 755 "$_stx_tgt"
+: >"$_stx_w/foreign/xdg-open"
+chmod 755 "$_stx_w/foreign/xdg-open"
+_stx_run() {
+    (
+        PATH="$_stx_bin"
+        export PATH
+        LIBDIR="$_stx_w/kit"
+        ADV_VER=""
+        ui_kv_ok() { printf 'OK %s\n' "$2"; }
+        ui_kv_bad() { printf 'BAD %s\n' "$2"; }
+        ui_detail() { :; }
+        xdg_open_real_exists() { return 1; }
+        eval "$_stx_rw"
+    ) 2>&1
+}
+# one-level deployed shape: "deployed" (pre-#974 verdict preserved)
+ln -s "$_stx_tgt" "$_stx_link"
+_stx_out="$(_stx_run)" || true
+if printf '%s' "$_stx_out" | grep -qF 'deployed (kit shim at'; then
+    pass "xdg row: the deployed one-level kit shim renders deployed (pre-#974 shape)"
+else
+    fail "xdg row one-level arm broken (out=$_stx_out)"
+fi
+# chained kit shim: "deployed" — never the mislabeled real-xdg row (#974)
+rm -f "${_stx_link:?}"
+ln -s "$_stx_tgt" "$_stx_w/mid/shim"
+ln -s "$_stx_w/mid/shim" "$_stx_link"
+_stx_out="$(_stx_run)" || true
+if printf '%s' "$_stx_out" | grep -qF 'deployed (kit shim at' &&
+    ! printf '%s' "$_stx_out" | grep -qF 'not needed — real xdg-open present'; then
+    pass "xdg row: a chained kit shim renders deployed (#974 sibling)"
+else
+    fail "xdg row must recognize the chained kit shim (out=$_stx_out)"
+fi
+# dangling target: "broken" (the readlink-failure pass arm keeps the leg)
+chmod 000 "$_stx_tgt"
+_stx_out="$(_stx_run)" || true
+if printf '%s' "$_stx_out" | grep -qF 'broken — shim symlink dangles'; then
+    pass "xdg row: the dangling leg keeps its broken verdict (#974 sibling)"
+else
+    fail "xdg row dangling arm broken (out=$_stx_out)"
+fi
+chmod 755 "$_stx_tgt"
+# foreign chain: falls to the real-xdg arm (not over-recognized)
+rm -f "${_stx_link:?}"
+ln -sf "$_stx_w/foreign/xdg-open" "$_stx_w/mid/shim"
+ln -s "$_stx_w/mid/shim" "$_stx_link"
+_stx_out="$(_stx_run)" || true
+if printf '%s' "$_stx_out" | grep -qF 'not needed — real xdg-open present'; then
+    pass "xdg row: a foreign chain still falls to the real-xdg arm (#974 sibling)"
+else
+    fail "xdg row must not claim a foreign chain (out=$_stx_out)"
+fi
 
 # --- issue #158: verdict summary, --short, .git/config wording --------------------
 # Static pins first (wording + sweep invariants), then the extracted
