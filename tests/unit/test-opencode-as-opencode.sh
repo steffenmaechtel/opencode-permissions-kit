@@ -701,9 +701,9 @@ else
 fi
 
 OC_KIT_WRAPPER="$TMPDIR/oc-kit-tree/opencode-permissions-kit/bin/opencode-as-opencode"
-OC_KIT_BIN="$TMPDIR/oc-kit-bin"
+OC_KIT_BIN="$TMPDIR/oc-kit/kit-bin"
 OC_POLICY="$TMPDIR/oc-policy.json"
-mkdir -p "$(dirname "$OC_KIT_WRAPPER")"
+mkdir -p "$(dirname "$OC_KIT_WRAPPER")" "$(dirname "$OC_KIT_BIN")"
 : >"$OC_KIT_WRAPPER"
 : >"$OC_KIT_BIN"
 OC_BLOCK="$(printf '%s\n' "$OC_BLOCK" | sed \
@@ -924,6 +924,35 @@ assert_eq "openchamber guard: policy chained onto the kit wrapper -> NOTE (#974 
     "$(printf '%s' "$out" | grep -c '^C:NOTE')"
 assert_eq "openchamber guard: chained policy -> no bypass wording (#974 A7)" "0" \
     "$(printf '%s' "$out" | grep -c 'OUTSIDE the kit')"
+# readlink-failure fallback legs (A7 literal pass arm, #1117 a B1): the
+# pin value is the bare kit-bin literal while its library dir is WIPED
+# — readlink -f fails, the raw value falls through to the literal arm:
+# settings counts as unset (quiet), policy secures (NOTE).
+# Destroys the oc-kit fixture dir: LAST arms using OC_KIT_BIN.
+rm -rf "${TMPDIR:?}/oc-kit"
+printf '{ "opencodeBinary": "%s" }\n' "$OC_KIT_BIN" \
+    >"$TMPDIR/oc-pinchain/.config/openchamber/settings.json"
+oc_rc=0
+out=$(oc_run "$TMPDIR/oc-pinchain") || oc_rc=$?
+assert_eq "openchamber guard: wiped-library literal pin child exits 0 (#499)" "0" "$oc_rc"
+assert_eq "openchamber guard: wiped library, literal settings pin -> quiet via the fallback arm (#1117 a B1)" "" "$out"
+printf '{ "opencodeBinary": "%s" }\n' "$OC_KIT_BIN" >"$OC_POLICY"
+oc_rc=0
+out=$(oc_run "$TMPDIR/oc-both") || oc_rc=$?
+assert_eq "openchamber guard: wiped-library policy child exits 0 (#499)" "0" "$oc_rc"
+assert_eq "openchamber guard: wiped library, literal policy -> NOTE via the fallback arm (#1117 a B1)" "1" \
+    "$(printf '%s' "$out" | grep -c '^C:NOTE')"
+: >"$OC_POLICY"
+# A2 relative-value guard (#1117 a A2): a RELATIVE pin value never
+# resolves (it would classify against this process's CWD, not the spawn
+# CWD) — the deterministic pre-#974 verdict stands: a hang warning.
+printf '{ "opencodeBinary": "bin/oc" }\n' \
+    >"$TMPDIR/oc-pinchain/.config/openchamber/settings.json"
+oc_rc=0
+out=$(oc_run "$TMPDIR/oc-pinchain") || oc_rc=$?
+assert_eq "openchamber guard: relative-pin child exits 0 (#499)" "0" "$oc_rc"
+assert_eq "openchamber guard: a relative pin value keeps the deterministic warning (#1117 a A2)" "1" \
+    "$(printf '%s' "$out" | grep -c 'will hang')"
 : >"$OC_POLICY"
 
 # settings.json without the key -> quiet

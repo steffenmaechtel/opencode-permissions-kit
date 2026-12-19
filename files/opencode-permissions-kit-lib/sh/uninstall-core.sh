@@ -440,8 +440,9 @@ un_sudoers_remove() {
 # wrapper: $LIBDIR/wrapper, then $LIBDIR/bin/opencode-as-opencode since
 # 72d474af (#54); opk + its legacy alias: $LIBDIR/kit, then $LIBDIR/
 # bin/opk), and everything inside the kit library tree is kit-owned; a
-# foreign file or a link to anywhere else is left untouched (the path
-# is named in the output when present).
+# foreign file, or a link whose one-level target AND resolved chain both
+# miss the tree, is left untouched (the path is named in the output when
+# present).
 un_link_owned() {
     # un_link_owned <path>: true iff <path> is a symlink that is
     # kit-owned — OWNED when the resolved chain endpoint lies inside
@@ -454,7 +455,9 @@ un_link_owned() {
     # so the byte shape decides removal — the wiped-library leftover
     # (dangling, one-level bytes still name the tree) and the
     # `..`-routed bytes (pinned deliberate, review a A3) stay owned).
-    # A chain that starts AND ends outside the kit is not ours.
+    # A chain that neither names the tree in its one-level target nor
+    # resolves into it is not ours — the bytes arm alone removes the
+    # pass-through and `..` shapes whose endpoint lands outside.
     # Pre-0.0.10 links ($LIBDIR was /usr/local/lib/opencode before
     # c1b5c919) miss the prefix and land in the not-owned arm — the
     # path is named in the output; every update since 0.0.10 re-links
@@ -537,22 +540,22 @@ un_cli_remove() {
 un_xdg_open_remove() {
     # xdg-open fallback shim: remove ONLY the kit-owned symlink — a real
     # xdg-open (xdg-utils) or anything else at that path is not ours.
-    # Chain resolution (issue #974 A6, the un_link_owned idiom): a
-    # chained shim link (the deployed name -> a foreign convenience name
-    # -> the kit shim) resolves through readlink -f and is removed; the
-    # ONE-LEVEL readlink stays the pass arm for the readlink-failure leg
-    # (deep-dangling chain, library wipe). The compare stays the EXACT
-    # shim target on the canonical endpoint — a canonically-kit shim is
-    # kit content even when its bytes route through `..` (unlike the
-    # un_link_owned prefix sites, no byte-shape history to preserve
-    # here); a chain ending at any other kit file (the wrapper included)
-    # is not the shim and survives.
+    # Chain resolution (issue #974 A6, the un_link_owned OR-rule): OWNED
+    # when the canonical endpoint names the shim (a chained kit shim —
+    # the deployed name -> a foreign convenience name -> the kit shim) OR
+    # the ONE-LEVEL target text does (the pre-#974 bytes rule, kept
+    # verbatim — it also covers symlinked LIBDIR parents, where -f's
+    # canonicalization would leave the tree, and the readlink-failure
+    # leg when the library is wiped). The compare stays the EXACT shim
+    # target on both arms — a chain ending at any other kit file (the
+    # wrapper included) is not the shim and survives.
     echo ""
     echo "--- Removing xdg-open fallback ---"
-    _un_xdg_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null ||
-        readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
+    _un_xdg_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null || true)"
+    _un_xdg_bytes="$(readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
     if [ -L /usr/local/bin/xdg-open ] &&
-        [ "$_un_xdg_link" = "/usr/local/lib/opencode-permissions-kit/bin/xdg-open" ]; then
+        { [ "$_un_xdg_link" = "/usr/local/lib/opencode-permissions-kit/bin/xdg-open" ] ||
+            [ "$_un_xdg_bytes" = "/usr/local/lib/opencode-permissions-kit/bin/xdg-open" ]; }; then
         _un_partial=""
         _un_revert_failed=0
         un_rc_q "rm xdg-open shim" sudo rm -f /usr/local/bin/xdg-open
@@ -1356,8 +1359,9 @@ un_library_remove() {
         # owned when the resolved chain endpoint lies in the legacy
         # library (a chained legacy link) OR the one-level target names
         # it (the pre-#974 bytes rule, kept verbatim — rm removes the
-        # link NAME, never the target). A chain that starts AND ends
-        # outside the legacy library is left untouched.
+        # link NAME, never the target). A chain that neither names the
+        # legacy library in its one-level target nor resolves into it
+        # is left untouched.
         _un_pp_owned=0
         case "$(readlink -f /usr/local/sbin/protect-projects.sh 2>/dev/null || true)" in
             /usr/local/lib/opencode/*) _un_pp_owned=1 ;;

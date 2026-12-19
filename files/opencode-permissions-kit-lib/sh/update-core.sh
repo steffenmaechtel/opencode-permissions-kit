@@ -314,16 +314,22 @@ update_redeploy_xdg_shim() {
         _xds_maj=1 # bare version line = 1.x, full-line anchored
     fi
     _xds_trip=$(printf '%s' "$_xds_ver" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)
+    # Chain resolution (issue #974 sibling, the un_link_owned OR-rule):
+    # the shim link is kit-owned when the canonical endpoint OR the
+    # one-level target text names the shim — the bytes arm covers
+    # symlinked LIBDIR parents (where -f canonicalizes away from the
+    # literal) and the readlink-failure leg (library wipe). Both legs
+    # re-derive at each arm: the stand-back leg may remove the link the
+    # second leg would otherwise see.
+    _xds_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null || true)"
+    _xds_bytes="$(readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
+    _xds_kit=0
+    case "$_xds_link" in "$LIBDIR/bin/xdg-open") _xds_kit=1 ;; esac
+    case "$_xds_bytes" in "$LIBDIR/bin/xdg-open") _xds_kit=1 ;; esac
     if ! xdg_shim_needed_for "${_xds_maj:-}" "$_xds_trip"; then
         # The binary opens without one — same stand-back as the
         # real-xdg heal below; only a kit-owned link is ever removed.
-        # Chain resolution (issue #974 sibling, the un_link_owned
-        # idiom): a chained kit shim link resolves through readlink -f
-        # and is removed; the ONE-LEVEL readlink stays the pass arm for
-        # the readlink-failure leg (deep-dangling chain).
-        _xds_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null ||
-            readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
-        if [ -L /usr/local/bin/xdg-open ] && [ "$_xds_link" = "$LIBDIR/bin/xdg-open" ]; then
+        if [ -L /usr/local/bin/xdg-open ] && [ "$_xds_kit" = 1 ]; then
             sudo rm -f /usr/local/bin/xdg-open
             ui_detail "xdg-open fallback removed: opencode ${_xds_trip} opens without one (>= $XDG_SHIM_FIX_VERSION)"
             log "xdg-open shim removed: opencode $_xds_trip >= $XDG_SHIM_FIX_VERSION needs no fallback"
@@ -335,10 +341,14 @@ update_redeploy_xdg_shim() {
     # Chain resolution (issue #974 sibling, the stand-back leg twin
     # above): a chained kit shim link is recognized as kit — re-linked
     # by the arms below would never fix it, and the heal/removal legs
-    # never saw it (the maintenance dead-end).
-    _xds_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null ||
-        readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
-    if [ -L /usr/local/bin/xdg-open ] && [ "$_xds_link" = "$LIBDIR/bin/xdg-open" ]; then
+    # never saw it (the maintenance dead-end). Same OR-rule legs, re-
+    # derived at this arm (the stand-back leg may have removed the link).
+    _xds_link="$(readlink -f /usr/local/bin/xdg-open 2>/dev/null || true)"
+    _xds_bytes="$(readlink /usr/local/bin/xdg-open 2>/dev/null || true)"
+    _xds_kit=0
+    case "$_xds_link" in "$LIBDIR/bin/xdg-open") _xds_kit=1 ;; esac
+    case "$_xds_bytes" in "$LIBDIR/bin/xdg-open") _xds_kit=1 ;; esac
+    if [ -L /usr/local/bin/xdg-open ] && [ "$_xds_kit" = 1 ]; then
         # Removal needs the CONFIRMED probe (#681 site 2, hardened
         # #746 a B1): rc 0 alone is not proof — the never-shadow stub
         # answers rc 0 whenever the real probe is unavailable, and

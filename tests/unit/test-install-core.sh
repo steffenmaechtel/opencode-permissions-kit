@@ -3802,7 +3802,9 @@ _a5_lit="$(printf '%s\n' "$_a5_prev_rw" |
     grep -F -e '/root/.opencode' -e '/usr/local/bin/opencode' \
         -e '/usr/bin/opencode' | head -n 1)"
 if [ -n "$_a5_prev_rw" ] && [ -z "$_a5_lit" ]; then
-    : # rewrite hermetic
+    : # rewrite hermetic — a FOREIGN new literal added to the block is
+    # neither rewritten nor asserted here (the #497 c M4 residual,
+    # recorded at the OCV harness)
 else
     fail "A5 preview rewrite sandbox (surviving literal:$_a5_lit)"
 fi
@@ -3867,6 +3869,33 @@ if [ "$_a5_out" = "FOUND=[$_a5_w/rootbin/opencode]" ]; then
 else
     fail "A5 plain candidate must stay a pickup source (out=$_a5_out)"
 fi
+# readlink-failure leg (#1117 a B1, a-C7's live shape): the readlink
+# COMMAND itself fails while -x passes — the printf fallback keeps the
+# raw candidate name and the literal exclusion decides both ways. The
+# rootbin fixture from the plain arm is removed first (it precedes
+# syslocal in the candidate order and would win the break), and the
+# usrbin foreign chain from the chain arms with it.
+rm -f "${_a5_w:?}/rootbin/opencode" "${_a5_w:?}/usrbin/opencode"
+rm -f "${_a5_bin:?}/readlink"
+printf '#!/bin/sh\nexit 1\n' >"$_a5_bin/readlink"
+ln -sf "$_a5_w/wr/opencode-permissions-kit/bin/opencode-as-opencode" "$_a5_w/syslocal/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[]" ]; then
+    pass "A5: readlink failure, wrapper symlink still excluded via the literal arm (#1117 a B1)"
+else
+    fail "A5 readlink-failure exclusion arm broken (out=$_a5_out)"
+fi
+rm -f "${_a5_w:?}/syslocal/opencode"
+: >"$_a5_w/syslocal/opencode"
+chmod 755 "$_a5_w/syslocal/opencode"
+_a5_out="$(_a5_run)" || true
+if [ "$_a5_out" = "FOUND=[$_a5_w/syslocal/opencode]" ]; then
+    pass "A5: readlink failure, real file still announced via the literal arm (#1117 a B1)"
+else
+    fail "A5 readlink-failure pickup arm broken (out=$_a5_out)"
+fi
+_a5_rl="$(command -v readlink 2>/dev/null)" && ln -sf "$_a5_rl" "$_a5_bin/readlink"
+[ -n "$_a5_rl" ] || fail "A5 drive readlink restore failed"
 # the deploy pickup loop carries the IDENTICAL construct — count pins
 # (a deletion or a scope weakening reds; the shared literal exclusion
 # keeps its own #372 I4 count pin above).

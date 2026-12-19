@@ -19,10 +19,13 @@ Run it as your default user (it asks for `sudo` where needed). Options:
   `/usr/local/bin/opencode` wrapper (plus the `opk` /
   `opencode-permissions-kit` CLI names) — symlink removal is
   ownership-gated: a foreign file that replaced one of those names is
-  detected and left untouched; a link whose chain resolves into the kit
-  library tree (routed through a convenience name) is recognized as
-  kit-owned and removed, while a chain that ends outside the kit is left
-  untouched like any foreign file
+  detected and left untouched; a link is recognized as kit-owned and
+  removed when its chain resolves into the kit library tree (routed
+  through a convenience name) OR its one-level target merely routes
+  through it while ending elsewhere (the name is kit-shaped — `rm`
+  removes the link, never its target); a link that neither resolves
+  into the tree nor names it in its target is left untouched like any
+  foreign file
 - sudoers rules, profile scripts, project ACLs/setgid — sudoers rule
   removal is ownership-gated: a foreign regular file that replaced the
   kit's `/etc/sudoers.d/opencode-permissions-kit` name (for example a

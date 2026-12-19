@@ -192,7 +192,10 @@ fi
 # to plan unconditionally reds on bare runners.
 _tu_owned_link() { # <path>: mirrors un_link_owned (uninstall-core.sh)
     [ -L "$1" ] || return 1
-    case "$(readlink -f "$1" 2>/dev/null || readlink "$1" 2>/dev/null || true)" in
+    case "$(readlink -f "$1" 2>/dev/null || true)" in
+        /usr/local/lib/opencode-permissions-kit/*) return 0 ;;
+    esac
+    case "$(readlink "$1" 2>/dev/null || true)" in
         /usr/local/lib/opencode-permissions-kit/*) return 0 ;;
     esac
     return 1

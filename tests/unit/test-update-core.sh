@@ -2028,7 +2028,7 @@ _xsc_run() { # $1 = shim needed (1|0), $2 = xdg_open_real_exists rc
         sudo() { printf 'sudo %s\n' "$*" >>"$_xsc_log"; }
         ui_detail() { printf 'detail %s\n' "$*"; }
         ui_success() { printf 'success %s\n' "$*"; }
-        log() { :; }
+        log() { printf 'log %s\n' "$*" >>"$_xsc_log"; }
         opencode_version_line() { printf 'opencode v1.19.6\n'; }
         if [ "$1" = 1 ]; then
             xdg_shim_needed_for() { return 0; }
@@ -2073,11 +2073,13 @@ if printf '%s' "$_xsc_out" | grep -q 'fallback active' &&
 else
     fail "xdg shim shim-stays arm regressed (out=$_xsc_out log=$(cat "$_xsc_log"))"
 fi
-# a foreign chain is never removed (not over-recognized)
+# a foreign chain is never removed (not over-recognized); the positive
+# withheld row keeps this arm non-vacuous on drive drift (#1117 a B2)
 _xsc_chain "$_xsc_w/foreign/xdg-open"
 : >"$_xsc_log"
 _xsc_out="$(_xsc_run 0 0)" || true
-if ! grep -qF 'rm -f' "$_xsc_log" && ! printf '%s' "$_xsc_out" | grep -q '^success '; then
+if ! grep -qF 'rm -f' "$_xsc_log" && ! printf '%s' "$_xsc_out" | grep -q '^success ' &&
+    grep -q 'withheld' "$_xsc_log"; then
     pass "xdg shim: a foreign chain is never removed or re-linked (#974)"
 else
     fail "xdg shim must not touch a foreign chain (out=$_xsc_out log=$(cat "$_xsc_log"))"
@@ -2092,6 +2094,28 @@ if grep -qF "rm -f $_xsc_link" "$_xsc_log" &&
     pass "xdg shim: the one-level deployed shape still removes (pre-#974 arm)"
 else
     fail "xdg shim one-level arm regressed (out=$_xsc_out log=$(cat "$_xsc_log"))"
+fi
+# wiped library (readlink -f FAILURE leg, #1117 a B1): the link is the
+# deployed ONE-LEVEL shape surviving the wipe — the bytes arm fires on
+# BOTH legs. Destroys the kit fixture: LAST arms of this drive.
+rm -f "${_xsc_link:?}"
+ln -s "$_xsc_tgt" "$_xsc_link"
+rm -rf "${_xsc_w:?}/kit"
+: >"$_xsc_log"
+_xsc_out="$(_xsc_run 0 0)" || true
+if grep -qF "rm -f $_xsc_link" "$_xsc_log" &&
+    printf '%s' "$_xsc_out" | grep -q 'opens without one'; then
+    pass "xdg shim: leg 1 wiped-base still removes via the bytes arm (#1117 a B1)"
+else
+    fail "xdg shim leg 1 wiped-base arm broken (out=$_xsc_out log=$(cat "$_xsc_log"))"
+fi
+: >"$_xsc_log"
+_xsc_out="$(_xsc_run 1 0)" || true
+if grep -qF "rm -f $_xsc_link" "$_xsc_log" &&
+    printf '%s' "$_xsc_out" | grep -q 'took over'; then
+    pass "xdg shim: leg 2 wiped-base still removes via the bytes arm (#1117 a B1)"
+else
+    fail "xdg shim leg 2 wiped-base arm broken (out=$_xsc_out log=$(cat "$_xsc_log"))"
 fi
 
 # --- update_git_protection_consent (#704): the one-time question + the pass --------

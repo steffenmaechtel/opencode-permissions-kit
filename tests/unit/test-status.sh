@@ -1617,10 +1617,11 @@ fi
 # detection reuses the wrapper's semantics: a pin on the kit wrapper itself
 # is not a bypass, an empty pin counts as unset; the compare is
 # chain-resolved (#974 A7) — the suffix pattern is name-only like the
-# bins loop, the bare literal stays the readlink-failure pass arm
+# bins loop, the bare literal stays the readlink-failure pass arm, and
+# only ABSOLUTE values resolve (the #1117 a A2 CWD guard)
 if live_src "$STATUS_CORE" | grep -q '_oc_secured=true' &&
-    live_src "$STATUS_CORE" | grep -qF '*/opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pin="" ;;' &&
-    live_src "$STATUS_CORE" | grep -qF '*/opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_secured=true ;;'; then
+    live_src "$STATUS_CORE" | grep -qF '*/opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pin_kit=1 ;;' &&
+    live_src "$STATUS_CORE" | grep -qF '*/opencode-permissions-kit/bin/opencode-as-opencode | /usr/local/bin/opencode) _oc_pol_kit=1 ;;'; then
     pass "status pin detection matches the wrapper semantics (chain-resolved, #974 A7)"
 else
     fail "status pin detection diverges from the wrapper (#974 A7)"
@@ -1688,9 +1689,9 @@ OCV_HOME="$OCV_ROOT/home"
 # opencode-permissions-kit/bin/opencode-as-opencode SUFFIX — the
 # stand-in must carry it or the kit-symlink exemption never fires.
 OCV_WRAPPER="$OCV_ROOT/opencode-permissions-kit/bin/opencode-as-opencode"
-OCV_KITBIN="$OCV_ROOT/kit-bin"
+OCV_KITBIN="$OCV_ROOT/kit/bin-opencode"
 OCV_BINDIR="$OCV_ROOT/bin"
-mkdir -p "$OCV_HOME" "$OCV_BINDIR" "$(dirname "$OCV_WRAPPER")"
+mkdir -p "$OCV_HOME" "$OCV_BINDIR" "$OCV_ROOT/kit" "$(dirname "$OCV_WRAPPER")"
 : >"$OCV_WRAPPER"
 : >"$OCV_KITBIN"
 # Hermetic PATH for the eval below (0.0.48 release blocker, the 0.0.46a
@@ -1867,6 +1868,35 @@ else
     fail "verdict matrix: chained policy pin must secure (#974 A7) (got: $out)"
 fi
 
+# 5b. readlink-failure fallback legs (A7 literal pass arm, #1117 a B1):
+#     the pin value is the bare kit-bin literal while its library dir is
+#     WIPED — readlink -f fails, the raw value falls through to the
+#     literal arm: policy secures, settings counts as unset (advice).
+#     Destroys the kit fixture dir: arms 6+ never reference it.
+rm -rf "${OCV_ROOT:?}/kit"
+printf '{ "opencodeBinary": "%s" }\n' "$OCV_KITBIN" >"$OCV_POLICY"
+rm -f "${OCV_HOME:?}/.config/openchamber/settings.json"
+out="$(ocv_run without)" || true
+if printf '%s' "$out" | grep -q 'secured via policy pin'; then
+    pass "verdict matrix: wiped library, literal pin value -> secured via the fallback arm (#1117 a B1)"
+else
+    fail "verdict matrix: the policy fallback leg must secure the literal pin (got: $out)"
+fi
+rm -f "${OCV_POLICY:?}"
+printf '{ "opencodeBinary": "%s" }\n' "$OCV_KITBIN" \
+    >"$OCV_HOME/.config/openchamber/settings.json"
+out="$(ocv_run without)" || true
+if printf '%s' "$out" | grep -q 'policy pin missing' &&
+    ! printf '%s' "$out" | grep -q 'BYPASSED'; then
+    pass "verdict matrix: wiped library, literal settings pin -> not a bypass via the fallback arm (#1117 a B1)"
+else
+    fail "verdict matrix: the settings fallback leg must clear the literal pin (got: $out)"
+fi
+# arm 6 runs under a policy again — restored with the literal value (the
+# wiped kit dir keeps it secured through the fallback arm)
+rm -f "${OCV_HOME:?}/.config/openchamber/settings.json"
+printf '{ "opencodeBinary": "%s" }\n' "$OCV_KITBIN" >"$OCV_POLICY"
+
 # 6. F3 under policy: only the kit symlink remains (plain binary and
 #    settings pin removed) -> secured without a leftover note
 rm -f "${OCV_HOME:?}/.opencode/bin/opencode" "${OCV_HOME:?}/.config/openchamber/settings.json"
@@ -1947,13 +1977,22 @@ _stx_src="$(awk '/^            _st_xdg_unneeded=0$/{f=1} f{print}
 _stx_rw="$(printf '%s\n' "$_stx_src" | sed "s|/usr/local/bin/xdg-open|$_stx_link|g")"
 _stx_lit="$(printf '%s\n' "$_stx_rw" | grep -F '/usr/local/bin/xdg-open' | head -n 1)"
 if [ -n "$_stx_rw" ] && [ -z "$_stx_lit" ]; then
-    : # rewrite hermetic
+    : # rewrite hermetic — a FOREIGN new literal added to the block is
+    # neither rewritten nor asserted here (the #497 c M4 residual,
+    # recorded at the OCV harness)
 else
     fail "xdg row rewrite sandbox (surviving literal:$_stx_lit)"
 fi
 _stx_bin="$_stx_w/bin"
 mkdir -p "$_stx_bin" "$_stx_w/kit/bin" "$_stx_w/mid" "$_stx_w/foreign"
-_stx_tp="$(command -v readlink 2>/dev/null)" && ln -s "$_stx_tp" "$_stx_bin/readlink"
+_stx_missing=""
+_stx_tp="$(command -v readlink 2>/dev/null)"
+if [ -n "$_stx_tp" ]; then
+    ln -s "$_stx_tp" "$_stx_bin/readlink"
+else
+    _stx_missing="$_stx_missing readlink"
+fi
+[ -z "$_stx_missing" ] || fail "xdg row drive hermetic bin incomplete:$_stx_missing"
 : >"$_stx_tgt"
 chmod 755 "$_stx_tgt"
 : >"$_stx_w/foreign/xdg-open"
@@ -2008,6 +2047,19 @@ if printf '%s' "$_stx_out" | grep -qF 'not needed — real xdg-open present'; th
     pass "xdg row: a foreign chain still falls to the real-xdg arm (#974 sibling)"
 else
     fail "xdg row must not claim a foreign chain (out=$_stx_out)"
+fi
+# wiped library (readlink -f FAILURE leg, #1117 a B1): the link is the
+# deployed ONE-LEVEL shape surviving the wipe — the bytes arm fires and
+# renders "broken" (the target is gone with the library). Destroys the
+# kit fixture: LAST arm of this drive.
+rm -f "${_stx_link:?}"
+ln -s "$_stx_tgt" "$_stx_link"
+rm -rf "${_stx_w:?}/kit"
+_stx_out="$(_stx_run)" || true
+if printf '%s' "$_stx_out" | grep -qF 'broken — shim symlink dangles'; then
+    pass "xdg row: wiped library keeps the broken verdict via the bytes arm (#1117 a B1)"
+else
+    fail "xdg row wiped-base arm broken (out=$_stx_out)"
 fi
 
 # --- issue #158: verdict summary, --short, .git/config wording --------------------

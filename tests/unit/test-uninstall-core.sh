@@ -4003,7 +4003,9 @@ _unl_rw="$(printf '%s\n' "$_unl_src" |
 _unl_lit="$(printf '%s\n' "$_unl_rw" |
     grep -F '/usr/local/lib/opencode-permissions-kit' | head -n 1)"
 if [ -n "$_unl_rw" ] && [ -z "$_unl_lit" ]; then
-    : # rewrite hermetic
+    : # rewrite hermetic — a FOREIGN new literal added to the driven
+    # block is neither rewritten nor asserted (the #497 c M4 residual,
+    # recorded at the OCV harness)
 else
     fail "un_link_owned rewrite sandbox (surviving literal:$_unl_lit)"
 fi
@@ -4011,7 +4013,14 @@ fi
 # block's only external.
 _unl_bin="$_unl_w/bin"
 mkdir -p "$_unl_bin"
-_unl_tp="$(command -v readlink 2>/dev/null)" && ln -s "$_unl_tp" "$_unl_bin/readlink"
+_unl_missing=""
+_unl_tp="$(command -v readlink 2>/dev/null)"
+if [ -n "$_unl_tp" ]; then
+    ln -s "$_unl_tp" "$_unl_bin/readlink"
+else
+    _unl_missing="$_unl_missing readlink"
+fi
+[ -z "$_unl_missing" ] || fail "un_link_owned drive hermetic bin incomplete:$_unl_missing"
 _unl_run() { # <path> -> rc of the rewritten gate
     (
         PATH="$_unl_bin"
@@ -4096,15 +4105,23 @@ _unx_lit="$(printf '%s\n' "$_unx_rw" |
     grep -F -e '/usr/local/bin/xdg-open' \
         -e '/usr/local/lib/opencode-permissions-kit/bin/xdg-open' | head -n 1)"
 if [ -n "$_unx_rw" ] && [ -z "$_unx_lit" ]; then
-    : # rewrite hermetic
+    : # rewrite hermetic — a FOREIGN new literal added to the driven
+    # block is neither rewritten nor asserted (the #497 c M4 residual,
+    # recorded at the OCV harness)
 else
     fail "un_xdg_open_remove rewrite sandbox (surviving literal:$_unx_lit)"
 fi
 _unx_bin="$_unx_w/bin"
 mkdir -p "$_unx_bin"
+_unx_missing=""
 for _unx_t in tr readlink; do
-    _unx_tp="$(command -v "$_unx_t" 2>/dev/null)" && ln -s "$_unx_tp" "$_unx_bin/$_unx_t"
+    if _unx_tp="$(command -v "$_unx_t" 2>/dev/null)" && [ -n "$_unx_tp" ]; then
+        ln -s "$_unx_tp" "$_unx_bin/$_unx_t"
+    else
+        _unx_missing="$_unx_missing $_unx_t"
+    fi
 done
+[ -z "$_unx_missing" ] || fail "un_xdg_open_remove drive hermetic bin incomplete:$_unx_missing"
 _unx_log="$_unx_w/log"
 _unx_run() { # <setup already done>; prints sudo record + rows
     (
@@ -4156,6 +4173,20 @@ if printf '%s' "$_unx_out" | grep -q 'not kit-owned' &&
 else
     fail "un_xdg_open_remove must not remove a foreign chain (out=$_unx_out log=$(cat "$_unx_log"))"
 fi
+# wiped library (readlink -f FAILURE leg, #1117 a B1): the link is the
+# deployed ONE-LEVEL shape surviving the library wipe — the bytes arm
+# fires (the target text still names the kit shim) and the shim is
+# removed. Destroys the kit fixture: LAST arm of this drive.
+rm -f "${_unx_link:?}"
+ln -s "$_unx_tgt" "$_unx_link"
+rm -rf "${_unx_w:?}/kit"
+_unx_out="$(_unx_run)" || true
+if printf '%s' "$_unx_out" | grep -q 'xdg-open fallback removed' &&
+    grep -qF "rm -f $_unx_link" "$_unx_log"; then
+    pass "un_xdg_open_remove: wiped library still owns the shim via the bytes arm (#1117 a B1)"
+else
+    fail "un_xdg_open_remove wiped-base arm broken (out=$_unx_out log=$(cat "$_unx_log"))"
+fi
 
 # --- A6 chain resolution (#974): the protect-projects legacy symlink ---
 # Same idiom at the legacy prefix: a chained legacy link is removed, a
@@ -4173,15 +4204,23 @@ _unp_lit="$(printf '%s\n' "$_unp_rw" |
     grep -F -e '/usr/local/sbin/protect-projects' \
         -e '/usr/local/lib/opencode' | head -n 1)"
 if [ -n "$_unp_rw" ] && [ -z "$_unp_lit" ]; then
-    : # rewrite hermetic
+    : # rewrite hermetic — a FOREIGN new literal added to the driven
+    # block is neither rewritten nor asserted (the #497 c M4 residual,
+    # recorded at the OCV harness)
 else
     fail "protect-projects rewrite sandbox (surviving literal:$_unp_lit)"
 fi
 _unp_bin="$_unp_w/bin"
 mkdir -p "$_unp_bin"
+_unp_missing=""
 for _unp_t in tr readlink; do
-    _unp_tp="$(command -v "$_unp_t" 2>/dev/null)" && ln -s "$_unp_tp" "$_unp_bin/$_unp_t"
+    if _unp_tp="$(command -v "$_unp_t" 2>/dev/null)" && [ -n "$_unp_tp" ]; then
+        ln -s "$_unp_tp" "$_unp_bin/$_unp_t"
+    else
+        _unp_missing="$_unp_missing $_unp_t"
+    fi
 done
+[ -z "$_unp_missing" ] || fail "protect-projects drive hermetic bin incomplete:$_unp_missing"
 _unp_log="$_unp_w/log"
 _unp_run() {
     (
@@ -4221,6 +4260,20 @@ if printf '%s' "$_unp_out" | grep -q 'not kit-owned' &&
     pass "protect-projects legacy link: a foreign chain is left untouched (#974 A6)"
 else
     fail "protect-projects must not remove a foreign chain (out=$_unp_out log=$(cat "$_unp_log"))"
+fi
+# wiped legacy library (readlink -f FAILURE leg, #1117 a B1): the link
+# is the deployed ONE-LEVEL shape surviving the wipe — the bytes arm
+# fires (the target text still names the legacy library) and the link
+# is removed. Destroys the base fixture: LAST arm of this drive.
+rm -f "${_unp_link:?}"
+ln -s "$_unp_base/bin/protect-projects.sh" "$_unp_link"
+rm -rf "${_unp_base:?}"
+_unp_out="$(_unp_run)" || true
+if printf '%s' "$_unp_out" | grep -q 'Legacy helper symlink removed' &&
+    grep -qF "rm -f $_unp_link" "$_unp_log"; then
+    pass "protect-projects legacy link: wiped library still owned via the bytes arm (#1117 a B1)"
+else
+    fail "protect-projects wiped-base arm broken (out=$_unp_out log=$(cat "$_unp_log"))"
 fi
 
 # Section-level skip arm, host-state-independent direction: with the
