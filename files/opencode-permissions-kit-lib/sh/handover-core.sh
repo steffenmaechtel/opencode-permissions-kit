@@ -84,9 +84,14 @@
 # the #437 fallback keeps the raw prefixed form — the pwd -P join
 # keeps that arm physical-anchored too. (If the kernel cwd cannot be
 # determined at all — the directory deleted under the process — the
-# anchor degenerates to empty; a relative operand from that dead cwd
-# never reaches the walk (the validation [ -e ] refuses it loud
-# first, probed) and absolute operands never join an anchor.)
+# anchor degenerates to empty and the join names a root-anchored
+# /operand nothing resolves. A relative operand from a cwd already
+# dead at VALIDATION is refused loud by the [ -e ] gate before the
+# walk (probed 2026-12-19: chown fails ENOENT, find tolerates
+# silently — the gate is what keeps the class loud); in the
+# validation-to-exec race window the operand reaches and passes the
+# walk harmlessly — the executors fail loud from that same dead cwd.
+# Absolute operands never join an anchor.)
 # Validation refuses the dot/dotdot/slash forms outright (leading
 # dotdot included, see the form gate). String ops only: spaced paths
 # survive.
@@ -95,7 +100,24 @@ _ho_chain_sane() {
     _hcs_path="$1"
     case "$_hcs_path" in
         /*) ;;
-        *) _hcs_path="$(pwd -P)/$_hcs_path" ;;
+        *)
+            # Sentinel-guarded anchor: command substitution strips
+            # trailing LF bytes, so a kernel cwd named with a trailing
+            # LF loses its last byte in a plain $(pwd -P) and the join
+            # names a phantom sibling — the belt passed vacuously
+            # there (probed 2026-12-19, #1119 a S1). The sentinel
+            # carries the cwd through the substitution whole; the
+            # strips peel the sentinel, then pwd's terminating
+            # newline. An undeterminable cwd leaves sentinel-only
+            # output and degenerates to the empty anchor as before.
+            _hcs_anchor="$(
+                pwd -P
+                printf x
+            )"
+            _hcs_anchor="${_hcs_anchor%x}"
+            _hcs_anchor="${_hcs_anchor%?}"
+            _hcs_path="$_hcs_anchor/$_hcs_path"
+            ;;
     esac
     _hcs_path="$(realpath -s "$_hcs_path" 2>/dev/null || printf '%s' "$_hcs_path")"
     _hcs_rest="${_hcs_path#/}"
@@ -540,9 +562,10 @@ handover_core() {
         # admitted: "." and "./x" carry no ".." to consume, and with
         # the kernel-cwd anchor (#948) the walked chain IS the chain
         # the executors resolve — realpath -s strips only the leading
-        # "./", so no form here shifts its verdict between a logical
-        # and a physical cwd reading (the old logical-anchor
-        # over-refusal under a symlinked cwd is gone).
+        # "./". Validation's realpath -m reading and the walk's pwd -P
+        # join AGREE for these forms: the old logical-anchor
+        # over-refusal of "." and "./x" under a symlinked cwd is gone
+        # (they used to refuse there, they pass now).
         case "$_ho_a" in
             */ | */. | *//* | */./* | */.. | */../* | .. | ../*)
                 _ho_err "handover: '$_ho_a_show' carries a slash/dotdot path form — pass the path itself""\

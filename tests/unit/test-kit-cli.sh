@@ -2213,9 +2213,13 @@ fi
 # executor (nothing reaches chown/chmod). #948 anchors the walk at
 # the kernel cwd (pwd -P) — the symlinked-cwd pins below judge the
 # PHYSICAL chain, and the dry-run preview reads the same verdict the
-# real run acts on. Every sh -c arm sources $HOCORE first: dash has
-# no export -f, an unsourced arm dies rc 127 and a !-driven refuse
-# pin passes vacuously (the fixed #948 test defect).
+# real run acts on. Every sh -c arm that CALLS the walk sources
+# $HOCORE inside the arm (dash has no export -f — an unsourced arm
+# dies rc 127 and a !-driven refuse pin passes vacuously; the fixed
+# #948 test defect). The executor-loop arm below assembles
+# differently: extract_func inlines the walk's definitions, no
+# sourcing, and its refuse is rc/grep-based (immune to the 127
+# vacuity).
 HO_WALK="$WORK/ho-walk"
 mkdir -p "$HO_WALK/real/tree"
 : >"$HO_WALK/real/tree/file"
@@ -2254,6 +2258,25 @@ if (. "$HOCORE" && cd "$HO_WALK/link-parent" && _ho_chain_sane "../link-parent/t
     fail "chain walk: from a symlinked cwd a kernel-chain link refuses (#948)"
 else
     pass "chain walk: from a symlinked cwd a kernel-chain link refuses (#948)"
+fi
+# a S1: the anchor survives an LF-named kernel cwd — command
+# substitution strips trailing LF bytes, so a plain $(pwd -P) join
+# lost the name's last byte, named a phantom sibling and the belt
+# passed vacuously there (probed 2026-12-19); the sentinel-guarded
+# anchor keeps the byte and judges the real chain
+_s1_nl="$(printf '\012X')"
+_s1_nl=${_s1_nl%X}
+mkdir -p "$HO_WALK/lfproj$_s1_nl/real"
+ln -s "$HO_WALK/real" "$HO_WALK/lfproj$_s1_nl/link"
+if (. "$HOCORE" && cd "$HO_WALK/lfproj$_s1_nl" && _ho_chain_sane link/tree); then
+    fail "chain walk: an LF-named cwd keeps the anchor faithful (#1119 a S1)"
+else
+    pass "chain walk: an LF-named cwd keeps the anchor faithful (#1119 a S1)"
+fi
+if (. "$HOCORE" && cd "$HO_WALK/lfproj$_s1_nl" && _ho_chain_sane real); then
+    pass "chain walk: an LF-named cwd admits a clean relative operand (#1119 a S1)"
+else
+    fail "chain walk: an LF-named cwd must admit a clean relative operand (#1119 a S1)"
 fi
 # The realpath-absent fallback (#437 a C4): a PATH-shadowed FAILING
 # realpath drives the || printf arm — the walk runs on the raw prefixed
@@ -2350,9 +2373,11 @@ for _leaddot in ".." "../real/tree"; do
     esac
 done
 # the dot-LEADING forms stay admitted (#926 commission edge): the new
-# gate arm must not swallow "." / "./x" — they carry no ".." to consume
-# and the lexical join keeps any symlink inside the walked chain, so a
-# symlinked cwd over-refuses there (never under). Both dry-run clean
+# gate arm must not swallow "." / "./x" — they carry no ".." to
+# consume, and since #948 the walk anchors at the kernel cwd, so these
+# forms judge the PHYSICAL chain (this comment's pre-#948 text claimed
+# a symlinked cwd over-refuses here — that over-refusal is gone; the
+# symlinked-cwd pins above pin the new behavior). Both dry-run clean
 # from a PHYSICAL cwd and hand the plan back (rc 0, "would hand over").
 for _plaindot in "." "./tree"; do
     _pd_rc=0
