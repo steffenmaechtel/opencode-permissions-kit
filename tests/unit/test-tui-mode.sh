@@ -111,9 +111,11 @@ check "bypass warning renders in the theme error color" \
 # #825 W6: optional-chaining parity with the 2x twin (#661 P5) — an
 # undefined api.theme.current used to throw into the render catch and
 # vanish the bypass WARNING row (the exact case the row exists for).
-check "1x plugin reads theme tokens via optional chaining (W6, the 2x twin's P5 hardening)" \
-    grep -qF 'theme?.error' "$PLUGIN" &&
-    grep -qF 'theme?.info' "$PLUGIN" &&
+check "1x plugin reads theme tokens via optional chaining: error (W6, the 2x twin's P5 hardening)" \
+    grep -qF 'theme?.error' "$PLUGIN"
+check "1x plugin reads theme tokens via optional chaining: info (W6, the 2x twin's P5 hardening)" \
+    grep -qF 'theme?.info' "$PLUGIN"
+check "1x plugin reads theme tokens via optional chaining: textMuted (W6, the 2x twin's P5 hardening)" \
     grep -qF 'theme?.textMuted' "$PLUGIN"
 check "plugin wording: with ddev/docker" \
     grep -q '"with ddev/docker"' "$PLUGIN"
@@ -324,7 +326,7 @@ check_absent "register: JSONC input — legacy v1 entry dropped" \
     "$T2X/cli2.json" -qF '"package": "/usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx"'
 _t2x_unreg_rc=0
 python3 "$REGISTER" "$T2X/cli2.json" unregister /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx || _t2x_unreg_rc=$?
-check "unregister: removes the kit entry, keeps the rest (register exits 0)" \
+check "unregister: removes the kit entry, keeps the rest (unregister exits 0)" \
     test "$_t2x_unreg_rc" -eq 0
 check_absent "unregister: the kit entry is removed" \
     "$T2X/cli2.json" -qF kit-mode-2x.tsx
