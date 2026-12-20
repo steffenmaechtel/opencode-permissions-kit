@@ -798,14 +798,15 @@ renderer's stdout channel — with an intact ui.sh and with the
 dispatcher's plain damaged-library fallback alike (issue #978: the
 fallback mirrors sh/ui.sh's channels, so a partially deployed kit
 never shifts severities between streams); the stdout discriminator
-above is unaffected because the row is not a verdict line. This
-channel split is doctrine (decision record: issue #1111): every
-`ui_*` severity renders on stdout by design — `ui_error`'s hard
-aborts included — while stderr stays reserved for the documented
-exception surface only: the entry guards' bare-echo wiring-abort
-repair hints (`fix: sudo opk update`) and `ui_confirm`'s prompts.
-The same guards cover the
-found-but-unreadable shape (issue #946): an existing-but-unreadable
+above is unaffected because the row is not a verdict line. This is
+the ui renderer's channel doctrine by design (decision record: issue
+#1111): every `ui_*` severity helper renders on stdout by design —
+`ui_error`'s hard aborts included — while stderr stays reserved for
+the exception surface alone: the entry guards' bare-echo wiring-abort
+repair hints (`fix: sudo opk update`) and the question helpers'
+prompts (`ui_confirm`, `ui_ask`, `ui_menu`, the no-terminal abort row
+included). The same guards cover the found-but-unreadable shape
+(issue #946): an existing-but-unreadable
 entry script or sourced library (e.g. a half-deployed kit leaving a
 file root-owned 0600) refuses with the readable-guard line ("…
 exists but is not readable for this user" names the cause, with the
