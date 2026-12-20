@@ -893,6 +893,12 @@ check_fail "dangling refusal: no fresh export rode the bypass (alpha never start
 check_fail "the dangling refusal leaves no staging dir behind" \
     test -e "$WORK/backups/ddev-migration-20991231-235959/.root-stage"
 # remove the fixture dir so the suites below resume $DUMP_DIR again
+# (the manifest-deletion handoff, #1128 a F-1: this block deleted
+# $DUMP_DIR/manifest.conf without restoring it — 4e's `>>` append
+# recreates it BEFORE its export run, so the resume probe re-admits
+# $DUMP_DIR and 4e's counts hold; a section inserted BETWEEN this block
+# and 4e that runs an export first would strand 4e's checks on a stale
+# dir — the fresh-dir path)
 rm -rf "${WORK:?}/backups/ddev-migration-20991231-235959"
 
 # --- 4d3. the seed read classifies + bounds (#984 a D2, construct pins) ----------------
