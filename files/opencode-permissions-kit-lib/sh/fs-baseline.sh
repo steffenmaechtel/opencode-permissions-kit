@@ -31,8 +31,14 @@ _fsb_sudo() { ${FS_SUDO-sudo} "$@"; }
 # it: other-x, the dir's own group is <group> with group-x, or a named
 # group ACL entry grants x. Bit-level only (no probe user) — callers
 # that know the agent user may prefer the exact probe in
-# fs_ensure_traversable below.
+# fs_ensure_traversable below. A symlink operand is NEVER "already
+# traversable": stat reads the link's own mode (lrwxrwxrwx on Linux —
+# meaningless bits), the bit-level view below would wave every link
+# through as a silent skip, and the probe arm's test -x follows it —
+# so a link returns "needs grant" and the walk's act-side [ -L ]
+# recheck skips it loud (#1019).
 _fsb_ancestor_traversable() {
+    [ -L "$1" ] && return 1
     _fsba_mode=$(stat -c %A "$1" 2>/dev/null) || return 1
     # other x: the literal x OR the sticky-bit form t (/tmp); group x:
     # the literal x OR the setgid form s (the kit's own 2775 dirs).
@@ -61,7 +67,12 @@ _fsb_ancestor_traversable() {
 # [user] switches the per-ancestor check to an exact probe
 # (sudo -u <user> test -x); without it (or with FS_SUDO="", tests) the
 # bit-level heuristic above applies. Best-effort: ancestors on ACL-less
-# filesystems only warn and never abort the baseline.
+# filesystems only warn and never abort the baseline. Symlinked
+# ancestors are never granted through (#1019, the #990 idiom): a link
+# the gate reports as needing the grant skips with a warn (a probe-arm
+# link whose target is already traversable needs nothing and passes
+# silently), and the act's -P closes the spawn-length swap window
+# (probed boundary in the act comment below).
 fs_ensure_traversable() {
     fsb_root="$1"
     # Render strip (issue #1012 d AD2, the #846 idiom): the conf-derived
@@ -81,7 +92,30 @@ fs_ensure_traversable() {
             _fsb_ancestor_traversable "$fsb_d" "$fsb_group" && fsb_need=0
         fi
         if [ "$fsb_need" = 1 ]; then
-            if _fsb_sudo setfacl -m "g:$fsb_group:X" "$fsb_d" 2>/dev/null; then
+            # Paired [ -L ] recheck immediately before the act (issue
+            # #1019, the #990 idiom — the heal-pin per-act template):
+            # setfacl follows a symlink operand (probed: the grant
+            # lands on the link's target). Both gate arms can land a
+            # link here — the probe arm's test -x follows it, the
+            # bit-level arm reports it through the gate head — and the
+            # gate→act window spans a probe sudo spawn, so a swap into
+            # it would grant the dereferenced target. Links are never
+            # granted through: warn and skip (best-effort like the
+            # whole walk; the _fsb_heal_skip row shape). The act
+            # carries -P (pr-01135 a F1, the heal-pin idiom; probed on
+            # acl 2.3.2 — a link operand is a silent rc-0 no-op, real
+            # dirs unchanged), closing the setfacl-spawn leg the way
+            # the heal pin closes its own: a swap landing during the
+            # spawn itself leaves a no-op whose success row prints over
+            # a grant that never landed — a missing grant, never a
+            # misplaced one. acl builds that ignore -P (the 2.2.x-era
+            # boundary the heal-pin comment records) fall back to that
+            # spawn-length dereference window (no atomic check-and-act
+            # in POSIX sh).
+            if [ -L "$fsb_d" ]; then
+                printf '%s\n' "  WARNING: traversal grant skipped on $(printf '%s' "$fsb_d" | tr -d '\000-\037\177')""\
+ (symlinked path — not followed)" >&2
+            elif _fsb_sudo setfacl -P -m "g:$fsb_group:X" "$fsb_d" 2>/dev/null; then
                 printf '%s\n' "  traverse ACL g:$fsb_group on $(printf '%s' "$fsb_d" | tr -d '\000-\037\177')""\
  (x only — dir stays non-listable)" >&2
             else

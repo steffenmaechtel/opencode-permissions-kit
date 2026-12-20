@@ -42,7 +42,7 @@ _trap_cleanup() {
     rm -rf "${WORK:-}" "${TR:-}" "${V9ROOT:-}" "${STUBBIN:-}" \
         "${_bstub:-}" "${SW:-}" "${F1DIR:-}" "${F1STUB:-}" \
         "${F1SP:-}" "${F1SPD:-}" "${F1SPS:-}" "${F12S:-}" \
-        "${F14S:-}" "${F14B:-}"
+        "${F14S:-}" "${F14B:-}" "${TR1019:-}" "${STUB1019:-}"
 }
 trap _trap_cleanup EXIT INT TERM
 
@@ -486,17 +486,19 @@ else
 fi
 # AD2 + AC4-style count (issue #1012 d AD2, e AE7, c AC4): COUNT-based
 # over the function's own range — the arming + the two ancestor strips
-# carry `| tr -d` (3); the warn row's root render reads the ARMED copy
-# since AE7 (which also corrects the fold commit's mechanism wording).
-# An existence-only needle stayed green when ONE row reverted (probed
-# in this wave's sabotage). The empty-match guard follows the suite's
-# own sibling pattern (#1012 e AE4: a set -e count-0 abort would kill
-# the suite pre-tally).
+# + the symlink-skip warn row carry `| tr -d` (4; the skip row is the
+# #1019 walk lane and renders its own armed copy like its siblings).
+# The warn row's root render reads the ARMED copy since AE7 (which also
+# corrects the fold commit's mechanism wording). An existence-only
+# needle stayed green when ONE row reverted (probed in this wave's
+# sabotage). The empty-match guard follows the suite's own sibling
+# pattern (#1012 e AE4: a set -e count-0 abort would kill the suite
+# pre-tally).
 _fsb_ad2_n="$(sed -n '/^fs_ensure_traversable() {/,/^}$/p' "$LIB" | grep -cF '| tr -d' || true)"
-if [ "${_fsb_ad2_n:-0}" -eq 3 ]; then
+if [ "${_fsb_ad2_n:-0}" -eq 4 ]; then
     pass "fs-baseline arms the traverse rows with display copies (#1012 d AD2, e AE7)"
 else
-    fail "fs-baseline: the traverse strip family found ${_fsb_ad2_n:-0} of 3 (#1012 d AD2, e AE7)"
+    fail "fs-baseline: the traverse strip family found ${_fsb_ad2_n:-0} of 4 (#1012 d AD2, e AE7)"
 fi
 
 # AC1 behavioral pin (issue #1012 c AC1): the heal display copy is armed
@@ -1110,6 +1112,65 @@ FS_SUDO="" sh -c '. "$1" && fs_baseline_root "$2" "$3"' _ "$LIB" "$TR/gx/proj" "
 _n=$(getfacl -p "$TR" 2>/dev/null | grep -c "^group:$GRP:--x" || true)
 assert_eq "traverse grant is idempotent (single ACL entry)" "1" "$_n"
 rm -rf "$TR"
+
+# --- 7a. the walk never grants through a symlinked ancestor (#1019) ------------------
+# The walk carries three link defenses: the gate treats a link as
+# needing the grant (its own stat view reads the link's meaningless
+# lrwxrwxrwx; the head returns 1), the act pairs with an immediate
+# [ -L ] recheck, and the act's -P makes a setfacl call on a link
+# operand a silent no-op (pr-01135 a F1). The drive stubs setfacl to a
+# marker (the V9
+# idiom — logging stub, no delegation; the stub bakes the marker's
+# absolute path at write time) and walks a root whose FIRST ancestor is
+# a symlink: the act must skip that ancestor loud and still grant the
+# plain ancestor behind it — the walk continues past the skip
+# (best-effort, never aborts). On the stubbed path nothing real is
+# ACL'd — the marker IS the evidence. (The probe arm shares the
+# act-side recheck; driving it needs sudo, which stays e2e territory.)
+TR1019=$(mktemp -d)
+STUB1019=$(mktemp -d)
+mkdir -p "$TR1019/target/root"
+chmod 700 "$TR1019/target" "$TR1019/target/root" "$TR1019"
+ln -s "$TR1019/target" "$TR1019/jail"
+cat >"$STUB1019/setfacl" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >> "$TR1019/marker"
+EOF
+chmod +x "$STUB1019/setfacl"
+_d1019_rc=0
+FS_SUDO="" PATH="$STUB1019:$PATH" \
+    sh -c '. "$1" && fs_ensure_traversable "$2" "$3"' _ "$LIB" \
+    "$TR1019/jail/root" "$GRP" >"$TR1019/out" 2>"$TR1019/err" || _d1019_rc=$?
+_d1019_n="$(grep -cxF -- "-P -m g:$GRP:X $TR1019" "$TR1019/marker" || true)"
+assert_eq "the walk continues past the link skip: the plain ancestor gets its grant (#1019)" \
+    "1" "$_d1019_n"
+if grep -qxF -- "-P -m g:$GRP:X $TR1019/jail" "$TR1019/marker"; then
+    fail "the symlinked ancestor must not receive the grant act (#1019)"
+else
+    pass "the symlinked ancestor must not receive the grant act (#1019)"
+fi
+# Leg 3 guards the resolve-then-grant direction (the walk passing the
+# link's target as the operand); the setfacl dereference of a link
+# operand is unobservable through the logging stub — the absence of the
+# link operand (the leg above) plus the act's -P carry that lane.
+if grep -qF -- "$TR1019/target" "$TR1019/marker"; then
+    fail "the link's target must not receive the grant act — no dereference (#1019)"
+else
+    pass "the link's target must not receive the grant act — no dereference (#1019)"
+fi
+# The needle is byte-exact from "traversal" through the tail fragment
+# (path and tail included): a lost tail fragment or an unfolded
+# dq-splice splits the phrase across lines and reds here — the
+# existence-only head-phrase needle stayed green over both
+# (pr-01135 a F3, the AD2 comment's lesson). The row's "  WARNING: "
+# prefix is the sibling-row shape constant, not pinned by this needle.
+if grep -qF "traversal grant skipped on $TR1019/jail (symlinked path — not followed)" "$TR1019/err"; then
+    pass "the skip warns loud with the ancestor's path (#1019)"
+else
+    fail "the skip must warn loud with the ancestor's path (#1019) — got: $(cat "$TR1019/err")"
+fi
+assert_eq "the skip is not a failure — the walk stays best-effort, rc 0 (#1019)" "0" "$_d1019_rc"
+rm -rf "$TR1019" "$STUB1019"
 
 # --- 7b. mid-batch failure fails the baseline (0.0.44a V9) ---------------------------
 # One failing setfacl entry MID-batch must fail the pass: the inner xargs
