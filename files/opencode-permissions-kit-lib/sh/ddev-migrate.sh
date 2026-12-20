@@ -58,11 +58,23 @@ _ddev_migrate_scan_registry() {
             line = $0
             sub(/^[ \t]+/, "", line)
             if (line ~ /^#/) next
+            # Comment-after-value is a yaml spelling ddev resolves (the
+            # sibling scalar readers convention, #843 settle): ` # note`
+            # resolves away — on the name key AND on the approot line,
+            # whose old verbatim value dropped the project from the
+            # export candidates (#1126 a A3). A glued `#` stays part of
+            # the path; a quoted value carrying ` #` is the admitted
+            # wider-than-valid trade the family already accepts.
+            sub(/[[:space:]]+#.*$/, "", line)
             if (line ~ /^[^ \t:]+:[[:space:]]*$/) {
                 name = line; sub(/:.*/, "", name)
             } else if (line ~ /^approot:/) {
                 sub(/^approot:[[:space:]]*/, "", line)
                 gsub(/"/, "", line)
+                # Trailing whitespace is excluded from yaml plain
+                # scalars — trim like the sibling readers before the
+                # emit (#1126 a A3).
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
                 if (name != "" && line != "") printf "%s|%s\n", name, line
             }
         }

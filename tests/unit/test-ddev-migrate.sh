@@ -105,6 +105,30 @@ assert_eq "registry parser reads name|approot pairs (quoted + unquoted)" \
 beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta
 outside|/var/tmp/opencode-ddev-mig-roots/srv/other/outside" "$RESULT"
 
+# issue #1126 a A3 (pr-1126 round a): the registry approot reader
+# strips the yaml comment-after-value spelling and trims trailing
+# whitespace like its sibling scalar readers — a hand-edited registry
+# line used to emit a corrupted approot and the project dropped from
+# the export candidates. A glued `#` stays part of the path (#843
+# settle convention). The trailing-whitespace case rides a printf
+# append so the load-bearing bytes stay visible (\040 spells).
+mkdir -p "$WORK/reg934/.ddev"
+cat >"$WORK/reg934/.ddev/project_list.yaml" <<'YML'
+shop:
+    approot: /tmp/reg934-shop   # hand note
+api934: # inline note
+    approot: /tmp/reg934-api
+glue:
+    approot: /tmp/reg934-glue#tag
+YML
+printf 'tws:\n    approot: /tmp/reg934-tws\040\040\040\n' >>"$WORK/reg934/.ddev/project_list.yaml"
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/reg934/.ddev") || true
+assert_eq "registry: approot comment + trailing whitespace read clean (#1126 a A3)" \
+    "shop|/tmp/reg934-shop
+api934|/tmp/reg934-api
+glue|/tmp/reg934-glue#tag
+tws|/tmp/reg934-tws" "$RESULT"
+
 # --- 2. root filter --------------------------------------------------------------
 
 # Fixtures are written sandboxed at the source (maintainer directive
