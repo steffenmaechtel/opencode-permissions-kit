@@ -1532,6 +1532,101 @@ else
     fail "status.sh: gap function extractable (W15)"
 fi
 
+# --- issue #1130: a planted manifest.conf symlink renders the tamper row -------
+# The NONE arm's old [ ! -f ] gate FOLLOWED a planted link to its regular
+# target: the export refused the plant loudly while the status page stayed
+# silent (the count site classifies regular-only, the gap probe answers "no
+# manifest" the same way). The dedicated link arm names the tamper — no
+# registry gate, bad severity. Functional drive of _st_dbdump_gap (extracted
+# like the W15 block above): the gap probe is stubbed rc 1 (no INCOMPLETE
+# verdict), the ui printers write helper-tagged markers to a file — the
+# drive runs in a subshell, variables do not propagate out (the #158
+# redirect rule), and the helper tag pins the SEVERITY contract (bad, not
+# warn) together with the row (the leg-specific-phrase duty, #520 a B1).
+_1130_fn=$(extract_func "$STATUS_CORE" _st_dbdump_gap)
+if [ -n "$_1130_fn" ]; then
+    pass "status.sh: gap function extractable for the planted-link drive (#1130)"
+    _1130_work="$WORK/issue-1130"
+    mkdir -p "${_1130_work:?}"
+    _1130_reg=""
+    _1130_out=""
+    _1130_run() {
+        _1130_out="$1"
+        (
+            PATH='/usr/bin:/bin'
+            export PATH
+            _mig_root=""
+            ddev_migrate_gap() { return 1; }
+            ddev_migrate_projects() {
+                if [ -n "$_1130_reg" ]; then printf '%s\n' "$_1130_reg"; fi
+            }
+            ddev_migrate_home() { printf '%s' '/home/some-user-max-mustermann/x'; }
+            ui_kv_bad() { printf 'BAD %s\n' "$*" >>"$_1130_out"; }
+            ui_kv_warn() { printf 'WARN %s\n' "$*" >>"$_1130_out"; }
+            ui_detail() { printf 'DETAIL %s\n' "$*" >>"$_1130_out"; }
+            eval "$_1130_fn"
+            printf '/var/tmp/one\n' | _st_dbdump_gap devuser || true
+        ) >/dev/null 2>&1
+    }
+    # Arm 1: link to a REGULAR target (the issue's plant) — TAMPERED row,
+    # no registry needed, and nothing on the warn channel.
+    mkdir -p "${_1130_work:?}/sym/dump"
+    printf 'OK|seeded|\n' >"${_1130_work:?}/sym/target.conf"
+    ln -s "${_1130_work:?}/sym/target.conf" "${_1130_work:?}/sym/dump/manifest.conf"
+    _mig_dir="${_1130_work:?}/sym/dump"
+    : >"${_1130_work:?}/sym/out"
+    _1130_run "${_1130_work:?}/sym/out"
+    if grep -q "BAD db dumps TAMPERED — manifest.conf is a symlink (dump)" "${_1130_work:?}/sym/out" &&
+        ! grep -q '^WARN' "${_1130_work:?}/sym/out"; then
+        pass "planted manifest symlink (regular target) renders the bad TAMPERED row without a registry (#1130)"
+    else
+        fail "planted manifest symlink (regular target) silent or mislabeled (#1130, out=$(cat "${_1130_work:?}/sym/out"))"
+    fi
+    # Arm 2: a DANGLING link is the same tamper (the export seed gate's
+    # -e || -L disjunction refuses both spellings — the status row matches).
+    mkdir -p "${_1130_work:?}/dang/dump"
+    ln -s "${_1130_work:?}/dang/nowhere/manifest.real" "${_1130_work:?}/dang/dump/manifest.conf"
+    _mig_dir="${_1130_work:?}/dang/dump"
+    : >"${_1130_work:?}/dang/out"
+    _1130_run "${_1130_work:?}/dang/out"
+    if grep -q '^BAD db dumps TAMPERED' "${_1130_work:?}/dang/out" &&
+        ! grep -q '^WARN' "${_1130_work:?}/dang/out"; then
+        pass "dangling manifest symlink renders the bad TAMPERED row too (#1130)"
+    else
+        fail "dangling manifest symlink silent or mislabeled (#1130, out=$(cat "${_1130_work:?}/dang/out"))"
+    fi
+    # Arm 3: a REGULAR manifest with no gap and an empty registry stays
+    # row-free — the new arm must not widen loudness over the quiet state.
+    mkdir -p "${_1130_work:?}/reg/dump"
+    printf 'OK|proj|\n' >"${_1130_work:?}/reg/dump/manifest.conf"
+    _mig_dir="${_1130_work:?}/reg/dump"
+    : >"${_1130_work:?}/reg/out"
+    _1130_run "${_1130_work:?}/reg/out"
+    if [ ! -s "${_1130_work:?}/reg/out" ]; then
+        pass "regular manifest, no gap, empty registry stays row-free (#1130 over-loudness guard)"
+    else
+        fail "regular manifest state grew rows it must not carry (#1130, out=$(cat "${_1130_work:?}/reg/out"))"
+    fi
+    # Arm 4: a MISSING manifest with a populated registry keeps the
+    # pre-existing NONE warn row — the arm moved, its behavior did not.
+    mkdir -p "${_1130_work:?}/none/dump"
+    _mig_dir="${_1130_work:?}/none/dump"
+    _1130_reg='proj|/home/some-user-max-mustermann/one'
+    : >"${_1130_work:?}/none/out"
+    _1130_run "${_1130_work:?}/none/out"
+    if grep -q '^WARN db dumps NONE —' "${_1130_work:?}/none/out" &&
+        ! grep -q '^BAD' "${_1130_work:?}/none/out"; then
+        pass "missing manifest with a populated registry keeps the NONE warn row (#1130 behavior preserved)"
+    else
+        fail "NONE arm regressed by the link-arm insertion (#1130, out=$(cat "${_1130_work:?}/none/out"))"
+    fi
+    rm -rf "${_1130_work:?}"
+    # no state left behind for a later _st_dbdump_gap drive (#1131 a C3)
+    unset _mig_dir _1130_reg _1130_work _1130_fn _1130_out
+else
+    fail "status.sh: gap function extractable for the planted-link drive (#1130)"
+fi
+
 # --- 0.0.45c S3 / 0.0.45d W3: sudo-rules audit flags ANY listing, locale-proof --
 # The old regex ('\((ALL|opencode)[^)]*\)') printed the green "none for
 # opencode" for a manual `(root)` or `(dev)` grant — the exact later-

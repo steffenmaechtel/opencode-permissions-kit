@@ -2236,8 +2236,27 @@ _st_dbdump_gap() {
         ui_detail "missing databases stay in the old daemon — bridge them (docs/troubleshooting.md,"
         ui_detail "'My databases are gone after the install'); check:"
         ui_detail "  $LIBDIR/bin/ddev-migrate registry $_stg_user <configured-root>"
+    elif [ -n "$_mig_dir" ] && [ -L "$_mig_dir/manifest.conf" ]; then
+        # Planted manifest.conf SYMLINK, dangling or not (issue #1130, the
+        # last open gate site of the #1128 manifest census): the count site
+        # above classifies regular-only (find -type f) and the gap probe
+        # answers "no manifest" the same way, while this arm's old [ ! -f ]
+        # gate FOLLOWED the link to its regular target — the status page
+        # stayed silent and the operator hit the export's loud REFUSED
+        # stall with no explanation. A manifest position carrying a LINK is
+        # tampering at this layer (the export's seed gate refuses exactly
+        # that shape, ddev-migrate.sh's -e || -L disjunction), so the row
+        # renders without a registry gate (unlike the NONE arm below — the
+        # section's own reachability gates still apply): the oddity is the
+        # finding, and bad severity (the export cannot run over it).
+        ui_kv_bad "db dumps" "TAMPERED — manifest.conf is a symlink (${_mig_dir##*/})"
+        ui_detail "the export refuses to run over a planted manifest link (tampering?);"
+        ui_detail "inspect the link, remove it or restore the real manifest, then re-export:"
+        ui_detail "  sudo $LIBDIR/bin/ddev-migrate export $_stg_user <configured-root>"
     elif [ -z "$_mig_dir" ] || [ ! -f "$_mig_dir/manifest.conf" ]; then
         # no manifest at all: warn only when the registry HAS projects
+        # (link states never reach this arm — the TAMPERED arm above
+        # preempts them; keep it that way, #1130)
         _mig_reg=$(ddev_migrate_projects "$(ddev_migrate_home "$_stg_user")/.ddev" "$@" 2>/dev/null |
             grep -c . || true)
         _mig_reg=${_mig_reg:-0}
