@@ -574,7 +574,13 @@ assert_eq "already-opencode branch runs the real ddev (no sudo, no recursion)" \
 # --- 2b. _opk_json_get stderr contract (#244 c S3) -----------------------------
 # Expected misses are silent and empty (except: pass — the empty-on-miss
 # stdout contract is untouched); a broken interpreter's own diagnostic
-# passes through instead of being discarded.
+# passes through instead of being discarded. The three empty-expectation
+# pins below source $FUNC without the BU/JG gate — classified
+# deliberately (#1132 c G2): this block's first capture dots the file
+# directly, so a harness death aborts the set -e suite before the later
+# pins run at all, and the sh -c pins' companion stderr checks red on
+# the same death — no suite-green-on-death path; a gate here would
+# guard only a mid-run file vanishing, not a realistic harness shape.
 GJ_OUT=$(. "$FUNC" && _opk_json_get '{"raw":{"primary_url":"https://x.y"}}' primary_url 2>"$TMPDIR/gj.err")
 assert_eq "_opk_json_get returns the string at .raw.<key>" "https://x.y" "$GJ_OUT"
 if [ ! -s "$TMPDIR/gj.err" ]; then
@@ -697,11 +703,31 @@ check_fail "function file no longer uses the FULLURL debug contract" \
 
 # describe→URL mapping, functional: the fixture mirrors the fields ddev
 # emits for a running project (config-derived fields exist even when
-# stopped). BU <json> <cmd> [arg] runs _opk_browser_url on the fixture.
+# stopped). BU <json> <cmd> [args...] runs _opk_browser_url on the
+# fixture — args pass through, so multi-word launch operand shapes
+# (`launch -m :8025`) reach the function untruncated. A missing function
+# file prints a marker instead of an empty output, so BU's
+# empty-expectation pins red on harness death rather than passing
+# vacuously (#1132 a M2) — the gate runs in the suite shell, before the
+# child: dash's dot aborts the child on a missing file, so an in-child
+# `||` marker would never fire. JG carries the same gate for the
+# empty-expectation json_get routing pin (#1132 b F1).
 DJ='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site","mailpit_https_url":"https://fake-project.ddev.site:8026","mailpit_url":"http://fake-project.ddev.site:8025","xhgui_status":"enabled","xhgui_https_url":"https://fake-project.ddev.site:8443","xhgui_url":"http://fake-project.ddev.site:8442","services":{"phpmyadmin":{"https_url":"https://fake-project.ddev.site:8036"}}},"level":"info","msg":"fake"}'
 DJ_HTTP='{"raw":{"status":"running","primary_url":"http://fake-project.ddev.site:8080","mailpit_https_url":"https://fake-project.ddev.site:8026","mailpit_url":"http://fake-project.ddev.site:8025"},"level":"info","msg":"fake"}'
 DJ_NOX='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site","xhgui_status":"disabled"},"level":"info","msg":"fake"}'
-BU() { sh -c '. "$1" && _opk_browser_url "$2" "$3" "$4"' _ "$FUNC" "$1" "$2" "${3:-}"; }
+# #934 D8: describes WITHOUT the composed fields — the launch arms must
+# degrade to empty output (the plain-run fallback), never print bare
+# fragments. DJ_NOBASE lacks every URL field, DJ_NOMAIL keeps the primary
+# URL but lacks the mailpit pair (the -m override empties the base).
+DJ_NOBASE='{"raw":{"status":"running"},"level":"info","msg":"fake"}'
+DJ_NOMAIL='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site"},"level":"info","msg":"fake"}'
+BU() {
+    [ -f "$FUNC" ] || {
+        echo "bu: sourcing failed"
+        exit 90
+    }
+    sh -c '. "$1" && shift && _opk_browser_url "$@"' _ "$FUNC" "$@"
+}
 assert_eq "url: bare launch is the primary URL" \
     "https://fake-project.ddev.site" "$(BU "$DJ" launch)"
 assert_eq "url: launch <path> appends the path" \
@@ -732,11 +758,33 @@ assert_eq "url: phpmyadmin comes from the describe service" \
     "https://fake-project.ddev.site:8036" "$(BU "$DJ" phpmyadmin)"
 assert_eq "url: adminer without a describe service falls back to plain run" \
     "" "$(BU "$DJ" adminer)"
+# #934 D8: an empty base must degrade to the plain-run fallback (empty
+# output), never compose a bare fragment for the browser opener. The
+# guard sits after the flag loop, so every operand spelling degrades.
+assert_eq "url: launch :<port> without a primary_url falls back to plain run (#934 D8)" \
+    "" "$(BU "$DJ_NOBASE" launch :8080)"
+assert_eq "url: launch <path> without a primary_url falls back to plain run (#934 D8)" \
+    "" "$(BU "$DJ_NOBASE" launch /typo3)"
+assert_eq "url: launch -m without mailpit fields falls back to plain run (#934 D8)" \
+    "" "$(BU "$DJ_NOMAIL" launch -m :8025)"
+assert_eq "url: launch <full-url> without a primary_url falls back to plain run (#934 D8)" \
+    "" "$(BU "$DJ_NOBASE" launch https://elsewhere.example/sub)"
 assert_eq "url: json field extraction of a nested path" \
     "https://fake-project.ddev.site:8036" \
     "$(sh -c '. "$1" && _opk_json_get "$2" services phpmyadmin https_url' _ "$FUNC" "$DJ")"
+# The empty-expectation json_get pin carries BU's dash-proof gate: an
+# ungated sourcing death yields empty output and this pin would pass
+# vacuously (#1132 b F1). Its non-empty sibling above needs no gate — a
+# dead harness reds it by expectation.
+JG() {
+    [ -f "$FUNC" ] || {
+        echo "jg: sourcing failed"
+        exit 90
+    }
+    sh -c '. "$1" && _opk_json_get "$2" services adminer https_url' _ "$FUNC" "$1"
+}
 assert_eq "url: json field extraction of a missing path is empty" \
-    "" "$(sh -c '. "$1" && _opk_json_get "$2" services adminer https_url' _ "$FUNC" "$DJ")"
+    "" "$(JG "$DJ")"
 
 # --- 3a-2. browser-command routing (issue #20 follow-up: mailpit/phpmyadmin) ---
 # Functional against _opk_is_browser_cmd: the default list, the xhgui

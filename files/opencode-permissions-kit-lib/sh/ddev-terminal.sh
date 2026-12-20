@@ -148,6 +148,18 @@ _opk_browser_url() {
                 esac
                 shift
             done
+            # No usable base in describe (absent or empty — router down,
+            # project not configured): the composing arms below would
+            # print bare fragments (":<port>" / "/path") for the browser
+            # opener, and the full-URL arm would open its operand even
+            # without a usable base. Empty output instead sends the
+            # caller to its plain-run fallback, the same degradation as a
+            # missing add-on URL (issue #934 D8). The guard sits after
+            # the flag loop: the -m override above is the last arm that
+            # can empty the base. The full-URL operand degrades with it —
+            # the plain run keeps the command working, the browser stays
+            # closed (ddev's own open is interop-blocked as opencode).
+            [ -n "$_opk_bl_base" ] || return 0
             case "${1:-}" in
                 "") printf '%s\n' "$_opk_bl_base" ;;
                 http://* | https://*) printf '%s\n' "$1" ;;

@@ -35,7 +35,8 @@ that needs Windows interop, exactly what the agent must not have. The
    add-on commands like `phpmyadmin` to `raw.services.<name>.https_url`.
    A stopped project is started first.
 2. Commands whose URL describe does not carry (add-on not yet installed,
-   custom project commands without a matching service) **plain-run as
+   custom project commands without a matching service, a `launch` whose
+   document carries no `raw.primary_url`) **plain-run as
    `opencode`**: output, prompts and exit code pass through; only the
    browser open is skipped.
 3. The URL is printed and opened **as you** (`explorer.exe`, falling back to
