@@ -342,9 +342,14 @@ _ddev_migrate_list_has_db() {
         # resolves (issue #934 D1) — trimmed / continuation-joined
         # below, so the omission reads as ddev resolves it. The
         # remaining admitted class beyond the valid shapes (degenerate
-        # quotes, glued `key :value`) lands only on configs ddev
-        # rejects outright (the over-skip direction is safe: the
-        # skipped export would have failed loudly).
+        # quotes, glued `key :value`, and an UNCLOSED flow list — the
+        # join below runs to EOF or the next `]`, which can sit in a
+        # later value, so a standalone `db` token there misreads as an
+        # omit hit) lands only on configs ddev rejects outright. The
+        # over-skip direction is safe: no dump is taken from a broken
+        # project; on an unclosed list the SKIP row replaces the loud
+        # ddev failure with a wrong reason (accepted residual,
+        # #1126 a A1).
         $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
@@ -360,9 +365,9 @@ _ddev_migrate_list_has_db() {
                 # spelling ddev resolves to both items (issue #934
                 # D1): the first-fragment exit dropped every
                 # continuation item and the db omission went unseen.
-                # Join lines until the closing bracket; comments and
-                # CR are stripped per line (getline records bypass the
-                # main-loop CRLF guard and the in-arm strips).
+                # Join lines until the closing bracket. getline records
+                # bypass the main-loop CRLF guard, so the strips below
+                # carry CR and comments for them per line.
                 sub(/^\[/, "", line)
                 while (line !~ /\]/ && (getline nxt > 0)) {
                     gsub(/\r/, "", nxt)

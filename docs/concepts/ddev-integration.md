@@ -325,8 +325,8 @@ The dumps land in
 `/var/backups/opencode-permissions-kit/ddev-migration-<timestamp>/`; the kit
 never deletes them. Projects without a database
 (`omit_containers: [db]` in the project config, or
-`omit_containers_global: [db]` in the global config) are skipped
-automatically.
+`omit_containers_global: [db]` in the global config at
+`~/.ddev/global_config.yaml`) are skipped automatically.
 
 The **import is deliberately your call**, not part of the install:
 

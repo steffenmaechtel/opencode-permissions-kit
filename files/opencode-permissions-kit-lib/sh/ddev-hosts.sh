@@ -53,8 +53,12 @@ _ddev_hosts_yaml_list() {
         # resolves (issue #934 D1) — trimmed / continuation-joined
         # below, so the list reads as ddev resolves it. The remaining
         # admitted class beyond the valid shapes (degenerate quotes,
-        # glued `key :value`) lands only on configs ddev rejects
-        # outright.
+        # glued `key :value`, and an UNCLOSED flow list — the join
+        # below runs to EOF or the next `]`, which can sit in a later
+        # value, and its comma fragments can then surface as garbage
+        # in the hosts hint; charset-clean fragments pass the hint
+        # gate) lands only on configs ddev rejects outright (residual
+        # accepted: each hint add is user-confirmed, #1126 a A2).
         $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
@@ -64,9 +68,9 @@ _ddev_hosts_yaml_list() {
                 # spelling ddev resolves to both hostnames (issue #934
                 # D1): the first-fragment exit dropped every
                 # continuation item and the hosts hint under-reported.
-                # Join lines until the closing bracket; comments and
-                # CR are stripped per line (getline records bypass the
-                # main-loop CRLF guard and the in-arm strips).
+                # Join lines until the closing bracket. getline records
+                # bypass the main-loop CRLF guard, so the strips below
+                # carry CR and comments for them per line.
                 sub(/^\[/, "", line)
                 while (line !~ /\]/ && (getline nxt > 0)) {
                     gsub(/\r/, "", nxt)
