@@ -699,7 +699,12 @@ check_fail "function file no longer uses the FULLURL debug contract" \
 # emits for a running project (config-derived fields exist even when
 # stopped). BU <json> <cmd> [args...] runs _opk_browser_url on the
 # fixture — args pass through, so multi-word launch operand shapes
-# (`launch -m :8025`) reach the function untruncated.
+# (`launch -m :8025`) reach the function untruncated. A missing function
+# file prints a marker instead of an empty output, so the
+# empty-expectation pins red on harness death rather than passing
+# vacuously (#1132 a M2) — the gate runs in the suite shell, before the
+# child: dash's dot aborts the child on a missing file, so an in-child
+# `||` marker would never fire.
 DJ='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site","mailpit_https_url":"https://fake-project.ddev.site:8026","mailpit_url":"http://fake-project.ddev.site:8025","xhgui_status":"enabled","xhgui_https_url":"https://fake-project.ddev.site:8443","xhgui_url":"http://fake-project.ddev.site:8442","services":{"phpmyadmin":{"https_url":"https://fake-project.ddev.site:8036"}}},"level":"info","msg":"fake"}'
 DJ_HTTP='{"raw":{"status":"running","primary_url":"http://fake-project.ddev.site:8080","mailpit_https_url":"https://fake-project.ddev.site:8026","mailpit_url":"http://fake-project.ddev.site:8025"},"level":"info","msg":"fake"}'
 DJ_NOX='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site","xhgui_status":"disabled"},"level":"info","msg":"fake"}'
@@ -709,7 +714,13 @@ DJ_NOX='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site
 # URL but lacks the mailpit pair (the -m override empties the base).
 DJ_NOBASE='{"raw":{"status":"running"},"level":"info","msg":"fake"}'
 DJ_NOMAIL='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site"},"level":"info","msg":"fake"}'
-BU() { sh -c '. "$1" && shift && _opk_browser_url "$@"' _ "$FUNC" "$@"; }
+BU() {
+    [ -f "$FUNC" ] || {
+        echo "bu: sourcing failed"
+        exit 90
+    }
+    sh -c '. "$1" && shift && _opk_browser_url "$@"' _ "$FUNC" "$@"
+}
 assert_eq "url: bare launch is the primary URL" \
     "https://fake-project.ddev.site" "$(BU "$DJ" launch)"
 assert_eq "url: launch <path> appends the path" \
