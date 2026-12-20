@@ -136,6 +136,13 @@ done
 # exactly the installs most likely to need a clean way out (uninstall
 # must stay maximally robust), unlike the install twin, which fails
 # CLOSED because install.sh always runs fresh code.
+# Cross-pointer (issue #1011, the 2026-12-20 adjudication): the update
+# entry switched its twin stubs to the fail-closed idiom (install.sh's),
+# while THIS entry's fail-open contract was examined and REAFFIRMED, not
+# reversed — the deliberate split: no re-run loop exists on the removal
+# path (the walker cannot come back while the kit is being torn down),
+# and removal must not be held hostage on exactly the broken/old
+# installs that most need a clean way out.
 agent_home_sane() { return 0; }
 # dev_home_sane (pr-00977 a Q2): the developer-side twin walker, the
 # uninstall-side gate for the dev plugin-removal entry. Same pre-source
