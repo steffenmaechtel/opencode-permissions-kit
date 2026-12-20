@@ -493,10 +493,15 @@ Operational notes:
   through (`tee -a`; same accepted race class as the handover swaps
   above); there is no ownership check on
   the rc target, but the bytes root writes are kit-constant (fixed hook
-  lines, line-anchored deletes, constant rewrite strings); and an old
-  deployed library without the walker keeps the update side's documented
-  fail-open legacy contract (the leaf `[ -L ]` check still holds there;
-  install.sh always runs fresh, fail-closed code).
+  lines, line-anchored deletes, constant rewrite strings). The
+  old-library walker-fallback window closed with the #1011
+  adjudication: the update side's fallback stubs fail CLOSED now (the
+  install.sh idiom — an unavailable gate skips the gated writes loudly,
+  and a second `sudo opk update` run completes them with the real
+  walker in place), while uninstall keeps its fail-open pass-through
+  by design (removal must not be held hostage on exactly the
+  broken/old installs that most need a clean way out; the leaf
+  `[ -L ]` check still holds everywhere).
 - **TMPDIR-rooted scratch re-open windows:** the root-run passes stage
   their work in `${TMPDIR:-/tmp}` and re-open staged files by name —
   the fs-baseline worker and uninstall's chown revert re-read their

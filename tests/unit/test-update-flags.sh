@@ -2701,5 +2701,66 @@ check_live "ui pairing-guard construct (construct pin, #1076 pr 2)" \
 check_live "core pairing-guard construct (construct pin, #1076 pr 2)" \
     "$UPDATE" -Fq '_upg_disp="$(printf'
 
+# --- #1011: the walker fallback stubs fail CLOSED (the install.sh idiom) -----------
+# Pre-#1011 both stubs were fail-open return-0: a legacy/truncated deployed
+# staged-write.sh silently opened every update-flow link gate (the #1011
+# masked-leg census: rc-hook writes, the binary source walk, the theme arms,
+# the TUI registration). Now the stubs answer rc 1 + the named loud row —
+# matching install.sh's fail-closed stubs (#461 a X1 pins the install twin).
+# Executable shape pins (the loud-refusal probe idiom, #1008 a A2): extract
+# the shipped stub bytes, source them, call the function, assert rc 1 + the
+# message. A revert to return-0 reds on rc; a deleted stub reds on rc 127.
+_1011_dir="$WORK/1011"
+mkdir -p "$_1011_dir"
+live_src "$UPDATE" | awk '/^command -v agent_home_sane .* agent_home_sane\(\) \{/,/^\}/' \
+    >"$_1011_dir/agent-stub.sh"
+live_src "$UPDATE" | awk '/^command -v dev_home_sane .* dev_home_sane\(\) \{/,/^\}/' \
+    >"$_1011_dir/dev-stub.sh"
+check "#1011: the agent stub is extractable from the entry (definition present)" \
+    sh -c 'grep -qF "agent_home_sane() {" "$1"' _ "$_1011_dir/agent-stub.sh"
+check "#1011: the dev stub is extractable from the entry (definition present)" \
+    sh -c 'grep -qF "dev_home_sane() {" "$1"' _ "$_1011_dir/dev-stub.sh"
+_1011_rc=0
+_1011_err="$(sh -c '. "$1"; agent_home_sane' _ "$_1011_dir/agent-stub.sh" 2>&1)" || _1011_rc=$?
+if [ "$_1011_rc" -eq 1 ] &&
+    printf '%s' "$_1011_err" | grep -qF 'agent_home_sane unavailable (staged-write.sh incomplete)' &&
+    printf '%s' "$_1011_err" | grep -qF 'link gate closed, gated writes skip loudly'; then
+    pass "#1011: agent stub refuses loud on an unavailable walker (rc 1 + named row)"
+else
+    fail "#1011: agent stub must fail closed loud (rc=$_1011_rc err=$_1011_err)"
+fi
+_1011_rc=0
+_1011_err="$(sh -c '. "$1"; dev_home_sane' _ "$_1011_dir/dev-stub.sh" 2>&1)" || _1011_rc=$?
+if [ "$_1011_rc" -eq 1 ] &&
+    printf '%s' "$_1011_err" | grep -qF 'dev_home_sane unavailable (staged-write.sh incomplete)' &&
+    printf '%s' "$_1011_err" | grep -qF 'link gate closed, gated writes skip loudly'; then
+    pass "#1011: dev stub refuses loud on an unavailable walker (rc 1 + named row)"
+else
+    fail "#1011: dev stub must fail closed loud (rc=$_1011_rc err=$_1011_err)"
+fi
+# The update-flow gate-fail rows name the unavailable case (the two-run
+# convergence story rides on the fired rows carrying the fix hint —
+# install-core's twin rows carry the clause on every gate-fail row).
+# Neighbor pins: the row's own fragment + the clause on the wrap line after
+# it (the leg-specific grep shape, the #520 a B1 discipline).
+if live_src "$UPDATE_CORE" | grep -A1 -F 'TUI mode display NOT refreshed (user-managed)' |
+    grep -qF 'or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)'; then
+    pass "#1011: agent TUI chain-gate row names the unavailable gate (update-core)"
+else
+    fail "#1011: agent TUI chain-gate row must name the unavailable gate (update-core)"
+fi
+if live_src "$UPDATE_CORE" | grep -A1 -F 'danger theme NOT refreshed (user-managed)' |
+    grep -qF 'or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)'; then
+    pass "#1011: theme chain-gate row names the unavailable gate (update-core)"
+else
+    fail "#1011: theme chain-gate row must name the unavailable gate (update-core)"
+fi
+if live_src "$UPDATE_CORE" | grep -A2 -F 're-run the update to normalize $DEFAULT_THEME_DIR' |
+    grep -qF 'or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)'; then
+    pass "#1011: theme re-walk row names the unavailable gate (update-core)"
+else
+    fail "#1011: theme re-walk row must name the unavailable gate (update-core)"
+fi
+
 # --- Summary ----------------------------------------------------------------------
 suite_done "update-flags tests"

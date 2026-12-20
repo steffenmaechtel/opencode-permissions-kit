@@ -928,44 +928,61 @@ done
     echo "error: staged_write unavailable (staged-write.sh missing)" >&2
     return 1
 }
-# Old-library fallback (pre-0.0.39h deployed copy): no walker yet — fail
-# open like the pre-gate behavior, the writes above still refuse via
-# staged_write itself. Deliberate and disclosed (#662 S1): the fail-open
-# stub needs a legacy (<0.0.39h — only 0.0.39g ever shipped staged_write
+# Old-library fallback (pre-0.0.39h deployed copy): no walker yet —
+# since issue #1011 (2026-12-20) the stub fails CLOSED (the install
+# twin's idiom), REVERSING the fail-open verdict this block recorded
+# through #662 S1. The precondition analysis stands: the stub arms only
+# on a legacy (<0.0.39h — only 0.0.39g ever shipped staged_write
 # without the walker — the weeks-old alpha cohort, shrinking with every
-# update) or truncated deployed lib AND an agent-planted parent link to
-# matter, and the ops behind the update-side gates (the tui.json
-# refresh, sync_tui_registration, tui_plugin_sync_user) are kit-side
-# fixed-path mkdir/ln/chown/rm -rf, the staged_write family
-# (cp/chown/chmod/mv on a staged temp) and the kit-owned
-# tui-register.py via python3 -I (agent-home paths only as data
-# operands, #249 guards the interpreter env) — no root exec of agent
-# content. Since #986 the same fail-open stub also sits under the
-# rc-hook heal loop's root sed/tee writes at developer-home rc paths —
-# kit-constant bytes, leaf-gated even where the walker stub passes, no
-# root exec of agent content either. A fetched/streamed run re-execs
-# from the fresh tree (walker present); the deployed-only shapes (stdin
-# --only-binary, direct deployed invocation) hit the LIBDIR fallback —
-# current libs carry the walker there too, pre-0.0.39g libs refuse via
-# the staged_write stub above. Fail-closed was considered (the install
-# twin, install.sh, fails CLOSED — but install.sh always runs fresh
-# code) and declined: a semantic change to root-run code (both e2e
-# suites) for a near-dead path.
-command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() { return 0; }
+# update) or truncated deployed lib, and the ops behind the update-side
+# gates (the tui.json refresh, sync_tui_registration,
+# tui_plugin_sync_user) are kit-side fixed-path mkdir/ln/chown/rm -rf,
+# the staged_write family (cp/chown/chmod/mv on a staged temp) and the
+# kit-owned tui-register.py via python3 -I (agent-home paths only as
+# data operands, #249 guards the interpreter env) — no root exec of
+# agent content; since #986 the same gates also sit under the rc-hook
+# heal loop's root sed/tee writes at developer-home rc paths
+# (kit-constant bytes, leaf-gated). What changed the weighing: the
+# earlier decline priced fail-closed as a root-run semantics change
+# (both e2e suites) against a "near-dead path" — but the near-dead
+# premise read the arm case as a broken download, and no half-loaded
+# file can ever sit at the deployed path (every fetch lands on a temp
+# name and flips atomically). The realistic arm is an OLD-VINTAGE or
+# truncated deployed staged-write.sh, and the walker gates guard only
+# the WRITE arms (rc-hook writes, the binary source arm, theme
+# ownership, TUI registration) — not the file deploy itself: a run with
+# the stub armed still deploys the new staged-write.sh, the gated
+# writes skip loudly (every update-flow consumer carries the "gate was
+# unavailable — fix: sudo opk update" row), and run 2 sources the real
+# walker and everything runs — two-run convergence with visible error
+# rows instead of one run that writes into user files UNVERIFIED while
+# reporting success. A fetched/streamed run re-execs from the fresh
+# tree (walker present); the deployed-only shapes (stdin --only-binary,
+# direct deployed invocation) hit the LIBDIR fallback — current libs
+# carry the walker there too, so the stub reaches only pre-0.0.39g
+# deployments.
+command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() {
+    echo "error: agent_home_sane unavailable (staged-write.sh incomplete)""\
+ — link gate closed, gated writes skip loudly" >&2
+    return 1
+}
 # dev_home_sane (issue #960): the developer-side twin walker, same
-# lookup order and the same fail-open legacy contract as the
-# agent_home_sane stub above — the disclosure block there names the
-# same precondition family (a legacy/truncated deployed staged-write.sh
-# AND an agent-planted parent link). One boundary the disclosure does
-# NOT extend: its "writes above still refuse via staged_write itself"
-# backstop now covers the dev-theme arms too — they route through
+# lookup order and — since #1011 — the same fail-closed stub contract
+# as the agent_home_sane stub above (that block names the precondition
+# family and the two-run rationale). The boundary notes from the
+# fail-open era stand: the "writes above still refuse via staged_write
+# itself" backstop covers the dev-theme arms too — they route through
 # staged_write (the mv replaces a planted leaf link, never follows
-# it) — but the DEV-side CHAIN gate is still this stubbed-open
-# walker: a planted parent link redirects the staged mv into its
-# target (rename follows linked components), and the leaf [ -L ]
-# skips remain the other gate. The fail-open choice is the same
-# legacy-parity decision as above, not a backstop equivalence.
-command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() { return 0; }
+# it) — but the DEV-side CHAIN gate is this walker: a planted parent
+# link redirects the staged mv into its target (rename follows linked
+# components). Under the old stubbed-open walker that risk stayed
+# gated only by the leaf [ -L ] skips; the fail-closed refusal covers
+# the whole chain loudly instead.
+command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() {
+    echo "error: dev_home_sane unavailable (staged-write.sh incomplete)""\
+ — link gate closed, gated writes skip loudly" >&2
+    return 1
+}
 
 # Shared sudoers pipeline (render + visudo validation + install): one
 # implementation for install.sh, config.sh and update.sh. Same lookup

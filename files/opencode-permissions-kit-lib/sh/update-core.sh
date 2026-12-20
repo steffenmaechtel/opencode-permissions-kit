@@ -1700,7 +1700,9 @@ sync_tui_registration() {
 #     completes).
 #   - a symlink anywhere in the chain below the developer home
 #     (dev_home_sane walk, final component included; the gate being
-#     unavailable refuses too — fail-closed),
+#     unavailable refuses too — fail-closed; live for BOTH entry
+#     families since #1011 — update.sh's walker stubs fail closed now,
+#     uninstall.sh keeps its documented fail-open pass-through),
 #   - a source neither the developer user nor root owns (#1007 b A2):
 #     --binary-path is operator ARGV, not a fixed candidate set —
 #     agent-writable non-home paths (the scratch prefixes) are exactly
@@ -2246,8 +2248,10 @@ update_finalize_tui_files() {
     # passes `sudo mkdir -p` silently and would redirect the staged_write mv
     # into the link target. Skip loudly (user-managed).
     if ! agent_home_sane "$OPENCODE_USER" "$OC_TUI_DIR"; then
-        ui_detail "the chain to $OC_TUI_CONF contains a symlink — TUI mode display NOT refreshed (user-managed)"
-        log "tui mode display skipped: symlink in the chain to $OC_TUI_CONF"
+        ui_detail "the chain to $OC_TUI_CONF contains a symlink — TUI mode display NOT refreshed (user-managed)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+        log "tui mode display skipped: symlink in the chain to $OC_TUI_CONF — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
     else
         sudo mkdir -p "$OC_TUI_DIR"
         if [ -L "$OC_TUI_CONF" ]; then
@@ -2283,8 +2287,10 @@ update_finalize_tui_files() {
         # dev_home_sane docstring. The walk runs BEFORE mkdir -p (the
         # 0.0.39h F2 shape): a linked parent passes `sudo mkdir -p`
         # silently and redirects every write below it.
-        ui_detail "the chain to $DEFAULT_THEME_DIR contains a symlink — danger theme NOT refreshed (user-managed)"
-        log "tui danger theme skipped: symlink in the chain to $DEFAULT_THEME_DIR"
+        ui_detail "the chain to $DEFAULT_THEME_DIR contains a symlink — danger theme NOT refreshed (user-managed)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+        log "tui danger theme skipped: symlink in the chain to $DEFAULT_THEME_DIR — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
     elif [ -L "$DEFAULT_TUI_CONF" ]; then
         log "tui danger theme skipped: $DEFAULT_TUI_CONF is a symlink (user-managed)"
     elif [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
@@ -2348,9 +2354,11 @@ update_finalize_tui_files() {
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
             ui_detail "a chain component or destination leaf turned into a symlink mid-step""\
  — danger theme staged but the themes dir ownership was NOT applied (user-managed);""\
- re-run the update to normalize $DEFAULT_THEME_DIR (the symlink must go first)"
+ re-run the update to normalize $DEFAULT_THEME_DIR (the symlink must go first)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
             log "tui danger theme: exec-time re-walk tripped after the staged writes""\
- — dir ownership skipped for $DEFAULT_THEME_DIR"
+ — dir ownership skipped for $DEFAULT_THEME_DIR — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
         else
             sudo chown -h "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_THEME_DIR"
             sudo chown -h "$DEFAULT_USER:$NEW_OPENCODE_GROUP" -- "$DEFAULT_TUI_CONF"

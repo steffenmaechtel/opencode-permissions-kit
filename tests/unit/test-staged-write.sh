@@ -1009,9 +1009,11 @@ else
     fail "gates: install.sh agent-config + tui + plugin chain gates"
 fi
 check_live "gates: update.sh sources staged-write.sh early + walker fallback" "$UPDATE" \
-    -qF 'command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() { return 0; }'
-check_live "gates: update.sh dev walker fallback (#960, the same fail-open legacy contract)" "$UPDATE" \
-    -qF 'command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() { return 0; }'
+    -qF 'command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() {'
+check_live "gates: update.sh agent walker fallback fails closed loud (#1011, the install idiom)" "$UPDATE" \
+    -qF 'error: agent_home_sane unavailable (staged-write.sh incomplete)'
+check_live "gates: update.sh dev walker fallback fails closed loud (#1011, the install idiom)" "$UPDATE" \
+    -qF 'error: dev_home_sane unavailable (staged-write.sh incomplete)'
 check_live "gates: install.sh dev walker stub fails closed (#960)" "$INSTALL" \
     -qF 'command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() {'
 check_live "gates: tui-plugin dev-entry chain gate (#960)" "$TUIPLUGIN" \
