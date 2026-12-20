@@ -27,7 +27,7 @@ ae44a68448986b1aabecf2491807985a9e3dfb96ec21737a36755c299bb99940  files/opencode
 0663e0627594f0f81e12f2ef7bf1d5c3d9022e57fd7c2430ff8b029c4a7fed16  files/opencode-permissions-kit-lib/sh/ddev-handover.sh
 5e9db9d6d309d6ba22ad504c0e0a4cdc3e6e98759f6f4902114df85e396e05ee  files/opencode-permissions-kit-lib/sh/ddev-hosts.sh
 c7ed08e216124fa8c32f24a1b49d169ed4adff78d9e84304948b9eff78b669ed  files/opencode-permissions-kit-lib/sh/ddev-migrate.sh
-99d41af2e1f928564ce0ff326c64f147788febfb31f7c5b1e84366596b42dee4  files/opencode-permissions-kit-lib/sh/ddev-terminal.sh
+1f5cb5c198ba5781436020ad9f478e6b9d8eb60fa171c7c929bc4c0ec3b4371a  files/opencode-permissions-kit-lib/sh/ddev-terminal.sh
 5ae9453b0b31a7d26e13a776655ca314cd7ab7ed98bb539a93a81a467e536678  files/opencode-permissions-kit-lib/sh/deploy-lib.sh
 e5abf8db6568e089f48612ef30009eabbbb315c746965064b154ae4f5fd8e998  files/opencode-permissions-kit-lib/sh/doctor-core.sh
 ba8498af1f7c862531b5edde31b3fbe1f4e7f43796ed0af74926796a0f80b8a6  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
