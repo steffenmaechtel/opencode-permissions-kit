@@ -67,6 +67,16 @@ is_frozen() {
 check_file() {
     f="$1"
     is_frozen "$f" && return 0
+    # Readability guard (#938 T1, the #818 a T1 peer discipline): an
+    # unreadable-but-present scope file died silently inside the stdin
+    # redirect — the file's links went unchecked and the suite read
+    # clean (the #519 lane-a shape). The row lands in the FAIL file
+    # (works from this pipeline's while-subshell — TMP is a path, not
+    # a counter) and the gate reds; the check skips the file.
+    [ -r "$f" ] || {
+        echo "FAIL unreadable scope file: $f — fix host perms (#938)" >>"$TMP"
+        return 1
+    }
     strip_fences <"$f" | grep -oE '\]\([^)]+\)' | sed -e 's/^](//' -e 's/)$//' | while IFS= read -r target; do
         # strip optional link title after the path
         target="${target%% *}"
@@ -174,6 +184,14 @@ records_status_check() {
     for f in internal/records/*.md; do
         case "$f" in */README.md) continue ;; esac
         base=$(basename "$f")
+        # Readability guard (#938 T1, the #818 a T1 peer discipline): an
+        # unreadable record yielded an empty status word — the row then
+        # said "no '> Status: **WORD**' line", misattributing
+        # readability. FAIL row + skip (the loop's own failure idiom).
+        [ -r "$f" ] || {
+            echo "FAIL $base: unreadable record file — fix host perms (#938)" >>"$TMP"
+            continue
+        }
         word=$(sed -n 's/^> Status: \*\*\([A-Z][A-Z]*\).*/\1/p' "$f" | head -n 1)
         if [ -z "$word" ]; then
             echo "FAIL $base: no '> Status: **WORD**' line" >>"$TMP"
@@ -204,6 +222,19 @@ records_status_check
 # pin shipped W2 exactly this way: a documented `-y` the parser
 # rejected was invisible to it.
 _cli_md="$REPO_ROOT/docs/reference/cli.md"
+# Readability guards (#938 T1, the #818 a T1 peer discipline): unreadable
+# inputs yielded empty extractions — the tripwires below then red as
+# "anchor drift" (#211 b W28 shape), misattributing readability. Die
+# loud naming each file, before the extractions (the suite's
+# setup-death shape, like the scratch guard above).
+[ -r "$REPO_ROOT/files/install.sh" ] || {
+    echo "docs link check: FAILED - unreadable install.sh — fix host perms (#938)" >&2
+    exit 1
+}
+[ -r "$_cli_md" ] || {
+    echo "docs link check: FAILED - unreadable cli.md — fix host perms (#938)" >&2
+    exit 1
+}
 _f36_flags="$(extract_func "$REPO_ROOT/files/install.sh" parse_args |
     grep -oE '\-\-[a-z0-9-]+' | sort -u)"
 if [ -z "$_f36_flags" ]; then
@@ -393,6 +424,15 @@ grep -q 'skipped security checks instead' "$REPO_ROOT/docs/reference/cli.md" ||
 # default letter must land in the unmapped guard below with the right
 # message; with [mcs] the sed stopped matching and the guard was dead code
 # (the drift misfired the anchor-drift tripwire instead).
+# Readability guard (#938 T1, the #818 a T1 peer discipline): an
+# unreadable install-core.sh yielded an empty menu-default extraction —
+# the row then said "anchor drift?", misattributing readability. Die
+# loud naming the file, before the extraction (the suite's setup-death
+# shape).
+[ -r "$REPO_ROOT/files/opencode-permissions-kit-lib/sh/install-core.sh" ] || {
+    echo "docs link check: FAILED - unreadable install-core.sh — fix host perms (#938)" >&2
+    exit 1
+}
 _w5_def="$(sed -n 's/.*ui_menu "Bring the developer.s agent resources over?" "\([a-z]\)".*/\1/p' "$REPO_ROOT/files/opencode-permissions-kit-lib/sh/install-core.sh" | head -n 1)"
 if [ -z "$_w5_def" ]; then
     echo "FAIL getting-started.md: agent-resources menu default extraction empty — anchor drift? (#256 a W5)" >>"$TMP"

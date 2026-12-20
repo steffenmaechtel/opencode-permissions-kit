@@ -261,9 +261,40 @@ T2X=$(work_new) || {
 check "register: creates minimal cli.json" \
     python3 "$REGISTER" "$T2X/cli.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx &&
     grep -q '"package": "/usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx"' "$T2X/cli.json"
+# #938 T2 rework: the idempotence count counts OCCURRENCES (grep -o |
+# wc -l, the #902 D4 idiom), never lines: grep -c is blind to duplicate
+# entries whenever the output collapses to one physical line — the
+# writer contract (py/tui-register.py json.dump indent=2) was the only
+# thing keeping one entry per line. The old count leg also sat OUTSIDE
+# check() as a bare top-level && leg, so a wrong count could not red
+# the suite at all (probed: check "x" true && [ 1 = 2 ] stays green).
+# The register rc and the count each get their own counted row; the
+# count's red path is executed on duplicate-entry fixtures below.
+_t2x_rc=0
+python3 "$REGISTER" "$T2X/cli.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx || _t2x_rc=$?
+check "register: idempotent (second register run exits 0)" \
+    test "$_t2x_rc" -eq 0
 check "register: idempotent (second run, still exactly one entry)" \
-    python3 "$REGISTER" "$T2X/cli.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx &&
-    [ "$(grep -c kit-mode-2x.tsx "$T2X/cli.json")" = "1" ]
+    test "$(grep -o kit-mode-2x.tsx "$T2X/cli.json" | wc -l)" -eq 1
+# #938 T2 red path, executed once (conventions.md "Quoting-aware test
+# machinery"): a duplicate-entry cli.json must yield 2 — in the compact
+# single-line form (the grep -c blind spot: it counted 1 line) and the
+# indent-2 form the writer produces.
+cat >"$T2X/dup-compact.json" <<'EOF'
+{"plugins": [{"package": "/x/kit-mode-2x.tsx"}, {"package": "/x/kit-mode-2x.tsx"}]}
+EOF
+check "count pin red path: duplicate-entry cli.json (compact single-line) yields 2 (#938)" \
+    test "$(grep -o kit-mode-2x.tsx "$T2X/dup-compact.json" | wc -l)" -eq 2
+cat >"$T2X/dup-indent.json" <<'EOF'
+{
+  "plugins": [
+    {"package": "/x/kit-mode-2x.tsx"},
+    {"package": "/x/kit-mode-2x.tsx"}
+  ]
+}
+EOF
+check "count pin red path: duplicate-entry cli.json (indent-2) yields 2 (#938)" \
+    test "$(grep -o kit-mode-2x.tsx "$T2X/dup-indent.json" | wc -l)" -eq 2
 printf '{\n  // user comment survives\n  "theme": {"name": "gruvbox"},\n  "plugins": ["user-pkg", {"package": "/usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx"}]\n}\n' >"$T2X/cli2.json"
 check "register: JSONC input, user keys survive, legacy v1 entry dropped" \
     python3 "$REGISTER" "$T2X/cli2.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx --drop /usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx &&

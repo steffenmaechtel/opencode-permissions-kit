@@ -185,6 +185,14 @@ fi
 CKSUM_FILES="README.md docs/getting-started.md"
 
 for f in $CKSUM_FILES; do
+    # Readability guard (#938 T1, the #818 a T1 peer discipline): an
+    # unreadable file made grep -c print 0 — the leg then reds as
+    # "marker block count wrong", misattributing readability as
+    # product drift. Die loud naming the file, before the reads.
+    [ -r "$REPO/$f" ] || {
+        fail "unreadable checksum scope file $REPO/$f — fix host perms (#938)"
+        exit 1
+    }
     _starts=$(grep -c '^<!-- opk-checksum:start -->$' "$REPO/$f")
     _ends=$(grep -c '^<!-- opk-checksum:end -->$' "$REPO/$f")
     [ "$_starts" -eq 1 ] && [ "$_ends" -eq 1 ] &&
@@ -282,6 +290,14 @@ snippet_block() {
 # from EVERY copy the identity comparisons below would see empty ==
 # empty and pass — the block must exist, and it must name the path
 # the kit deploys (one line, exactly the path).
+# Readability guard (#938 T1, the #818 a T1 peer discipline): an
+# unreadable README.md yielded an empty block — the leg then reds as
+# "block is empty or lacks the path line", misattributing readability
+# as marker drift. Die loud naming the file, before the read.
+[ -r "$REPO/README.md" ] || {
+    fail "unreadable README.md — fix host perms (#938)"
+    exit 1
+}
 _ref="$(snippet_block "$REPO/README.md")"
 if [ -n "$_ref" ] && printf '%s\n' "$_ref" | grep -qxF "$SNIP_PATH"; then
     pass "README.md snippet block exists and names the deployed host-notes path"
@@ -292,6 +308,14 @@ fi
 for _f in "$REPO/README.md" "$INDEX" "$HOWTO"; do
     [ -f "$_f" ] || {
         fail "${_f#"$REPO"/} missing — snippet pin cannot run"
+        continue
+    }
+    # #938 T1 sibling: an unreadable-but-present file made the greps
+    # and snippet_block read empty — the legs then red as "marker
+    # count wrong" / "DIFFERS from README.md", misattributing
+    # readability. Die loud per file, before the reads.
+    [ -r "$_f" ] || {
+        fail "${_f#"$REPO"/} unreadable — fix host perms (#938)"
         continue
     }
     # Occurrences, not lines: a second marker glued onto the same

@@ -1560,6 +1560,14 @@ rm -rf "$F5"
 # with zero output while the sudoers twin above logs its identical
 # conservative skip (0.0.41f S2: "the skip must not be silent").
 # Extract the real block and drive both arms.
+# Readability guard (#938 T1, the #818 a T1 peer discipline): an
+# unreadable update-core.sh aborted the suite inside sed (raw rc-2
+# abort, no FAIL row, no summary — later pins skipped). Die loud with
+# the named cause, before the extraction.
+[ -r "$UPDATE_CORE" ] || {
+    fail "unreadable update-core.sh — fix host perms (#938)"
+    exit 1
+}
 _f6_block="$(sed -n '/^    if \[ -f "\$FILES_ROOT\/etc\/umask.sh" \]; then$/,/^    fi$/p' "$UPDATE_CORE")"
 if [ -n "$_f6_block" ]; then
     pass "umask block extractable from update-core.sh (#211 a F6)"
@@ -2122,6 +2130,13 @@ fi
 # $WORK (this suite owns a LOCAL trap — no work_* registry here).
 _VSG="$WORK/vsg"
 mkdir -p "$_VSG/froot"
+# Readability guard (#938 T1, the #818 a T1 peer discipline): an
+# unreadable update.sh aborted the suite inside sed (raw rc-2 abort).
+# Die loud with the named cause, before the extraction.
+[ -r "$UPDATE" ] || {
+    fail "unreadable update.sh — fix host perms (#938)"
+    exit 1
+}
 sed -n '/^if \[ "\$_opk_binonly" != true \] && \[ -f "\$FILES_ROOT\/\.\.\/VERSION" \]; then/,/^fi$/p' \
     "$UPDATE" >"$_VSG/vergate.sh"
 if [ -s "$_VSG/vergate.sh" ]; then

@@ -30,6 +30,22 @@ normalize() {
     sed -e 's/\\$//' -e 's/[[:space:]]\+/ /g' -e 's/^ //' -e 's/ $//' | tr '\n' ' ' | sed -e 's/  */ /g' -e 's/^ //'
 }
 
+# require_readable <file> (#938 T1, the #818 a T1 peer discipline):
+# die loud when a repo input is unreadable. An unreadable input made
+# the extractors yield empty lists — the empty legs red fail-safe, but
+# the equality legs printed the DRIFTED rows with the readable side's
+# full list, misattributing readability as product drift. The guards
+# sit BEFORE every extraction (peer idiom: test-pages.sh scope loop,
+# test-line-length.sh measure_file) so readability can never reach a
+# drift row; the death arm is executed once below (conventions.md
+# "Fail-loud detector sweeps").
+require_readable() {
+    [ -r "$1" ] || {
+        fail "unreadable repo input: $1 — fix host perms (#938)"
+        exit 1
+    }
+}
+
 # extract_update_list <update.sh> — the KIT_FILES="..." assignment
 extract_update_list() {
     sed -n '/^KIT_FILES="/,/"$/p' "$1" |
@@ -44,6 +60,9 @@ extract_install_list() {
 }
 
 # --- 1. extract both lists from the repo files -----------------------------------
+
+require_readable "$UPDATE"
+require_readable "$INSTALL"
 
 update_list=$(extract_update_list "$UPDATE")
 install_list=$(extract_install_list "$INSTALL")
@@ -65,6 +84,26 @@ else
     fail "install.sh fetch list and update.sh KIT_FILES DRIFTED:"
     echo "        install.sh: $install_list"
     echo "        update.sh:  $update_list"
+fi
+
+# --- 1b. executed death arm of the readability guards (#938) ----------------------
+# A chmod-000 scratch copy dies loud: rc != 0 and the row names the
+# file — and no DRIFTED row can print (the guard exits before any
+# extraction runs).
+_kf_dead="$(work_new)" || {
+    echo "kit file list tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+printf 'KIT_FILES="death-arm-probe"\n' >"$_kf_dead/unreadable.sh"
+chmod 000 "$_kf_dead/unreadable.sh"
+_kf_rc=0
+_kf_out="$(require_readable "$_kf_dead/unreadable.sh")" || _kf_rc=$?
+if [ "$_kf_rc" -ne 0 ] &&
+    printf '%s' "$_kf_out" | grep -qF "unreadable repo input: $_kf_dead/unreadable.sh" &&
+    ! printf '%s' "$_kf_out" | grep -qF 'DRIFTED'; then
+    pass "readability guard death arm: unreadable input dies loud naming the file (#938)"
+else
+    fail "readability guard death arm failed (rc=$_kf_rc out=$_kf_out) (#938)"
 fi
 
 # --- 2. every listed file exists -------------------------------------------------
@@ -134,6 +173,11 @@ deploy_missing=""
 # resolve to the files/ root at run time — same empty base for all four
 # scripts.
 for script in "$INSTALL" "$INSTALL_CORE" "$UPDATE" "$UPDATE_CORE"; do
+    # #938 T1 sibling (the census scan keyed on $REPO/$FILES variables
+    # and missed this loop's reads): an unreadable script made sed die
+    # inside the pipe — empty targets greened the coverage leg silently
+    # and only the 4c canary reds, misattributed. Die loud per input.
+    require_readable "$script"
     name="${script##*/}"
     base=""
     # collect the deploy-source operands of every deploy helper
@@ -223,6 +267,7 @@ esac
 #                     on every update (the 0.0.38 C19 class)
 
 DEPLOYLIB="$REPO/files/opencode-permissions-kit-lib/sh/deploy-lib.sh"
+require_readable "$DEPLOYLIB"
 manifest_list=$(sed -n "/<<'DL_MANIFEST'/,/^DL_MANIFEST\$/p" "$DEPLOYLIB" |
     sed -e '1d' -e '$d' | grep -v '^#' | awk 'NF { print $1 }' | sort -u)
 lib_fetch_list=$(printf '%s\n' $update_list | grep '^opencode-permissions-kit-lib/' | sort -u)
