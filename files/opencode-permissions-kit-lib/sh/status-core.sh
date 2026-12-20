@@ -2246,7 +2246,8 @@ _st_dbdump_gap() {
         # stall with no explanation. A manifest position carrying a LINK is
         # tampering at this layer (the export's seed gate refuses exactly
         # that shape, ddev-migrate.sh's -e || -L disjunction), so the row
-        # renders unconditionally — no registry gate: the oddity is the
+        # renders without a registry gate (unlike the NONE arm below — the
+        # section's own reachability gates still apply): the oddity is the
         # finding, and bad severity (the export cannot run over it).
         ui_kv_bad "db dumps" "TAMPERED — manifest.conf is a symlink (${_mig_dir##*/})"
         ui_detail "the export refuses to run over a planted manifest link (tampering?);"

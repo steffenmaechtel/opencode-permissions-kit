@@ -1621,6 +1621,8 @@ if [ -n "$_1130_fn" ]; then
         fail "NONE arm regressed by the link-arm insertion (#1130, out=$(cat "${_1130_work:?}/none/out"))"
     fi
     rm -rf "${_1130_work:?}"
+    # no state left behind for a later _st_dbdump_gap drive (#1131 a C3)
+    unset _mig_dir _1130_reg _1130_work _1130_fn _1130_out
 else
     fail "status.sh: gap function extractable for the planted-link drive (#1130)"
 fi

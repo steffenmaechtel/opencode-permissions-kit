@@ -254,8 +254,10 @@ ls /var/backups/opencode-permissions-kit/ddev-migration-*/
   something replaced the manifest inside the newest
   `/var/backups/opencode-permissions-kit/ddev-migration-*` directory with
   a symlink (the export refuses to run over it). Inspect the directory,
-  remove the planted link (or replace it with the real manifest) and
-  re-run the export.
+  remove the planted link (or replace it with the real manifest — the
+  export accepts a manifest owned by root or by the `$USER` from the
+  export command above, any other owner is refused) and re-run the
+  export.
 
 Details: [ddev integration](concepts/ddev-integration.md).
 
