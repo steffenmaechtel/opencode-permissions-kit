@@ -133,6 +133,30 @@ else
     pass "list: no CR byte in hostname output (issue #46)"
 fi
 
+# issue #934 D1: trailing-whitespace block scalars and wrapped flow
+# lists are VALID yaml spellings ddev resolves — the untrimmed scalar
+# fed whitespace into the hostname (hosts-file grep defeated), the
+# first-fragment exit dropped every continuation item (hosts hint
+# under-reported). Trailing whitespace is spelled with printf octal
+# escapes so the load-bearing bytes stay visible.
+mkdir -p "$WORK/proj934/.ddev"
+printf 'name: nine34\nadditional_hostnames:\n  - shop\040\040\n' >"$WORK/proj934/.ddev/config.yaml"
+assert_eq "list: block scalar with trailing whitespace reads trimmed (#934)" \
+    "nine34.ddev.site
+shop.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2"' _ "$HOSTS" "$WORK/proj934")"
+printf 'name: nine34\nadditional_hostnames: [api,\n  shop]\n' >"$WORK/proj934/.ddev/config.yaml"
+assert_eq "list: wrapped flow list keeps the continuation item (#934)" \
+    "api.ddev.site
+nine34.ddev.site
+shop.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2" | sort' _ "$HOSTS" "$WORK/proj934")"
+printf 'name: nine34\nadditional_hostnames: [\n  shop]\n' >"$WORK/proj934/.ddev/config.yaml"
+assert_eq "list: flow list closed on a continuation line keeps the item (#934)" \
+    "nine34.ddev.site
+shop.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2" | sort' _ "$HOSTS" "$WORK/proj934")"
+
 # --- 2. missing check against the Windows hosts file --------------------------
 
 printf '127.0.0.1 localhost\n127.0.0.1 base-typo3-modulset.local other.local\n' >"$WORK/winhosts"

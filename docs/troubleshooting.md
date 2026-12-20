@@ -244,7 +244,9 @@ ls /var/backups/opencode-permissions-kit/ddev-migration-*/
   was never pulled from staging) does not block the remaining projects — it
   is recorded as `FAIL` and the summary lists it. To mark a project as
   intentionally database-less, add `omit_containers: [db]` to its
-  `.ddev/config.yaml`: the export then records a clean SKIP.
+  `.ddev/config.yaml` (or `omit_containers_global: [db]` to the global
+  config at `~/.ddev/global_config.yaml`): the export then records a
+  clean SKIP.
 - Registry entries can also have grown after a (partial) export — `opk
   status` reports `db dumps INCOMPLETE` then. Fix: follow the `.ddev
   already handed over` runbook above once; only the missing projects run.

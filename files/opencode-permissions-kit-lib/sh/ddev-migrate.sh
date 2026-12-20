@@ -58,11 +58,51 @@ _ddev_migrate_scan_registry() {
             line = $0
             sub(/^[ \t]+/, "", line)
             if (line ~ /^#/) next
-            if (line ~ /^[^ \t:]+:[[:space:]]*$/) {
+            # A yaml comment on the NAME key (`shop: # note`) resolves
+            # away — the old end-of-line pattern dropped the whole pair
+            # (#1126 a A3).
+            if (line ~ /^[^ \t:]+:[[:space:]]*(#.*)?$/) {
                 name = line; sub(/:.*/, "", name)
             } else if (line ~ /^approot:/) {
                 sub(/^approot:[[:space:]]*/, "", line)
-                gsub(/"/, "", line)
+                # A QUOTED value (first char a single or double quote)
+                # loses its wrapping quote PAIR only: inside quotes a
+                # ` #` is literal data — yaml quotes any scalar
+                # carrying it (single quotes are what conformant
+                # emitters write), so the quoted shape must reach
+                # candidacy whole (#1126 b R1, both spellings since
+                # #1126 c T1). A comment AFTER the closing quote stays
+                # in the value (hand-edit residual). An UNQUOTED value
+                # keeps the A3 behavior: a trailing comment resolves
+                # away, a glued `#` stays part of the path — and reads
+                # whole where EVERY earlier vintage of this reader
+                # corrupted an interior double quote (the whole-line
+                # quote gsub; declared delta, #1126 d U2). Mid-value
+                # apostrophes in plain paths stay intact. ESCAPED
+                # interior characters exceed the pair search: yaml
+                # single-quote style DOUBLES an interior apostrophe,
+                # and the search stops at the first pair-char — a path
+                # carrying BOTH an apostrophe and ` #` (the doubled
+                # spelling an emitter writes for it) emits mangled,
+                # and the dir test drops the project: the SAME net
+                # outcome as every earlier vintage (accepted residual,
+                # subset reader contract; #1126 d U1 — the same
+                # limitation exists for escaped interior characters in
+                # double-quoted values). An empty quoted value emits
+                # nothing (the line empties).
+                q = substr(line, 1, 1)
+                if (q == "\"" || q ~ "[\"'\'']") {
+                    rest = substr(line, 2)
+                    i = index(rest, q)
+                    if (i > 0) line = substr(rest, 1, i - 1) substr(rest, i + 1)
+                    else line = rest
+                } else {
+                    sub(/[[:space:]]+#.*$/, "", line)
+                }
+                # Trailing whitespace is excluded from yaml plain
+                # scalars — trim like the sibling readers before the
+                # emit (#1126 a A3).
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
                 if (name != "" && line != "") printf "%s|%s\n", name, line
             }
         }
@@ -337,11 +377,19 @@ _ddev_migrate_list_has_db() {
         # VALID shapes ddev resolves (issue #843 sibling sweep,
         # pr-00868 a W1): the plain `key:` match read a quoted/`key :`
         # omit list as absent, so the exporter ran against a project
-        # whose db ddev omits. The admitted class is wider than the
-        # valid shapes (degenerate quotes, glued `key :value`) and
-        # lands only on configs ddev rejects outright (the over-skip
-        # direction is safe: the skipped export would have failed
-        # loudly).
+        # whose db ddev omits. Trailing-whitespace block scalars and
+        # wrapped flow lists are further VALID spellings ddev
+        # resolves (issue #934 D1) — trimmed / continuation-joined
+        # below, so the omission reads as ddev resolves it. The
+        # remaining admitted class beyond the valid shapes (degenerate
+        # quotes, glued `key :value`, and an UNCLOSED flow list — the
+        # join below runs to EOF or the next `]`, which can sit in a
+        # later value, so a standalone `db` token there misreads as an
+        # omit hit) lands only on configs ddev rejects outright. The
+        # over-skip direction is safe: no dump is taken from a broken
+        # project; on an unclosed list the SKIP row replaces the loud
+        # ddev failure with a wrong reason (accepted residual,
+        # #1126 a A1).
         $0 ~ "^[[:space:]]*[\"'\'']*" key "[\"'\'']*[[:space:]]*:" {
             line = $0
             sub(/^[^:]*:[[:space:]]*/, "", line)
@@ -353,7 +401,21 @@ _ddev_migrate_list_has_db() {
             sub(/[[:space:]]+#.*$/, "", line)
             sub(/^#.*$/, "", line)
             if (line ~ /^\[/) {
-                sub(/^\[/, "", line); sub(/\].*$/, "", line)
+                # A wrapped flow list (`[a,` newline ` b]`) is a VALID
+                # spelling ddev resolves to both items (issue #934
+                # D1): the first-fragment exit dropped every
+                # continuation item and the db omission went unseen.
+                # Join lines until the closing bracket. getline records
+                # bypass the main-loop CRLF guard, so the strips below
+                # carry CR and comments for them per line.
+                sub(/^\[/, "", line)
+                while (line !~ /\]/ && (getline nxt > 0)) {
+                    gsub(/\r/, "", nxt)
+                    sub(/[[:space:]]+#.*$/, "", nxt)
+                    sub(/^#.*$/, "", nxt)
+                    line = line " " nxt
+                }
+                sub(/\].*$/, "", line)
                 gsub(/["'\'']/, "", line)
                 if (line ~ /(^|[^A-Za-z0-9_-])db([^A-Za-z0-9_-]|$)/) found = 1
                 done = 1; exit
@@ -367,6 +429,12 @@ _ddev_migrate_list_has_db() {
                 sub(/^[[:space:]]*-[[:space:]]*/, "", line)
                 sub(/[[:space:]]+#.*$/, "", line)
                 gsub(/["'\'']/, "", line)
+                # A trailing-whitespace scalar (`- db   `) is a VALID
+                # spelling yaml.v3 resolves to `db` (issue #934 D1):
+                # the exact match below read the omission as absent
+                # and the export ran against a db-less project. Trim
+                # like the hosts flow arm first.
+                gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
                 if (line == "db") found = 1
             } else if ($0 ~ /^[^[:space:]]/) {
                 inlist = 0
@@ -378,6 +446,8 @@ _ddev_migrate_list_has_db() {
 }
 
 # ddev_migrate_has_db <approot> <dev-ddev-home>
+# <dev-ddev-home> is the dev user's .ddev DIRECTORY (the global config
+# is read from there) — callers append .ddev to the raw getent home.
 # True (0) when the project at <approot> HAS a db container — only those
 # are exportable. False when `omit_containers: [db]` (project config) or
 # `omit_containers_global: [db]` (global config) omits it — ddev only
@@ -761,10 +831,15 @@ ddev_migrate_export() {
             _dm_manifest_add "SKIP|$dm_n|$dm_ar|handover-done"
             continue
         fi
-        # Projects without a db container (omit_containers: [db]) have
-        # nothing to export — ddev export-db would just fail.
-        if ! ddev_migrate_has_db "$dm_ar" "$dm_home"; then
-            echo "    SKIP: no db container (omit_containers)"
+        # Projects without a db container (omit_containers in the
+        # project config, omit_containers_global in the global config)
+        # have nothing to export — ddev export-db would just fail.
+        # dm_home is the RAW getent home and the global config lives
+        # INSIDE <home>/.ddev — pass the .ddev dir (a raw home
+        # resolved <home>/global_config.yaml, nonexistent, and the
+        # global-omit gate never fired; issue #934 D5).
+        if ! ddev_migrate_has_db "$dm_ar" "$dm_home/.ddev"; then
+            echo "    SKIP: no db container (omit_containers / omit_containers_global)"
             _dm_manifest_add "SKIP|$dm_n|$dm_ar|no-db-container"
             continue
         fi

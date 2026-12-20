@@ -105,6 +105,70 @@ assert_eq "registry parser reads name|approot pairs (quoted + unquoted)" \
 beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta
 outside|/var/tmp/opencode-ddev-mig-roots/srv/other/outside" "$RESULT"
 
+# issue #1126 a A3 (pr-1126 round a): the registry approot reader
+# strips the yaml comment-after-value spelling and trims trailing
+# whitespace like its sibling scalar readers — a hand-edited registry
+# line used to emit a corrupted approot and the project dropped from
+# the export candidates. A glued `#` stays part of the path (#843
+# settle convention). The trailing-whitespace case rides a printf
+# append so the load-bearing bytes stay visible (\040 spells).
+mkdir -p "$WORK/reg934/.ddev"
+cat >"$WORK/reg934/.ddev/project_list.yaml" <<'YML'
+shop:
+    approot: /tmp/reg934-shop   # hand note
+api934: # inline note
+    approot: /tmp/reg934-api
+glue:
+    approot: /tmp/reg934-glue#tag
+YML
+printf 'tws:\n    approot: /tmp/reg934-tws\040\040\040\n' >>"$WORK/reg934/.ddev/project_list.yaml"
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/reg934/.ddev") || true
+assert_eq "registry: approot comment + trailing whitespace read clean (#1126 a A3)" \
+    "shop|/tmp/reg934-shop
+api934|/tmp/reg934-api
+glue|/tmp/reg934-glue#tag
+tws|/tmp/reg934-tws" "$RESULT"
+
+# issue #1126 b R1 (pr-1126 round b): a quoted approot value carrying a
+# space-preceded `#` is a ddev-writable shape (a conformant yaml
+# emitter quotes any scalar carrying it) — the comment strip must not
+# truncate it. The pre-R1 strip did; the emitted value reads whole,
+# quotes stripped.
+cat >"$WORK/reg934/.ddev/project_list.yaml" <<'YML'
+q934:
+    approot: "/tmp/reg934-q #1 project"
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/reg934/.ddev") || true
+assert_eq "registry: quoted approot value with hash reads whole (#1126 b R1)" \
+    "q934|/tmp/reg934-q #1 project" "$RESULT"
+
+# issue #1126 c T1 (pr-1126 round c): single quotes are what conformant
+# yaml emitters write for scalars carrying a space-preceded hash — the
+# wrapping quote PAIR is removed for BOTH spellings and the value
+# reaches candidacy whole (the pre-T1 quote strip handled double
+# quotes only, so the single-quoted member kept its quote chars and
+# the dir test dropped the project).
+cat >"$WORK/reg934/.ddev/project_list.yaml" <<'YML'
+sq934:
+    approot: '/tmp/reg934-sq #1 x'
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/reg934/.ddev") || true
+assert_eq "registry: single-quoted approot value with hash reads whole (#1126 c T1)" \
+    "sq934|/tmp/reg934-sq #1 x" "$RESULT"
+
+# issue #1126 c T2 (pr-1126 round c): the scanner emits no awk warnings
+# on stderr — the wave-b guard spelled the quote class as a regex
+# literal and gawk printed `regexp escape sequence not a known regexp
+# operator` on every scan (gawk hosts; silent-but-green elsewhere).
+: >"$WORK/reg934/stderr.txt"
+sh -c '. "$1" && _ddev_migrate_scan_registry "$2" >/dev/null' \
+    _ "$MIG" "$WORK/reg934/.ddev/project_list.yaml" 2>"$WORK/reg934/stderr.txt"
+if [ -s "$WORK/reg934/stderr.txt" ]; then
+    fail "registry scan emits no awk warnings on stderr (#1126 c T2)"
+else
+    pass "registry scan emits no awk warnings on stderr (#1126 c T2)"
+fi
+
 # --- 2. root filter --------------------------------------------------------------
 
 # Fixtures are written sandboxed at the source (maintainer directive
@@ -259,7 +323,13 @@ rm -rf "${WORK:?}/devhome123" "${WORK:?}/ochome"
 
 # --- 3. omit_containers detection -------------------------------------------------
 
-has_db() { sh -c ". \"\$1\" && if ddev_migrate_has_db \"\$2\" \"\$3\"; then echo yes; else echo no; fi" _ "$MIG" "$1" "$WORK/devhome/.ddev"; }
+# The helper mirrors the export loop's PRODUCTION caller shape: the RAW
+# home operand with .ddev appended AT THE CALL (the old contract-shape
+# spelling — passing the .ddev dir directly — masked the shipped
+# caller's raw-home mis-shape: the global-omit pins went green while
+# production resolved <home>/global_config.yaml, which never exists;
+# issue #934 D5).
+has_db() { sh -c ". \"\$1\" && if ddev_migrate_has_db \"\$2\" \"\$3/.ddev\"; then echo yes; else echo no; fi" _ "$MIG" "$1" "$WORK/devhome"; }
 
 mkproj() {
     mkdir -p "$WORK/$1/.ddev"
@@ -311,12 +381,34 @@ mkproj p843e 'omit_containers:
   - '"'"'db'"'"''
 assert_eq "single-quoted block omit item has NO db (#868 b Q3)" "no" "$(has_db "$WORK/p843e")"
 
+# issue #934 D1: trailing-whitespace block scalars and wrapped flow
+# lists are VALID yaml spellings ddev resolves — the exact match / the
+# first-fragment exit read the db omission as absent and the export
+# cycle ran against a db-less project. Trailing whitespace is spelled
+# with printf octal escapes so the load-bearing bytes stay visible.
+mkproj p934a "$(printf 'omit_containers:\n  - db\040\040')"
+assert_eq "block omit_containers with trailing whitespace has NO db (#934)" "no" "$(has_db "$WORK/p934a")"
+
+mkproj p934b "$(printf 'omit_containers:\n  - ddev-ssh-agent\040\040')"
+assert_eq "block list with trailing whitespace without db keeps the db (#934)" "yes" "$(has_db "$WORK/p934b")"
+
+mkproj p934c 'omit_containers: [ddev-ssh-agent,
+ db]'
+assert_eq "wrapped flow list with db in the continuation has NO db (#934)" "no" "$(has_db "$WORK/p934c")"
+
 printf 'omit_containers_global: [db]\n' >"$WORK/devhome/.ddev/global_config.yaml"
 assert_eq "global omit_containers_global [db] has NO db" "no" "$(has_db "$WORK/p1")"
 printf 'omit_containers_global:\n  - db\n' >"$WORK/devhome/.ddev/global_config.yaml"
 assert_eq "global block omit has NO db" "no" "$(has_db "$WORK/p1")"
 rm -f "${WORK:?}/devhome/.ddev/global_config.yaml"
 assert_eq "missing global config keeps the db" "yes" "$(has_db "$WORK/p1")"
+
+# The helper above mirrors the export loop's caller shape; this static
+# pin holds the SHIPPED call to the same shape — a revert to the raw
+# home would re-mask the global-omit gate behind green harness pins
+# (issue #934 D5).
+check_live "export loop passes the .ddev home to has_db (production caller shape, #934 D5)" \
+    "$MIG" -qF 'ddev_migrate_has_db "$dm_ar" "$dm_home/.ddev"'
 
 # --- 4. export loop with a fake ddev ----------------------------------------------
 # The fake ddev logs every invocation; export-db writes the dump to the
