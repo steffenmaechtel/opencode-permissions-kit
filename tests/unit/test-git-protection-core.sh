@@ -269,7 +269,11 @@ _ui_stubs() {
     ui_success() { echo "success: $*"; }
     ui_detail() { echo "detail: $*"; }
     ui_warn() { echo "warn: $*"; }
-    ui_error() { echo "error: $*" >&2; }
+    # Production-faithful channel (round a S1 fix): the real ui_error
+    # renders on STDOUT (sh/ui.sh _ui_label, no fd redirect) — the stub
+    # mirrors that channel so the stdout-capture row pins observe what
+    # production renders.
+    ui_error() { echo "error: $*"; }
     ui_section() { echo "section: $*"; }
     ui_kv() { echo "kv: $1 $2"; }
     ui_kv_ok() { echo "kv-ok: $1 $2"; }
@@ -281,21 +285,29 @@ _ui_stubs() {
     }
 }
 
-# _core_run <expr>: ui stubs + core sourced with the scratch env
-# (GP_ALLOW_NONROOT relaxes the root gate; GP_CONF_RELAX lets the
+# _core_run <expr> [channel]: ui stubs + core sourced with the scratch
+# env (GP_ALLOW_NONROOT relaxes the root gate; GP_CONF_RELAX lets the
 # /tmp scratch zones pass the reader gate's system-path arms).
-_core_run() { # <expr>
-    (
-        _ui_stubs
-        . "$CORE"
-        GP_STORAGE="$WORK/storage"
-        GP_CONF="$CONF"
-        GP_INSTALL_CONF="$IC"
-        GP_ALLOW_NONROOT=1
-        GP_CONF_RELAX=1
-        export GP_STORAGE GP_CONF GP_INSTALL_CONF GP_ALLOW_NONROOT GP_CONF_RELAX
-        eval "$1"
-    ) 2>&1
+# channel: "stdout" captures ONLY the subshell's stdout (the production
+# render channel since the round-a S1 fix — the ui_error stub renders
+# stdout, so the row pins observe it there); the default is the merged
+# 2>&1 capture for the older pins.
+_core_run_body() { # <expr>
+    _ui_stubs
+    . "$CORE"
+    GP_STORAGE="$WORK/storage"
+    GP_CONF="$CONF"
+    GP_INSTALL_CONF="$IC"
+    GP_ALLOW_NONROOT=1
+    GP_CONF_RELAX=1
+    export GP_STORAGE GP_CONF GP_INSTALL_CONF GP_ALLOW_NONROOT GP_CONF_RELAX
+    eval "$1"
+}
+_core_run() { # <expr> [channel: merged|stdout]
+    case "${2:-merged}" in
+        stdout) (_core_run_body "$1") 2>/dev/null ;;
+        *) (_core_run_body "$1") 2>&1 ;;
+    esac
 }
 
 # _mkrepo <dir>: a real scratch repo with one commit (identity inline
@@ -669,9 +681,11 @@ printf 'DEFAULT_USER=%s\n' "$(id -un)" >"$IC"
 _out=$(
     GP_INSTALL_CONF="$WORK/missing-install.conf" sh -c '
         . "$1"
-        ui_error() { echo "error: $*" >&2; }
+        # stdout render (round a S1 fix): production ui_error renders
+        # on stdout; the stdout-only capture below pins that channel.
+        ui_error() { echo "error: $*"; }
         _gp_persist_storage "$WORK/x"
-    ' _ "$CORE" 2>&1
+    ' _ "$CORE" 2>/dev/null
 ) || true
 if printf '%s' "$_out" | grep -qF 'install.conf not found'; then
     pass "persist: missing install.conf is a loud refusal"
@@ -695,11 +709,12 @@ _leftovers() { find "$WORK" -maxdepth 1 -name '*.opk-new.*' 2>/dev/null | wc -l 
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 cp "$IC" "$WORK/ic-before-persist"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'install.conf flip failed — cannot persist the storage path' &&
     cmp -s "$IC" "$WORK/ic-before-persist" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "persist: a failed flip leaves the original conf intact, staging cleaned (#985)"
+    pass "persist: a failed flip names its cause, leaves the original conf intact, staging cleaned (#985, #1041)"
 else
     fail "persist: failed-flip arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-persist" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -707,11 +722,12 @@ fi
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 cp "$IC" "$WORK/ic-before-drop"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _gp_drop_storage' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'install.conf flip failed — cannot drop the storage key' &&
     cmp -s "$IC" "$WORK/ic-before-drop" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "drop: a failed flip leaves the original conf intact, staging cleaned (#985)"
+    pass "drop: a failed flip names its cause, leaves the original conf intact, staging cleaned (#985, #1041)"
 else
     fail "drop: failed-flip arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-drop" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -755,26 +771,30 @@ else
     fail "drop: adoption arm (out=$_out mode=$(stat -c '%a' "$IC") owner=$(stat -c '%u' "$IC") grp=$(stat -c '%G' "$IC") leftovers=$(_leftovers))"
 fi
 
-# chown/chmod/mktemp failure arms: a failing stub forces each arm —
-# rc 1, the original conf intact, the staging file cleaned (the rm -f
-# leg is what the leftover count pins). The mktemp pins discriminate
-# by CAUSE: the failed-flip triple above is also the mktemp-failure
-# observable, so these pins assert the named-cause message instead
-# (#1013 a A2/A3).
-mkdir -p "$WORK/chown-fail-bin" "$WORK/chmod-fail-bin" "$WORK/mktemp-fail-bin"
+# chown/chmod/awk/mktemp failure arms: a failing stub forces each arm —
+# rc 1, the named-cause row, the original conf intact, the staging file
+# cleaned (the rm -f leg is what the leftover count pins). The mktemp
+# pins discriminate by CAUSE: the failed-flip triple above is also the
+# mktemp-failure observable, so the pins assert the named-cause message
+# (#1013 a A2/A3) — and since #1041 every arm below the mktemp guard
+# refuses with its own row, so the chown/chmod/awk pins grep it too
+# (those arms were silent before; the awk arm had no pin at all).
+mkdir -p "$WORK/chown-fail-bin" "$WORK/chmod-fail-bin" "$WORK/awk-fail-bin" "$WORK/mktemp-fail-bin"
 printf '#!/bin/sh\nexit 1\n' >"$WORK/chown-fail-bin/chown"
 printf '#!/bin/sh\nexit 1\n' >"$WORK/chmod-fail-bin/chmod"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/awk-fail-bin/awk"
 printf '#!/bin/sh\nexit 1\n' >"$WORK/mktemp-fail-bin/mktemp"
-chmod 755 "$WORK/chown-fail-bin/chown" "$WORK/chmod-fail-bin/chmod" "$WORK/mktemp-fail-bin/mktemp"
+chmod 755 "$WORK/chown-fail-bin/chown" "$WORK/chmod-fail-bin/chmod" "$WORK/awk-fail-bin/awk" "$WORK/mktemp-fail-bin/mktemp"
 
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 cp "$IC" "$WORK/ic-before-chown-persist"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/chown-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/chown-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'ownership adopt failed (chown) — cannot persist the storage path' &&
     cmp -s "$IC" "$WORK/ic-before-chown-persist" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "persist: a failing chown adoption refuses loud and clean (#1013 a A2)"
+    pass "persist: a failing chown adoption refuses with its named row, loud and clean (#1013 a A2, #1041)"
 else
     fail "persist: chown-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chown-persist" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -782,11 +802,12 @@ fi
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 cp "$IC" "$WORK/ic-before-chown-drop"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/chown-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/chown-fail-bin:$PATH"; _gp_drop_storage' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'ownership adopt failed (chown) — cannot drop the storage key' &&
     cmp -s "$IC" "$WORK/ic-before-chown-drop" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "drop: a failing chown adoption refuses loud and clean (#1013 a A2)"
+    pass "drop: a failing chown adoption refuses with its named row, loud and clean (#1013 a A2, #1041)"
 else
     fail "drop: chown-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chown-drop" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -794,11 +815,12 @@ fi
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 cp "$IC" "$WORK/ic-before-chmod-persist"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/chmod-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/chmod-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'mode adopt failed (chmod) — cannot persist the storage path' &&
     cmp -s "$IC" "$WORK/ic-before-chmod-persist" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "persist: a failing chmod adoption refuses loud and clean (#1013 a A2)"
+    pass "persist: a failing chmod adoption refuses with its named row, loud and clean (#1013 a A2, #1041)"
 else
     fail "persist: chmod-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chmod-persist" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -806,18 +828,45 @@ fi
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 cp "$IC" "$WORK/ic-before-chmod-drop"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/chmod-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/chmod-fail-bin:$PATH"; _gp_drop_storage' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'mode adopt failed (chmod) — cannot drop the storage key' &&
     cmp -s "$IC" "$WORK/ic-before-chmod-drop" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "drop: a failing chmod adoption refuses loud and clean (#1013 a A2)"
+    pass "drop: a failing chmod adoption refuses with its named row, loud and clean (#1013 a A2, #1041)"
 else
     fail "drop: chmod-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chmod-drop" || echo yes) leftovers=$(_leftovers))"
 fi
 
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-awk-persist"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/mktemp-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/awk-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"' stdout) || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'awk staging failed (conf unreadable? planted dir? disk full?) — cannot persist the storage path' &&
+    cmp -s "$IC" "$WORK/ic-before-awk-persist" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "persist: a failing awk staging refuses with its named cause (#1041)"
+else
+    fail "persist: awk-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-awk-persist" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-awk-drop"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/awk-fail-bin:$PATH"; _gp_drop_storage' stdout) || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'awk staging failed (conf unreadable? planted dir? disk full?) — cannot drop the storage key' &&
+    cmp -s "$IC" "$WORK/ic-before-awk-drop" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "drop: a failing awk staging refuses with its named cause (#1041)"
+else
+    fail "drop: awk-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-awk-drop" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/mktemp-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF 'mktemp failed (conf dir unwritable?) — cannot persist the storage path' &&
     [ "$(_leftovers)" = 0 ]; then
@@ -828,13 +877,38 @@ fi
 
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/mktemp-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/mktemp-fail-bin:$PATH"; _gp_drop_storage' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF 'mktemp failed (conf dir unwritable?) — cannot drop the storage key' &&
     [ "$(_leftovers)" = 0 ]; then
     pass "drop: a failing mktemp refuses with its named cause (#1013 a A3)"
 else
     fail "drop: mktemp-fail arm (rc=$_rc out=$_out leftovers=$(_leftovers))"
+fi
+
+# Production channel contract (round a S1 fix): the stub-driven row pins
+# observe the channel the STUB renders, so a regression inside the REAL
+# ui.sh/_ui_label would be invisible to them. This pin executes the real
+# ui_error (real ui.sh, NO_COLOR=1) in an isolated subshell and asserts
+# the row on STDOUT with stderr empty — the channel the named-cause
+# rows must land on in production. (The ui.sh path is assigned BEFORE
+# the sh -c calls: a `VAR=x cmd "$VAR"` prefix would expand the OLD
+# value — empty when unset — and the child's sourcing failure would
+# abort the set -e suite; both captures below carry rc guards, so the
+# pin renders its fail row instead, round b B1/B2.)
+_UI_SH="$REPO_FILES/sh/ui.sh"
+_ui_prc=0
+_ui_pout="$(NO_COLOR=1 sh -c '. "$1" && ui_error "channel contract probe"' _ "$_UI_SH" 2>/dev/null)" || _ui_prc=$?
+# rc-guarded too (round b B2): a ui.sh-level drift (missing file,
+# syntax error, renamed ui_error) must fail the PIN, not abort the
+# suite mid-run — the channel contract itself is asserted below.
+_ui_perr="$(NO_COLOR=1 sh -c '. "$1" && ui_error "channel contract probe"' _ "$_UI_SH" 2>&1 1>/dev/null)" || true
+if [ "$_ui_prc" = 0 ] &&
+    printf '%s' "$_ui_pout" | grep -qF 'channel contract probe' &&
+    [ -z "$_ui_perr" ]; then
+    pass "ui_error renders rows on stdout — the production channel (round a S1)"
+else
+    fail "ui_error channel contract (rc=$_ui_prc out=$_ui_pout err=$_ui_perr)"
 fi
 
 # --- 4b. planted-directory gates (#1037, the #1035 W2 class) -----------------
@@ -855,7 +929,7 @@ chmod 755 "$WORK/chown-plant-bin/chown"
 
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_persist_storage "$WORK/new"') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_persist_storage "$WORK/new"' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF "$IC is a directory — cannot persist the storage path" &&
     [ -d "$IC" ] &&
@@ -872,7 +946,7 @@ fi
 rm -rf "${IC:?}"
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 _rc=0
-_out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_drop_storage') || _rc=$?
+_out=$(_core_run 'PATH="'"$WORK"'/chown-plant-bin:$PATH"; export GP_PLANT_TARGET="$IC"; _gp_drop_storage' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
     printf '%s' "$_out" | grep -qF "$IC is a directory — cannot drop the storage key" &&
     [ -d "$IC" ] &&

@@ -456,7 +456,11 @@ _gp_storage_init() {
 # consented sudo opk git-protection on/off run), so the root-only
 # conf dir accepts the mktemp. mv -f replaces a symlinked conf
 # rather than writing through it — the sibling writers' announced
-# semantics (#211 b W19). Named-cause mktemp guard (#364 class).
+# semantics (#211 b W19). Named-cause mktemp guard (#364 class); every
+# failure arm between the entry checks and the flip carries its named
+# row too (#1041) — the awk/chown/chmod/flip arms refused bare before
+# (rc 1, nothing written, no cause: the audit-trail gap; the mktemp
+# guard and the planted-directory gate already carried their rows).
 _gp_persist_storage() {
     _gpps_val=$1
     _gpps_ic="${GP_INSTALL_CONF:-${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}}"
@@ -486,6 +490,7 @@ _gp_persist_storage() {
         { print }
         END { if (!seen) print "GITDIR_STORAGE=" ENVIRON["GPPS_VAL"] }
     ' "$_gpps_ic" >"$_gpps_tmp" || {
+        ui_error "awk staging failed (conf unreadable? planted dir? disk full?) — cannot persist the storage path"
         rm -f "$_gpps_tmp"
         return 1
     }
@@ -497,10 +502,12 @@ _gp_persist_storage() {
     # exact mode last. Every failure up to here leaves the original
     # untouched; the flip is a single rename, the one atomic step.
     chown --reference="$_gpps_ic" "$_gpps_tmp" || {
+        ui_error "ownership adopt failed (chown) — cannot persist the storage path"
         rm -f "$_gpps_tmp"
         return 1
     }
     chmod --reference="$_gpps_ic" "$_gpps_tmp" || {
+        ui_error "mode adopt failed (chmod) — cannot persist the storage path"
         rm -f "$_gpps_tmp"
         return 1
     }
@@ -524,6 +531,7 @@ _gp_persist_storage() {
         return 1
     fi
     mv -f "$_gpps_tmp" "$_gpps_ic" || {
+        ui_error "install.conf flip failed — cannot persist the storage path"
         rm -f "$_gpps_tmp"
         return 1
     }
@@ -549,14 +557,17 @@ _gp_drop_storage() {
         _tmp_track "$_gpds_tmp"
     fi
     awk '!/^GITDIR_STORAGE=/' "$_gpds_ic" >"$_gpds_tmp" || {
+        ui_error "awk staging failed (conf unreadable? planted dir? disk full?) — cannot drop the storage key"
         rm -f "$_gpds_tmp"
         return 1
     }
     chown --reference="$_gpds_ic" "$_gpds_tmp" || {
+        ui_error "ownership adopt failed (chown) — cannot drop the storage key"
         rm -f "$_gpds_tmp"
         return 1
     }
     chmod --reference="$_gpds_ic" "$_gpds_tmp" || {
+        ui_error "mode adopt failed (chmod) — cannot drop the storage key"
         rm -f "$_gpds_tmp"
         return 1
     }
@@ -574,6 +585,7 @@ _gp_drop_storage() {
         return 1
     fi
     mv -f "$_gpds_tmp" "$_gpds_ic" || {
+        ui_error "install.conf flip failed — cannot drop the storage key"
         rm -f "$_gpds_tmp"
         return 1
     }
