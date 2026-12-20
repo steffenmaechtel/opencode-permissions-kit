@@ -569,10 +569,11 @@ update_redeploy_shell_hooks() {
                 # agent-chosen root-owned target. A link is user structure,
                 # never written through: the leaf takes the precise
                 # user-managed-link row, the chain the staged-write.sh walker
-                # (the update entry's legacy-parity stub fails OPEN on an
-                # old deployed library without the walker — the documented
-                # pre-0.0.39h contract, update.sh's disclosure block; the
-                # leaf row above still holds there), both skipping loud
+                # (the update entry's stub fails CLOSED since #1011 — an old
+                # deployed library without the walker arms the fallback stub,
+                # which refuses rc 1 loud; update.sh's disclosure block names
+                # the two-run convergence; the leaf row above still holds
+                # there), both skipping loud
                 # BEFORE the backup read and every write. The sed arms'
                 # --follow-symlinks stays race-window belt for a link swapped
                 # in after the gate (target edited in place, the link
@@ -1700,9 +1701,10 @@ sync_tui_registration() {
 #     completes).
 #   - a symlink anywhere in the chain below the developer home
 #     (dev_home_sane walk, final component included; the gate being
-#     unavailable refuses too — fail-closed; live for BOTH entry
-#     families since #1011 — update.sh's walker stubs fail closed now,
-#     uninstall.sh keeps its documented fail-open pass-through),
+#     unavailable refuses too — fail-closed; since #1011 that verdict
+#     holds at both entries with one deliberate exception — update.sh's
+#     walker stubs fail closed, uninstall.sh keeps its documented
+#     fail-open pass-through),
 #   - a source neither the developer user nor root owns (#1007 b A2):
 #     --binary-path is operator ARGV, not a fixed candidate set —
 #     agent-writable non-home paths (the scratch prefixes) are exactly

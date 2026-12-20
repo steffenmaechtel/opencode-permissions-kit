@@ -959,8 +959,16 @@ done
 # reporting success. A fetched/streamed run re-execs from the fresh
 # tree (walker present); the deployed-only shapes (stdin --only-binary,
 # direct deployed invocation) hit the LIBDIR fallback — current libs
-# carry the walker there too, so the stub reaches only pre-0.0.39g
-# deployments.
+# carry the walkers there too. The vintage bounds are PER-WALKER: the
+# agent walker arrived with the 0.0.39h wave, so the agent stub arms
+# only on the <0.0.39h cohort named above; the dev walker shipped much
+# later, at 0.1.0 (#960) — a deployed staged-write.sh from the
+# 0.0.39h-era..pre-0.1.0 span carries agent_home_sane but NOT
+# dev_home_sane, so the dev stub arms on that whole span too.
+# Visibility residual (pr-01139 a R5): the tui-plugin legs' consumer
+# rows are audit-file-only (log() writes the kit log, never stderr) —
+# terminal-side those two legs show this stub's stderr line alone; the
+# "fix: sudo opk update" hint for them sits in the audit log.
 command -v agent_home_sane >/dev/null 2>&1 || agent_home_sane() {
     echo "error: agent_home_sane unavailable (staged-write.sh incomplete)""\
  — link gate closed, gated writes skip loudly" >&2

@@ -2709,7 +2709,8 @@ check_live "core pairing-guard construct (construct pin, #1076 pr 2)" \
 # matching install.sh's fail-closed stubs (#461 a X1 pins the install twin).
 # Executable shape pins (the loud-refusal probe idiom, #1008 a A2): extract
 # the shipped stub bytes, source them, call the function, assert rc 1 + the
-# message. A revert to return-0 reds on rc; a deleted stub reds on rc 127.
+# message. A revert to return-0 reds on rc; a deleted stub reds first on
+# the definition-present pins below (the rc-127 leg sits behind them).
 _1011_dir="$WORK/1011"
 mkdir -p "$_1011_dir"
 live_src "$UPDATE" | awk '/^command -v agent_home_sane .* agent_home_sane\(\) \{/,/^\}/' \
@@ -2740,7 +2741,8 @@ else
 fi
 # The update-flow gate-fail rows name the unavailable case (the two-run
 # convergence story rides on the fired rows carrying the fix hint —
-# install-core's twin rows carry the clause on every gate-fail row).
+# 20 of install-core's 21 gate sites carry the clause; the install-side
+# exec-time re-walk row is the pre-existing exception, pr-01139 a R3).
 # Neighbor pins: the row's own fragment + the clause on the wrap line after
 # it (the leg-specific grep shape, the #520 a B1 discipline).
 if live_src "$UPDATE_CORE" | grep -A1 -F 'TUI mode display NOT refreshed (user-managed)' |
