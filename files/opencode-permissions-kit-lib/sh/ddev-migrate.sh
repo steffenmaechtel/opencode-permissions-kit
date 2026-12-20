@@ -74,10 +74,22 @@ _ddev_migrate_scan_registry() {
                 # #1126 c T1). A comment AFTER the closing quote stays
                 # in the value (hand-edit residual). An UNQUOTED value
                 # keeps the A3 behavior: a trailing comment resolves
-                # away, a glued `#` stays part of the path. Mid-value
-                # apostrophes in plain paths are never touched (a
-                # whole-line quote strip would corrupt them). An empty
-                # quoted value emits nothing (the line empties).
+                # away, a glued `#` stays part of the path — and reads
+                # whole where EVERY earlier vintage of this reader
+                # corrupted an interior double quote (the whole-line
+                # quote gsub; declared delta, #1126 d U2). Mid-value
+                # apostrophes in plain paths stay intact. ESCAPED
+                # interior characters exceed the pair search: yaml
+                # single-quote style DOUBLES an interior apostrophe,
+                # and the search stops at the first pair-char — a path
+                # carrying BOTH an apostrophe and ` #` (the doubled
+                # spelling an emitter writes for it) emits mangled,
+                # and the dir test drops the project: the SAME net
+                # outcome as every earlier vintage (accepted residual,
+                # subset reader contract; #1126 d U1 — the same
+                # limitation exists for escaped interior characters in
+                # double-quoted values). An empty quoted value emits
+                # nothing (the line empties).
                 q = substr(line, 1, 1)
                 if (q == "\"" || q ~ "[\"'\'']") {
                     rest = substr(line, 2)
