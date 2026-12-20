@@ -1114,11 +1114,12 @@ assert_eq "traverse grant is idempotent (single ACL entry)" "1" "$_n"
 rm -rf "$TR"
 
 # --- 7a. the walk never grants through a symlinked ancestor (#1019) ------------------
-# The grant act dereferences a link operand (setfacl follows symlink
-# arguments), so the walk carries two link defenses: the gate treats a
-# link as needing the grant (its own stat view reads the link's
-# meaningless lrwxrwxrwx; the head returns 1), and the act pairs with an
-# immediate [ -L ] recheck. The drive stubs setfacl to a marker (the V9
+# The walk carries three link defenses: the gate treats a link as
+# needing the grant (its own stat view reads the link's meaningless
+# lrwxrwxrwx; the head returns 1), the act pairs with an immediate
+# [ -L ] recheck, and the act's -P makes a setfacl call on a link
+# operand a silent no-op (pr-01135 a F1). The drive stubs setfacl to a
+# marker (the V9
 # idiom — logging stub, no delegation; the stub bakes the marker's
 # absolute path at write time) and walks a root whose FIRST ancestor is
 # a symlink: the act must skip that ancestor loud and still grant the
@@ -1157,10 +1158,12 @@ if grep -qF -- "$TR1019/target" "$TR1019/marker"; then
 else
     pass "the link's target must not receive the grant act — no dereference (#1019)"
 fi
-# The needle carries the row's FULL rendered line (head + path + tail):
-# a lost tail fragment or an unfolded dq-splice splits the phrase across
-# lines and reds here — the existence-only head-phrase needle stayed
-# green over both (pr-01135 a F3, the AD2 comment's lesson).
+# The needle is byte-exact from "traversal" through the tail fragment
+# (path and tail included): a lost tail fragment or an unfolded
+# dq-splice splits the phrase across lines and reds here — the
+# existence-only head-phrase needle stayed green over both
+# (pr-01135 a F3, the AD2 comment's lesson). The row's "  WARNING: "
+# prefix is the sibling-row shape constant, not pinned by this needle.
 if grep -qF "traversal grant skipped on $TR1019/jail (symlinked path — not followed)" "$TR1019/err"; then
     pass "the skip warns loud with the ancestor's path (#1019)"
 else
