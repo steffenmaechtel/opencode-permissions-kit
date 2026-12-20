@@ -574,7 +574,13 @@ assert_eq "already-opencode branch runs the real ddev (no sudo, no recursion)" \
 # --- 2b. _opk_json_get stderr contract (#244 c S3) -----------------------------
 # Expected misses are silent and empty (except: pass — the empty-on-miss
 # stdout contract is untouched); a broken interpreter's own diagnostic
-# passes through instead of being discarded.
+# passes through instead of being discarded. The three empty-expectation
+# pins below source $FUNC without the BU/JG gate — classified
+# deliberately (#1132 c G2): this block's first capture dots the file
+# directly, so a harness death aborts the set -e suite before the later
+# pins run at all, and the sh -c pins' companion stderr checks red on
+# the same death — no suite-green-on-death path; a gate here would
+# guard only a mid-run file vanishing, not a realistic harness shape.
 GJ_OUT=$(. "$FUNC" && _opk_json_get '{"raw":{"primary_url":"https://x.y"}}' primary_url 2>"$TMPDIR/gj.err")
 assert_eq "_opk_json_get returns the string at .raw.<key>" "https://x.y" "$GJ_OUT"
 if [ ! -s "$TMPDIR/gj.err" ]; then
@@ -704,8 +710,8 @@ check_fail "function file no longer uses the FULLURL debug contract" \
 # empty-expectation pins red on harness death rather than passing
 # vacuously (#1132 a M2) — the gate runs in the suite shell, before the
 # child: dash's dot aborts the child on a missing file, so an in-child
-# `||` marker would never fire. JG carries the same gate for the one
-# empty-expectation pin that sources without BU (#1132 b F1).
+# `||` marker would never fire. JG carries the same gate for the
+# empty-expectation json_get routing pin (#1132 b F1).
 DJ='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site","mailpit_https_url":"https://fake-project.ddev.site:8026","mailpit_url":"http://fake-project.ddev.site:8025","xhgui_status":"enabled","xhgui_https_url":"https://fake-project.ddev.site:8443","xhgui_url":"http://fake-project.ddev.site:8442","services":{"phpmyadmin":{"https_url":"https://fake-project.ddev.site:8036"}}},"level":"info","msg":"fake"}'
 DJ_HTTP='{"raw":{"status":"running","primary_url":"http://fake-project.ddev.site:8080","mailpit_https_url":"https://fake-project.ddev.site:8026","mailpit_url":"http://fake-project.ddev.site:8025"},"level":"info","msg":"fake"}'
 DJ_NOX='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site","xhgui_status":"disabled"},"level":"info","msg":"fake"}'
