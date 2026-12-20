@@ -871,7 +871,10 @@ _fsb_heal_hookwarn() {
     _fshw_rc=0
     _fsb_sudo find "$_fshw_gd/hooks" -mindepth 1 -maxdepth 1 \
         ! -name '*.sample' -printf '%y\n' >"$_fshw_out" 2>"$_fshw_err" || _fshw_rc=$?
-    _fshw_ns=$(wc -l <"$_fshw_out" 2>/dev/null || printf '0')
+    # stderr-first redirect order (#1009): the count's fallback arm is a
+    # missing/unreadable scratch file — redirections apply left-to-right,
+    # a trailing 2>/dev/null would leak the open error.
+    _fshw_ns=$(wc -l 2>/dev/null <"$_fshw_out" || printf '0')
     if [ "$_fshw_rc" -ne 0 ]; then
         printf '  warn: git heal: hooks not scanned in %s/hooks — scan failed (%s)\n' \
             "$_fshw_show" "$(tail -1 "$_fshw_err" | tr -d '\000-\037\177')" >&2
