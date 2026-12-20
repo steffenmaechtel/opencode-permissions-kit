@@ -1390,6 +1390,16 @@ if live_src "$MIG" | awk '/^    _dm_manifest_drop\(\)/,/^    }/' |
 else
     fail "X3: export drop arm lost the publish-mv warn (per-arm, #824 D8)"
 fi
+# (#1044) the stage-internal auth-rewrite mv carries the dir-destination
+# guard like the publish-name arms — a planted DIRECTORY at
+# $DM_STAGE/manifest.auth absorbs the rewrite rc 0 (the temp lands INSIDE
+# the dir, the X3 warn arm above never fires).
+if live_src "$MIG" | awk '/^    _dm_manifest_drop\(\)/,/^    }/' |
+    grep -qF 'stage manifest path is a directory'; then
+    pass "dir-guard: export drop arm refuses a planted stage manifest dir (#1044)"
+else
+    fail "dir-guard: export drop arm lost the stage manifest dir guard (#1044)"
+fi
 # (#824 D8) executed: the publish mv against a READ-ONLY dump dir fails —
 # add and drop warn (stage stays authoritative, the next run re-exports)
 # and the drop's scrubbed name renders; with the STAGE read-only the auth
@@ -1450,6 +1460,28 @@ if [ "$(id -u)" != 0 ]; then
     fi
 else
     echo "  SKIP  X8 executed warn-legs need a non-root suite user (555 phases vs CAP_DAC_OVERRIDE, R-a3)"
+fi
+# (#1044) executed: the drop's auth-rewrite against a planted DIRECTORY at
+# the stage-internal manifest.auth — the absorption shape (mv -f file dir
+# → rc 0, the temp lands INSIDE). The guard refuses before the mv: the
+# warn renders, manifest.auth stays a directory, and no manifest.next is
+# absorbed into it or left beside it. Driven directly like the X8 legs
+# (no privilege games — the planted dir is writable).
+mkdir -p "$_w8/stage3/manifest.auth"
+{
+    printf '%s\n' 'DM_STAGE=$2' 'DD_MIG_DUMP_DIR=$1'
+    sed -n '/^_ddev_migrate_show()/,/^}/p' "$MIG"
+    sed -n '/^    _dm_manifest_drop()/,/^    }/p' "$MIG"
+    printf '%s\n' '_dm_manifest_drop projA'
+} >"$_w8/run3.sh"
+_w8_out3="$(sh "$_w8/run3.sh" "$_w8/dumps" "$_w8/stage3" 2>&1)" || true
+if printf '%s' "$_w8_out3" | grep -qF 'stage manifest path is a directory' &&
+    [ -d "$_w8/stage3/manifest.auth" ] &&
+    [ ! -e "$_w8/stage3/manifest.auth/manifest.next" ] &&
+    [ ! -e "$_w8/stage3/manifest.next" ]; then
+    pass "planted-dir leg: rewrite refused before the mv, nothing absorbed (#1044)"
+else
+    fail "planted-dir leg: stage dir guard silent or the rewrite absorbed (out=$_w8_out3)"
 fi
 check_live "D4: import hint is placeholder-shaped (0.0.39a S5 rule)" \
     "$MIG" -qF 'import manually: ddev start <project> && ddev import-db <project>'

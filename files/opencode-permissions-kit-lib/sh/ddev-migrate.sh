@@ -720,8 +720,20 @@ ddev_migrate_export() {
         # the project's lines — the run continues on the stale stage and
         # the publish below carries the same stale set, so the next run
         # re-exports the project. Never silent.
+        # Directory-destination guard (#1044, the #1035 W1 idiom extended
+        # to the stage-internal name): mv -f onto an existing DIRECTORY
+        # absorbs the rewrite silently (rc 0 — manifest.next lands INSIDE
+        # the dir, the warn arm below never fires); refuse before the mv
+        # and keep the stale stage state (the contract above) — the next
+        # run's fresh stage re-exports the project.
+        if [ -d "$DM_STAGE/manifest.auth" ]; then
+            rm -f "${DM_STAGE:?}/manifest.next" 2>/dev/null || true
+            echo "  warn: stage manifest path is a directory — could not rewrite""\
+ the export manifest (a re-run will re-export it)" >&2
+            return 0
+        fi
         mv -f "$DM_STAGE/manifest.next" "$DM_STAGE/manifest.auth" 2>/dev/null || {
-            rm -f "$DM_STAGE/manifest.next" 2>/dev/null || true
+            rm -f "${DM_STAGE:?}/manifest.next" 2>/dev/null || true
             echo "  warn: could not drop $_dmd_show from the export manifest —""\
  a re-run will re-export it" >&2
             return 0
