@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**246 metas · 241 active · 5 retired · 27 review-pending · next due 2026-12-06**
+**246 metas · 241 active · 5 retired · 28 review-pending · next due 2026-12-06**
 
 ## Actionable
 
 - **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0183 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0097 (2026-12-20)
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0183 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0097 (2026-12-20), RM-0202 (2026-12-20)
 
 ## AGENTS.md
 
@@ -440,7 +440,7 @@
 | [RM-0114](0/1/1/RM-0114.md) | Agents stamp with their own | active | approved | 6m | 2027-05-26 |
 | [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 1m | 2026-12-17 |
 | [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
-| [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | approved | 1m | 2027-01-05 |
+| [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | **pending** | 1m | 2027-01-08 |
 | [RM-0239](0/2/3/RM-0239.md) | A verification tool that WRITES | active | **pending** | 1m | 2027-01-11 |
 | [RM-0244](0/2/4/RM-0244.md) | The async return boundary is stamped | active | **pending** | 1m | 2027-01-20 |

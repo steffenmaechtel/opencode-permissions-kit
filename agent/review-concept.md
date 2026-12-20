@@ -1140,7 +1140,11 @@ here.
   boundary with the sandbox value, one quoted a sandbox pair as a
   window the host records contradicted (opk-agent-feedback#45).
   Checkpoint stamps are normalization input for the sandbox-clock
-  rule, never provenance sources. (RM-0202)
+  rule, never provenance sources for a host value — the one
+  sanctioned appearance of a sandbox stamp in provenance is the
+  completion-disagreement note the host-order rule below prescribes
+  (host order authoritative, the disagreeing stamps quoted as
+  labeled sandbox values). (RM-0202)
 - The async return boundary is stamped FIRST on the resume: the
   first action on a subagent return notification is the host `date
   -u` into the case scratch — labeled as THAT reviewer's return —
@@ -1156,16 +1160,16 @@ here.
   resume opens with the stamp. (RM-0244)
 - When sandbox stamps and the host's return notifications disagree
   about completion order, the HOST observation is authoritative for
-  the record: the provenance line transcribes the sandbox windows
-  verbatim AND names the host completion order (the both-sources
-  spelling), and a sandbox stamp is never edited to match the host
-  order — checkpoint stamps are normalization input (the
-  sandbox-clock rule above), never record entries to reconcile. The
-  disagreement is the expected shape, not a contradiction: sandbox
+  the record: the provenance line names the host completion order and
+  quotes the disagreeing sandbox stamps as labeled sandbox values —
+  never as host values, never edited to match the host order (the
+  both-sources spelling; the boundary-stamp rule above carves it as
+  the one sanctioned appearance of checkpoint stamps in provenance).
+  The disagreement is the expected shape, not a contradiction: sandbox
   clocks drift (the planning rule's host-measured-only arm), so both
   sources are recorded and one of them is authoritative (pr-01131
-  round a: checkpoint order C then S, host order S then C,
-  transcribed together). (RM-0245)
+  round a: checkpoint order C then S, host order S then C, recorded
+  together). (RM-0245)
 - Med-tier diff-scope rounds: ~8 minutes per agent; low-tier rounds
   (one axis — shipped ≤ ~50 lines, standard non-shipped, fix-wave
   re-reviews of comments/docs/test-only waves) run ~5 — batched greps, targeted

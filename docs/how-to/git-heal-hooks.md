@@ -123,20 +123,25 @@ instead of each repo's `.git/hooks`).
 
 Who can read that state: `opk status` resolves the heal row from the
 DEVELOPER's global gitconfig — the configured developer's home
-(install.conf `DEFAULT_USER`), never the invoking user's — so the
-answer exists only for the developer's own run. A session running as
-the agent user cannot read that home: the row degrades to `unknown —
-cannot read the developer's global gitconfig`, and `opk git-heal
-status` is sudo-gated on top of it. The heal state is not
-agent-observable (measured 2026-12-20 on the kit's own host: the
-agent's `opk status` row reads unknown, its `opk git-heal status`
-dies at the sudo password prompt) — and the agent host notes' `opk
-status` first stop was removed for exactly that blind spot (PR
-#1087: slow on large hosts, and unable to answer the question that
-sent the agent there). An agent session treats the state as the
-developer's to read: the actionable signal is an actual git failure
-([the problem this solves](#the-problem-this-solves) names the
-messages), never an unverifiable heal state.
+(install.conf `DEFAULT_USER`), never the invoking user's — and
+whether a given run can read it is the invoking user's permission on
+that home, a host property. On the kit's own host the developer's
+home is closed to the agent user (drwxr-x---), so the agent's run
+degrades the row to `unknown` — the row names two causes, an
+unreadable developer gitconfig and a multi-valued `core.hooksPath`
+carrier, and prints its inspection hint beside them — and `opk
+git-heal status` is sudo-gated on top of it (measured 2026-12-20 on
+the kit's own host: the agent's `opk status` row reads unknown, its
+`opk git-heal status` dies at the sudo password prompt). A
+world-readable developer home resolves the row for the agent too —
+the state is still not the agent's to act on: `opk git-heal on` and
+`off` are sudo-gated, and the agent host notes' `opk status` first
+stop was removed for exactly that (PR #1087: slow on large hosts,
+and the agent's run reports a state it cannot act on). An agent
+session treats the state as the developer's to read: the actionable
+signal is an actual git failure ([the problem this
+solves](#the-problem-this-solves) names the messages), never an
+unverifiable heal state.
 
 ## What the root heal may and may not do
 
