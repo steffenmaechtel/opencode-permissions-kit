@@ -577,7 +577,26 @@ ddev_migrate_export() {
     # retried — and there is exactly ONE self-contained directory per
     # migration wave (import always reads the newest).
     DD_MIG_DUMP_DIR=$(ddev_migrate_latest_dir)
-    if [ -n "$DD_MIG_DUMP_DIR" ] && [ -f "$DD_MIG_DUMP_DIR/manifest.conf" ]; then
+    # The candidate probe carries the -e || -L disjunction (issue #934
+    # D2 + #1128 a S-1): [ -f ] alone is FALSE for a dangling manifest
+    # link — the tamper candidate was silently abandoned (a fresh dir
+    # started, the loud seed refusal never fired) — and equally blind to
+    # the other non-regular classes: a FIFO/socket/directory planted at
+    # manifest.conf of an agent-owned FINALIZED dir (750, no sticky)
+    # satisfied neither -f nor -L and was abandoned silently, while the
+    # seed gate below refuses every not-root/dev-owned entry loudly.
+    # ANY existing entry is a resume candidate or tamper evidence —
+    # admit it and let the seed gate decide: links and agent-owned
+    # entries refuse loudly; a root/dev-owned non-regular entry
+    # classifies out of the read (find -type f below), no seed happens
+    # and the run re-exports into the same dir (the publish rename
+    # heals a FIFO/socket oddity at the first manifest write; a
+    # DIRECTORY oddity is never published over — the [ -d ] guard in
+    # the publish helpers warns every run until it is removed by
+    # hand, #1128 b C1/C2).
+    if [ -n "$DD_MIG_DUMP_DIR" ] &&
+        { [ -e "$DD_MIG_DUMP_DIR/manifest.conf" ] ||
+            [ -L "$DD_MIG_DUMP_DIR/manifest.conf" ]; }; then
         printf '%s\n' "  resuming dump directory: $DD_MIG_DUMP_DIR"
     else
         DD_MIG_DUMP_DIR="$DDEV_MIG_BACKUP_ROOT/ddev-migration-$dm_stamp"
@@ -610,20 +629,26 @@ ddev_migrate_export() {
     #      published COPY (build-new + mv: rename replaces a planted
     #      link itself, never opens its target);
     #   3. the one-time seed reads the dump-dir manifest.conf only when
-    #      it is not a symlink (a link there means tampering — abort
-    #      loudly); after the first publish it is root-owned and sticky-
-    #      protected, so the check cannot be raced by the agent.
+    #      it classifies as a regular file (a link there means tampering
+    #      — abort loudly); after the first publish it is root-owned and
+    #      sticky-protected, so the check cannot be raced by the agent.
     # The stage is removed before finalize so chown -R never hands it
     # to the agent.
     DM_STAGE="$DD_MIG_DUMP_DIR/.root-stage"
     rm -rf "$DM_STAGE" 2>/dev/null || true # stale stage from an aborted run
     mkdir -m 700 "$DM_STAGE" || return 1
-    # Seed (0.0.44b W2, hardened 0.0.44c C3): trust only a REGULAR file
-    # owned by root or the dev — an agent-owned entry (regular or link)
-    # is tampering: a forged OK|<project>| line makes the loop silently
-    # skip real exports, and wave-a-era resume dirs were non-sticky for
-    # the whole inter-run gap, so planting needs no race there.
-    if [ -e "$DD_MIG_DUMP_DIR/manifest.conf" ]; then
+    # Seed (0.0.44b W2, hardened 0.0.44c C3, issue #934 D2 + #984 a D2):
+    # trust only a REGULAR file owned by root or the dev — an agent-owned
+    # entry (regular or link) is tampering: a forged OK|<project>| line
+    # makes the loop silently skip real exports, and wave-a-era resume
+    # dirs were non-sticky for the whole inter-run gap, so planting needs
+    # no race there. The entry gate carries the -e || -L disjunction (the
+    # git-protection-core idiom): [ -e ] alone is FALSE for a dangling
+    # link, the whole refusal arm was skipped and the resume candidate
+    # silently re-exported fresh — the loud-tamper contract never fired
+    # for the dangling spelling.
+    if [ -e "$DD_MIG_DUMP_DIR/manifest.conf" ] ||
+        [ -L "$DD_MIG_DUMP_DIR/manifest.conf" ]; then
         _seed_owner=$(stat -c %U "$DD_MIG_DUMP_DIR/manifest.conf" 2>/dev/null || true)
         if [ -L "$DD_MIG_DUMP_DIR/manifest.conf" ] ||
             { [ "$_seed_owner" != root ] && [ "$_seed_owner" != "$dm_dev" ]; }; then
@@ -632,7 +657,21 @@ ddev_migrate_export() {
             rm -rf "$DM_STAGE"
             return 1
         fi
-        cat "$DD_MIG_DUMP_DIR/manifest.conf" >"$DM_STAGE/manifest.auth" 2>/dev/null || true
+        # The read carries its two sibling readers' discipline (the gap
+        # reader and the import reader — #984 a D2's reference shape):
+        # only a REGULAR file is classified and opened (find -type f
+        # never matches a FIFO/device node/socket — the bare cat blocked
+        # forever on a root/dev-owned FIFO, probed rc 124), and the cat
+        # is bounded (timeout 5). Classification or read failure keeps
+        # the seed's own safe direction — no seed, an empty stage
+        # manifest, the run re-exports everything. find's stderr is
+        # discarded: the dump dir is created/resumed and re-permissioned
+        # by this same run (root executes the export), root reads it by
+        # construction, and the no-seed direction is the safe re-export.
+        _seed_reg=$(find "$DD_MIG_DUMP_DIR" -maxdepth 1 -type f -name manifest.conf -print -quit 2>/dev/null)
+        if [ -n "$_seed_reg" ]; then
+            timeout 5 cat "$_seed_reg" >"$DM_STAGE/manifest.auth" 2>/dev/null || true
+        fi
     fi
     [ -f "$DM_STAGE/manifest.auth" ] || : >"$DM_STAGE/manifest.auth"
     # _dm_manifest_add <line>: append to the AUTHORITATIVE copy inside

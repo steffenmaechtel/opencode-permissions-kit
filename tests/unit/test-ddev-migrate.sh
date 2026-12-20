@@ -856,6 +856,125 @@ check_fail "the refused run leaves no staging dir behind" \
 rm -f "${DUMP_DIR:?}/manifest.conf"
 printf 'OK|alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha|alpha.sql.gz\n' >"$DUMP_DIR/manifest.conf"
 
+# --- 4d2. a DANGLING manifest link takes the refusal arm (#934 a D2) ------------------
+# Two gates abandoned the dangling spelling silently: the resume probe
+# ([ -f manifest.conf ] — FALSE for a dangling link) discarded the newest
+# dir as a candidate and started a fresh one, so the seed gate ([ -e ]
+# alone, also FALSE for a dangling link) never saw the link and the
+# loud-tamper contract never fired — a silent full re-export instead.
+# Both gates now carry the -L disjunction (git-protection-core idiom):
+# the dangling spelling is admitted as a candidate and takes the same
+# loud refusal the live-link spelling takes (the W2 pin above drives
+# that one).
+rm -f "${DUMP_DIR:?}/manifest.conf"
+# The fixture dir is FUTURE-stamped: latest_dir picks it as the newest
+# (sort | tail -1), and a sabotage-induced abandonment would create a
+# fresh dir named with TODAY's stamp — lexicographically OLDER, so the
+# abandoned run can never re-enter the fixture dir via the mkdir -p
+# no-op of a second-resolution stamp COLLISION (a collision re-enters
+# the same dir and the seed gate's own -L refusal rescues the sabotage
+# green — probed this wave: same-code runs flipped green/red on the
+# second boundary until the fixture went collision-immune).
+mkdir -p "$WORK/backups/ddev-migration-20991231-235959"
+ln -s "$WORK/victim-dangling-target.conf" \
+    "$WORK/backups/ddev-migration-20991231-235959/manifest.conf"
+# the target is never created — the link dangles
+OUTD=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-rund.log" \
+    DDEV_MIG_DEV_HOME="$WORK/devhome" \
+    PATH="$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1 || true)
+check "export refuses a DANGLING manifest.conf link at start (tamper, #934 a D2)" \
+    sh -c "printf '%s' \"\$1\" | grep -q REFUSED" _ "$OUTD"
+check "dangling refusal: the link stays in place (evidence, nothing republished over it)" \
+    sh -c "test -L \"\$1\" && test ! -e \"\$1\"" \
+    _ "$WORK/backups/ddev-migration-20991231-235959/manifest.conf"
+check_fail "dangling refusal: no fresh export rode the bypass (alpha never started)" \
+    sh -c "grep -q 'ddev:start alpha' \"\$1\"" _ "$WORK/ddev-rund.log"
+check_fail "the dangling refusal leaves no staging dir behind" \
+    test -e "$WORK/backups/ddev-migration-20991231-235959/.root-stage"
+# remove the fixture dir so the suites below resume $DUMP_DIR again
+# (the manifest-deletion handoff, #1128 a F-1: this block deleted
+# $DUMP_DIR/manifest.conf without restoring it — 4e's `>>` append
+# recreates it BEFORE its export run, so the resume probe re-admits
+# $DUMP_DIR and 4e's counts hold; a section inserted BETWEEN this block
+# and 4e that runs an export first would strand 4e's checks on a stale
+# dir — the fresh-dir path)
+rm -rf "${WORK:?}/backups/ddev-migration-20991231-235959"
+
+# --- 4d3. the seed read classifies + bounds (#984 a D2, construct pins) ----------------
+# The seed read was a bare cat — a root/dev-owned FIFO that reaches the
+# gate passed the owner gate ([ -e ] true, [ -L ] false, owner root/dev)
+# and the cat BLOCKED forever on an open with no writer (rc 124, probed
+# this wave). The read now carries its sibling readers' discipline (the
+# gap reader + the import reader): find -type f classifies, timeout 5
+# bounds the cat — a FIFO finds no regular manifest, no seed happens,
+# the run re-exports into the same dir. The FUNCTIONAL drive of this
+# pair is the 4d4 pin below (the resume probe widening, #1128 a S-1,
+# made the externally plantable FIFO spelling reach the seed gate —
+# before that widening every FIFO spelling was abandoned by the probe
+# and the drive was infeasible, the #844 a M2 pattern); these construct
+# pins stay as the byte-level tripwires that red on a reformat/rename
+# the functional pin cannot see. The seed's happy path (a regular
+# manifest seeds and resume works) stays pinned by the 4b resume legs.
+_sr_n="$(live_src "$MIG" | grep -cF 'find "$DD_MIG_DUMP_DIR" -maxdepth 1 -type f -name manifest.conf' || true)"
+if [ "${_sr_n:-0}" -eq 1 ]; then
+    pass "manifest seed read classifies with find -type f (#984 a D2)"
+else
+    fail "manifest seed read must classify with find -type f (found ${_sr_n:-0} of 1) (#984 a D2)"
+fi
+_sr_t="$(live_src "$MIG" | grep -cF 'timeout 5 cat "$_seed_reg"' || true)"
+if [ "${_sr_t:-0}" -eq 1 ]; then
+    pass "manifest seed read bounds the cat with timeout 5 (#984 a D2)"
+else
+    fail "manifest seed read must bound the cat with timeout 5 (found ${_sr_t:-0} of 1) (#984 a D2)"
+fi
+
+# --- 4d4. a root/dev-owned FIFO at the manifest path is classified out of the seed read ----
+# (#1128 a S-1 made this spelling reachable; #984 a D2 is the mechanism.)
+# The probe widening admits ANY existing manifest entry: a FIFO owned by
+# the dev (the suite's current user = the cooperating principal) passes
+# the resume probe AND the owner gate; the classification (find -type f)
+# skips it, no seed happens, the run re-exports into the SAME dir and
+# the publish rename replaces the FIFO with the regular manifest. The
+# fixture dir is FUTURE-stamped (the 4d2 collision discipline): a
+# sabotage-induced abandonment creates a fresh dir named with TODAY's
+# stamp — lexicographically OLDER — so the abandoned run can never
+# re-enter the fixture dir via the mkdir -p no-op of a second-resolution
+# stamp collision (probed: the first cycle-E drive flipped green/red on
+# the second boundary exactly there — the suite's export runs land
+# within seconds of each other).
+# Discrimination: pre-widening the probe abandoned the fixture dir (the
+# exports land in a fresh dir, the FIFO stays) → the FIFO-replaced
+# assert reds (the alpha-start log grep greens on the abandoned path —
+# alpha exports into the fresh dir there; #1128 b C4/F1); a joint
+# deletion of the classification+timeout pair → the bare
+# cat hangs on the FIFO → the 20s timeout kills the run, rc 124 reds
+# the rc leg. Each leg alone is rescued by its sibling (timeout bounds a
+# classification deletion; the classification prevents a timeout
+# deletion's hang) — the pair is the pinned end-to-end mechanism and
+# 4d3's construct pins hold the bytes individually.
+mkdir -p "$WORK/backups/ddev-migration-20991231-235959"
+mkfifo "$WORK/backups/ddev-migration-20991231-235959/manifest.conf"
+_4d4rc=0
+OUTF4=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-runf4.log" \
+    DDEV_MIG_DEV_HOME="$WORK/devhome" \
+    PATH="$WORK/bin:$PATH" \
+    timeout 20 sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || _4d4rc=$?
+if [ "${_4d4rc:-0}" -eq 0 ]; then
+    pass "FIFO manifest: the classified seed read does not hang, the run completes (#1128 a S-1)"
+else
+    fail "FIFO manifest must not hang (rc=${_4d4rc:-0} — 124 = the bare cat hung) (#1128 a S-1)"
+fi
+check "FIFO manifest: the run proceeded with exports (alpha started)" \
+    sh -c "grep -q 'ddev:start alpha' \"\$1\"" _ "$WORK/ddev-runf4.log"
+check "FIFO manifest: the publish rename replaced the FIFO with a regular manifest" \
+    sh -c "test -f \"\$1\" && test ! -L \"\$1\"" \
+    _ "$WORK/backups/ddev-migration-20991231-235959/manifest.conf"
+# remove the fixture dir so the suites below resume $DUMP_DIR again
+# (4d4 touches $DUMP_DIR's manifest not at all — the 4d2→4e handoff
+# note above covers the still-absent manifest through this block)
+rm -rf "${WORK:?}/backups/ddev-migration-20991231-235959"
+
 # --- 4e. fixed-string resume: sh.p must not cross-match shop (0.0.44b W13) -------------
 # The resume check and the stale-rewrite are grep -F since 0.0.44a V23 —
 # but nothing pinned it: all fixtures were metacharacter-free, so the old
@@ -1889,6 +2008,64 @@ if live_src "$STATUS_CORE" | grep -q 'db dumps' &&
 else
     fail "status.sh reports dumps waiting for import"
 fi
+
+# --- 7b. status manifest count: regular-only classification (#1128 a S-2) --------------
+# Functional drive of _st_ddev_db_dumps (col-0 extract): the shipped
+# _mig_root literal is rewritten to the suite scratch in the COPY (the
+# rewrite is load-bearing and fail-loud — the byte guard below refuses
+# a copy still carrying the real root; the rendered row also names the
+# fixture dir's basename, but the case-B assert matches the count
+# phrase only, so the byte guard alone carries the break-rewrite
+# defense — #1128 b F2); ui_* stubs capture the rows inside
+# the child shell. Case A: a planted manifest.conf SYMLINK in the
+# agent-owned finalized dir must NOT be followed — no dump row renders
+# (the count stays 0; pre-fix the grep followed the link and counted
+# the TARGET's OK lines, the S6 line-count oracle the ddev-migrate
+# family eliminated). Case B: a regular manifest counts its OK lines
+# into the waiting-for-import row (no regression).
+S2W="$(work_new)"
+mkdir -p "$S2W/root/ddev-migration-20260101-010000"
+extract_func "$STATUS_CORE" _st_ddev_db_dumps |
+    sed "s|_mig_root=\"/var/backups/opencode-permissions-kit\"|_mig_root=\"$S2W/root\"|" \
+        >"$S2W/fn.sh"
+if [ -s "$S2W/fn.sh" ] && grep -qF "$S2W/root" "$S2W/fn.sh" &&
+    ! grep -qF '/var/backups/opencode-permissions-kit' "$S2W/fn.sh"; then
+    pass "status db-dumps drive: extraction + scratch rewrite landed (#1128 a S-2)"
+else
+    fail "status db-dumps drive: extraction or scratch rewrite failed (#1128 a S-2)"
+fi
+printf 'OK|ghost|/nowhere|ghost.sql.gz\nOK|ghost2|/nowhere|ghost2.sql.gz\n' >"$S2W/victim.conf"
+ln -s "$S2W/victim.conf" "$S2W/root/ddev-migration-20260101-010000/manifest.conf"
+S2OUTA="$(sh -c '
+    ui_kv_ok() { :; }
+    ui_kv_warn() { printf "WARNROW:%s\n" "$2"; }
+    ui_detail() { :; }
+    LIBDIR="/nonexistent-lib"
+    OPENCODE_USER="nosuchuser-s2"
+    . "$1"
+    _st_ddev_db_dumps
+' _ "$S2W/fn.sh" 2>&1)"
+check_fail "status count refuses to follow a planted manifest symlink (S6 oracle closed, #1128 a S-2)" \
+    sh -c "printf '%s' \"\$1\" | grep -q 'dump(s)'" _ "$S2OUTA"
+rm -f "${S2W:?}/root/ddev-migration-20260101-010000/manifest.conf"
+printf 'OK|alpha|/roots/alpha|alpha.sql.gz\nOK|gamma|/roots/gamma|gamma.sql.gz\nSKIP|nodb|/roots/nodb|none\n' \
+    >"$S2W/root/ddev-migration-20260101-010000/manifest.conf"
+S2OUTB="$(sh -c '
+    ui_kv_ok() { :; }
+    ui_kv_warn() { printf "WARNROW:%s\n" "$2"; }
+    ui_detail() { :; }
+    LIBDIR="/nonexistent-lib"
+    OPENCODE_USER="nosuchuser-s2"
+    . "$1"
+    _st_ddev_db_dumps
+' _ "$S2W/fn.sh" 2>&1)"
+case "$S2OUTB" in
+    *"2 dump(s) waiting for import"*)
+        pass "status count renders a regular manifest into the waiting-for-import row (#1128 a S-2)"
+        ;;
+    *) fail "status count must render a regular manifest's OK lines (got: $S2OUTB) (#1128 a S-2)" ;;
+esac
+rm -rf "${S2W:?}"
 if live_src "$STATUS_CORE" | grep -q 'project_list.yaml' &&
     live_src "$STATUS_CORE" | grep -q 'approot:'; then
     pass "status.sh import detection knows the ddev >= 1.23 project_list.yaml"
