@@ -426,6 +426,71 @@ else
     fail "heal: the control drive must carry all three acts (harness broken, #990)"
 fi
 
+# #1118 (the empty-stream starvation): xargs carried -r, so a root
+# swapped to a symlink between the belt gate and the first pass find
+# starved the #421 head recheck — every pass expression streams ZERO
+# operands for a link (find -P emits only the link itself, and
+# ! -type l / -type d / -type f exclude it alike), the old -r shape
+# never invoked the worker, and all four passes ended rc 0 behind the
+# caller's "applied" row. Driven through the FS_SUDO seam: the stub
+# find plants the swap exactly in the gate->find window (first find
+# only), then runs the real find — the same deterministic-race shape
+# the #990 arms use.
+F1118="$WORK/fsb-1118"
+mkdir -p "$F1118/proj/sub" "$F1118/outside"
+printf 'content\n' >"$F1118/proj/sub/file.conf"
+F1118LOG="$F1118/sudo.log"
+cat >"$F1118/sudo-stub" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$F1118LOG"
+case "\$1" in
+    find)
+        # Plant the swap ONCE, at the first pass find: the root moves
+        # aside, a link to the outside target takes its place.
+        if [ ! -L "$F1118/proj" ]; then
+            mv "$F1118/proj" "$F1118/proj.moved"
+            ln -s "$F1118/outside" "$F1118/proj"
+        fi
+        ;;
+esac
+exec "\$@"
+EOF
+chmod +x "$F1118/sudo-stub"
+F1118_RC=0
+F1118OUT="$(FS_SUDO="$F1118/sudo-stub" sh -c '. "$1" && fs_baseline_root "$2" "$3"' \
+    _ "$LIB" "$F1118/proj" "$GRP" 2>&1)" || F1118_RC=$?
+if [ -L "$F1118/proj" ]; then
+    pass "baseline: the #1118 drive really swapped the root in the gate->find window (#1118)"
+else
+    fail "baseline: #1118 fixture broken — root never swapped (#1118, out=$(printf '%s\n' "$F1118OUT" | head -3))"
+fi
+_f1118_refused=$(printf '%s\n' "$F1118OUT" | grep -cF 'baseline batch refused' || true)
+if [ "${F1118_RC:-0}" -ne 0 ] &&
+    [ "${_f1118_refused:-0}" -eq 4 ] &&
+    printf '%s\n' "$F1118OUT" | grep -qF 'baseline pass(es) failed on'; then
+    pass "baseline: a swapped root streams empty and every pass worker refuses loud — 4 refusals, rc nonzero (#1118)"
+else
+    fail "baseline: empty-stream starvation must refuse all 4 passes loud (#1118, rc=$F1118_RC refusals=${_f1118_refused:-0}, out=$(printf '%s\n' "$F1118OUT" | head -8))"
+fi
+
+# Control (semantics-neutrality, #1118): a real, legitimately sparse
+# tree stays fully green — the files pass streams ZERO operands there
+# (the root is a dir), so the no-`-r` worker runs once with zero
+# operands, passes its recheck, and the run closes green exactly as
+# under the old -r shape.
+F1118E="$WORK/fsb-1118-empty"
+mkdir -p "$F1118E/empty"
+F1118E_RC=0
+F1118EOUT="$(FS_SUDO="" sh -c '. "$1" && fs_baseline_root "$2" "$3"' \
+    _ "$LIB" "$F1118E/empty" "$GRP" 2>&1)" || F1118E_RC=$?
+if [ "${F1118E_RC:-0}" -eq 0 ] &&
+    ! printf '%s\n' "$F1118EOUT" | grep -qF 'refused' &&
+    ! printf '%s\n' "$F1118EOUT" | grep -qF 'error:'; then
+    pass "baseline: an empty real tree stays green under the no-$(-r) worker (control, #1118)"
+else
+    fail "baseline: the empty-tree control must stay green (rc=$F1118E_RC, out=$(printf '%s\n' "$F1118EOUT" | head -8))"
+fi
+
 # AB11 pins (issue #1012 b AB11, the #846 idiom): the fs-baseline render
 # family arms stripped display copies at every function boundary — the
 # raw values stay the gates' and passes' operands.
