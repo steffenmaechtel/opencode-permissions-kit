@@ -1140,20 +1140,28 @@ _d1019_rc=0
 FS_SUDO="" PATH="$STUB1019:$PATH" \
     sh -c '. "$1" && fs_ensure_traversable "$2" "$3"' _ "$LIB" \
     "$TR1019/jail/root" "$GRP" >"$TR1019/out" 2>"$TR1019/err" || _d1019_rc=$?
-_d1019_n="$(grep -cxF -- "-m g:$GRP:X $TR1019" "$TR1019/marker" || true)"
+_d1019_n="$(grep -cxF -- "-P -m g:$GRP:X $TR1019" "$TR1019/marker" || true)"
 assert_eq "the walk continues past the link skip: the plain ancestor gets its grant (#1019)" \
     "1" "$_d1019_n"
-if grep -qxF -- "-m g:$GRP:X $TR1019/jail" "$TR1019/marker"; then
+if grep -qxF -- "-P -m g:$GRP:X $TR1019/jail" "$TR1019/marker"; then
     fail "the symlinked ancestor must not receive the grant act (#1019)"
 else
     pass "the symlinked ancestor must not receive the grant act (#1019)"
 fi
+# Leg 3 guards the resolve-then-grant direction (the walk passing the
+# link's target as the operand); the setfacl dereference of a link
+# operand is unobservable through the logging stub — the absence of the
+# link operand (the leg above) plus the act's -P carry that lane.
 if grep -qF -- "$TR1019/target" "$TR1019/marker"; then
     fail "the link's target must not receive the grant act — no dereference (#1019)"
 else
     pass "the link's target must not receive the grant act — no dereference (#1019)"
 fi
-if grep -qF "traversal grant skipped on $TR1019/jail" "$TR1019/err"; then
+# The needle carries the row's FULL rendered line (head + path + tail):
+# a lost tail fragment or an unfolded dq-splice splits the phrase across
+# lines and reds here — the existence-only head-phrase needle stayed
+# green over both (pr-01135 a F3, the AD2 comment's lesson).
+if grep -qF "traversal grant skipped on $TR1019/jail (symlinked path — not followed)" "$TR1019/err"; then
     pass "the skip warns loud with the ancestor's path (#1019)"
 else
     fail "the skip must warn loud with the ancestor's path (#1019) — got: $(cat "$TR1019/err")"

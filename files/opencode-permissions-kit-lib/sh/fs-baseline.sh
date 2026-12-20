@@ -68,8 +68,11 @@ _fsb_ancestor_traversable() {
 # (sudo -u <user> test -x); without it (or with FS_SUDO="", tests) the
 # bit-level heuristic above applies. Best-effort: ancestors on ACL-less
 # filesystems only warn and never abort the baseline. Symlinked
-# ancestors are never granted through: the act pairs with an immediate
-# [ -L ] recheck (#1019, the #990 idiom) — a link skips with a warn.
+# ancestors are never granted through (#1019, the #990 idiom): a link
+# the gate reports as needing the grant skips with a warn (a probe-arm
+# link whose target is already traversable needs nothing and passes
+# silently), and the act's -P closes the spawn-length swap window
+# (probed boundary in the act comment below).
 fs_ensure_traversable() {
     fsb_root="$1"
     # Render strip (issue #1012 d AD2, the #846 idiom): the conf-derived
@@ -98,14 +101,21 @@ fs_ensure_traversable() {
             # gate→act window spans a probe sudo spawn, so a swap into
             # it would grant the dereferenced target. Links are never
             # granted through: warn and skip (best-effort like the
-            # whole walk; the _fsb_heal_skip row shape). The swap
-            # landing during the setfacl spawn itself stays in the
-            # spawn-length accepted residual the heal-pin comment
-            # documents (no atomic check-and-act in POSIX sh).
+            # whole walk; the _fsb_heal_skip row shape). The act
+            # carries -P (pr-01135 a F1, the heal-pin idiom; probed on
+            # acl 2.3.2 — a link operand is a silent rc-0 no-op, real
+            # dirs unchanged), closing the setfacl-spawn leg the way
+            # the heal pin closes its own: a swap landing during the
+            # spawn itself leaves a no-op whose success row prints over
+            # a grant that never landed — a missing grant, never a
+            # misplaced one. acl builds that ignore -P (the 2.2.x-era
+            # boundary the heal-pin comment records) fall back to that
+            # spawn-length dereference window (no atomic check-and-act
+            # in POSIX sh).
             if [ -L "$fsb_d" ]; then
                 printf '%s\n' "  WARNING: traversal grant skipped on $(printf '%s' "$fsb_d" | tr -d '\000-\037\177')""\
  (symlinked path — not followed)" >&2
-            elif _fsb_sudo setfacl -m "g:$fsb_group:X" "$fsb_d" 2>/dev/null; then
+            elif _fsb_sudo setfacl -P -m "g:$fsb_group:X" "$fsb_d" 2>/dev/null; then
                 printf '%s\n' "  traverse ACL g:$fsb_group on $(printf '%s' "$fsb_d" | tr -d '\000-\037\177')""\
  (x only — dir stays non-listable)" >&2
             else
