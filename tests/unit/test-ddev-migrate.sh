@@ -944,8 +944,10 @@ fi
 # the second boundary exactly there — the suite's export runs land
 # within seconds of each other).
 # Discrimination: pre-widening the probe abandoned the fixture dir (the
-# exports land in a fresh dir, the FIFO stays) → the same-dir assert
-# reds; a joint deletion of the classification+timeout pair → the bare
+# exports land in a fresh dir, the FIFO stays) → the FIFO-replaced
+# assert reds (the alpha-start log grep greens on the abandoned path —
+# alpha exports into the fresh dir there; #1128 b C4/F1); a joint
+# deletion of the classification+timeout pair → the bare
 # cat hangs on the FIFO → the 20s timeout kills the run, rc 124 reds
 # the rc leg. Each leg alone is rescued by its sibling (timeout bounds a
 # classification deletion; the classification prevents a timeout
@@ -963,7 +965,7 @@ if [ "${_4d4rc:-0}" -eq 0 ]; then
 else
     fail "FIFO manifest must not hang (rc=${_4d4rc:-0} — 124 = the bare cat hung) (#1128 a S-1)"
 fi
-check "FIFO manifest: the run re-exported into the SAME dir (alpha started)" \
+check "FIFO manifest: the run proceeded with exports (alpha started)" \
     sh -c "grep -q 'ddev:start alpha' \"\$1\"" _ "$WORK/ddev-runf4.log"
 check "FIFO manifest: the publish rename replaced the FIFO with a regular manifest" \
     sh -c "test -f \"\$1\" && test ! -L \"\$1\"" \
@@ -2010,10 +2012,11 @@ fi
 # --- 7b. status manifest count: regular-only classification (#1128 a S-2) --------------
 # Functional drive of _st_ddev_db_dumps (col-0 extract): the shipped
 # _mig_root literal is rewritten to the suite scratch in the COPY (the
-# rewrite is load-bearing and fail-loud — the absence guard below
-# refuses a copy still carrying the real root, and the asserted row
-# names the fixture dir's basename, so a broken rewrite would render
-# the host's real state and red); ui_* stubs capture the rows inside
+# rewrite is load-bearing and fail-loud — the byte guard below refuses
+# a copy still carrying the real root; the rendered row also names the
+# fixture dir's basename, but the case-B assert matches the count
+# phrase only, so the byte guard alone carries the break-rewrite
+# defense — #1128 b F2); ui_* stubs capture the rows inside
 # the child shell. Case A: a planted manifest.conf SYMLINK in the
 # agent-owned finalized dir must NOT be followed — no dump row renders
 # (the count stays 0; pre-fix the grep followed the link and counted

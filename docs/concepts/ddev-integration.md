@@ -364,9 +364,11 @@ it). Remove the link and re-run: the export then starts a fresh dump
 directory.
 A manifest that is not a regular file at all — a FIFO, socket or
 directory — takes the same loud refusal when it is not root- or
-dev-owned; a root- or dev-owned one seeds nothing and the export
-re-runs into the same directory, where the first manifest write
-replaces the oddity with the fresh manifest.
+dev-owned. A root- or dev-owned FIFO or socket seeds nothing and the
+export re-runs into the same directory, where the first manifest write
+replaces the oddity with the fresh manifest. A root- or dev-owned
+DIRECTORY is never replaced: every manifest write warns and skips the
+publish until you remove the directory by hand.
 On export, a registry **project name** that would escape the dump
 directory (any slash or a bare `..`) is refused the same way: the name
 comes from ddev's registry files, and the export trusts only plain

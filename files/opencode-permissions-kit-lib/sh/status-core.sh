@@ -2257,13 +2257,18 @@ _st_ddev_db_dumps() {
     # Only a REGULAR manifest is classified and counted (find -type f,
     # the ddev-migrate family shape — ddev-migrate.sh:237-240 documents
     # the class): the old [ -f ] gate FOLLOWED links — the finalized
-    # dump dir is agent-owned 2750, so a planted manifest.conf symlink
+    # dump dir is agent-owned 750, so a planted manifest.conf symlink
     # made root's count grep read the target, a line-count oracle
     # (#1128 a S-2). A FIFO/socket/directory never matches either and
-    # counts as no manifest, as before. The count grep is bounded
+    # counts as no manifest, as before — and a dump-DIR name swapped
+    # for a symlink renders no row too (find -P does not descend a
+    # symlinked start point; #1128 b C6). The count grep is bounded
     # (timeout 5) like the family's reads: the classify window is
-    # agent-swappable (agent-owned dir), a swap-in-window FIFO would
-    # hang the bare grep's open.
+    # agent-swappable (agent-owned dir) — a swap-in FIFO would hang
+    # the bare grep's open, and a swap-in symlink-to-regular re-opens
+    # the count oracle INSIDE the window (bounded 5s, count-only —
+    # the accepted family residual, documented at the import reader
+    # ddev-migrate.sh:1094-1103; #1128 b C5).
     _mig_manifest=""
     if [ -n "$_mig_dir" ]; then
         _mig_manifest=$(find "$_mig_dir" -maxdepth 1 -type f -name manifest.conf -print -quit 2>/dev/null)
