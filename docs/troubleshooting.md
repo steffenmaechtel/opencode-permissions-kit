@@ -250,6 +250,12 @@ ls /var/backups/opencode-permissions-kit/ddev-migration-*/
 - Registry entries can also have grown after a (partial) export — `opk
   status` reports `db dumps INCOMPLETE` then. Fix: follow the `.ddev
   already handed over` runbook above once; only the missing projects run.
+- `opk status` reports `db dumps TAMPERED — manifest.conf is a symlink`:
+  something replaced the manifest inside the newest
+  `/var/backups/opencode-permissions-kit/ddev-migration-*` directory with
+  a symlink (the export refuses to run over it). Inspect the directory,
+  remove the planted link (or replace it with the real manifest) and
+  re-run the export.
 
 Details: [ddev integration](concepts/ddev-integration.md).
 
