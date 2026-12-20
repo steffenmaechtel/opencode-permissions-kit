@@ -184,6 +184,8 @@ fi
 
 CKSUM_FILES="README.md docs/getting-started.md"
 
+# inputs covered by the #818 a T2 suite-wide readability guard above —
+# no per-leg guard (pr-01127 a C1)
 for f in $CKSUM_FILES; do
     _starts=$(grep -c '^<!-- opk-checksum:start -->$' "$REPO/$f")
     _ends=$(grep -c '^<!-- opk-checksum:end -->$' "$REPO/$f")
@@ -282,6 +284,8 @@ snippet_block() {
 # from EVERY copy the identity comparisons below would see empty ==
 # empty and pass — the block must exist, and it must name the path
 # the kit deploys (one line, exactly the path).
+# README.md is covered by the #818 a T2 suite-wide readability guard
+# above — no per-read guard (pr-01127 a C1).
 _ref="$(snippet_block "$REPO/README.md")"
 if [ -n "$_ref" ] && printf '%s\n' "$_ref" | grep -qxF "$SNIP_PATH"; then
     pass "README.md snippet block exists and names the deployed host-notes path"
@@ -294,6 +298,8 @@ for _f in "$REPO/README.md" "$INDEX" "$HOWTO"; do
         fail "${_f#"$REPO"/} missing — snippet pin cannot run"
         continue
     }
+    # all three inputs covered by the #818 a T2 suite-wide readability
+    # guard above — no per-file guard (pr-01127 a C1)
     # Occurrences, not lines: a second marker glued onto the same
     # physical line must not slip past a line count.
     _s=$(grep -oF "$SNIP_START" "$_f" | wc -l)

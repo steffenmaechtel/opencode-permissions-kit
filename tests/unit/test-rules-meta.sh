@@ -985,6 +985,14 @@ fi
 #     only the own id line; (c) everywhere else -- no real ID at all.
 #     Scope list is derived from the audit script (drifts loud: an
 #     empty extraction fails this pin's setup).
+# Readability guard (#938 T1, the #818 a T1 peer discipline): an
+# unreadable rules-audit.sh yielded an empty SCOPE — the setup leg
+# reds "not extractable" (fail-safe) and misattributes readability as
+# pattern drift. Die loud naming the file, before the extraction.
+[ -r "$REPO_ROOT/scripts/rules-audit.sh" ] || {
+    fail "pin10 setup: rules-audit.sh unreadable — fix host perms (#938)"
+    exit 1
+}
 SCOPE=$(sed -n 's/^SCOPE_FILES="\(.*\)"$/\1/p' "$REPO_ROOT/scripts/rules-audit.sh")
 if [ -n "$SCOPE" ]; then
     pass "pin10 setup: SCOPE_FILES extracted from rules-audit.sh"

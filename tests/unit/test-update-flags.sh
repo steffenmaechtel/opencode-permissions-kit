@@ -28,6 +28,23 @@ CLI_MD="$SCRIPT_DIR/../../docs/reference/cli.md"
 # and the summary gate live in lib/harness.sh now.
 . "$SCRIPT_DIR/lib/harness.sh"
 
+# Readability guards (#938 T1; pr-01127 a A1/A2) — at the suite HEAD,
+# before the FIRST reads, because the first read of $UPDATE (the
+# re-deploy-hint extraction) is a bare assignment that raw-aborts under
+# this suite's set -e, and the first read of $UPDATE_CORE (the
+# resolve_latest_opencode_version extraction) sits in a condition
+# context and reds with a MISATTRIBUTED "function defined" row before
+# exiting. Guards placed before later extractions only would be
+# unreachable for both triggers.
+[ -r "$UPDATE" ] || {
+    fail "unreadable update.sh — fix host perms (#938)"
+    exit 1
+}
+[ -r "$UPDATE_CORE" ] || {
+    fail "unreadable update-core.sh — fix host perms (#938)"
+    exit 1
+}
+
 WORK="$(mktemp -d)"
 # Widen the trap to every bare receiver of the suite (#283): DL, F5,
 # F6, F17 and _f2bW lived outside $WORK with only inline rm on their

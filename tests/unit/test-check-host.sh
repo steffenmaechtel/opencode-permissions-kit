@@ -21,6 +21,15 @@ fails=0
 # the threshold under test comes from the script itself, so a GH_MIN bump
 # cannot leave the pin asserting a stale number (col-0 anchor: a commented
 # GH_MIN line does not match)
+# Readability guard (#938 T1, the #818 a T1 peer discipline): an
+# unreadable check-host.sh yielded an empty GHMIN — the arms then
+# mismatched their phrase rows and the suite reds as "gh X should
+# report 'warn'" instead of naming the real cause. Die loud naming the
+# file, before the extraction (the suite's setup-death shape).
+[ -r "$REPO_ROOT/tests/check-host.sh" ] || {
+    echo "test-check-host: unreadable input: $REPO_ROOT/tests/check-host.sh — fix host perms (#938)" >&2
+    exit 1
+}
 GHMIN="$(sed -n 's/^GH_MIN="//p' "$REPO_ROOT/tests/check-host.sh" | sed 's/"$//')"
 
 arm() { # <fake-gh-version> <want: warn|ok>

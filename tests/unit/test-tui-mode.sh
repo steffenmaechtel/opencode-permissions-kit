@@ -111,9 +111,11 @@ check "bypass warning renders in the theme error color" \
 # #825 W6: optional-chaining parity with the 2x twin (#661 P5) — an
 # undefined api.theme.current used to throw into the render catch and
 # vanish the bypass WARNING row (the exact case the row exists for).
-check "1x plugin reads theme tokens via optional chaining (W6, the 2x twin's P5 hardening)" \
-    grep -qF 'theme?.error' "$PLUGIN" &&
-    grep -qF 'theme?.info' "$PLUGIN" &&
+check "1x plugin reads theme tokens via optional chaining: error (W6, the 2x twin's P5 hardening)" \
+    grep -qF 'theme?.error' "$PLUGIN"
+check "1x plugin reads theme tokens via optional chaining: info (W6, the 2x twin's P5 hardening)" \
+    grep -qF 'theme?.info' "$PLUGIN"
+check "1x plugin reads theme tokens via optional chaining: textMuted (W6, the 2x twin's P5 hardening)" \
     grep -qF 'theme?.textMuted' "$PLUGIN"
 check "plugin wording: with ddev/docker" \
     grep -q '"with ddev/docker"' "$PLUGIN"
@@ -182,16 +184,22 @@ check "2x plugin detects the bypass via the real process user" \
     grep -q 'os.userInfo()' "$PLUGIN2X"
 check "2x plugin derives the mode live from install.conf" \
     grep -q 'CONTAINER_BACKEND' "$PLUGIN2X"
-check "2x plugin renders its own footer rows (home + app slot)" \
-    grep -q '"home.footer"' "$PLUGIN2X" && grep -q '"app"' "$PLUGIN2X"
+check "2x plugin renders its own footer rows (home slot)" \
+    grep -q '"home.footer"' "$PLUGIN2X"
+check "2x plugin renders its own footer rows (app slot)" \
+    grep -q '"app"' "$PLUGIN2X"
 check "2x plugin keeps one row per screen (app slot renders in sessions only)" \
     grep -q 'route?.type === "session" ?' "$PLUGIN2X"
 check "2x plugin session row has bottom padding (does not hug the terminal edge)" \
     grep -q 'paddingBottom={1}' "$PLUGIN2X"
 check "2x plugin rows have left padding (aligned with the TUI content)" \
     grep -q 'paddingLeft={2}' "$PLUGIN2X"
-check "2x plugin colors follow theme tokens via optional chaining (subdued/info/error, #661 P5)" \
-    grep -qF 'theme?.text?.subdued' "$PLUGIN2X" && grep -qF 'theme?.text?.feedback?.info?.default' "$PLUGIN2X" && grep -qF 'theme?.text?.feedback?.error?.default' "$PLUGIN2X"
+check "2x plugin colors follow theme tokens: subdued (#661 P5)" \
+    grep -qF 'theme?.text?.subdued' "$PLUGIN2X"
+check "2x plugin colors follow theme tokens: info default (#661 P5)" \
+    grep -qF 'theme?.text?.feedback?.info?.default' "$PLUGIN2X"
+check "2x plugin colors follow theme tokens: error default (#661 P5)" \
+    grep -qF 'theme?.text?.feedback?.error?.default' "$PLUGIN2X"
 check "2x plugin render is defensive (try/catch)" \
     grep -q 'catch' "$PLUGIN2X"
 check_live "install.sh fetch list includes the 2x plugin" "$INSTALL" \
@@ -258,20 +266,72 @@ T2X=$(work_new) || {
     echo "tui-mode tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
     exit 1
 }
-check "register: creates minimal cli.json" \
-    python3 "$REGISTER" "$T2X/cli.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx &&
+# (#1127 a B2) the register rc and the entry shape each get their own
+# counted row — a bare top-level && leg after check() cannot red the
+# suite (probed: check "x" true && [ 1 = 2 ] stays green).
+_t2x_create_rc=0
+python3 "$REGISTER" "$T2X/cli.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx || _t2x_create_rc=$?
+check "register: creates minimal cli.json (register exits 0)" \
+    test "$_t2x_create_rc" -eq 0
+check "register: creates minimal cli.json (package entry present)" \
     grep -q '"package": "/usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx"' "$T2X/cli.json"
+# #938 T2 rework: the idempotence count counts OCCURRENCES (grep -o |
+# wc -l, the #902 D4 idiom), never lines: grep -c is blind to duplicate
+# entries whenever the output collapses to one physical line — the
+# writer contract (py/tui-register.py json.dump indent=2) was the only
+# thing keeping one entry per line. The old count leg also sat OUTSIDE
+# check() as a bare top-level && leg, so a wrong count could not red
+# the suite at all (probed: check "x" true && [ 1 = 2 ] stays green).
+# The register rc and the count each get their own counted row; the
+# count's red path is executed on duplicate-entry fixtures below.
+_t2x_rc=0
+python3 "$REGISTER" "$T2X/cli.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx || _t2x_rc=$?
+check "register: idempotent (second register run exits 0)" \
+    test "$_t2x_rc" -eq 0
 check "register: idempotent (second run, still exactly one entry)" \
-    python3 "$REGISTER" "$T2X/cli.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx &&
-    [ "$(grep -c kit-mode-2x.tsx "$T2X/cli.json")" = "1" ]
+    test "$(grep -o kit-mode-2x.tsx "$T2X/cli.json" | wc -l)" -eq 1
+# #938 T2 red path, executed once (conventions.md "Quoting-aware test
+# machinery"): a duplicate-entry cli.json must yield 2 — in the compact
+# single-line form (the grep -c blind spot: it counted 1 line) and an
+# indent-2 form (stylized variant of the writer's json.dump indent=2
+# output — the writer emits a 3-line entry; one path per line either
+# way, pr-01127 a B5).
+cat >"$T2X/dup-compact.json" <<'EOF'
+{"plugins": [{"package": "/x/kit-mode-2x.tsx"}, {"package": "/x/kit-mode-2x.tsx"}]}
+EOF
+check "count pin red path: duplicate-entry cli.json (compact single-line) yields 2 (#938)" \
+    test "$(grep -o kit-mode-2x.tsx "$T2X/dup-compact.json" | wc -l)" -eq 2
+cat >"$T2X/dup-indent.json" <<'EOF'
+{
+  "plugins": [
+    {"package": "/x/kit-mode-2x.tsx"},
+    {"package": "/x/kit-mode-2x.tsx"}
+  ]
+}
+EOF
+check "count pin red path: duplicate-entry cli.json (indent-2) yields 2 (#938)" \
+    test "$(grep -o kit-mode-2x.tsx "$T2X/dup-indent.json" | wc -l)" -eq 2
 printf '{\n  // user comment survives\n  "theme": {"name": "gruvbox"},\n  "plugins": ["user-pkg", {"package": "/usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx"}]\n}\n' >"$T2X/cli2.json"
-check "register: JSONC input, user keys survive, legacy v1 entry dropped" \
-    python3 "$REGISTER" "$T2X/cli2.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx --drop /usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx &&
-    grep -q '"user-pkg"' "$T2X/cli2.json" && grep -q 'gruvbox' "$T2X/cli2.json" &&
-    grep -q kit-mode-2x.tsx "$T2X/cli2.json" && ! grep -q '"package": "/usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx"' "$T2X/cli2.json"
-check "unregister: removes the kit entry, keeps the rest" \
-    python3 "$REGISTER" "$T2X/cli2.json" unregister /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx &&
-    ! grep -q kit-mode-2x.tsx "$T2X/cli2.json" && grep -q '"user-pkg"' "$T2X/cli2.json"
+_t2x_jsonc_rc=0
+python3 "$REGISTER" "$T2X/cli2.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx --drop /usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx || _t2x_jsonc_rc=$?
+check "register: JSONC input (register exits 0)" \
+    test "$_t2x_jsonc_rc" -eq 0
+check "register: JSONC input — user-pkg survives" \
+    grep -qF '"user-pkg"' "$T2X/cli2.json"
+check "register: JSONC input — theme key survives" \
+    grep -qF 'gruvbox' "$T2X/cli2.json"
+check "register: JSONC input — v2 entry present" \
+    grep -qF kit-mode-2x.tsx "$T2X/cli2.json"
+check_absent "register: JSONC input — legacy v1 entry dropped" \
+    "$T2X/cli2.json" -qF '"package": "/usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx"'
+_t2x_unreg_rc=0
+python3 "$REGISTER" "$T2X/cli2.json" unregister /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx || _t2x_unreg_rc=$?
+check "unregister: removes the kit entry, keeps the rest (unregister exits 0)" \
+    test "$_t2x_unreg_rc" -eq 0
+check_absent "unregister: the kit entry is removed" \
+    "$T2X/cli2.json" -qF kit-mode-2x.tsx
+check "unregister: keeps the rest" \
+    grep -qF '"user-pkg"' "$T2X/cli2.json"
 echo "garbage" >"$T2X/bad.json"
 check_no "register: refuses to touch unparseable cli.json" \
     python3 "$REGISTER" "$T2X/bad.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx
