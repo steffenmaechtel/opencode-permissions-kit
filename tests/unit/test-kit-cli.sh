@@ -1122,6 +1122,18 @@ fi
 check "docs: cli.md names the found-but-unreadable refusal family (#946)" \
     grep -qF -- 'exists but is not readable for this user' "$CLI_MD"
 
+# --- #1111: cli.md's channel-contract doctrine (decision record) -------------
+# Docs-presence pins over the doctrine sentence the #1111 decision record
+# landed in the channel-contract paragraph (raw un-ridden greps -- the
+# canonical docs-pin shape; markdown sources stay exempt from the strip
+# rider). Literals chosen against the doc's wrap: each fragment sits on
+# ONE physical line of the paragraph, grep -cF = 1 each (probed before
+# the gate run).
+check "docs: cli.md states the channel doctrine, every ui_* severity on stdout (#1111)" \
+    grep -qF -- 'severity renders on stdout by design' "$CLI_MD"
+check "docs: cli.md names the doctrine stderr exception surface (#1111)" \
+    grep -qF -- 'repair hints (`fix: sudo opk update`)' "$CLI_MD"
+
 # --- round a G1: the fallback stub set covers every sourced core -------------
 # A damaged ui.sh engages the six-stub fallback; the dispatcher's sourced
 # cores then render through the stub set -- a helper missing from it died
