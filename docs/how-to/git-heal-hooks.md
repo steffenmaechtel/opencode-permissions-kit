@@ -121,6 +121,23 @@ removing the library — a dangling path would not fail your git, but it
 silently bypasses your repos' own hooks (git uses `core.hooksPath`
 instead of each repo's `.git/hooks`).
 
+Who can read that state: `opk status` resolves the heal row from the
+DEVELOPER's global gitconfig — the configured developer's home
+(install.conf `DEFAULT_USER`), never the invoking user's — so the
+answer exists only for the developer's own run. A session running as
+the agent user cannot read that home: the row degrades to `unknown —
+cannot read the developer's global gitconfig`, and `opk git-heal
+status` is sudo-gated on top of it. The heal state is not
+agent-observable (measured 2026-12-20 on the kit's own host: the
+agent's `opk status` row reads unknown, its `opk git-heal status`
+dies at the sudo password prompt) — and the agent host notes' `opk
+status` first stop was removed for exactly that blind spot (PR
+#1087: slow on large hosts, and unable to answer the question that
+sent the agent there). An agent session treats the state as the
+developer's to read: the actionable signal is an actual git failure
+([the problem this solves](#the-problem-this-solves) names the
+messages), never an unverifiable heal state.
+
 ## What the root heal may and may not do
 
 The heal script runs as root (the sudoers grant names exactly this one

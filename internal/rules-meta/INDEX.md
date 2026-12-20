@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**243 metas · 238 active · 5 retired · 23 review-pending · next due 2026-12-06**
+**246 metas · 241 active · 5 retired · 27 review-pending · next due 2026-12-06**
 
 ## Actionable
 
-- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0183 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11)
+- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0183 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0097 (2026-12-20)
 
 ## AGENTS.md
 
@@ -21,7 +21,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0097](0/0/9/RM-0097.md) | Never commit on master | active | approved | 1m | 2026-12-17 |
+| [RM-0097](0/0/9/RM-0097.md) | Never commit on master | active | **amended — pending** | 1m | 2026-12-17 |
 | [RM-0098](0/0/9/RM-0098.md) | All shipped content is English | active | approved | 6m | 2027-05-26 |
 | [RM-0099](0/0/9/RM-0099.md) | Follow agent/conventions.md for interactive… | active | approved | 6m | 2027-05-26 |
 | [RM-0100](0/1/0/RM-0100.md) | Docs change with the code | active | approved | 6m | 2027-05-26 |
@@ -142,6 +142,7 @@
 | [RM-0150](0/1/5/RM-0150.md) | Detector rc semantics are per-tool | active | approved | 1m | 2026-12-20 |
 | [RM-0181](0/1/8/RM-0181.md) | The channel is a property | active | approved | 1m | 2026-12-20 |
 | [RM-0187](0/1/8/RM-0187.md) | An absence assertion over captured | active | approved | 1m | 2026-12-20 |
+| [RM-0246](0/2/4/RM-0246.md) | A check() call site carries | active | **pending** | 1m | 2027-01-20 |
 
 ### Named-cause failure guards (shipped runners)
 
@@ -442,6 +443,8 @@
 | [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | approved | 1m | 2027-01-05 |
 | [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | **pending** | 1m | 2027-01-08 |
 | [RM-0239](0/2/3/RM-0239.md) | A verification tool that WRITES | active | **pending** | 1m | 2027-01-11 |
+| [RM-0244](0/2/4/RM-0244.md) | The async return boundary is stamped | active | **pending** | 1m | 2027-01-20 |
+| [RM-0245](0/2/4/RM-0245.md) | When sandbox stamps and the host's | active | **pending** | 1m | 2027-01-20 |
 
 ### The pre-release review cycle
 
