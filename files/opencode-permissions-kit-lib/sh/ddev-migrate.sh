@@ -577,14 +577,22 @@ ddev_migrate_export() {
     # retried — and there is exactly ONE self-contained directory per
     # migration wave (import always reads the newest).
     DD_MIG_DUMP_DIR=$(ddev_migrate_latest_dir)
-    # The candidate probe carries the -f || -L disjunction (issue #934
-    # D2): [ -f ] alone is FALSE for a dangling manifest link — the
-    # tamper candidate was silently abandoned (a fresh dir started, the
-    # loud seed refusal never fired). A dangling link is tamper
-    # EVIDENCE, not a missing manifest: admit it so the seed gate below
-    # refuses it loudly, like the live-link spelling the W2 pin drives.
+    # The candidate probe carries the -e || -L disjunction (issue #934
+    # D2 + #1128 a S-1): [ -f ] alone is FALSE for a dangling manifest
+    # link — the tamper candidate was silently abandoned (a fresh dir
+    # started, the loud seed refusal never fired) — and equally blind to
+    # the other non-regular classes: a FIFO/socket/directory planted at
+    # manifest.conf of an agent-owned FINALIZED dir (2750, no sticky)
+    # satisfied neither -f nor -L and was abandoned silently, while the
+    # seed gate below refuses every not-root/dev-owned entry loudly.
+    # ANY existing entry is a resume candidate or tamper evidence —
+    # admit it and let the seed gate decide: links and agent-owned
+    # entries refuse loudly; a root/dev-owned non-regular entry
+    # classifies out of the read (find -type f below), no seed happens
+    # and the run re-exports into the same dir (the publish rename
+    # heals the path at the first manifest write).
     if [ -n "$DD_MIG_DUMP_DIR" ] &&
-        { [ -f "$DD_MIG_DUMP_DIR/manifest.conf" ] ||
+        { [ -e "$DD_MIG_DUMP_DIR/manifest.conf" ] ||
             [ -L "$DD_MIG_DUMP_DIR/manifest.conf" ]; }; then
         printf '%s\n' "  resuming dump directory: $DD_MIG_DUMP_DIR"
     else

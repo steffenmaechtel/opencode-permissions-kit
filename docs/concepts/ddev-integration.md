@@ -362,6 +362,11 @@ longer exists — refuses the whole export run loudly (a planted link is
 tampering, and the run never starts a silent replacement export over
 it). Remove the link and re-run: the export then starts a fresh dump
 directory.
+A manifest that is not a regular file at all — a FIFO, socket or
+directory — takes the same loud refusal when it is not root- or
+dev-owned; a root- or dev-owned one seeds nothing and the export
+re-runs into the same directory, where the first manifest write
+replaces the oddity with the fresh manifest.
 On export, a registry **project name** that would escape the dump
 directory (any slash or a bare `..`) is refused the same way: the name
 comes from ddev's registry files, and the export trusts only plain

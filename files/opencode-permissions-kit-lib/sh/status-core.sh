@@ -2254,8 +2254,22 @@ _st_ddev_db_dumps() {
     # opencode daemon. Read-only listing — importing is the user's call.
     _mig_root="/var/backups/opencode-permissions-kit"
     _mig_dir=$(ls -1d "$_mig_root"/ddev-migration-* 2>/dev/null | sort | tail -1 || true)
-    if [ -n "$_mig_dir" ] && [ -f "$_mig_dir/manifest.conf" ]; then
-        _mig_ok=$(grep -c '^OK|' "$_mig_dir/manifest.conf" 2>/dev/null || true)
+    # Only a REGULAR manifest is classified and counted (find -type f,
+    # the ddev-migrate family shape — ddev-migrate.sh:237-240 documents
+    # the class): the old [ -f ] gate FOLLOWED links — the finalized
+    # dump dir is agent-owned 2750, so a planted manifest.conf symlink
+    # made root's count grep read the target, a line-count oracle
+    # (#1128 a S-2). A FIFO/socket/directory never matches either and
+    # counts as no manifest, as before. The count grep is bounded
+    # (timeout 5) like the family's reads: the classify window is
+    # agent-swappable (agent-owned dir), a swap-in-window FIFO would
+    # hang the bare grep's open.
+    _mig_manifest=""
+    if [ -n "$_mig_dir" ]; then
+        _mig_manifest=$(find "$_mig_dir" -maxdepth 1 -type f -name manifest.conf -print -quit 2>/dev/null)
+    fi
+    if [ -n "$_mig_manifest" ]; then
+        _mig_ok=$(timeout 5 grep -c '^OK|' "$_mig_manifest" 2>/dev/null || true)
         _mig_ok=${_mig_ok:-0}
         if [ "$_mig_ok" -gt 0 ]; then
             _mig_imported=0
