@@ -935,17 +935,24 @@ fi
 # the dev (the suite's current user = the cooperating principal) passes
 # the resume probe AND the owner gate; the classification (find -type f)
 # skips it, no seed happens, the run re-exports into the SAME dir and
-# the publish rename replaces the FIFO with the regular manifest.
-# Discrimination: pre-widening the probe abandoned the dir (a fresh dir
-# got the exports, the FIFO dir untouched) → the same-dir asserts red;
-# a joint deletion of the classification+timeout pair → the bare cat
-# hangs on the FIFO → the 20s timeout kills the run, rc 124 reds the rc
-# leg. Each leg alone is rescued by its sibling (timeout bounds a
+# the publish rename replaces the FIFO with the regular manifest. The
+# fixture dir is FUTURE-stamped (the 4d2 collision discipline): a
+# sabotage-induced abandonment creates a fresh dir named with TODAY's
+# stamp — lexicographically OLDER — so the abandoned run can never
+# re-enter the fixture dir via the mkdir -p no-op of a second-resolution
+# stamp collision (probed: the first cycle-E drive flipped green/red on
+# the second boundary exactly there — the suite's export runs land
+# within seconds of each other).
+# Discrimination: pre-widening the probe abandoned the fixture dir (the
+# exports land in a fresh dir, the FIFO stays) → the same-dir assert
+# reds; a joint deletion of the classification+timeout pair → the bare
+# cat hangs on the FIFO → the 20s timeout kills the run, rc 124 reds
+# the rc leg. Each leg alone is rescued by its sibling (timeout bounds a
 # classification deletion; the classification prevents a timeout
 # deletion's hang) — the pair is the pinned end-to-end mechanism and
 # 4d3's construct pins hold the bytes individually.
-rm -f "${DUMP_DIR:?}/manifest.conf"
-mkfifo "$DUMP_DIR/manifest.conf"
+mkdir -p "$WORK/backups/ddev-migration-20991231-235959"
+mkfifo "$WORK/backups/ddev-migration-20991231-235959/manifest.conf"
 _4d4rc=0
 OUTF4=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-runf4.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
@@ -959,7 +966,12 @@ fi
 check "FIFO manifest: the run re-exported into the SAME dir (alpha started)" \
     sh -c "grep -q 'ddev:start alpha' \"\$1\"" _ "$WORK/ddev-runf4.log"
 check "FIFO manifest: the publish rename replaced the FIFO with a regular manifest" \
-    sh -c "test -f \"\$1\" && test ! -L \"\$1\"" _ "$DUMP_DIR/manifest.conf"
+    sh -c "test -f \"\$1\" && test ! -L \"\$1\"" \
+    _ "$WORK/backups/ddev-migration-20991231-235959/manifest.conf"
+# remove the fixture dir so the suites below resume $DUMP_DIR again
+# (4d4 touches $DUMP_DIR's manifest not at all — the 4d2→4e handoff
+# note above covers the still-absent manifest through this block)
+rm -rf "${WORK:?}/backups/ddev-migration-20991231-235959"
 
 # --- 4e. fixed-string resume: sh.p must not cross-match shop (0.0.44b W13) -------------
 # The resume check and the stale-rewrite are grep -F since 0.0.44a V23 —
