@@ -663,6 +663,11 @@ fi
 #               (default untest-agent) so the e X1 arm can feed the
 #               corrupted trailing-slash spelling — the agent-home
 #               refusal is lexical, so no arm needs a host directory.
+#               DEFAULT_USER is the eighth (default devuser); the
+#               ninth arms the mid-revert swap fixture (#1021 leg 1):
+#               non-empty stubs the loop's find-chown function to
+#               swap the LAST extra root ($WORK/unloop-swap-root) to
+#               a symlink inside the running loop.
 _un_loop_out() {
     _unlo_fail="$1"
     _unlo_dry="$2"

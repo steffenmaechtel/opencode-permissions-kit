@@ -5,9 +5,13 @@
 # group rw + default ACLs over a project root. First installs on large
 # trees (hundreds of repos) take minutes per pass — each pass streams a
 # running entry count to stderr so the user sees movement instead of a
-# frozen prompt. Paths flow as a NUL stream:
+# frozen prompt. Paths flow as a NUL stream, staged through a temp
+# file so find's own rc survives into the pass bookkeeping (0.0.43b
+# W4 — POSIX sh has no pipefail, a pipeline's rc is its LAST member's
+# alone):
 #
-#   sudo find <root> <expr> -print0 | _fsb_count_tee <label> | sudo xargs -0 <cmd>
+#   _fsb_sudo find <root> <expr> -print0 > <stage>   # find rc tracked
+#   _fsb_count_tee <label> < <stage> | _fsb_sudo xargs -0 <cmd>
 #
 # xargs carries NO -r (issue #1118, the uninstall twin's #994 shape):
 # an empty operand stream still runs the worker once, so the #421

@@ -2077,8 +2077,14 @@ un_projects_revert() {
         # (the un_rc_q honesty contract: never a green close over
         # skipped acts, the closing log degrades to PARTIALLY). A swap
         # landing between the acts below stays the spawn-length
-        # accepted residual (no atomic check-and-act in POSIX sh; the
-        # grant weight there is one ACL entry / one mode bit — LOW).
+        # accepted residual (no atomic check-and-act in POSIX sh) —
+        # and a swap landing DURING one act stays its running-act twin
+        # (the helper header's recorded running-batch shape): setfacl
+        # -R re-resolves its walk per step, so a mid-walk swap
+        # redirects the walk REMAINDER onto the swap target's tree —
+        # kit-principal removals there, never a grant escalation
+        # (these acts only remove the kit's own entries and bits),
+        # but not the single-entry weight a between-acts swap carries.
         if [ -L "$root" ]; then
             echo "  WARN: project path became a symlink mid-revert — ACL and mode acts skipped: $_un_rootshow" >&2
             _un_partial="${_un_partial:+$_un_partial, }root swapped to a symlink mid-revert (ACL/mode acts skipped)"
