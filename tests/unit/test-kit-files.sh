@@ -88,22 +88,32 @@ fi
 
 # --- 1b. executed death arm of the readability guards (#938) ----------------------
 # A chmod-000 scratch copy dies loud: rc != 0 and the row names the
-# file — and no DRIFTED row can print (the guard exits before any
-# extraction runs).
+# file. The DRIFTED rows cannot carry the cause — the guards sit before
+# every extraction (section 1, the deploy loop, DEPLOYLIB); that
+# placement property is structural, and this arm owns the guard
+# function's failure behavior: rc != 0 and the named file
+# (pr-01127 a B3).
+# (#1127 a B1) root reads through 000 — the behavioral leg skips as
+# root (environment-dependent, learnings L4; the #946 peer idiom); the
+# guard construct itself stays covered root-independently by its call
+# sites and the harness's missing-file loudness.
 _kf_dead="$(work_new)" || {
     echo "kit file list tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
     exit 1
 }
-printf 'KIT_FILES="death-arm-probe"\n' >"$_kf_dead/unreadable.sh"
-chmod 000 "$_kf_dead/unreadable.sh"
-_kf_rc=0
-_kf_out="$(require_readable "$_kf_dead/unreadable.sh")" || _kf_rc=$?
-if [ "$_kf_rc" -ne 0 ] &&
-    printf '%s' "$_kf_out" | grep -qF "unreadable repo input: $_kf_dead/unreadable.sh" &&
-    ! printf '%s' "$_kf_out" | grep -qF 'DRIFTED'; then
-    pass "readability guard death arm: unreadable input dies loud naming the file (#938)"
+if [ "$(id -u)" = 0 ]; then
+    echo "  pin skipped: readability death arm needs a non-root uid (root reads through 000) (#938)"
 else
-    fail "readability guard death arm failed (rc=$_kf_rc out=$_kf_out) (#938)"
+    printf 'KIT_FILES="death-arm-probe"\n' >"$_kf_dead/unreadable.sh"
+    chmod 000 "$_kf_dead/unreadable.sh"
+    _kf_rc=0
+    _kf_out="$(require_readable "$_kf_dead/unreadable.sh")" || _kf_rc=$?
+    if [ "$_kf_rc" -ne 0 ] &&
+        printf '%s' "$_kf_out" | grep -qF "unreadable repo input: $_kf_dead/unreadable.sh"; then
+        pass "readability guard death arm: unreadable input dies loud naming the file (#938)"
+    else
+        fail "readability guard death arm failed (rc=$_kf_rc out=$_kf_out) (#938)"
+    fi
 fi
 
 # --- 2. every listed file exists -------------------------------------------------
@@ -175,8 +185,10 @@ deploy_missing=""
 for script in "$INSTALL" "$INSTALL_CORE" "$UPDATE" "$UPDATE_CORE"; do
     # #938 T1 sibling (the census scan keyed on $REPO/$FILES variables
     # and missed this loop's reads): an unreadable script made sed die
-    # inside the pipe — empty targets greened the coverage leg silently
-    # and only the 4c canary reds, misattributed. Die loud per input.
+    # inside the pipe — empty targets greened the coverage leg silently.
+    # For INSTALL_CORE the 4c canary reds, misattributed; for UPDATE_CORE
+    # (read by nothing else in this suite) the whole suite stayed green
+    # (pr-01127 a C3). The guard dies loud per input and closes all four.
     require_readable "$script"
     name="${script##*/}"
     base=""

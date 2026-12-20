@@ -28,6 +28,23 @@ CLI_MD="$SCRIPT_DIR/../../docs/reference/cli.md"
 # and the summary gate live in lib/harness.sh now.
 . "$SCRIPT_DIR/lib/harness.sh"
 
+# Readability guards (#938 T1; pr-01127 a A1/A2) — at the suite HEAD,
+# before the FIRST reads, because the first read of $UPDATE (the
+# re-deploy-hint extraction) is a bare assignment that raw-aborts under
+# this suite's set -e, and the first read of $UPDATE_CORE (the
+# resolve_latest_opencode_version extraction) sits in a condition
+# context and reds with a MISATTRIBUTED "function defined" row before
+# exiting. Guards placed before later extractions only would be
+# unreachable for both triggers.
+[ -r "$UPDATE" ] || {
+    fail "unreadable update.sh — fix host perms (#938)"
+    exit 1
+}
+[ -r "$UPDATE_CORE" ] || {
+    fail "unreadable update-core.sh — fix host perms (#938)"
+    exit 1
+}
+
 WORK="$(mktemp -d)"
 # Widen the trap to every bare receiver of the suite (#283): DL, F5,
 # F6, F17 and _f2bW lived outside $WORK with only inline rm on their
@@ -1560,14 +1577,6 @@ rm -rf "$F5"
 # with zero output while the sudoers twin above logs its identical
 # conservative skip (0.0.41f S2: "the skip must not be silent").
 # Extract the real block and drive both arms.
-# Readability guard (#938 T1, the #818 a T1 peer discipline): an
-# unreadable update-core.sh aborted the suite inside sed (raw rc-2
-# abort, no FAIL row, no summary — later pins skipped). Die loud with
-# the named cause, before the extraction.
-[ -r "$UPDATE_CORE" ] || {
-    fail "unreadable update-core.sh — fix host perms (#938)"
-    exit 1
-}
 _f6_block="$(sed -n '/^    if \[ -f "\$FILES_ROOT\/etc\/umask.sh" \]; then$/,/^    fi$/p' "$UPDATE_CORE")"
 if [ -n "$_f6_block" ]; then
     pass "umask block extractable from update-core.sh (#211 a F6)"
@@ -2130,13 +2139,6 @@ fi
 # $WORK (this suite owns a LOCAL trap — no work_* registry here).
 _VSG="$WORK/vsg"
 mkdir -p "$_VSG/froot"
-# Readability guard (#938 T1, the #818 a T1 peer discipline): an
-# unreadable update.sh aborted the suite inside sed (raw rc-2 abort).
-# Die loud with the named cause, before the extraction.
-[ -r "$UPDATE" ] || {
-    fail "unreadable update.sh — fix host perms (#938)"
-    exit 1
-}
 sed -n '/^if \[ "\$_opk_binonly" != true \] && \[ -f "\$FILES_ROOT\/\.\.\/VERSION" \]; then/,/^fi$/p' \
     "$UPDATE" >"$_VSG/vergate.sh"
 if [ -s "$_VSG/vergate.sh" ]; then
