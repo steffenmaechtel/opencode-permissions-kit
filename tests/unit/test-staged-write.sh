@@ -126,7 +126,11 @@ assert_eq "dangling dst: no staging leftovers" "" "$(ls -A "$WORK/stage" 2>/dev/
 # refused bare — rc-only loudness through the caller's set -e).
 printf 'PRE-EXISTING\n' >"$WORK/dst/keep.json"
 _sw_rc=0
-_sw_out="$(staged_write 664 "$OWNER" "$WORK/src/missing" "$WORK/dst/keep.json" 2>&1)" || _sw_rc=$?
+# stderr-only capture (round a S1 fix): the production row renders on
+# stderr (echo >&2) — pinning the row on the stderr-only channel makes
+# a channel regression (row drifting to stdout) red, which the merged
+# 2>&1 capture could not see.
+_sw_out="$(staged_write 664 "$OWNER" "$WORK/src/missing" "$WORK/dst/keep.json" 2>&1 1>/dev/null)" || _sw_rc=$?
 if [ "$_sw_rc" != 0 ]; then
     pass "failed src: staged_write reports failure"
 else
@@ -170,7 +174,9 @@ printf '#!/bin/sh\nexit 1\n' >"$WORK/mv-fail-bin/mv"
 chmod 755 "$WORK/mv-fail-bin/mv"
 printf 'KEEP-ME\n' >"$WORK/dst/flip.json"
 _sw_rc=0
-_sw_mvout="$(PATH="$WORK/mv-fail-bin:$PATH" staged_write 664 "$OWNER" "$WORK/src/a" "$WORK/dst/flip.json" 2>&1)" || _sw_rc=$?
+# stderr-only capture (round a S1 fix — see 1d): pins the flip row on
+# the production stderr channel.
+_sw_mvout="$(PATH="$WORK/mv-fail-bin:$PATH" staged_write 664 "$OWNER" "$WORK/src/a" "$WORK/dst/flip.json" 2>&1 1>/dev/null)" || _sw_rc=$?
 if [ "$_sw_rc" != 0 ]; then
     pass "flip fail: staged_write reports failure"
 else
@@ -1334,10 +1340,12 @@ fi
 # with only mktemp's own diagnostic — same class as install-core's
 # agent-config site. A dead stage dir must name the interrupted deploy.
 SW_RC=0
+# stderr-only capture (round a S1 fix — see 1d in the 1a-1f section):
+# the mktemp row renders on stderr; pinning it there sees a channel drift.
 SW_OUT="$(SW_SUDO="" SW_STAGE_DIR="$WORK/no-such-stage-f18" sh -c '
     . "$1"
     staged_write 644 "$(id -un):$(id -gn)" /dev/null "$2/nonexistent-dst"
-' _ "$STAGEDWRITE" "$WORK" 2>&1)" || SW_RC=$?
+' _ "$STAGEDWRITE" "$WORK" 2>&1 1>/dev/null)" || SW_RC=$?
 if [ "$SW_RC" -eq 1 ] &&
     printf '%s' "$SW_OUT" | grep -qF 'staged_write mktemp failed' &&
     printf '%s' "$SW_OUT" | grep -qF 'NOT applied'; then

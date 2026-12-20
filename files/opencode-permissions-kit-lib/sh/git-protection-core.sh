@@ -458,8 +458,9 @@ _gp_storage_init() {
 # rather than writing through it — the sibling writers' announced
 # semantics (#211 b W19). Named-cause mktemp guard (#364 class); every
 # failure arm between the entry checks and the flip carries its named
-# row too (#1041) — the arms below the mktemp guard refused bare before
-# (rc 1, nothing written, no cause: the audit-trail gap).
+# row too (#1041) — the awk/chown/chmod/flip arms refused bare before
+# (rc 1, nothing written, no cause: the audit-trail gap; the mktemp
+# guard and the planted-directory gate already carried their rows).
 _gp_persist_storage() {
     _gpps_val=$1
     _gpps_ic="${GP_INSTALL_CONF:-${INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}}"
@@ -489,7 +490,7 @@ _gp_persist_storage() {
         { print }
         END { if (!seen) print "GITDIR_STORAGE=" ENVIRON["GPPS_VAL"] }
     ' "$_gpps_ic" >"$_gpps_tmp" || {
-        ui_error "awk staging failed (conf unreadable? disk full?) — cannot persist the storage path"
+        ui_error "awk staging failed (conf unreadable? planted dir? disk full?) — cannot persist the storage path"
         rm -f "$_gpps_tmp"
         return 1
     }
@@ -556,7 +557,7 @@ _gp_drop_storage() {
         _tmp_track "$_gpds_tmp"
     fi
     awk '!/^GITDIR_STORAGE=/' "$_gpds_ic" >"$_gpds_tmp" || {
-        ui_error "awk staging failed (conf unreadable? disk full?) — cannot drop the storage key"
+        ui_error "awk staging failed (conf unreadable? planted dir? disk full?) — cannot drop the storage key"
         rm -f "$_gpds_tmp"
         return 1
     }

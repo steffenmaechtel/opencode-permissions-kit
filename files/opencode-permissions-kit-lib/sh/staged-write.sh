@@ -31,9 +31,10 @@ _sw_sudo() { ${SW_SUDO-sudo} "$@"; }
 # staged_write <mode> <owner> <src> <dst>
 # Installs <src> as <dst> with <mode> and <owner> ("user:group" — the
 # exact chown operand). Fails (non-zero, every failure arm names its
-# cause on stderr — the #479 a F18 family; before the rows the arms
-# below the mktemp guard refused bare, rc-only loudness through the
-# caller's set -e, #1041) when any step fails; the destination is only
+# cause on stderr — the #479 a F18 family; before the rows the staging
+# and flip arms refused bare, rc-only loudness through the caller's
+# set -e, #1041 — the mktemp guard and the [ -d ] gate already carried
+# their rows) when any step fails; the destination is only
 # ever touched by the
 # final mv, so a half-written destination cannot exist. Callers decide
 # the POLICY for a symlinked destination (skip as user-managed vs.
