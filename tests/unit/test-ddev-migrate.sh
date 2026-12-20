@@ -142,6 +142,33 @@ RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/reg9
 assert_eq "registry: quoted approot value with hash reads whole (#1126 b R1)" \
     "q934|/tmp/reg934-q #1 project" "$RESULT"
 
+# issue #1126 c T1 (pr-1126 round c): single quotes are what conformant
+# yaml emitters write for scalars carrying a space-preceded hash — the
+# wrapping quote PAIR is removed for BOTH spellings and the value
+# reaches candidacy whole (the pre-T1 quote strip handled double
+# quotes only, so the single-quoted member kept its quote chars and
+# the dir test dropped the project).
+cat >"$WORK/reg934/.ddev/project_list.yaml" <<'YML'
+sq934:
+    approot: '/tmp/reg934-sq #1 x'
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/reg934/.ddev") || true
+assert_eq "registry: single-quoted approot value with hash reads whole (#1126 c T1)" \
+    "sq934|/tmp/reg934-sq #1 x" "$RESULT"
+
+# issue #1126 c T2 (pr-1126 round c): the scanner emits no awk warnings
+# on stderr — the wave-b guard spelled the quote class as a regex
+# literal and gawk printed `regexp escape sequence not a known regexp
+# operator` on every scan (gawk hosts; silent-but-green elsewhere).
+: >"$WORK/reg934/stderr.txt"
+sh -c '. "$1" && _ddev_migrate_scan_registry "$2" >/dev/null' \
+    _ "$MIG" "$WORK/reg934/.ddev/project_list.yaml" 2>"$WORK/reg934/stderr.txt"
+if [ -s "$WORK/reg934/stderr.txt" ]; then
+    fail "registry scan emits no awk warnings on stderr (#1126 c T2)"
+else
+    pass "registry scan emits no awk warnings on stderr (#1126 c T2)"
+fi
+
 # --- 2. root filter --------------------------------------------------------------
 
 # Fixtures are written sandboxed at the source (maintainer directive

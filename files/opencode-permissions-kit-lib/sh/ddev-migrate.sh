@@ -65,18 +65,28 @@ _ddev_migrate_scan_registry() {
                 name = line; sub(/:.*/, "", name)
             } else if (line ~ /^approot:/) {
                 sub(/^approot:[[:space:]]*/, "", line)
-                # Comment-after-value resolves away ONLY on unquoted
-                # values: inside quotes a ` #` is literal data — yaml
-                # quotes any scalar carrying it, so the quoted shape is
-                # ddev-writable and the pre-A3 reader read it whole
-                # (the old unconditional strip truncated it;
-                # #1126 b R1). A glued `#` stays part of the path. A
-                # quoted value with a comment AFTER the closing quote
-                # keeps it (hand-edit only; pre-fix behavior).
-                if (line !~ /^[\"'\'']/) {
+                # A QUOTED value (first char a single or double quote)
+                # loses its wrapping quote PAIR only: inside quotes a
+                # ` #` is literal data — yaml quotes any scalar
+                # carrying it (single quotes are what conformant
+                # emitters write), so the quoted shape must reach
+                # candidacy whole (#1126 b R1, both spellings since
+                # #1126 c T1). A comment AFTER the closing quote stays
+                # in the value (hand-edit residual). An UNQUOTED value
+                # keeps the A3 behavior: a trailing comment resolves
+                # away, a glued `#` stays part of the path. Mid-value
+                # apostrophes in plain paths are never touched (a
+                # whole-line quote strip would corrupt them). An empty
+                # quoted value emits nothing (the line empties).
+                q = substr(line, 1, 1)
+                if (q == "\"" || q ~ "[\"'\'']") {
+                    rest = substr(line, 2)
+                    i = index(rest, q)
+                    if (i > 0) line = substr(rest, 1, i - 1) substr(rest, i + 1)
+                    else line = rest
+                } else {
                     sub(/[[:space:]]+#.*$/, "", line)
                 }
-                gsub(/"/, "", line)
                 # Trailing whitespace is excluded from yaml plain
                 # scalars — trim like the sibling readers before the
                 # emit (#1126 a A3).
