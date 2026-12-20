@@ -1129,8 +1129,8 @@ here.
   round-b fan-out clock, and the correction had to ride round b's
   provenance, append-only). The composition step is mechanical, not
   remembered: at draft time the boundary records are read FIRST and
-  timestamps are transcribed from them — a timestamp never comes from
-  checkpoint material. The reviewer checkpoints carry sandbox stamps
+  timestamps are transcribed from them — a host timestamp never
+  comes from checkpoint material. The reviewer checkpoints carry sandbox stamps
   (the checkpoint-timestamp rule in this section), and a sandbox stamp
   quoted as a host stamp — or an estimated window whose host record
   exists — is the recorded stumble: a sandbox return value posted as
@@ -1140,7 +1140,36 @@ here.
   boundary with the sandbox value, one quoted a sandbox pair as a
   window the host records contradicted (opk-agent-feedback#45).
   Checkpoint stamps are normalization input for the sandbox-clock
-  rule, never provenance sources. (RM-0202)
+  rule, never provenance sources for a host value — the one
+  sanctioned appearance of a sandbox stamp in provenance is the
+  completion-disagreement note the host-order rule below prescribes
+  (host order authoritative, the disagreeing stamps quoted as
+  labeled sandbox values). (RM-0202)
+- The async return boundary is stamped FIRST on the resume: the
+  first action on a subagent return notification is the host `date
+  -u` into the case scratch — labeled as THAT reviewer's return —
+  and only then is the checkpoint file read; the
+  read-the-checkpoint reflex is the recorded skip (three sessions:
+  pr-00950 round a — all three returns unstamped; PR #1034 round a —
+  no return stamp taken, one mid-verification stamp mislabeled
+  `fanout-end` while the reviewer still ran; pr-01131 round a), and
+  a stamp's label names the boundary it records, never a
+  neighboring one. The unstamped window is disclosed as unmeasured
+  (the boundary-stamp rule's disclosure arm above) — the disclosure
+  is the rule failing, not its safety net: every background-result
+  resume opens with the stamp. (RM-0244)
+- When sandbox stamps and the host's return notifications disagree
+  about completion order, the HOST observation is authoritative for
+  the record: the provenance line names the host completion order and
+  quotes the disagreeing sandbox stamps as labeled sandbox values —
+  never as host values, never edited to match the host order (the
+  both-sources spelling; the boundary-stamp rule above carves it as
+  the one sanctioned appearance of checkpoint stamps in provenance).
+  The disagreement is the expected shape, not a contradiction: sandbox
+  clocks drift (the planning rule's host-measured-only arm), so both
+  sources are recorded and one of them is authoritative (pr-01131
+  round a: checkpoint order C then S, host order S then C, recorded
+  together). (RM-0245)
 - Med-tier diff-scope rounds: ~8 minutes per agent; low-tier rounds
   (one axis — shipped ≤ ~50 lines, standard non-shipped, fix-wave
   re-reviews of comments/docs/test-only waves) run ~5 — batched greps, targeted

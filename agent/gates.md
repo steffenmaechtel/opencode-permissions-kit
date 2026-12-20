@@ -185,6 +185,40 @@ partial restore had left sabotaged — every cycle boundary re-arms the
 check: a new mutation, a tool switch, a partial restore each begin a
 NEW cycle (opk-agent-feedback#40, three sessions).
 
+"Secured" covers the CONSTRUCT the cycle mutates, never only a clean
+target file: the fix hunks the cycle's pins observe must sit in the
+securing state — in the commit (or the stash) the first paragraph
+names, not merely beside a porcelain-clean target (the per-cycle
+guard scopes to `$S` and says nothing about the file a mid-wave
+construct was born in, and the pre-restore copy below is taken over
+the sabotaged bytes, so for an uncommitted fix it holds fix and
+sabotage entangled — pr-00976's recovery went through the session's
+own edit records). The commit planned as the gate chain's END is
+too late for cycles run before it: commit the fix BEFORE the batch's
+first cycle — the securing commit precedes the cycles, push follows
+them, and a pin adjustment during the cycles amends the
+still-unpushed commit, staged by explicit path so a sabotaged file
+never rides along (opk-agent-feedback#269, three sessions: PR #1036
+round c cycle S13, PR #1097 round b, PR #1100 round b).
+
+The cycle script itself is ONE unbroken `&&` chain over its whole
+body — every statement a chain member, so the guard's abort stops
+the restore too, not only the mutation. Two chain shapes are traps.
+A heredoc terminator ENDS the `&&` list at the heredoc's own command:
+statements on lines after `EOF` are separate statements that run
+unconditionally, guard or no guard (probed sh/bash/dash 2026-12-20)
+— keep the mutation heredoc-free inside the chain (a `python3 -c`
+one-liner, or a mutator script written to scratch before the chain
+opens). And a grep whose zero match is a legitimate outcome never
+rides the chain: `grep -c` exits rc 1 on zero matches, so an
+expected-red assertion or a diagnostic count breaks the chain
+exactly there — BEFORE the restore, the tree stays sabotaged past
+the cycle, and the next gate catches it (opk-agent-feedback#86,
+three sessions: PR #830 fix wave a cycle E, PR #976 fix wave b, PR
+#1078 cycles E/F). Counts are captured as their own rc-normalized
+statements (`n=$(grep -c … || true)`), and only rc-observed steps
+are chain members.
+
 **Quick fix between cycles (worst case: pin and sabotaged construct
 share one file).** A cycle that stays green on the sabotaged pin (the
 pin is unsound) invites a quick fix in the working tree mid-cycle —

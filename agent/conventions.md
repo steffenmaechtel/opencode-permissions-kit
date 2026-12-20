@@ -715,6 +715,25 @@ waves (#496 a B1, #498, #519: `_rule2_batch`, `_rule1_batch`,
   capture file with rc and file state already green is the tell of
   the wrong channel (the #601 chmod-failure drive asserted its FAIL
   line from an empty stderr capture, PR #628, #631). (RM-0181)
+- A `check()` call site carries every verdict leg INSIDE the call —
+  one check per leg: `check "desc" some-cmd && [ ! -e "$WORK/m" ]`
+  reads as one assertion, but the `&&` continuation belongs to the
+  STATEMENT, not the helper's verdict — `check` tallies only its own
+  arguments, the second leg runs at suite level and its failure
+  counts nowhere. The failure mode flips with the suite discipline:
+  a `set -u`-only harness suite stays green over a false leg (the
+  state assert silently never counted — the sabotage cycle green
+  over the deleted sweep call was this shape, PR #866 round a fix
+  wave, the W5 pin), while a `set -e` suite ABORTS at the false leg
+  — `fail()` returns 0 by design, so the leg runs after a FAILING
+  check too, and every pin after the abort never runs: partial
+  assertion loss in both arms (pr-00868 round a, cycle 1a: the log
+  ends at the FAIL row, ~20 later pins invisible for that run). The
+  conversion recipe — rc captured before the check, one counted row
+  per presence leg, `check_absent` for absence legs — and the
+  beyond-suite census live in issue #1129
+  (opk-agent-feedback#120, three sessions: PR #866 round a fix
+  wave, pr-00868 round a, pr-01127 rounds a-c). (RM-0246)
 
 ## Named-cause failure guards (shipped runners)
 

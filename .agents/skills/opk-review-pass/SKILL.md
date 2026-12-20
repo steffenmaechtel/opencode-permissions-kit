@@ -137,6 +137,14 @@ BEFORE the fan-out launches.
   "Subagent fan-out").
 - Record ONE host timestamp at fan-out start (and later at end);
   reviewers stamp with their own sandbox clock.
+- **Async returns: stamp first, read second.** The FIRST action on a
+  subagent return notification is the host stamp — `date -u` into
+  the case scratch, labeled as that reviewer's return — BEFORE the
+  checkpoint file is read. The read-the-checkpoint reflex is the
+  recorded skip shape; a return without its stamp must be disclosed
+  as unmeasured (review-concept, "Parallel reviewer agents" — the
+  boundary rules, the stamp-label discipline and the host-order
+  authority).
 - Budgets: the axis prompt carries ~5/~8 minutes as the
   scope-limiter and that number stays as written; PLANNING (round
   pipelines, targets) uses the observed 8–10 minutes per axis,
