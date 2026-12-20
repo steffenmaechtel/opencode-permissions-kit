@@ -129,6 +129,19 @@ api934|/tmp/reg934-api
 glue|/tmp/reg934-glue#tag
 tws|/tmp/reg934-tws" "$RESULT"
 
+# issue #1126 b R1 (pr-1126 round b): a quoted approot value carrying a
+# space-preceded `#` is a ddev-writable shape (a conformant yaml
+# emitter quotes any scalar carrying it) — the comment strip must not
+# truncate it. The pre-R1 strip did; the emitted value reads whole,
+# quotes stripped.
+cat >"$WORK/reg934/.ddev/project_list.yaml" <<'YML'
+q934:
+    approot: "/tmp/reg934-q #1 project"
+YML
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/reg934/.ddev") || true
+assert_eq "registry: quoted approot value with hash reads whole (#1126 b R1)" \
+    "q934|/tmp/reg934-q #1 project" "$RESULT"
+
 # --- 2. root filter --------------------------------------------------------------
 
 # Fixtures are written sandboxed at the source (maintainer directive
