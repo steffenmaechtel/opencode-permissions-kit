@@ -893,11 +893,16 @@ fi
 # the row on STDOUT with stderr empty — the channel the named-cause
 # rows must land on in production. (The ui.sh path is assigned BEFORE
 # the sh -c calls: a `VAR=x cmd "$VAR"` prefix would expand the OLD
-# value and, unset, abort the set -u suite.)
+# value — empty when unset — and the child's sourcing failure would
+# abort the set -e suite; both captures below carry rc guards, so the
+# pin renders its fail row instead, round b B1/B2.)
 _UI_SH="$REPO_FILES/sh/ui.sh"
 _ui_prc=0
 _ui_pout="$(NO_COLOR=1 sh -c '. "$1" && ui_error "channel contract probe"' _ "$_UI_SH" 2>/dev/null)" || _ui_prc=$?
-_ui_perr="$(NO_COLOR=1 sh -c '. "$1" && ui_error "channel contract probe"' _ "$_UI_SH" 2>&1 1>/dev/null)"
+# rc-guarded too (round b B2): a ui.sh-level drift (missing file,
+# syntax error, renamed ui_error) must fail the PIN, not abort the
+# suite mid-run — the channel contract itself is asserted below.
+_ui_perr="$(NO_COLOR=1 sh -c '. "$1" && ui_error "channel contract probe"' _ "$_UI_SH" 2>&1 1>/dev/null)" || true
 if [ "$_ui_prc" = 0 ] &&
     printf '%s' "$_ui_pout" | grep -qF 'channel contract probe' &&
     [ -z "$_ui_perr" ]; then
