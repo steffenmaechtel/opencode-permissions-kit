@@ -697,9 +697,10 @@ cp "$IC" "$WORK/ic-before-persist"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'install.conf flip failed — cannot persist the storage path' &&
     cmp -s "$IC" "$WORK/ic-before-persist" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "persist: a failed flip leaves the original conf intact, staging cleaned (#985)"
+    pass "persist: a failed flip names its cause, leaves the original conf intact, staging cleaned (#985, #1041)"
 else
     fail "persist: failed-flip arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-persist" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -709,9 +710,10 @@ cp "$IC" "$WORK/ic-before-drop"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'install.conf flip failed — cannot drop the storage key' &&
     cmp -s "$IC" "$WORK/ic-before-drop" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "drop: a failed flip leaves the original conf intact, staging cleaned (#985)"
+    pass "drop: a failed flip names its cause, leaves the original conf intact, staging cleaned (#985, #1041)"
 else
     fail "drop: failed-flip arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-drop" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -755,26 +757,30 @@ else
     fail "drop: adoption arm (out=$_out mode=$(stat -c '%a' "$IC") owner=$(stat -c '%u' "$IC") grp=$(stat -c '%G' "$IC") leftovers=$(_leftovers))"
 fi
 
-# chown/chmod/mktemp failure arms: a failing stub forces each arm —
-# rc 1, the original conf intact, the staging file cleaned (the rm -f
-# leg is what the leftover count pins). The mktemp pins discriminate
-# by CAUSE: the failed-flip triple above is also the mktemp-failure
-# observable, so these pins assert the named-cause message instead
-# (#1013 a A2/A3).
-mkdir -p "$WORK/chown-fail-bin" "$WORK/chmod-fail-bin" "$WORK/mktemp-fail-bin"
+# chown/chmod/awk/mktemp failure arms: a failing stub forces each arm —
+# rc 1, the named-cause row, the original conf intact, the staging file
+# cleaned (the rm -f leg is what the leftover count pins). The mktemp
+# pins discriminate by CAUSE: the failed-flip triple above is also the
+# mktemp-failure observable, so the pins assert the named-cause message
+# (#1013 a A2/A3) — and since #1041 every arm below the mktemp guard
+# refuses with its own row, so the chown/chmod/awk pins grep it too
+# (those arms were silent before; the awk arm had no pin at all).
+mkdir -p "$WORK/chown-fail-bin" "$WORK/chmod-fail-bin" "$WORK/awk-fail-bin" "$WORK/mktemp-fail-bin"
 printf '#!/bin/sh\nexit 1\n' >"$WORK/chown-fail-bin/chown"
 printf '#!/bin/sh\nexit 1\n' >"$WORK/chmod-fail-bin/chmod"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/awk-fail-bin/awk"
 printf '#!/bin/sh\nexit 1\n' >"$WORK/mktemp-fail-bin/mktemp"
-chmod 755 "$WORK/chown-fail-bin/chown" "$WORK/chmod-fail-bin/chmod" "$WORK/mktemp-fail-bin/mktemp"
+chmod 755 "$WORK/chown-fail-bin/chown" "$WORK/chmod-fail-bin/chmod" "$WORK/awk-fail-bin/awk" "$WORK/mktemp-fail-bin/mktemp"
 
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
 cp "$IC" "$WORK/ic-before-chown-persist"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/chown-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'ownership adopt failed (chown) — cannot persist the storage path' &&
     cmp -s "$IC" "$WORK/ic-before-chown-persist" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "persist: a failing chown adoption refuses loud and clean (#1013 a A2)"
+    pass "persist: a failing chown adoption refuses with its named row, loud and clean (#1013 a A2, #1041)"
 else
     fail "persist: chown-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chown-persist" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -784,9 +790,10 @@ cp "$IC" "$WORK/ic-before-chown-drop"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/chown-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'ownership adopt failed (chown) — cannot drop the storage key' &&
     cmp -s "$IC" "$WORK/ic-before-chown-drop" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "drop: a failing chown adoption refuses loud and clean (#1013 a A2)"
+    pass "drop: a failing chown adoption refuses with its named row, loud and clean (#1013 a A2, #1041)"
 else
     fail "drop: chown-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chown-drop" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -796,9 +803,10 @@ cp "$IC" "$WORK/ic-before-chmod-persist"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/chmod-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'mode adopt failed (chmod) — cannot persist the storage path' &&
     cmp -s "$IC" "$WORK/ic-before-chmod-persist" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "persist: a failing chmod adoption refuses loud and clean (#1013 a A2)"
+    pass "persist: a failing chmod adoption refuses with its named row, loud and clean (#1013 a A2, #1041)"
 else
     fail "persist: chmod-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chmod-persist" || echo yes) leftovers=$(_leftovers))"
 fi
@@ -808,11 +816,38 @@ cp "$IC" "$WORK/ic-before-chmod-drop"
 _rc=0
 _out=$(_core_run 'PATH="'"$WORK"'/chmod-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
 if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'mode adopt failed (chmod) — cannot drop the storage key' &&
     cmp -s "$IC" "$WORK/ic-before-chmod-drop" &&
     [ "$(_leftovers)" = 0 ]; then
-    pass "drop: a failing chmod adoption refuses loud and clean (#1013 a A2)"
+    pass "drop: a failing chmod adoption refuses with its named row, loud and clean (#1013 a A2, #1041)"
 else
     fail "drop: chmod-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-chmod-drop" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-awk-persist"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/awk-fail-bin:$PATH"; _gp_persist_storage "$WORK/new"') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'awk staging failed (conf unreadable? disk full?) — cannot persist the storage path' &&
+    cmp -s "$IC" "$WORK/ic-before-awk-persist" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "persist: a failing awk staging refuses with its named cause (#1041)"
+else
+    fail "persist: awk-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-awk-persist" || echo yes) leftovers=$(_leftovers))"
+fi
+
+printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
+cp "$IC" "$WORK/ic-before-awk-drop"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/awk-fail-bin:$PATH"; _gp_drop_storage') || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'awk staging failed (conf unreadable? disk full?) — cannot drop the storage key' &&
+    cmp -s "$IC" "$WORK/ic-before-awk-drop" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "drop: a failing awk staging refuses with its named cause (#1041)"
+else
+    fail "drop: awk-fail arm (rc=$_rc changed=$(cmp -s "$IC" "$WORK/ic-before-awk-drop" || echo yes) leftovers=$(_leftovers))"
 fi
 
 printf 'DEFAULT_USER=%s\nGITDIR_STORAGE=%s\n' "$(id -un)" "$WORK/old" >"$IC"
