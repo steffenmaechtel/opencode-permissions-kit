@@ -856,6 +856,66 @@ check_fail "the refused run leaves no staging dir behind" \
 rm -f "${DUMP_DIR:?}/manifest.conf"
 printf 'OK|alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha|alpha.sql.gz\n' >"$DUMP_DIR/manifest.conf"
 
+# --- 4d2. a DANGLING manifest link takes the refusal arm (#934 a D2) ------------------
+# Two gates abandoned the dangling spelling silently: the resume probe
+# ([ -f manifest.conf ] — FALSE for a dangling link) discarded the newest
+# dir as a candidate and started a fresh one, so the seed gate ([ -e ]
+# alone, also FALSE for a dangling link) never saw the link and the
+# loud-tamper contract never fired — a silent full re-export instead.
+# Both gates now carry the -L disjunction (git-protection-core idiom):
+# the dangling spelling is admitted as a candidate and takes the same
+# loud refusal the live-link spelling takes (the W2 pin above drives
+# that one).
+rm -f "${DUMP_DIR:?}/manifest.conf"
+ln -s "$WORK/victim-dangling-target.conf" "$DUMP_DIR/manifest.conf"
+# the target is never created — the link dangles
+OUTD=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-rund.log" \
+    DDEV_MIG_DEV_HOME="$WORK/devhome" \
+    PATH="$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1 || true)
+check "export refuses a DANGLING manifest.conf link at start (tamper, #934 a D2)" \
+    sh -c "printf '%s' \"\$1\" | grep -q REFUSED" _ "$OUTD"
+check "dangling refusal: the link stays in place (evidence, nothing republished over it)" \
+    sh -c "test -L \"\$1\" && test ! -e \"\$1\"" _ "$DUMP_DIR/manifest.conf"
+check_fail "dangling refusal: no fresh export rode the bypass (alpha never started)" \
+    sh -c "grep -q 'ddev:start alpha' \"\$1\"" _ "$WORK/ddev-rund.log"
+check_fail "the dangling refusal leaves no staging dir behind" \
+    test -e "$DUMP_DIR/.root-stage"
+# restore a regular manifest for the next legs
+rm -f "${DUMP_DIR:?}/manifest.conf"
+printf 'OK|alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha|alpha.sql.gz\n' >"$DUMP_DIR/manifest.conf"
+
+# --- 4d3. the seed read classifies + bounds (#984 a D2, construct pins) ----------------
+# The seed read was a bare cat — a root/dev-owned FIFO that reaches the
+# gate passed the owner gate ([ -e ] true, [ -L ] false, owner root/dev)
+# and the cat BLOCKED forever on an open with no writer (rc 124, probed
+# this wave). The read now carries its sibling readers' discipline (the
+# gap reader + the import reader): find -type f classifies, timeout 5
+# bounds the cat — a FIFO finds no regular manifest, no seed happens,
+# the run re-exports fresh. Functional drive disclosed as not feasible
+# (#844 a M2 pattern — the idiom bytes ARE the pinned mechanism): the
+# negative arm (a FIFO AT seed time) is reachable only through the
+# selection->seed swap window (the resume probe [ -f ] verified regular
+# at selection; the swap lands in the agent-group-writable window before
+# the seed) — every externally plantable FIFO spelling (a FIFO at
+# manifest.conf of the newest dir) is abandoned by the resume probe
+# BEFORE the seed gate, pre-fix and post-fix alike, so no functional
+# fixture discriminates the classification. The seed's happy path (a
+# regular manifest seeds and resume works) stays pinned by the 4b
+# resume legs.
+_sr_n="$(live_src "$MIG" | grep -cF 'find "$DD_MIG_DUMP_DIR" -maxdepth 1 -type f -name manifest.conf' || true)"
+if [ "${_sr_n:-0}" -eq 1 ]; then
+    pass "manifest seed read classifies with find -type f (#984 a D2)"
+else
+    fail "manifest seed read must classify with find -type f (found ${_sr_n:-0} of 1) (#984 a D2)"
+fi
+_sr_t="$(live_src "$MIG" | grep -cF 'timeout 5 cat "$_seed_reg"' || true)"
+if [ "${_sr_t:-0}" -eq 1 ]; then
+    pass "manifest seed read bounds the cat with timeout 5 (#984 a D2)"
+else
+    fail "manifest seed read must bound the cat with timeout 5 (found ${_sr_t:-0} of 1) (#984 a D2)"
+fi
+
 # --- 4e. fixed-string resume: sh.p must not cross-match shop (0.0.44b W13) -------------
 # The resume check and the stale-rewrite are grep -F since 0.0.44a V23 —
 # but nothing pinned it: all fixtures were metacharacter-free, so the old

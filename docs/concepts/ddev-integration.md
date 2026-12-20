@@ -356,6 +356,12 @@ On import, a manifest entry whose file name escapes the dump directory
 (`../…` or any slash) is refused the same way: the import reads regular
 files by their plain names only, and anything else in the agent-ownable
 manifest counts as tampering.
+The export **manifest** (`manifest.conf`) is guarded the same way: a
+manifest that is a symlink — including a dangling one whose target no
+longer exists — refuses the whole export run loudly (a planted link is
+tampering, and the run never starts a silent replacement export over
+it). Remove the link and re-run: the export then starts a fresh dump
+directory.
 On export, a registry **project name** that would escape the dump
 directory (any slash or a bare `..`) is refused the same way: the name
 comes from ddev's registry files, and the export trusts only plain
