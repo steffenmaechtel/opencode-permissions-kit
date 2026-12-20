@@ -700,11 +700,12 @@ check_fail "function file no longer uses the FULLURL debug contract" \
 # stopped). BU <json> <cmd> [args...] runs _opk_browser_url on the
 # fixture — args pass through, so multi-word launch operand shapes
 # (`launch -m :8025`) reach the function untruncated. A missing function
-# file prints a marker instead of an empty output, so the
+# file prints a marker instead of an empty output, so BU's
 # empty-expectation pins red on harness death rather than passing
 # vacuously (#1132 a M2) — the gate runs in the suite shell, before the
 # child: dash's dot aborts the child on a missing file, so an in-child
-# `||` marker would never fire.
+# `||` marker would never fire. JG carries the same gate for the one
+# empty-expectation pin that sources without BU (#1132 b F1).
 DJ='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site","mailpit_https_url":"https://fake-project.ddev.site:8026","mailpit_url":"http://fake-project.ddev.site:8025","xhgui_status":"enabled","xhgui_https_url":"https://fake-project.ddev.site:8443","xhgui_url":"http://fake-project.ddev.site:8442","services":{"phpmyadmin":{"https_url":"https://fake-project.ddev.site:8036"}}},"level":"info","msg":"fake"}'
 DJ_HTTP='{"raw":{"status":"running","primary_url":"http://fake-project.ddev.site:8080","mailpit_https_url":"https://fake-project.ddev.site:8026","mailpit_url":"http://fake-project.ddev.site:8025"},"level":"info","msg":"fake"}'
 DJ_NOX='{"raw":{"status":"running","primary_url":"https://fake-project.ddev.site","xhgui_status":"disabled"},"level":"info","msg":"fake"}'
@@ -765,8 +766,19 @@ assert_eq "url: launch <full-url> without a primary_url falls back to plain run 
 assert_eq "url: json field extraction of a nested path" \
     "https://fake-project.ddev.site:8036" \
     "$(sh -c '. "$1" && _opk_json_get "$2" services phpmyadmin https_url' _ "$FUNC" "$DJ")"
+# The empty-expectation json_get pin carries BU's dash-proof gate: an
+# ungated sourcing death yields empty output and this pin would pass
+# vacuously (#1132 b F1). Its non-empty sibling above needs no gate — a
+# dead harness reds it by expectation.
+JG() {
+    [ -f "$FUNC" ] || {
+        echo "jg: sourcing failed"
+        exit 90
+    }
+    sh -c '. "$1" && _opk_json_get "$2" services adminer https_url' _ "$FUNC" "$1"
+}
 assert_eq "url: json field extraction of a missing path is empty" \
-    "" "$(sh -c '. "$1" && _opk_json_get "$2" services adminer https_url' _ "$FUNC" "$DJ")"
+    "" "$(JG "$DJ")"
 
 # --- 3a-2. browser-command routing (issue #20 follow-up: mailpit/phpmyadmin) ---
 # Functional against _opk_is_browser_cmd: the default list, the xhgui
