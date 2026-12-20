@@ -5,9 +5,22 @@
 # group rw + default ACLs over a project root. First installs on large
 # trees (hundreds of repos) take minutes per pass — each pass streams a
 # running entry count to stderr so the user sees movement instead of a
-# frozen prompt. Paths flow as a NUL stream:
+# frozen prompt. Paths flow as a NUL stream, staged through a temp
+# file so find's own rc survives into the pass bookkeeping (0.0.43b
+# W4 — POSIX sh has no pipefail, a pipeline's rc is its LAST member's
+# alone):
 #
-#   sudo find <root> <expr> -print0 | _fsb_count_tee <label> | sudo xargs -0 -r <cmd>
+#   _fsb_sudo find <root> <expr> -print0 > <stage>   # find rc tracked
+#   _fsb_count_tee <label> < <stage> | _fsb_sudo xargs -0 <cmd>
+#
+# xargs carries NO -r (issue #1118, the uninstall twin's #994 shape):
+# an empty operand stream still runs the worker once, so the #421
+# scan-root recheck fires even on a root swapped to a symlink before
+# find starts — all four pass expressions stream zero operands for a
+# link, and the old -r shape no-op'd green over an unwalked tree behind
+# the caller's "applied" row. Expressions that match nothing on a real
+# tree (the files pass over a tree without files) hand the worker zero
+# operands too — the recheck passes and the run stays green as before.
 #
 # _fsb_count_tee forwards the bytes untouched and only COUNTS the NUL
 # bytes, so the overhead per entry is a memcmp, not a process or a line
@@ -137,9 +150,14 @@ fs_ensure_traversable() {
 # _fsb_py_probe: the health gate for the counter tee (issue #223, the
 # _st_ddev_scan gate shape of #221 a W3). The tee sits in the DATA
 # pipeline of a MUTATING root pass — an ungated python3 that is missing
-# or broken dies at startup, xargs -r no-ops GREEN on the empty stream,
-# and the baseline is silently not applied (false-green at a root-run
-# site). `command -v` alone accepts a findable-but-broken interpreter
+# or broken dies at startup and the baseline is silently not applied
+# (false-green at a root-run site): the dead feeder leaves an EMPTY
+# stream, and an empty stream runs the worker green either way — the
+# old xargs -r no-op'd on it, and since #1118 the worker passes its
+# recheck on the real root. The probe is THIS class's defense; the
+# #1118 no-`-r` shape closed the swapped-root starvation, a different
+# empty-stream cause. `command -v` alone accepts a findable-but-broken
+# interpreter
 # (a pyenv shim to a removed version, a corrupt install), so the probe
 # also RUNS it — isolated: `python3 -I` ignores PYTHONHOME/PYTHONPATH
 # (#244 a S1), so neither breaking nor functional (module-shadowing)
@@ -307,7 +325,10 @@ if counted and not aborted and not progress_dead:
 
 # _fsb_pass <label> <root> <find-expr...> -- <cmd...>: one baseline pass
 # over the NUL stream. The find expression comes through verbatim, the
-# command after "--" receives the paths via xargs -0 (-r: no empty run).
+# command after "--" receives the paths via xargs -0 (NO -r since
+# #1118: an empty stream runs the worker once — the #421 head recheck
+# fires there; expressions matching nothing on a real tree run it once
+# with zero operands and stay green, exactly as under -r).
 #
 # The consumer is a recheck loop, NOT a direct xargs exec (0.0.39e S1):
 # find classifies each entry at SCAN time, and the scanned trees are
@@ -404,8 +425,9 @@ _fsb_pass() {
     fi
     # find's own status must survive into the pass bookkeeping (0.0.43b
     # W4): POSIX sh has no pipefail, a pipeline's rc is the LAST
-    # command's alone, and xargs -r no-ops GREEN on an empty stream — a
-    # find that died wholesale mid-walk still printed "applied". Walk
+    # command's alone — a find that died wholesale mid-walk left a
+    # green pipeline rc behind it (the then-carried xargs -r no-op'd on
+    # the resulting empty stream) and still printed "applied". Walk
     # into a temp file first and track find's rc; its stderr stays
     # visible (the why behind the rc below). Live counting is
     # unaffected: the counter streams from the file while xargs chews it.
@@ -413,7 +435,7 @@ _fsb_pass() {
     _fsb_sudo find "$_fsbp_root" $_fsbp_expr -print0 >"$_fsbp_nul" || _fsbp_rc=$?
     if [ "$_fsbp_rc" -eq 0 ]; then
         _fsb_count_tee "$_fsbp_label" <"$_fsbp_nul" |
-            _fsb_sudo xargs -0 -r sh -c '
+            _fsb_sudo xargs -0 sh -c '
                 # $1 = arity of the fixed command, $2 = the scan root (for
                 # the component walk below), $3 = the stripped display
                 # copy of the scan root (render-only), then the kit-fixed
@@ -427,7 +449,16 @@ _fsb_pass() {
                 # between find and this batch redirects every walk
                 # test (and the command) through it, where components
                 # are real directories and no gate fires. Fail the
-                # batch loud; the pass bookkeeping counts it.
+                # batch loud; the pass bookkeeping counts it. This
+                # head runs even on an EMPTY operand stream (xargs
+                # carries no -r, #1118): a root swapped to a symlink
+                # BEFORE find starts streams nothing — every pass
+                # expression excludes the link root — and the old -r
+                # shape skipped the worker: rc 0, a green applied row
+                # over an unwalked tree. The recheck fires
+                # unconditionally now; expressions matching nothing on
+                # a real tree run the worker with zero operands and
+                # stay green.
                 if [ -L "$_root" ]; then
                     # Render strip (issue #1012 b AB11, the #846 idiom):
                     # the display copy arrives as an ARGUMENT — the worker
@@ -1250,7 +1281,8 @@ fs_baseline_root() {
     [ -n "$fsb_root" ] && [ -d "$fsb_root" ] || return 0
     # Wholesale-failure detection part 1 (0.0.43a F10): a missing tool
     # used to die silently inside the pipeline (find's stderr is
-    # redirected, xargs -r succeeds on empty input) and the passes
+    # redirected, the then-carried xargs -r succeeded on empty input)
+    # and the passes
     # "completed" with nothing applied. Probe BEFORE walking. cat is
     # probed with the rest since #223: the python3-less fallback of
     # _fsb_count_tee pipes the pass through it — a missing cat would

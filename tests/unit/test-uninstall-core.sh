@@ -663,6 +663,11 @@ fi
 #               (default untest-agent) so the e X1 arm can feed the
 #               corrupted trailing-slash spelling — the agent-home
 #               refusal is lexical, so no arm needs a host directory.
+#               DEFAULT_USER is the eighth (default devuser); the
+#               ninth arms the mid-revert swap fixture (#1021 leg 1):
+#               non-empty stubs the loop's find-chown function to
+#               swap the LAST extra root ($WORK/unloop-swap-root) to
+#               a symlink inside the running loop.
 _un_loop_out() {
     _unlo_fail="$1"
     _unlo_dry="$2"
@@ -672,6 +677,7 @@ _un_loop_out() {
     _unlo_extra="${6:-}"
     _unlo_ocu="${7:-untest-agent}"
     _unlo_du="${8:-devuser}"
+    _unlo_swap="${9:-}"
     : >"$WORK/unloop-sudo.log"
     : >"$WORK/unloop-out.log"
     : >"$WORK/unloop-err.log"
@@ -716,6 +722,24 @@ $_unlo_x"
             return 0
         }
         log() { echo "log: $*"; }
+        if [ -n "$_unlo_swap" ]; then
+            # Mid-revert root swap (#1021 leg 1): the function the
+            # loop calls for find-chown plants the swap (the real
+            # adversary shape — the root moves aside, a link takes its
+            # place) and returns green: the state the act-block
+            # recheck must catch. Scoped to the EXTRA root, so the
+            # primary fixture keeps serving the other arms; the swap
+            # runs INSIDE the loop, so the static-link gate has
+            # already passed with the root still real.
+            _un_revert_chown() {
+                if [ "$1" = "$WORK/unloop-swap-root" ]; then
+                    rm -rf "${WORK:?}/unloop-moved"
+                    mv "$1" "$WORK/unloop-moved"
+                    ln -s "$WORK/unloop-outside" "$1"
+                fi
+                return 0
+            }
+        fi
         UNINSTALL_PROJECTS_CONF="$WORK/unloop-roots.conf"
         un_projects_revert
     ) >"$WORK/unloop-out.log" 2>"$WORK/unloop-err.log"
@@ -799,14 +823,49 @@ UNR_OUT=$(PATH="$UNRS/bin:$PATH" CHOWN_LOG="$WORK/unr-chown.log" sh -c '
     UN_DEV_GROUP=devgroup
     _un_revert_chown "$2"
 ' _ "$LIB" "$UNR/root" 2>&1) || UNR_RC=$?
-assert_eq "worker: only the regular operand reaches chown (#267; -- since #1012 a A5)" \
-    "chown -- devuser:devgroup $UNR/root/regular.conf" "$(cat "$WORK/unr-chown.log")"
+assert_eq "worker: only the regular operand reaches chown (#267; -- since #1012 a A5, -h since #1021)" \
+    "chown -h -- devuser:devgroup $UNR/root/regular.conf" "$(cat "$WORK/unr-chown.log")"
 check_absent "worker: a swapped leaf link never reaches chown (#267)" \
     "$WORK/unr-chown.log" -q leaf-link
 check_absent "worker: an operand behind a symlinked parent never reaches chown (#267)" \
     "$WORK/unr-chown.log" -q link-parent
 check "worker: skipped swaps fail the pass — PARTIALLY via un_rc_q, never green (#267)" \
     sh -c "[ \"\$1\" -ne 0 ]" _ "$UNR_RC"
+
+# #1021 leg 1 (the mid-revert root-swap window): the act block (setfacl
+# -R -x, -d -x, chmod g-s, chmod -t) dereferences its operand, and the
+# window from the static-link loop-entry gate to the acts spans the
+# whole find-chown pass. The recheck immediately before the act block
+# must skip loud — warn row + the partial list, the closing log
+# degrades to PARTIALLY, no act runs. Drive: the loop's find-chown
+# function is stubbed to plant the swap (mv + ln -s, the real
+# adversary shape) and return green — the state the recheck catches.
+# The driver's sudo stub only LOGS, so even the red path (recheck
+# deleted) never touches the host: the missing rows are the red. The
+# swap rides the EXTRA-root slot ($WORK/unloop-swap-root, the same
+# second-root mechanism the #243 a S3 arms use) — the primary fixture
+# keeps serving untouched, and the absence assertions scope to the
+# swapped root's path.
+mkdir -p "$WORK/unloop-swap-root" "$WORK/unloop-outside"
+SWAP_OUT=$(_un_loop_out "" false 60000 60002 60001 "$WORK/unloop-swap-root" untest-agent devuser swap || true)
+if [ -L "$WORK/unloop-swap-root" ]; then
+    pass "revert: the mid-revert drive really swapped the root to a symlink (#1021 leg 1)"
+else
+    fail "revert: mid-revert fixture broken — root never swapped (#1021 leg 1, out=$(printf '%s' "$SWAP_OUT" | head -3))"
+fi
+if printf '%s' "$SWAP_OUT" | grep -qF 'became a symlink mid-revert — ACL and mode acts skipped' &&
+    printf '%s' "$SWAP_OUT" | grep -q 'project revert PARTIALLY completed (root swapped to a symlink mid-revert (ACL/mode acts skipped)): .*unloop-swap-root' &&
+    ! printf '%s' "$SWAP_OUT" | grep -q 'project ownership reverted + kit ACL entries removed: .*unloop-swap-root'; then
+    pass "revert: a root swapped mid-revert skips loud into the partial list, never a green close (#1021 leg 1)"
+else
+    fail "revert: mid-revert skip must warn + degrade to PARTIALLY (#1021 leg 1, out=$(printf '%s' "$SWAP_OUT" | head -8))"
+fi
+if ! grep -q 'setfacl.*unloop-swap-root' "$WORK/unloop-sudo.log" &&
+    ! grep -q 'chmod.*unloop-swap-root' "$WORK/unloop-sudo.log"; then
+    pass "revert: no ACL/mode act follows the mid-revert swap (#1021 leg 1; the link state + PARTIALLY row prove the root was reached)"
+else
+    fail "revert: ACL/mode acts ran on the mid-revert-swapped root — recheck missing (#1021 leg 1, log=$(grep 'unloop-swap-root' "$WORK/unloop-sudo.log" | head -5))"
+fi
 
 # mktemp failure is loud (the fail-loud pin for the || return 1 arm,
 # #420 a A3): the DISTINCT message (not just rc 1 — a silent arm is
@@ -2204,8 +2263,8 @@ check_live "uninstall git-heal failed-unset hint (XDG carrier) renders the displ
 # rows — the arming pin is site+idiom-specific; the render is
 # behaviorally asserted on the config.sh representative (recorded AB4
 # asymmetry).
-check_live "uninstall revert chown carries -- before the operand (#1012 a A5)" \
-    "$LIB" -Fq 'chown -- "$_own" "$_p"'
+check_live "uninstall revert chown carries -h and -- before the operand (#1012 a A5, -h since #1021)" \
+    "$LIB" -Fq 'chown -h -- "$_own" "$_p"'
 check_live "uninstall arms the conf-root echo rows with a display copy (#1012 a A8)" \
     "$LIB" -Fq '_un_rootshow="$(_un_show "$root")"'
 check_live "uninstall arms the worker recheck row with a display copy (#1012 b AB10)" \

@@ -1672,7 +1672,12 @@ un_user_remove() {
 # machinery (the fs-baseline twin logs the same way). Residual window
 # (#420 a A4, recorded here): the per-operand recheck->chown gap is
 # microsecond-scale and undetectable (same accepted shape as the
-# handover pair's gate->op residual and _fsb_pass's). The ROOT-swap
+# handover pair's gate->op residual and _fsb_pass's) — since #1021 the
+# chown carries -h, so a swap landing inside that window re-owns the
+# LINK itself, never the dereferenced target: the ownership arm of the
+# window is closed the way the kit's other link-exposed chowns close it
+# (the heal-index-head, fs-baseline heal pin, tui-plugin and handover
+# pairs all carry -h). The ROOT-swap
 # window #420 a A5 named (the walk starting below the scan root) is
 # CLOSED (#421): the worker head rechecks [ -L "$_root" ] per batch
 # and refuses loud — the two-worker class sweep _fsb_pass rides.
@@ -1788,7 +1793,12 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
                 done
                 ;;
             esac
-            chown -- "$_own" "$_p" || _fail=1
+            # -h (issue #1021): plain chown dereferences — a swap in
+            # the accepted recheck->chown gap above would re-own the
+            # dereferenced target; -h acts on the operand itself and is
+            # semantics-neutral here (find ! -type l plus the rechecks
+            # never route a legitimate link to this line).
+            chown -h -- "$_own" "$_p" || _fail=1
         done
         [ "$_fail" -eq 0 ]
       ' un-revert-chown "$_unr_root" "$DEFAULT_USER:$UN_DEV_GROUP" "$_unr_show" <"$_unr_nul" ||
@@ -2039,7 +2049,10 @@ un_projects_revert() {
             # pre-find starvation window is closed too, #994: the worker
             # runs even on an empty stream; the RUNNING batch mid-batch
             # root swap remains, the recorded _fsb_pass residual, see
-            # the helper's header).
+            # the helper's header). The ACL/mode acts below pair their
+            # own immediate root recheck (#1021): the static-link gate
+            # above disposed only loop-ENTRY links, and the gate->act
+            # window spans this whole pass.
             # DRY names the real command shape, not the helper (the
             # un_rc_q [DRY] echo would print "_un_revert_chown <root>").
             if [ "$DRY_RUN" = true ]; then
@@ -2052,48 +2065,73 @@ un_projects_revert() {
             _un_partial="${_un_partial:+$_un_partial, }opencode user unknown (chown skipped)"
             echo "    opencode user unknown — skipped (chown manually if files are locked)"
         fi
-        echo "  Cleaning kit ACLs from: $_un_rootshow"
-        # Dual-principal targeted removal (0.0.42e C4, corrected
-        # 0.0.42g S1): the baseline writes g:<OPENCODE_GROUP> entries
-        # (fs_baseline_root hands the opencode group — access traversal
-        # plus defaults); dev-group qualifiers cover traversal grants
-        # and older kit shapes. The former `setfacl -R -b`/`-k` wiped
-        # ALL extended ACLs — including pre-existing user entries
-        # install never owned. -x is a no-op (rc 0) on absent entries,
-        # live-verified for both the access and the default table.
-        # Qualifiers are NUMERIC (0.0.42f C2): a name qualifier dies at
-        # parse time when the name does not resolve; the gids survive
-        # the userdel above (captured before, orphan-proof). A principal
-        # whose gid is UNKNOWN is skipped loudly with its manual hint —
-        # never silently (0.0.42h S1) — and lands in the partial list
-        # so the closing log says "partial" when one was skipped.
-        for _un_acl_pair in "opencode group:$UN_OC_GID" "dev group:$UN_DEV_GID"; do
-            _un_acl_label="${_un_acl_pair%%:*}"
-            _un_acl_gid="${_un_acl_pair#*:}"
-            if [ -z "$_un_acl_gid" ]; then
-                _un_partial="${_un_partial:+$_un_partial, }${_un_acl_label} id unknown"
-                # Display twin (#1076 pr 1 — the sudoers WARN comment):
-                # the label is a kit literal (the pair split) —
-                # vacuous-today, the defensive scrub.
-                _un_acl_label_disp="$(printf '%s' "$_un_acl_label" | tr -d '\000-\037\177')"
-                echo "    ${_un_acl_label_disp} id unknown — its ACL entries left in place""\
+        # Mid-revert root-swap recheck (issue #1021, the #421 batch-head
+        # shape applied block-wise, the #1019 per-act template): the
+        # static-link gate above disposed only a conf entry that IS a
+        # symlink at loop ENTRY — the window from that gate to the acts
+        # below spans the entire find-chown pass (minutes on large
+        # trees), and every act here dereferences its operand: setfacl
+        # -R -x and both chmod strips land on the TARGET of a root
+        # swapped in the window. The act block pairs with an immediate
+        # [ -L ] recheck; a link skips loud — warn + the partial list
+        # (the un_rc_q honesty contract: never a green close over
+        # skipped acts, the closing log degrades to PARTIALLY). A swap
+        # landing between the acts below stays the spawn-length
+        # accepted residual (no atomic check-and-act in POSIX sh) —
+        # and a swap landing DURING one act stays its running-act twin
+        # (the helper header's recorded running-batch shape): setfacl
+        # -R re-resolves its walk per step, so a mid-walk swap
+        # redirects the walk REMAINDER onto the swap target's tree —
+        # kit-principal removals there, never a grant escalation
+        # (these acts only remove the kit's own entries and bits),
+        # but not the single-entry weight a between-acts swap carries.
+        if [ -L "$root" ]; then
+            echo "  WARN: project path became a symlink mid-revert — ACL and mode acts skipped: $_un_rootshow" >&2
+            _un_partial="${_un_partial:+$_un_partial, }root swapped to a symlink mid-revert (ACL/mode acts skipped)"
+        else
+            echo "  Cleaning kit ACLs from: $_un_rootshow"
+            # Dual-principal targeted removal (0.0.42e C4, corrected
+            # 0.0.42g S1): the baseline writes g:<OPENCODE_GROUP> entries
+            # (fs_baseline_root hands the opencode group — access traversal
+            # plus defaults); dev-group qualifiers cover traversal grants
+            # and older kit shapes. The former `setfacl -R -b`/`-k` wiped
+            # ALL extended ACLs — including pre-existing user entries
+            # install never owned. -x is a no-op (rc 0) on absent entries,
+            # live-verified for both the access and the default table.
+            # Qualifiers are NUMERIC (0.0.42f C2): a name qualifier dies at
+            # parse time when the name does not resolve; the gids survive
+            # the userdel above (captured before, orphan-proof). A principal
+            # whose gid is UNKNOWN is skipped loudly with its manual hint —
+            # never silently (0.0.42h S1) — and lands in the partial list
+            # so the closing log says "partial" when one was skipped.
+            for _un_acl_pair in "opencode group:$UN_OC_GID" "dev group:$UN_DEV_GID"; do
+                _un_acl_label="${_un_acl_pair%%:*}"
+                _un_acl_gid="${_un_acl_pair#*:}"
+                if [ -z "$_un_acl_gid" ]; then
+                    _un_partial="${_un_partial:+$_un_partial, }${_un_acl_label} id unknown"
+                    # Display twin (#1076 pr 1 — the sudoers WARN comment):
+                    # the label is a kit literal (the pair split) —
+                    # vacuous-today, the defensive scrub.
+                    _un_acl_label_disp="$(printf '%s' "$_un_acl_label" | tr -d '\000-\037\177')"
+                    echo "    ${_un_acl_label_disp} id unknown — its ACL entries left in place""\
  (remove manually: setfacl -R -x g:<gid> -d -x g:<gid>)"
-                continue
-            fi
-            un_rc_q "setfacl -x g:$_un_acl_gid" sudo setfacl -R -x "g:$_un_acl_gid" "$root"
-            un_rc_q "setfacl -d -x g:$_un_acl_gid" sudo setfacl -R -d -x "g:$_un_acl_gid" "$root"
-        done
-        un_rc_q "chmod g-s" sudo chmod g-s "$root"
-        # #821 U9: the #655-era baseline healed the project ROOT sticky +t
-        # (introduced 09eec1d5, #655 a); the strip runs on the UPDATE/heal
-        # side only (_fsb_heal_git's chmod -t root strip, #702/#703), so a
-        # #655-era-healed root without an intervening strip pass kept the
-        # kit-set bit through "Uninstall complete.". Belt-only: post-revert
-        # every entry is developer-owned and the sticky is inert — the
-        # honesty-of-contract fix. The current baseline's .git and
-        # .git/worktrees stickies stay (they are the model's own sharing
-        # mode, inert after the userdel above — not a #655 residual).
-        un_rc_q "chmod -t" sudo chmod -t "$root"
+                    continue
+                fi
+                un_rc_q "setfacl -x g:$_un_acl_gid" sudo setfacl -R -x "g:$_un_acl_gid" "$root"
+                un_rc_q "setfacl -d -x g:$_un_acl_gid" sudo setfacl -R -d -x "g:$_un_acl_gid" "$root"
+            done
+            un_rc_q "chmod g-s" sudo chmod g-s "$root"
+            # #821 U9: the #655-era baseline healed the project ROOT sticky +t
+            # (introduced 09eec1d5, #655 a); the strip runs on the UPDATE/heal
+            # side only (_fsb_heal_git's chmod -t root strip, #702/#703), so a
+            # #655-era-healed root without an intervening strip pass kept the
+            # kit-set bit through "Uninstall complete.". Belt-only: post-revert
+            # every entry is developer-owned and the sticky is inert — the
+            # honesty-of-contract fix. The current baseline's .git and
+            # .git/worktrees stickies stay (they are the model's own sharing
+            # mode, inert after the userdel above — not a #655 residual).
+            un_rc_q "chmod -t" sudo chmod -t "$root"
+        fi
         # Closing log conditioned on what actually happened (#218, the
         # deferred #211 c W1 class sweep; degraded wording #243 a X1):
         # every op site above reports its rc, and every skip cause is
