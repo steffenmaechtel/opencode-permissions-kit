@@ -867,7 +867,17 @@ printf 'OK|alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha|alpha.sql.gz\n' >
 # loud refusal the live-link spelling takes (the W2 pin above drives
 # that one).
 rm -f "${DUMP_DIR:?}/manifest.conf"
-ln -s "$WORK/victim-dangling-target.conf" "$DUMP_DIR/manifest.conf"
+# The fixture dir is FUTURE-stamped: latest_dir picks it as the newest
+# (sort | tail -1), and a sabotage-induced abandonment would create a
+# fresh dir named with TODAY's stamp — lexicographically OLDER, so the
+# abandoned run can never re-enter the fixture dir via the mkdir -p
+# no-op of a second-resolution stamp COLLISION (a collision re-enters
+# the same dir and the seed gate's own -L refusal rescues the sabotage
+# green — probed this wave: same-code runs flipped green/red on the
+# second boundary until the fixture went collision-immune).
+mkdir -p "$WORK/backups/ddev-migration-20991231-235959"
+ln -s "$WORK/victim-dangling-target.conf" \
+    "$WORK/backups/ddev-migration-20991231-235959/manifest.conf"
 # the target is never created — the link dangles
 OUTD=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-rund.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
@@ -876,14 +886,14 @@ OUTD=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-rund.log" \
 check "export refuses a DANGLING manifest.conf link at start (tamper, #934 a D2)" \
     sh -c "printf '%s' \"\$1\" | grep -q REFUSED" _ "$OUTD"
 check "dangling refusal: the link stays in place (evidence, nothing republished over it)" \
-    sh -c "test -L \"\$1\" && test ! -e \"\$1\"" _ "$DUMP_DIR/manifest.conf"
+    sh -c "test -L \"\$1\" && test ! -e \"\$1\"" \
+    _ "$WORK/backups/ddev-migration-20991231-235959/manifest.conf"
 check_fail "dangling refusal: no fresh export rode the bypass (alpha never started)" \
     sh -c "grep -q 'ddev:start alpha' \"\$1\"" _ "$WORK/ddev-rund.log"
 check_fail "the dangling refusal leaves no staging dir behind" \
-    test -e "$DUMP_DIR/.root-stage"
-# restore a regular manifest for the next legs
-rm -f "${DUMP_DIR:?}/manifest.conf"
-printf 'OK|alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha|alpha.sql.gz\n' >"$DUMP_DIR/manifest.conf"
+    test -e "$WORK/backups/ddev-migration-20991231-235959/.root-stage"
+# remove the fixture dir so the suites below resume $DUMP_DIR again
+rm -rf "${WORK:?}/backups/ddev-migration-20991231-235959"
 
 # --- 4d3. the seed read classifies + bounds (#984 a D2, construct pins) ----------------
 # The seed read was a bare cat — a root/dev-owned FIFO that reaches the
