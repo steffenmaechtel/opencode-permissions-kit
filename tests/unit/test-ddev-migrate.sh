@@ -1136,8 +1136,16 @@ else
 fi
 
 # --- 4g. accounting and installer ride the authoritative path (0.0.44d F1/F4) -----------
-if live_src "$MIG" | grep -q 'manifest.auth' &&
-    ! sed -n '/^    DD_MIG_OK=/,/DD_MIG_FAIL=/p' "$MIG" | grep -q 'manifest.conf'; then
+# (#1138 b A1) the extraction is CONTENT-anchored (DD_MIG_OK=$(grep …
+# DD_MIG_FAILLIST=$(grep), not indent-anchored: the fix wave moved the
+# assignments one indent level into the accounting gate's else-arm and
+# the old ^    -anchored range silently degenerated to the init lines —
+# the pin went vacuously green. Positive leg: the accounting reads the
+# stage copy. Negative leg: it never references the published manifest.
+if live_src "$MIG" | sed -n '/DD_MIG_OK=\$(grep/,/DD_MIG_FAILLIST=\$(grep/p' |
+    grep -q 'manifest.auth' &&
+    ! live_src "$MIG" | sed -n '/DD_MIG_OK=\$(grep/,/DD_MIG_FAILLIST=\$(grep/p' |
+    grep -q 'manifest.conf'; then
     pass "export accounting reads the stage copy, not the dump-dir manifest (C2/F4)"
 else
     fail "export accounting reads the stage copy, not the dump-dir manifest (C2/F4)"
@@ -1520,6 +1528,34 @@ if printf '%s' "$_w8_out4" | grep -qF 'stage manifest path is not a regular file
     pass "planted-dir add leg: append refused before the publish, the sentinel survives (#1138 a A1)"
 else
     fail "planted-dir add leg: add gate silent or the published copy wiped (out=$_w8_out4)"
+fi
+# (#1138 b A2) executed: the accounting gate's BOTH arms. The block is
+# extracted by its gate-comment anchor (a reword reds these pins loud,
+# never vacuous) and driven directly, like the X8 legs — no privilege
+# games (writable stage, either uid). Refuse arm: a planted DIRECTORY
+# leaves the counters EMPTY (numeric 0/0 would let the installer stamp
+# DDEV_EXPORTED=1 over the broken run) plus the warn. Regular arm: a
+# known manifest fills them numerically.
+mkdir -p "$_w8/stage5/manifest.auth"
+{
+    printf '%s\n' 'DM_STAGE=$1'
+    sed -n '/^    # Accounting gate/,/^    fi$/p' "$MIG"
+    printf '%s\n' 'printf "COUNTS:OK=[%s] FAIL=[%s]\n" "${DD_MIG_OK:-}" "${DD_MIG_FAIL:-}"'
+} >"$_w8/run5.sh"
+_w8_out5="$(PATH="$WORK/bin:$PATH" sh "$_w8/run5.sh" "$_w8/stage5" 2>&1)" || true
+if printf '%s' "$_w8_out5" | grep -qF 'export accounting skipped' &&
+    printf '%s' "$_w8_out5" | grep -qF 'COUNTS:OK=[] FAIL=[]'; then
+    pass "accounting refuse leg: planted node leaves the counters EMPTY, no 0/0 (#1138 b A2)"
+else
+    fail "accounting refuse leg: counters not empty over the planted node (out=$_w8_out5)"
+fi
+mkdir -p "$_w8/stage6"
+printf 'OK|projE|ar|e.sql.gz\nFAIL|projF|ar|f.sql.gz\n' >"$_w8/stage6/manifest.auth"
+_w8_out6="$(PATH="$WORK/bin:$PATH" sh "$_w8/run5.sh" "$_w8/stage6" 2>&1)" || true
+if printf '%s' "$_w8_out6" | grep -qF 'COUNTS:OK=[1] FAIL=[1]'; then
+    pass "accounting regular leg: a regular manifest fills the counters numerically (#1138 b A2)"
+else
+    fail "accounting regular leg: counters wrong over a regular manifest (out=$_w8_out6)"
 fi
 check_live "D4: import hint is placeholder-shaped (0.0.39a S5 rule)" \
     "$MIG" -qF 'import manually: ddev start <project> && ddev import-db <project>'
