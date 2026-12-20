@@ -1129,8 +1129,8 @@ here.
   round-b fan-out clock, and the correction had to ride round b's
   provenance, append-only). The composition step is mechanical, not
   remembered: at draft time the boundary records are read FIRST and
-  timestamps are transcribed from them — a timestamp never comes from
-  checkpoint material. The reviewer checkpoints carry sandbox stamps
+  timestamps are transcribed from them — a host timestamp never
+  comes from checkpoint material. The reviewer checkpoints carry sandbox stamps
   (the checkpoint-timestamp rule in this section), and a sandbox stamp
   quoted as a host stamp — or an estimated window whose host record
   exists — is the recorded stumble: a sandbox return value posted as

@@ -57,13 +57,13 @@ its audience and is loaded on demand:
   review loop stay with the maintainer. Agent-side `git add`/`git
   switch`/`git merge` depend on
   the maintainer-side git heal hooks being on (`opk git-heal on`,
-  issue #671) — a state the session cannot probe (the agent's `opk
-  status` cannot read the developer's gitconfig the heal row
-  resolves; `opk git-heal status` is sudo-gated): proceed, and treat
-  an actual git-permission failure, never an unverifiable heal
-  state, as the signal (opk-agent-feedback#130,
-  opk-agent-feedback#328); agent worktrees are the self-sufficient
-  fallback. (RM-0097)
+  issue #671) — a state the session need not probe (the heal row
+  resolves from the developer's gitconfig, readable for the agent
+  only on a world-readable home; the heal commands are sudo-gated
+  either way): proceed, and treat an actual git-permission failure,
+  never an unverifiable heal state, as the signal
+  (opk-agent-feedback#130, opk-agent-feedback#328); agent worktrees
+  are the self-sufficient fallback. (RM-0097)
 - **All shipped content is English** — scripts, docs, prompts, messages. (RM-0098)
 - **Follow `agent/conventions.md`** for interactive prompts, output
   style, shell security (untrusted input), and other shipped-code
