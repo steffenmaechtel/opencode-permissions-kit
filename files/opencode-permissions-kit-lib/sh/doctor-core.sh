@@ -1049,7 +1049,10 @@ doctor_git_heal() {
                 _dgh_rc=0
                 find "$_dgh_hk" -mindepth 1 -maxdepth 1 \
                     ! -name '*.sample' -printf '%y\n' >"$_dgh_out" 2>"$_dgh_err" || _dgh_rc=$?
-                _dgh_ns=$(wc -l <"$_dgh_out" 2>/dev/null || printf '0')
+                # stderr-first redirect order (#1009): the count's
+                # fallback arm is a missing/unreadable scratch file —
+                # redirections apply left-to-right, trailing order leaks.
+                _dgh_ns=$(wc -l 2>/dev/null <"$_dgh_out" || printf '0')
                 if [ "$_dgh_rc" -ne 0 ]; then
                     ui_kv_warn "planted" "hooks not scanned in ${_dgh_gkey}/hooks — scan failed"
                     ui_detail "($(head -1 "$_dgh_err" | tr -d '\000-\037\177'))"
@@ -1380,7 +1383,10 @@ doctor_userns_ranges() {
                 _du_row0=1
             fi
             _du_buf="$_du_buf $_du_out:$_du_cnt"
-        done <"$_du_map" 2>/dev/null || continue
+            # stderr-first redirect order (#1009): the loop's redirect list
+            # follows the same left-to-right rule — a trailing 2>/dev/null
+            # leaks the shell's error on an unreadable/missing du map.
+        done 2>/dev/null <"$_du_map" || continue
         if [ "$_du_ok" = 1 ] && [ -n "$_du_buf" ]; then
             # shellcheck disable=SC2086  # buffer charset: [0-9: ] only, validated above
             printf '%s\n' $_du_buf

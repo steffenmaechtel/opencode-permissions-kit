@@ -86,7 +86,10 @@ log_rotate() {
     # path for a root-only, no-exec-vector, log-loss-only hazard —
     # accepted residual.
     [ -f "$LOG_FILE" ] || return 0
-    size=$(wc -c <"$LOG_FILE" 2>/dev/null || echo "0")
+    # stderr-first redirect order (#1009): the size probe's fallback arm
+    # is an unreadable/missing LOG_FILE — redirections apply
+    # left-to-right, a trailing 2>/dev/null would leak the open error.
+    size=$(wc -c 2>/dev/null <"$LOG_FILE" || echo "0")
     [ "${size:-0}" -lt "$LOG_MAX_BYTES" ] && return 0
     i=$LOG_KEEP
     while [ "$i" -gt 1 ]; do

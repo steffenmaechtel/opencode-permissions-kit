@@ -72,7 +72,10 @@ prompt_yn() {
     printf '  %s %s ' "$msg" "$hint" >&2
     trace "prompt '$msg': waiting for input"
     answer=""
-    if ! read -r answer </dev/tty 2>/dev/null; then
+    # stderr-first redirect order (#1009): redirections apply left-to-right —
+    # a trailing 2>/dev/null cannot silence the shell's own /dev/tty open
+    # error on the no-terminal arm this read falls back from.
+    if ! read -r answer 2>/dev/null </dev/tty; then
         if ! read -r answer; then
             # EOF (Ctrl-D, exhausted stdin) is never a consent (#822 U8):
             # the old empty-answer resolution took the DEFAULT — at the

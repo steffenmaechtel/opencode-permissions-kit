@@ -214,7 +214,10 @@ _ui_read() {
     # 0 = every read failed) — ui_confirm consults it to harden EOF;
     # ui_ask/ui_menu ignore it (their EOF->default resolution is the
     # documented per-surface behavior, agent/conventions.md).
-    if read -r "$1" </dev/tty 2>/dev/null; then
+    # stderr-first redirect order (#1009): the /dev/tty read fails on a
+    # headless run — redirections apply left-to-right, so the trailing
+    # 2>/dev/null spelling would leak the shell's own open error line.
+    if read -r "$1" 2>/dev/null </dev/tty; then
         _ui_read_ok=1
         return 0
     fi

@@ -343,5 +343,32 @@ else
     fail "single-writer invariant broken: $_n_log_refs file(s) outside sh/log.sh reference LOG_FILE (scanned: $_n_scanned — a scan below the floor is a broken pin, not a clean verdict) (#1088 a Q2)"
 fi
 
+# --- N5. stderr-first redirect order: the size probe's silent fallback (#1009) ---
+# log_rotate's size probe reads a LOG_FILE that can be unreadable (mode
+# 000) — redirections apply left-to-right, so the old trailing-order
+# spelling (`wc -c <"$LOG_FILE" 2>/dev/null`) leaked the shell's own
+# "Permission denied" line past the probe's 2>/dev/null on exactly the
+# arm the `|| echo "0"` fallback exists for. The verdict is unchanged
+# both ways (size 0 -> no rotation, rc 0); the pin asserts the SILENCE
+# (the fix's own mechanism) beside the fallback verdict. Root runners
+# bypass mode 000 (no open failure — the #1008 a A2 pin caveat): there
+# this pin passes for an unrelated reason and carries no regression
+# sensitivity; non-root runs (the house norm: CI lanes, sandbox policy)
+# discriminate.
+N5W="$(work_new)" || {
+    echo "log tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+run_lib "$N5W" 'log "seed"'
+chmod 000 "$N5W/log/kit.log"
+_lrot_rc=0
+_lrot_err="$(run_lib "$N5W" 'log_rotate' 2>&1)" || _lrot_rc=$?
+chmod 644 "$N5W/log/kit.log" 2>/dev/null || true
+if [ "$_lrot_rc" = 0 ] && [ -z "$_lrot_err" ] && [ ! -f "$N5W/log/kit.log.1" ]; then
+    pass "log_rotate: unreadable LOG_FILE — fallback verdict, stderr silent (redirect order, #1009)"
+else
+    fail "log_rotate: unreadable LOG_FILE — rc=$_lrot_rc stderr=$_lrot_err (want rc 0, silent stderr, no rotation) (#1009)"
+fi
+
 # --- Summary ---------------------------------------------------------------------
 suite_done "log tests"

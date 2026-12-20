@@ -1022,7 +1022,10 @@ status_section_git_heal() {
                 _st_gh_rc=0
                 find "$_st_gh_hk" -mindepth 1 -maxdepth 1 \
                     ! -name '*.sample' -printf '%y\n' >"$_st_gh_out" 2>"$_st_gh_err" || _st_gh_rc=$?
-                _st_gh_ns=$(wc -l <"$_st_gh_out" 2>/dev/null || printf '0')
+                # stderr-first redirect order (#1009): the count's
+                # fallback arm is a missing/unreadable scratch file —
+                # redirections apply left-to-right, trailing order leaks.
+                _st_gh_ns=$(wc -l 2>/dev/null <"$_st_gh_out" || printf '0')
                 if [ "$_st_gh_rc" -ne 0 ]; then
                     ui_kv_warn "planted" "hooks not scanned in ${_st_gh_gkey}/hooks — scan failed"
                     ui_detail "($(head -1 "$_st_gh_err" | tr -d '\000-\037\177'))"

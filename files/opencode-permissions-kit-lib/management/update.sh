@@ -1407,7 +1407,10 @@ confirm() {
     # EOF-with-no-tty aborts. Self-contained on purpose: no
     # ui_confirm dependency in the refusal paths.
     printf '  %s [Y/n] ' "$1" >&2
-    if read -r _uc_ans </dev/tty 2>/dev/null; then
+    # stderr-first redirect order (#1009): the /dev/tty read fails on a
+    # tty-less run — redirections apply left-to-right, so the trailing
+    # 2>/dev/null spelling would leak the shell's own open error line.
+    if read -r _uc_ans 2>/dev/null </dev/tty; then
         :
     elif [ "${UI_NO_STDIN_FALLBACK:-}" = "1" ]; then
         # #818 b U1: the streamed arm's stdin IS the script body — a

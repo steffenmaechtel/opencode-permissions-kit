@@ -99,7 +99,10 @@ else
         # rule); unrecognized input follows the CALLER'S default
         printf '  %s ' "$1" >&2
         case "$2" in y | Y) printf '[Y/n] ' >&2 ;; *) printf '[y/N] ' >&2 ;; esac
-        if ! read -r _uic </dev/tty 2>/dev/null; then
+        # stderr-first redirect order (#1009): the /dev/tty read fails
+        # on a headless run — redirections apply left-to-right, a
+        # trailing 2>/dev/null cannot silence the shell's open error.
+        if ! read -r _uic 2>/dev/null </dev/tty; then
             # EOF (Ctrl-D, closed input end) is never consent (#924
             # U3, the prompt_yn #822 U8 rule). Enter (an empty line
             # that read SUCCEEDS on) still takes the default.
