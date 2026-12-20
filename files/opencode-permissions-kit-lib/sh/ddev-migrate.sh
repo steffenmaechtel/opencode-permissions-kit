@@ -677,6 +677,20 @@ ddev_migrate_export() {
     # _dm_manifest_add <line>: append to the AUTHORITATIVE copy inside
     # the root-only stage, then publish a fresh copy via atomic rename.
     _dm_manifest_add() {
+        # Stage-internal gate (#1138 a A1, the drop arm's gate extended
+        # to the append): only a REGULAR file is written — a planted
+        # dir/link/FIFO must not fail the append silently and let the
+        # staged twin below REPLACE the published manifest with an empty
+        # file (the errexit-ignored caller context — the installer's
+        # || true — never aborts, the CLI wrapper runs set -u only).
+        # Refuse + warn + keep the stage state; a re-run re-exports the
+        # project.
+        if [ ! -f "${DM_STAGE:?}/manifest.auth" ] ||
+            [ -L "${DM_STAGE:?}/manifest.auth" ]; then
+            echo "  warn: stage manifest path is not a regular file — could not record""\
+ the export line (a re-run will re-export it)" >&2
+            return 0
+        fi
         printf '%s\n' "$1" >>"$DM_STAGE/manifest.auth"
         _dma_pub="$DM_STAGE/manifest.$$"
         cat "$DM_STAGE/manifest.auth" >"$_dma_pub"
@@ -704,9 +718,11 @@ ddev_migrate_export() {
     }
     # _dm_manifest_drop <project>: remove this project's OK/FAIL/SKIP
     # lines from the authoritative copy and publish the rewrite (same
-    # build-new + rename discipline as _dm_manifest_add). Both entry
-    # REPLACEMENT sites use it — the retry path below and the #264 dump
-    # refusal — so a project never carries two lines: a stale FAIL would
+    # build-new + rename discipline as _dm_manifest_add). All four call
+    # sites use it (#1138 a A11): the #264 dump refusal and the two
+    # name-shape refusal arms replace the project's entry (drop + FAIL
+    # line), the retry path drops alone — so a project never carries two
+    # lines: a stale FAIL would
     # re-arm the installer's abort question per re-run, and a stale OK
     # would keep counting DD_MIG_OK over a project that no longer has a
     # dump.
@@ -714,6 +730,20 @@ ddev_migrate_export() {
         # Display form scrubbed (#642 a S1) — registry-derived name at a
         # root-terminal warn line (the import twin's _ddp_show shape).
         _dmd_show=$(_ddev_migrate_show "$1")
+        # Stage-internal gate (#1044, the #568 c U1 idiom generalized to
+        # regular-file-only per #1138 a A3/A4/A5): the rewrite is not
+        # just a mv — the grep below READS the node (through a planted
+        # link: a disclosure), a dangling link installs an EMPTY rewrite
+        # rc 0 (both manifests wiped silently) and a FIFO blocks the
+        # open. Only a REGULAR file proceeds; refuse + warn + keep the
+        # stage state (the #824 D8 contract) — the next run's fresh
+        # stage re-exports the project.
+        if [ ! -f "${DM_STAGE:?}/manifest.auth" ] ||
+            [ -L "${DM_STAGE:?}/manifest.auth" ]; then
+            echo "  warn: stage manifest path is not a regular file — could not rewrite""\
+ the export manifest (a re-run will re-export it)" >&2
+            return 0
+        fi
         grep -v -F -e "OK|$1|" -e "FAIL|$1|" -e "SKIP|$1|" \
             "$DM_STAGE/manifest.auth" >"$DM_STAGE/manifest.next" || true
         # Auth-rewrite warn arm (#824 D8): a failed stage rewrite keeps
@@ -721,7 +751,7 @@ ddev_migrate_export() {
         # the publish below carries the same stale set, so the next run
         # re-exports the project. Never silent.
         mv -f "$DM_STAGE/manifest.next" "$DM_STAGE/manifest.auth" 2>/dev/null || {
-            rm -f "$DM_STAGE/manifest.next" 2>/dev/null || true
+            rm -f "${DM_STAGE:?}/manifest.next" 2>/dev/null || true
             echo "  warn: could not drop $_dmd_show from the export manifest —""\
  a re-run will re-export it" >&2
             return 0
@@ -941,11 +971,24 @@ ddev_migrate_export() {
     # grep -c always prints the count (0 on no match); || true keeps a
     # zero count from tripping set -e via the assignment's exit status.
     # Only a missing file yields an empty result, hence the :-0 defaults.
-    DD_MIG_OK=$(grep -c '^OK|' "$DM_STAGE/manifest.auth" 2>/dev/null || true)
-    DD_MIG_FAIL=$(grep -c '^FAIL|' "$DM_STAGE/manifest.auth" 2>/dev/null || true)
-    DD_MIG_OK=${DD_MIG_OK:-0}
-    DD_MIG_FAIL=${DD_MIG_FAIL:-0}
-    DD_MIG_FAILLIST=$(grep '^FAIL|' "$DM_STAGE/manifest.auth" 2>/dev/null | cut -d'|' -f2 || true)
+    # Accounting gate (#1138 a A2): a planted dir/link/FIFO must not
+    # route the empty results into numeric 0/0 — the installer would
+    # stamp DDEV_EXPORTED=1 over the broken run and skip the re-export
+    # (the exact shape the 503-510 contract exists to prevent). Not a
+    # regular file → leave the counters EMPTY (the caller skips the
+    # stamp, a re-install re-attempts the export) and warn; the probe
+    # is stat-only, a FIFO cannot hang it.
+    if [ ! -f "${DM_STAGE:?}/manifest.auth" ] ||
+        [ -L "${DM_STAGE:?}/manifest.auth" ]; then
+        echo "  warn: stage manifest path is not a regular file — export accounting skipped""\
+ (the run reports no counts; a re-install re-attempts the export)" >&2
+    else
+        DD_MIG_OK=$(grep -c '^OK|' "$DM_STAGE/manifest.auth" 2>/dev/null || true)
+        DD_MIG_FAIL=$(grep -c '^FAIL|' "$DM_STAGE/manifest.auth" 2>/dev/null || true)
+        DD_MIG_OK=${DD_MIG_OK:-0}
+        DD_MIG_FAIL=${DD_MIG_FAIL:-0}
+        DD_MIG_FAILLIST=$(grep '^FAIL|' "$DM_STAGE/manifest.auth" 2>/dev/null | cut -d'|' -f2 || true)
+    fi
 
     # Finalize — order per 0.0.45c S2/S5: ALL root-side operand operations
     # happen BEFORE the hand-over, never after it. The old order ran
