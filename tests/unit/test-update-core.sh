@@ -715,13 +715,132 @@ _ubd_fail=$(UPD_BACKUP_ROOT="$_UBW/leafroot" sh -c '
     ' _ "$LIB" 2>&1)
 chmod 700 "$_UBW/leafroot"
 case "$_ubd_fail" in
-    rc1=1*rc2=1*)
+    # Leading star (#1141): the arms now render their named-cause row
+    # before the rc echoes — the rcs may sit anywhere in the capture,
+    # both must still be rc 1.
+    *rc1=1*rc2=1*)
         pass "backup dir: leaf failure fails loud rc 1, BOTH calls — the idempotence flag is not set on failure (pr-00429 a B3)"
         ;;
     *)
         fail "backup dir must refuse rc 1 on leaf failure, first AND second call (got $_ubd_fail) (pr-00429 a B3)"
         ;;
 esac
+
+# --- 17b. named-cause rows on the backup-dir mkdir arms (#1141) -------------------
+# Both arms refused rc 1 with no row before (the callers rendered their own
+# consequence rows, but the cause — which mkdir, which path — was invisible).
+# Each drive forces ONE arm: the root arm via a FILE planted inside the root
+# path (mkdir -p hits ENOTDIR), the leaf arm via an unwritable root
+# (mkdir -m 700 in it fails); the assert demands the arm's named row and the
+# OTHER arm's absence.
+# Root arm: "$_UBW/blocker" is a FILE, UPD_BACKUP_ROOT points beneath it.
+mkdir -p "$_UBW" 2>/dev/null
+printf 'x' >"$_UBW/blocker"
+_ubr_out=$(UPD_BACKUP_ROOT="$_UBW/blocker/root" sh -c '
+        log() { :; }
+        . "$1"
+        if update_ensure_backup_dir; then echo "BAD: rc 0"; else echo "rc=$?"; fi
+    ' _ "$LIB" 2>&1)
+if printf '%s\n' "$_ubr_out" | grep -qF "rc=1" &&
+    printf '%s\n' "$_ubr_out" | grep -qF "cannot create the update backup root $_UBW/blocker/root" &&
+    printf '%s\n' "$_ubr_out" | grep -qF "update backup unavailable" &&
+    ! printf '%s\n' "$_ubr_out" | grep -qF "cannot create the update backup dir "; then
+    pass "backup dir: ROOT failure names its cause — path + hints, rc 1, no leaf row (#1141)"
+else
+    fail "backup dir root-failure row missing or wrong (out=$_ubr_out) (#1141)"
+fi
+# Leaf arm: the root exists but is unwritable (the section-17 shape, fresh
+# fixture — the pinned row is this pin's own subject).
+mkdir -p "$_UBW/leaf2root"
+chmod 500 "$_UBW/leaf2root"
+_ubl_out=$(UPD_BACKUP_ROOT="$_UBW/leaf2root" sh -c '
+        log() { :; }
+        . "$1"
+        if update_ensure_backup_dir; then echo "BAD: rc 0"; else echo "rc=$?"; fi
+    ' _ "$LIB" 2>&1)
+chmod 700 "$_UBW/leaf2root"
+if printf '%s\n' "$_ubl_out" | grep -qF "rc=1" &&
+    printf '%s\n' "$_ubl_out" | grep -qF "cannot create the update backup dir $_UBW/leaf2root/update-" &&
+    ! printf '%s\n' "$_ubl_out" | grep -qF "cannot create the update backup root "; then
+    pass "backup dir: LEAF failure names its cause — path + hints, rc 1, no root row (#1141)"
+else
+    fail "backup dir leaf-failure row missing or wrong (out=$_ubl_out) (#1141)"
+fi
+
+# --- 17c. named-cause rows on install_binary's rc-1 arms (#1141) ------------------
+# The probe (both spellings) and the copy_binary_atomic deploy refused bare
+# before; the caller's generic "verification/install" row cannot tell the
+# legs apart. Each drive runs the REAL install_binary with the seam stubs
+# minimal: the candidate fixture decides the probe outcome, _opk_timeout_ok
+# selects the probe spelling, the copy stub forces the deploy failure.
+_IBW="$WORK/ibm"
+mkdir -p "$_IBW"
+# Probe failure, timeout spelling: _opk_timeout_ok answers 0 -> `timeout 30`
+# runs the candidate. The candidate is a non-executable file (probe rc != 0).
+printf 'not a binary' >"$_IBW/cand"
+chmod 644 "$_IBW/cand"
+_ibp_out=$(
+    SYSTEM_BIN="$_IBW/system" OPENCODE_USER="$(id -un)" BINARY_GROUP="$(id -gn)" sh -c '
+        . "$1"
+        # Stubs AFTER the sourcing (#1141 sabotage cycle M6 finding): the
+        # lib defines _opk_timeout_ok itself, so a pre-source stub is
+        # silently overwritten — the drive then runs the REAL probe and
+        # the spelling selection is host luck, not the fixture.
+        log() { :; }
+        sudo() { :; }
+        _opk_timeout_ok() { return 0; }
+        if install_binary "$2/cand"; then echo "BAD: rc 0"; else echo "rc=$?"; fi
+    ' _ "$LIB" "$_IBW" 2>&1
+)
+if printf '%s\n' "$_ibp_out" | grep -qF "rc=1" &&
+    printf '%s\n' "$_ibp_out" | grep -qF "failed the --version probe" &&
+    printf '%s\n' "$_ibp_out" | grep -qF "binary left untouched" &&
+    ! printf '%s\n' "$_ibp_out" | grep -qF "deploying the candidate binary failed"; then
+    pass "install_binary: probe failure (timeout spelling) names the probe leg, rc 1 (#1141)"
+else
+    fail "install_binary probe-failure row missing or wrong (out=$_ibp_out) (#1141)"
+fi
+# Probe failure, unbounded spelling: _opk_timeout_ok answers 1 -> the bare
+# candidate run. Same candidate fixture.
+_ibu_out=$(
+    SYSTEM_BIN="$_IBW/system" OPENCODE_USER="$(id -un)" BINARY_GROUP="$(id -gn)" sh -c '
+        . "$1"
+        log() { :; }
+        sudo() { :; }
+        _opk_timeout_ok() { return 1; }
+        if install_binary "$2/cand"; then echo "BAD: rc 0"; else echo "rc=$?"; fi
+    ' _ "$LIB" "$_IBW" 2>&1
+)
+if printf '%s\n' "$_ibu_out" | grep -qF "rc=1" &&
+    printf '%s\n' "$_ibu_out" | grep -qF "failed the --version probe"; then
+    pass "install_binary: probe failure (unbounded spelling) names the probe leg (#1141)"
+else
+    fail "install_binary unbounded-probe row missing or wrong (out=$_ibu_out) (#1141)"
+fi
+# Deploy failure: the candidate RUNS (executable --version responder, real
+# probe passes both spellings — the unbounded one is deterministic), then the
+# copy stub refuses: the row must name the deploy leg, not the probe leg.
+printf '#!/bin/sh\necho "opencode v9.9.9"\n' >"$_IBW/cand"
+chmod 755 "$_IBW/cand"
+_ibd_out=$(
+    SYSTEM_BIN="$_IBW/system" OPENCODE_USER="$(id -un)" BINARY_GROUP="$(id -gn)" sh -c '
+        . "$1"
+        log() { :; }
+        sudo() { :; }
+        _opk_timeout_ok() { return 1; }
+        opencode_version_line() { echo "opencode v9.9.8"; }
+        secure_binary() { return 0; }
+        copy_binary_atomic() { return 1; }
+        if install_binary "$2/cand"; then echo "BAD: rc 0"; else echo "rc=$?"; fi
+    ' _ "$LIB" "$_IBW" 2>&1
+)
+if printf '%s\n' "$_ibd_out" | grep -qF "rc=1" &&
+    printf '%s\n' "$_ibd_out" | grep -qF "deploying the candidate binary failed" &&
+    ! printf '%s\n' "$_ibd_out" | grep -qF "failed the --version probe"; then
+    pass "install_binary: deploy failure names the copy leg (#1141)"
+else
+    fail "install_binary deploy-failure row missing or wrong (out=$_ibd_out) (#1141)"
+fi
 
 # --- 18. library rollback (#376 B5): failed lib_deploy restores the tree -----------
 # lib_deploy stubbed to rc 1 after half-planting a new file (the mixed

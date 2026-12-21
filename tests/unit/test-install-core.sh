@@ -649,6 +649,69 @@ else
     fail "do_plan_phase --container-backend scrub leg broken (rc=$_cb_rc out=$(printf '%s' "$_cb_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
 fi
 
+# --- 5d. named-cause rows on the backup-dir mkdir arms (#1141) ----------------
+# The backup block's two `|| exit 1` arms refused with rc 1 and no row
+# before (the #1141 backup-dir family, install-side twins). Each drive
+# kills exactly ONE mkdir via a selective stub: the root arm on the kit
+# backup-root word, the leaf arm on the install- leaf (bare-word matchers —
+# no path literals; the leaf check sits FIRST because the leaf path also
+# carries the root word). Assert per drive: rc 1, the arm's named
+# ui_error row, the OTHER arm's row absent, and no success row (the phase
+# aborts before the "Backup directory:" echo).
+_p1_rc=0
+_p1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent \
+    sh -c '
+        banner() { :; }
+        confirm() { return 0; }
+        getent() { :; }
+        sudo() { :; }
+        mkdir() { case "$*" in *opencode-permissions-kit*) return 1 ;; *) return 0 ;; esac; }
+        log() { :; }
+        path_sane_tilde_home() { :; }
+        ui_section() { :; }
+        ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+        _py3_health_probe() { :; }
+        _distro_gate() { :; }
+        _root_user_gate() { :; }
+        . "$1"
+        do_plan_phase
+    ' _ "$LIB" </dev/null 2>&1)" || _p1_rc=$?
+if [ "$_p1_rc" -eq 1 ] &&
+    printf '%s' "$_p1_out" | grep -qF "ui_error: cannot create the backup root" &&
+    ! printf '%s' "$_p1_out" | grep -qF "cannot create the backup directory" &&
+    ! printf '%s' "$_p1_out" | grep -qF "Backup directory:"; then
+    pass "backup block: ROOT mkdir failure names its cause, rc 1, no leaf/success rows (#1141)"
+else
+    fail "backup block root arm broken (rc=$_p1_rc out=$(printf '%s' "$_p1_out" | tr -d '\000-\037\177')) (#1141)"
+fi
+_p2_rc=0
+_p2_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent \
+    sh -c '
+        banner() { :; }
+        confirm() { return 0; }
+        getent() { :; }
+        sudo() { :; }
+        mkdir() { case "$*" in *install-*) return 1 ;; *opencode-permissions-kit*) return 0 ;; *) return 0 ;; esac; }
+        log() { :; }
+        path_sane_tilde_home() { :; }
+        ui_section() { :; }
+        ui_error() { printf "ui_error: %s\n" "$*" >&2; }
+        _py3_health_probe() { :; }
+        _distro_gate() { :; }
+        _root_user_gate() { :; }
+        . "$1"
+        do_plan_phase
+    ' _ "$LIB" </dev/null 2>&1)" || _p2_rc=$?
+if [ "$_p2_rc" -eq 1 ] &&
+    printf '%s' "$_p2_out" |
+    grep -qF "ui_error: cannot create the backup directory /var/backups/opencode-permissions-kit/install-" &&
+    ! printf '%s' "$_p2_out" | grep -qF "cannot create the backup root" &&
+    ! printf '%s' "$_p2_out" | grep -qF "Backup directory:"; then
+    pass "backup block: LEAF mkdir failure names its cause with the display twin, rc 1 (#1141)"
+else
+    fail "backup block leaf arm broken (rc=$_p2_rc out=$(printf '%s' "$_p2_out" | tr -d '\000-\037\177')) (#1141)"
+fi
+
 # --- 6. install_project_roots_select: EOF bails + resolution ----------------------
 # ui_* stubs (the lib never runs without install.sh's ui.sh in
 # production; the stubs observe the bail the way a terminal does).

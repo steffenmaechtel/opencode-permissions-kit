@@ -376,7 +376,7 @@ check "cleanup: candidate dir removed only AFTER the install attempt (issue #24)
 # missing-lib fallback stub stays in update.sh's sourcing cluster).
 check_live "#163: install_binary deploys through the atomic helper" \
     "$UPDATE_CORE" \
-    -qF 'copy_binary_atomic "$src" "$SYSTEM_BIN" || return 1'
+    -qF 'copy_binary_atomic "$src" "$SYSTEM_BIN"'
 check_live "#163: the pre-upgrade backup copy is atomic" \
     "$UPDATE_CORE" \
     -qF 'copy_binary_atomic "$SYSTEM_BIN" "$BACKUP_DIR/opencode.current"'
