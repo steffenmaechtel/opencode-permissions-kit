@@ -204,7 +204,14 @@ the gate (moved here from CONTRIBUTING, issue #236):
 - Findings from a review become NEW issues labeled `from-review` (their
   origin — the label says where they came from, nothing else); urgency
   travels in the existing `prio:*` labels, and a deliberately deferred
-  finding records its reason in the issue itself. A review starts by
+  finding records its reason in the issue itself. Before an implementer
+  session is commissioned over a `from-review` issue, the Issue Triage
+  process prepares it
+  ([agent/issue-triage.md](../../agent/issue-triage.md)):
+  verification against the code, the sibling census and the A–E
+  verdict with cost notes ride as an issue comment, and the issue is
+  labeled `triaged` — commissioning an untriaged issue deliberately
+  skips that preparation. A review starts by
   working the backlog, not by re-inventing itself. The one standing
   exception: raw-interpolation render findings (the display-twin
   class) never become issues, wherever they surface — they route to

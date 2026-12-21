@@ -24,6 +24,8 @@ its audience and is loaded on demand:
   and e2e suites but still hit real terminals
 - [agent/review-concept.md](agent/review-concept.md) — the review
   process: loop, stop rule, verification duty, reviewer mechanics
+- [agent/issue-triage.md](agent/issue-triage.md) — Issue Triage: prepare
+  `from-review` issues for commissioning (load when commissioned)
 - [agent/docs-loop.md](agent/docs-loop.md) — the docs-improvement
   loop: how reflection topics (filed by the `opk-improve-docs` skill
   in the feedback repo) reach quorum, are triaged, batched into waves
