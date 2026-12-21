@@ -321,7 +321,10 @@ else
     fail "config.sh rewriters extraction/gates broken (#1043)"
 fi
 _1043_drv() { # $1 = conf path (file or planted dir); $2 = function text;
-    # $3 = prelude + call line — sets _1043_rc / _1043_out
+    # $3 = prelude + call line; $4 = scratch dir, pinned as the drive's
+    # TMPDIR — projects_remove's hoisted stderr side-file mktemp
+    # (issue #1048) then lands in the registered work tree instead of
+    # leaking into /tmp — sets _1043_rc / _1043_out
     _1043_rc=0
     _1043_out=$(sh -c '
         die() { echo "die: $*"; exit 1; }
@@ -335,9 +338,11 @@ _1043_drv() { # $1 = conf path (file or planted dir); $2 = function text;
         sudo() { "$@"; }
         PROJECTS_CONF="$1"
         INSTALL_CONF="$1"
+        TMPDIR="$3"
+        export TMPDIR
         eval "$2"
     ' sh "$1" "$2
-$3" 2>&1) || _1043_rc=$?
+$3" "$4" 2>&1) || _1043_rc=$?
 }
 # Leg 1 — update_install_conf_backend: the die fires on a planted dir,
 # the plant stays an EMPTY dir (the bug's tell is the staged file
@@ -345,7 +350,8 @@ $3" 2>&1) || _1043_rc=$?
 _1043_w="$(work_new)"
 mkdir -p "$_1043_w/install.conf"
 _1043_drv "$_1043_w/install.conf" "$_1043_ucb" \
-    'update_install_conf_backend docker-rootless "unix:///run/user/1000/docker.sock" ""'
+    'update_install_conf_backend docker-rootless "unix:///run/user/1000/docker.sock" ""' \
+    "$_1043_w"
 if [ "$_1043_rc" -ne 0 ] &&
     printf '%s\n' "$_1043_out" | grep -qF "cannot rewrite $_1043_w/install.conf (it is a directory)" &&
     [ -d "$_1043_w/install.conf" ] &&
@@ -359,7 +365,7 @@ fi
 # third rewriter.
 _1043_ww="$(work_new)"
 mkdir -p "$_1043_ww/install.conf"
-_1043_drv "$_1043_ww/install.conf" "$_1043_udd" 'update_install_conf_ddev_owned true'
+_1043_drv "$_1043_ww/install.conf" "$_1043_udd" 'update_install_conf_ddev_owned true' "$_1043_ww"
 if [ "$_1043_rc" -ne 0 ] &&
     printf '%s\n' "$_1043_out" | grep -qF "cannot rewrite $_1043_ww/install.conf (it is a directory)" &&
     [ -d "$_1043_ww/install.conf" ] &&
@@ -378,7 +384,8 @@ _1043_pw="$(work_new)"
 mkdir -p "$_1043_pw/projects.conf"
 _1043_drv "$_1043_pw/projects.conf" "$_1043_pr" \
     'TARGETS=/home/some-user-max-mustermann/proj
-projects_remove'
+projects_remove' \
+    "$_1043_pw"
 if [ "$_1043_rc" -ne 0 ] &&
     printf '%s\n' "$_1043_out" | grep -qF "cannot rewrite $_1043_pw/projects.conf (it is a directory)" &&
     [ -d "$_1043_pw/projects.conf" ] &&
@@ -418,15 +425,21 @@ _1043_out=$(sh -c '
         "$@"
     }
     PROJECTS_CONF="$1"
+    TMPDIR="$3"
+    export TMPDIR
     eval "$2"
 ' sh "$_1043_lw/projects.conf" "$_1043_pr
 TARGETS=/home/some-user-max-mustermann/proj
-projects_remove" 2>&1) || _1043_rc=$?
+projects_remove" "$_1043_lw" 2>&1) || _1043_rc=$?
 if [ "$_1043_rc" -ne 0 ] &&
     printf '%s\n' "$_1043_out" | grep -qF "cannot rewrite $_1043_lw/projects.conf (it is a directory)" &&
     printf '%s\n' "$_1043_out" | grep -qF 'NOT removed' &&
     [ "$(cat "$_1043_lw/projects.conf")" = "$(printf '%s\n' '/home/some-user-max-mustermann/proj')" ] &&
-    ! printf '%s' "$_1043_out" | grep -qF 'TRACK'; then
+    # TRACK tolerates the hoisted stderr side-file registration since
+    # #1048 (it runs BEFORE the loop on every path reaching the loop);
+    # the staging temp (.opk-new) is the registration the pin forbids —
+    # a re-probe firing after staging would register it and red here.
+    ! printf '%s' "$_1043_out" | grep -qE 'TRACK .*opk-new'; then
     pass "projects remove: a mid-loop plant dies named at the re-probe, before staging (#1045 a S1)"
 else
     fail "projects remove mid-loop re-probe arm broken (rc=$_1043_rc out=$_1043_out) (#1045 a S1)"
@@ -440,7 +453,7 @@ _1043_gw="$(work_new)"
 mkdir -p "$_1043_gw/proj"
 printf '%s\n' "$_1043_gw/proj" >"$_1043_gw/projects.conf"
 _1043_drv "$_1043_gw/projects.conf" "$_1043_pr" "TARGETS=$_1043_gw/proj
-projects_remove"
+projects_remove" "$_1043_gw"
 if [ "$_1043_rc" -eq 0 ] &&
     [ ! -s "$_1043_gw/projects.conf" ] &&
     ! printf '%s' "$_1043_out" | grep -qF 'die:' &&
@@ -4152,9 +4165,11 @@ else
         sudo() { \"\$@\"; }
         PROJECTS_CONF=\"\$1\"
         TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
         eval \"\$3\"
         projects_remove
-    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" "$WORK" 2>&1) || _k1071_rc=$?
     if [ "$_k1071_rc" -eq 0 ] &&
         printf '%s' "$_k1071_out" | grep -qF "success: removed $_k1071_show" &&
         [ -f "$_k1071_conf" ] && [ ! -s "$_k1071_conf" ] &&
@@ -4182,9 +4197,11 @@ else
         }
         PROJECTS_CONF=\"\$1\"
         TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
         eval \"\$3\"
         projects_remove
-    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" "$WORK" 2>&1) || _k1071_rc=$?
     if [ "$_k1071_rc" -eq 1 ] &&
         printf '%s' "$_k1071_out" | grep -qF "it is a directory) — '$_k1071_show' NOT removed" &&
         grep -qF "$(printf '\033')" "$_k1071_conf" &&
@@ -4203,9 +4220,11 @@ else
         sudo() { if [ \"\$1\" = \"grep\" ]; then return 2; fi; \"\$@\"; }
         PROJECTS_CONF=\"\$1\"
         TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
         eval \"\$3\"
         projects_remove
-    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" "$WORK" 2>&1) || _k1071_rc=$?
     if [ "$_k1071_rc" -eq 1 ] &&
         printf '%s' "$_k1071_out" | grep -qF "(grep rc 2) — '$_k1071_show' NOT removed" &&
         grep -qF "$(printf '\033')" "$_k1071_conf" &&
@@ -4213,6 +4232,83 @@ else
         pass "config projects remove: grep-rc die row renders the sanitized copy, conf untouched (issue #1071 M1)"
     else
         fail "projects remove grep-rc die arm broken (rc=$_k1071_rc out=$(printf '%s' "$_k1071_out" | tr -d '\000-\037\177')) (issue #1071 M1)"
+    fi
+fi
+
+# --- #1048: projects_remove's rc-1 masquerade split ------------------------------
+# The sudo-wrapped keep-read's rc 1 is two-valued: grep's designed
+# empty-match arm (last project removed, 0.0.39g C3) vs a sudo FAILURE
+# rc 1 (auth expiry, or an asymmetric sudoers fragment refusing grep) —
+# the masquerade flipped an EMPTY file over projects.conf with a success
+# row (every registration wiped, rc 0). The fix splits them by the
+# stderr side file: grep writes no stderr at rc 1, sudo writes a
+# diagnostic on every failure. Two drives off the #1071 drive shape:
+# the masquerade arm (rc 1 + stderr diagnostic → named refusal, conf
+# untouched, no success row) and the designed arm (rc 1 + empty stderr
+# → the benign empty flip survives, success row, conf emptied).
+_k1048_pr="$(extract_func "$CONFIG" projects_remove)" || true
+_k1048_conf="$WORK/projects-1048.conf"
+_k1048_entry='/home/some-user-max-mustermann/only-project'
+_k1048_stubs='
+    ui_error() { echo "error: $*"; }
+    ui_warn() { echo "warn: $*"; }
+    ui_detail() { echo "detail: $*"; }
+    ui_success() { echo "success: $*"; }
+    die() { echo "die: $*"; exit 1; }
+    log() { :; }
+    _tmp_track() { :; }
+'
+if [ -z "$_k1048_pr" ]; then
+    fail "projects_remove #1048 drives: extract_func came back empty (config.sh drift) — drives skipped (issue #1048)"
+else
+    # Drive 1 — the masquerade: sudo grep fails rc 1 WITH a diagnostic
+    # (the shipped redirect routes it into the side file). The die must
+    # fire BEFORE staging: the conf keeps the entry, no success row,
+    # the diagnostic renders in the die row.
+    printf '%s\n' "$_k1048_entry" >"$_k1048_conf"
+    _k1048_rc=0
+    _k1048_out=$(sh -c "
+        $_k1048_stubs
+        confirm() { return 0; }
+        sudo() { if [ \"\$1\" = \"grep\" ]; then printf '%s' 'sudo: grep: command not allowed' >&2; return 1; fi; \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1048_conf" "$_k1048_entry" "$_k1048_pr" "$WORK" 2>&1) || _k1048_rc=$?
+    if [ "$_k1048_rc" -eq 1 ] &&
+        printf '%s' "$_k1048_out" | grep -qF "(read failed rc 1: sudo: grep: command not allowed)" &&
+        printf '%s' "$_k1048_out" | grep -qF "'$_k1048_entry' NOT removed" &&
+        grep -qF "$_k1048_entry" "$_k1048_conf" &&
+        ! printf '%s' "$_k1048_out" | grep -qF "success: removed"; then
+        pass "config projects remove: sudo-failure rc 1 dies named before staging, conf untouched (issue #1048)"
+    else
+        fail "projects remove rc-1 masquerade arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048)"
+    fi
+    # Drive 2 — the designed arm survives the split: sudo grep rc 1 with
+    # an EMPTY side file (grep writes none at rc 1) stays benign — the
+    # empty flip, success row, conf emptied (0.0.39g C3).
+    printf '%s\n' "$_k1048_entry" >"$_k1048_conf"
+    _k1048_rc=0
+    _k1048_out=$(sh -c "
+        $_k1048_stubs
+        confirm() { return 0; }
+        sudo() { if [ \"\$1\" = \"grep\" ]; then return 1; fi; \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1048_conf" "$_k1048_entry" "$_k1048_pr" "$WORK" 2>&1) || _k1048_rc=$?
+    if [ "$_k1048_rc" -eq 0 ] &&
+        printf '%s' "$_k1048_out" | grep -qF "success: removed $_k1048_entry" &&
+        [ -f "$_k1048_conf" ] && [ ! -s "$_k1048_conf" ]; then
+        pass "config projects remove: designed rc 1 (empty stderr) stays benign — last-project empty flip (issue #1048)"
+    else
+        fail "projects remove designed rc-1 arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048)"
     fi
 fi
 

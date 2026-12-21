@@ -672,13 +672,19 @@ live_src "$HANDOVER" | grep -F "printf '%s\\n'" | grep -qF "skipping settings di
     pass "forward settings-dir containment warn renders through printf (#1054)" ||
     fail "forward settings-dir containment warn must render through printf (#1054)"
 
-# --- 3. projects_remove rewrite (C3 / 0.0.39h F4) ---------------------------------
+# --- 3. projects_remove rewrite (C3 / 0.0.39h F4 / #1048) ---------------------------------
 # GNU grep -v exits 1 when the result is EMPTY (removing the last project
 # — benign) and 2 on a real read error. config.sh's shape captures the rc
 # OUTSIDE the write pipeline (dash has no pipefail — an `|| rc=$?` on a
 # pipeline would only ever see tee's 0) and dies on rc >= 2 BEFORE the
 # .tmp is mv'd over projects.conf: the old `{ grep -v || true; } | tee`
 # guard masked rc 2 into an empty rewrite that clobbered the file.
+# Issue #1048: under sudo the read's rc 1 is TWO-VALUED — the designed
+# empty-match arm vs a sudo failure rc 1 (auth expiry, asymmetric
+# sudoers fragment) that would flip an EMPTY file over projects.conf.
+# The shipped shape splits them by a stderr side file: grep writes no
+# stderr at rc 1, sudo writes a diagnostic on every failure — empty
+# side file stays benign, non-empty dies named before staging.
 
 PCONF="$WORK/projects.conf"
 printf '/home/some-user-max-mustermann/only-project\n' >"$PCONF"
@@ -695,13 +701,16 @@ if sh -c 'rc=0; out=$(grep -vxF "$1" "$2" 2>/dev/null) || rc=$?; [ "$rc" -le 1 ]
 else
     pass "C3 (0.0.39g) / F4 (0.0.39h) control: grep rc 2 (read error) refuses the rewrite"
 fi
-if live_src "$CONFIG" | grep -qF '_pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>/dev/null) || _pr_rc=$?' &&
+if live_src "$CONFIG" | grep -qF '_pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?' &&
     live_src "$CONFIG" | grep -qF '[ "$_pr_rc" -le 1 ] || die' &&
+    live_src "$CONFIG" | grep -qF '[ "$_pr_rc" -eq 1 ] && [ -s "$_pr_err" ]' &&
+    live_src "$CONFIG" | grep -qF '_pr_err=$(mktemp) || die' &&
+    live_src "$CONFIG" | grep -qF '_tmp_track "$_pr_err"' &&
     live_src "$CONFIG" | grep -qF '_pr_tmp="$PROJECTS_CONF.opk-new.$$"' &&
     live_src "$CONFIG" | grep -qF '_tmp_track "$_pr_tmp"'; then
-    pass "C3 (0.0.39g) / F4 (0.0.39h) / 0.0.44a V11 / #502: guard narrowed (rc <= 1 ok, 2 dies) + per-process .opk-new.$$"
+    pass "C3 (0.0.39g) / F4 (0.0.39h) / 0.0.44a V11 / #502 / #1048: guard narrowed, rc 1 split by stderr side file, per-process .opk-new.$$"
 else
-    fail "C3 (0.0.39g) / F4 (0.0.39h) / 0.0.44a V11 / #502: guard narrowed (rc <= 1 ok, 2 dies) + per-process .opk-new.$$"
+    fail "C3 (0.0.39g) / F4 (0.0.39h) / 0.0.44a V11 / #502 / #1048: guard narrowed, rc 1 split by stderr side file, per-process .opk-new.$$"
 fi
 # #501 mode contract: projects.conf's final mode is umask-dependent by
 # design — the projects_remove block carries NO explicit chmod command.
