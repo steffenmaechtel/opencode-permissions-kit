@@ -30,8 +30,10 @@ _tp_sudo() { ${TR_SUDO-sudo} "$@"; }
 #       directory is planted at the plugin entrypoint name
 # Skip reasons are LOGGED here (audit trail); the caller decides whether
 # to surface them in the UI as well. The write-failure arms log their
-# named causes too (#1141 W3, the bare-failure-arm class): without the
-# rows rc 1 reaches the callers' die/exit arms unnamed.
+# named causes into the kit log too (#1141 W3, the bare-failure-arm
+# class) — the callers' die/exit arms keep naming the event and the
+# user dir at the terminal; what the rows add is the CAUSE (which
+# privileged op failed), audit-side (#1145 b S1).
 # Security gates (reviews 0.0.39h F2 + 0.0.39g S1): mkdir -p passes
 # through a linked parent silently, chown dereferences a symlink
 # OPERAND, rm -rf would delete through it — planted links in the agent
