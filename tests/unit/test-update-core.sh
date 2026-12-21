@@ -737,7 +737,6 @@ esac
 mkdir -p "$_UBW" 2>/dev/null
 printf 'x' >"$_UBW/blocker"
 _ubr_out=$(UPD_BACKUP_ROOT="$_UBW/blocker/root" sh -c '
-        log() { :; }
         . "$1"
         if update_ensure_backup_dir; then echo "BAD: rc 0"; else echo "rc=$?"; fi
     ' _ "$LIB" 2>&1)
@@ -754,7 +753,6 @@ fi
 mkdir -p "$_UBW/leaf2root"
 chmod 500 "$_UBW/leaf2root"
 _ubl_out=$(UPD_BACKUP_ROOT="$_UBW/leaf2root" sh -c '
-        log() { :; }
         . "$1"
         if update_ensure_backup_dir; then echo "BAD: rc 0"; else echo "rc=$?"; fi
     ' _ "$LIB" 2>&1)
@@ -786,8 +784,6 @@ _ibp_out=$(
         # lib defines _opk_timeout_ok itself, so a pre-source stub is
         # silently overwritten — the drive then runs the REAL probe and
         # the spelling selection is host luck, not the fixture.
-        log() { :; }
-        sudo() { :; }
         _opk_timeout_ok() { return 0; }
         if install_binary "$2/cand"; then echo "BAD: rc 0"; else echo "rc=$?"; fi
     ' _ "$LIB" "$_IBW" 2>&1
@@ -805,8 +801,6 @@ fi
 _ibu_out=$(
     SYSTEM_BIN="$_IBW/system" OPENCODE_USER="$(id -un)" BINARY_GROUP="$(id -gn)" sh -c '
         . "$1"
-        log() { :; }
-        sudo() { :; }
         _opk_timeout_ok() { return 1; }
         if install_binary "$2/cand"; then echo "BAD: rc 0"; else echo "rc=$?"; fi
     ' _ "$LIB" "$_IBW" 2>&1
