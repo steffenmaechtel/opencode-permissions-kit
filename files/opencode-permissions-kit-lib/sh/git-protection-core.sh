@@ -1287,7 +1287,15 @@ _gp_heal_gitdir() {
     # #655 a C3 contract, storage-side. Runs AFTER the recursive walks
     # above on purpose — they loosen every dir under the gitdir, and a
     # pin placed before them would be undone by them.
-    _gp_heal_modules "$_gph_gd" || return 1
+    # Named cause (#1141 W3): the mktemp guards and the pin arms render
+    # inside _gp_heal_modules, but the counted find scans (#907 c S1)
+    # tally silently — without this row the tally path reaches the
+    # callers' rollback/reheal rows (which name the entry, never the
+    # modules cause) unnamed.
+    _gp_heal_modules "$_gph_gd" || {
+        ui_warn "modules heal failed on $(_gp_rowkey "$_gph_gd")"
+        return 1
+    }
     # operand set (heal-index-head's measured list) -> agent. The pins
     # here stay untallied deliberately (#908 WO1 scope edge): agent-owned
     # TRANSIENT operands — the status lockout rows class, re-healed on
@@ -1631,7 +1639,13 @@ _gp_unnest() {
     [ -d "$_gpun_t/.git" ] || return 1
     ui_warn "collision sabotage shape: $_gpun_t_show already existed — gitdir nested inside"
     if [ -d "$_gpun_p/.git" ] && [ ! -L "$_gpun_p/.git" ]; then
-        rm -rf "$_gpun_p/.git" || return 1
+        # Named cause (#1141 W3): the caller's recovery row names only
+        # the consequence; the move-back arm below carries the
+        # same-cause rows for its own rm (the #833 b E4 family shape).
+        rm -rf "$_gpun_p/.git" || {
+            ui_error "collision recovery: cannot remove the planted directory at $_gpun_p_show/.git"
+            return 1
+        }
     fi
     rm -f "$_gpun_p/.git"
     mv "$_gpun_t/.git" "$_gpun_p/.git" || {

@@ -13,6 +13,9 @@
 #     only-if-absent-or-kit-written) and list it in their fetch lists
 #     (test-kit-files.sh guards the rest of the list consistency)
 #   - uninstall.sh mentions the leftovers
+#   - the per-user sync's write-failure arms name their causes (#1141
+#     W3: mkdir/ln/chown/rm each fail their drive with rc 1 + row +
+#     state leg)
 #
 # Run: sh tests/unit/test-tui-mode.sh
 set -u
@@ -704,7 +707,8 @@ check "dev chain control: plugin dir exists under the dev base (#960)" \
     test -d "$TUIWORK/tps/dh/real/.config/opencode/plugins/opencode-permissions-kit"
 
 # hard failure (0.0.41f C5): a failing privileged op returns rc 1 — the
-# path both callers map to die/exit 1. Stub fails mkdir only.
+# path both callers map to die/exit 1. Stub fails mkdir only; the #1141
+# W3 row names the cause (log renders, the drive asserts it).
 mkdir -p "$TUIWORK/tps/bin2"
 cat >"$TUIWORK/tps/bin2/sudo-stub" <<'EOF'
 #!/bin/sh
@@ -718,7 +722,7 @@ _tps_out=$(
     TR_SUDO="$TUIWORK/tps/bin2/sudo-stub"
     OPK_AGENT_HOME="$TUIWORK/tps/home4/oc"
     export TR_SUDO OPK_AGENT_HOME
-    log() { :; }
+    log() { echo "LOG $*" >&2; }
     # shellcheck disable=SC2030,SC2031
     . "$TUIPLUGIN"
     # shellcheck disable=SC2030,SC2031
@@ -727,7 +731,85 @@ _tps_out=$(
     echo "rc=$?"
 )
 case "$_tps_out" in *rc=1*) check "hard failure: rc=1 (mapped to die/exit at callers)" true ;; *) check "hard failure: rc=1 (got [$_tps_out])" false ;; esac
+check "hard failure: the mkdir arm names its cause (#1141 W3)" \
+    sh -c 'printf "%s" "$1" | grep -qF "cannot create the plugin dir"' _ "$_tps_out"
 check "hard failure: no plugin dir left behind" test ! -e "$TPS4/plugins"
+
+# --- the remaining #1141 W3 arms: ln / chown / rm each fail their drive ----
+# Same shape as the mkdir drive: the stub refuses exactly the wrapped
+# command under test and passes everything else (the planted-leaf
+# `test` gate included); the drive asserts rc 1, the arm's own row and
+# the state leg (what the passing prefix legs created stays).
+mkdir -p "$TUIWORK/tps/bin3"
+for _tpc in ln chown rm; do
+    cat >"$TUIWORK/tps/bin3/sudo-$_tpc-fail" <<EOF
+#!/bin/sh
+# test sudo stub: refuses $_tpc (the #1141 W3 arm under test); every
+# other wrapped command passes.
+case "\$1" in $_tpc) exit 1 ;; esac
+exec "\$@"
+EOF
+    chmod +x "$TUIWORK/tps/bin3/sudo-$_tpc-fail"
+done
+
+TPS5="$TUIWORK/tps/home5/oc/.config/opencode"
+mkdir -p "$TPS5"
+_tps_out=$(
+    TR_SUDO="$TUIWORK/tps/bin3/sudo-ln-fail"
+    OPK_AGENT_HOME="$TUIWORK/tps/home5/oc"
+    export TR_SUDO OPK_AGENT_HOME
+    log() { echo "LOG $*" >&2; }
+    # shellcheck disable=SC2030,SC2031
+    . "$TUIPLUGIN"
+    # shellcheck disable=SC2030,SC2031
+    . "$STAGEDWRITE"
+    tui_plugin_sync_user 2 "$TPS5" ocuser ocgroup "$_LIBROOT" opencode 2>&1
+    echo "rc=$?"
+)
+case "$_tps_out" in *rc=1*) check "ln arm: rc=1 after mkdir passed" true ;; *) check "ln arm: rc=1 (got [$_tps_out])" false ;; esac
+check "ln arm: the row names the entrypoint link failure (#1141 W3)" \
+    sh -c 'printf "%s" "$1" | grep -qF "cannot link the entrypoint tui.tsx"' _ "$_tps_out"
+check "ln arm: plugin dir created, no entrypoint link" \
+    sh -c 'test -d "$1" && test ! -L "$1/tui.tsx"' _ "$TPS5/plugins/opencode-permissions-kit"
+
+TPS6="$TUIWORK/tps/home6/oc/.config/opencode"
+mkdir -p "$TPS6"
+_tps_out=$(
+    TR_SUDO="$TUIWORK/tps/bin3/sudo-chown-fail"
+    OPK_AGENT_HOME="$TUIWORK/tps/home6/oc"
+    export TR_SUDO OPK_AGENT_HOME
+    log() { echo "LOG $*" >&2; }
+    # shellcheck disable=SC2030,SC2031
+    . "$TUIPLUGIN"
+    # shellcheck disable=SC2030,SC2031
+    . "$STAGEDWRITE"
+    tui_plugin_sync_user 2 "$TPS6" ocuser ocgroup "$_LIBROOT" opencode 2>&1
+    echo "rc=$?"
+)
+case "$_tps_out" in *rc=1*) check "chown arm: rc=1 after mkdir+ln passed" true ;; *) check "chown arm: rc=1 (got [$_tps_out])" false ;; esac
+check "chown arm: the row names the ownership flip failure (#1141 W3)" \
+    sh -c 'printf "%s" "$1" | grep -qF "ownership flip failed"' _ "$_tps_out"
+check "chown arm: dir and entrypoint link exist (the passing prefix legs)" \
+    sh -c 'test -d "$1" && test -L "$1/tui.tsx"' _ "$TPS6/plugins/opencode-permissions-kit"
+
+TPS7="$TUIWORK/tps/home7/oc/.config/opencode/plugins/opencode-permissions-kit"
+mkdir -p "$TPS7"
+_tps_out=$(
+    TR_SUDO="$TUIWORK/tps/bin3/sudo-rm-fail"
+    OPK_AGENT_HOME="$TUIWORK/tps/home7/oc"
+    export TR_SUDO OPK_AGENT_HOME
+    log() { echo "LOG $*" >&2; }
+    # shellcheck disable=SC2030,SC2031
+    . "$TUIPLUGIN"
+    # shellcheck disable=SC2030,SC2031
+    . "$STAGEDWRITE"
+    tui_plugin_sync_user 1 "$TUIWORK/tps/home7/oc/.config/opencode" ocuser ocgroup "$_LIBROOT" opencode 2>&1
+    echo "rc=$?"
+)
+case "$_tps_out" in *rc=1*) check "rm arm: rc=1 (removal refused)" true ;; *) check "rm arm: rc=1 (got [$_tps_out])" false ;; esac
+check "rm arm: the row names the removal failure (#1141 W3)" \
+    sh -c 'printf "%s" "$1" | grep -qF "cannot remove the plugin dir"' _ "$_tps_out"
+check "rm arm: the plugin dir is NOT removed (rm refused)" test -d "$TPS7"
 
 # (#244 d W1) interpreter-stderr transparency at the unregister cleanup:
 # a present-but-broken python3 names itself above the best-effort

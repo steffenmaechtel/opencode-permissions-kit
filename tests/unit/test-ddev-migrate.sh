@@ -9,7 +9,9 @@
 #   - the omit_containers detection (inline + block YAML, project + global)
 #   - the export loop: project NAME arguments (never paths), start ->
 #     export-db -> stop per project (one at a time), final poweroff,
-#     manifest OK/FAIL/SKIP bookkeeping, dump dir permissions
+#     manifest OK/FAIL/SKIP bookkeeping, dump dir permissions, the
+#     setup mkdir arms' named-cause rows (#1141 W3: dump dir + the
+#     root-only stage abort rc-loud with their cause)
 #   - the import loop: runs as opencode with backend DOCKER_HOST env
 #   - install.sh wiring: flag, plan line, Step 4b BEFORE the .ddev
 #     handover (order is the whole point — see issue #15), stamp
@@ -793,6 +795,75 @@ if command -v mkfifo >/dev/null 2>&1; then
     rm -f "${DUMP_DIR:?}/alpha.sql.gz"
 else
     echo "SKIP  4c2b FIFO operand refusal (mkfifo unavailable on this host)"
+fi
+
+# --- 4c2c. the setup mkdir arms refuse with their named rows (#1141 W3) ---------------
+# A bare `|| return 1` on the dump-dir/stage setup aborted the export
+# unnamed — the installer's completion row ("did not complete — see the
+# REFUSED/failed messages above") pointed at messages this arm never
+# wrote. Both setup arms now name their cause; the stubs refuse exactly
+# the arm's operand (the house stub idiom, baked at write time) and
+# pass every other call to the real binary. Fresh backup roots keep
+# both drives on the fresh-setup path (no resume probe interference,
+# the main flow's fixtures untouched).
+mkdir -p "$WORK/mkdump-bin"
+cat >"$WORK/mkdump-bin/mkdir" <<STUB_EOF
+#!/bin/sh
+# test stub: mkdir refuses the dump-dir operand (setup-failure
+# injection, #1141 W3); every other call passes to the real binary.
+for _a in "\$@"; do
+    case "\$_a" in
+        *ddev-migration-*)
+            echo "stub: refusing the dump dir operand" >&2
+            exit 1
+            ;;
+    esac
+done
+exec $(command -v mkdir) "\$@"
+STUB_EOF
+chmod 755 "$WORK/mkdump-bin/mkdir"
+_MKD_RC=0
+_MKD_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/bk-mkdump" DDEV_LOG="$WORK/ddev-mkdump.log" \
+    DDEV_MIG_DEV_HOME="$WORK/devhome" \
+    PATH="$WORK/mkdump-bin:$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || _MKD_RC=$?
+if [ "$_MKD_RC" != 0 ] &&
+    printf '%s' "$_MKD_OUT" | grep -qF 'cannot create the dump directory' &&
+    ! ls -1d "$WORK/bk-mkdump"/ddev-migration-* >/dev/null 2>&1; then
+    pass "dump-dir setup failure: the arm names its cause, the run aborts rc-loud, nothing staged (#1141 W3)"
+else
+    fail "dump-dir setup arm (rc=$_MKD_RC out=$(printf '%s' "$_MKD_OUT" | head -3))"
+fi
+
+mkdir -p "$WORK/mkstage-bin"
+cat >"$WORK/mkstage-bin/mkdir" <<STUB_EOF
+#!/bin/sh
+# test stub: mkdir refuses the root-stage operand (setup-failure
+# injection, #1141 W3); every other call passes to the real binary.
+for _a in "\$@"; do
+    case "\$_a" in
+        *.root-stage)
+            echo "stub: refusing the root-stage operand" >&2
+            exit 1
+            ;;
+    esac
+done
+exec $(command -v mkdir) "\$@"
+STUB_EOF
+chmod 755 "$WORK/mkstage-bin/mkdir"
+_MKS_RC=0
+_MKS_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/bk-mkstage" DDEV_LOG="$WORK/ddev-mkstage.log" \
+    DDEV_MIG_DEV_HOME="$WORK/devhome" \
+    PATH="$WORK/mkstage-bin:$WORK/bin:$PATH" \
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || _MKS_RC=$?
+_MKS_DUMP=$(ls -1d "$WORK/bk-mkstage"/ddev-migration-* 2>/dev/null | tail -1)
+if [ "$_MKS_RC" != 0 ] &&
+    printf '%s' "$_MKS_OUT" | grep -qF 'cannot create the root-only stage' &&
+    [ -d "$_MKS_DUMP" ] &&
+    [ ! -e "$_MKS_DUMP/.root-stage" ]; then
+    pass "stage setup failure: the arm names its cause, the dump dir exists, no stage (#1141 W3)"
+else
+    fail "stage setup arm (rc=$_MKS_RC dump=$_MKS_DUMP out=$(printf '%s' "$_MKS_OUT" | head -3))"
 fi
 
 # --- 4c3. a swap INSIDE the gate->export window fails the export, never OKs (#264) -----
