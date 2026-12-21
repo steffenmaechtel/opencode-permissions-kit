@@ -825,7 +825,6 @@ chmod 755 "$_IBW/cand"
 _ibd_out=$(
     SYSTEM_BIN="$_IBW/system" OPENCODE_USER="$(id -un)" BINARY_GROUP="$(id -gn)" sh -c '
         . "$1"
-        log() { :; }
         sudo() { :; }
         _opk_timeout_ok() { return 1; }
         opencode_version_line() { echo "opencode v9.9.8"; }
