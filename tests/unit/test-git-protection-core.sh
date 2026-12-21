@@ -3737,7 +3737,7 @@ _rc=0
 _out=$(GP_F8RMT="$WORK/f8rm/t" GP_F8RMP="$WORK/f8rm/p" _core_run \
     'PATH="$WORK/f8rm/bin:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_unnest "$GP_F8RMT" "$GP_F8RMP"' stdout) || _rc=$?
 if [ "$_rc" = 1 ] &&
-    printf '%s' "$_out" | grep -qF 'cannot remove the planted directory' &&
+    printf '%s' "$_out" | grep -qF 'collision recovery: cannot remove' &&
     [ -d "$WORK/f8rm/p/.git/plant" ] &&
     [ -e "$WORK/f8rm/t/.git/HEAD" ]; then
     pass "unnest: a refused pre-clear rm names its cause, nothing moved (#1141 W3)"

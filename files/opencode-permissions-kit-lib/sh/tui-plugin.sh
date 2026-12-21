@@ -29,7 +29,9 @@ _tp_sudo() { ${TR_SUDO-sudo} "$@"; }
 #   3 = skipped: <user_dir>/plugins (or the plugin dir) is a symlink, or a
 #       directory is planted at the plugin entrypoint name
 # Skip reasons are LOGGED here (audit trail); the caller decides whether
-# to surface them in the UI as well.
+# to surface them in the UI as well. The write-failure arms log their
+# named causes too (#1141 W3, the bare-failure-arm class): without the
+# rows rc 1 reaches the callers' die/exit arms unnamed.
 # Security gates (reviews 0.0.39h F2 + 0.0.39g S1): mkdir -p passes
 # through a linked parent silently, chown dereferences a symlink
 # OPERAND, rm -rf would delete through it — planted links in the agent
@@ -93,21 +95,37 @@ tui_plugin_sync_user() {
  is a directory (planted) — left untouched"
             return 3
         fi
-        _tp_sudo mkdir -p "$_tp_user_dir/plugins/opencode-permissions-kit" || return 1
+        _tp_sudo mkdir -p "$_tp_user_dir/plugins/opencode-permissions-kit" || {
+            log "tui plugin registration failed: cannot create the plugin dir""\
+ $_tp_user_dir/plugins/opencode-permissions-kit (parent unwritable?) — registration aborted"
+            return 1
+        }
         _tp_sudo ln -sfn "$_tp_libdir/tui/kit-mode-2x.tsx" \
-            "$_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx" || return 1
+            "$_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx" || {
+            log "tui plugin registration failed: cannot link the entrypoint tui.tsx (ln failed)""\
+ — registration aborted"
+            return 1
+        }
         # Ownership of the freshly created dirs is load-bearing (the
         # user must reach the plugin): fail loud, do not best-effort it.
         # -h (issue #968 W9): an operand swapped to a symlink between
         # the leaf gates above and this act is relabeled ITSELF —
         # never the target it points at.
         _tp_sudo chown -h "$_tp_owner:$_tp_group" -- "$_tp_user_dir/plugins" \
-            "$_tp_user_dir/plugins/opencode-permissions-kit" || return 1
+            "$_tp_user_dir/plugins/opencode-permissions-kit" || {
+            log "tui plugin registration failed: ownership flip failed (chown)""\
+ — the user cannot reach the plugin; registration aborted"
+            return 1
+        }
         _tp_sudo chown -h "$_tp_owner:$_tp_group" -- \
             "$_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx" 2>/dev/null || true
         log "tui mode registered for 2.x: $_tp_user_dir/plugins/opencode-permissions-kit/tui.tsx"
     else
-        _tp_sudo rm -rf "${_tp_user_dir:?}/plugins/opencode-permissions-kit" || return 1
+        _tp_sudo rm -rf "${_tp_user_dir:?}/plugins/opencode-permissions-kit" || {
+            log "tui plugin registration failed: cannot remove the plugin dir""\
+ ${_tp_user_dir:?}/plugins/opencode-permissions-kit (rm failed) — removal aborted"
+            return 1
+        }
         log "tui mode 2.x registration removed: $_tp_user_dir/plugins/opencode-permissions-kit"
     fi
     # best-effort cleanup of inert file-path entries (pre-0.0.35 kits).
