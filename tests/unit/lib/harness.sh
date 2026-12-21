@@ -478,6 +478,30 @@ suite_done() {
 # nothing leaks through the lazy file).
 _WORK_REG="${TMPDIR:-/tmp}/opk-work-reg.$$"
 
+# Remove one registry receiver (#1103: the mode-defeated class). A
+# fixture can leave a directory whose owner-rwx is stripped -- the
+# doctor suite's wt2 gitdir (reset `chmod 3770`, then the arm's numeric
+# `chmod 000`) ends at mode 2000, because numeric chmod keeps setgid on
+# DIRECTORIES (only the symbolic g-s form clears it) -- and rm -rf
+# cannot opendir a dir without owner-rx: every doctor-core run leaked
+# its whole /tmp work tree through that shape. On rm failure, restore
+# owner-rwx best-effort and retry once: GNU chmod -R applies the mode
+# to a directory BEFORE descending into it (probed 2026-12-21), so the
+# walk re-opens the stripped subtree. The retry's own rc decides the
+# report row -- a genuinely unremovable receiver (the /proc A2 pin)
+# still fails it and stays loud. Errexit safety: called only as the
+# left operand of `||` (the A2 exemption context -- probed in dash and
+# bash: the exemption reaches the function body), the rm inside the
+# if-condition is exempt by POSIX, and the chmod's rc is normalized so
+# a permissions failure cannot abort the cleanup mid-loop.
+_work_rm() {
+    if rm -rf -- "$1" 2>/dev/null; then
+        return 0
+    fi
+    chmod -R u+rwx -- "$1" 2>/dev/null || true
+    rm -rf -- "$1" 2>/dev/null
+}
+
 _work_cleanup() {
     [ -f "$_WORK_REG" ] || return 0
     while IFS= read -r _we; do
@@ -501,9 +525,11 @@ _work_cleanup() {
         # Round A A2: errexit-safe AND fail-loud -- a receiver that
         # cannot be removed is reported and skipped; a bare failing rm
         # here used to flip the suite rc under set -e and leak the
-        # registry file.
+        # registry file. #1103: the removal goes through _work_rm, whose
+        # retry defeats the mode-stripped-directory class (see the
+        # helper below).
         if [ -n "$_we" ]; then
-            rm -rf -- "$_we" 2>/dev/null ||
+            _work_rm "$_we" ||
                 echo "work registry: could not remove [$_we]" >&2
         fi
     done <"$_WORK_REG"
