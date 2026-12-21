@@ -76,6 +76,10 @@ secure_binary() {
 # footgun — the rare litter is the accepted trade-off. L5 note: every
 # operand lives on root-owned trees (kit bin dir, root mktemp backup
 # dir), never on agent-writable paths.
+# Every staging-window failure arm names its cause on stderr (the
+# staged_write row family, the bare-arm census fix): the cp/mv arms
+# refused bare before — rc 1, nothing written, no row (fail-safe, but
+# the audit-trail gap).
 copy_binary_atomic() {
     _cba_src="$1"
     _cba_dst="$2"
@@ -84,6 +88,7 @@ copy_binary_atomic() {
     # to secure_binary's class comment).
     _cba_dst_show="$(printf '%s' "$_cba_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     if ! _sb_sudo cp "$_cba_src" "$_cba_tmp"; then
+        echo "error: copy_binary_atomic: staging failed (cp) — deploy of $_cba_dst_show NOT applied" >&2
         _sb_sudo rm -f "$_cba_tmp"
         return 1
     fi
@@ -102,6 +107,7 @@ copy_binary_atomic() {
         return 1
     fi
     if ! _sb_sudo mv -f "$_cba_tmp" "$_cba_dst"; then
+        echo "error: copy_binary_atomic: flip failed (mv) — deploy of $_cba_dst_show NOT applied" >&2
         _sb_sudo rm -f "$_cba_tmp"
         return 1
     fi
@@ -122,6 +128,8 @@ copy_binary_atomic() {
 # cleanup on every failure leg keeps the old entry byte-identical.
 # L5 note: targets sit on root-owned trees (/etc/profile.d), never on
 # agent-writable paths — the pid-suffixed temp cannot be pre-created.
+# Same named-cause rows as the binary twin above: the cp/chmod/mv arms
+# refused bare before (rc 1, nothing written, no row).
 copy_file_atomic() {
     _cfa_src="$1"
     _cfa_dst="$2"
@@ -131,10 +139,12 @@ copy_file_atomic() {
     # to secure_binary's class comment).
     _cfa_dst_show="$(printf '%s' "$_cfa_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     if ! _sb_sudo cp "$_cfa_src" "$_cfa_tmp"; then
+        echo "error: copy_file_atomic: staging failed (cp) — deploy of $_cfa_dst_show NOT applied" >&2
         _sb_sudo rm -f "$_cfa_tmp"
         return 1
     fi
     if ! _sb_sudo chmod "$_cfa_mode" "$_cfa_tmp"; then
+        echo "error: copy_file_atomic: mode apply failed (chmod) — deploy of $_cfa_dst_show NOT applied" >&2
         _sb_sudo rm -f "$_cfa_tmp"
         return 1
     fi
@@ -150,6 +160,7 @@ copy_file_atomic() {
         return 1
     fi
     if ! _sb_sudo mv -f "$_cfa_tmp" "$_cfa_dst"; then
+        echo "error: copy_file_atomic: flip failed (mv) — deploy of $_cfa_dst_show NOT applied" >&2
         _sb_sudo rm -f "$_cfa_tmp"
         return 1
     fi

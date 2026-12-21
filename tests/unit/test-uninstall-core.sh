@@ -927,6 +927,12 @@ UNRF_OUT=$(PATH="$UNRF/bin:$PATH" sh -c '
 assert_eq "worker: a dead find fails the pass (rc 1, no green revert — 0.0.43b W4 shape)" "1" "$UNRF_RC"
 check_absent "worker: a dead find never reaches xargs (#267)" \
     "$WORK/unr-find2.log" -q xargs
+case "$UNRF_OUT" in
+    *"cannot scan the revert operands (find failed)"*)
+        pass "worker: find failure announces its own cause (#1141 — the twin of the mktemp arm's distinct message)"
+        ;;
+    *) fail "worker: find failure must announce its cause (got: $UNRF_OUT) (#1141)" ;;
+esac
 rm -rf "${UNR:?}" "${UNRS:?}" "${UNRM:?}" "${UNRF:?}"
 
 # --- 4b3. find-chown worker: scan-root recheck (#421) -------------------------------

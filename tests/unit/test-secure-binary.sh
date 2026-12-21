@@ -154,6 +154,7 @@ _sd_out=$(
     echo "rc=$?"
 )
 case "$_sd_out" in *rc=1*) pass "atomic: killed cp fails the deploy rc=1" ;; *) fail "atomic: killed cp rc (got [$_sd_out])" ;; esac
+case "$_sd_out" in *"copy_binary_atomic: staging failed (cp)"*) pass "atomic: killed cp names its cause" ;; *) fail "atomic: killed cp message" ;; esac
 check "atomic: killed cp leaves the OLD binary byte-identical (issue #163)" \
     sh -c '[ "$(cat "$1")" = "OLD-BINARY-BYTES" ]' _ "$CBA_DST"
 check "atomic: killed cp leaves no temp behind" \
@@ -177,6 +178,7 @@ _sd_out=$(
     echo "rc=$?"
 )
 case "$_sd_out" in *rc=1*) pass "atomic: failing mv fails the deploy rc=1" ;; *) fail "atomic: failing mv rc (got [$_sd_out])" ;; esac
+case "$_sd_out" in *"copy_binary_atomic: flip failed (mv)"*) pass "atomic: failing mv names its cause" ;; *) fail "atomic: failing mv message" ;; esac
 check "atomic: failing mv leaves the OLD binary byte-identical" \
     sh -c '[ "$(cat "$1")" = "OLD-BINARY-BYTES" ]' _ "$CBA_DST"
 check "atomic: failing mv cleans its temp up" \
@@ -257,6 +259,7 @@ _sd_out=$(
     echo "rc=$?"
 )
 case "$_sd_out" in *rc=1*) pass "file atomic: killed cp fails the deploy rc=1" ;; *) fail "file atomic: killed cp rc (got [$_sd_out])" ;; esac
+case "$_sd_out" in *"copy_file_atomic: staging failed (cp)"*) pass "file atomic: killed cp names its cause" ;; *) fail "file atomic: killed cp message" ;; esac
 check "file atomic: killed cp leaves the OLD entry byte-identical (0.0.49b C1)" \
     sh -c '[ "$(cat "$1")" = "OLD-PROFILE-BYTES" ]' _ "$CFA_DST"
 check "file atomic: killed cp leaves no temp behind" \
@@ -275,9 +278,35 @@ _sd_out=$(
     echo "rc=$?"
 )
 case "$_sd_out" in *rc=1*) pass "file atomic: failing mv fails the deploy rc=1" ;; *) fail "file atomic: failing mv rc (got [$_sd_out])" ;; esac
+case "$_sd_out" in *"copy_file_atomic: flip failed (mv)"*) pass "file atomic: failing mv names its cause" ;; *) fail "file atomic: failing mv message" ;; esac
 check "file atomic: failing mv leaves the OLD entry byte-identical" \
     sh -c '[ "$(cat "$1")" = "OLD-PROFILE-BYTES" ]' _ "$CFA_DST"
 check "file atomic: failing mv cleans its temp up" \
+    sh -c '[ -z "$(find "$1" -maxdepth 1 -name "cfa-profile.tmp.*" -print)" ]' _ "$WORK"
+
+# 6c2. failing chmod (the bare-arm census fix): the copy landed in the
+# temp, the mode leg dies — the old entry survives byte-identical, the
+# temp is cleaned, and the arm names its cause (it refused bare — rm +
+# return 1, rc-only loudness — before the row). The stub bin carries
+# chmod ONLY: the preceding cp and the arm's cleanup rm stay real.
+mkdir -p "$WORK/failing-chmod-bin"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/failing-chmod-bin/chmod"
+chmod +x "$WORK/failing-chmod-bin/chmod"
+printf 'OLD-PROFILE-BYTES' >"$CFA_DST"
+_sd_out=$(
+    SB_SUDO=""
+    PATH="$WORK/failing-chmod-bin:$PATH"
+    export SB_SUDO PATH
+    # shellcheck disable=SC2031
+    . "$LIB"
+    copy_file_atomic "$CFA_SRC" "$CFA_DST" 640 2>&1
+    echo "rc=$?"
+)
+case "$_sd_out" in *rc=1*) pass "file atomic: failing chmod fails the deploy rc=1" ;; *) fail "file atomic: failing chmod rc (got [$_sd_out])" ;; esac
+case "$_sd_out" in *"copy_file_atomic: mode apply failed (chmod)"*) pass "file atomic: failing chmod names its cause" ;; *) fail "file atomic: failing chmod message" ;; esac
+check "file atomic: failing chmod leaves the OLD entry byte-identical" \
+    sh -c '[ "$(cat "$1")" = "OLD-PROFILE-BYTES" ]' _ "$CFA_DST"
+check "file atomic: failing chmod cleans its temp up" \
     sh -c '[ -z "$(find "$1" -maxdepth 1 -name "cfa-profile.tmp.*" -print)" ]' _ "$WORK"
 
 # 6d. mode-before-mv ordering: a capturing mv stub records the staged

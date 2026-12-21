@@ -230,6 +230,7 @@ _dl_out=$(
     echo "rc=$?"
 )
 case "$_dl_out" in *rc=1*) pass "atomic: killed cp fails the deploy rc=1" ;; *) fail "atomic: killed cp rc (got [$_dl_out])" ;; esac
+case "$_dl_out" in *"lib_deploy: staging failed (cp)"*) pass "atomic: killed cp names its cause" ;; *) fail "atomic: killed cp message" ;; esac
 check "atomic: killed cp leaves the OLD entry byte-identical (W2)" \
     sh -c '[ "$(cat "$1")" = "OLD-ENTRY-BYTES" ]' _ "$ATD/lib/management/config.sh"
 check "atomic: killed cp leaves no temp behind" \
@@ -251,9 +252,36 @@ _dl_out=$(
     echo "rc=$?"
 )
 case "$_dl_out" in *rc=1*) pass "atomic: failing mv fails the deploy rc=1" ;; *) fail "atomic: failing mv rc (got [$_dl_out])" ;; esac
+case "$_dl_out" in *"lib_deploy: flip failed (mv)"*) pass "atomic: failing mv names its cause" ;; *) fail "atomic: failing mv message" ;; esac
 check "atomic: failing mv leaves the OLD entry byte-identical" \
     sh -c '[ "$(cat "$1")" = "OLD-ENTRY-BYTES" ]' _ "$ATD/lib/management/config.sh"
 check "atomic: failing mv cleans its temp up" \
+    sh -c '[ -z "$(find "$1" -name "*.tmp.*" -print)" ]' _ "$ATD/lib"
+
+# 4b2. failing chmod (the bare-arm census fix): the copy landed in the
+# temp, the mode leg dies on the FIRST mode-carrying entry — the old
+# entry survives byte-identical, the temp is cleaned, and the arm names
+# its cause (it refused bare — rm + return 1, rc-only loudness — before
+# the row). The stub bin carries chmod ONLY: the loop's cp and the
+# arm's cleanup rm stay real (the mkdir before the loop is unaffected).
+mkdir -p "$WORK/failing-chmod-bin"
+printf '#!/bin/sh\nexit 1\n' >"$WORK/failing-chmod-bin/chmod"
+chmod +x "$WORK/failing-chmod-bin/chmod"
+_dl_out=$(
+    DL_SUDO=""
+    export DL_SUDO
+    PATH="$WORK/failing-chmod-bin:$PATH"
+    export DL_SUDO PATH
+    # shellcheck disable=SC2031
+    . "$LIB"
+    lib_deploy "$REPO/files" "$ATD/lib" 2>&1
+    echo "rc=$?"
+)
+case "$_dl_out" in *rc=1*) pass "atomic: failing chmod fails the deploy rc=1" ;; *) fail "atomic: failing chmod rc (got [$_dl_out])" ;; esac
+case "$_dl_out" in *"lib_deploy: mode apply failed (chmod)"*) pass "atomic: failing chmod names its cause" ;; *) fail "atomic: failing chmod message" ;; esac
+check "atomic: failing chmod leaves the OLD entry byte-identical" \
+    sh -c '[ "$(cat "$1")" = "OLD-ENTRY-BYTES" ]' _ "$ATD/lib/management/config.sh"
+check "atomic: failing chmod cleans its temp up" \
     sh -c '[ -z "$(find "$1" -name "*.tmp.*" -print)" ]' _ "$ATD/lib"
 
 # 4c. mode-before-mv ordering: a capturing mv stub records the staged

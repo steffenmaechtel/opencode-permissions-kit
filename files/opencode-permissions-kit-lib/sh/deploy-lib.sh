@@ -110,12 +110,17 @@ lib_deploy() {
         # root-owned $$-suffixed temp behind — inert (nothing executes
         # it by name) and never colliding with a later run's temp
         # (0.0.49b C2 wording, aligned with copy_binary_atomic's note).
+        # Every staging-window failure arm names its cause on stderr
+        # (the staged_write row family, the bare-arm census fix): the
+        # cp/chmod/mv arms refused bare before (rc 1, no row).
         _dl_tmp="$_dl_dst.tmp.$$"
         if ! _dl_sudo cp "$_dl_src" "$_dl_tmp"; then
+            echo "error: lib_deploy: staging failed (cp) — entry $_dl_dst_show NOT applied" >&2
             _dl_sudo rm -f "$_dl_tmp"
             return 1
         fi
         if [ "$_dl_mode" != "-" ] && ! _dl_sudo chmod "$_dl_mode" "$_dl_tmp"; then
+            echo "error: lib_deploy: mode apply failed (chmod) — entry $_dl_dst_show NOT applied" >&2
             _dl_sudo rm -f "$_dl_tmp"
             return 1
         fi
@@ -133,6 +138,7 @@ lib_deploy() {
             return 1
         fi
         if ! _dl_sudo mv -f "$_dl_tmp" "$_dl_dst"; then
+            echo "error: lib_deploy: flip failed (mv) — entry $_dl_dst_show NOT applied" >&2
             _dl_sudo rm -f "$_dl_tmp"
             return 1
         fi
