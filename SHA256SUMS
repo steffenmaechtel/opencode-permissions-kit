@@ -15,7 +15,7 @@ a8875d0606c086998fea9d74fa620c7d7cc026ed8c32f09ebc3ccaec8eca4902  files/opencode
 a8875d0606c086998fea9d74fa620c7d7cc026ed8c32f09ebc3ccaec8eca4902  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
 a8875d0606c086998fea9d74fa620c7d7cc026ed8c32f09ebc3ccaec8eca4902  files/opencode-permissions-kit-lib/git-heal/hooks/post-merge
 a8875d0606c086998fea9d74fa620c7d7cc026ed8c32f09ebc3ccaec8eca4902  files/opencode-permissions-kit-lib/git-heal/hooks/post-rewrite
-4f95ffceb63e99deb10e98230f685b5917cde13efef5791ae546b6e5da289441  files/opencode-permissions-kit-lib/management/config.sh
+372427bf899c953c782f26cfbcb5f2f1591c0305aa746c02e1178956502be3bc  files/opencode-permissions-kit-lib/management/config.sh
 bf004ef091d11589adb3d4c8fee9a317d4993bb83d4e7ab3a6ed4368481367b4  files/opencode-permissions-kit-lib/management/doctor.sh
 2c1ac71d9dbf88531ce9954be2e632fe2f65f5a6e77081bea8a16b315d45177d  files/opencode-permissions-kit-lib/management/status.sh
 70e6288c2cf88cbf012bed55ca8811222358cdbe328c506b0132b102adc98838  files/opencode-permissions-kit-lib/management/uninstall.sh
@@ -49,7 +49,7 @@ ee4eefb7146d7091c4420304cb015619099f42fc6fd78443f680cb1104ccf310  files/opencode
 9e40055c44014a2044516bcc352d5bf3639c9a60909d8b6d6a551c32837529e0  files/opencode-permissions-kit-lib/sh/ui.sh
 22e8c4cc82521676511755bde88af653cc270b1e3e18d74ceb5c3be9d6f5932a  files/opencode-permissions-kit-lib/sh/uninstall-core.sh
 dd84590418da6ca3025098cd30f430c88343fbe0ba8643e6eaf15d9e61227d9a  files/opencode-permissions-kit-lib/sh/update-check.sh
-98cd39aefefc9cd5a50dc2e00059b21a2ee6643acd7d4909d35680c4f3330c23  files/opencode-permissions-kit-lib/sh/update-core.sh
+a07d52f45d0ffeb20eb606871d42dbec15c6687495657391488a5bcb8e8d523a  files/opencode-permissions-kit-lib/sh/update-core.sh
 8bc583c60527f15eb32c13ab37e434cbfa30135db3fe71a3eec1d5f535530ced  files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh
 081f37edee0dbb7bf702c360c81321195540fb861fe49746337be80e75dec931  files/opencode-permissions-kit-lib/templates/AGENTS-HOST.md
 2fc5c12cfc89bfdb42bbf0b52f30a9432e9642a6383fe626ed4b87895d66218b  files/opencode-permissions-kit-lib/templates/opencode-deny-all.jsonc

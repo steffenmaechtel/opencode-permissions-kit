@@ -747,7 +747,15 @@ projects_remove() {
         # and sudo writes a diagnostic on every failure, so rc 1 with
         # an EMPTY side file is the designed arm while rc 1 with output
         # dies BEFORE the staging temp is mv'd over projects.conf.
-        # Accepted residual: a host whose sudo emits a benign warning
+        # A FAILED redirect-open lands rc 1 under bash-as-sh (dash lands
+        # rc 2, caught by the arm above) with the side file MISSING —
+        # the missing-file leg refuses that ambiguity too: only an
+        # EXISTING empty side file is the designed arm (#1148 a S3;
+        # class sweep: only this site runs a benign-rc-1 arm against a
+        # side file — the twins discard stderr with 2>/dev/null and the
+        # fs-baseline/status-core/doctor-core side-file consumers treat
+        # ANY nonzero rc as failure). Accepted residual: a host whose
+        # sudo emits a benign warning
         # ("unable to resolve host") gets a named refusal on the
         # designed arm, the chatter visible in the row — recoverable;
         # the opposite error class is the silent empty flip. rc 2 stays
@@ -775,9 +783,14 @@ projects_remove() {
         _pr_rc=0
         _pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?
         [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$_pr_show' NOT removed"
-        if [ "$_pr_rc" -eq 1 ] && [ -s "$_pr_err" ]; then
-            _pr_err_show="$(tail -1 "$_pr_err" | tr -d '\000-\037\177')"
-            die "cannot rewrite $PROJECTS_CONF (read failed rc 1: $_pr_err_show) — '$_pr_show' NOT removed"
+        if [ "$_pr_rc" -eq 1 ]; then
+            if [ -s "$_pr_err" ]; then
+                _pr_err_show="$(tail -1 "$_pr_err" | tr -d '\000-\037\177')" || _pr_err_show=""
+                die "cannot rewrite $PROJECTS_CONF (rc 1 with error output: $_pr_err_show) — '$_pr_show' NOT removed"
+            fi
+            [ -f "$_pr_err" ] ||
+                die "cannot rewrite $PROJECTS_CONF (rc 1 with the side file missing —" \
+                    "refusing the ambiguous empty match) — '$_pr_show' NOT removed"
         fi
         _pr_tmp="$PROJECTS_CONF.opk-new.$$"
         _tmp_track "$_pr_tmp"

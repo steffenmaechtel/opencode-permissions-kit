@@ -4126,9 +4126,11 @@ else
         sudo() { \"\$@\"; }
         PROJECTS_CONF=\"\$1\"
         TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
         eval \"\$3\"
         projects_remove
-    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" "$WORK" 2>&1) || _k1071_rc=$?
     if [ "$_k1071_rc" -eq 0 ] &&
         printf '%s' "$_k1071_out" | grep -qF "not found: $_k1071_show" &&
         ! printf '%s' "$_k1071_out" | grep -qF "$(printf '\033')"; then
@@ -4145,9 +4147,11 @@ else
         sudo() { \"\$@\"; }
         PROJECTS_CONF=\"\$1\"
         TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
         eval \"\$3\"
         projects_remove
-    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" 2>&1) || _k1071_rc=$?
+    " sh "$_k1071_conf" "$_k1071_esc" "$_k1071_pr" "$WORK" 2>&1) || _k1071_rc=$?
     if [ "$_k1071_rc" -eq 0 ] &&
         printf '%s' "$_k1071_out" | grep -qF "confirm: Remove '$_k1071_show' from projects.conf?" &&
         printf '%s' "$_k1071_out" | grep -qF "detail: skip $_k1071_show" &&
@@ -4279,7 +4283,7 @@ else
         projects_remove
     " sh "$_k1048_conf" "$_k1048_entry" "$_k1048_pr" "$WORK" 2>&1) || _k1048_rc=$?
     if [ "$_k1048_rc" -eq 1 ] &&
-        printf '%s' "$_k1048_out" | grep -qF "(read failed rc 1: sudo: grep: command not allowed)" &&
+        printf '%s' "$_k1048_out" | grep -qF "(rc 1 with error output: sudo: grep: command not allowed)" &&
         printf '%s' "$_k1048_out" | grep -qF "'$_k1048_entry' NOT removed" &&
         grep -qF "$_k1048_entry" "$_k1048_conf" &&
         ! printf '%s' "$_k1048_out" | grep -qF "success: removed"; then
@@ -4309,6 +4313,57 @@ else
         pass "config projects remove: designed rc 1 (empty stderr) stays benign — last-project empty flip (issue #1048)"
     else
         fail "projects remove designed rc-1 arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048)"
+    fi
+    # Drive 3 — the mktemp-failure refusal (#1148 a Q3 arm): TMPDIR
+    # pinned at a nonexistent dir — mktemp fails, the whole run refuses
+    # named BEFORE the loop, conf untouched.
+    printf '%s\n' "$_k1048_entry" >"$_k1048_conf"
+    _k1048_rc=0
+    _k1048_out=$(sh -c "
+        $_k1048_stubs
+        confirm() { return 0; }
+        sudo() { \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1048_conf" "$_k1048_entry" "$_k1048_pr" "$WORK/nosuch-dir-1048" 2>&1) || _k1048_rc=$?
+    if [ "$_k1048_rc" -eq 1 ] &&
+        printf '%s' "$_k1048_out" | grep -qF "mktemp failed (is \$TMPDIR writable?) — projects.conf entries NOT removed" &&
+        grep -qF "$_k1048_entry" "$_k1048_conf"; then
+        pass "config projects remove: mktemp failure refuses the whole run named (issue #1048 / #1148 a Q3)"
+    else
+        fail "projects remove mktemp-failure arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048 / #1148 a Q3)"
+    fi
+    # Drive 4 — the missing-side-file die (#1148 a S3 arm): the sudo stub
+    # deletes the side file after the read's redirect opened it (the
+    # same-UID window the leg exists for; production reaches the same
+    # rc-1-with-missing-file state through a failed redirect-open under
+    # bash-as-sh — dash lands rc 2 and dies at the rc>=2 arm). rc 1 with
+    # the side file gone must refuse the ambiguous empty match, never
+    # flip an empty file.
+    printf '%s\n' "$_k1048_entry" >"$_k1048_conf"
+    _k1048_rc=0
+    _k1048_out=$(sh -c "
+        $_k1048_stubs
+        confirm() { return 0; }
+        sudo() { if [ \"\$1\" = \"grep\" ]; then rm -f \"\${TMPDIR:?}\"/tmp.*; return 1; fi; \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1048_conf" "$_k1048_entry" "$_k1048_pr" "$WORK" 2>&1) || _k1048_rc=$?
+    if [ "$_k1048_rc" -eq 1 ] &&
+        printf '%s' "$_k1048_out" | grep -qF "rc 1 with the side file missing — refusing the ambiguous empty match" &&
+        grep -qF "$_k1048_entry" "$_k1048_conf" &&
+        ! printf '%s' "$_k1048_out" | grep -qF "success: removed"; then
+        pass "config projects remove: rc 1 with a missing side file refuses the ambiguous empty match (issue #1048 / #1148 a S3)"
+    else
+        fail "projects remove missing-side-file arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048 / #1148 a S3)"
     fi
 fi
 
