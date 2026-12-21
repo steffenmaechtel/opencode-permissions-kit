@@ -2233,6 +2233,11 @@ update_finalize_install_conf() {
     fi
     _INSTALL_CONF_TMP="$CONFDIR/install.conf.opk-new.$$"
     _tmp_track "$_INSTALL_CONF_TMP"
+    # rc 1 here is the unambiguous designed no-match arm (issue #1048
+    # family note): this grep runs unwrapped (root here — a masquerade
+    # needs a sudo WRAPPER, not privilege) — a sudo-wrapped consumer of
+    # this contract must split rc 1 by a stderr side file
+    # (management/config.sh projects_remove does).
     _ic_rc=0
     _ic_keep=$(grep -v -e '^VERSION=' -e '^OPENCODE_GROUP=' -e '^KIT_CHANNEL=' \
         -e '^DDEV_VERSION=' "$INSTALL_CONF" 2>/dev/null) || _ic_rc=$?

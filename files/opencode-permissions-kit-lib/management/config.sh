@@ -699,6 +699,23 @@ projects_remove() {
         echo "No projects.conf — nothing to remove."
         return
     }
+    # The keep-read's stderr side file (issue #1048, one per run — the
+    # read redirect truncates it per iteration): a mktemp failure
+    # refuses the whole run — without the side file the rc-1
+    # classification below cannot tell the designed empty-match arm
+    # from a sudo failure, and proceeding would reopen the masquerade
+    # window.
+    _pr_err=$(mktemp) || die "mktemp failed (is \$TMPDIR writable?) — projects.conf entries NOT removed"
+    _tmp_track "$_pr_err"
+    # The sentinel proves the read's redirect-open: the open truncates
+    # the seeded file iff it succeeds, so at rc 1 an INTACT sentinel is
+    # an unopened read — a denied redirect-open (the seeded file left
+    # in place, bash-as-sh rc 1 — #1148 b D1) cannot masquerade as the
+    # designed empty match. The seed rides EVERY read — it is re-seeded
+    # inside the loop immediately before each read it vouches for
+    # (#1148 c H1/F1: a per-run seed is consumed by the first successful
+    # open, reopening the masquerade from iteration 2 on).
+    _pr_sentinel='opk-projects-err-sentinel'
     for p in $TARGETS; do
         if _p_abs=$(cd "$p" 2>/dev/null && pwd); then p="$_p_abs"; fi
         # Render strip (issue #1071 M1, the pr-01066 a A4 twin idiom): the
@@ -727,15 +744,43 @@ projects_remove() {
         if sudo test -d "$PROJECTS_CONF"; then
             die "cannot rewrite $PROJECTS_CONF (it is a directory) — '$_pr_show' NOT removed"
         fi
-        # grep -v rc 1 (empty result — removing the LAST registered
-        # project, 0.0.39g C3) is benign; rc 2 is a REAL read error and
-        # must die BEFORE the staging temp is mv'd over projects.conf:
-        # the old `{ grep -v || true; } | tee` guard masked it into an
-        # empty rewrite that clobbered the file (review 0.0.39h F4).
-        # The rc is captured OUTSIDE the write pipeline — dash has no
-        # pipefail, an `|| rc=$?` on the pipeline would only ever see
-        # tee's 0. The staging temp is registered in the scratch
-        # registry.
+        # grep -v rc 1 here is TWO-VALUED (issue #1048): the designed
+        # empty-match arm (removing the LAST registered project,
+        # 0.0.39g C3) vs a sudo FAILURE rc 1 (auth expiry, or an
+        # asymmetric sudoers fragment refusing grep for the caller) —
+        # indistinguishable by rc alone, and the benign-empty staging
+        # branch below would flip an EMPTY file over projects.conf —
+        # every registration wiped, rc 0, a success row naming the
+        # target. The split rides the stderr side-file idiom
+        # (fs-baseline.sh's scan shape): grep writes NO stderr at rc 1
+        # and sudo writes a diagnostic on every failure, so rc 1 with
+        # an EMPTY side file is the designed arm while rc 1 with output
+        # dies BEFORE the staging temp is mv'd over projects.conf.
+        # A FAILED redirect-open lands rc 1 under bash-as-sh (dash lands
+        # rc 2, caught by the arm above) — the sentinel seeded above
+        # discriminates the open's outcome: an INTACT sentinel at rc 1
+        # is an unopened read (#1148 b D1), a MISSING file is a
+        # post-open deletion (#1148 a S3); only an EXISTING,
+        # sentinel-free EMPTY side file is the designed arm. Class
+        # sweep (#1148 b B1/D3 correction — verified per site): the
+        # find-scan consumers treat ANY nonzero rc as failure
+        # (fs-baseline.sh, status-core's hooks scan, doctor-core's
+        # hooks scan); status-core's git-protection enumeration and
+        # doctor-core's check-ignore classify rc 1 as designed
+        # (pre-existing same-shape, deferred work order); the
+        # install.conf twins discard stderr with 2>/dev/null
+        # (unwrapped) and the projects.conf twin is a tee-writer
+        # without a grep. Accepted residual: a host whose
+        # sudo emits a benign warning
+        # ("unable to resolve host") gets a named refusal on the
+        # designed arm, the chatter visible in the row — recoverable;
+        # the opposite error class is the silent empty flip. rc 2 stays
+        # the REAL read error arm (review 0.0.39h F4): the old
+        # `{ grep -v || true; } | tee` guard masked it into an empty
+        # rewrite that clobbered the file. The rc is captured OUTSIDE
+        # the write pipeline — dash has no pipefail, an `|| rc=$?` on
+        # the pipeline would only ever see tee's 0. The staging temp is
+        # registered in the scratch registry.
         # Per-process suffix (0.0.42e C5 / 0.0.44a V11 / #502): the
         # fixed name let two concurrent `opk config projects remove`
         # runs clobber each other's staging file — the two sibling
@@ -751,9 +796,28 @@ projects_remove() {
         # umask only tightens the file, never loosens it — an explicit
         # chmod 0644 would re-loosen a 0600 written under umask 077.
         # The install-side twin (install-core.sh) writes the same way.
+        # Per-iteration sentinel seed (#1148 c H1/F1): the seed precedes
+        # the open it vouches for — a denied open at ANY iteration
+        # refuses here, named, before the classification can see an
+        # ambiguous side-file state.
+        printf '%s' "$_pr_sentinel" >"$_pr_err" ||
+            die "cannot seed the stderr side file — the read cannot be classified safely, '$_pr_show' NOT removed"
         _pr_rc=0
-        _pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>/dev/null) || _pr_rc=$?
+        _pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?
         [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$_pr_show' NOT removed"
+        if [ "$_pr_rc" -eq 1 ]; then
+            if [ -s "$_pr_err" ]; then
+                if [ "$(cat "$_pr_err" 2>/dev/null)" = "$_pr_sentinel" ]; then
+                    die "cannot rewrite $PROJECTS_CONF (rc 1 with the side file unopened —" \
+                        "refusing the ambiguous empty match) — '$_pr_show' NOT removed"
+                fi
+                _pr_err_show="$(tail -1 "$_pr_err" | tr -d '\000-\037\177')" || _pr_err_show=""
+                die "cannot rewrite $PROJECTS_CONF (rc 1 with error output: $_pr_err_show) — '$_pr_show' NOT removed"
+            fi
+            [ -f "$_pr_err" ] ||
+                die "cannot rewrite $PROJECTS_CONF (rc 1 with the side file missing —" \
+                    "refusing the ambiguous empty match) — '$_pr_show' NOT removed"
+        fi
         _pr_tmp="$PROJECTS_CONF.opk-new.$$"
         _tmp_track "$_pr_tmp"
         # Observed staging (#902 sweep): a failing tee/mv died un-named
@@ -1013,7 +1077,11 @@ update_install_conf_backend() {
     # atomic deploy (0.0.39h F6): render the sibling temp BESIDE the
     # target and mv it in — a truncate-in-place `sudo cp` leaves a
     # partial install.conf on a mid-write crash. rc captured outside the
-    # pipeline (dash has no pipefail).
+    # pipeline (dash has no pipefail). rc 1 here is the unambiguous
+    # designed no-match arm (issue #1048 family note): this grep is
+    # unprivileged and unwrapped — a sudo-wrapped consumer of this
+    # contract must split rc 1 by a stderr side file (grep writes none
+    # at rc 1, a sudo failure always does; projects_remove does).
     _ucb_rc=0
     _ucb_keep=$(grep -v -e '^CONTAINER_BACKEND=' -e '^OPENCODE_DOCKER_HOST=' -e '^OPENCODE_PODMAN_SOCKET=' \
         "$INSTALL_CONF" 2>/dev/null) || _ucb_rc=$?
@@ -1431,7 +1499,8 @@ update_install_conf_ddev_owned() {
         die "cannot rewrite $INSTALL_CONF (it is a directory) — install.conf left unchanged"
     fi
     # Same rc-narrowed + atomic shape as update_install_conf_backend
-    # (review 0.0.39h F4/F6).
+    # (review 0.0.39h F4/F6); its #1048 rc-1 note applies verbatim —
+    # this grep is unprivileged and unwrapped, rc 1 is unambiguous.
     _udd_rc=0
     _udd_keep=$(grep -v '^DDEV_DEV_OWNED=' "$INSTALL_CONF" 2>/dev/null) || _udd_rc=$?
     [ "$_udd_rc" -le 1 ] || die "cannot read $INSTALL_CONF (grep rc $_udd_rc) — ddev-settings not changed"
