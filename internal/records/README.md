@@ -38,6 +38,7 @@ archive).
 | [agents-md-surface-plan.md](agents-md-surface-plan.md) | #768 surface split plan: budget + deferrals | CURRENT |
 | [agent-identity-canonical.md](agent-identity-canonical.md) | canonical agent identity; keys are stamps | CURRENT |
 | [render-output-convergence.md](render-output-convergence.md) | render class converges | CURRENT |
+| [issue-triage-pilot.md](issue-triage-pilot.md) | Issue Triage pilot: runs, calibration, follow-ups | CURRENT |
 
 Superseded and purely historical records live in
 [_archive/](_archive/) — `design/` (pre-streamline records),
