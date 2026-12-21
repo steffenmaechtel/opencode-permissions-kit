@@ -1715,10 +1715,15 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     _unr_root="$1"
     # Fail LOUD with a distinct message (#420 a A3): a silent || return 1
     # here is indistinguishable from the later find failure — the message
-    # is what the pin (and the operator) discriminates on. The find arm
-    # below carries its own distinct row the same way (the bare-arm
-    # census fix): the caller's un_rc_q STEP row names the failed op,
-    # this row names the cause.
+    # is what the pin discriminates on. Both guards below carry their own
+    # distinct row (the find arm's joined in the bare-arm census fix):
+    # the rows are observable on direct/diagnostic invocation paths (the
+    # pins drive them that way) — the live loop call goes through
+    # un_rc_q, which silences the helper's channels and folds every
+    # cause into its "find-chown failed" STEP label by design (the
+    # label-sharing decision in the header above). The rows name the
+    # cause for any caller that renders them, never for the silenced
+    # loop path.
     _unr_nul="$(mktemp "${TMPDIR:-/tmp}/opk-un-revert.XXXXXXXX")" || {
         echo "  WARN: cannot stage the revert operand stream (mktemp failed) — chown pass refused" >&2
         return 1
