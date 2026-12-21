@@ -2472,6 +2472,15 @@ git -C "$WORK/zone/ptzone" init -q --bare ptmirror.git
 printf 'gitdir: %s\n' "$WORK/zone/ptzone/ptmirror.git" >"$WORK/zone/ptzone/patk/.git"
 printf 'gitdir: /tmp/ctl-%sx.git\n' "$(printf '\033')" >"$WORK/zone/ptzone/pctl/.git"
 printf 'gitdir: %s/\n' "$WORK/ptstor/main.git" >"$WORK/zone/ptzone/pslash/.git"
+# #1101 fixtures: the dot-spelled target (value-class x/., own gitdir
+# so its heal rows discriminate acceptance) and the bare root-dot
+# (the family-split boundary: 2 bytes, never stripped).
+mkdir -p "$WORK/zone/ptzone/pdotroot"
+git -C "$WORK/zone/ptzone" init -q -b main pdot
+git -C "$WORK/zone/ptzone/pdot" -c user.email=t@e -c user.name=t commit -q --allow-empty -m x
+mv "$WORK/zone/ptzone/pdot/.git" "$WORK/ptstor/dot.git"
+printf 'gitdir: %s/.\n' "$WORK/ptstor/dot.git" >"$WORK/zone/ptzone/pdot/.git"
+printf 'gitdir: /.\n' >"$WORK/zone/ptzone/pdotroot/.git"
 printf '%s\n' "$WORK/zone/ptzone" >"$WORK/pt-projects.conf"
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\n' "$(id -un)" "$(id -un)" >"$WORK/install.conf"
 
@@ -2560,6 +2569,22 @@ if printf '%s' "$_out" | grep -qF 'skip (pointer): target outside the storage ro
     pass "core: on refuses a pointer nominating an out-of-storage gitdir (C1 gate, review a)"
 else
     fail "core: on nomination gate (out=$(printf '%s' "$_out" | grep 'outside the storage' | head -2) log=$(grep -c 'gitdir=' "$LOG" || true) healed) (review a C1)"
+fi
+
+# #1101: the pointer-target reader carries the family's dot arm -- the
+# value-class x/. spelling strips onto its root and heals through the
+# sweep (own gitdir, own repin row; pre-fix it refused as malformed),
+# while the bare root-dot /. stays unstripped and keeps refusing at
+# the form arms (the family split).
+if grep -qF "gitdir=$WORK/ptstor/dot.git healed index" "$LOG" &&
+    grep -qF "gitdir=$WORK/ptstor/dot.git healed HEAD" "$LOG" &&
+    printf '%s' "$_out" | grep -qF "operand set re-pinned for $WORK/ptstor/dot.git" &&
+    ! printf '%s' "$_out" | grep -qF 'pdot/.git' &&
+    printf '%s' "$_out" | grep -qF 'skip (pointer): malformed target (dot, empty segment,' &&
+    printf '%s' "$_out" | grep -qF "whitespace, or glob): $WORK/zone/ptzone/pdotroot/.git"; then
+    pass "core: on strips a value-class x/. pointer target onto its root, refuses the bare root-dot (#1101)"
+else
+    fail "core: on x/. arm (out=$(printf '%s' "$_out" | grep -F pdot | head -1)) (#1101)"
 fi
 
 # Review-b B1 (HIGH): the DEFAULT host — no storage configured at all

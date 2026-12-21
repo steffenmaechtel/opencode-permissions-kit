@@ -425,8 +425,10 @@ _ghc_root_ok() {
 #   - the first `gitdir: ` line wins (git writes exactly one);
 #   - targets are ABSOLUTE, carry no control byte (a crafted target
 #     must not reach report rows raw -- the _gp_rowkey class,
-#     git-protection-core) and are form-gated after trailing-slash
-#     normalization (the _ghc_root_ok arms, parity made true);
+#     git-protection-core) and are form-gated after the strip-first
+#     normalization -- trailing "/" and value-class "/." spellings
+#     strip before the form arms, the shared _ghc_root_ok order
+#     (#996/#966 conf-root family; parity made true, #1101);
 #   - the relative spelling is the submodule form (gitdir: ../.git/
 #     modules/<name>), and .git/modules is developer-pinned with no
 #     group write by the fs baseline (#655 b Q4) -- healing into it
@@ -457,7 +459,8 @@ _ghc_root_ok() {
 #     Storage resolves like heal-index-head's own allowlist leg
 #     (GH_STORAGE seam, then GITDIR_STORAGE from install.conf,
 #     reader-side validated through _ghc_root_ok with its
-#     trailing-slash normalization -- review b B1/B2);
+#     trailing-slash and value-class "/." strip (#996/#966) --
+#     review b B1/B2);
 #   - a worktree registration target collapses to its COMMON gitdir
 #     first (the hooks' --git-common-dir parity); a registration whose
 #     common dir the pattern cannot recognize (a bare repo not named
@@ -516,9 +519,21 @@ _ghc_pt_target() {
             return 1
             ;;
     esac
+    # Strip-first (#1101, the conf-root family's shared order): the
+    # value-class "/." spelling normalizes beside the trailing "/"
+    # before the form gate -- the bare "/." is 2 bytes and stays
+    # unstripped, refusing at the form arms (the family split).
+    # The ? anchors are the split's other half (review a S1/Q4): a
+    # residual dot spelling ("//.", "<stor>/.") strips to a
+    # gate-passing plain value and refuses at the FOREIGN arm where
+    # its raw form refused malformed (same rc 1), and bare "/"
+    # refuses foreign here while _ghc_root_ok's *-anchored arms
+    # strip it to empty for the rc-3 system-path refusal --
+    # acceptance parity holds on every spelling.
     while :; do
         case "$_ghc_pt_t" in
             ?*/) _ghc_pt_t="${_ghc_pt_t%/}" ;;
+            ?*/.) _ghc_pt_t="${_ghc_pt_t%/.}" ;;
             *) break ;;
         esac
     done
@@ -548,7 +563,8 @@ _ghc_pt_target() {
     # b B1/B2): the value is reader-side re-validated through
     # _ghc_root_ok (absolute, form-clean, no system path or agent
     # home — the #674 a A1 reader mirror; _ghc_root_norm carries the
-    # trailing-slash strip, #765 a M2). An empty (missing key — the
+    # family strip arms -- trailing "/" and value-class "/." --
+    # #996/#966 + #765 a M2). An empty (missing key — the
     # DEFAULT, non-adopted host), relative, `none`-marked or refused
     # storage DISABLES the storage arm entirely: an unvalidated empty
     # pattern would degenerate to `/*` and accept EVERY absolute
