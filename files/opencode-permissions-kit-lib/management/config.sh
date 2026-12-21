@@ -709,13 +709,13 @@ projects_remove() {
     _tmp_track "$_pr_err"
     # The sentinel proves the read's redirect-open: the open truncates
     # the seeded file iff it succeeds, so at rc 1 an INTACT sentinel is
-    # an unopened read — a denied redirect-open (the seeded empty file
-    # left in place, bash-as-sh rc 1 — #1148 b D1) cannot masquerade as
-    # the designed empty match. A failed seed refuses the run — without
-    # the sentinel the classification below cannot discriminate.
+    # an unopened read — a denied redirect-open (the seeded file left
+    # in place, bash-as-sh rc 1 — #1148 b D1) cannot masquerade as the
+    # designed empty match. The seed rides EVERY read — it is re-seeded
+    # inside the loop immediately before each read it vouches for
+    # (#1148 c H1/F1: a per-run seed is consumed by the first successful
+    # open, reopening the masquerade from iteration 2 on).
     _pr_sentinel='opk-projects-err-sentinel'
-    printf '%s' "$_pr_sentinel" >"$_pr_err" ||
-        die "cannot seed the stderr side file (is \$TMPDIR writable/full?) — projects.conf entries NOT removed"
     for p in $TARGETS; do
         if _p_abs=$(cd "$p" 2>/dev/null && pwd); then p="$_p_abs"; fi
         # Render strip (issue #1071 M1, the pr-01066 a A4 twin idiom): the
@@ -796,6 +796,12 @@ projects_remove() {
         # umask only tightens the file, never loosens it — an explicit
         # chmod 0644 would re-loosen a 0600 written under umask 077.
         # The install-side twin (install-core.sh) writes the same way.
+        # Per-iteration sentinel seed (#1148 c H1/F1): the seed precedes
+        # the open it vouches for — a denied open at ANY iteration
+        # refuses here, named, before the classification can see an
+        # ambiguous side-file state.
+        printf '%s' "$_pr_sentinel" >"$_pr_err" ||
+            die "cannot seed the stderr side file — the read cannot be classified safely, '$_pr_show' NOT removed"
         _pr_rc=0
         _pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?
         [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$_pr_show' NOT removed"

@@ -4393,6 +4393,38 @@ else
     else
         fail "projects remove unopened-side-file arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048 / #1148 b D1)"
     fi
+    # Drive 6 — the iteration>=2 masquerade (#1148 c H1/F1 arm), driven
+    # under BASH (the denied redirect-open lands rc 1 only there; dash
+    # lands rc 2 and dies at the rc>=2 arm): three projects, two
+    # targets — iteration 1 removes proj-a through the real grep, the
+    # stub makes the side file unwritable for the later opens, and
+    # iteration 2's seed must refuse named BEFORE any flip. The
+    # untargeted /home/proj-c MUST survive; fix wave b's per-run seed
+    # wiped every registration in this exact shape (round c's execution
+    # proof, three independent harnesses).
+    printf '/home/proj-a\n/home/proj-b\n/home/proj-c\n' >"$_k1048_conf"
+    _k1048_rc=0
+    _k1048_out=$(bash -c "
+        $_k1048_stubs
+        confirm() { return 0; }
+        sudo() { if [ \"\$1\" = \"grep\" ]; then chmod 0400 \"\${TMPDIR:?}\"/tmp.* 2>/dev/null; \"\$@\"; return \$?; fi; \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
+        eval \"\$3\"
+        projects_remove
+    " bash "$_k1048_conf" "/home/proj-a
+/home/proj-b" "$_k1048_pr" "$WORK" 2>&1) || _k1048_rc=$?
+    if [ "$_k1048_rc" -eq 1 ] &&
+        printf '%s' "$_k1048_out" | grep -qF "cannot seed the stderr side file — the read cannot be classified safely, '/home/proj-b' NOT removed" &&
+        grep -qF '/home/proj-b' "$_k1048_conf" &&
+        grep -qF '/home/proj-c' "$_k1048_conf" &&
+        ! printf '%s' "$_k1048_out" | grep -qF "success: removed /home/proj-b"; then
+        pass "config projects remove: the per-iteration seed refuses iteration 2's denied open — untargeted entries survive (issue #1048 / #1148 c H1+F1)"
+    else
+        fail "projects remove iteration-2 seed arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048 / #1148 c H1+F1)"
+    fi
 fi
 
 # --- #1075 Tier A: refresh()'s conf-reader skip rows render the twin ---------------
