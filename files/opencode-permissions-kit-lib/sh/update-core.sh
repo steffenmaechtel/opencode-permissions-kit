@@ -45,14 +45,30 @@ UPD_BACKUP_ROOT="${UPD_BACKUP_ROOT:-/var/backups/opencode-permissions-kit}"
 UPD_BACKUP_DIR=""
 update_ensure_backup_dir() {
     [ -n "$UPD_BACKUP_DIR" ] && return 0
-    mkdir -p "$UPD_BACKUP_ROOT" 2>/dev/null || return 1
+    # Named-cause mkdir guards (#364 class, the #1141 backup-dir family):
+    # both arms used to return rc 1 with no row — the callers rendered
+    # their own consequence rows, but the cause (which mkdir, which path)
+    # was invisible. Every arm now names its cause before the return.
+    mkdir -p "$UPD_BACKUP_ROOT" 2>/dev/null || {
+        _ubdr_disp="$(printf '%s' "$UPD_BACKUP_ROOT" | tr -c 'A-Za-z0-9_./-' '?')"
+        echo "  error: cannot create the update backup root $_ubdr_disp""\
+ (disk full? not writable?) — update backup unavailable" >&2
+        return 1
+    }
     _ubd_dir="$UPD_BACKUP_ROOT/update-$(date +%Y%m%d-%H%M%S)"
     [ -e "$_ubd_dir" ] && _ubd_dir="$_ubd_dir.$$"
     # The idempotence flag is assigned only once the dir exists
     # (pr-00429 a B3): a transient mkdir failure must not poison later
     # same-run calls into rc 0 over a nonexistent dir (the binary arm's
     # mkdir -p would then resurrect intermediates at umask mode).
-    mkdir -m 700 "$_ubd_dir" 2>/dev/null || return 1
+    mkdir -m 700 "$_ubd_dir" 2>/dev/null || {
+        # Display twin, re-derived in the arm (#1076 pr 2 discipline);
+        # the name matches the other UPD_BACKUP_DIR render sites.
+        _ubd_disp="$(printf '%s' "$_ubd_dir" | tr -c 'A-Za-z0-9_./-' '?')"
+        echo "  error: cannot create the update backup dir $_ubd_disp""\
+ (disk full? not writable?) — update backup unavailable" >&2
+        return 1
+    }
     UPD_BACKUP_DIR="$_ubd_dir"
     log "update backup dir created: $UPD_BACKUP_DIR"
     return 0
@@ -1360,9 +1376,19 @@ install_binary() {
     # by probing as the opencode user (runuser), covering every
     # $SYSTEM_BIN probe; not pursued here.
     if _opk_timeout_ok; then
-        timeout 30 "$src" --version >/dev/null 2>&1 || return 1
+        timeout 30 "$src" --version >/dev/null 2>&1 || {
+            # Named-cause probe guard (#364 class, #1141): the candidate
+            # refusing to run refused bare before — the caller's generic
+            # "verification/install" row cannot tell the probe leg from
+            # the deploy leg (the rc-2 arm below names its step too).
+            echo "  error: the candidate binary failed the --version probe — binary left untouched" >&2
+            return 1
+        }
     else
-        "$src" --version >/dev/null 2>&1 || return 1
+        "$src" --version >/dev/null 2>&1 || {
+            echo "  error: the candidate binary failed the --version probe — binary left untouched" >&2
+            return 1
+        }
     fi
     # opencode 2.x keeps a background service daemon running the binary
     # (issue #80): replacing it while the daemon lives fails with "Text
@@ -1374,7 +1400,15 @@ install_binary() {
     sudo pkill -u "$OPENCODE_USER" -f "serve --servic[e]" >/dev/null 2>&1 || true
     current=$(opencode_version_line)
     [ -n "$current" ] || current="unknown"
-    copy_binary_atomic "$src" "$SYSTEM_BIN" || return 1
+    # Named-cause deploy guard (#364 class, #1141): the caller's generic
+    # "verification/install" row cannot tell the deploy leg from the probe
+    # legs — the rc-2 arm below names its step the same way. The callee
+    # renders some refusals itself (the [ -d ] destination arm, #1038);
+    # this row adds the deploy step's cause on the caller side regardless.
+    copy_binary_atomic "$src" "$SYSTEM_BIN" || {
+        echo "  error: deploying the candidate binary failed (copy_binary_atomic) — binary left untouched" >&2
+        return 1
+    }
     if ! secure_binary "$SYSTEM_BIN" "$BINARY_GROUP"; then
         # rc 2, not 1 (0.0.43a F9): the new binary is ALREADY deployed —
         # the caller must restore from the backup (or report the partial

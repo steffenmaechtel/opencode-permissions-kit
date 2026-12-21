@@ -384,11 +384,24 @@ do_plan_phase() {
     # readable timestamp is safe and findable after a failed run; the base is
     # shared with the ddev dumps and the uninstall agents-backup.
     _bk_root=/var/backups/opencode-permissions-kit
-    mkdir -p "$_bk_root" || exit 1
+    # Named-cause mkdir guards (#364 class, the #1141 backup-dir family):
+    # a bare `|| exit 1` here aborted the install with rc 1 and no row —
+    # every arm now names its cause before the abort.
+    mkdir -p "$_bk_root" || {
+        ui_error "cannot create the backup root (disk full? not writable?) — install aborted"
+        exit 1
+    }
     BACKUP_DIR="$_bk_root/install-$(date +%Y%m%d-%H%M%S)"
     # same-second rerun: PID suffix instead of clobbering existing material
     [ -e "$BACKUP_DIR" ] && BACKUP_DIR="$BACKUP_DIR.$$"
-    mkdir -m 700 "$BACKUP_DIR" || exit 1
+    mkdir -m 700 "$BACKUP_DIR" || {
+        # Display twin, re-derived in the arm (#1076 pr 2 discipline):
+        # BACKUP_DIR is kit-computed ($_bk_root + date digits + PID), no
+        # external input — the twin is consistency, not sanitation.
+        _bkd_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
+        ui_error "cannot create the backup directory $_bkd_disp (disk full? not writable?) — install aborted"
+        exit 1
+    }
     # Display twin (#1076 pr 2 — the menu-row class comment; A4, echo-side):
     # BACKUP_DIR is kit-computed ($_bk_root + date digits), no external input.
     _backup_dir_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
