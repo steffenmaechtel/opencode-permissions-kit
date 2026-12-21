@@ -1715,7 +1715,15 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     _unr_root="$1"
     # Fail LOUD with a distinct message (#420 a A3): a silent || return 1
     # here is indistinguishable from the later find failure — the message
-    # is what the pin (and the operator) discriminates on.
+    # is what the pin discriminates on. Both guards below carry their own
+    # distinct row (the find arm's joined in the bare-arm census fix):
+    # the rows are observable on direct/diagnostic invocation paths (the
+    # pins drive them that way) — the live loop call goes through
+    # un_rc_q, which silences the helper's channels and folds every
+    # cause into its "find-chown failed" STEP label by design (the
+    # label-sharing decision in the header above). The rows name the
+    # cause for any caller that renders them, never for the silenced
+    # loop path.
     _unr_nul="$(mktemp "${TMPDIR:-/tmp}/opk-un-revert.XXXXXXXX")" || {
         echo "  WARN: cannot stage the revert operand stream (mktemp failed) — chown pass refused" >&2
         return 1
@@ -1731,6 +1739,7 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     # same capture _fsb_pass does via its _fsb_sudo variable.
     if ! sudo find "$_unr_root" ! -type l \( -uid "$UN_OC_UID" -o -gid "$UN_OC_GID" \) \
         -print0 >"$_unr_nul"; then
+        echo "  WARN: cannot scan the revert operands (find failed) — chown pass refused" >&2
         rm -f "$_unr_nul"
         return 1
     fi
