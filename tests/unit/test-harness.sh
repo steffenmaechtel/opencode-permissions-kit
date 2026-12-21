@@ -346,14 +346,16 @@ recv_gone "the removable receiver is still collected (A2)"
 # override makes the FIRST rm succeed, the retry never runs and the
 # pins would pass vacuously -- gate + disclose, like the peers.
 if [ "$(id -u)" != 0 ]; then
-    arm 'W="$(work_new)"; mkdir -p "$W/repo/.git/hooks"
+    # Under set -e (the A2 sibling's shape, #1149 a S2): the rc-0 assert
+    # must exercise the errexit contract its message names.
+    arm 'set -e; W="$(work_new)"; mkdir -p "$W/repo/.git/hooks"
          printf x >"$W/repo/.git/config"
          chmod 3770 "$W/repo/.git"
          chmod 000 "$W/repo/.git"
          echo "MODE=$(stat -c %a "$W/repo/.git")"
          echo "RECV=$W"; suite_done demo'
     has MODE=2000 "the arm plants the real setgid-survival state (000 over 3770)"
-    rc_is 0 "mode-defeated receiver: suite rc stays 0 (retry keeps the A2 contract)"
+    rc_is 0 "mode-defeated receiver: suite rc stays 0 under set -e (retry keeps the A2 contract)"
     lacks "could not remove" "no report row: the retry removed the 2000 receiver"
     recv_gone "mode-defeated receiver (2000 gitdir) collected by the retry"
 else
