@@ -705,15 +705,18 @@ if live_src "$CONFIG" | grep -qF '_pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF"
     live_src "$CONFIG" | grep -qF '[ "$_pr_rc" -le 1 ] || die' &&
     live_src "$CONFIG" | grep -qF 'if [ "$_pr_rc" -eq 1 ]; then' &&
     live_src "$CONFIG" | grep -qF 'if [ -s "$_pr_err" ]; then' &&
+    live_src "$CONFIG" | grep -qF 'opk-projects-err-sentinel' &&
+    live_src "$CONFIG" | grep -qF 'rc 1 with the side file unopened' &&
+    live_src "$CONFIG" | grep -qF 'cannot seed the stderr side file' &&
     live_src "$CONFIG" | grep -qF '[ -f "$_pr_err" ] ||' &&
     live_src "$CONFIG" | grep -qF 'refusing the ambiguous empty match' &&
     live_src "$CONFIG" | grep -qF '_pr_err=$(mktemp) || die' &&
     live_src "$CONFIG" | grep -qF '_tmp_track "$_pr_err"' &&
     live_src "$CONFIG" | grep -qF '_pr_tmp="$PROJECTS_CONF.opk-new.$$"' &&
     live_src "$CONFIG" | grep -qF '_tmp_track "$_pr_tmp"'; then
-    pass "C3 (0.0.39g) / F4 (0.0.39h) / 0.0.44a V11 / #502 / #1048 / #1148 a S3: guard narrowed, rc 1 split by stderr side file (existing-empty=benign, output/missing=refused), per-process .opk-new.$$"
+    pass "C3 (0.0.39g) / F4 (0.0.39h) / 0.0.44a V11 / #502 / #1048 / #1148 a S3 + b D1: guard narrowed, rc 1 split by sentinel-seeded side file (empty=benign, sentinel=unopened, output/missing=refused), per-process .opk-new.$$"
 else
-    fail "C3 (0.0.39g) / F4 (0.0.39h) / 0.0.44a V11 / #502 / #1048 / #1148 a S3: guard narrowed, rc 1 split by stderr side file (existing-empty=benign, output/missing=refused), per-process .opk-new.$$"
+    fail "C3 (0.0.39g) / F4 (0.0.39h) / 0.0.44a V11 / #502 / #1048 / #1148 a S3 + b D1: guard narrowed, rc 1 split by sentinel-seeded side file (empty=benign, sentinel=unopened, output/missing=refused), per-process .opk-new.$$"
 fi
 # #501 mode contract: projects.conf's final mode is umask-dependent by
 # design — the projects_remove block carries NO explicit chmod command.

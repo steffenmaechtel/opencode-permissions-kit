@@ -4339,11 +4339,12 @@ else
     fi
     # Drive 4 — the missing-side-file die (#1148 a S3 arm): the sudo stub
     # deletes the side file after the read's redirect opened it (the
-    # same-UID window the leg exists for; production reaches the same
-    # rc-1-with-missing-file state through a failed redirect-open under
-    # bash-as-sh — dash lands rc 2 and dies at the rc>=2 arm). rc 1 with
-    # the side file gone must refuse the ambiguous empty match, never
-    # flip an empty file.
+    # same-UID window the leg exists for; the deleted file is NOT
+    # recreated — the redirect already ran). Production reaches the
+    # rc-1-with-ambiguous-side-file states through DENIED opens (the
+    # sentinel leg catches those — drive 5); this leg covers the
+    # post-open deletion. rc 1 with the side file gone must refuse the
+    # ambiguous empty match, never flip an empty file.
     printf '%s\n' "$_k1048_entry" >"$_k1048_conf"
     _k1048_rc=0
     _k1048_out=$(sh -c "
@@ -4364,6 +4365,33 @@ else
         pass "config projects remove: rc 1 with a missing side file refuses the ambiguous empty match (issue #1048 / #1148 a S3)"
     else
         fail "projects remove missing-side-file arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048 / #1148 a S3)"
+    fi
+    # Drive 5 — the unopened-side-file die (#1148 b D1 arm): the sudo
+    # stub re-seeds the sentinel AFTER the read's redirect truncated it,
+    # handing the classification the exact denied-open state production
+    # reaches under bash-as-sh when the redirect-open is refused
+    # (present, sentinel-intact, rc 1 — dash lands rc 2 at the rc>=2
+    # arm). The unopened read must refuse the ambiguous empty match.
+    printf '%s\n' "$_k1048_entry" >"$_k1048_conf"
+    _k1048_rc=0
+    _k1048_out=$(sh -c "
+        $_k1048_stubs
+        confirm() { return 0; }
+        sudo() { if [ \"\$1\" = \"grep\" ]; then for _f in \"\${TMPDIR:?}\"/tmp.*; do printf 'opk-projects-err-sentinel' > \"\$_f\"; done; return 1; fi; \"\$@\"; }
+        PROJECTS_CONF=\"\$1\"
+        TARGETS=\"\$2\"
+        TMPDIR=\"\$4\"
+        export TMPDIR
+        eval \"\$3\"
+        projects_remove
+    " sh "$_k1048_conf" "$_k1048_entry" "$_k1048_pr" "$WORK" 2>&1) || _k1048_rc=$?
+    if [ "$_k1048_rc" -eq 1 ] &&
+        printf '%s' "$_k1048_out" | grep -qF "rc 1 with the side file unopened — refusing the ambiguous empty match" &&
+        grep -qF "$_k1048_entry" "$_k1048_conf" &&
+        ! printf '%s' "$_k1048_out" | grep -qF "success: removed"; then
+        pass "config projects remove: rc 1 with an intact sentinel refuses the unopened read (issue #1048 / #1148 b D1)"
+    else
+        fail "projects remove unopened-side-file arm broken (rc=$_k1048_rc out=$(printf '%s' "$_k1048_out" | tr -d '\000-\037\177')) (issue #1048 / #1148 b D1)"
     fi
 fi
 
@@ -4482,10 +4510,12 @@ if [ -n "$_kp6_pr" ]; then
     LOG_DIR="$1/log" LOG_FILE="$1/log/kit.log"
     PROJECTS_CONF="$1/projects.conf"
     TARGETS="$2"
+    TMPDIR="$5"
+    export TMPDIR
     eval "$3"
     projects_remove
 ' sh "$KP6LOG" "$_kp6_p" "$_kp6_pr" \
-        "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib" 2>&1) || true
+        "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib" "$WORK" 2>&1) || true
     if grep -qF 'project removed: ' "$KP6LOG/log/kit.log" 2>/dev/null &&
         ! grep -q "$(printf '\033')" "$KP6LOG/log/kit.log" 2>/dev/null; then
         pass "log spot pin: the project-removed row lands scrubbed in LOG_FILE through the real loop (hostile argv rides \$p) (#1076 pr 3)"

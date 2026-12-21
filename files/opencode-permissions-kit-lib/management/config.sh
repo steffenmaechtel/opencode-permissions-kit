@@ -707,6 +707,15 @@ projects_remove() {
     # window.
     _pr_err=$(mktemp) || die "mktemp failed (is \$TMPDIR writable?) — projects.conf entries NOT removed"
     _tmp_track "$_pr_err"
+    # The sentinel proves the read's redirect-open: the open truncates
+    # the seeded file iff it succeeds, so at rc 1 an INTACT sentinel is
+    # an unopened read — a denied redirect-open (the seeded empty file
+    # left in place, bash-as-sh rc 1 — #1148 b D1) cannot masquerade as
+    # the designed empty match. A failed seed refuses the run — without
+    # the sentinel the classification below cannot discriminate.
+    _pr_sentinel='opk-projects-err-sentinel'
+    printf '%s' "$_pr_sentinel" >"$_pr_err" ||
+        die "cannot seed the stderr side file (is \$TMPDIR writable/full?) — projects.conf entries NOT removed"
     for p in $TARGETS; do
         if _p_abs=$(cd "$p" 2>/dev/null && pwd); then p="$_p_abs"; fi
         # Render strip (issue #1071 M1, the pr-01066 a A4 twin idiom): the
@@ -748,13 +757,20 @@ projects_remove() {
         # an EMPTY side file is the designed arm while rc 1 with output
         # dies BEFORE the staging temp is mv'd over projects.conf.
         # A FAILED redirect-open lands rc 1 under bash-as-sh (dash lands
-        # rc 2, caught by the arm above) with the side file MISSING —
-        # the missing-file leg refuses that ambiguity too: only an
-        # EXISTING empty side file is the designed arm (#1148 a S3;
-        # class sweep: only this site runs a benign-rc-1 arm against a
-        # side file — the twins discard stderr with 2>/dev/null and the
-        # fs-baseline/status-core/doctor-core side-file consumers treat
-        # ANY nonzero rc as failure). Accepted residual: a host whose
+        # rc 2, caught by the arm above) — the sentinel seeded above
+        # discriminates the open's outcome: an INTACT sentinel at rc 1
+        # is an unopened read (#1148 b D1), a MISSING file is a
+        # post-open deletion (#1148 a S3); only an EXISTING,
+        # sentinel-free EMPTY side file is the designed arm. Class
+        # sweep (#1148 b B1/D3 correction — verified per site): the
+        # find-scan consumers treat ANY nonzero rc as failure
+        # (fs-baseline.sh, status-core's hooks scan, doctor-core's
+        # hooks scan); status-core's git-protection enumeration and
+        # doctor-core's check-ignore classify rc 1 as designed
+        # (pre-existing same-shape, deferred work order); the
+        # install.conf twins discard stderr with 2>/dev/null
+        # (unwrapped) and the projects.conf twin is a tee-writer
+        # without a grep. Accepted residual: a host whose
         # sudo emits a benign warning
         # ("unable to resolve host") gets a named refusal on the
         # designed arm, the chatter visible in the row — recoverable;
@@ -785,6 +801,10 @@ projects_remove() {
         [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$_pr_show' NOT removed"
         if [ "$_pr_rc" -eq 1 ]; then
             if [ -s "$_pr_err" ]; then
+                if [ "$(cat "$_pr_err" 2>/dev/null)" = "$_pr_sentinel" ]; then
+                    die "cannot rewrite $PROJECTS_CONF (rc 1 with the side file unopened —" \
+                        "refusing the ambiguous empty match) — '$_pr_show' NOT removed"
+                fi
                 _pr_err_show="$(tail -1 "$_pr_err" | tr -d '\000-\037\177')" || _pr_err_show=""
                 die "cannot rewrite $PROJECTS_CONF (rc 1 with error output: $_pr_err_show) — '$_pr_show' NOT removed"
             fi
