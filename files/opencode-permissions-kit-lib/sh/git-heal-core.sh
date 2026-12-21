@@ -523,6 +523,13 @@ _ghc_pt_target() {
     # value-class "/." spelling normalizes beside the trailing "/"
     # before the form gate -- the bare "/." is 2 bytes and stays
     # unstripped, refusing at the form arms (the family split).
+    # The ? anchors are the split's other half (review a S1/Q4): a
+    # residual dot spelling ("//.", "<stor>/.") strips to a
+    # gate-passing plain value and refuses at the FOREIGN arm where
+    # its raw form refused malformed (same rc 1), and bare "/"
+    # refuses foreign here while _ghc_root_ok's *-anchored arms
+    # strip it to empty for the rc-3 system-path refusal --
+    # acceptance parity holds on every spelling.
     while :; do
         case "$_ghc_pt_t" in
             ?*/) _ghc_pt_t="${_ghc_pt_t%/}" ;;
