@@ -601,7 +601,15 @@ ddev_migrate_export() {
     else
         DD_MIG_DUMP_DIR="$DDEV_MIG_BACKUP_ROOT/ddev-migration-$dm_stamp"
     fi
-    mkdir -p "$DD_MIG_DUMP_DIR" || return 1
+    # Named cause (#1141 W3): a bare failure here aborted the export
+    # unnamed — the installer's completion row ("did not complete — see
+    # the REFUSED/failed messages above") pointed at messages this arm
+    # never wrote.
+    mkdir -p "$DD_MIG_DUMP_DIR" || {
+        printf '%s\n' "  cannot create the dump directory $DD_MIG_DUMP_DIR""\
+ (backup root unwritable? disk full?) — export aborted" >&2
+        return 1
+    }
     # dev writes the dumps, the opencode group (dev is a member) keeps
     # them group-readable; finalized below. Mode 3770 (0.0.44b W1):
     # setgid AND sticky — the sticky bit is the load-bearing half. In a
@@ -636,7 +644,15 @@ ddev_migrate_export() {
     # to the agent.
     DM_STAGE="$DD_MIG_DUMP_DIR/.root-stage"
     rm -rf "$DM_STAGE" 2>/dev/null || true # stale stage from an aborted run
-    mkdir -m 700 "$DM_STAGE" || return 1
+    # Named cause (#1141 W3): EEXIST on the taken name is the designed
+    # plant defense (the stage comment above) — a bare failure left the
+    # operator without the cause (the installer's completion row points
+    # at messages that were never written).
+    mkdir -m 700 "$DM_STAGE" || {
+        printf '%s\n' "  cannot create the root-only stage $DM_STAGE""\
+ (name taken in the window — planted? parent unwritable?) — export aborted" >&2
+        return 1
+    }
     # Seed (0.0.44b W2, hardened 0.0.44c C3, issue #934 D2 + #984 a D2):
     # trust only a REGULAR file owned by root or the dev — an agent-owned
     # entry (regular or link) is tampering: a forged OK|<project>| line

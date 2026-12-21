@@ -30,8 +30,10 @@
 #     mktemp and chown-failure loudness
 #     arms, the perm-class ACL-strip warn-and-continue arm
 #     (#907 a S1), the #908 WO1 top-level config/hooks pin-failure
-#     arms (rc-loud pins, perm-class ACL strip) and the #908 WO4
-#     symlink-lane tally arms),
+#     arms (rc-loud pins, perm-class ACL strip), the #908 WO4
+#     symlink-lane tally arms and the #1141 W3 named-cause rows
+#     (the modules-heal cause row at the heal caller, the unnest
+#     pre-clear rm's row),
 #     the #853 submodule arms (a checked-out submodule's .git FILE
 #     and its relative core.worktree follow the moved gitdir —
 #     migrate, the mixed nested-first state, the parent-first nested
@@ -2207,10 +2209,11 @@ exec $(command -v chown) "\$@"
 STUB_EOF
 chmod 755 "$WORK/chn-bin/chown"
 _rc=0
-_out=$(_core_run 'PATH="$WORK/chn-bin:$PATH" _gp_reheal_storage "$WORK/rhsmod"') || _rc=$?
+_out=$(_core_run 'PATH="$WORK/chn-bin:$PATH" _gp_reheal_storage "$WORK/rhsmod"' stdout) || _rc=$?
 if printf '%s' "$_out" | grep -qF 'modules pin incomplete' &&
+    printf '%s' "$_out" | grep -qF 'modules heal failed on' &&
     printf '%s' "$_out" | grep -qF 'storage reheal failed'; then
-    pass "modules heal: a failing chown counts and fails the entry loud (#907 a S1)"
+    pass "modules heal: a failing chown counts, names the heal, fails the entry loud (#907 a S1, #1141 W3)"
 else
     fail "modules heal: chown-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -E 'modules|reheal' | head -3))"
 fi
@@ -3710,6 +3713,36 @@ if [ "$_rc" = 1 ] &&
     pass "unnest: a plant surviving into the mv fails the shape check loud (#818 c G2)"
 else
     fail "unnest shape-check leg (rc=$_rc nested=$([ -d "$WORK/f4un/p/.git/.git" ] && echo y || echo n) out=$_out) (#818 c G2)"
+fi
+
+# #1141 W3: the pre-clear rm's failure arm carries its named row — the
+# caller's recovery row (the migrate_one unnest arm) names only the
+# consequence, and the move-back arm below carries the same-cause rows
+# for its own rm (the #833 b E4 family shape). The stub refuses exactly
+# the PRE-CLEAR spelling (-rf on the planted dir); the drive asserts
+# the row (production channel), the rc, the untouched plant and the
+# still-nested gitdir (nothing moved).
+mkdir -p "$WORK/f8rm/bin" "$WORK/f8rm/p/.git/plant" "$WORK/f8rm/t/.git/objects"
+printf 'ref: x\n' >"$WORK/f8rm/t/.git/HEAD"
+cat >"$WORK/f8rm/bin/rm" <<EOF
+#!/bin/sh
+if [ "\$1" = "-rf" ] && [ "\$2" = "$WORK/f8rm/p/.git" ]; then
+    echo "stub: refusing the pre-clear rm" >&2
+    exit 1
+fi
+exec /bin/rm "\$@"
+EOF
+chmod 755 "$WORK/f8rm/bin/rm"
+_rc=0
+_out=$(GP_F8RMT="$WORK/f8rm/t" GP_F8RMP="$WORK/f8rm/p" _core_run \
+    'PATH="$WORK/f8rm/bin:$WORK/bin:/usr/bin:/bin"; export PATH; _gp_unnest "$GP_F8RMT" "$GP_F8RMP"' stdout) || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'cannot remove the planted directory' &&
+    [ -d "$WORK/f8rm/p/.git/plant" ] &&
+    [ -e "$WORK/f8rm/t/.git/HEAD" ]; then
+    pass "unnest: a refused pre-clear rm names its cause, nothing moved (#1141 W3)"
+else
+    fail "unnest pre-clear rm arm (rc=$_rc out=$_out)"
 fi
 
 # the rows (#765 a S3): a path the migration form gate refuses gets NO
