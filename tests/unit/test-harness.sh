@@ -328,6 +328,38 @@ rc_is 0 "set -e suite with an unremovable receiver keeps rc 0 (A2)"
 has "could not remove [/proc/version]" "the unremovable receiver is reported loud, skipped (A2)"
 recv_gone "the removable receiver is still collected (A2)"
 
+# --- 8c.2: #1103: the mode-defeated receiver (setgid survival) ----------------
+# A fixture dir whose owner-rwx is stripped defeats the plain rm: the
+# doctor suite's wt2 gitdir (reset `chmod 3770`, then the arm's numeric
+# `chmod 000`) ends at mode 2000 -- numeric chmod keeps setgid on
+# DIRECTORIES (only the symbolic g-s form clears it) -- and rm -rf
+# cannot opendir a dir without owner-rx. Every doctor-core run leaked
+# its /tmp work tree through that shape (d-----S--- leftovers, 16/16
+# measured at filing + triage). The remover's retry (_work_rm) restores
+# owner-rwx best-effort and re-runs rm. The arm plants the REAL 2000
+# state through the mechanism itself (3770 reset, then numeric 000 --
+# never a literal `chmod 2000`), so the MODE= marker reds if the setgid
+# survival ever stops producing the leak state; the gone/lacks pair
+# reds when the retry is deleted (sabotage discrimination: the receiver
+# stays AND the report row fires). Root-hermetic (#818 a T4 idiom, the
+# status-core/doctor siblings of the same 000 mechanism): root's DAC
+# override makes the FIRST rm succeed, the retry never runs and the
+# pins would pass vacuously -- gate + disclose, like the peers.
+if [ "$(id -u)" != 0 ]; then
+    arm 'W="$(work_new)"; mkdir -p "$W/repo/.git/hooks"
+         printf x >"$W/repo/.git/config"
+         chmod 3770 "$W/repo/.git"
+         chmod 000 "$W/repo/.git"
+         echo "MODE=$(stat -c %a "$W/repo/.git")"
+         echo "RECV=$W"; suite_done demo'
+    has MODE=2000 "the arm plants the real setgid-survival state (000 over 3770)"
+    rc_is 0 "mode-defeated receiver: suite rc stays 0 (retry keeps the A2 contract)"
+    lacks "could not remove" "no report row: the retry removed the 2000 receiver"
+    recv_gone "mode-defeated receiver (2000 gitdir) collected by the retry"
+else
+    echo "  pin skipped: mode-defeated receiver needs a non-root uid (root removes through 000) (#1103)"
+fi
+
 # --- 8d. hostile_stdio_python (#510): the 7-bit-stdio wrapper bin ---------------
 # The wrapper must exist, be executable and carry -X utf8=0, and under
 # the pin env deliver the hostile state. Three arms pin the matrix:
