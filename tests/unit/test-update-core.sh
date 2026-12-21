@@ -829,7 +829,6 @@ _ibd_out=$(
         sudo() { :; }
         _opk_timeout_ok() { return 1; }
         opencode_version_line() { echo "opencode v9.9.8"; }
-        secure_binary() { return 0; }
         copy_binary_atomic() { return 1; }
         if install_binary "$2/cand"; then echo "BAD: rc 0"; else echo "rc=$?"; fi
     ' _ "$LIB" "$_IBW" 2>&1

@@ -1400,9 +1400,11 @@ install_binary() {
     sudo pkill -u "$OPENCODE_USER" -f "serve --servic[e]" >/dev/null 2>&1 || true
     current=$(opencode_version_line)
     [ -n "$current" ] || current="unknown"
-    # Named-cause deploy guard (#364 class, #1141): the callee is bare on
-    # master (its own arms are the #1141 atomic-deploy family), so before
-    # this row the failure was doubly silent — callee AND caller arm.
+    # Named-cause deploy guard (#364 class, #1141): the caller's generic
+    # "verification/install" row cannot tell the deploy leg from the probe
+    # legs — the rc-2 arm below names its step the same way. The callee
+    # renders some refusals itself (the [ -d ] destination arm, #1038);
+    # this row adds the deploy step's cause on the caller side regardless.
     copy_binary_atomic "$src" "$SYSTEM_BIN" || {
         echo "  error: deploying the candidate binary failed (copy_binary_atomic) — binary left untouched" >&2
         return 1
