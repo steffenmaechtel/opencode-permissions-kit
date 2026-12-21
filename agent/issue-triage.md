@@ -21,8 +21,9 @@ or priority one.
 ## Load before starting
 
 - [learnings.md](learnings.md) — L2 (sweep discipline) and L3 (claim
-  audit) govern every sweep; L2's loose-scan-first, continuation-join
-  and wrap-blind rules are mandatory.
+  audit) govern every sweep; L2's loose-scan-first and wrap-blind
+  rules are mandatory, and the continuation-join-before-grepping duty
+  rides the same file's Keep-doing list.
 - [conventions.md](conventions.md) — "Referencing review findings":
   qualify provenance as `(#<PR> <round> <ID>)` when re-quoting it.
 
@@ -346,7 +347,7 @@ the Kind column marks provenance, never scope.)*
 - Fix shape: <house idiom confirmed — reference at file:line> /
   <new pattern needed — note any design decision owed>
 - Docs to co-update in the same PR: <docs/… | none>
-- Named references resolved: <#978 merged · pr-01113 matches |
+- Named references resolved: <#978 closed · pr-01113 matches |
   #N still open — cannot start before it>
 
 </details>

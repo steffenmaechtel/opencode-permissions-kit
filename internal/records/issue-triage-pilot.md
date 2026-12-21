@@ -55,7 +55,7 @@ run inside the session budget, zero skips:
 |---|---|---|---|---|---|
 | 1 | 12-19 | default, pre-sizing-rule handover | #934–#949 | 3 C, 1 B, 1 A | 29 |
 | 2 | 12-19 | default | #970–#997 | 5 B | 24 |
-| 3 | 12-20 | default; first E | #998–#1011 | 4 B, 1 A, 1 E | 17 |
+| 3 | 12-20 | default; first E | #998–#1011 | 3 B, 1 A, 1 E | 17 |
 | 4 | 12-20 | explicit milestone batch (0.1.2) | #1019–#1048 | 5 B, all root-run | 19 |
 | 5 | 12-20 | default; first B with 0 siblings | #1027–#1052 | 5 B | 8 |
 | 6 | 12-21 | default; first planned amortization | #1081–#1115 | 5 B, zero root-run | 3 |
