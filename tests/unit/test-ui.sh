@@ -55,12 +55,14 @@ fi
 
 # tty path (real colors) — only testable with a pty; use script(1) when present.
 # The probe constructs its color-ON environment itself (pty + NO_COLOR
-# unset): opencode >= v2.6.4 exports NON_INTERACTIVE_ENV (NO_COLOR=1,
-# TERM=dumb, ...) on every agent shell command (#1154), script(1) passes
-# the ambient NO_COLOR down into the pty child, and ui.sh honors NO_COLOR
-# before its tty check — an inherited NO_COLOR keeps the pty output
-# colorless and reds this pin. The pin must test ui.sh's color path,
-# not the session ambient.
+# unset): opencode >= v2.6.4 spreads the members of its
+# NON_INTERACTIVE_ENV map (NO_COLOR=1, TERM=dumb, ...) into the
+# environment of every pipe-backed agent shell command (#1154) — the
+# members land in the child env, no variable of that name exists.
+# script(1) passes the ambient NO_COLOR down into the pty child, and
+# ui.sh honors NO_COLOR before its tty check — an inherited NO_COLOR
+# keeps the pty output colorless and reds this pin. The pin must test
+# ui.sh's color path, not the session ambient.
 tty_escape_probe() {
     env -u NO_COLOR script -qec "sh -c '. $UI; ui_info x'" /dev/null 2>/dev/null | LC_ALL=C grep -q "$ESC"
 }
