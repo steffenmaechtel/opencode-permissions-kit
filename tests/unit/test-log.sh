@@ -217,6 +217,41 @@ else
     echo "  pin skipped: the F19 flag-shape leg needs a caller whose primary group is not root (#860 F19)"
 fi
 
+# --- N2b. unreadable conf: the read stays silent (#1115) -------------------------
+# A mode-000 conf (a permission flip between the -f probe and the
+# read) must not leak sed's stderr onto the caller's channel: the
+# guarded extraction reads empty and log_init takes the root fallback,
+# silent like every arm of this best-effort helper. Channel-split
+# drive: the stderr capture is the subject, LOG_GROUP the fallback
+# observable. Same skip discipline as F19: a root runner reads mode
+# 000 (no denial to observe); a gid-0 caller makes the LOG_GROUP leg
+# vacuous (root either way) — the stderr leg would still discriminate
+# there, the shared disclosed skip trades that.
+if [ "$(id -u)" != 0 ] && [ "$(id -gn)" != "root" ]; then
+    printf 'DEFAULT_USER=%s\n' "$(id -un)" >"$WORK/noperm.conf"
+    chmod 000 "$WORK/noperm.conf"
+    _npgrp="$(
+        OPK_INSTALL_CONF="$WORK/noperm.conf" LOG_DIR="$WORK/log" \
+            LOG_FILE="$WORK/log/kit.log" sh -c '_d="$LOG_DIR"; _f="$LOG_FILE"
+        . "$1"
+        LOG_DIR="$_d"; LOG_FILE="$_f"
+        log_init 2>"$2"
+        printf "%s" "${LOG_GROUP:-}"' x "$LOG_SH" "$WORK/noperm.err"
+    )"
+    if [ "$_npgrp" = "root" ] && [ ! -s "$WORK/noperm.err" ]; then
+        pass "log_init: an unreadable conf takes the root fallback, silently (#1115)"
+    else
+        _nperr1="$(head -n 1 "$WORK/noperm.err" 2>/dev/null)"
+        fail "log_init: mode-000 conf leg (LOG_GROUP=${_npgrp:-empty} stderr=${_nperr1:-}) (#1115)"
+    fi
+else
+    echo "  pin skipped: the #1115 mode-000 leg needs an unprivileged caller whose primary group is not root (#1115)"
+fi
+# #1115 floor: the conf read carries the family stderr guard —
+# site-tied needle (key + operand + guard), strip-riding.
+check_live "log_init's conf read carries the family stderr guard (#1115)" \
+    "$LOG_SH" -qF "sed -n 's/^DEFAULT_USER=//p' \"\$conf\" 2>/dev/null"
+
 # --- N3. channel scrub: hostile bytes never reach the log file (#1076 pr 1) ------
 # The ONE shared drive for the log channel (the Tier-B shared-drive-plus-
 # spot-pins process — agent/conventions.md, "Pin-cost budget (unit

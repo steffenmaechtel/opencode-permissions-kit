@@ -1310,7 +1310,7 @@ doctor_daemon_user() {
     # sed, not source: doctor needs one key, and a sourced conf must not be
     # able to shadow the script's own variables. Quotes are stripped in case
     # a future writer quotes the value (handover reads it unquoted today).
-    DOCTOR_USER="$(sed -n 's/^OPENCODE_USER=//p' "$INSTALL_CONF" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")"
+    DOCTOR_USER="$(sed -n 's/^OPENCODE_USER=//p' "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")"
     if [ -z "$DOCTOR_USER" ]; then
         ui_error "doctor: install.conf has no OPENCODE_USER — is the kit installed?"
         exit 1

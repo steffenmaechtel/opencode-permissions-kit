@@ -170,7 +170,7 @@ oc_bypass_bin() { # <path> -> rc 0 when the path is a bypass binary
 VERSION="0.0.0"
 INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 if [ -f "$INSTALL_CONF" ]; then
-    _v=$(sed -n 's/^VERSION=//p' "$INSTALL_CONF" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
+    _v=$(sed -n 's/^VERSION=//p' "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
     if [ -n "$_v" ]; then
         # The stamp prints SANITIZED (hand-edited conf bytes — the
         # #842 class; the update.sh precedent, #838 a A2): every byte
@@ -493,7 +493,7 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
             # same variable (#892 ride-along: the gate pin below drives
             # the root path through a scratch conf).
             [ -f "$INSTALL_CONF" ] &&
-                _kitsu=$(sed -n 's/^DEFAULT_USER=//p' "$INSTALL_CONF" |
+                _kitsu=$(sed -n 's/^DEFAULT_USER=//p' "$INSTALL_CONF" 2>/dev/null |
                     tail -1 | sed "s/^['\"]//;s/['\"]\$//")
             # Shape-gate the conf value (#892, the #670 a M2 / #860 F19
             # sibling idiom): an option-shaped value (`-n`) STEERS the

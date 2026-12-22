@@ -269,7 +269,7 @@ ddev_hosts_add() {
     dha_dev="${DDEV_HOSTS_DEV_USER:-}"
     [ -n "$dha_dev" ] || {
         [ -f "$dha_conf" ] &&
-            dha_dev=$(sed -n 's/^DEFAULT_USER=//p' "$dha_conf" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
+            dha_dev=$(sed -n 's/^DEFAULT_USER=//p' "$dha_conf" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
     }
     # Shape-gate the resolved value (#896 S1, the bin/opk root-arm
     # sibling contract): a flag-shaped value (`-n`, `-nu`) STEERS the

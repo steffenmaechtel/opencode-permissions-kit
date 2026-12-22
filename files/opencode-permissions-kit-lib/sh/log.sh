@@ -44,7 +44,7 @@ log_init() {
     # swallowed by || true).
     conf="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
     if [ -f "$conf" ]; then
-        default_user=$(sed -n 's/^DEFAULT_USER=//p' "$conf" | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
+        default_user=$(sed -n 's/^DEFAULT_USER=//p' "$conf" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")
     fi
     # Shape-gate the conf value (#860 F19, the ddev-as-opencode
     # sibling idiom): an option-shaped value (`-n`) makes the
