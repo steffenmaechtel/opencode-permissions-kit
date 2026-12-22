@@ -185,8 +185,9 @@ else
 fi
 # #1115 floors: each fixed extraction line carries the family stderr
 # guard — site-tied needles (key + operand + guard) over the shipped
-# bytes, strip-riding through check_live: a reverted OR commented-out
-# guard reds its floor.
+# bytes, strip-riding through check_live: a reverted OR full-line-commented-out
+# guard reds its floor (a trailing in-place comment stays live — the
+# #244 h W6 full-line-strip-only residual).
 check_live "the --version stamp read carries the family stderr guard (#1115)" \
     "$KIT" -qF "sed -n 's/^VERSION=//p' \"\$INSTALL_CONF\" 2>/dev/null"
 check_live "the ddev-hosts root arm's DEFAULT_USER read carries the family stderr guard (#1115)" \

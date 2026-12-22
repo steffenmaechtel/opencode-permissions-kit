@@ -1178,7 +1178,9 @@ fi
 # #1161 floor: the flag reader's conf read carries the family stderr
 # guard — site-tied needle (the "$1" operand is the flag reader's own,
 # no other reader reads through it), strip-riding through check_live:
-# a reverted OR commented-out guard reds its floor.
+# a reverted OR full-line-commented-out guard reds its floor (a
+# trailing in-place comment stays live — the #244 h W6
+# full-line-strip-only residual).
 check_live "the dev-owned flag reader's conf read carries the family stderr guard (#1161)" \
     "$HANDOVER" -qF "\"\$1/.ddev/config.yaml\" 2>/dev/null | head -1"
 # Writer presence gate (issue #823 D1): a config already carrying the
@@ -1207,6 +1209,49 @@ FL_WS_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HA
 check "flag write: space-before-colon key counts as present — no duplicate (#843 F3)" \
     [ "$(grep -c 'disable_settings_management' "$FL_WS/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WS_OUT" ]
 rm -rf "${FL_SPELL:?}" "${FL_WQ:?}" "${FL_WC:?}" "${FL_WS:?}"
+# pr-01163 b C1: the WRITER's conf reads (presence grep, anchor greps,
+# insert awk) carry the family stderr guard too — the writer runs as
+# the opencode uid (bin/ddev-as-opencode --opk-devowned-flag) on the
+# same mixed-ownership trigger, and that mode execs 2>&1, so open noise
+# would pollute the stdout channel that carries the commit-it note.
+# Behavioral drive: a mode-000 config takes the awk refusal arm — rc 0,
+# the DESIGNED "could not stage" WARNING on stderr, no open noise,
+# stdout empty. Channel-split: the sibling writer drives capture 2>&1 —
+# this arm owns the split. Non-root model: root reads mode 000
+# silently — disclosed skip, same discipline as the #1115 drives.
+if [ "$(id -u)" != 0 ]; then
+    FL_NP="$HWORK/flag-write-noperm"
+    mkdir -p "$FL_NP/.ddev"
+    printf 'name: np\ntype: typo3\n' >"$FL_NP/.ddev/config.yaml"
+    chmod 000 "$FL_NP/.ddev/config.yaml"
+    _fwnp_rc=0
+    _fwnp_out="$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" \
+        "$FL_NP" 2>"$HWORK/flag-write-noperm.err")" || _fwnp_rc=$?
+    assert_eq "flag write: an unreadable conf refuses the write, fail-soft rc 0 (pr-01163 b C1)" \
+        "0" "$_fwnp_rc"
+    assert_eq "flag write: an unreadable conf takes the designed refusal WARNING (pr-01163 b C1)" \
+        "1" "$(grep -c 'could not stage the new content' "$HWORK/flag-write-noperm.err" || true)"
+    assert_eq "flag write: an unreadable conf leaks no grep/awk open noise (pr-01163 b C1)" \
+        "0" "$(grep -c 'Permission denied' "$HWORK/flag-write-noperm.err" || true)"
+    assert_eq "flag write: an unreadable conf prints nothing on stdout (pr-01163 b C1)" \
+        "" "$_fwnp_out"
+    rm -rf "${FL_NP:?}"
+else
+    echo "  pin skipped: the pr-01163 b C1 mode-000 leg needs an unprivileged reader (root reads mode 000)"
+fi
+# pr-01163 b C1 floors: each writer conf read carries the family stderr
+# guard — site-tied needles (key/operand + guard), strip-riding through
+# check_live: a reverted OR full-line-commented-out guard reds its
+# floor (a trailing in-place comment stays live — the #244 h W6
+# full-line-strip-only residual).
+check_live "flag write: the presence-gate grep carries the family stderr guard (pr-01163 b C1)" \
+    "$HANDOVER" -qF "disable_settings_management[\"'\\'']\\{0,1\\}[[:space:]]*:' \"\$ddf_cfg\" 2>/dev/null"
+check_live "flag write: the corepack anchor grep carries the family stderr guard (pr-01163 b C1)" \
+    "$HANDOVER" -qF "corepack_enable[\"'\\'']\\{0,1\\}[[:space:]]*:' \"\$ddf_cfg\" 2>/dev/null"
+check_live "flag write: the type anchor grep carries the family stderr guard (pr-01163 b C1)" \
+    "$HANDOVER" -qF "type[\"'\\'']\\{0,1\\}[[:space:]]*:' \"\$ddf_cfg\" 2>/dev/null"
+check_live "flag write: the insert awk read carries the family stderr guard (pr-01163 b C1)" \
+    "$HANDOVER" -qF "' \"\$ddf_cfg\" 2>/dev/null >\"\$ddf_tmp\"; then"
 # M3 (#844 b): the tolerance claim this wave reversed must not creep
 # back as stale prose — the 7c-3 superset note was removed with the
 # behavior change; the phrase stays absent from the suite. The needle

@@ -404,8 +404,9 @@ else
 fi
 # pr-01163 a A1 floor: the awk operand carries the family stderr guard —
 # site-tied needle (the "' \"$1\"" operand line is unique in the file),
-# strip-riding through check_live: a reverted OR commented-out guard
-# reds its floor.
+# strip-riding through check_live: a reverted OR full-line-commented-out
+# guard reds its floor (a trailing in-place comment stays live — the
+# #244 h W6 full-line-strip-only residual).
 check_live "ddev-hosts yaml-list awk read carries the family stderr guard (pr-01163 a A1)" \
     "$HOSTS" -qF "' \"\$1\" 2>/dev/null"
 
