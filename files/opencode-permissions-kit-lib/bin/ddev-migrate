@@ -185,7 +185,10 @@ case "${1:-}" in
             # caller-side echo (round b R3, the export arm's :554 shape):
             # the resolver's row is UI_SILENT-gated — this CLI arm must
             # keep its named cause when an inherited UI_SILENT=1 mutes it.
-            echo "  cannot resolve the home of '$dm_user' — cannot read the registry."
+            # $dm_user renders through the block's own scrub (round c D1):
+            # operator argv — ESC bytes and LF row-splits must not
+            # re-materialize raw at the terminal (:193-196 contract).
+            printf '%s\n' "  cannot resolve the home of '$(_ddev_migrate_show "$dm_user")' — cannot read the registry."
             exit 1
         }
         if [ $# -gt 0 ]; then

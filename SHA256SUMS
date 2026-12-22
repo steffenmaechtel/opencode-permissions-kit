@@ -4,7 +4,7 @@ e8286582b4a2f62c91e4fd880bff9e5e01302096f2126253daa0f1808e4769b6  files/etc/umas
 90b5f7544c3f5cbd20698d0535c61958ac8493e6a9c0a9d776697be6719ccc0e  files/opencode-permissions-kit-lib/bin/browser-bridge
 cc0600ce9007dd07229d2c9d0a2538ae17d7777f4586025169679a2410190f33  files/opencode-permissions-kit-lib/bin/cwd-check
 5492771c06b8b185b750dea5dc9b6ade014be94f419162b066485aa2bcd3c557  files/opencode-permissions-kit-lib/bin/ddev-as-opencode
-03e427a00f1826638b96b2d7f119f0426e2716b3d7efc87a66e9b2bdc7fbcdf9  files/opencode-permissions-kit-lib/bin/ddev-migrate
+b45661d056ed6757281f0c5d826f7b7931ab38a5e3ab792f2a834abf2a176cc5  files/opencode-permissions-kit-lib/bin/ddev-migrate
 db3fe9d9353bf50a5c6b9848c8444613c24a58222207a381fba4894712bc97da  files/opencode-permissions-kit-lib/bin/opencode-as-opencode
 59b7ca8b5f3deef72cdb4445413e79a05a2e991a896b84e79c8a6d1c2e68e100  files/opencode-permissions-kit-lib/bin/opk
 7f813a9a6e0d38c31ff6a1d43cc85d47cf1a5a3cba863d7df2a2ed89e6c28507  files/opencode-permissions-kit-lib/bin/setup-container-backend
