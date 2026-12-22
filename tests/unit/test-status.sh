@@ -1560,7 +1560,12 @@ if [ -n "$_1130_fn" ]; then
             ddev_migrate_projects() {
                 if [ -n "$_1130_reg" ]; then printf '%s\n' "$_1130_reg"; fi
             }
-            ddev_migrate_home() { printf '%s' '/home/some-user-max-mustermann/x'; }
+            ddev_migrate_home() {
+                # _1130_home_silent=1: the #1047 arm — the resolver rc 1
+                # (getent silent) must degrade into its counted skip row.
+                [ "${_1130_home_silent:-}" = 1 ] && return 1
+                printf '%s' '/home/some-user-max-mustermann/x'
+            }
             ui_kv_bad() { printf 'BAD %s\n' "$*" >>"$_1130_out"; }
             ui_kv_warn() { printf 'WARN %s\n' "$*" >>"$_1130_out"; }
             ui_detail() { printf 'DETAIL %s\n' "$*" >>"$_1130_out"; }
@@ -1619,6 +1624,43 @@ if [ -n "$_1130_fn" ]; then
         pass "missing manifest with a populated registry keeps the NONE warn row (#1130 behavior preserved)"
     else
         fail "NONE arm regressed by the link-arm insertion (#1130, out=$(cat "${_1130_work:?}/none/out"))"
+    fi
+    # Arm 5 (issue #1047): getent-silent — the resolver's rc 1 degrades
+    # into the counted skip row (the old nested substitution swallowed the
+    # refusal into "/.ddev", read an empty registry, and rendered NOTHING
+    # over a resolvable-looking state). The strip twin names the user; no
+    # BAD row appears.
+    mkdir -p "${_1130_work:?}/silent/dump"
+    _mig_dir="${_1130_work:?}/silent/dump"
+    _1130_reg='proj|/home/some-user-max-mustermann/one'
+    _1130_home_silent=1
+    : >"${_1130_work:?}/silent/out"
+    _1130_run "${_1130_work:?}/silent/out"
+    unset _1130_home_silent
+    if grep -q "^WARN db dumps not checked — home of 'devuser' unresolvable" "${_1130_work:?}/silent/out" &&
+        grep -q 'no passwd entry' "${_1130_work:?}/silent/out" &&
+        ! grep -q '^BAD' "${_1130_work:?}/silent/out"; then
+        pass "getent-silent home: the counted skip row replaces the silent empty-registry read (#1047)"
+    else
+        fail "dbdump getent-silent arm broken (#1047, out=$(cat "${_1130_work:?}/silent/out"))"
+    fi
+    # Arm 6 (round a A3): manifest PRESENT + resolver rc 1 — the residual
+    # of the gap call's new refusal cause gets its own counted row (the
+    # pre-#1153 world read that state as "no gap" and rendered nothing).
+    mkdir -p "${_1130_work:?}/gap/dump"
+    printf 'OK|proj|\n' >"${_1130_work:?}/gap/dump/manifest.conf"
+    _mig_dir="${_1130_work:?}/gap/dump"
+    _1130_reg='proj|/home/some-user-max-mustermann/one'
+    _1130_home_silent=1
+    : >"${_1130_work:?}/gap/out"
+    _1130_run "${_1130_work:?}/gap/out"
+    unset _1130_home_silent
+    if grep -q "^WARN db dumps not checked — home of 'devuser' unresolvable" "${_1130_work:?}/gap/out" &&
+        grep -q 'no passwd entry' "${_1130_work:?}/gap/out" &&
+        ! grep -q '^BAD' "${_1130_work:?}/gap/out"; then
+        pass "manifest-present + unresolvable home: counted row, never a silent no-gap (#1155 a A3)"
+    else
+        fail "dbdump gap-arm silent shape (#1155 a A3, out=$(cat "${_1130_work:?}/gap/out"))"
     fi
     rm -rf "${_1130_work:?}"
     # no state left behind for a later _st_dbdump_gap drive (#1131 a C3)
@@ -1721,27 +1763,27 @@ if live_src "$STATUS_CORE" | grep -q '_oc_secured=true' &&
 else
     fail "status pin detection diverges from the wrapper (#974 A7)"
 fi
-# home resolution via getent with /home/<user> fallback (0.0.47b W2, the
-# 0.0.43a F12 class): relocated homes must not blank the verdicts.
-# Literals updated for #211 a F9: the default chain deepened to
-# ${USER:-} so set -u survives both-unset (cron env) — same getent
-# resolution, same fallback shape, one level deeper.
+# home resolution via getent, REQUIRED (0.0.47b W2 heritage; #1047 flip):
+# the /home/<user> fallback is GONE — an unresolvable home degrades the
+# section into the counted skip row instead of probing a guessed
+# directory. The default chain keeps the #211 a F9 depth (set -u
+# survives both-unset, cron env — same resolution, one level deeper).
 if live_src "$STATUS_CORE" | grep -q 'getent passwd "${DEFAULT_USER:-${USER:-}}"' &&
-    live_src "$STATUS_CORE" | grep -qF '_oc_home="${_oc_home:-/home/${DEFAULT_USER:-${USER:-}}}"'; then
-    pass "openchamber verdicts resolve the home via getent (0.0.47b W2)"
+    live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "OpenChamber" "not checked — home of' &&
+    ! live_src "$STATUS_CORE" | grep -qF '_oc_home="${_oc_home:-/home/'; then
+    pass "openchamber verdicts resolve the home via getent, no fallback (#1047)"
 else
-    fail "openchamber home resolution regressed to /home hardcode (0.0.47b W2)"
+    fail "openchamber home resolution drifted (#1047)"
 fi
-# 0.0.47c C1: EXECUTE the real home-resolution lines (the matrix below
-# rewrites them away, so neither getent nor fallback ever runs there) —
-# both directions. root's passwd home (/root) differs from the
-# /home/<user> fallback on every suite host, so anything that discards
-# getent's result (a planted or reordered hardcode assignment keeping
-# both pinned lines intact) fails the first assert; an unresolvable user
-# takes the fallback without crashing (the L1 failure path).
+# 0.0.47c C1 heritage, #1047 value flip: EXECUTE the real home-resolution
+# lines (the matrix below rewrites them away, so neither getent nor the
+# old fallback ever runs there). root's passwd home (/root) differs from
+# any fallback on every suite host, so anything that discards getent's
+# result fails the first assert; an unresolvable user yields the EMPTY
+# home (#1047 — the old "/home/<user>" fallback is gone; empty is what
+# the skip row renders, the L1 failure path stays executed).
 # Environment-dependent (0.0.46a F2 class): needs getent + root's home
-# at /root — true on every Linux host the suite runs on; without getent,
-# status.sh itself degrades to the fallback everywhere.
+# at /root — true on every Linux host the suite runs on.
 OCV_HOME_SRC="$(awk '/^[[:space:]]*_oc_policy=/{_ocv=1} _ocv{ if ($0 ~ /^[[:space:]]*f="\/home/) exit; print }' "$STATUS_CORE" |
     grep '^[[:space:]]*_oc_home=' || true)"
 if [ -n "$OCV_HOME_SRC" ]; then
@@ -1759,15 +1801,15 @@ _oc_home_probe() {
 }
 _oc_probe_root="$(_oc_home_probe root)" || true
 if [ "$_oc_probe_root" = "/root" ]; then
-    pass "openchamber home resolution: getent wins over the /home fallback (0.0.47c C1)"
+    pass "openchamber home resolution: getent wins (0.0.47c C1)"
 else
     fail "openchamber home resolution discards getent — expected /root, got '$_oc_probe_root' (0.0.47c C1)"
 fi
 _oc_probe_none="$(_oc_home_probe oc-no-such-user-0.0.47c)" || true
-if [ "$_oc_probe_none" = "/home/oc-no-such-user-0.0.47c" ]; then
-    pass "openchamber home resolution: fallback taken on unresolvable user (0.0.47c C1)"
+if [ -z "$_oc_probe_none" ]; then
+    pass "openchamber home resolution: unresolvable user yields EMPTY — no fallback (#1047)"
 else
-    fail "openchamber home resolution fallback broken — got '$_oc_probe_none' (0.0.47c C1)"
+    fail "openchamber home resolution invented a fallback home — got '$_oc_probe_none' (#1047)"
 fi
 
 # --- OpenChamber verdict matrix — functional (0.0.47a F3/F4) ---------------------
@@ -3118,14 +3160,18 @@ if [ -n "$_hk_block" ]; then
     else
         fail "missing home: cannot-check row, no unfulfillable update advice (rc=$_rc out=$_out)"
     fi
-    # getent miss: falls back to /home/<name> (never exists here — the
-    # user name is suite-unique) — same honest cannot-check row
+    # getent miss (REQUIRED, #1047): no /home/<name> fallback — the row
+    # degrades into the counted unresolvable-home row (the old fallback
+    # probed a guessed directory before rendering its honest cannot-check)
     _rc=0
     _out=$(_hk_run rug-nouser-x 1000 "") || _rc=$?
-    if [ "$_rc" -eq 0 ] && printf '%s' "$_out" | grep -q 'cannot check — home'; then
-        pass "getent miss: fallback path still reports cannot-check"
+    if [ "$_rc" -eq 0 ] &&
+        printf '%s' "$_out" | grep -q "WARN|ddev() hook|not checked — home of 'rug-nouser-x' unresolvable" &&
+        printf '%s' "$_out" | grep -q 'no passwd entry' &&
+        ! printf '%s' "$_out" | grep -q '/home/rug-nouser-x'; then
+        pass "getent miss: counted unresolvable-home row, no /home/<name> fallback (#1047)"
     else
-        fail "getent miss: fallback path still reports cannot-check (rc=$_rc out=$_out)"
+        fail "getent miss: unresolvable-home row (rc=$_rc out=$_out) (#1047)"
     fi
     # id-probe failure arm (#196 a T2): id fails -> `|| echo 1` sentinel ->
     # NOT the uid-0 defect row; the hook is still read via the real home.
@@ -3757,13 +3803,14 @@ else
     fail "upstream verdict block extractable from status.sh (#211 a F8)"
 fi
 
-# --- set -u survives unset USER + DEFAULT_USER (#211 a F9) ----------------------
+# --- set -u survives unset USER + DEFAULT_USER (#211 a F9, #1047 value flip) ------
 # ${DEFAULT_USER:-$USER} aborted status.sh with rc 2 under set -u when
 # both were unset (cron/timer env + conf without the stamp) — the rc
 # the contract defines as "warnings only", printed over NO verdict at
 # all. Extract the real probe lines and run them with both unset:
-# rc must be 0 and the degraded /home/ fallback stands. Hermetic —
-# the host's install.conf never runs (0.0.46a F2 class).
+# rc must be 0. The degraded value is the EMPTY home (#1047 — the old
+# "/home/" fallback is gone; the skip row renders the empty chain).
+# Hermetic — the host's install.conf never runs (0.0.46a F2 class).
 _f9_lines="$(sed -n '/^    _oc_home=\$(getent passwd/,+1p' "$STATUS_CORE")"
 if [ -n "$_f9_lines" ]; then
     pass "_oc_home probe lines extractable from status.sh (#211 a F9)"
@@ -3771,10 +3818,10 @@ if [ -n "$_f9_lines" ]; then
     _f9_out=$(env -u USER sh -c '
         set -u; unset DEFAULT_USER 2>/dev/null || true
         eval "$1"; printf "home=[%s]" "$_oc_home"' sh "$_f9_lines" 2>&1) || _f9_rc=$?
-    if [ "$_f9_rc" -eq 0 ] && printf '%s' "$_f9_out" | grep -q 'home=\[/home/\]*\]'; then
-        pass "both unset: no set -u abort, degraded /home/ fallback (#211 a F9)"
+    if [ "$_f9_rc" -eq 0 ] && printf '%s' "$_f9_out" | grep -qF 'home=[]'; then
+        pass "both unset: no set -u abort, degraded value is the empty home (#211 a F9, #1047)"
     else
-        fail "both unset: no set -u abort, degraded fallback (rc=$_f9_rc out=$_f9_out)"
+        fail "both unset: no set -u abort, degraded home (rc=$_f9_rc out=$_f9_out)"
     fi
 else
     fail "_oc_home probe lines extractable from status.sh (#211 a F9)"

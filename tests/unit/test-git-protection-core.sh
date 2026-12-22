@@ -589,6 +589,24 @@ else
     fail "storage: sibling derivation (got $_out)"
 fi
 
+# --- M2 (issue #1047): the derive's agent-home compare gates the EMPTY capture -----
+# An empty getent capture degenerated "$_gps_ah"/* into /* — every
+# candidate was skipped, the derive returned 1, and the caller's
+# remediation row misdirected the operator to GITDIR_STORAGE while the
+# conf was fine. The gate makes the empty-capture world derive NORMALLY
+# (the getent stub sits INSIDE the eval string — the seam rule: an
+# assignment prefix never reaches a conf-file reader).
+_m2_rc=0
+_m2_out="$(_core_run '
+    getent() { :; }
+    _gp_storage_derive
+' stdout)" || _m2_rc=$?
+if [ "$_m2_rc" -eq 0 ] && [ "$_m2_out" = "$WORK/roots/gitdirs" ]; then
+    pass "storage derive: an EMPTY agent-home capture still derives (M2 emptiness gate, #1047)"
+else
+    fail "storage derive empty-capture arm (rc=$_m2_rc out=$_m2_out) (#1047)"
+fi
+
 printf 'GITDIR_STORAGE=%s\n' "$WORK/elsewhere" >"$IC.tmp"
 mv "$IC.tmp" "$IC"
 _out=$(_core_run 'unset GP_STORAGE; _gp_storage')

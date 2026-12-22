@@ -254,11 +254,28 @@ else
     fail "add runs ddev hostname <name> 127.0.0.1 (ddev native UAC flow, via _dha_hostname)"
 fi
 if live_src "$HOSTS" | grep -qF 'sudo -u "$dha_dev" env HOME="$dha_dev_h"' &&
-    live_src "$HOSTS" | grep -qF "sh -c 'cd / && exec"; then
-    pass "add re-execs as the DEFAULT user when called via sudo (pr-309 c M1: through the neutral-hop helper)"
+    live_src "$HOSTS" | grep -qF "sh -c 'cd / && exec" &&
+    live_src "$HOSTS" | grep -qF 'cannot resolve the home of' &&
+    ! live_src "$HOSTS" | grep -qF 'dha_dev_h="/home/$dha_dev"'; then
+    pass "add re-execs as the DEFAULT user when called via sudo, REQUIRED home (pr-309 c M1, #1047)"
 else
-    fail "add re-execs as the DEFAULT user when called via sudo (pr-309 c M1: through the neutral-hop helper)"
+    fail "add re-execs as the DEFAULT user when called via sudo (pr-309 c M1, #1047)"
 fi
+# REQUIRED (issue #1047): an unresolvable developer home refuses the
+# command (rc 1, named stderr row) BEFORE any ddev hop — no /home/<name>
+# guess reaches ddev. The drive needs a SECOND existing user for the hop
+# arm ('nobody': uid differs from the runner's on every supported host)
+# and a silencing getent stub; the stub PATH keeps the run hermetic.
+_hosts_rc=0
+_hosts_out="$(PATH="$HOSTS_STUB:$PATH" DDEV_HOSTS_DEV_USER=nobody SUDO_USER="" \
+    sh -c 'getent() { :; }; . "$1" >/dev/null 2>&1; ddev_hosts_add no-such-host-1047.test' _ "$HOSTS" 2>&1)" || _hosts_rc=$?
+if [ "$_hosts_rc" -eq 1 ] && printf '%s' "$_hosts_out" | grep -qF "cannot resolve the home of 'nobody'"; then
+    pass "unresolvable dev home: ddev_hosts_add refuses rc 1, no /home/<name> hop (#1047)"
+else
+    fail "unresolvable dev home refuse (rc=$_hosts_rc out=$_hosts_out) (#1047)"
+fi
+check_live "the refusal row renders the stripped display twin (#1155 a A13)" \
+    "$HOSTS" -Fq '_dha_dev_show="$(printf'
 check_live "add is a no-op when nothing is missing" "$HOSTS" -q 'nothing to do'
 check_live "add prints a manual PowerShell fallback on failure" "$HOSTS" -q 'Add-Content'
 check "PowerShell hint uses a placeholder, never the interpolated hostname (0.0.39a S5)" \

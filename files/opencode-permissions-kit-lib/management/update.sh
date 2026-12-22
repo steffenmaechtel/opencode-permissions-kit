@@ -1191,12 +1191,41 @@ case "$DEFAULT_USER" in
         ;;
 esac
 # Developer home via getent (issue #192, the 0.0.44a V14 class in the
-# sibling management scripts): /home/$DEFAULT_USER is a guess that misses
-# relocated homes — and on a root-shell install (DEFAULT_USER=root) it
-# points at /home/root, which never exists, so whole sections silently
-# skipped. Resolved once here, used by every developer-side site below.
-DEFAULT_HOME="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
-[ -n "$DEFAULT_HOME" ] || DEFAULT_HOME="/home/$DEFAULT_USER"
+# sibling management scripts). REQUIRED (issue #1047): the old
+# /home/$DEFAULT_USER fallback provisioned developer-side config into a
+# guessed directory under a success banner (#958 class) — an unusable
+# getent or an unresolvable user refuses this update instead, with the
+# named cause. The conf-gate-emptied DEFAULT_USER keeps its designed
+# arm (the developer-addressed sections take their designed skip arms
+# below — the WARN above is the announcement, pr-00900 b C2's map):
+# DEFAULT_HOME stays empty for them, no refusal here. The user name
+# renders raw in the rows: the shape gate above EMPTIED the value for
+# anything outside A-Za-z0-9_.- (invalid names never reach this
+# block), so nothing invalid renders raw.
+DEFAULT_HOME=""
+if [ -n "$DEFAULT_USER" ]; then
+    DEFAULT_HOME="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+    if [ -z "$DEFAULT_HOME" ]; then
+        _uh_bin="$(command -v getent 2>/dev/null || true)"
+        _uh_ok=0
+        if [ -n "$_uh_bin" ]; then
+            case "$_uh_bin" in
+                */*) [ -x "$_uh_bin" ] && _uh_ok=1 ;;
+                *) _uh_ok=1 ;;
+            esac
+        fi
+        if [ "$_uh_ok" -eq 0 ]; then
+            printf '%s\n' "error: getent is required but not installed or not executable — the kit resolves""\
+ every user home through it. Install the getent provider (Debian/Ubuntu:""\
+ the libc-bin package) and re-run 'sudo opk update'." >&2
+            exit 1
+        fi
+        printf '%s\n' "error: cannot resolve the home of '$DEFAULT_USER' — no passwd entry or an empty""\
+ home field. The developer-side provisions would have no target directory;""\
+ fix the passwd entry (usermod -d) and re-run 'sudo opk update'." >&2
+        exit 1
+    fi
+fi
 
 # --- upgrade floor: >= 0.0.29 -------------------------------------------------
 # Updates are only supported from 0.0.29 onwards (pre-0.0.29 vintages are

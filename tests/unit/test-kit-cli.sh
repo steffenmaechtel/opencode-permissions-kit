@@ -3149,10 +3149,11 @@ fi
 # homes, on one of the two documented invocation paths.
 if grep -qF 'env HOME="$_kit_home"' "$BIN/opk" &&
     grep -qF '_kit_home=$(getent passwd "$_kitsu"' "$BIN/opk" &&
+    grep -qF 'cannot resolve the home of' "$BIN/opk" &&
     ! grep -qF 'HOME="/home/$_kitsu"' "$BIN/opk"; then
-    pass "ddev-hosts re-exec resolves HOME via getent (0.0.43b W1)"
+    pass "ddev-hosts re-exec resolves HOME via getent, REQUIRED refuse (0.0.43b W1, #1047)"
 else
-    fail "ddev-hosts re-exec resolves HOME via getent (0.0.43b W1)"
+    fail "ddev-hosts re-exec resolves HOME via getent (0.0.43b W1, #1047)"
 fi
 
 # --- damaged-library fallback ui_confirm (issue #187 C) -------------------------

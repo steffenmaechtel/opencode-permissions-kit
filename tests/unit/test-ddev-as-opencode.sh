@@ -210,11 +210,12 @@ check_live "helper resolves the real ddev via PATH" "$HELPER" -q 'command -v dde
 check_live "helper falls back to /usr/local/bin/ddev" "$HELPER" -qF '/usr/local/bin/ddev'
 check_live "helper falls back to /usr/bin/ddev" "$HELPER" -qF '/usr/bin/ddev'
 check_live "helper exits 127 with a hint when ddev is missing" "$HELPER" -q 'exit 127'
-if live_src "$HELPER" | grep -qF 'export HOME="${OC_HOME:-/home/$OPENCODE_USER}"' &&
-    live_src "$HELPER" | grep -qF 'OC_HOME="$(getent passwd "$OPENCODE_USER"'; then
-    pass "helper re-sets HOME for the opencode user"
+if live_src "$HELPER" | grep -qF 'export HOME="$OC_HOME"' &&
+    live_src "$HELPER" | grep -qF 'OC_HOME="$(getent passwd "$OPENCODE_USER"' &&
+    live_src "$HELPER" | grep -qF 'cannot resolve the home of'; then
+    pass "helper re-sets HOME for the opencode user, REQUIRED with refusal (#1047)"
 else
-    fail "helper re-sets HOME for the opencode user"
+    fail "helper re-sets HOME for the opencode user (#1047)"
 fi
 check_live "helper re-sets XDG_RUNTIME_DIR" "$HELPER" -q 'XDG_RUNTIME_DIR'
 check_live "helper exports DOCKER_HOST for docker-rootless" "$HELPER" -q 'OPENCODE_DOCKER_HOST'
@@ -256,7 +257,12 @@ WF=$(mktemp -d)
 mkdir -p "$WF/stub"
 printf '#!/bin/sh\necho 4242\n' >"$WF/stub/id"
 printf '#!/bin/sh\necho "FAKE_DDEV_ARGS:$*"\necho "FAKE_DDEV_CWD:$(pwd)"\n' >"$WF/stub/ddev"
-chmod +x "$WF/stub/id" "$WF/stub/ddev"
+# The stub bin carries a getent answering the agent user (round a A1):
+# the REQUIRED home refusal sits before the cwd-fallback flow — a bare
+# host (no opencode user, CI runner) made the helper exit 1 there and
+# red the four fallback pins. Hermetic: never consults the host db.
+printf '#!/bin/sh\n[ "$1" = passwd ] && [ "$2" = opencode ] && printf "opencode:x:4242:4242::/home/opencode:/bin/sh\\n"\n' >"$WF/stub/getent"
+chmod +x "$WF/stub/id" "$WF/stub/ddev" "$WF/stub/getent"
 mkdir "$WF/locked"
 
 WF_OUT=$(cd "$WF" && PATH="$WF/stub:$PATH" sh "$HELPER" poweroff 2>&1) || true

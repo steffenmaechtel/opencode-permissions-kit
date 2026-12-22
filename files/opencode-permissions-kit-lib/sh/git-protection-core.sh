@@ -340,9 +340,18 @@ _gp_storage_derive() {
         _gp_root_ok "$_gps_root" || _gps_rk_rc=$?
         [ "$_gps_rk_rc" -eq 0 ] || continue
         [ -d "$_gp_root_norm" ] || continue
-        case "$_gp_root_norm" in
-            "$_gps_ah" | "$_gps_ah"/*) continue ;;
-        esac
+        # Emptiness gate BEFORE the prefix compare (issue #1047 = M2, the
+        # conventions' empty-prefix class): an empty capture degenerates
+        # "$_gps_ah"/* into /* and skips EVERY candidate — the derive
+        # returns 1 and the caller's remediation row misdirects the
+        # operator to GITDIR_STORAGE while the conf is fine. The literal
+        # agent-home exclusion lives in _gp_root_ok (gated the same way,
+        # the :251 twin); with no resolution only that literal applies.
+        if [ -n "$_gps_ah" ]; then
+            case "$_gp_root_norm" in
+                "$_gps_ah" | "$_gps_ah"/*) continue ;;
+            esac
+        fi
         printf '%s\n' "${_gp_root_norm%/*}/gitdirs"
         return 0
     done <"$_gps_conf"

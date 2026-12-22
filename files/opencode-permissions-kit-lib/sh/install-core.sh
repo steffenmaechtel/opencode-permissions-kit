@@ -42,8 +42,9 @@
 # anchors (#346 wave 3 closes the #396 payoff — the pins source this lib
 # and call them, test-install-core.sh); their bodies keep the block
 # content with 4 spaces less indent, nothing else moved.
-# install_getent_home_warn (issue #958) is the one helper born here —
-# new logic, not an extraction; its rationale sits on its definition.
+# install_dev_home_resolve (issue #1047, the getent-required posture,
+# born from #958's warn row) is the one helper born here — new logic,
+# not an extraction; its rationale sits on its definition.
 
 # --- plan-phase helpers (extracted for unit pinning, #346 wave 3) ---------------
 
@@ -96,33 +97,54 @@ install_reuse_group_guard() {
     fi
 }
 
-# getent-less dev-home warn (issue #958): DEV_HOME's resolution (below,
-# in do_plan_phase) falls back to /home/<name> when getent yields
-# nothing — on a getent-less host with a RELOCATED developer home the
-# developer-side provisions (ddev discovery, rc hooks, the deny-all
-# config, the TUI theme) would land in /home/<name> under a success
-# banner. Warn-only, never abort: hosts with default homes install
-# correctly today (glibc carries getent in libc-bin, Alpine ships a
-# standalone), and the agent-user arm stays loud regardless
-# (install_reuse_home_guard refuses an empty capture too). The row
-# quotes the resolved DEV_HOME, so it names the value the install
-# actually uses — call it after the DEV_HOME assignment. Usable means
-# presence AND executability: the shells disagree on a broken getent
-# (bash's command -v reports a non-executable PATH file, dash's returns
-# nothing) and either way the DEV_HOME resolution stays dead (rc
-# 126/127, swallowed by || true at the assignment site) — a broken
-# getent fires the row exactly like an absent one (#1046 a S1).
-install_getent_home_warn() {
-    _gw_bin="$(command -v getent 2>/dev/null || true)"
-    if [ -n "$_gw_bin" ]; then
-        case "$_gw_bin" in
-            */*) [ -x "$_gw_bin" ] && return 0 ;;
-            *) return 0 ;;
+# Developer-home resolver (issue #1047, the getent-required posture):
+# DEV_HOME's resolution (do_plan_phase) is getent with NO fallback —
+# the old /home/<name> guess provisioned a RELOCATED developer home's
+# ddev discovery, rc hooks, the deny-all config and the TUI theme into
+# a shadow directory under a success banner (#958 class). getent is a
+# REQUIRED kit dependency: supported distros carry it always (glibc's
+# libc-bin; Alpine ships one too but sits outside the support matrix),
+# so the refusal costs supported
+# hosts nothing — only an unusable getent or an unresolvable user
+# refuse. Two named causes, both loud: getent unusable means presence
+# AND executability failed (the shells disagree on a broken getent —
+# bash's command -v reports a non-executable PATH file, dash's returns
+# nothing; either way the resolution stays dead, rc 126/127 swallowed
+# by || true at the capture — a broken getent refuses exactly like an
+# absent one, the #1046 a S1 probe), a healthy getent with an empty
+# answer means no passwd entry or an empty home field (the residual
+# the health probe cannot see). Direct call at the resolution site —
+# never captured: the ui_error rows render on stdout, a capture would
+# swallow them under set -e. Assigns DEV_HOME on success, exits 1 on
+# every refusal. The user name renders raw in the rows: the charset
+# gate in do_plan_phase refused anything outside A-Za-z0-9_.- before
+# this runs. The agent-user twin stays its own guard
+# (install_reuse_home_guard).
+install_dev_home_resolve() {
+    _idhr_bin="$(command -v getent 2>/dev/null || true)"
+    _idhr_ok=0
+    if [ -n "$_idhr_bin" ]; then
+        case "$_idhr_bin" in
+            */*) [ -x "$_idhr_bin" ] && _idhr_ok=1 ;;
+            *) _idhr_ok=1 ;;
         esac
     fi
-    ui_warn "getent not found — developer home falls back to '$DEV_HOME' without a passwd lookup."
-    ui_detail "if the developer home is relocated, ddev discovery, rc hooks, the deny-all config and""\
- the TUI theme land in the wrong directory — install getent and re-run"
+    if [ "$_idhr_ok" -eq 0 ]; then
+        ui_error "getent is required but not installed or not executable."
+        ui_error "the kit resolves every user home through it — install the getent""\
+ provider (Debian/Ubuntu: the libc-bin package) and re-run"
+        log "install refused: getent missing or broken"
+        exit 1
+    fi
+    _idhr_home="$(getent passwd "$1" 2>/dev/null | cut -d: -f6 || true)"
+    [ -n "$_idhr_home" ] || {
+        ui_error "cannot resolve the home of '$1' — no passwd entry or an empty home field."
+        ui_error "the developer-side provisions (ddev discovery, rc hooks, the deny-all""\
+ config, the TUI theme) would have no target directory — fix the passwd entry (usermod -d) and re-run"
+        log "install refused: no resolvable home for $1"
+        exit 1
+    }
+    DEV_HOME="$_idhr_home"
 }
 
 # Step-2 interactive selection (ui_section .. done), extracted whole:
@@ -329,12 +351,11 @@ do_plan_phase() {
     # Developer home for every developer-side provisioning path (0.0.44a
     # V14): ddev discovery, the .ddev registry check, binary candidates,
     # rc-file hooks, agents-migration sources, the deny-all config and the
-    # TUI theme. getent, /home/<name> only as fallback — the same class
-    # the 0.0.43a/b waves closed in the sibling files (F12/W1/W2); a
-    # relocated home must not silently miss the protections.
-    DEV_HOME="/home/$DEFAULT_USER"
-    _opk_dh="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
-    [ -n "$_opk_dh" ] && DEV_HOME="$_opk_dh"
+    # TUI theme. getent is REQUIRED (issue #1047): the resolver refuses
+    # loud on an unusable getent or an unresolvable home — the old
+    # /home/<name> fallback was the #958 shadow-home class (provisions
+    # into a guessed directory under a success banner).
+    install_dev_home_resolve "$DEFAULT_USER"
     log "install started (version $VERSION, default user=$DEFAULT_USER)"
 
     # === Distro gate (fail fast, before any prompt) ============================
@@ -505,10 +526,6 @@ do_plan_phase() {
             exit 1
         fi
     fi
-
-    # getent (WARN-only, issue #958): the developer-home fallback class —
-    # the helper's header carries the rationale and the call-site rule.
-    install_getent_home_warn
 
     # git (soft floor, issue #118): shared helper sh/git-check.sh —
     # warn-only (never aborts) with the git-core PPA upgrade hint;
@@ -761,8 +778,9 @@ do_plan_phase() {
         # as the managed binary. Dev-home candidates are already closed
         # (#965: the pickup gate refuses every dev-home final-component
         # symlink, loud), so the resolution scopes to the other names;
-        # DEV_HOME is constructed non-empty (the /home/$DEFAULT_USER
-        # default), so the containment case cannot degenerate to `/*`.
+        # DEV_HOME is constructed non-empty (install_dev_home_resolve
+        # refuses every unresolvable-home case), so the containment
+        # case cannot degenerate to `/*`.
         # The suffix pattern is name-only (#968 W10, #1012 a A2) — a
         # checkout-tree wrapper classifies kit like the deployed one.
         _oc_loc_wrapper=0

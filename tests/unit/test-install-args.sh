@@ -228,28 +228,27 @@ parse_args --projects /home/some-user-max-mustermann/x --migrate-agents copy
 # tests/unit/test-install-core.sh (the #396 payoff: no more
 # indentation-anchored block extraction here).
 
-# Developer-side paths ride DEV_HOME, getent-resolved (0.0.44a V14): the
-# installer used to hardcode /home/$DEFAULT_USER in ~14 provisioning
-# sites (ddev discovery, .ddev registry, rc hooks, agents sources, the
-# deny-all config, TUI theme) although it resolves the same home via
-# getent 20 lines further up. Swept like the siblings below since
-# #196 b B1: the former trailing-slash-only negation let the old gate
-# shape `[ -d "/home/$DEFAULT_USER" ]` back in green. The initializer
-# line itself is the one sanctioned slash-less site — positively pinned
-# by the first grep and subtracted from the negative sweep.
-# #346 wave 3: the initializer + getent live in install-core.sh (the
-# plan phase moved); usage sites must stay absent from BOTH files (the
-# wave-2 both-files sweep idiom).
+# Developer-side paths ride DEV_HOME via the getent resolver (0.0.44a
+# V14; REQUIRED since #1047): the installer used to hardcode
+# /home/$DEFAULT_USER in ~14 provisioning sites (ddev discovery, .ddev
+# registry, rc hooks, agents sources, the deny-all config, TUI theme)
+# and the V14 wave swept the usage sites; the #1047 R posture removed
+# the last sanctioned initializer line — install_dev_home_resolve
+# assigns DEV_HOME from the getent lookup and refuses on an
+# unresolvable home. Swept like the siblings below since #196 b B1: the
+# former trailing-slash-only negation let the old gate shape
+# `[ -d "/home/$DEFAULT_USER" ]` back in green. Usage sites must stay
+# absent from BOTH files (the wave-2 both-files sweep idiom); the
+# resolver call is the one positive site.
 _v14i_bad="$(cat "$INSTALL" "$INSTALL_CORE" |
     grep -e '/home/\$DEFAULT_USER' -e '/home/\${DEFAULT_USER' 2>/dev/null |
-    grep -v '^[[:space:]]*#' |
-    grep -v '^[[:space:]]*DEV_HOME="/home/\$DEFAULT_USER"$' || true)"
-if live_src "$INSTALL_CORE" | grep -q 'DEV_HOME="/home/\$DEFAULT_USER"' &&
-    live_src "$INSTALL_CORE" | grep -q 'getent passwd "\$DEFAULT_USER"' &&
+    grep -v '^[[:space:]]*#' || true)"
+if live_src "$INSTALL_CORE" | grep -qF 'install_dev_home_resolve "$DEFAULT_USER"' &&
+    live_src "$INSTALL_CORE" | grep -q 'getent passwd "\$1"' &&
     [ -z "$_v14i_bad" ]; then
-    pass "install.sh: DEV_HOME via getent, no hardcoded /home/\$DEFAULT_USER left (V14)"
+    pass "install.sh: DEV_HOME via the getent resolver, no hardcoded /home/\$DEFAULT_USER left (V14, #1047)"
 else
-    fail "install.sh: DEV_HOME via getent, no hardcoded /home/\$DEFAULT_USER left (V14: ${_v14i_bad:-no initializer or getent})"
+    fail "install.sh: DEV_HOME via the getent resolver (V14, #1047: ${_v14i_bad:-no resolver or getent})"
 fi
 
 # V14 sibling sweep (issue #192, tightened by #196 a T1; braced spelling
@@ -696,6 +695,16 @@ parse_args --yes
 [ "$FORCE_UNSUPPORTED_DISTRO" = false ] &&
     pass "force flag defaults to false" ||
     fail "force flag defaults to false"
+# --- getent prerequisite disclosure (issue #1047) ---------------------------------
+# The docs pair with the shipped refusal: getting-started's prerequisites
+# name getent and the abort behavior (the docs-pin shape: raw un-ridden
+# greps over markdown, #472; wrap-aware single-line fragments).
+if grep -qF -- '- `getent` — the kit resolves every user home through it' "$SCRIPT_DIR/../../docs/getting-started.md" &&
+    grep -qF -- 'abort when it is missing or broken' "$SCRIPT_DIR/../../docs/getting-started.md"; then
+    pass "getting-started names the getent requirement (prerequisites, #1047)"
+else
+    fail "getting-started getent prerequisite disclosure drifted (#1047)"
+fi
 # The reads sit in do_plan_phase (install-core.sh since #346 wave 3);
 # the _distro_gate FUNCTION below stays in install.sh.
 if live_src "$INSTALL_CORE" | grep -qF 'sed -n '"'"'s/^ID=//p'"'"' /etc/os-release' &&

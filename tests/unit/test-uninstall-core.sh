@@ -4492,6 +4492,32 @@ check_live "tui plugin loop: the removal-failed WARN renders the twin (row pin, 
     "$LIB" -Fq 'remove manually:'
 check_live "tui plugin loop: the removal-failed WARN renders the twin (row pin, second fragment, #1085 a A1)" \
     "$LIB" -Fq '${_un_dir_disp:?}/plugins/opencode-permissions-kit'
+# Drive D (issue #1047): getent SILENT — the unresolvable-home cause of
+# the loud recorded skip (the DEFAULT_USER-empty arm's twin, the R
+# posture: no /home/<name> guess sweeps a directory). The WARN + log
+# rows render and the AGENT entry still walks its gate (agent_home_sane
+# refuses → its chain WARNING is the proof the loop ran the agent arm).
+_tui_d="$(sh -c '
+    log() { printf "log: %s\n" "$*"; }
+    un_rc_q() { return 0; }
+    agent_home_sane() { return 1; }
+    dev_home_sane() { return 1; }
+    getent() { :; }
+    YELLOW=""; NC=""
+    DEFAULT_USER="untest-dev1075"
+    OPENCODE_USER="opencode"
+    eval "$1"
+    un_tui_plugins_remove
+' _ "$_tui_fn" 2>&1)"
+if printf '%s\n' "$_tui_d" | grep -qF "WARN: developer config cleanup skipped — home of 'untest-dev1075' unresolvable" &&
+    printf '%s\n' "$_tui_d" | grep -qF "log: dev config cleanup skipped: no resolvable home for untest-dev1075" &&
+    printf '%s\n' "$_tui_d" | grep -qF "WARNING: the chain to /home/opencode/.config/opencode contains a symlink"; then
+    pass "tui plugin loop: getent-silent dev home is the loud recorded skip, agent entry still runs (#1047)"
+else
+    fail "tui plugin loop drive D broken (out=$(printf '%s\n' "$_tui_d" | tr -d '\000-\037\177')) (#1047)"
+fi
+check_live "tui plugin loop: the unresolvable-home skip row (row pin, wrap-grepped; #1047)" \
+    "$LIB" -Fq 'developer config cleanup skipped — home of'
 check_live "tui plugin loop arms the display twin (construct pin, #1075 pr 2)" \
     "$LIB" -Fq '_un_dir_disp="$(printf'
 check_live "tui plugin loop rows render the twin — chain arms (row pin, wrap-grepped; #1075 pr 2)" \

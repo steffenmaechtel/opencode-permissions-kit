@@ -178,7 +178,19 @@ case "${1:-}" in
         }
         dm_user="$2"
         shift 2
-        dm_home=$(ddev_migrate_home "$dm_user")
+        # REQUIRED (issue #1047): the resolver refuses an unresolvable
+        # home with its named stderr row — the registry diagnostic must
+        # not read a guessed /home/<name> registry.
+        dm_home=$(ddev_migrate_home "$dm_user") || {
+            # caller-side echo (round b R3, the export arm's :554 shape):
+            # the resolver's row is UI_SILENT-gated — this CLI arm must
+            # keep its named cause when an inherited UI_SILENT=1 mutes it.
+            # $dm_user renders through the block's own scrub (round c D1):
+            # operator argv — ESC bytes and LF row-splits must not
+            # re-materialize raw at the terminal (:193-196 contract).
+            printf '%s\n' "  cannot resolve the home of '$(_ddev_migrate_show "$dm_user")' — cannot read the registry."
+            exit 1
+        }
         if [ $# -gt 0 ]; then
             # Header scrubbed (#1075 Tier A, the pr-01078 ledger line; the
             # :48 header idiom): $dm_user and the roots list are operator

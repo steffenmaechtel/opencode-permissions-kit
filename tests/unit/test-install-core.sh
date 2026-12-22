@@ -6,7 +6,7 @@
 # wrapped helpers below used to be indentation-anchored block extractions
 # in test-install-args.sh (0.0.44a V15, 0.0.44b W6/W14, 0.0.44a V1) —
 # the wave-3 wrap makes them real function pins (issue #958 later adds
-# install_getent_home_warn, born as a function, not an extraction). The
+# install_dev_home_resolve, born as a function, not an extraction). The
 # root-run phase
 # flows (user creation, provisioning, deploys) stay with e2e (category
 # 3, no coverage promise). This suite pins what only the DECOMPOSED
@@ -53,7 +53,7 @@ fi
 # --- 2. every phase function + wrapped helper is defined by sourcing -------------
 _defs="do_plan_phase do_ddev_phase do_deploy_phase
 install_reuse_home_guard install_reuse_group_guard
-install_getent_home_warn
+install_dev_home_resolve
 install_project_roots_select install_agents_form_normalize
 install_deploy_library pickup_source_sane"
 _missing=""
@@ -352,72 +352,111 @@ fi
 # reuse arm pre-sets opencode_found but does not exit — the loop runs
 # unconditionally after it) (pr-01079 a C1).
 
-# --- 5b. install_getent_home_warn (issue #958): the getent-less dev-home row -------
-# The DEV_HOME fallback is silent by design (the resolution site's
-# comment); the pre-flight row makes the getent-less host loud without
-# blocking the hosts that install correctly on default homes. Arms run
-# under a CONTROLLED PATH (tests/AGENTS.md "Test sandbox"): the real
-# `command -v getent` probe keeps executing — the absent arm's bin dir
-# is empty (the leg runs on builtins alone), the present arm's bin
-# carries a getent symlink, and the broken arm's bin carries a 644
-# getent shim (BASH-explicit — only bash's command -v reports a
-# non-executable PATH file, and the install runs under bash). Output
-# observed the way a terminal sees it (ui_warn/ui_detail stubs print
-# plain rows; the stubs use echo — builtin in dash and bash alike, so
-# the absent arm runs on builtins alone over its empty PATH).
+# --- 5b. install_dev_home_resolve (issue #1047): the getent-required resolver ------
+# The resolver REPLACED the #958/#1046 warn row (the maintainer R
+# posture on #1047): getent is a required dependency — the resolver
+# assigns DEV_HOME from the getent lookup and REFUSES loud (exit 1) on
+# an unusable getent or an unresolvable user; the old /home/<name>
+# fallback is gone. Arms run under a CONTROLLED PATH (tests/AGENTS.md
+# "Test sandbox"): the real `command -v getent` probe keeps executing —
+# the absent arm's bin dir is empty (the leg runs on builtins alone),
+# the fake arm's bin carries a hermetic FAKE getent, the broken arm's
+# bin carries a 644 getent shim (BASH-explicit — only bash's command -v
+# reports a non-executable PATH file, and the install runs under bash).
+# log() is stubbed: the drive sources install-core.sh alone (log lives
+# in sh/log.sh, sourced by install.sh). ui_error stubs print plain rows
+# (echo — builtin in dash and bash alike, so the absent arm runs on
+# builtins alone over its empty PATH).
 _gw_w="$(work_new)"
-mkdir -p "$_gw_w/no-getent" "$_gw_w/with-getent" "$_gw_w/broken-getent"
-# absent -> rc 0 (warn-only, never aborts) + the row: names the fallback
-# (the resolved DEV_HOME), the relocation consequence and the remediation
+mkdir -p "$_gw_w/no-getent" "$_gw_w/fake-getent" "$_gw_w/broken-getent" "$_gw_w/host-getent"
+# absent -> rc 1 (refuse) + the named cause + the remediation + the record
 _rc=0
 _out=$(sh -c '
     . "$1"
     PATH="$2"
-    DEFAULT_USER="octest"
-    DEV_HOME="/home/octest"
-    ui_warn() { echo "ui_warn: $*"; }
-    ui_detail() { echo "ui_detail: $*"; }
-    install_getent_home_warn
+    ui_error() { echo "ui_error: $*"; }
+    log() { echo "log: $*"; }
+    install_dev_home_resolve "octest"
+    exit 0
 ' _ "$LIB" "$_gw_w/no-getent" 2>&1) || _rc=$?
-if [ "$_rc" -eq 0 ] &&
-    printf '%s' "$_out" | grep -q 'getent not found' &&
-    printf '%s' "$_out" | grep -q "falls back to '/home/octest'" &&
-    printf '%s' "$_out" | grep -q 'relocated' &&
-    printf '%s' "$_out" | grep -q 'install getent'; then
-    pass "getent absent: the row warns with fallback, consequence, remediation — rc 0 (#958)"
+if [ "$_rc" -eq 1 ] &&
+    printf '%s' "$_out" | grep -q 'getent is required' &&
+    printf '%s' "$_out" | grep -q 'libc-bin' &&
+    printf '%s' "$_out" | grep -q 'refused'; then
+    pass "getent absent: the resolver refuses rc 1 with cause, remediation, record (#1047)"
 else
-    fail "getent absent row drifted (rc=$_rc out=$_out) (#958)"
+    fail "getent absent refuse drifted (rc=$_rc out=$_out) (#1047)"
 fi
-# present -> silent. Host-getent guard (#1046 a S2+Q1): the suite lands
-# a counted SKIP row on a getent-less host instead of aborting uncounted
-# at the arm setup (`ln -s ""` dies rc 1 under set -e). check-host.sh
-# TOLERATES a getent-less host (#955: getent rides check_opt there,
-# informational, never blocking — it only renders under the "Required"
-# section heading) — the SKIP row is the expected path on such a host,
-# not an out-of-contract anomaly (#1046 b U1)
-_gw_getent="$(command -v getent 2>/dev/null || true)"
-if [ -n "$_gw_getent" ]; then
-    ln -s "$_gw_getent" "$_gw_w/with-getent/getent"
+# healthy getent + resolvable user -> DEV_HOME assigned from the lookup,
+# no rows, rc 0. Hermetic FAKE getent (quoted heredoc: the stub body
+# stays literal; the stub execs nothing, so the absolute-path-baking
+# stub rule does not apply).
+cat >"$_gw_w/fake-getent/getent" <<'EOF'
+#!/bin/sh
+case "$1" in
+    passwd) printf 'octest:x:1000:1000::/home/fake-octest-1047:/bin/sh\n' ;;
+esac
+EOF
+chmod 755 "$_gw_w/fake-getent/getent"
+# The controlled PATH enumerates EVERYTHING the resolver reaches
+# (tests/AGENTS.md sandbox): the fake getent AND the real cut (the pipe).
+# Host-cut guard: the SKIP row on a cut-less host, never a vacuous pass.
+_gw_cut="$(command -v cut 2>/dev/null || true)"
+if [ -n "$_gw_cut" ]; then
+    ln -s "$_gw_cut" "$_gw_w/fake-getent/cut"
     _rc=0
     _out=$(sh -c '
         . "$1"
         PATH="$2"
-        DEFAULT_USER="octest"
-        DEV_HOME="/home/octest"
-        ui_warn() { echo "ui_warn: $*"; }
-        ui_detail() { echo "ui_detail: $*"; }
-        install_getent_home_warn
-    ' _ "$LIB" "$_gw_w/with-getent" 2>&1) || _rc=$?
-    if [ "$_rc" -eq 0 ] && [ -z "$_out" ]; then
-        pass "getent present: no row, rc 0 (#958)"
+        ui_error() { echo "ui_error: $*"; }
+        log() { echo "log: $*"; }
+        install_dev_home_resolve "octest"
+        printf "DEV_HOME=%s\n" "$DEV_HOME"
+        exit 0
+    ' _ "$LIB" "$_gw_w/fake-getent" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 0 ] &&
+        printf '%s' "$_out" | grep -q 'DEV_HOME=/home/fake-octest-1047' &&
+        ! printf '%s' "$_out" | grep -q 'ui_error'; then
+        pass "getent healthy + resolvable user: DEV_HOME assigned from the lookup, silent (#1047)"
     else
-        fail "getent present must stay silent (rc=$_rc out=$_out) (#958)"
+        fail "resolver success arm drifted (rc=$_rc out=$_out) (#1047)"
     fi
 else
-    echo "  SKIP  getent present-arm: no host getent (tolerated by check-host.sh, #955) (#1046 b U1)"
+    echo "  SKIP  resolver success arm: no host cut (POSIX coreutils)"
 fi
-# broken getent — present but non-executable — fires the row like the
-# absent case (#1046 a S1). BASH-explicit: bash's command -v reports a
+# healthy getent + NO passwd entry — the S4 twin (#1047): the empty
+# capture with a WORKING getent refuses with its own named cause (the
+# health probe alone cannot see this arm). Host-getent guard (#1046 a
+# S2+Q1 heritage): the suite lands a counted SKIP row on a getent-less
+# host instead of an uncounted vacuous pass; the real getent is
+# symlinked into the arm's scratch bin so the run stays PATH-controlled
+# (tests/AGENTS.md sandbox) and never reads the host passwd db ambiently.
+_gw_getent="$(command -v getent 2>/dev/null || true)"
+if [ -n "$_gw_getent" ]; then
+    ln -s "$_gw_getent" "$_gw_w/host-getent/getent"
+    _gw_cut="$(command -v cut 2>/dev/null || true)"
+    { [ -n "$_gw_cut" ] && ln -s "$_gw_cut" "$_gw_w/host-getent/cut"; } || true
+    _rc=0
+    _out=$(sh -c '
+        . "$1"
+        PATH="$2"
+        ui_error() { echo "ui_error: $*"; }
+        log() { echo "log: $*"; }
+        install_dev_home_resolve "octest-no-such-user-1047"
+        exit 0
+    ' _ "$LIB" "$_gw_w/host-getent" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 1 ] &&
+        printf '%s' "$_out" | grep -q "cannot resolve the home of 'octest-no-such-user-1047'" &&
+        printf '%s' "$_out" | grep -q 'empty home field'; then
+        pass "healthy getent + no passwd entry: the S4-twin refusal fires with the named cause (#1047)"
+    else
+        fail "unresolvable-user arm drifted (rc=$_rc out=$_out) (#1047)"
+    fi
+else
+    echo "  SKIP  unresolvable-user arm: no host getent (tolerated by check-host.sh, #955)"
+fi
+# broken getent — present but non-executable — refuses like the absent
+# case (#1046 a S1 probe). BASH-explicit: bash's command -v reports a
 # non-executable PATH file where dash's returns nothing, so only the
 # bash leg can reach the executability check (the install runs under
 # bash — the documented curl|bash invocation). The 644 shim lives in
@@ -429,41 +468,32 @@ if command -v bash >/dev/null 2>&1; then
     _out=$(bash -c '
         . "$1"
         PATH="$2"
-        DEFAULT_USER="octest"
-        DEV_HOME="/home/octest"
-        ui_warn() { echo "ui_warn: $*"; }
-        ui_detail() { echo "ui_detail: $*"; }
-        install_getent_home_warn
+        ui_error() { echo "ui_error: $*"; }
+        log() { echo "log: $*"; }
+        install_dev_home_resolve "octest"
+        exit 0
     ' _ "$LIB" "$_gw_w/broken-getent" 2>&1) || _rc=$?
-    if [ "$_rc" -eq 0 ] && printf '%s' "$_out" | grep -q 'getent not found'; then
-        pass "getent broken (non-executable, bash probe): the row fires like the absent case (#1046 a S1)"
+    if [ "$_rc" -eq 1 ] && printf '%s' "$_out" | grep -q 'getent is required'; then
+        pass "getent broken (non-executable, bash probe): refuses like the absent case (#1047)"
     else
-        fail "getent broken arm drifted (rc=$_rc out=$_out) (#1046 a S1)"
+        fail "getent broken arm drifted (rc=$_rc out=$_out) (#1047)"
     fi
 else
-    echo "  SKIP  broken-getent arm needs bash (shell-family pin) (#1046 a S1)"
+    echo "  SKIP  broken-getent arm needs bash (shell-family pin) (#1047)"
 fi
-# the pre-flight wires the row (presence-of-CALL, indented anchor — the
-# bare name also matches the definition; the description claims
-# presence, not order — the #493 a C4 rule)
-check_live "pre-flight wires the getent row (call site anchored, #958)" \
-    "$LIB" -Eq '^[[:space:]]+install_getent_home_warn$'
-# the helper header's call-site rule carries its pin (#1046 a Q2): the
-# call sits after the DEV_HOME fallback assignment line — a hoist above
-# it aborts under the caller's set -u ("DEV_HOME: parameter not set"),
-# and the presence pin above deliberately does not check order. Scoped
-# deliberately (#1046 b U2/T2): the pin is LINE order only — it encodes
-# no same-function containment (a cross-function hoist below the
-# assignment still passes) and no completed-resolution anchor (a call
-# between the fallback assignment and the getent capture line would
-# pass while quoting a stale DEV_HOME); both residuals need a future
-# edit to fire and are recorded dispositions
-_dh_ln=$(live_src "$LIB" | grep -Fn 'DEV_HOME="/home/$DEFAULT_USER"' | head -1 | cut -d: -f1)
-_gwc_ln=$(live_src "$LIB" | grep -n '^    install_getent_home_warn$' | head -1 | cut -d: -f1)
-if [ -n "$_dh_ln" ] && [ -n "$_gwc_ln" ] && [ "$_dh_ln" -lt "$_gwc_ln" ]; then
-    pass "getent row call site follows the DEV_HOME resolution (order pin, #1046 a Q2)"
+# the plan phase wires the resolver (presence-of-CALL, anchored — the
+# bare name would also match the definition; the description claims
+# presence of the call, #493 a C4)
+check_live "plan phase wires the dev-home resolver (call site anchored, #1047)" \
+    "$LIB" -Eq '^[[:space:]]+install_dev_home_resolve "\$DEFAULT_USER"$'
+# the resolution fires BEFORE the distro gate — fail fast before the
+# first prompt (the root-gate doctrine, the R-posture design claim)
+_idhr_ln=$(live_src "$LIB" | grep -Fn 'install_dev_home_resolve "$DEFAULT_USER"' | head -1 | cut -d: -f1)
+_dg_ln=$(live_src "$LIB" | grep -Fn '_distro_gate "${_dg_id:-unknown}"' | head -1 | cut -d: -f1)
+if [ -n "$_idhr_ln" ] && [ -n "$_dg_ln" ] && [ "$_idhr_ln" -lt "$_dg_ln" ]; then
+    pass "dev-home resolution precedes the distro gate (fail-fast order pin, #1047)"
 else
-    fail "getent row call-site order (devhome=$_dh_ln call=$_gwc_ln) (#1046 a Q2)"
+    fail "dev-home resolution order (resolve=$_idhr_ln gate=$_dg_ln) (#1047)"
 fi
 
 # --- 5c. do_plan_phase refusal rows render the sanitized copy (#1071 M2) ------
@@ -663,7 +693,7 @@ _p1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent \
     sh -c '
         banner() { :; }
         confirm() { return 0; }
-        getent() { :; }
+        getent() { printf 'a2-dev:x:1000:1000::/home/a2-dev:/bin/sh\n'; }
         sudo() { :; }
         mkdir() { case "$*" in *opencode-permissions-kit*) return 1 ;; *) return 0 ;; esac; }
         log() { :; }
@@ -689,7 +719,7 @@ _p2_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent \
     sh -c '
         banner() { :; }
         confirm() { return 0; }
-        getent() { :; }
+        getent() { printf 'a2-dev:x:1000:1000::/home/a2-dev:/bin/sh\n'; }
         sudo() { :; }
         mkdir() { case "$*" in *install-*) return 1 ;; *opencode-permissions-kit*) return 0 ;; *) return 0 ;; esac; }
         log() { :; }

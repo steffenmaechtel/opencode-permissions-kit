@@ -370,13 +370,25 @@ status_section_core() {
             _oc_secured=true
         fi
     fi
-    # Home via getent, /home/<user> only as fallback (0.0.47b W2, the
-    # 0.0.43a F12 class — relocated homes must not blank the verdicts).
-    # Empty-default chain (#211 a F9): under set -u, ${DEFAULT_USER:-$USER}
-    # aborted with rc 2 when BOTH were unset (cron/timer env + conf without
-    # the stamp) — colliding with the "2 = warnings only" verdict contract.
+    # Home via getent, REQUIRED (issue #1047): no /home/<user> guess —
+    # the verdict below probes the developer home (bins loop, settings
+    # pin), and a guessed directory would render false verdicts ("policy
+    # pin missing" over a shadow home). An unresolvable home degrades
+    # the section into a counted warn row instead (the "2 = warnings
+    # only" verdict contract keeps its rc semantics: warn rows never
+    # abort). Empty-default chain (#211 a F9): under set -u,
+    # ${DEFAULT_USER:-$USER} aborted with rc 2 when BOTH were unset
+    # (cron/timer env + conf without the stamp) — colliding with the
+    # verdict contract; the strip is the F21 display-twin class (the
+    # chain value renders in the row).
     _oc_home=$(getent passwd "${DEFAULT_USER:-${USER:-}}" 2>/dev/null | cut -d: -f6 || true)
-    _oc_home="${_oc_home:-/home/${DEFAULT_USER:-${USER:-}}}"
+    _oc_home_skip=0
+    if [ -z "$_oc_home" ]; then
+        _oc_home_skip=1
+        _oc_unres_show="$(printf '%s' "${DEFAULT_USER:-${USER:-}}" | tr -d '\000-\037\177')"
+        ui_kv_warn "OpenChamber" "not checked — home of '$_oc_unres_show' unresolvable""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
+    fi
     _oc_bins=""
     for _ocn in opencode opencode2; do
         _ocp="$_oc_home/.opencode/bin/$_ocn"
@@ -420,8 +432,8 @@ status_section_core() {
     _oc_present=false
     command -v openchamber >/dev/null 2>&1 && _oc_present=true
     [ -d "$_oc_home/.config/openchamber" ] && _oc_present=true
-    if command -v openchamber >/dev/null 2>&1 || [ -n "$_oc_bins" ] || [ -n "$_oc_pin" ] ||
-        [ -d "$_oc_home/.config/openchamber" ] || [ "$_oc_secured" = true ]; then
+    if [ "$_oc_home_skip" = 0 ] && { command -v openchamber >/dev/null 2>&1 || [ -n "$_oc_bins" ] || [ -n "$_oc_pin" ] ||
+        [ -d "$_oc_home/.config/openchamber" ] || [ "$_oc_secured" = true ]; }; then
         if [ "$_oc_secured" = true ]; then
             if [ -n "$_oc_bins" ] || [ -n "$_oc_pin" ]; then
                 ui_kv_ok "OpenChamber" "secured via policy pin (leftover bypass files present — inert)"
@@ -1984,14 +1996,20 @@ _st_ddev_basic() {
         [ -r "$LIBDIR/sh/ddev-terminal.sh" ]; then
         _st_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || echo 1)"
         _st_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
-        [ -n "$_st_home" ] || _st_home="/home/$DEFAULT_USER"
         # F21 class (the Sharing row's strip twin in this section): the
-        # conf-derived developer name and its fallback home print
+        # conf-derived developer name and its resolved home print
         # stripped; the raw operands (id/getent/grep and the [ -d ]
         # probe below) stay raw wherever they sit.
         _st_du_show="$(printf '%s' "$DEFAULT_USER" | tr -d '\000-\037\177')"
         _st_dh_show="$(printf '%s' "$_st_home" | tr -d '\000-\037\177')"
-        if [ "$_st_dev_uid" = "0" ]; then
+        if [ -z "$_st_home" ]; then
+            # REQUIRED (issue #1047): no /home/<name> guess — the probe
+            # below would read a guessed directory and render a wrong
+            # "not hooked" verdict; the row degrades counted instead
+            # (same shape as the missing-lib row below).
+            ui_kv_warn "ddev() hook" "not checked — home of '$_st_du_show' unresolvable""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
+        elif [ "$_st_dev_uid" = "0" ]; then
             ui_kv_warn "ddev() hook" "install broken — developer '$_st_du_show' has uid 0"
             ui_detail "the install ran from a root shell; reinstall from your"
             ui_detail "normal user — opk update cannot fix this"
@@ -2260,7 +2278,18 @@ _st_dbdump_gap() {
         # no manifest at all: warn only when the registry HAS projects
         # (link states never reach this arm — the TAMPERED arm above
         # preempts them; keep it that way, #1130)
-        _mig_reg=$(ddev_migrate_projects "$(ddev_migrate_home "$_stg_user")/.ddev" "$@" 2>/dev/null |
+        # REQUIRED (issue #1047): the home capture is separate from the
+        # count — an unresolvable home degrades into its own counted row
+        # instead of a silent no-registry read (the old nested
+        # substitution swallowed the refusal into "/.ddev", hiding
+        # exactly the "export never ran" state this arm surfaces).
+        _mig_home="$(ddev_migrate_home "$_stg_user")" || {
+            _mig_u_show="$(printf '%s' "$_stg_user" | tr -d '\000-\037\177')"
+            ui_kv_warn "db dumps" "not checked — home of '$_mig_u_show' unresolvable""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
+            return 0
+        }
+        _mig_reg=$(ddev_migrate_projects "$_mig_home/.ddev" "$@" 2>/dev/null |
             grep -c . || true)
         _mig_reg=${_mig_reg:-0}
         if [ "$_mig_reg" -gt 0 ]; then
@@ -2268,6 +2297,17 @@ _st_dbdump_gap() {
             ui_detail "the install-time export did not run or found nothing; bridge manually:"
             ui_detail "  sudo $LIBDIR/bin/ddev-migrate export $_stg_user <configured-root>"
         fi
+    elif ! ddev_migrate_home "$_stg_user" >/dev/null 2>&1; then
+        # REQUIRED residual (round a A3, issue #1153): the gap call above
+        # also fails when the home is unresolvable and the manifest is
+        # present and regular — the pre-#1153 world read that state as
+        # "no gap" and rendered nothing. The counted row is the verdict;
+        # the resolver's raw stderr echo (UI_SILENT-gated) stays the
+        # named cause. TAMPERED and no-manifest keep preempting (#1130),
+        # and a resolvable-home genuine no-gap stays row-free.
+        _mig_u_show="$(printf '%s' "$_stg_user" | tr -d '\000-\037\177')"
+        ui_kv_warn "db dumps" "not checked — home of '$_mig_u_show' unresolvable""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
     fi
 }
 _st_ddev_db_dumps() {
