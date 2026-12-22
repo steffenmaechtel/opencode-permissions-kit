@@ -2915,8 +2915,9 @@ status_section_root_equiv() {
         ui_kv "socket" "unknown — mktemp failed (is \$TMPDIR writable?) — socket scan skipped"
     elif ! printf '%s\n' "$sra_sock_list" | tr -s ' \t' '\n' >"$sra_sock_file"; then
         # The write leg gets the same accounting (pr-01159 a A2): the
-        # pipeline's rc was discarded, so a dead tr (rc 127/SIGPIPE) or a
-        # failing redirect-open left the file empty or truncated and the
+        # pipeline's rc was discarded (no pipefail — the rc is tr's
+        # alone), so a dead tr (rc 127) or a tr/redirect write failure
+        # (rc 1) left the file empty or truncated and the
         # loop iterated zero-to-partial rows — the clean negative rendered
         # over a skipped scan. rm -f "$sra_sock_file" first: a partial
         # staging must not survive as a readable file.
