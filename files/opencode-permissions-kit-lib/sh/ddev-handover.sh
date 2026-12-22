@@ -147,7 +147,7 @@ ddev_devowned_flagged() {
     # scalar and rejects the document, this reader reads the value —
     # pr-00868 b W1, the after-colon [[:space:]]* matches zero).
     sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
-        "$1/.ddev/config.yaml" | head -1 |
+        "$1/.ddev/config.yaml" 2>/dev/null | head -1 |
         sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
 }
 
@@ -219,7 +219,7 @@ ddev_devowned_flag() {
     # (#994 D8): writer/reader pattern drift can no longer print a
     # false success — a written flag the reader does not recognize
     # warns instead.
-    if grep -q '^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
+    if grep -q '^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg" 2>/dev/null; then
         return 0
     fi
     ddf_anchor=''
@@ -229,9 +229,9 @@ ddev_devowned_flag() {
     # anchor below must recognize what its grep selects (a grep-only
     # admission would select a line the awk `$0 ~` never matches and
     # the block would silently NOT be written at all).
-    if grep -q '^["'\'']\{0,1\}corepack_enable["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
+    if grep -q '^["'\'']\{0,1\}corepack_enable["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg" 2>/dev/null; then
         ddf_anchor='^["'\'']*corepack_enable["'\'']*[[:space:]]*:'
-    elif grep -q '^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg"; then
+    elif grep -q '^["'\'']\{0,1\}type["'\'']\{0,1\}[[:space:]]*:' "$ddf_cfg" 2>/dev/null; then
         ddf_anchor='^["'\'']*type["'\'']*[[:space:]]*:'
     fi
     # Atomic rewrite via sibling temp + mv (#568 a D6): the old
@@ -316,7 +316,7 @@ ddev_devowned_flag() {
                 print "disable_settings_management: true"
             }
         }
-    ' "$ddf_cfg" >"$ddf_tmp"; then
+    ' "$ddf_cfg" 2>/dev/null >"$ddf_tmp"; then
         # Exec-time [ -L ] recheck A — directly before the dress (#606 a
         # S1): the chmod/chown below dereference a symlink-swapped temp,
         # and root would chmod/chown an agent-chosen target; the .ddev
