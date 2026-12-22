@@ -379,6 +379,36 @@ check_live "ddev-hosts dev leg shape-gates the conf DEFAULT_USER before the call
 check_live "ddev-hosts dev leg conf read carries the family stderr guard (#1115)" \
     "$HOSTS" -qF "sed -n 's/^DEFAULT_USER=//p' \"\$dha_conf\" 2>/dev/null"
 
+# pr-01163 a A1: the yaml scalar-list reader (awk) is the same file's
+# same-channel conf reader beside the guarded seds above — it carries
+# the family guard too. Behavioral mode-000 drive first (channel-split:
+# the sibling #843 rows capture via command substitution — this arm
+# owns stderr): an unreadable conf reads EMPTY, silently, rc 0
+# (fail-soft). Non-root model: root reads mode 000 silently — disclosed
+# skip, same discipline as the #1115 drives.
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/yaml-noperm"
+    printf 'additional_hostnames:\n  - shop\n' >"$WORK/yaml-noperm/config.yaml"
+    chmod 000 "$WORK/yaml-noperm/config.yaml"
+    _yv_rc=0
+    _yv_out="$(sh -c '. "$1" && _ddev_hosts_yaml_list "$2" additional_hostnames' _ "$HOSTS" \
+        "$WORK/yaml-noperm/config.yaml" 2>"$WORK/yaml-noperm.err")" || _yv_rc=$?
+    assert_eq "yaml list: an unreadable conf reads empty, fail-soft (pr-01163 a A1)" \
+        "0" "$_yv_rc"
+    assert_eq "yaml list: an unreadable conf leaks no awk stderr (pr-01163 a A1)" \
+        "" "$(cat "$WORK/yaml-noperm.err")"
+    assert_eq "yaml list: an unreadable conf yields no items (pr-01163 a A1)" \
+        "" "$_yv_out"
+else
+    echo "  pin skipped: the pr-01163 a A1 mode-000 leg needs an unprivileged reader (root reads mode 000)"
+fi
+# pr-01163 a A1 floor: the awk operand carries the family stderr guard —
+# site-tied needle (the "' \"$1\"" operand line is unique in the file),
+# strip-riding through check_live: a reverted OR commented-out guard
+# reds its floor.
+check_live "ddev-hosts yaml-list awk read carries the family stderr guard (pr-01163 a A1)" \
+    "$HOSTS" -qF "' \"\$1\" 2>/dev/null"
+
 # #896 (S1), behavioral: the DEV leg of the same command. A COMBINED
 # short-flag conf value (`-nu`) steers the caller guard — GNU id
 # answers `id "-nu"` rc 0 and `id -u "-nu"` with the CALLER's NAME

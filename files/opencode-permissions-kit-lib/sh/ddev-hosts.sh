@@ -106,7 +106,7 @@ _ddev_hosts_yaml_list() {
             }
             next
         }
-    ' "$1"
+    ' "$1" 2>/dev/null
     return 0
 }
 
