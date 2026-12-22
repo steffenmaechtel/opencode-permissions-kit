@@ -647,8 +647,9 @@ _fsb_pass() {
 # switch) until ownership returns.
 # The baseline cannot close that (every developer git op re-flips it);
 # the git heal hooks close it instead — maintainer-side post-merge/
-# post-checkout/post-rewrite/post-index-change hooks that re-pin the
-# measured operand set (index, HEAD and the widened #678 carriers,
+# post-checkout/post-rewrite/post-index-change/post-commit hooks
+# that re-pin the measured operand set (index, HEAD and the #678
+# widened carriers,
 # incl. packed-refs: a dev gc flip soft-breaks agent gc the same way
 # and heals on the same cadence) to the agent user after every
 # developer git operation

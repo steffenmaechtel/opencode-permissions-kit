@@ -542,7 +542,7 @@ status_section_git_heal() {
     # never green over a check that cannot run).
     _st_gh_ok=1
     [ -f "$LIBDIR/git-heal/heal-index-head" ] || _st_gh_ok=0
-    for _st_gh_h in post-merge post-checkout post-rewrite post-index-change; do
+    for _st_gh_h in post-merge post-checkout post-rewrite post-index-change post-commit; do
         [ -f "$LIBDIR/git-heal/hooks/$_st_gh_h" ] || _st_gh_ok=0
     done
     # Twin alignment (#847): the doctor twin labels this row

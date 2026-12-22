@@ -300,11 +300,15 @@ fi
 # GH_LIBDIR) and classifies THIS project's main-checkout lockout:
 # dev-owned index under heal-off is a counted warn with the fix hint,
 # under heal-on a transient row, agent-owned renders nothing.
+# #1086: the kit-pieces loop names the post-commit carrier too — an
+# entry silently dropped from the loop passes the gate on a half kit.
+check_live "doctor-core: the kit-pieces loop names post-commit (#1086)" \
+    "$LIB" -qF 'for _dgh_h in post-merge post-checkout post-rewrite post-index-change post-commit; do'
 _dgh_stage() {
     _dgh_repo_lib="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib"
     mkdir -p "$WORK/dgh/lib/git-heal/hooks" "$WORK/dgh/devhome" "$WORK/dgh/proj"
     cp "$_dgh_repo_lib/git-heal/heal-index-head" "$WORK/dgh/lib/git-heal/"
-    for _dgh_h in post-merge post-checkout post-rewrite post-index-change; do
+    for _dgh_h in post-merge post-checkout post-rewrite post-index-change post-commit; do
         cp "$_dgh_repo_lib/git-heal/hooks/$_dgh_h" "$WORK/dgh/lib/git-heal/hooks/"
     done
     git -C "$WORK/dgh/proj" init -q

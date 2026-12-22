@@ -3,7 +3,7 @@
 #
 # The `opk git-heal` subcommand's logic (issue #671): the on/off/status
 # toggle for the git heal hooks. The hooks themselves (git-heal/hooks/,
-# four identical post-* bodies) re-pin the measured operand set
+# five identical post-* bodies) re-pin the measured operand set
 # (index, HEAD, ORIG_HEAD, REBASE_HEAD, packed-refs and the conflict
 # pseudo-refs — heal-index-head's header, widened in #678) to the
 # agent user after every developer git operation that flipped their
@@ -23,7 +23,7 @@
 # Explicit consent like wsl-add-opencode-1-fix (the issue #100 consent
 # family): install/update never activate the hooks -- only `opk git-heal
 # on` does. `on` (idempotent):
-#   1. verifies the shipped pieces (heal script + four hooks),
+#   1. verifies the shipped pieces (heal script + five hooks),
 #   2. re-renders the sudoers file from the template (the heal grant
 #      line ships there; an install older than #671 would not carry
 #      it yet -- this closes that gap without waiting for a kit
@@ -233,13 +233,13 @@ _ghc_state() {
     fi
 }
 
-# _ghc_pieces_ok: rc 0 when heal script + all four hooks exist in the
+# _ghc_pieces_ok: rc 0 when heal script + all five hooks exist in the
 # library (version-skew guard -- `on` refuses to activate half a kit).
 _ghc_pieces_ok() {
     _ghc_pc_dir="$(_ghc_libdir)/git-heal"
     [ -f "$_ghc_pc_dir/heal-index-head" ] || return 1
     [ -d "$_ghc_pc_dir/hooks" ] || return 1
-    for _ghc_pc_h in post-merge post-checkout post-rewrite post-index-change; do
+    for _ghc_pc_h in post-merge post-checkout post-rewrite post-index-change post-commit; do
         [ -f "$_ghc_pc_dir/hooks/$_ghc_pc_h" ] || return 1
     done
     return 0
@@ -665,7 +665,7 @@ _git_heal_on() {
     # — and the miss is invisible to the audit log: the hook never
     # fires, so the log gains no rows at all (success or #820 G6
     # failure rows alike). Warn at activation (soft floor, never an
-    # abort — the other three carriers still cover their operations;
+    # abort — the other four carriers still cover their operations;
     # the probe runs through the developer's own git invocation shape).
     _ghc_on_gitver=$(_ghc_devgit "$_ghc_on_dev" "$_ghc_on_home" --version 2>/dev/null || true)
     _ghc_on_gv=$(printf '%s\n' "$_ghc_on_gitver" |
@@ -675,7 +675,7 @@ _git_heal_on() {
         awk '{ exit ($1 < 2 || ($1 == 2 && $2 < 31)) ? 0 : 1 }'; then
         ui_warn "git-heal: git $_ghc_on_gitver is below 2.31 — the post-index-change carrier"
         ui_warn "never fires there (the index-write family: add/reset/read-tree/stale status);"
-        ui_warn "the other three hooks cover their operations; upgrade git for full coverage"
+        ui_warn "the other four hooks cover their operations; upgrade git for full coverage"
     fi
     if ! _ghc_devgit "$_ghc_on_dev" "$_ghc_on_home" \
         config --global core.hooksPath "$(_ghc_hooksdir)"; then
@@ -986,7 +986,7 @@ _git_heal_status() {
             ;;
     esac
     if _ghc_pieces_ok; then
-        ui_detail "kit pieces present (heal script + four hooks)"
+        ui_detail "kit pieces present (heal script + five hooks)"
     else
         ui_detail "kit pieces INCOMPLETE under $(_ghc_libdir)/git-heal — run 'sudo opk update'"
     fi

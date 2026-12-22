@@ -111,8 +111,9 @@ from agent-writable surfaces there:
   maintainer-side: `opk git-heal on` points the developer's global
   `core.hooksPath` at the kit-owned hook directory
   (`git-heal/hooks/`), whose `post-merge`, `post-checkout`,
-  `post-rewrite` and `post-index-change` bodies re-pin the measured
-  operand set — `index`/`HEAD`/`ORIG_HEAD`/`REBASE_HEAD`/`packed-refs`
+  `post-rewrite`, `post-index-change` and `post-commit` bodies re-pin
+  the measured operand set —
+  `index`/`HEAD`/`ORIG_HEAD`/`REBASE_HEAD`/`packed-refs`
   plus the conflict pseudo-refs, each only when it exists —
   to the agent user after every developer git operation, via a narrow
   root heal (`git-heal/heal-index-head`) behind a sudoers grant. The
@@ -133,7 +134,12 @@ from agent-writable surfaces there:
   `post-index-change` with `REBASE_HEAD` present (`post-rewrite`
   also carries it, but only in a conflicted rebase concluded via
   `--continue` — the mid-rebase fires are the robust carrier). The
-  global
+  lock-held commit forms (`-a`, a pathspec) fire `post-index-change`
+  while git still holds `index.lock` — that heal lands on the old
+  index — so `git commit` rides `post-commit`, the carrier that runs
+  after its final index rename (issue
+  [#1086](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1086)).
+  The global
   `core.hooksPath` doubles as defense in depth: repo hooks stop
   executing for the developer (the effect the `/dev/null` form in
   [secure git config](../how-to/secure-git-config.md) documents), and

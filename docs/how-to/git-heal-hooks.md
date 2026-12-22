@@ -9,16 +9,18 @@ The [`.git` heal](../concepts/security-model.md) pins `.git/config` and
 `.git/hooks` developer-owned under a sticky `.git` — but the agent's
 workflow metadata must stay writable by both sides, and git rewrites
 those files through lock+rename: whichever user last ran a rewriting git
-operation owns them. After a developer checkout or pull `.git/index`
-and `.git/HEAD` are developer-owned, and the sticky bit then blocks the
-agent from ever writing them again — `git add` dies with `fatal: unable
-to write new index file`, `git switch` with `error: couldn't set 'HEAD'`
-— and after a developer merge/pull/reset/rebase `.git/ORIG_HEAD` is
+operation owns them. After a developer checkout, pull or `commit -a`,
+`.git/index` and `.git/HEAD` are developer-owned, and the sticky bit then
+blocks the agent from ever writing them again — `git add` dies with `fatal:
+unable to write new index file`, `git switch` with `error: couldn't set
+'HEAD'` — and after a developer merge/pull/reset/rebase `.git/ORIG_HEAD` is
 developer-owned too, killing the agent's merge and pull with
 `fatal: update_ref failed for ref 'ORIG_HEAD'` (issue
 [#671](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/671),
 widened in
-[#678](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/678)).
+[#678](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/678);
+the `commit -a` form is issue
+[#1086](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1086)).
 The lockout persists until someone with root re-owns the files.
 
 ## The fix: heal hooks on the developer side
@@ -61,12 +63,12 @@ This is opt-in and idempotent; install and update never activate it.
    (issue
    [#777](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/777)).
 
-From then on four identical hooks — `post-merge`, `post-checkout`,
-`post-rewrite`, `post-index-change` — run after your git operations in
-every repository your user touches, and for kit-managed roots they
-re-pin the measured operand set to the agent user via the root heal,
-and repair the `refs/heads` birth net (below). Outside kit-managed
-roots they are silent no-ops (no sudo call, no
+From then on five identical hooks — `post-merge`, `post-checkout`,
+`post-rewrite`, `post-index-change`, `post-commit` — run after your git
+operations in every repository your user touches, and for kit-managed
+roots they re-pin the measured operand set to the agent user via the
+root heal, and repair the `refs/heads` birth net (below). Outside
+kit-managed roots they are silent no-ops (no sudo call, no
 output). They never fail your git operation: if the heal cannot run
 (sudo unavailable), you get one stderr line and the operation completes.
 
@@ -93,6 +95,20 @@ and mid-rebase steps fire `post-checkout`/`post-index-change` with
 but only in a conflicted rebase concluded via `--continue` — an
 interactive clean rewrite deletes it first, so the mid-rebase fires
 are the robust carrier.)
+
+`git commit` rides `post-commit`. Its lock-held forms — `-a`, `--include`,
+`--only`, a pathspec — write `index.lock` and fire `post-index-change`
+while the lock is still held: that heal lands on the *old* index, and
+git renames the lock over `index` only at the very end of the commit.
+`post-commit` runs after that rename — in these forms it is the only
+hook that does unless the commit amends (an amend fires `post-rewrite`
+too) — so the final index is re-pinned (issue
+[#1086](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1086)).
+A plain `git commit` after `git add` was never affected: when it
+rewrites the index at all, the rename happens before
+`post-index-change` fires — and `commit --amend` was already carried
+by `post-rewrite`. A following `git push` changes nothing either way:
+it writes no index and runs none of these hooks.
 
 ## Turn it off, inspect it
 
