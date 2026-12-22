@@ -631,7 +631,12 @@ range (1.x and 2.x < 2.0.32) without either, or any unprovable state
 (unknown version, missing gate library) — red. Within that red the
 missing-shim crash itself starts at 1.18.33/2.0.18 (the open@11
 fallback); older openers have no fallback path. The wrapper warns on
-every start while the carrier is missing. `OPK_BROWSER_BRIDGE_DEBUG=1`
+every start while the carrier is missing. A bridge row whose carrier
+probe never loaded — the verdict's kit library missing or unreadable,
+or skipped by the source gate — degrades to a counted "not checked" row
+pointing at `sudo opk update` instead of claiming a missing wsl.conf
+carrier; a host without the stand-in keeps its red "missing" verdict.
+`OPK_BROWSER_BRIDGE_DEBUG=1`
 before a direct invocation traces the decision. Uninstall asks before
 removing the block and always removes the stand-in tree and the shim
 symlink.

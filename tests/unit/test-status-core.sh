@@ -2619,7 +2619,8 @@ fi
 # section (status_section_wsl2); the sourcing inside
 # status_section_advisories must precede that section's early return, or
 # an advisories-missing host never sources the lib and the verdict
-# degrades to the red "stand-in only" row. Order pin over the extracted
+# degrades to its counted not-checked row (issue #1052: the carrier
+# probe never loaded). Order pin over the extracted
 # function body (inline strip: a commented-out source must not count).
 _w12_fn="$(sed -n '/^status_section_advisories() {/,/^}/p' "$LIB")"
 _w12_src="$(printf '%s\n' "$_w12_fn" | sed 's/^[[:space:]]*#.*$//' | grep -n 'wsl-browser-bridge\.sh' | head -1 | cut -d: -f1)"
