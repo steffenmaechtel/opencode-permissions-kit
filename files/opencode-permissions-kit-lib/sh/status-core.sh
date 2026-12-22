@@ -2701,14 +2701,16 @@ status_section_wsl2() {
             # (unknown version, missing gate lib) keeps the red verdict
             # safe-side, never a false green (the bridge block above
             # degrades only ITS OWN unprovable shape — the carrier probe
-            # unavailable, its lib missing, outdated or unreadable,
-            # while the version is not proven safe — to the counted
-            # not-checked row, or the red "missing" row when the
-            # stand-in is gone too, issue #1052; with the
-            # bridge lib healthy, unknown versions keep the proven old
-            # verdicts. opk update withheld the shim by the same
-            # gate — the old version-blind verdict made status and
-            # update disagree forever on that host shape).
+            # unavailable: its lib missing, outdated or unreadable, or
+            # the advisories source gate skipping a healthy lib — to
+            # the counted not-checked row while the version is not
+            # proven safe; a stand-in-gone host KEEPS its red "missing"
+            # verdict there, proven without the lib rather than a
+            # degradation product, issue #1052. With the bridge lib
+            # healthy, unknown versions keep the proven old verdicts.
+            # opk update withheld the shim by the same gate — the old
+            # version-blind verdict made status and update disagree
+            # forever on that host shape).
             # Dangling-target check (0.0.42d C2): readlink alone reports a
             # kit symlink whose library copy is gone as healthy.
             _st_xdg_unneeded=0
