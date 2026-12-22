@@ -54,14 +54,43 @@ else
 fi
 
 # tty path (real colors) — only testable with a pty; use script(1) when present.
+# The probe constructs its color-ON environment itself (pty + NO_COLOR
+# unset): opencode >= v2.6.4 spreads the members of its
+# NON_INTERACTIVE_ENV map (NO_COLOR=1, TERM=dumb, ...) into the
+# environment of every pipe-backed agent shell command (#1154) — the
+# members land in the child env, no variable of that name exists.
+# script(1) passes the ambient NO_COLOR down into the pty child, and
+# ui.sh honors NO_COLOR before its tty check — an inherited NO_COLOR
+# keeps the pty output colorless and reds this pin. The pin must test
+# ui.sh's color path, not the session ambient.
+tty_escape_probe() {
+    env -u NO_COLOR script -qec "sh -c '. $UI; ui_info x'" /dev/null 2>/dev/null | LC_ALL=C grep -q "$ESC"
+}
 if command -v script >/dev/null 2>&1; then
-    if script -qec "sh -c '. $UI; ui_info x'" /dev/null 2>/dev/null | LC_ALL=C grep -q "$ESC"; then
+    if tty_escape_probe; then
         pass "tty stdout: ESC sequences present (script(1))"
     else
         fail "tty stdout: ESC sequences present (script(1))"
     fi
 else
     echo "  (skip) tty test needs script(1)"
+fi
+
+# Ambient-NO_COLOR proof (#1154): the SAME probe with NO_COLOR exported
+# around it — the opencode >= v2.6.4 agent harness env. Red here means
+# the probe inherits the ambient again (the env -u construct inside it
+# is gone).
+if command -v script >/dev/null 2>&1; then
+    if (
+        export NO_COLOR=1
+        tty_escape_probe
+    ); then
+        pass "tty probe is ambient-NO_COLOR-proof (#1154)"
+    else
+        fail "tty probe is ambient-NO_COLOR-proof (#1154)"
+    fi
+else
+    echo "  (skip) ambient-NO_COLOR probe needs script(1)"
 fi
 
 # --- symbols -----------------------------------------------------------------------
