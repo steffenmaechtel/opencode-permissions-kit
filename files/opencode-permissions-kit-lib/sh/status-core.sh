@@ -2906,8 +2906,24 @@ status_section_root_equiv() {
     # line boundaries the reader consumes — the split's word
     # boundaries are preserved exactly.
     sra_sock_file=$(mktemp) || sra_sock_file=""
-    if [ -n "$sra_sock_file" ]; then
-        printf '%s\n' "$sra_sock_list" | tr -s ' \t' '\n' >"$sra_sock_file"
+    if [ -z "$sra_sock_file" ]; then
+        # Loud but never fatal (the #674 b D3 shape): a swallowed mktemp
+        # failure would silently drop the socket rows this section exists
+        # to show — the degraded audit counts as unknown (the #822 U6
+        # discipline), never as the clean negative.
+        sra_unknown=$((sra_unknown + 1))
+        ui_kv "socket" "unknown — mktemp failed (is \$TMPDIR writable?) — socket scan skipped"
+    elif ! printf '%s\n' "$sra_sock_list" | tr -s ' \t' '\n' >"$sra_sock_file"; then
+        # The write leg gets the same accounting (pr-01159 a A2): the
+        # pipeline's rc was discarded, so a dead tr (rc 127/SIGPIPE) or a
+        # failing redirect-open left the file empty or truncated and the
+        # loop iterated zero-to-partial rows — the clean negative rendered
+        # over a skipped scan. rm -f "$sra_sock_file" first: a partial
+        # staging must not survive as a readable file.
+        rm -f "$sra_sock_file"
+        sra_unknown=$((sra_unknown + 1))
+        ui_kv "socket" "unknown — socket list staging failed (tr or \$TMPDIR) — socket scan skipped"
+    else
         while IFS= read -r sra_s; do
             [ -n "$sra_s" ] || continue
             if [ ! -S "$sra_s" ]; then
@@ -2960,13 +2976,6 @@ status_section_root_equiv() {
             fi
         done <"$sra_sock_file"
         rm -f "$sra_sock_file"
-    else
-        # Loud but never fatal (the #674 b D3 shape): a swallowed mktemp
-        # failure would silently drop the socket rows this section exists
-        # to show — the degraded audit counts as unknown (the #822 U6
-        # discipline), never as the clean negative.
-        sra_unknown=$((sra_unknown + 1))
-        ui_kv "socket" "unknown — mktemp failed (is \$TMPDIR writable?) — socket scan skipped"
     fi
 
     # Windows interop: with a world-executable /mnt/c the agent can run Windows

@@ -882,10 +882,17 @@ check_live "not-executable row renders the twin (row pin, #1076 pr 3)" \
 #      the debug trace names the LITERAL token in the not-executable
 #      row.
 mkdir -p "$WORK/globroot/Windows/System32/WindowsPowerShell/v1.0"
-cat >"$WORK/globroot/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<'PS'
+# The stub bakes $WORK at WRITE time (unquoted delimiter — the house
+# stub idiom, conventions.md "Quoting-aware test machinery"): the
+# bridge's exec'd child inherits only the test shell's EXPORTED
+# environment (WORK is a plain assignment), so a quoted heredoc would
+# leave $WORK literal in the stub and degenerate the marker path to
+# /glob-exec-marker — the marker assert would be vacuous (pr-01159 a
+# A3). \$1 stays escaped so it expands at stub runtime.
+cat >"$WORK/globroot/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<PS
 #!/bin/sh
 : >"$WORK/glob-exec-marker"
-printf 'FORWARDED:%s\n' "$1"
+printf 'FORWARDED:%s\n' "\$1"
 PS
 chmod 755 "$WORK/globroot/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
 _glob27h_rc=0

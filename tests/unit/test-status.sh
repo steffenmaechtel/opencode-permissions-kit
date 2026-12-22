@@ -813,15 +813,16 @@ if ! printf '%s' "$_u6out_live" | grep -qF 'incomplete — ' &&
 else
     fail "result row: healthy audit must not render incomplete (out=$(printf '%s' "$_u6out_live" | tail -4))"
 fi
-# source wiring: the six transient unknown arms count (the win-interop
+# source wiring: the seven transient unknown arms count (the win-interop
 # geometry-unknown is deliberately uncounted, #838 a C2; the #1051
-# mktemp-failure arm is the sixth), and the closing
+# mktemp-failure arm is the sixth, the pr-01159 a A2 write-leg arm the
+# seventh), and the closing
 # row gates on the counter (comment-stripped presence legs + the count)
 if live_src "$STATUS_CORE" | grep -qF 'sra_unknown=$((sra_unknown + 1))' &&
-    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 6 ] &&
+    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 7 ] &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "result" "incomplete — $sra_unknown probe(s) unknown, not a clean negative"' &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"'; then
-    pass "result row wiring: 6 transient arms count, closing row gates on the counter (#822 U6, #838 a C2, #841, #1051)"
+    pass "result row wiring: 7 transient arms count, closing row gates on the counter (#822 U6, #838 a C2, #841, #1051, #1159 a A2)"
 else
     fail "result row wiring: unknown arms/counter gate drifted (#822 U6)"
 fi
@@ -912,6 +913,39 @@ if printf '%s' "$_mkdead_out" | grep -qF 'unknown — mktemp failed (is $TMPDIR 
     pass "socket scan: a dead mktemp renders the counted unknown, never the clean negative (#1051, #822 U6)"
 else
     fail "socket scan: mktemp-failure arm misbehaves (out=$(printf '%s' "$_mkdead_out" | tail -4)) (#1051)"
+fi
+
+# the pr-01159 a A2 write-leg arm: a dead tr (or a failing redirect-open)
+# used to leave the staged file empty/truncated and the loop iterated
+# zero-to-partial rows with NO accounting — the clean negative rendered
+# over a skipped scan. The arm now counts the unknown and skips (same
+# #822 U6 discipline), rendered through its OWN row so the two degraded
+# arms stay leg-distinguishable. Executed through a PATH-prepended stub
+# (tr exits 1; the section's other tr consumers degrade harmlessly in
+# this drive — their rows are not the asserts' subject).
+_trdead_bin="$WORK/tr-dead-bin"
+mkdir -p "$_trdead_bin"
+printf '#!/bin/sh\nexit 1\n' >"$_trdead_bin/tr"
+chmod 755 "$_trdead_bin/tr"
+_trdead_out=$(
+    (
+        set -u
+        set +e
+        . "$UI_LIB"
+        OPENCODE_USER="root"
+        ROOT_EQUIV_SOCKS="$_glob_sock"
+        PATH="$_trdead_bin:$PATH"
+        export PATH ROOT_EQUIV_SOCKS
+        eval "$AUDIT_SECTION"
+        status_section_root_equiv
+        exit 0
+    ) 2>&1
+) || true
+if printf '%s' "$_trdead_out" | grep -qF 'unknown — socket list staging failed (tr or $TMPDIR) — socket scan skipped' &&
+    printf '%s' "$_trdead_out" | grep -qF 'incomplete — '; then
+    pass "socket scan: a dead tr renders the counted unknown, never the clean negative (#1159 a A2)"
+else
+    fail "socket scan: write-leg arm misbehaves (out=$(printf '%s' "$_trdead_out" | tail -4)) (#1159 a A2)"
 fi
 
 # wiring: the section routes the win-interop and socket probes through the
