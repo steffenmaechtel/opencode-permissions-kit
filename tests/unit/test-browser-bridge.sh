@@ -868,6 +868,43 @@ check_live "candidate twin assigned (construct pin, #1076 pr 3)" \
     "$BRIDGE_BIN" -Fq '_opk_candidate_show="$(printf'
 check_live "not-executable row renders the twin (row pin, #1076 pr 3)" \
     "$BRIDGE_BIN" -Fq 'not executable by this caller: $_opk_candidate_show'
+
+# 27h. glob characters never pathname-expand (#1051): the split is
+#      word-splitting ONLY — `set -f` confined to the loop's subshell
+#      (the ddev_hosts_missing idiom), the chosen root crossing back as
+#      the subshell's stdout. Discriminating fixture: the token
+#      globr?ot matches ONLY the sibling globroot/ tree (no literal
+#      globr?ot exists) whose powershell stub writes an execution
+#      marker — a glob-expanding split forwards INTO the stub (the
+#      triage probe's live confirmation of the pre-fix shape). The
+#      literal token cannot match anything, so the run must take the
+#      no-op path: exit 0, no FORWARDED output, the marker ABSENT, and
+#      the debug trace names the LITERAL token in the not-executable
+#      row.
+mkdir -p "$WORK/globroot/Windows/System32/WindowsPowerShell/v1.0"
+# The stub bakes $WORK at WRITE time (unquoted delimiter — the house
+# stub idiom, conventions.md "Quoting-aware test machinery"): the
+# bridge's exec'd child inherits only the test shell's EXPORTED
+# environment (WORK is a plain assignment), so a quoted heredoc would
+# leave $WORK literal in the stub and degenerate the marker path to
+# /glob-exec-marker — the marker assert would be vacuous (pr-01159 a
+# A3). \$1 stays escaped so it expands at stub runtime.
+cat >"$WORK/globroot/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" <<PS
+#!/bin/sh
+: >"$WORK/glob-exec-marker"
+printf 'FORWARDED:%s\n' "\$1"
+PS
+chmod 755 "$WORK/globroot/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+_glob27h_rc=0
+_glob27h_out="$(OPK_BROWSER_BRIDGE_DEBUG=1 OPK_WSL_C_ROOT="$WORK/globr?ot" "$BRIDGE_BIN" -EncodedCommand GLOB 2>&1)" || _glob27h_rc=$?
+if [ "$_glob27h_rc" -eq 0 ] &&
+    ! printf '%s' "$_glob27h_out" | grep -q 'FORWARDED' &&
+    [ ! -e "$WORK/glob-exec-marker" ] &&
+    printf '%s' "$_glob27h_out" | grep -qF "not executable by this caller: $WORK/globr?ot/Windows"; then
+    pass "a glob token in the root list stays literal (no pathname expansion, no stub execution) (#1051)"
+else
+    fail "glob token expanded or the stub ran (rc=$_glob27h_rc out=$(printf '%s' "$_glob27h_out" | tr -d '\000-\037\177')) (#1051)"
+fi
 check_live "forwarding row scrubs inline (row pin, #1076 pr 3)" \
     "$BRIDGE_BIN" -Fq 'forwarding to $(printf'
 

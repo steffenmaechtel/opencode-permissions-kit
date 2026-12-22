@@ -4087,6 +4087,105 @@ else
     fi
 fi
 
+# --- issue #1051: glob characters in TARGETS are refused before the split ---
+# The word-splitting consumers (projects add / remove / handover) ran the
+# unquoted for split BEFORE project_path_sane — a token carrying ? * [
+# was PATHNAME-EXPANDED against the current directory first, and the
+# expansion (a matching sibling path) sailed past the glob gate #665
+# put INSIDE path-sane. The gate now refuses the whole list at the
+# function top (_targets_glob_gate). Each drive seeds the sibling the
+# pattern would expand to: a glob-expanding split registers / removes /
+# acts on the SIBLING — the asserts pin rc 1, the refusal row, and the
+# sibling's absence from the effects (no conf registration, no conf
+# rewrite, no baseline run). Drives over the LIVE functions
+# (extract_func, rc-guarded), the pr-01066 a A4 stub set — the gate
+# helper is extracted and defined beside the consumer so the call
+# resolves to the real gate logic.
+_k1051_gg="$(extract_func "$CONFIG" _targets_glob_gate)" || true
+_k1051_pa="$(extract_func "$CONFIG" projects_add)" || true
+_k1051_pr="$(extract_func "$CONFIG" projects_remove)" || true
+_k1051_ho="$(extract_func "$CONFIG" handover)" || true
+_k1051_stubs='
+    ui_error() { echo "error: $*"; }
+    ui_warn() { echo "warn: $*"; }
+    ui_detail() { echo "detail: $*"; }
+    ui_info() { echo "info: $*"; }
+    ui_success() { echo "success: $*"; }
+    die() { echo "die: $*"; exit 1; }
+    log() { :; }
+    sudo() { "$@"; }
+    _tmp_track() { :; }
+'
+if [ -z "$_k1051_gg" ] || [ -z "$_k1051_pa" ] || [ -z "$_k1051_pr" ] || [ -z "$_k1051_ho" ]; then
+    fail "config glob-gate drives: extract_func came back empty (config.sh drift) — drives skipped (issue #1051)"
+else
+    _k1051_seed="$WORK/globadd/x/projA"
+    mkdir -p "$_k1051_seed"
+    _k1051_conf="$WORK/projects-1051.conf"
+    _k1051_rc=0
+    _k1051_out=$(sh -c '
+    '"$_k1051_stubs"'
+    PROJECTS_CONF="$1"
+    TARGETS="$2"
+    . "$3"
+    eval "$4"
+    eval "$5"
+    projects_add
+' sh "$_k1051_conf" "$WORK/globadd/x/proj?" \
+        "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh" \
+        "$_k1051_gg" "$_k1051_pa" 2>&1) || _k1051_rc=$?
+    if [ "$_k1051_rc" -eq 1 ] &&
+        printf '%s' "$_k1051_out" | grep -qF 'path arguments must not contain glob characters' &&
+        [ ! -e "$_k1051_conf" ]; then
+        pass "config add: a glob-char target is refused before the split, the sibling match is never registered (#1051)"
+    else
+        fail "config add glob gate broken (rc=$_k1051_rc out=$(printf '%s' "$_k1051_out" | tr -d '\000-\037\177')) (#1051)"
+    fi
+    _k1051_rmseed="$WORK/globrm/x/projA"
+    mkdir -p "$_k1051_rmseed"
+    _k1051_rmconf="$WORK/projects-1051-remove.conf"
+    printf '%s\n' "$_k1051_rmseed" >"$_k1051_rmconf"
+    _k1051_rc=0
+    _k1051_out=$(sh -c '
+    '"$_k1051_stubs"'
+    PROJECTS_CONF="$1"
+    TARGETS="$2"
+    . "$3"
+    eval "$4"
+    eval "$5"
+    projects_remove
+' sh "$_k1051_rmconf" "$WORK/globrm/x/proj?" \
+        "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh" \
+        "$_k1051_gg" "$_k1051_pr" 2>&1) || _k1051_rc=$?
+    if [ "$_k1051_rc" -eq 1 ] &&
+        printf '%s' "$_k1051_out" | grep -qF 'path arguments must not contain glob characters' &&
+        grep -qxF "$_k1051_rmseed" "$_k1051_rmconf"; then
+        pass "config remove: a glob-char target is refused before the split, the seeded entry survives (#1051)"
+    else
+        fail "config remove glob gate broken (rc=$_k1051_rc out=$(printf '%s' "$_k1051_out" | tr -d '\000-\037\177')) (#1051)"
+    fi
+    _k1051_hoseed="$WORK/globho/x/projA"
+    mkdir -p "$_k1051_hoseed"
+    _k1051_rc=0
+    _k1051_out=$(sh -c '
+    '"$_k1051_stubs"'
+    TARGETS="$2"
+    . "$3"
+    eval "$4"
+    eval "$5"
+    handover
+' sh "$WORK/unused-1051.conf" "$WORK/globho/x/proj?" \
+        "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/path-sane.sh" \
+        "$_k1051_gg" "$_k1051_ho" 2>&1) || _k1051_rc=$?
+    if [ "$_k1051_rc" -eq 1 ] &&
+        printf '%s' "$_k1051_out" | grep -qF 'path arguments must not contain glob characters' &&
+        ! printf '%s' "$_k1051_out" | grep -qF 'config handover on'; then
+        pass "config handover: a glob-char target is refused before the split, no handover run starts (#1051)"
+    else
+        fail "config handover glob gate broken (rc=$_k1051_rc out=$(printf '%s' "$_k1051_out" | tr -d '\000-\037\177')) (#1051)"
+    fi
+fi
+
 # --- issue #1071 M1: projects_remove renders the sanitized copy -------------
 # The remove path never runs project_path_sane — TARGETS is raw operator
 # argv, and the loop's display rows rendered $p verbatim (the not-found

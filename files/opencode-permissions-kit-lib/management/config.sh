@@ -605,8 +605,34 @@ projects_list() {
     return 0
 }
 
+# Glob-character gate over TARGETS (#1051): every path consumer below
+# word-splits TARGETS in an unquoted for loop — the split runs BEFORE
+# project_path_sane can refuse a value, so a token carrying glob
+# characters (* ? [) is PATHNAME-EXPANDED against the current directory
+# first: `projects add 'x/proj?'` with a sibling x/projA present would
+# register x/projA (and remove/handover would act on the match, the
+# handover consumer writing to the matched tree). Refuse the whole list
+# BEFORE the split — a metacharacter path cannot be expressed through
+# the word-split TARGETS plumbing, the same limit the parse-time
+# whitespace gate enforces (#370 a D5). The die also fires for menu
+# input (cases 1/2 feed ui_ask answers into the same functions) and
+# closes the config UI with the refusal row — accepted: the input is
+# unusable as typed and the message says why. The row renders the
+# sanitized copy (the complement form, the pr-01066 a A4 idiom); raw
+# TARGETS stays the gate's operand.
+_targets_glob_gate() {
+    case "$TARGETS" in
+        *[\*\?\[]*)
+            _tgg_show="$(printf '%s' "$TARGETS" | tr -c 'A-Za-z0-9_./-' '?')"
+            die "path arguments must not contain glob characters (* ? [): $_tgg_show" \
+                "— such a path expands against the current directory before the validity gate can refuse it"
+            ;;
+    esac
+}
+
 projects_add() {
     [ -z "$TARGETS" ] && die "Usage: config.sh projects add <path...>"
+    _targets_glob_gate
     sudo mkdir -p "$(dirname "$PROJECTS_CONF")"
     for p in $TARGETS; do
         if ! project_path_sane "$p"; then
@@ -685,6 +711,7 @@ projects_add() {
 
 projects_remove() {
     [ -z "$TARGETS" ] && die "Usage: config.sh projects remove <path...>"
+    _targets_glob_gate
     # Planted-directory gate (#1043, the #1035 W2 twin's shape): mv with
     # a DIRECTORY at the conf name relocates the staged file INSIDE it,
     # rc 0 — the flip "succeeds" with no conf at the name, the failure
@@ -1433,6 +1460,7 @@ _handover_rootless_hint() {
 }
 handover() {
     [ -z "$TARGETS" ] && die "Usage: config.sh handover <path...>"
+    _targets_glob_gate
     for p in $TARGETS; do
         if ! project_path_sane "$p"; then
             # Render strip (pr-01066 a A4, issue #1067, the projects_add
