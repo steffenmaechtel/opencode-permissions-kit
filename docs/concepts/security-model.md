@@ -136,8 +136,8 @@ from agent-writable surfaces there:
   `--continue` — the mid-rebase fires are the robust carrier). The
   lock-held commit forms (`-a`, a pathspec) fire `post-index-change`
   while git still holds `index.lock` — that heal lands on the old
-  index — so `git commit` rides `post-commit`, the one carrier after
-  its final index rename (issue
+  index — so `git commit` rides `post-commit`, the carrier that runs
+  after its final index rename (issue
   [#1086](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1086)).
   The global
   `core.hooksPath` doubles as defense in depth: repo hooks stop

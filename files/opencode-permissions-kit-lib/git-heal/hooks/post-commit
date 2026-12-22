@@ -20,14 +20,16 @@
 #                      agent edits). It does not fire when a
 #                      fresh-cache status writes nothing -- exactly
 #                      the no-flip case, so nothing is missed.
-#   post-commit        every `git commit`, --amend included. The one
-#                      carrier AFTER the commit's final index rename.
-#                      The lock-held forms (among them -a, --include,
+#   post-commit        every `git commit`, --amend included: it runs
+#                      AFTER the commit's final index rename. The
+#                      lock-held forms (among them -a, --include,
 #                      --only, a pathspec) write index.lock and fire
 #                      post-index-change while the lock is still held
 #                      -- that heal lands on the OLD index -- and git
-#                      renames the lock over index at the very end
-#                      (issue #1086).
+#                      renames the lock over index at the very end; in
+#                      these forms post-commit is the only hook that
+#                      fires after that rename (issue #1086; an
+#                      --amend fires post-rewrite as well).
 #
 # (There is no post-reset hook in git; post-index-change is that
 # family's real carrier -- measured live, #671 pilot.)

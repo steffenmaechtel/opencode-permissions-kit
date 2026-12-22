@@ -11,11 +11,11 @@ a2f13a54033850625db6ba6f92f8781e3d76d3a444a789bd14b544514aac42fb  files/opencode
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
 202556878ba07d22407bae3ca83d0bbb1efedabbe2a00737c33b3b6455e61592  files/opencode-permissions-kit-lib/git-heal/heal-index-head
-133897db838284e09e0f1700153a2694707ba1ab6352084f991a5c4e86ba27b8  files/opencode-permissions-kit-lib/git-heal/hooks/post-checkout
-133897db838284e09e0f1700153a2694707ba1ab6352084f991a5c4e86ba27b8  files/opencode-permissions-kit-lib/git-heal/hooks/post-commit
-133897db838284e09e0f1700153a2694707ba1ab6352084f991a5c4e86ba27b8  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
-133897db838284e09e0f1700153a2694707ba1ab6352084f991a5c4e86ba27b8  files/opencode-permissions-kit-lib/git-heal/hooks/post-merge
-133897db838284e09e0f1700153a2694707ba1ab6352084f991a5c4e86ba27b8  files/opencode-permissions-kit-lib/git-heal/hooks/post-rewrite
+c3c0392bb18e3c0416b944935c86e25e00c5e3a090eebb72f3f522bd7f58fd5e  files/opencode-permissions-kit-lib/git-heal/hooks/post-checkout
+c3c0392bb18e3c0416b944935c86e25e00c5e3a090eebb72f3f522bd7f58fd5e  files/opencode-permissions-kit-lib/git-heal/hooks/post-commit
+c3c0392bb18e3c0416b944935c86e25e00c5e3a090eebb72f3f522bd7f58fd5e  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
+c3c0392bb18e3c0416b944935c86e25e00c5e3a090eebb72f3f522bd7f58fd5e  files/opencode-permissions-kit-lib/git-heal/hooks/post-merge
+c3c0392bb18e3c0416b944935c86e25e00c5e3a090eebb72f3f522bd7f58fd5e  files/opencode-permissions-kit-lib/git-heal/hooks/post-rewrite
 b6d669e84f0471ddebdc9704f61d529ca929f4f44dc58610ddb522024f4c4312  files/opencode-permissions-kit-lib/management/config.sh
 bf004ef091d11589adb3d4c8fee9a317d4993bb83d4e7ab3a6ed4368481367b4  files/opencode-permissions-kit-lib/management/doctor.sh
 2c1ac71d9dbf88531ce9954be2e632fe2f65f5a6e77081bea8a16b315d45177d  files/opencode-permissions-kit-lib/management/status.sh
