@@ -3532,7 +3532,6 @@ fi
 # line would break the one-line contract — the gated refusal renders
 # nothing while the rc still fails the caller's capture.
 _rc=0
-_rc=0
 _out="$(sh -c '. "$1" >/dev/null 2>&1; PATH="$2"; UI_SILENT=1 ddev_migrate_home no-such-user-1047' _ "$MIG" "$_mh_w/bin" 2>&1)" || _rc=$?
 if [ "$_rc" -eq 1 ] && ! printf '%s' "$_out" | grep -qF "cannot resolve the home of"; then
     pass "UI_SILENT=1: the refusal row stays silent, rc 1 preserved (#1155 a A4)"

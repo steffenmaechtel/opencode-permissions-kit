@@ -1656,6 +1656,7 @@ if [ -n "$_1130_fn" ]; then
     _1130_run "${_1130_work:?}/gap/out"
     unset _1130_home_silent
     if grep -q "^WARN db dumps not checked — home of 'devuser' unresolvable" "${_1130_work:?}/gap/out" &&
+        grep -q 'no passwd entry' "${_1130_work:?}/gap/out" &&
         ! grep -q '^BAD' "${_1130_work:?}/gap/out"; then
         pass "manifest-present + unresolvable home: counted row, never a silent no-gap (#1155 a A3)"
     else

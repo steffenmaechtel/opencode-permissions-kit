@@ -502,10 +502,10 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
             # downstream consumers then fail past both designed arms:
             # getent silently empties and the REQUIRED home refusal
             # (issue #1047) exits naming the value — no /home/<flag> is
-            # invented — while sudo refuses with "unknown user <flag>"
-            # — its -u consumes the flag-shaped token as a value, so
-            # the error names a user that cannot exist, not a
-            # flag-parse error (#894 a Q2, #894 b B3). A shape-invalid
+            # invented — so the sudo that would then run never does
+            # (its -u would consume the flag-shaped token as a value,
+            # an error naming a user that cannot exist, not a
+            # flag-parse error — #894 a Q2, #894 b B3). A shape-invalid
             # conf value takes the same SUDO_USER rescue route as an
             # empty one (the log.sh F19 contract: silent, best-effort).
             case "$_kitsu" in
