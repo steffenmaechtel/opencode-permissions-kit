@@ -189,10 +189,10 @@ mkdir -p "$WORK/f21-lib/sh"
 cp "$REPO_FILES/sh/ddev-terminal.sh" "$WORK/f21-lib/sh/"
 _out=$(_core_run_f21 || true)
 if printf '%s' "$_out" | grep -qF "group 'grpname' (default user: devuser)" &&
-    printf '%s' "$_out" | grep -qF "cannot check — home '/home/devuser' of 'devuser' missing" &&
+    printf '%s' "$_out" | grep -qF "not checked — home of 'devuser' unresolvable" &&
     ! printf '%s' "$_out" | grep -qF "$(printf 'grp\tname')" &&
     ! printf '%s' "$_out" | grep -qF "$(printf 'dev\tuser')"; then
-    pass "core: conf-rendered group/default-user names print stripped (#846 F21)"
+    pass "core: conf-rendered group/default-user names print stripped (#846 F21, the #1047 row)"
 else
     fail "core: F21 strip arm (out=$(printf '%s' "$_out" | grep -E 'Sharing|ddev\(\) hook' | head -2)) (#846 F21)"
 fi

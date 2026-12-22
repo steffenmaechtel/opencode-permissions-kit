@@ -294,11 +294,21 @@ ddev_hosts_add() {
         dha_dev=""
     fi
 
-    # Home via getent, not /home/<user> (0.0.43a F12): relocated homes must
-    # still give ddev its real registry/config directory.
+    # Home via getent, REQUIRED (issue #1047): the old /home/<user>
+    # fallback pointed ddev at a guessed registry/config directory. An
+    # unusable getent or an unresolvable user refuses this command (raw
+    # stderr rows, this file's idiom) — the direct arm in
+    # _dha_hostname (empty dha_dev, caller IS the user) needs no home
+    # and stays refusal-free.
     dha_dev_h=""
-    [ -n "$dha_dev" ] && dha_dev_h=$(getent passwd "$dha_dev" 2>/dev/null | cut -d: -f6 || true)
-    [ -n "$dha_dev_h" ] || dha_dev_h="/home/$dha_dev"
+    if [ -n "$dha_dev" ]; then
+        dha_dev_h=$(getent passwd "$dha_dev" 2>/dev/null | cut -d: -f6 || true)
+        [ -n "$dha_dev_h" ] || {
+            echo "ddev-hosts: cannot resolve the home of '$dha_dev' (getent missing/broken or no passwd entry)" >&2
+            echo "  install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run" >&2
+            return 1
+        }
+    fi
 
     dha_bin="$(command -v ddev 2>/dev/null || true)"
     [ -n "$dha_bin" ] || { [ -x /usr/local/bin/ddev ] && dha_bin=/usr/local/bin/ddev; }

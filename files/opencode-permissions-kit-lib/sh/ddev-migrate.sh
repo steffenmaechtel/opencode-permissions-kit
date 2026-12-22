@@ -157,11 +157,24 @@ ddev_migrate_under_roots() {
 
 # ddev_migrate_home <user>
 # The user's home via getent, DDEV_MIG_DEV_HOME as override (keeps the
-# unit tests hermetic — never read a real user's registry there).
+# unit tests hermetic — never read a real user's registry there; the
+# override also short-circuits the REQUIRED refusal below, so a
+# getent-less test drive needs no stubbed user). REQUIRED (issue
+# #1047): the old /home/<name> fallback made a relocated home's
+# migration read a guessed registry — an empty capture returns 1 with
+# the named cause on stderr; the callers render their own skip/refuse
+# rows.
 ddev_migrate_home() {
+    if [ -n "${DDEV_MIG_DEV_HOME:-}" ]; then
+        printf '%s\n' "$DDEV_MIG_DEV_HOME"
+        return 0
+    fi
     dmh_h=$(getent passwd "$1" 2>/dev/null | cut -d: -f6 || true)
-    [ -n "$dmh_h" ] || dmh_h="/home/$1"
-    printf '%s\n' "${DDEV_MIG_DEV_HOME:-$dmh_h}"
+    [ -n "$dmh_h" ] || {
+        echo "ddev-migrate: cannot resolve the home of '$1' (getent missing/broken or no passwd entry)" >&2
+        return 1
+    }
+    printf '%s\n' "$dmh_h"
 }
 
 # ddev_migrate_projects <ddev-home> <root> [root ...]
@@ -280,7 +293,14 @@ ddev_migrate_gap() {
     dmg_have=$(grep -cE '^(OK|SKIP|FAIL)\|' "$dmg_stage" 2>/dev/null || true)
     rm -f "$dmg_stage" "$dmg_finderr" 2>/dev/null || true
     dmg_have=${dmg_have:-0}
-    dmg_now=$(ddev_migrate_projects "$(ddev_migrate_home "$dmg_dev")/.ddev" "$@" 2>/dev/null | grep -c . || true)
+    # The home capture is SEPARATE from the projects count (issue #1047):
+    # ddev_migrate_home refuses (rc 1 + named stderr row) on an
+    # unresolvable home — swallowed inside the old nested substitution it
+    # would have degraded the gap detector into "no gap", silently
+    # re-arming the very partial-export skip this function exists to
+    # surface.
+    dmg_home="$(ddev_migrate_home "$dmg_dev")" || return 1
+    dmg_now=$(ddev_migrate_projects "$dmg_home/.ddev" "$@" 2>/dev/null | grep -c . || true)
     dmg_now=${dmg_now:-0}
     [ "$dmg_now" -gt "$dmg_have" ] || return 1
     printf '%s %s %s\n' "$dmg_have" "$dmg_now" "$dmg_dir"
@@ -523,7 +543,13 @@ ddev_migrate_export() {
     }
     # The dev user's ddev home (DDEV_MIG_DEV_HOME override keeps the
     # unit tests hermetic — never read a real user's registry there).
-    dm_home=$(ddev_migrate_home "$dm_dev")
+    # REQUIRED (issue #1047): the resolver refuses an unresolvable home
+    # with its named stderr row — exporting against a guessed
+    # /home/<name> registry would silently export nothing.
+    dm_home=$(ddev_migrate_home "$dm_dev") || {
+        echo "  cannot resolve the developer home — cannot export databases."
+        return 1
+    }
     # Same silently-shrinking-dump-set duty for registry entries whose
     # approot dir is GONE (#824 D9; placement R-a1): the dir filter drops
     # them without a dump and the outside warning does not cover them —

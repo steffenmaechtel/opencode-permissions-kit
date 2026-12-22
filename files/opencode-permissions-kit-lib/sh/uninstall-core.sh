@@ -583,21 +583,24 @@ un_tui_plugins_remove() {
     # inert file-path entries older kits may have written into cli.json. The
     # additive manager leaves unmanaged/broken files untouched.
     if [ -x /usr/local/lib/opencode-permissions-kit/py/tui-register.py ]; then
-        # Developer home via getent (issue #192, V14 class): a root-shell
-        # install recorded root as the developer — /home/root never exists
-        # and the plugin cleanup would silently miss root's config dir.
+        # Developer home via getent, REQUIRED (issue #1047): no
+        # /home/<name> guess — the cleanup would sweep a guessed
+        # directory. An unresolvable home (below) and a gate-emptied
+        # DEFAULT_USER (#857 a F17) are the two loud recorded skips (the
+        # un_developer_user_gate contract); the agent's own entry still
+        # runs.
         _un_dev_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
-        [ -n "$_un_dev_home" ] || _un_dev_home="/home/$DEFAULT_USER"
-        # #857 a F17: a gate-emptied DEFAULT_USER degenerates the fallback
-        # to "/home/" — that loop entry would walk "/home/.config/opencode"
-        # (a plausible real location!) instead of the developer's config.
-        # The developer side skips RECORDED (the un_developer_user_gate
-        # contract: loud skips); the agent's own entry still runs.
         _un_dev_skip=0
         if [ -z "${DEFAULT_USER:-}" ]; then
             _un_dev_skip=1
             echo "WARN: developer config cleanup skipped — developer name unresolvable ('')" >&2
             log "dev config cleanup skipped: DEFAULT_USER unresolvable"
+        elif [ -z "$_un_dev_home" ]; then
+            echo "WARN: developer config cleanup skipped — home of '$DEFAULT_USER' unresolvable""\
+ (getent missing/broken or no passwd entry)" >&2
+            echo "      install the getent provider (Debian/Ubuntu: the libc-bin package)""\
+ and re-run the uninstall to remove their config" >&2
+            log "dev config cleanup skipped: no resolvable home for $DEFAULT_USER"
         fi
         for _un_dir in "/home/$OPENCODE_USER/.config/opencode" "$_un_dev_home/.config/opencode"; do
             # Display twin (#1075 Tier A pr 2): the WARNING rows below render

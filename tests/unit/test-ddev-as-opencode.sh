@@ -210,11 +210,12 @@ check_live "helper resolves the real ddev via PATH" "$HELPER" -q 'command -v dde
 check_live "helper falls back to /usr/local/bin/ddev" "$HELPER" -qF '/usr/local/bin/ddev'
 check_live "helper falls back to /usr/bin/ddev" "$HELPER" -qF '/usr/bin/ddev'
 check_live "helper exits 127 with a hint when ddev is missing" "$HELPER" -q 'exit 127'
-if live_src "$HELPER" | grep -qF 'export HOME="${OC_HOME:-/home/$OPENCODE_USER}"' &&
-    live_src "$HELPER" | grep -qF 'OC_HOME="$(getent passwd "$OPENCODE_USER"'; then
-    pass "helper re-sets HOME for the opencode user"
+if live_src "$HELPER" | grep -qF 'export HOME="$OC_HOME"' &&
+    live_src "$HELPER" | grep -qF 'OC_HOME="$(getent passwd "$OPENCODE_USER"' &&
+    live_src "$HELPER" | grep -qF 'cannot resolve the home of'; then
+    pass "helper re-sets HOME for the opencode user, REQUIRED with refusal (#1047)"
 else
-    fail "helper re-sets HOME for the opencode user"
+    fail "helper re-sets HOME for the opencode user (#1047)"
 fi
 check_live "helper re-sets XDG_RUNTIME_DIR" "$HELPER" -q 'XDG_RUNTIME_DIR'
 check_live "helper exports DOCKER_HOST for docker-rootless" "$HELPER" -q 'OPENCODE_DOCKER_HOST'

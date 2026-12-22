@@ -3500,5 +3500,53 @@ else
     fail "dm_missing pipeline block extractable (#1076 pr 3 drive skipped)"
 fi
 
+# --- ddev_migrate_home: the REQUIRED resolver (#1047) -----------------------------
+# Override short-circuits (NO getent consult — the hermeticity contract:
+# an absent getent with the override set still resolves), unresolvable
+# returns 1 with the named stderr row, resolvable prints the passwd
+# home. Arms run under a CONTROLLED PATH (tests/AGENTS.md "Test
+# sandbox"): the empty bin dir is the absent arm; the fake arm's bin
+# carries a hermetic FAKE getent plus the real cut (the capture pipe
+# member, the controlled-PATH rule).
+_mh_w="$(work_new)"
+mkdir -p "$_mh_w/bin" "$_mh_w/fake"
+_rc=0
+_out="$(PATH="$_mh_w/bin:/usr/bin:/bin" DDEV_MIG_DEV_HOME="$WORK/devhome" \
+    sh -c '. "$1" >/dev/null 2>&1; ddev_migrate_home no-such-user-1047' _ "$MIG" 2>&1)" || _rc=$?
+if [ "$_rc" -eq 0 ] && [ "$_out" = "$WORK/devhome" ]; then
+    pass "override short-circuits the resolver — no getent consult, no refusal (#1047)"
+else
+    fail "resolver override arm (rc=$_rc out=$_out) (#1047)"
+fi
+# PATH is set INSIDE the drive: a dash assignment prefix steers the
+# COMMAND LOOKUP too — `PATH=<empty-dir> sh` would die "sh: not found"
+# before the drive body ever runs.
+_rc=0
+_out="$(sh -c '. "$1" >/dev/null 2>&1; PATH="$2"; ddev_migrate_home no-such-user-1047' _ "$MIG" "$_mh_w/bin" 2>&1)" || _rc=$?
+if [ "$_rc" -eq 1 ] && printf '%s' "$_out" | grep -qF "cannot resolve the home of 'no-such-user-1047'"; then
+    pass "unresolvable home: the resolver returns 1 with the named stderr row (#1047)"
+else
+    fail "resolver refuse arm (rc=$_rc out=$_out) (#1047)"
+fi
+cat >"$_mh_w/fake/getent" <<'EOF'
+#!/bin/sh
+[ "$1" = passwd ] && printf 'mg-u:x:1000:1000::/home/mg-fake-1047:/bin/sh\n'
+EOF
+chmod 755 "$_mh_w/fake/getent"
+# the capture pipe reaches cut on the controlled PATH (the sandbox rule)
+_gw_cut="$(command -v cut 2>/dev/null || true)"
+{ [ -n "$_gw_cut" ] && ln -s "$_gw_cut" "$_mh_w/fake/cut"; } || true
+_rc=0
+_out="$(sh -c '. "$1" >/dev/null 2>&1; PATH="$2"; ddev_migrate_home mg-u' _ "$MIG" "$_mh_w/fake" 2>&1)" || _rc=$?
+if [ "$_rc" -eq 0 ] && [ "$_out" = "/home/mg-fake-1047" ]; then
+    pass "resolvable user: the resolver prints the passwd home (#1047)"
+else
+    fail "resolver success arm (rc=$_rc out=$_out) (#1047)"
+fi
+# the gap detector consumes the resolver rc SEPARATELY (no nested
+# substitution swallow — an unresolvable home must not read as "no gap")
+check_live "the gap detector keeps the home capture outside the count substitution (#1047)" \
+    "$MIG" -Fq 'dmg_home="$(ddev_migrate_home "$dmg_dev")" || return 1'
+
 rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
 suite_done "ddev-migrate tests"

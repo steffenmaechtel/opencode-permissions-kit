@@ -1386,43 +1386,56 @@ else
     fail "update.sh resolves DEFAULT_HOME via getent, no hardcoded usage site (${_up_bad:-no getent})"
 fi
 
-# --- DEFAULT_HOME probe fallback executes (#196 a T2) ----------------------------
-# The two resolution lines run with a stubbed getent: the miss arm MUST
-# land on the /home/<name> fallback, the hit arm MUST keep the passwd
-# home. Value pins — a deleted fallback or a broken getent line fails on
-# the VALUE, not just on a missing branch.
-_dh_lines="$(
-    sed -n '/^DEFAULT_HOME="\$(getent passwd/p' "$UPDATE"
-    sed -n '/^\[ -n "\$DEFAULT_HOME" \] || DEFAULT_HOME="\/home/p' "$UPDATE"
-)"
-if [ "$(printf '%s\n' "$_dh_lines" | wc -l | tr -d ' ')" = "2" ]; then
-    pass "DEFAULT_HOME resolution lines extractable from update.sh"
+# --- DEFAULT_HOME resolution executes (#196 a T2 heritage, #1047 flip) -----------
+# The resolution block runs with a stubbed getent: the miss arm MUST
+# REFUSE (rc 1, the named cause — the #1047 R posture; the old
+# /home/<name> fallback is gone), the hit arm MUST keep the passwd home,
+# the conf-emptied DEFAULT_USER arm MUST keep its designed skip
+# (DEFAULT_HOME stays empty, no refusal). Value/rc pins — a deleted
+# refusal or a broken getent line fails on the VALUE, not just on a
+# missing branch.
+_dh_block="$(sed -n '/^DEFAULT_HOME=""$/,/^fi$/p' "$UPDATE")"
+if [ "$(printf '%s\n' "$_dh_block" | wc -l | tr -d ' ')" -gt 2 ]; then
+    pass "DEFAULT_HOME resolution block extractable from update.sh"
     _dh_arm() {
         (
-            DEFAULT_USER="hku-dh"
-            DH_HOME="$1"
+            DEFAULT_USER="$1"
+            DH_HOME="$2"
             export DEFAULT_USER DH_HOME
             getent() { [ -n "$DH_HOME" ] && printf 'x:x:1000:1000::%s:/bin/sh\n' "$DH_HOME"; }
-            eval "$_dh_lines"
-            printf '%s\n' "$DEFAULT_HOME"
+            eval "$_dh_block"
+            # Sentinel prefix: a command substitution strips trailing
+            # newlines, so the conf-emptied arm's empty DEFAULT_HOME
+            # would arrive as an EMPTY capture — unassertable. The
+            # prefix makes every arm's value visible.
+            printf 'DEFAULT_HOME=[%s]\n' "$DEFAULT_HOME"
         )
     }
     _rc=0
-    _out=$(_dh_arm "") || _rc=$?
-    if [ "$_rc" -eq 0 ] && [ "$_out" = "/home/hku-dh" ]; then
-        pass "DEFAULT_HOME getent miss falls back to /home/<name> (executed)"
+    _out=$(_dh_arm hku-dh "" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 1 ] &&
+        printf '%s' "$_out" | grep -q "cannot resolve the home of 'hku-dh'" &&
+        ! printf '%s' "$_out" | grep -q '/home/hku-dh'; then
+        pass "DEFAULT_HOME getent miss refuses rc 1 with the named cause, no /home/<name> (#1047)"
     else
-        fail "DEFAULT_HOME getent miss falls back to /home/<name> (rc=$_rc out=$_out)"
+        fail "DEFAULT_HOME getent miss refuses (rc=$_rc out=$_out) (#1047)"
     fi
     _rc=0
-    _out=$(_dh_arm "/relocated/home") || _rc=$?
-    if [ "$_rc" -eq 0 ] && [ "$_out" = "/relocated/home" ]; then
+    _out=$(_dh_arm hku-dh "/relocated/home") || _rc=$?
+    if [ "$_rc" -eq 0 ] && printf '%s' "$_out" | grep -qF 'DEFAULT_HOME=[/relocated/home]'; then
         pass "DEFAULT_HOME getent hit keeps the passwd home (executed)"
     else
         fail "DEFAULT_HOME getent hit keeps the passwd home (rc=$_rc out=$_out)"
     fi
+    _rc=0
+    _out=$(_dh_arm "" "" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 0 ] && printf '%s' "$_out" | grep -qF 'DEFAULT_HOME=[]'; then
+        pass "conf-emptied DEFAULT_USER keeps the designed skip: DEFAULT_HOME empty, no refusal (#1047)"
+    else
+        fail "conf-emptied DEFAULT_USER arm drifted (rc=$_rc out=$_out) (#1047)"
+    fi
 else
-    fail "DEFAULT_HOME resolution lines extractable from update.sh"
+    fail "DEFAULT_HOME resolution block extractable from update.sh (#1047)"
 fi
 
 # id-probe sentinel value (#196 a T2): `|| echo 1` must yield exactly "1"

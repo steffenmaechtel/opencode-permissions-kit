@@ -1756,10 +1756,11 @@ update_binary_source_sane() {
     # log rows — the log arm is the log() channel scrub's, #1076 pr 1).
     _ubs_show="$(printf '%s' "$_ubs_loc" | tr -c 'A-Za-z0-9_./-' '?')"
     # Degenerate-base refusal (#1007 b B2; #1007 c A1 wording): a
-    # shape-invalid DEFAULT_USER EMPTIES the variable and /home/ becomes
-    # the home fallback — the WALK below would then classify every
-    # realistic path outside-base (probed: the `"$DEFAULT_HOME"/*` glob
-    # matches nothing single-slash, dash and bash alike), and the
+    # shape-invalid DEFAULT_USER EMPTIES the variable and update.sh
+    # resolves NO fallback home (issue #1047 — the pre-#1047 world had
+    # /home/ as the fallback, where the WALK below classified every
+    # realistic path outside-base; probed then: the `"$DEFAULT_HOME"/*`
+    # glob matches nothing single-slash, dash and bash alike), and the
     # ownership arm would refuse on the unresolvable identity with an
     # imprecise message. This arm fires first and gives the precise
     # fail-closed row — the upgrade skips (the kit update still
@@ -2308,8 +2309,9 @@ update_finalize_tui_files() {
     # pr-00900 b B1): the agent-addressed tui.json refresh above and the
     # registration below run regardless — only the developer-addressed
     # theme writes are gated. A conf-emptied DEFAULT_USER can never
-    # redirect them into /home/.config (the emptied state's
-    # DEFAULT_HOME fallback is "/home"), a missing developer home never
+    # redirect them into /home/.config (the emptied state's DEFAULT_HOME
+    # is empty — update.sh resolves no fallback home, issue #1047), a
+    # missing developer home never
     # into a nonexistent /home/<user> chain (pr-00900 c E3 splits the
     # two states' destinations). The two causes carry separate rows
     # (pr-00900 b B2), the shell-startup sibling's pattern.
