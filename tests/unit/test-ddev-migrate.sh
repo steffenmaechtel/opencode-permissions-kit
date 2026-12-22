@@ -114,7 +114,9 @@ outside|/var/tmp/opencode-ddev-mig-roots/srv/other/outside" "$RESULT"
 # foreign-registry perm-skew (-f true, open denied) would print awk's
 # open error into the diagnostics. Behavioral mode-000 drive: the
 # reader returns rc 0, empty output, silent. Channel-split: the
-# sibling registry drives capture 2>&1 — this arm owns the split.
+# sibling registry drives capture NO stderr at all (it leaks to the
+# suite stream) — this arm owns the split, and only its noise leg plus
+# the count floor below guard the fix's stderr behavior.
 # Non-root model: root reads mode 000 silently — disclosed skip.
 if [ "$(id -u)" != 0 ]; then
     mkdir -p "$WORK/noperm-home/.ddev"
