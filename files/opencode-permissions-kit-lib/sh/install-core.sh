@@ -103,7 +103,8 @@ install_reuse_group_guard() {
 # ddev discovery, rc hooks, the deny-all config and the TUI theme into
 # a shadow directory under a success banner (#958 class). getent is a
 # REQUIRED kit dependency: supported distros carry it always (glibc's
-# libc-bin, Alpine ships a standalone), so the refusal costs supported
+# libc-bin; Alpine ships one too but sits outside the support matrix),
+# so the refusal costs supported
 # hosts nothing — only an unusable getent or an unresolvable user
 # refuse. Two named causes, both loud: getent unusable means presence
 # AND executability failed (the shells disagree on a broken getent —
@@ -777,8 +778,9 @@ do_plan_phase() {
         # as the managed binary. Dev-home candidates are already closed
         # (#965: the pickup gate refuses every dev-home final-component
         # symlink, loud), so the resolution scopes to the other names;
-        # DEV_HOME is constructed non-empty (the /home/$DEFAULT_USER
-        # default), so the containment case cannot degenerate to `/*`.
+        # DEV_HOME is constructed non-empty (install_dev_home_resolve
+        # refuses every unresolvable-home case), so the containment
+        # case cannot degenerate to `/*`.
         # The suffix pattern is name-only (#968 W10, #1012 a A2) — a
         # checkout-tree wrapper classifies kit like the deployed one.
         _oc_loc_wrapper=0

@@ -2297,6 +2297,17 @@ _st_dbdump_gap() {
             ui_detail "the install-time export did not run or found nothing; bridge manually:"
             ui_detail "  sudo $LIBDIR/bin/ddev-migrate export $_stg_user <configured-root>"
         fi
+    elif ! ddev_migrate_home "$_stg_user" >/dev/null 2>&1; then
+        # REQUIRED residual (round a A3, issue #1153): the gap call above
+        # also fails when the home is unresolvable and the manifest is
+        # present and regular — the pre-#1153 world read that state as
+        # "no gap" and rendered nothing. The counted row is the verdict;
+        # the resolver's raw stderr echo (UI_SILENT-gated) stays the
+        # named cause. TAMPERED and no-manifest keep preempting (#1130),
+        # and a resolvable-home genuine no-gap stays row-free.
+        _mig_u_show="$(printf '%s' "$_stg_user" | tr -d '\000-\037\177')"
+        ui_kv_warn "db dumps" "not checked — home of '$_mig_u_show' unresolvable""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
     fi
 }
 _st_ddev_db_dumps() {

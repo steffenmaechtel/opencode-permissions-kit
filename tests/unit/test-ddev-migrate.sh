@@ -3528,6 +3528,17 @@ if [ "$_rc" -eq 1 ] && printf '%s' "$_out" | grep -qF "cannot resolve the home o
 else
     fail "resolver refuse arm (rc=$_rc out=$_out) (#1047)"
 fi
+# UI_SILENT-gated row (round a A4): under `opk status --short` the raw
+# line would break the one-line contract — the gated refusal renders
+# nothing while the rc still fails the caller's capture.
+_rc=0
+_rc=0
+_out="$(sh -c '. "$1" >/dev/null 2>&1; PATH="$2"; UI_SILENT=1 ddev_migrate_home no-such-user-1047' _ "$MIG" "$_mh_w/bin" 2>&1)" || _rc=$?
+if [ "$_rc" -eq 1 ] && ! printf '%s' "$_out" | grep -qF "cannot resolve the home of"; then
+    pass "UI_SILENT=1: the refusal row stays silent, rc 1 preserved (#1155 a A4)"
+else
+    fail "UI_SILENT refuse arm (rc=$_rc out=$_out) (#1155 a A4)"
+fi
 cat >"$_mh_w/fake/getent" <<'EOF'
 #!/bin/sh
 [ "$1" = passwd ] && printf 'mg-u:x:1000:1000::/home/mg-fake-1047:/bin/sh\n'

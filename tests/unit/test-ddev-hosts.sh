@@ -274,6 +274,8 @@ if [ "$_hosts_rc" -eq 1 ] && printf '%s' "$_hosts_out" | grep -qF "cannot resolv
 else
     fail "unresolvable dev home refuse (rc=$_hosts_rc out=$_hosts_out) (#1047)"
 fi
+check_live "the refusal row renders the stripped display twin (#1155 a A13)" \
+    "$HOSTS" -Fq '_dha_dev_show="$(printf'
 check_live "add is a no-op when nothing is missing" "$HOSTS" -q 'nothing to do'
 check_live "add prints a manual PowerShell fallback on failure" "$HOSTS" -q 'Add-Content'
 check "PowerShell hint uses a placeholder, never the interpolated hostname (0.0.39a S5)" \

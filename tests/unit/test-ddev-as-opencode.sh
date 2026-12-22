@@ -257,7 +257,12 @@ WF=$(mktemp -d)
 mkdir -p "$WF/stub"
 printf '#!/bin/sh\necho 4242\n' >"$WF/stub/id"
 printf '#!/bin/sh\necho "FAKE_DDEV_ARGS:$*"\necho "FAKE_DDEV_CWD:$(pwd)"\n' >"$WF/stub/ddev"
-chmod +x "$WF/stub/id" "$WF/stub/ddev"
+# The stub bin carries a getent answering the agent user (round a A1):
+# the REQUIRED home refusal sits before the cwd-fallback flow — a bare
+# host (no opencode user, CI runner) made the helper exit 1 there and
+# red the four fallback pins. Hermetic: never consults the host db.
+printf '#!/bin/sh\n[ "$1" = passwd ] && [ "$2" = opencode ] && printf "opencode:x:4242:4242::/home/opencode:/bin/sh\\n"\n' >"$WF/stub/getent"
+chmod +x "$WF/stub/id" "$WF/stub/ddev" "$WF/stub/getent"
 mkdir "$WF/locked"
 
 WF_OUT=$(cd "$WF" && PATH="$WF/stub:$PATH" sh "$HELPER" poweroff 2>&1) || true

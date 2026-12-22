@@ -1196,10 +1196,12 @@ esac
 # guessed directory under a success banner (#958 class) — an unusable
 # getent or an unresolvable user refuses this update instead, with the
 # named cause. The conf-gate-emptied DEFAULT_USER keeps its designed
-# arm (the developer-addressed sections skip loud below): DEFAULT_HOME
-# stays empty for them, no refusal here. The user name renders raw in
-# the rows: the shape gate above refused anything outside
-# A-Za-z0-9_.-.
+# arm (the developer-addressed sections take their designed skip arms
+# below — the WARN above is the announcement, pr-00900 b C2's map):
+# DEFAULT_HOME stays empty for them, no refusal here. The user name
+# renders raw in the rows: the shape gate above EMPTIED the value for
+# anything outside A-Za-z0-9_.- (invalid names never reach this
+# block), so nothing invalid renders raw.
 DEFAULT_HOME=""
 if [ -n "$DEFAULT_USER" ]; then
     DEFAULT_HOME="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"

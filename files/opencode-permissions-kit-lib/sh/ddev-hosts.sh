@@ -275,9 +275,10 @@ ddev_hosts_add() {
     # sibling contract): a flag-shaped value (`-n`, `-nu`) STEERS the
     # caller guard below — GNU id answers `id "-nu"` with rc 0 and
     # `id -u "-nu"` with the CALLER's NAME (not the numeric uid), so
-    # the guard self-passes, getent misses and /home/<flag> is
-    # invented for a sudo that then refuses with "unknown user <flag>"
-    # past both designed arms. Silent-empty like the root arm (the
+    # the guard self-passes, getent misses and the REQUIRED home
+    # refusal (issue #1047) names the value — no /home/<flag> is
+    # invented — for a sudo that then never runs. Silent-empty like
+    # the root arm (the
     # log.sh F19 contract): the emptied value takes the same
     # SUDO_USER rescue route below, best-effort.
     case "$dha_dev" in
@@ -304,7 +305,12 @@ ddev_hosts_add() {
     if [ -n "$dha_dev" ]; then
         dha_dev_h=$(getent passwd "$dha_dev" 2>/dev/null | cut -d: -f6 || true)
         [ -n "$dha_dev_h" ] || {
-            echo "ddev-hosts: cannot resolve the home of '$dha_dev' (getent missing/broken or no passwd entry)" >&2
+            # The row renders the STRIPPED display twin (the #921 idiom):
+            # dha_dev can arrive via the ungated SUDO_USER rescue — a
+            # control-byte value must not forge the transcript row; the
+            # raw value stays the getent operand above.
+            _dha_dev_show="$(printf '%s' "$dha_dev" | tr -d '\000-\037\177')"
+            echo "ddev-hosts: cannot resolve the home of '$_dha_dev_show' (getent missing/broken or no passwd entry)" >&2
             echo "  install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run" >&2
             return 1
         }

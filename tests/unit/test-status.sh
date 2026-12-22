@@ -1644,6 +1644,23 @@ if [ -n "$_1130_fn" ]; then
     else
         fail "dbdump getent-silent arm broken (#1047, out=$(cat "${_1130_work:?}/silent/out"))"
     fi
+    # Arm 6 (round a A3): manifest PRESENT + resolver rc 1 — the residual
+    # of the gap call's new refusal cause gets its own counted row (the
+    # pre-#1153 world read that state as "no gap" and rendered nothing).
+    mkdir -p "${_1130_work:?}/gap/dump"
+    printf 'OK|proj|\n' >"${_1130_work:?}/gap/dump/manifest.conf"
+    _mig_dir="${_1130_work:?}/gap/dump"
+    _1130_reg='proj|/home/some-user-max-mustermann/one'
+    _1130_home_silent=1
+    : >"${_1130_work:?}/gap/out"
+    _1130_run "${_1130_work:?}/gap/out"
+    unset _1130_home_silent
+    if grep -q "^WARN db dumps not checked — home of 'devuser' unresolvable" "${_1130_work:?}/gap/out" &&
+        ! grep -q '^BAD' "${_1130_work:?}/gap/out"; then
+        pass "manifest-present + unresolvable home: counted row, never a silent no-gap (#1155 a A3)"
+    else
+        fail "dbdump gap-arm silent shape (#1155 a A3, out=$(cat "${_1130_work:?}/gap/out"))"
+    fi
     rm -rf "${_1130_work:?}"
     # no state left behind for a later _st_dbdump_gap drive (#1131 a C3)
     unset _mig_dir _1130_reg _1130_work _1130_fn _1130_out

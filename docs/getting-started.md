@@ -10,10 +10,11 @@ Install the kit on your machine and verify that the agent runs separated.
   missing or broken. On an installed kit the group baseline degrades
   without it (no live counters —
   [the sharing group](concepts/sharing-group.md#re-applying-the-baseline))
-- `getent` — the kit resolves every user home through it; the installer
-  and `opk update` abort when it is missing or broken (every supported
-  distro ships it — glibc carries it in `libc-bin`, Alpine ships a
-  standalone binary)
+- `getent` — the kit resolves every user home through it; the installer,
+  `opk update`, the agent-side `ddev` wrapper, `opk ddev-hosts-add` and
+  `ddev-migrate` abort when it is missing or broken (every supported
+  distro ships it — glibc carries it in `libc-bin`; Alpine ships one
+  too but sits outside the support matrix)
 - `git` ≥ 2.30 — older versions warn, the installer never aborts over git
 - ddev ≥ 1.25, if ddev is installed (the installer aborts on older versions)
 

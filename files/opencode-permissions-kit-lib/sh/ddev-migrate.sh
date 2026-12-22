@@ -171,7 +171,12 @@ ddev_migrate_home() {
     fi
     dmh_h=$(getent passwd "$1" 2>/dev/null | cut -d: -f6 || true)
     [ -n "$dmh_h" ] || {
-        echo "ddev-migrate: cannot resolve the home of '$1' (getent missing/broken or no passwd entry)" >&2
+        # UI_SILENT-gated like the sibling finderr note (:277): under
+        # `opk status --short` the raw line would break the one-line
+        # contract — the consumers render their own counted rows.
+        if [ "${UI_SILENT:-0}" != 1 ]; then
+            echo "ddev-migrate: cannot resolve the home of '$1' (getent missing/broken or no passwd entry)" >&2
+        fi
         return 1
     }
     printf '%s\n' "$dmh_h"
