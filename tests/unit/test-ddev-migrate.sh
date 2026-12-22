@@ -107,6 +107,41 @@ assert_eq "registry parser reads name|approot pairs (quoted + unquoted)" \
 beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta
 outside|/var/tmp/opencode-ddev-mig-roots/srv/other/outside" "$RESULT"
 
+# pr-01163 c E1: the registry scanner's awk (and its list_has_db twin)
+# reads ddev conf yaml behind only a -f gate — the family stderr guard
+# applies here too: the registry arm runs as ANY user (bin
+# ddev-migrate registry is a read-only diagnostics arm), so a
+# foreign-registry perm-skew (-f true, open denied) would print awk's
+# open error into the diagnostics. Behavioral mode-000 drive: the
+# reader returns rc 0, empty output, silent. Channel-split: the
+# sibling registry drives capture 2>&1 — this arm owns the split.
+# Non-root model: root reads mode 000 silently — disclosed skip.
+if [ "$(id -u)" != 0 ]; then
+    mkdir -p "$WORK/noperm-home/.ddev"
+    printf 'project_info:\n  alpha:\n    approot: /tmp/x\n' >"$WORK/noperm-home/.ddev/project_list.yaml"
+    chmod 000 "$WORK/noperm-home/.ddev/project_list.yaml"
+    _nprc=0
+    _npout="$(sh -c '. "$1" && ddev_migrate_registry "$2"' _ "$MIG" \
+        "$WORK/noperm-home/.ddev" 2>"$WORK/noperm-registry.err")" || _nprc=$?
+    assert_eq "registry scan: an unreadable conf reads empty, fail-soft rc 0 (pr-01163 c E1)" \
+        "0" "$_nprc"
+    assert_eq "registry scan: an unreadable conf yields no rows (pr-01163 c E1)" \
+        "" "$_npout"
+    assert_eq "registry scan: an unreadable conf leaks no awk open noise (pr-01163 c E1)" \
+        "0" "$(grep -c 'Permission denied' "$WORK/noperm-registry.err" || true)"
+    rm -rf "${WORK:?}/noperm-home"
+else
+    echo "  pin skipped: the pr-01163 c E1 mode-000 leg needs an unprivileged reader (root reads mode 000)"
+fi
+# pr-01163 c E1 floor: BOTH ddev-migrate awk closings carry the family
+# stderr guard (the scanner + its list_has_db twin — the file's only
+# two "' \"$1\"" operand lines), counted through live_src so a reverted
+# OR full-line-commented guard drops the count and reds (a trailing
+# in-place comment stays live — the #244 h W6 residual).
+_mig_e1_n="$(live_src "$MIG" | grep -cF "' \"\$1\" 2>/dev/null" || true)"
+assert_eq "registry + has_db awk reads carry the family stderr guard, both sites (pr-01163 c E1)" \
+    "2" "$_mig_e1_n"
+
 # issue #1126 a A3 (pr-1126 round a): the registry approot reader
 # strips the yaml comment-after-value spelling and trims trailing
 # whitespace like its sibling scalar readers — a hand-edited registry

@@ -106,7 +106,7 @@ _ddev_migrate_scan_registry() {
                 if (name != "" && line != "") printf "%s|%s\n", name, line
             }
         }
-    ' "$1"
+    ' "$1" 2>/dev/null
     return 0
 }
 
@@ -467,7 +467,7 @@ _ddev_migrate_list_has_db() {
             next
         }
         END { if (found) print "yes"; else print "no" }
-    ' "$1"
+    ' "$1" 2>/dev/null
 }
 
 # ddev_migrate_has_db <approot> <dev-ddev-home>
