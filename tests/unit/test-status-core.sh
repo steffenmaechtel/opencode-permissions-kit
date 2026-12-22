@@ -237,10 +237,15 @@ fi
 # row and mutes the lockout warn, a foreign value names itself, and a
 # dev-owned index/HEAD under a heal-off state renders the counted
 # lockout warn with its fix hint.
+# #1086: the kit-pieces loop names the post-commit carrier too — an
+# entry silently dropped from the loop passes the gate on a half kit.
+check_live "status-core: the kit-pieces loop names post-commit (#1086)" \
+    "$LIB" -qF 'for _st_gh_h in post-merge post-checkout post-rewrite post-index-change post-commit; do'
 _ghs_stage() {
     mkdir -p "$WORK/ghs/lib/git-heal/hooks" "$WORK/ghs/devhome" "$WORK/ghs/root"
     cp "$REPO_FILES/git-heal/heal-index-head" "$WORK/ghs/lib/git-heal/"
     cp "$REPO_FILES/git-heal/hooks/post-checkout" "$WORK/ghs/lib/git-heal/hooks/"
+    cp "$REPO_FILES/git-heal/hooks/post-commit" "$WORK/ghs/lib/git-heal/hooks/"
     cp "$REPO_FILES/git-heal/hooks/post-index-change" "$WORK/ghs/lib/git-heal/hooks/"
     cp "$REPO_FILES/git-heal/hooks/post-merge" "$WORK/ghs/lib/git-heal/hooks/"
     cp "$REPO_FILES/git-heal/hooks/post-rewrite" "$WORK/ghs/lib/git-heal/hooks/"

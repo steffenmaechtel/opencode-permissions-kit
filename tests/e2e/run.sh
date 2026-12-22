@@ -233,8 +233,8 @@ check "2c: git safe.directory '*' set for the opencode user (issue #17)" \
 check "2c: agent git can read the dev-owned repository (no dubious ownership)" \
     E 'sudo -u opencode -H git -C /var/www/vhosts/perm-check log --oneline -1 >/dev/null 2>&1'
 # --- 2c/#671: the git heal hooks — deploy, lockout, on, heal, roundtrip ---
-check "2c: git-heal pieces deployed by the install (heal script + four hooks, #671)" \
-    E 'test -x /usr/local/lib/opencode-permissions-kit/git-heal/heal-index-head && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-merge && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-checkout && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-rewrite && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-index-change'
+check "2c: git-heal pieces deployed by the install (heal script + five hooks, #671)" \
+    E 'test -x /usr/local/lib/opencode-permissions-kit/git-heal/heal-index-head && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-merge && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-checkout && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-rewrite && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-index-change && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-commit'
 check "2c: sudoers carries the heal grant (dev -> root -> exact script, #671)" \
     E 'sudo grep -q "^dev ALL=(root) NOPASSWD: /usr/local/lib/opencode-permissions-kit/git-heal/heal-index-head \*$" /etc/sudoers.d/opencode-permissions-kit'
 check "2c: #671 — developer checkout flips index+HEAD dev-owned (lockout state)" \
@@ -267,6 +267,19 @@ check "2c: #671 — agent git add is green again after the heal" \
     E 'sudo -u opencode -H git -C /var/www/vhosts/perm-check add agent-file.txt'
 check "2c: #671 — the post-checkout hook re-heals the NEXT dev git op" \
     E 'cd /var/www/vhosts/perm-check && git checkout -q master && test "$(stat -c %U .git/index)" = "opencode" && test "$(stat -c %U .git/HEAD)" = "opencode"'
+# #1086: the lock-held commit form. git writes index.lock, fires
+# post-index-change while the lock is still held (that heal lands on
+# the OLD index) and renames the lock over index at the very end —
+# post-commit is the carrier after that rename. The commit is
+# PATHSPEC-limited: agent-file.txt is staged from the #671 arms and
+# must stay that way (the roundtrip arm below re-consumes it), and a
+# pathspec commit is the same lock-held class as -a. End state: the
+# index is agent-owned and the agent stages.
+check "2c: #1086 — a dev pathspec commit leaves the index agent-owned (post-commit heals after the final rename)" \
+    E 'cd /var/www/vhosts/perm-check && git checkout -q -B e2e-1086 master && echo a >c1086.txt && git add c1086.txt && git -c user.email=dev@example.com -c user.name=dev commit -qm e1086a -- c1086.txt && echo b >>c1086.txt && git -c user.email=dev@example.com -c user.name=dev commit -qm e1086b -- c1086.txt && test "$(stat -c %U .git/index)" = "opencode"'
+check "2c: #1086 — agent git add is green after the dev commit" \
+    E 'sudo -u opencode -H sh -c "echo c >> /var/www/vhosts/perm-check/c1086.txt && git -C /var/www/vhosts/perm-check add c1086.txt"'
+E 'cd /var/www/vhosts/perm-check && git reset -q HEAD -- c1086.txt && git checkout -q -- c1086.txt && git checkout -q master'
 # #840 leg 3, end-to-end: the ref-dir birth net. The gitdir's defaults
 # are stripped first (the documents.git incident shape — a baselined
 # root would otherwise carry the net by birth inheritance; root runs

@@ -100,8 +100,9 @@ DEFAULT_USER ALL=(opencode)  NOPASSWD: /usr/local/lib/opencode-permissions-kit/b
 DEFAULT_USER ALL=(opencode)  NOPASSWD: /usr/local/lib/opencode-permissions-kit/bin/ddev-as-opencode *
 
 # Git heal hooks (issue #671): the developer-side post-merge /
-# post-checkout / post-rewrite / post-index-change hooks (activated by
-# `opk git-heal on` through the developer's global core.hooksPath)
+# post-checkout / post-rewrite / post-index-change / post-commit hooks
+# (activated by `opk git-heal on` through the developer's global
+# core.hooksPath)
 # re-pin the measured operand metadata (.git/index, .git/HEAD and
 # the widened #678 carriers) to the opencode user after a developer
 # git operation flipped their ownership (git writes them via

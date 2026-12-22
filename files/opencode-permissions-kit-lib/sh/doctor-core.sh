@@ -686,10 +686,10 @@ doctor_git_heal() {
     # class); the ownership compares and the getent operand keep the
     # raw value.
     _dgh_devshow="$(printf '%s' "$_dgh_dev" | tr -d '\000-\037\177')"
-    # Kit pieces: heal script + four hooks under the library.
+    # Kit pieces: heal script + five hooks under the library.
     _dgh_ok=1
     [ -f "$_dgh_lib/git-heal/heal-index-head" ] || _dgh_ok=0
-    for _dgh_h in post-merge post-checkout post-rewrite post-index-change; do
+    for _dgh_h in post-merge post-checkout post-rewrite post-index-change post-commit; do
         [ -f "$_dgh_lib/git-heal/hooks/$_dgh_h" ] || _dgh_ok=0
     done
     # State: the developer's global gitconfig, read directly (rows stay

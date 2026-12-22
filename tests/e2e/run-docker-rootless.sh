@@ -253,8 +253,8 @@ echo "--- RL2b. Git heal hooks (#671) ---"
 # project add: the full lockout -> opt-in -> hook-heal cycle.
 E 'sudo git init -q /var/www/vhosts/rl-gh && sudo sh -c "cd /var/www/vhosts/rl-gh && git -c user.email=dev@example.com -c user.name=dev commit -q --allow-empty -m init" && sudo chown -R dev:dev /var/www/vhosts/rl-gh'
 E 'sudo opk config projects add /var/www/vhosts/rl-gh'
-check "RL2b: git-heal pieces deployed (heal script + four hooks, #671)" \
-    E 'test -x /usr/local/lib/opencode-permissions-kit/git-heal/heal-index-head && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-index-change'
+check "RL2b: git-heal pieces deployed (heal script + five hooks, #671)" \
+    E 'test -x /usr/local/lib/opencode-permissions-kit/git-heal/heal-index-head && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-index-change && test -x /usr/local/lib/opencode-permissions-kit/git-heal/hooks/post-commit'
 check "RL2b: sudoers carries the heal grant (dev -> root -> exact script, #671)" \
     E 'sudo grep -q "^dev ALL=(root) NOPASSWD: /usr/local/lib/opencode-permissions-kit/git-heal/heal-index-head \*$" /etc/sudoers.d/opencode-permissions-kit'
 check "RL2b: developer checkout flips index+HEAD dev-owned (lockout state, #671)" \
@@ -286,6 +286,17 @@ check "RL2b: agent git add is green again after the heal" \
     E 'sudo -u opencode -H git -C /var/www/vhosts/rl-gh add agent-file.txt'
 check "RL2b: the post-checkout hook re-heals the NEXT developer git op" \
     E 'cd /var/www/vhosts/rl-gh && git checkout -q master && test "$(stat -c %U .git/index)" = "opencode" && test "$(stat -c %U .git/HEAD)" = "opencode"'
+# #1086: the lock-held commit form (the run.sh 2c twin). git writes
+# index.lock, fires post-index-change while the lock is still held and
+# renames the lock over index at the very end — post-commit is the
+# carrier after that rename. PATHSPEC-limited like its twin:
+# agent-file.txt is staged and the merge arms below refuse over staged
+# state, so the agent's staged edit is returned to the tree first.
+check "RL2b: a dev pathspec commit leaves the index agent-owned (post-commit heals after the final rename, #1086)" \
+    E 'cd /var/www/vhosts/rl-gh && git checkout -q -B rl1086 master && echo a >c1086.txt && git add c1086.txt && git -c user.email=dev@example.com -c user.name=dev commit -qm rl1086a -- c1086.txt && echo b >>c1086.txt && git -c user.email=dev@example.com -c user.name=dev commit -qm rl1086b -- c1086.txt && test "$(stat -c %U .git/index)" = "opencode"'
+check "RL2b: agent git add is green after the dev commit (#1086)" \
+    E 'sudo -u opencode -H sh -c "echo c >> /var/www/vhosts/rl-gh/c1086.txt && git -C /var/www/vhosts/rl-gh add c1086.txt"'
+E 'cd /var/www/vhosts/rl-gh && git reset -q HEAD -- c1086.txt && git checkout -q -- c1086.txt && git checkout -q master'
 check "RL2b: the on-sweep healed ORIG_HEAD too (widened set, #678)" \
     E 'test "$(stat -c %U /var/www/vhosts/rl-gh/.git/ORIG_HEAD)" = "opencode"'
 # The #671 arm left agent-file.txt STAGED (this suite has no unstaging

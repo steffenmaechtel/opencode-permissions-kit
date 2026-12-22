@@ -176,7 +176,7 @@ opencode-permissions-kit-lib/bin/xdg-open 755
 # executed by path (the developer-side post-* hooks sudo into it via
 # the sudoers grant; it runs as root and chowns the measured operand
 # set -- .git/index, .git/HEAD and the widened #678 carriers, each
-# only when present -- back to the agent user), the four hook bodies
+# only when present -- back to the agent user), the five hook bodies
 # are executed by git itself through the developer's global
 # core.hooksPath (`opk git-heal on`) -- identical bytes, the filename
 # selects the event. 755 by the
@@ -184,6 +184,7 @@ opencode-permissions-kit-lib/bin/xdg-open 755
 # points at it. The core lib is sh/git-heal-core.sh (sourced, below).
 opencode-permissions-kit-lib/git-heal/heal-index-head 755
 opencode-permissions-kit-lib/git-heal/hooks/post-checkout 755
+opencode-permissions-kit-lib/git-heal/hooks/post-commit 755
 opencode-permissions-kit-lib/git-heal/hooks/post-index-change 755
 opencode-permissions-kit-lib/git-heal/hooks/post-merge 755
 opencode-permissions-kit-lib/git-heal/hooks/post-rewrite 755

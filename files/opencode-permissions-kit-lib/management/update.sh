@@ -345,6 +345,7 @@ opencode-permissions-kit-lib/bin/browser-bridge \
 opencode-permissions-kit-lib/bin/xdg-open \
 opencode-permissions-kit-lib/git-heal/heal-index-head \
 opencode-permissions-kit-lib/git-heal/hooks/post-checkout \
+opencode-permissions-kit-lib/git-heal/hooks/post-commit \
 opencode-permissions-kit-lib/git-heal/hooks/post-index-change \
 opencode-permissions-kit-lib/git-heal/hooks/post-merge \
 opencode-permissions-kit-lib/git-heal/hooks/post-rewrite \

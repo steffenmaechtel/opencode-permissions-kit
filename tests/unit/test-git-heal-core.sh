@@ -8,13 +8,15 @@
 #     rows ride the audit log since #820 G6), the successful heal's
 #     audit lines.
 #   files/opencode-permissions-kit-lib/git-heal/hooks/post-* -- the
-#     four identical developer-side hook bodies: byte-identity, the
+#     five identical developer-side hook bodies: byte-identity, the
 #     MEASURED carrier matrix (post-checkout on checkout/switch,
 #     post-index-change on add/reset/commit + stale-cache status, no
 #     fire on fresh-cache status, post-merge on ff-pull, post-rewrite
-#     on rebase, common-dir resolution for worktrees), the hard no-op
-#     outside kit-managed roots, projects.conf comment tolerance, and
-#     the fail-loud sudo-failed arm.
+#     on rebase, post-commit after the commit's final index rename --
+#     the #1086 END-state pins, which heal SAW which index --,
+#     common-dir resolution for worktrees), the hard no-op outside
+#     kit-managed roots, projects.conf comment tolerance, and the
+#     fail-loud sudo-failed arm.
 #   files/opencode-permissions-kit-lib/sh/git-heal-core.sh -- the
 #     `opk git-heal` logic: state machine (off/on/foreign/unknown),
 #     `on` (pieces gate, sudoers re-render, dev gitconfig write,
@@ -35,7 +37,11 @@ REPO_FILES="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib"
 HEAL="$REPO_FILES/git-heal/heal-index-head"
 HOOKS="$REPO_FILES/git-heal/hooks"
 CORE="$REPO_FILES/sh/git-heal-core.sh"
+INSTALL="$SCRIPT_DIR/../../files/install.sh"
+UPDATE="$REPO_FILES/management/update.sh"
+DEPLOY_LIB="$REPO_FILES/sh/deploy-lib.sh"
 DOCS_HEAL_HOWTO="$SCRIPT_DIR/../../docs/how-to/git-heal-hooks.md"
+DOCS_SECURITY_MODEL="$SCRIPT_DIR/../../docs/concepts/security-model.md"
 DOCS_FILES_REF="$SCRIPT_DIR/../../docs/reference/files.md"
 
 # Shared harness (issue #394): pass/fail/assert_eq + the work registry
@@ -1182,18 +1188,35 @@ check "docs: the reference page names the chown-failed row model (#833 a A1)" \
 # single-line fragment verified against the wrap).
 check "docs: the Limits list states the symlinked-.git enumeration boundary (#996 G5)" \
     grep -qF -- 'is outside that enumeration' "$DOCS_HEAL_HOWTO"
+# #1086: single-line fragments (the docs-pin rule -- house wrapping
+# splits phrases, the fragment stays on one line in both pages).
+check "docs: the how-to names post-commit as the git commit carrier (#1086)" \
+    grep -qF -- '`git commit` rides `post-commit`' "$DOCS_HEAL_HOWTO"
+check "docs: the security model names post-commit as the git commit carrier (#1086)" \
+    grep -qF -- '`git commit` rides `post-commit`' "$DOCS_SECURITY_MODEL"
+check "docs: the reference page counts five heal hook bodies (#1086)" \
+    grep -qF -- 'The five heal hook bodies' "$DOCS_FILES_REF"
 
 # --- 4. hook bodies: byte-identity -------------------------------------------------
 
 _ident=1
-for _h in post-merge post-rewrite post-index-change; do
+for _h in post-merge post-rewrite post-index-change post-commit; do
     cmp -s "$HOOKS/post-checkout" "$HOOKS/$_h" || _ident=0
 done
 if [ "$_ident" = 1 ]; then
-    pass "hooks: the four shipped bodies are byte-identical (filename selects the event)"
+    pass "hooks: the five shipped bodies are byte-identical (filename selects the event)"
 else
-    fail "hooks: body drift across post-merge/post-checkout/post-rewrite/post-index-change"
+    fail "hooks: body drift across post-merge/post-checkout/post-rewrite/post-index-change/post-commit"
 fi
+# #1086: the fifth body rides every deploy list -- install.sh's fetch
+# list, update's KIT_FILES and the deploy manifest's 755 row (executed
+# by git itself through core.hooksPath, like its four siblings).
+check_live "deploy: install.sh fetch list ships the post-commit hook (#1086)" "$INSTALL" \
+    -qF 'opencode-permissions-kit-lib/git-heal/hooks/post-commit'
+check_live "deploy: update.sh KIT_FILES ships the post-commit hook (#1086)" "$UPDATE" \
+    -qF 'opencode-permissions-kit-lib/git-heal/hooks/post-commit'
+check_live "deploy: the deploy manifest carries post-commit at 755 (#1086)" "$DEPLOY_LIB" \
+    -qF 'opencode-permissions-kit-lib/git-heal/hooks/post-commit 755'
 
 # --- 5. the carrier matrix (measured, not assumed — #671 pilot) --------------------
 # Scratch lib + stub sudo: the hooks resolve the shipped logic against
@@ -1204,7 +1227,7 @@ fi
 
 mkdir -p "$WORK/lib/git-heal/hooks" "$WORK/zone"
 cp "$HEAL" "$WORK/lib/git-heal/"
-for _h in post-merge post-checkout post-rewrite post-index-change; do
+for _h in post-merge post-checkout post-rewrite post-index-change post-commit; do
     cp "$HOOKS/$_h" "$WORK/lib/git-heal/hooks/"
 done
 printf '%s\n' "$WORK/zone" "# a comment line rides along (#660 M6)" "" >"$CONF"
@@ -1292,7 +1315,7 @@ fi
 _before=$(_mlog)
 _mgit commit -q -m c2
 if [ "$(_mlog)" -gt "$_before" ]; then
-    pass "matrix: commit's index write heals via post-index-change"
+    pass "matrix: the as-is commit's index write heals via post-index-change (the #1086 end-state pins sit in 5b)"
 else
     fail "matrix: commit did not fire a heal"
 fi
@@ -1374,12 +1397,107 @@ else
     fail "matrix: settled status fired on a re-imposed tie (clock-step guard broken)"
 fi
 
+# --- 5b. #1086: the END state, not the fire ---------------------------------------
+# post-index-change fires MID-commit for the lock-held commit forms
+# (`commit -a`, a pathspec): git writes index.lock, fires the hook while
+# the lock is still held and renames the lock over index at the very
+# end -- so that heal lands on the OLD index and the row-count pin above
+# is green either way. The pin therefore asks WHICH index a heal SAW: an
+# observing sudo stub logs the gitdir index's inode and the lock's
+# presence at heal time (the hooks pass one operand, the common gitdir),
+# and the assertion is "some heal run saw the FINAL index with the lock
+# gone". The inode alone discriminates -- the old index and index.lock
+# coexist, so they never share one. The as-is commit is the positive
+# control (true before #1086 as well); the pathspec commit and commit -a
+# ride post-commit, and the in-suite discrimination arm below executes
+# the red path with the file moved aside. External of the stub: stat.
+mkdir -p "$WORK/sbin-obs"
+cat >"$WORK/sbin-obs/sudo" <<'EOF'
+#!/bin/sh
+while [ $# -gt 0 ]; do
+    case "$1" in
+    -*) shift ;;
+    *) break ;;
+    esac
+done
+# $1 = the heal script, $2 = the common gitdir (the hooks' one operand)
+printf '%s %s\n' "$(stat -c %i -- "$2/index" 2>/dev/null || echo -)" \
+    "$([ -e "$2/index.lock" ] && echo lock || echo -)" >>"$GH_OBSERVE"
+exec "$@"
+EOF
+chmod +x "$WORK/sbin-obs/sudo"
+_mgit_obs() { # matrix-zone git with every heal observed by the stub
+    env PATH="$WORK/sbin-obs:$PATH" GH_OBSERVE="$WORK/observed" $(_gitenv) \
+        git -C "$WORK/zone/repo" "$@"
+}
+_saw_final() { # rc 0 when a logged heal run saw the index on disk NOW
+    grep -qxF "$(stat -c %i -- "$WORK/zone/repo/.git/index") -" "$WORK/observed"
+}
+
+echo k >"$WORK/zone/repo/k"
+: >"$WORK/observed"
+_mgit_obs add k
+_mgit_obs commit -q -m ck
+if _saw_final; then
+    pass "end state: a heal saw the final index of the as-is commit (control)"
+else
+    fail "end state: no heal saw the final index after the as-is commit"
+fi
+echo k2 >>"$WORK/zone/repo/k"
+: >"$WORK/observed"
+_mgit_obs commit -q -m ck2 -- k
+if _saw_final; then
+    pass "end state: a heal saw the final index of the pathspec commit -- post-commit after the final rename (#1086)"
+else
+    fail "end state: the pathspec commit healed only the old, locked-out index (#1086)"
+fi
+echo k3 >>"$WORK/zone/repo/k"
+: >"$WORK/observed"
+_mgit_obs commit -qam ck3
+if _saw_final; then
+    pass "end state: a heal saw the final index of commit -a -- post-commit after the final rename (#1086)"
+else
+    fail "end state: commit -a healed only the old, locked-out index (#1086)"
+fi
+if grep -q ' lock$' "$WORK/observed"; then
+    pass "end state: commit -a's mid-commit heal ran against the locked old index (the #1086 mechanism)"
+else
+    fail "end state: commit -a fired no mid-commit heal on the locked index (mechanism changed -- re-measure)"
+fi
+: >"$WORK/observed"
+_mgit_obs commit -q --amend -m ck3a
+if _saw_final; then
+    pass "end state: a heal saw the final index of commit --amend (post-rewrite, post-commit)"
+else
+    fail "end state: no heal saw the final index after commit --amend"
+fi
+# In-suite discrimination (the section 6 carrier idiom): without the
+# post-commit file the same commit -a leaves NO heal that saw the final
+# index -- the lockout the issue reports. An executed red path, never a
+# remembered one.
+mv "$WORK/lib/git-heal/hooks/post-commit" "$WORK/pc-aside"
+echo k4 >>"$WORK/zone/repo/k"
+: >"$WORK/observed"
+_mgit_obs commit -qam ck4
+if _saw_final; then
+    fail "discrimination: commit -a saw a final-index heal without post-commit (the end-state pin cannot discriminate)"
+else
+    pass "discrimination: without post-commit no heal sees the final index of commit -a (#1086)"
+fi
+mv "$WORK/pc-aside" "$WORK/lib/git-heal/hooks/post-commit"
+
 # Fast-forward pull: post-merge fires on --ff-only pulls (the pilot's
 # scratch-proven carrier). Advance origin/main from a throwaway branch,
 # keep local main behind, then pull --ff-only (no clone needed).
 git -C "$WORK/zone" init -q --bare origin.git
 _mgit remote add origin "$WORK/zone/origin.git"
+_before=$(_mlog)
 _mgit push -q origin main 2>/dev/null
+if [ "$(_mlog)" = "$_before" ]; then
+    pass "push fires no heal: a push writes no index and runs no kit hook (#1086)"
+else
+    fail "push fired a heal -- a carrier rides the push, re-measure (#1086)"
+fi
 _mgit checkout -q -b throwaway
 echo three >"$WORK/zone/repo/g"
 _mgit add g
@@ -2704,6 +2822,18 @@ else
     fail "core: pieces gate (rc=$_hr_rc out=$_out)"
 fi
 mv "$WORK/pm-aside" "$WORK/lib/git-heal/hooks/post-merge"
+
+# The #1086 fifth hook is load-bearing in the same gate: an absent
+# post-commit is a half kit too (the index would heal mid-commit only).
+mv "$WORK/lib/git-heal/hooks/post-commit" "$WORK/pc-aside"
+_hr_rc=0
+_out=$(_core_run '_git_heal_on') || _hr_rc=$?
+if [ "$_hr_rc" -eq 1 ] && printf '%s' "$_out" | grep -qF 'heal hooks incomplete'; then
+    pass "core: on refuses on incomplete kit pieces -- post-commit missing (#1086)"
+else
+    fail "core: pieces gate missed the absent post-commit hook (rc=$_hr_rc out=$_out) (#1086)"
+fi
+mv "$WORK/pc-aside" "$WORK/lib/git-heal/hooks/post-commit"
 
 # issue #810: the heal errors' bare root-requiring hints carry the sudo
 # prefix now (followable remediations — the house style of the sibling

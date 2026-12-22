@@ -299,7 +299,7 @@ untouched and the install/update rows say so loudly.
 | `/usr/local/lib/opencode-permissions-kit/bin/browser-bridge` | WSL browser bridge stand-in source (`wsl/` tree) |
 | `/usr/local/lib/opencode-permissions-kit/bin/xdg-open` | xdg-open fallback shim → `bin/browser-bridge` |
 | `/usr/local/lib/opencode-permissions-kit/git-heal/heal-index-head` | Root heal: measured operand set (#671, #678) |
-| `/usr/local/lib/opencode-permissions-kit/git-heal/hooks/` | The four heal hook bodies (`opk git-heal on`, #704 hint) |
+| `/usr/local/lib/opencode-permissions-kit/git-heal/hooks/` | The five heal hook bodies (`opk git-heal on`, #704 hint) |
 | `/usr/local/lib/opencode-permissions-kit/wsl/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe` | WSL bridge |
 | `/usr/local/lib/opencode-permissions-kit/sh/ddev-terminal.sh` | Sourced `ddev()` terminal function |
 | `/usr/local/lib/opencode-permissions-kit/sh/ddev-handover.sh` | Shared helper: `.ddev` + settings-dir chown |

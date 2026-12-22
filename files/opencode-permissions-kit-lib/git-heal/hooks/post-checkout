@@ -1,14 +1,15 @@
 #!/bin/sh
 # post-* hook -- opencode permissions kit, git heal hooks (#671,
-# operand set widened in #678).
+# operand set widened in #678, post-commit carrier added in #1086).
 #
 # After a developer git operation rewrote the heal's operand metadata
 # (.git/index, .git/HEAD and the measured lock+rename carriers --
 # heal-index-head's header carries the full list), trigger the narrow
 # root heal so the agent user keeps its main-checkout workflow (git
-# add / git switch / git merge). This body is installed four times --
-# post-merge, post-checkout, post-rewrite, post-index-change -- with
-# identical bytes; the filename selects the git event:
+# add / git switch / git merge). This body is installed five times --
+# post-merge, post-checkout, post-rewrite, post-index-change,
+# post-commit -- with identical bytes; the filename selects the git
+# event:
 #
 #   post-merge         pull/merge, including fast-forward pulls
 #   post-checkout      every checkout/switch (both -b and cross-commit)
@@ -19,6 +20,14 @@
 #                      agent edits). It does not fire when a
 #                      fresh-cache status writes nothing -- exactly
 #                      the no-flip case, so nothing is missed.
+#   post-commit        every `git commit`, --amend included. The one
+#                      carrier AFTER the commit's final index rename.
+#                      The lock-held forms (among them -a, --include,
+#                      --only, a pathspec) write index.lock and fire
+#                      post-index-change while the lock is still held
+#                      -- that heal lands on the OLD index -- and git
+#                      renames the lock over index at the very end
+#                      (issue #1086).
 #
 # (There is no post-reset hook in git; post-index-change is that
 # family's real carrier -- measured live, #671 pilot.)

@@ -46,7 +46,7 @@ printf 'OPENCODE_USER=root\nVERSION=9.9.9\n' >"$CONF"
 mkdir -p "$WORK/gh/lib/git-heal/hooks"
 cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/heal-index-head" \
     "$WORK/gh/lib/git-heal/"
-for _dgh_h in post-merge post-checkout post-rewrite post-index-change; do
+for _dgh_h in post-merge post-checkout post-rewrite post-index-change post-commit; do
     cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/hooks/$_dgh_h" \
         "$WORK/gh/lib/git-heal/hooks/"
 done
