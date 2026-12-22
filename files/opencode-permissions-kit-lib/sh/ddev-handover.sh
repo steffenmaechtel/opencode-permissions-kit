@@ -147,7 +147,7 @@ ddev_devowned_flagged() {
     # scalar and rejects the document, this reader reads the value —
     # pr-00868 b W1, the after-colon [[:space:]]* matches zero).
     sed -n 's/^["'\'']\{0,1\}disable_settings_management["'\'']\{0,1\}[[:space:]]*:[[:space:]]*//p' \
-        "$1/.ddev/config.yaml" | head -1 |
+        "$1/.ddev/config.yaml" 2>/dev/null | head -1 |
         sed 's/[[:space:]]#.*//;s/^#.*//' | tr -d ' \t\r' | grep -qxE 'true|True|TRUE'
 }
 

@@ -1150,6 +1150,37 @@ if sh -c '. "$1" && ! ddev_devowned_flagged "$2"' _ "$HANDOVER" "$FL_SPELL" 2>/d
 else
     fail "flagged reader: quoted value reads unflagged — yaml.v3-consistent (#844 a S1 reverses D11)"
 fi
+# #1161 behavioral: an unreadable config.yaml (mode 000 — a permission
+# flip between the -f probe and the read, or a root-owned config in a
+# mixed-ownership tree) must not leak sed's stderr onto the caller's
+# channel: the guarded read comes back empty and the reader stays
+# fail-soft UNFLAGGED (rc 1). The fixture carries flagged CONTENT, so a
+# readable fixture would answer rc 0 — the rc leg doubles as the
+# unreadability precondition. Channel-split: the sibling spelling
+# drives capture 2>/dev/null — this arm owns both channels. Non-root
+# model: a root runner reads mode 000 silently (no denial to observe)
+# — disclosed skip there, same discipline as the #1115 drives.
+if [ "$(id -u)" != 0 ]; then
+    FL_NOPERM="$HWORK/flag-noperm"
+    mkdir -p "$FL_NOPERM/.ddev"
+    printf 'type: typo3\ndisable_settings_management: true\n' >"$FL_NOPERM/.ddev/config.yaml"
+    chmod 000 "$FL_NOPERM/.ddev/config.yaml"
+    _flnp_rc=0
+    sh -c '. "$1" && ddev_devowned_flagged "$2"' _ "$HANDOVER" "$FL_NOPERM" \
+        2>"$HWORK/flag-noperm.err" || _flnp_rc=$?
+    assert_eq "flagged reader: an unreadable conf stays fail-soft unflagged (#1161)" \
+        "1" "$_flnp_rc"
+    assert_eq "flagged reader: an unreadable conf leaks no sed stderr (#1161)" \
+        "" "$(cat "$HWORK/flag-noperm.err")"
+else
+    echo "  pin skipped: the #1161 mode-000 leg needs an unprivileged reader (root reads mode 000)"
+fi
+# #1161 floor: the flag reader's conf read carries the family stderr
+# guard — site-tied needle (the "$1" operand is the flag reader's own,
+# no other reader reads through it), strip-riding through check_live:
+# a reverted OR commented-out guard reds its floor.
+check_live "the dev-owned flag reader's conf read carries the family stderr guard (#1161)" \
+    "$HANDOVER" -qF "\"\$1/.ddev/config.yaml\" 2>/dev/null | head -1"
 # Writer presence gate (issue #823 D1): a config already carrying the
 # key in a quoted-key or comment-suffixed spelling must be treated as
 # present — no duplicate insert (yaml.v3 uniqueKeys rejects it) and no
