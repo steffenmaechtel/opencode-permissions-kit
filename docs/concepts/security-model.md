@@ -635,10 +635,11 @@ every start while the carrier is missing. A bridge row whose carrier
 probe never loaded — the verdict's kit library missing, outdated or
 unreadable, or skipped by the source gate — degrades to a counted
 "not checked" row pointing at `sudo opk update` instead of claiming a
-missing wsl.conf carrier, whenever the opencode version is unknown or
-still in the carrier-serving range; a proven-safe version (1.x ≥
-1.18.33, 2.x ≥ 2.0.18) keeps its green "not needed" verdict, and a
-host without the stand-in keeps its red "missing" verdict.
+missing wsl.conf carrier, unless the opencode version is proven safe
+(1.x ≥ 1.18.33, 2.x ≥ 2.0.18): that version keeps its green "not
+needed" verdict with or without the stand-in, while a version that is
+not proven safe keeps the red "missing" verdict when the stand-in is
+gone.
 `OPK_BROWSER_BRIDGE_DEBUG=1`
 before a direct invocation traces the decision. Uninstall asks before
 removing the block and always removes the stand-in tree and the shim

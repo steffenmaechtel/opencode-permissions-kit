@@ -2621,8 +2621,9 @@ fi
 # an advisories-missing host never sources the lib and the verdict
 # degrades to its counted not-checked row on a stand-in-present host
 # (the red "missing" row when the stand-in is gone; issue #1052: the
-# carrier probe never loaded — and advisories-missing also unsets
-# ADV_VER, so the not-needed green cannot preempt here). Order pin
+# carrier probe never loaded — and advisories-missing never assigns
+# ADV_VER, its writers all sitting inside the present-branch, so the
+# not-needed green cannot preempt here). Order pin
 # over the extracted
 # function body (inline strip: a commented-out source must not count).
 _w12_fn="$(sed -n '/^status_section_advisories() {/,/^}/p' "$LIB")"

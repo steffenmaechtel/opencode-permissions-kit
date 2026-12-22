@@ -2700,9 +2700,11 @@ status_section_wsl2() {
             # renders green, never the stale alert — an unprovable shape
             # (unknown version, missing gate lib) keeps the red verdict
             # safe-side, never a false green (the bridge block above
-            # degrades only ITS OWN unprovable shape — the carrier
-            # probe's lib gone while the version is not proven safe —
-            # to the counted not-checked row, issue #1052; with the
+            # degrades only ITS OWN unprovable shape — the carrier probe
+            # unavailable, its lib missing, outdated or unreadable,
+            # while the version is not proven safe — to the counted
+            # not-checked row, or the red "missing" row when the
+            # stand-in is gone too, issue #1052; with the
             # bridge lib healthy, unknown versions keep the proven old
             # verdicts. opk update withheld the shim by the same
             # gate — the old version-blind verdict made status and

@@ -3320,9 +3320,10 @@ fi
 # reaches it, a proven-safe opencode version still rendering the
 # not-needed green ahead); one stays as designed (log.sh, a silent
 # best-effort audit line). The exact-wording class-set pin below (f)
-# counts NINE rows, not five: the family's ddev sites and the bridge
-# arm plus the later joiners named there (ddev-handover #199 a W1,
-# update-check #358, git-check, git-protection-core #764,
+# counts NINE rows, not five: the #165-spec ddev sites (ddev-terminal,
+# ddev-migrate, ddev-hosts) and the bridge arm plus the later joiners
+# named there (ddev-handover #199 a W1,
+# update-check #358, git-check #199 a W3, git-protection-core #764,
 # git-heal-core #777 review a S3) — advisories stays outside it by
 # its variant row wording. Behavioral per site: the extracted block against fixture
 # LIBDIRs — missing-lib arm (row fires, guarded body skipped) and
@@ -3877,8 +3878,8 @@ fi
 # from probes the unsourced bridge lib cannot supply — the OLD chain
 # fell through to the unprobed "stand-in only — no wsl.conf carrier"
 # mislabel whenever the lib was missing, unreadable, or skipped by the
-# advisories source gate AND the opencode version was unknown or in
-# the carrier-serving range (a proven-safe version rendered the
+# advisories source gate AND the opencode version was unknown or not
+# proven safe (a proven-safe version rendered the
 # not-needed green ahead of it, then as now — pinned by arm 5 below);
 # the mislabel's remedy pointed at the consent-gated wsl.conf instead
 # of re-deploying the lib. The not-checked
