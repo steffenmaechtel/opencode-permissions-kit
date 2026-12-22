@@ -162,6 +162,35 @@ assert_eq "--version sanitizes control bytes in the stamp (#846 F23)" "opk 0.0.4
 out="$(OPK_INSTALL_CONF="$WORK/install-ctl.conf" "$BIN/opk" 2>/dev/null | head -n 1)" || true
 assert_eq "the usage banner prints the sanitized stamp (#846 F23)" \
     "opencode permissions kit  v0.0.42?broken" "$out"
+# #1115: an unreadable conf (mode 000 — a permission flip between the
+# -f probe and the read) leaks no sed stderr: the guarded extraction
+# reads empty and the fallback stamp renders. Channel-split drive (the
+# arms above all capture 2>/dev/null — this arm owns both channels):
+# stdout asserts the stamp, stderr asserts empty. Non-root model: the
+# leak needs an unprivileged reader (a root runner reads mode 000
+# silently), so the arm is skipped there with a disclosed row.
+if [ "$(id -u)" != 0 ]; then
+    printf 'VERSION=9.9.9\n' >"$WORK/install-noperm.conf"
+    chmod 000 "$WORK/install-noperm.conf"
+    _m0_rc=0
+    _m0_out="$(OPK_INSTALL_CONF="$WORK/install-noperm.conf" \
+        "$BIN/opk" --version 2>"$WORK/noperm.err")" || _m0_rc=$?
+    assert_eq "--version over an unreadable conf exits 0 (#1115)" "0" "$_m0_rc"
+    assert_eq "--version over an unreadable conf falls back (#1115)" \
+        "opk 0.0.0" "$_m0_out"
+    assert_eq "--version over an unreadable conf prints no sed stderr (#1115)" \
+        "" "$(cat "$WORK/noperm.err")"
+else
+    echo "  pin skipped: the #1115 mode-000 leg needs an unprivileged reader (root reads mode 000)"
+fi
+# #1115 floors: each fixed extraction line carries the family stderr
+# guard — site-tied needles (key + operand + guard) over the shipped
+# bytes, strip-riding through check_live: a reverted OR commented-out
+# guard reds its floor.
+check_live "the --version stamp read carries the family stderr guard (#1115)" \
+    "$KIT" -qF "sed -n 's/^VERSION=//p' \"\$INSTALL_CONF\" 2>/dev/null"
+check_live "the ddev-hosts root arm's DEFAULT_USER read carries the family stderr guard (#1115)" \
+    "$KIT" -qF "sed -n 's/^DEFAULT_USER=//p' \"\$INSTALL_CONF\" 2>/dev/null"
 # The class siblings: the entry scripts sanitize the sourced stamp
 # before any render (banner + report rows), same at-source placement.
 check_live "status.sh sanitizes the sourced stamp before any render (#846 F23)" "$STATUS_SH" \

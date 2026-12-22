@@ -373,6 +373,12 @@ check_live "ddev-hosts dev leg shape-gates the conf DEFAULT_USER before the call
     "$HOSTS" \
     -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) dha_dev="" ;;'
 
+# #1115 floor: the dev leg's conf read carries the family stderr guard
+# (an unreadable conf reads empty into the shape gate below — no sed
+# stderr leak). Site-tied needle (key + operand + guard).
+check_live "ddev-hosts dev leg conf read carries the family stderr guard (#1115)" \
+    "$HOSTS" -qF "sed -n 's/^DEFAULT_USER=//p' \"\$dha_conf\" 2>/dev/null"
+
 # #896 (S1), behavioral: the DEV leg of the same command. A COMBINED
 # short-flag conf value (`-nu`) steers the caller guard — GNU id
 # answers `id "-nu"` rc 0 and `id -u "-nu"` with the CALLER's NAME

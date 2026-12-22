@@ -450,6 +450,13 @@ else
     fail "doctor DOCTOR_USER gate needle (the gate arm lost or drifted, #896 B1)"
 fi
 
+# #1115 floor: the DOCTOR_USER extraction carries the family stderr
+# guard — an unreadable conf (mode 000, a flip between the -f probe
+# and the read) reads empty into the refusal below instead of leaking
+# sed's stderr. Site-tied needle (key + operand + guard).
+check_live "the DOCTOR_USER extraction carries the family stderr guard (#1115)" \
+    "$LIB" -qF "sed -n 's/^OPENCODE_USER=//p' \"\$INSTALL_CONF\" 2>/dev/null"
+
 # #818 a G2, the doctor twin: the XDG-only home renders ON through the
 # XDG seam (a ~/.gitconfig-only reader said "unknown" while the hooks
 # were active). Inline subshell mirroring _dgh_run with the two

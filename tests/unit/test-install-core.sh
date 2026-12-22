@@ -4047,18 +4047,32 @@ if [ "$_b3_n" -eq 3 ]; then
 else
     fail "backend reader tail -1 count drifted ($_b3_n/3) (#1007 a B3)"
 fi
-# VERSION row reader: same join-idiom pin (the reader is a continuation
-# too after the ratchet wrap).
+# VERSION row reader: site-scoped span pin (the _ekv line + its pipe
+# continuation, joined) — since #1160 a S1 the reader carries the
+# family stderr guard between operand and pipe (the sixth family site,
+# the round-a census correction). The span pins guard → tail -1 in
+# sequence, site-tied by the _ekv extraction anchor: a guard loss or a
+# tail loss reds HERE, not vacuously at some other guarded site (the
+# first draft grepped the whole-file join, where every sibling's
+# 2>/dev/null | tail -1 satisfied the shape — cycle-v1 finding).
+_b3v_span="$(live_src "$LIB" | grep -A1 -F "_ekv=\$(sed -n 's/^VERSION=//p'" | tr '\n' ' ')"
 _b3v_n=0
-if printf '%s' "$_b3_j" |
-    grep -qE '_ekv=..sed -n .s/\^VERSION=//p. /etc/opencode-permissions-kit/install\.conf[[:space:]]*\|[[:space:]]+tail -1'; then
+if printf '%s' "$_b3v_span" |
+    grep -qE '2>/dev/null[[:space:]]*\|[[:space:]]+tail -1'; then
     _b3v_n=1
 fi
 if [ "$_b3v_n" -eq 1 ]; then
-    pass "VERSION row reader takes the last occurrence (#1007 a B3)"
+    pass "VERSION row reader takes the last occurrence, guarded (#1160 a S1)"
 else
-    fail "VERSION row reader lost its tail -1 (#1007 a B3)"
+    fail "VERSION row reader lost its tail -1 or its stderr guard (#1160 a S1)"
 fi
+# #1115 floor (round a S1): the VERSION row reader carries the family
+# stderr guard — an unreadable conf reads empty into the ui_atten row
+# below instead of leaking sed's stderr. Site-tied needle over the
+# shipped bytes; the /etc literal is the assertion's subject (bound:
+# shipped-bytes pin, the shipped line carries the literal operand).
+check_live "the VERSION row reader carries the family stderr guard (#1160 a S1)" \
+    "$LIB" -qF "sed -n 's/^VERSION=//p' /etc/opencode-permissions-kit/install.conf 2>/dev/null"
 
 # --- B2 adjacency pins (#1007 b C1): the re-checks bind to their copies ---
 # The round-a count pin sees deletions, not reorders: a re-check hoisted

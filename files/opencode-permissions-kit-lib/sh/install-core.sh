@@ -734,7 +734,7 @@ do_plan_phase() {
         [ -L /usr/local/bin/opencode ]; then
         _ekv="unknown"
         [ -f /etc/opencode-permissions-kit/install.conf ] &&
-            _ekv=$(sed -n 's/^VERSION=//p' /etc/opencode-permissions-kit/install.conf |
+            _ekv=$(sed -n 's/^VERSION=//p' /etc/opencode-permissions-kit/install.conf 2>/dev/null |
                 tail -1 | sed "s/^['\"]//;s/['\"]\$//")
         ui_atten "existing kit" "detected (v${_ekv:-?}) — update.sh is the usual upgrade path"
         if [ "$INTERACTIVE" = true ]; then
