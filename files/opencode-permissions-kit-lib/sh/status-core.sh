@@ -2894,56 +2894,80 @@ status_section_root_equiv() {
             -o -name podman.sock -o -name containerd.sock -o -name crio.sock \) 2>/dev/null)"
     fi
     sra_seen=""
-    for sra_s in $sra_sock_list; do
-        if [ ! -S "$sra_s" ]; then
-            # (#841) a plain [ -S ] skip conflates "not a socket" (ENOENT —
-            # the normal host shape, every listed default absent) with a
-            # probe FAILURE: under a non-traversable parent (restricted
-            # /var/lib/lxd, a 0710 runtime dir) the stat itself fails with
-            # EACCES and the socket rendered NO row at all — the section
-            # could close green over a degraded audit, the #569 M2 class
-            # the rc-2 arm below already covers for statable sockets.
-            # POSIX [ -S ] cannot split ENOENT from EACCES, so the failed
-            # test re-probes with the diagnostic captured (LC_ALL=C, the
-            # status_sudo_verdict discipline): Permission denied renders
-            # the counted unknown row (the same wording the rc-2 arm
-            # uses), every other rc (ENOENT, ENOTDIR) stays a silent skip.
-            sra_probe_out=$(LC_ALL=C ls -Ld "$sra_s" 2>&1)
-            sra_probe_rc=$?
-            if [ "$sra_probe_rc" -ne 0 ]; then
-                case "$sra_probe_out" in
-                    *"Permission denied"*)
-                        sra_unknown=$((sra_unknown + 1))
-                        ui_kv "socket" "$sra_s — unknown (cannot stat the socket)"
-                        ;;
-                esac
+    # The list mixes env-override entries and /mnt/wsl find output
+    # (filesystem-derived names): the unquoted `for` split was a
+    # PATHNAME-EXPANSION point — a socket path carrying glob characters
+    # (* ? [) reaches the split as a pattern and the shell substitutes
+    # matching paths for the typed name before the [ -S ] probe sees it
+    # (#1051). Iterate LINE-WISE from a temp file instead: `read` never
+    # expands what it reads, and the redirect keeps the loop in this
+    # shell (the sra_unknown/sra_finding tallies must not run in a
+    # pipe's subshell). tr converts the space/tab separators to the
+    # line boundaries the reader consumes — the split's word
+    # boundaries are preserved exactly.
+    sra_sock_file=$(mktemp) || sra_sock_file=""
+    if [ -n "$sra_sock_file" ]; then
+        printf '%s\n' "$sra_sock_list" | tr -s ' \t' '\n' >"$sra_sock_file"
+        while IFS= read -r sra_s; do
+            [ -n "$sra_s" ] || continue
+            if [ ! -S "$sra_s" ]; then
+                # (#841) a plain [ -S ] skip conflates "not a socket" (ENOENT —
+                # the normal host shape, every listed default absent) with a
+                # probe FAILURE: under a non-traversable parent (restricted
+                # /var/lib/lxd, a 0710 runtime dir) the stat itself fails with
+                # EACCES and the socket rendered NO row at all — the section
+                # could close green over a degraded audit, the #569 M2 class
+                # the rc-2 arm below already covers for statable sockets.
+                # POSIX [ -S ] cannot split ENOENT from EACCES, so the failed
+                # test re-probes with the diagnostic captured (LC_ALL=C, the
+                # status_sudo_verdict discipline): Permission denied renders
+                # the counted unknown row (the same wording the rc-2 arm
+                # uses), every other rc (ENOENT, ENOTDIR) stays a silent skip.
+                sra_probe_out=$(LC_ALL=C ls -Ld "$sra_s" 2>&1)
+                sra_probe_rc=$?
+                if [ "$sra_probe_rc" -ne 0 ]; then
+                    case "$sra_probe_out" in
+                        *"Permission denied"*)
+                            sra_unknown=$((sra_unknown + 1))
+                            ui_kv "socket" "$sra_s — unknown (cannot stat the socket)"
+                            ;;
+                    esac
+                fi
+                continue
             fi
-            continue
-        fi
-        # dedup (symlinked paths resolve to the same socket)
-        sra_r=$(readlink -f "$sra_s" 2>/dev/null || echo "$sra_s")
-        case " $sra_seen " in *" $sra_r "*) continue ;; esac
-        sra_seen="$sra_seen $sra_r"
-        status_sock_agent_reachable "$sra_s" "$sra_groups" "$sra_groups_rc"
-        sra_s_rc=$?
-        if [ "$sra_s_rc" -eq 0 ]; then
-            ui_kv_bad "socket" "$sra_s — AGENT-REACHABLE (root-equivalent daemon)"
-            sra_finding=true
-        elif [ "$sra_s_rc" -eq 2 ]; then
-            # #569 M2 class sweep: uncounted unknown, never a counted green
-            # over a probe that never ran. #594: rc 2 has two causes now —
-            # name the one the caller knows (a dead id -nG probe is not a
-            # socket-stat failure; the groups row above already names it).
-            sra_unknown=$((sra_unknown + 1))
-            if [ "$sra_groups_rc" -ne 0 ]; then
-                ui_kv "socket" "$sra_s — unknown (cannot resolve agent groups)"
+            # dedup (symlinked paths resolve to the same socket)
+            sra_r=$(readlink -f "$sra_s" 2>/dev/null || echo "$sra_s")
+            case " $sra_seen " in *" $sra_r "*) continue ;; esac
+            sra_seen="$sra_seen $sra_r"
+            status_sock_agent_reachable "$sra_s" "$sra_groups" "$sra_groups_rc"
+            sra_s_rc=$?
+            if [ "$sra_s_rc" -eq 0 ]; then
+                ui_kv_bad "socket" "$sra_s — AGENT-REACHABLE (root-equivalent daemon)"
+                sra_finding=true
+            elif [ "$sra_s_rc" -eq 2 ]; then
+                # #569 M2 class sweep: uncounted unknown, never a counted green
+                # over a probe that never ran. #594: rc 2 has two causes now —
+                # name the one the caller knows (a dead id -nG probe is not a
+                # socket-stat failure; the groups row above already names it).
+                sra_unknown=$((sra_unknown + 1))
+                if [ "$sra_groups_rc" -ne 0 ]; then
+                    ui_kv "socket" "$sra_s — unknown (cannot resolve agent groups)"
+                else
+                    ui_kv "socket" "$sra_s — unknown (cannot stat the socket)"
+                fi
             else
-                ui_kv "socket" "$sra_s — unknown (cannot stat the socket)"
+                ui_kv_ok "socket" "$sra_s — present, not agent-reachable"
             fi
-        else
-            ui_kv_ok "socket" "$sra_s — present, not agent-reachable"
-        fi
-    done
+        done <"$sra_sock_file"
+        rm -f "$sra_sock_file"
+    else
+        # Loud but never fatal (the #674 b D3 shape): a swallowed mktemp
+        # failure would silently drop the socket rows this section exists
+        # to show — the degraded audit counts as unknown (the #822 U6
+        # discipline), never as the clean negative.
+        sra_unknown=$((sra_unknown + 1))
+        ui_kv "socket" "unknown — mktemp failed (is \$TMPDIR writable?) — socket scan skipped"
+    fi
 
     # Windows interop: with a world-executable /mnt/c the agent can run Windows
     # binaries as the Windows session user (no Linux root, but full Windows

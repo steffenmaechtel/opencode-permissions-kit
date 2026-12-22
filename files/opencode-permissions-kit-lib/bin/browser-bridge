@@ -73,7 +73,6 @@ _bb_trace="invoked as $(id -un 2>/dev/null || echo '?') uid=$(id -u 2>/dev/null 
 # the format).
 _bb_dbg "$(printf '%s' "$_bb_trace" 2>/dev/null | tr -d '\000-\037\177' 2>/dev/null || printf '%s' "$_bb_trace")"
 
-_opk_real=""
 if [ -n "${OPK_WSL_C_ROOT:-}" ]; then
     _opk_roots=${OPK_WSL_C_ROOT}
 else
@@ -81,64 +80,82 @@ else
         ($3 == "drvfs" || $3 == "9p") && $1 ~ /^[Cc]:/ { print $2 }
     ' /proc/mounts 2>/dev/null || true) /mnt/c"
 fi
-for _opk_root in $_opk_roots; do
-    # Kernel escaping (issue #995 W6): /proc/mounts escapes the bytes
-    # that would break the mount-table format — a space in the mount
-    # point prints as \040 (a tab \011, a literal backslash \134) — so
-    # the raw $2 above never matches a space-bearing root and the
-    # stand-in degraded to the /mnt/c fallback. The list keeps the
-    # ESCAPED form (no raw whitespace, so the word-split above stays
-    # true); each item unescapes AFTER the split. \012 (newline) stays
-    # escaped: a newline-bearing root cannot survive the line-based
-    # unescape or this loop, it keeps the fallback (fail-safe). The
-    # backslash rule is a SINGLE-PASS scan that builds the decode in a
-    # separate variable, never a gsub and never a rescan of its own
-    # output: gsub's replacement-string backslash handling is
-    # POSIX-undefined and mode-dependent (default gawk 5.2.1 and mawk
-    # 1.3.4 both emit the escaped pair literally, gawk --posix folds it
-    # to one — measured 2026-12-12, #1049 a C1), and a rescan loop
-    # over-decodes a name whose literal bytes contain "\134" (kernel
-    # \134134 — a literal-name backslash followed by 134 — decoded to
-    # "\" by the naive loop, #1049 a B1). Scanning rest and appending
-    # to out re-matches only against INPUT bytes. A decode-first
-    # spelling would additionally let the planted backslash re-match
-    # the \040 rule (a root whose literal name is "\040" would decode
-    # as a space).
-    _opk_root=$(printf '%s' "$_opk_root" | awk '
-        {
-            gsub(/\\040/, " ")
-            gsub(/\\011/, "\t")
-            out = ""
-            rest = $0
-            while ((i = index(rest, "\\134")) > 0) {
-                out = out substr(rest, 1, i - 1) "\\"
-                rest = substr(rest, i + 4)
+# Glob-off around the split (#1051): the word-split is the list's
+# contract (space-separated roots; the escaped form below keeps it
+# split-safe), but pathname expansion must stay OFF across it — a
+# mount point (or an OPK_WSL_C_ROOT test value) whose name carries
+# glob characters (* ? [) reaches the unquoted expansion as a PATTERN,
+# and the shell substitutes matching paths for the typed token before
+# the probe sees it. The loop therefore runs in a SUBSHELL with `set
+# -f` (the ddev_hosts_missing idiom, #824 D3 / #881 WO-2): the
+# subshell confines the glob-off — a caller's own `set -f` state is
+# untouched, and an errexit mid-loop cannot skip a restore — and the
+# chosen root crosses back as the subshell's stdout (one line: the
+# scan breaks on the first match). _bb_dbg writes to stderr, so the
+# debug trace never lands in the capture. The escaped-form contract
+# (no raw whitespace in the list, per-item decode after the split)
+# and the /mnt/c fallback arm are unchanged.
+_opk_real="$(
+    set -f
+    for _opk_root in $_opk_roots; do
+        # Kernel escaping (issue #995 W6): /proc/mounts escapes the bytes
+        # that would break the mount-table format — a space in the mount
+        # point prints as \040 (a tab \011, a literal backslash \134) — so
+        # the raw $2 above never matches a space-bearing root and the
+        # stand-in degraded to the /mnt/c fallback. The list keeps the
+        # ESCAPED form (no raw whitespace, so the word-split above stays
+        # true); each item unescapes AFTER the split. \012 (newline) stays
+        # escaped: a newline-bearing root cannot survive the line-based
+        # unescape or this loop, it keeps the fallback (fail-safe). The
+        # backslash rule is a SINGLE-PASS scan that builds the decode in a
+        # separate variable, never a gsub and never a rescan of its own
+        # output: gsub's replacement-string backslash handling is
+        # POSIX-undefined and mode-dependent (default gawk 5.2.1 and mawk
+        # 1.3.4 both emit the escaped pair literally, gawk --posix folds it
+        # to one — measured 2026-12-12, #1049 a C1), and a rescan loop
+        # over-decodes a name whose literal bytes contain "\134" (kernel
+        # \134134 — a literal-name backslash followed by 134 — decoded to
+        # "\" by the naive loop, #1049 a B1). Scanning rest and appending
+        # to out re-matches only against INPUT bytes. A decode-first
+        # spelling would additionally let the planted backslash re-match
+        # the \040 rule (a root whose literal name is "\040" would decode
+        # as a space).
+        _opk_root=$(printf '%s' "$_opk_root" | awk '
+            {
+                gsub(/\\040/, " ")
+                gsub(/\\011/, "\t")
+                out = ""
+                rest = $0
+                while ((i = index(rest, "\\134")) > 0) {
+                    out = out substr(rest, 1, i - 1) "\\"
+                    rest = substr(rest, i + 4)
+                }
+                print out rest
             }
-            print out rest
-        }
-    ' 2>/dev/null) || true
-    # Serves the raw-empty case AND a dead awk (|| true above yields
-    # empty — the item is skipped). Under a dead awk the /mnt/c
-    # fallback flows through the same dead decode and is skipped too:
-    # the run degrades to the no-op path, nothing carries on
-    # (#1049 b A1).
-    [ -n "$_opk_root" ] || continue
-    _opk_candidate="$_opk_root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
-    # Display twin (#1076 pr 3, the fold's proc-derived trace rows — the
-    # ledger's third row was absorbed by the :73 trace scrub): the
-    # mount-scan value is /proc/mounts-derived (kernel output) on the
-    # debug-gated stderr trace — the trace-scrub degradation idiom
-    # (C0+DEL, degrade to the raw value when tr is unavailable, the
-    # fail-soft debug path). Raw $_opk_candidate stays the -x probe's
-    # and exec's operand.
-    _opk_candidate_show="$(printf '%s' "$_opk_candidate" 2>/dev/null |
-        tr -d '\000-\037\177' 2>/dev/null || printf '%s' "$_opk_candidate")"
-    if [ -x "$_opk_candidate" ]; then
-        _opk_real="$_opk_candidate"
-        break
-    fi
-    _bb_dbg "not executable by this caller: $_opk_candidate_show"
-done
+        ' 2>/dev/null) || true
+        # Serves the raw-empty case AND a dead awk (|| true above yields
+        # empty — the item is skipped). Under a dead awk the /mnt/c
+        # fallback flows through the same dead decode and is skipped too:
+        # the run degrades to the no-op path, nothing carries on
+        # (#1049 b A1).
+        [ -n "$_opk_root" ] || continue
+        _opk_candidate="$_opk_root/Windows/System32/WindowsPowerShell/v1.0/powershell.exe"
+        # Display twin (#1076 pr 3, the fold's proc-derived trace rows — the
+        # ledger's third row was absorbed by the :73 trace scrub): the
+        # mount-scan value is /proc/mounts-derived (kernel output) on the
+        # debug-gated stderr trace — the trace-scrub degradation idiom
+        # (C0+DEL, degrade to the raw value when tr is unavailable, the
+        # fail-soft debug path). Raw $_opk_candidate stays the -x probe's
+        # and exec's operand.
+        _opk_candidate_show="$(printf '%s' "$_opk_candidate" 2>/dev/null |
+            tr -d '\000-\037\177' 2>/dev/null || printf '%s' "$_opk_candidate")"
+        if [ -x "$_opk_candidate" ]; then
+            printf '%s\n' "$_opk_candidate"
+            break
+        fi
+        _bb_dbg "not executable by this caller: $_opk_candidate_show"
+    done
+)"
 
 if [ -n "$_opk_real" ]; then
     _bb_dbg "forwarding to $(printf '%s' "$_opk_real" 2>/dev/null |

@@ -35,6 +35,12 @@ the agent group-write over that one file. A path that does not exist
 yet is still accepted, so you can register a project directory before
 creating it.
 
+Glob characters (`*`, `?`, `[`) in a path argument are refused outright
+(`projects add`, `projects remove`, `config handover`) — the shell would
+expand them against the current directory before validation runs, and
+`projects add` could then register a different path than the one you
+typed. Quote paths and keep metacharacters out of them.
+
 The kit's **own surfaces in your home are never project roots** —
 `~/.opencode` (the binary the installer picks up from there and later
 executes as root), `~/.config/opencode`, `~/.config/openchamber` and

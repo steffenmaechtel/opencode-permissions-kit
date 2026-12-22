@@ -813,14 +813,15 @@ if ! printf '%s' "$_u6out_live" | grep -qF 'incomplete — ' &&
 else
     fail "result row: healthy audit must not render incomplete (out=$(printf '%s' "$_u6out_live" | tail -4))"
 fi
-# source wiring: the five transient unknown arms count (the win-interop
-# geometry-unknown is deliberately uncounted, #838 a C2), and the closing
+# source wiring: the six transient unknown arms count (the win-interop
+# geometry-unknown is deliberately uncounted, #838 a C2; the #1051
+# mktemp-failure arm is the sixth), and the closing
 # row gates on the counter (comment-stripped presence legs + the count)
 if live_src "$STATUS_CORE" | grep -qF 'sra_unknown=$((sra_unknown + 1))' &&
-    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 5 ] &&
+    [ "$(live_src "$STATUS_CORE" | grep -cF 'sra_unknown=$((sra_unknown + 1))')" -eq 6 ] &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_warn "result" "incomplete — $sra_unknown probe(s) unknown, not a clean negative"' &&
     live_src "$STATUS_CORE" | grep -qF 'ui_kv_ok "result" "no root-equivalent access found for $OPENCODE_USER"'; then
-    pass "result row wiring: 5 transient arms count, closing row gates on the counter (#822 U6, #838 a C2, #841)"
+    pass "result row wiring: 6 transient arms count, closing row gates on the counter (#822 U6, #838 a C2, #841, #1051)"
 else
     fail "result row wiring: unknown arms/counter gate drifted (#822 U6)"
 fi
@@ -828,6 +829,90 @@ fi
 # status.sh exits before the sections whenever installed=false, so the
 # gate was unreachable in every not-installed shape and silently skipped
 # the audit on its only reachable trigger (an installed host)
+
+# --- 1c4. #1051: glob characters in the socket list never pathname-expand --
+# ROOT_EQUIV_SOCKS and the /mnt/wsl find output flowed the unquoted for
+# split as PATTERNS: a token carrying ? * [ expanded against the
+# filesystem before the [ -S ] probe (the bridge twin's live shape, the
+# #1051 triage probe). The list now iterates line-wise from a temp file
+# (`read` never expands). Discriminating fixture: the override pattern
+# names ONLY a real, world-writable sibling socket — a glob-expanding
+# split would probe the sibling and flag it AGENT-REACHABLE; the literal
+# token cannot exist, so the run must never name the sibling (the ENOENT
+# skip). The positive control run (direct override, same extracted
+# section) proves the loop-probe machinery actually iterates — the
+# negative leg alone would stay green over a scan that never ran.
+_glob_sock="$WORK/root-sock"
+python3 - "$_glob_sock" <<'PYEOF'
+import socket, sys
+s = socket.socket(socket.AF_UNIX)
+s.bind(sys.argv[1])
+s.listen(1)
+PYEOF
+chmod 666 "$_glob_sock" 2>/dev/null
+_glob_out=$(
+    (
+        set -u
+        set +e
+        . "$UI_LIB"
+        OPENCODE_USER="root"
+        ROOT_EQUIV_SOCKS="$WORK/ro?t-sock"
+        eval "$AUDIT_SECTION"
+        status_section_root_equiv
+        exit 0
+    ) 2>&1
+) || true
+_globpos_out=$(
+    (
+        set -u
+        set +e
+        . "$UI_LIB"
+        OPENCODE_USER="root"
+        ROOT_EQUIV_SOCKS="$_glob_sock"
+        eval "$AUDIT_SECTION"
+        status_section_root_equiv
+        exit 0
+    ) 2>&1
+) || true
+if printf '%s' "$_glob_out" | grep -q "Root-equivalent access" &&
+    ! printf '%s' "$_glob_out" | grep -qF "$_glob_sock" &&
+    printf '%s' "$_globpos_out" | grep -qF "$_glob_sock" &&
+    printf '%s' "$_globpos_out" | grep -qF "AGENT-REACHABLE" &&
+    ! printf '%s' "$_glob_out" | grep -q "parameter not set"; then
+    pass "socket list: a glob token stays literal (sibling never probed), the direct control still flags (#1051)"
+else
+    fail "socket list: glob token expanded, the control failed, or the section crashed (neg-out tail: $(printf '%s' "$_glob_out" | tail -2)) (#1051)"
+fi
+
+# the #1051 mktemp-failure arm (#674 b D3 shape, #822 U6 discipline): a
+# dead mktemp degrades the socket scan to a COUNTED unknown row — the
+# closing verdict renders incomplete, never the clean negative. Executed
+# through a PATH-prepended stub (mktemp exits 1; every other external
+# resolves from the real PATH behind it).
+_m1051bin="$WORK/mktemp-dead-bin"
+mkdir -p "$_m1051bin"
+printf '#!/bin/sh\nexit 1\n' >"$_m1051bin/mktemp"
+chmod 755 "$_m1051bin/mktemp"
+_mkdead_out=$(
+    (
+        set -u
+        set +e
+        . "$UI_LIB"
+        OPENCODE_USER="root"
+        ROOT_EQUIV_SOCKS="$_glob_sock"
+        PATH="$_m1051bin:$PATH"
+        export PATH ROOT_EQUIV_SOCKS
+        eval "$AUDIT_SECTION"
+        status_section_root_equiv
+        exit 0
+    ) 2>&1
+) || true
+if printf '%s' "$_mkdead_out" | grep -qF 'unknown — mktemp failed (is $TMPDIR writable?) — socket scan skipped' &&
+    printf '%s' "$_mkdead_out" | grep -qF 'incomplete — '; then
+    pass "socket scan: a dead mktemp renders the counted unknown, never the clean negative (#1051, #822 U6)"
+else
+    fail "socket scan: mktemp-failure arm misbehaves (out=$(printf '%s' "$_mkdead_out" | tail -4)) (#1051)"
+fi
 
 # wiring: the section routes the win-interop and socket probes through the
 # verdict helpers, and the stat-failure rows exist as uncounted unknowns
