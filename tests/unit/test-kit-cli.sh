@@ -189,7 +189,7 @@ fi
 # guard reds its floor.
 check_live "the --version stamp read carries the family stderr guard (#1115)" \
     "$KIT" -qF "sed -n 's/^VERSION=//p' \"\$INSTALL_CONF\" 2>/dev/null"
-check_live "the ensure-shared seat's DEFAULT_USER read carries the family stderr guard (#1115)" \
+check_live "the ddev-hosts root arm's DEFAULT_USER read carries the family stderr guard (#1115)" \
     "$KIT" -qF "sed -n 's/^DEFAULT_USER=//p' \"\$INSTALL_CONF\" 2>/dev/null"
 # The class siblings: the entry scripts sanitize the sourced stamp
 # before any render (banner + report rows), same at-source placement.
