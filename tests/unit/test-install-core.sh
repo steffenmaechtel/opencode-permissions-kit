@@ -1089,11 +1089,34 @@ check_live "install arms DEFAULT_USER with the extraction sanitize (#872)" \
     "$LIB" -Fq '"$DEFAULT_USER" | tr -c'
 check_live "install arms the sharing group with a display copy (#872)" \
     "$LIB" -Fq '_oc_grp_disp="$(printf'
-_og872_n="$(live_src "$LIB" | grep -cF '$_oc_grp_disp')"
+# The || true sits INSIDE the substitution (#1081): a zero-match drift
+# must reach the -eq comparison and render the FAIL row above, never
+# abort the suite under set -e before its own diagnosis (the #260 class;
+# the behavioral probe below executes both legs).
+_og872_n="$(live_src "$LIB" | grep -cF '$_oc_grp_disp' || true)"
 if [ "$_og872_n" -eq 8 ]; then
     pass "all 8 sharing-group render sites use the display copy (#872, #932 S3)"
 else
     fail "sharing-group display-copy wiring drifted: $_og872_n of 8 sites (#872, #932 S3)"
+fi
+# #1081 guard probe (the #260 class shape, test-project-paths.sh): the
+# drifted-lib leg — every _oc_grp_disp line deleted from a scratch copy
+# of the lib — must reach the comparison with count=0 (the FAIL row's
+# input), never abort the assignment under set -e. The bare leg proves
+# the abort shape the guard removes. Both legs run as sh -c children
+# carrying their own set -e (a child honors errexit regardless of the
+# caller's || context, #280 a Q1); needle and file reach the child as
+# arguments, never interpolated.
+_i1081w="$(work_new)"
+sed '/_oc_grp_disp/d' "$LIB" >"$_i1081w/lib-no-grpdisp"
+_i1081_bare=$(sh -c 'set -e; _n=$(grep -cF "$1" "$2"); echo "reached n=$_n"' \
+    _ '$_oc_grp_disp' "$_i1081w/lib-no-grpdisp") || true
+_i1081_guarded=$(sh -c 'set -e; _n=$(grep -cF "$1" "$2" || true); echo "reached n=$_n"' \
+    _ '$_oc_grp_disp' "$_i1081w/lib-no-grpdisp") || true
+if [ -z "$_i1081_bare" ] && [ "$_i1081_guarded" = "reached n=0" ]; then
+    pass "zero-match drift leg: guarded count reaches the FAIL row, bare aborts (#1081)"
+else
+    fail "zero-match drift leg: bare='$_i1081_bare' guarded='$_i1081_guarded' (#1081)"
 fi
 # the pre-flight wires the python3 health gate (verbatim call pin,
 # #244; the gate function itself stays in install.sh and is matrix-

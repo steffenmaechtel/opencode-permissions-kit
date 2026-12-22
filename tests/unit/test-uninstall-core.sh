@@ -2290,12 +2290,35 @@ if [ "${_un_bs_n:-0}" -eq 1 ] && [ "${_un_lf_n:-0}" -eq 1 ] && [ "${_un_cs_n:-0}
 else
     fail "uninstall display twins drifted: backslash=${_un_bs_n:-0} of 1, LF=${_un_lf_n:-0} of 1, call sites=${_un_cs_n:-0} of 2 (#1055, #1064 a A1)"
 fi
-_ud872_n="$(live_src "$LIB" | grep -cF '$_un_grp_disp')"
-_udg872_n="$(live_src "$LIB" | grep -cF '$_un_devgrp_disp')"
+# The || true guards sit INSIDE the substitutions (#1081, the install-
+# core twin site): a zero-match drift must reach the -eq comparisons and
+# render the FAIL row above, never abort the suite under set -e before
+# its own diagnosis.
+_ud872_n="$(live_src "$LIB" | grep -cF '$_un_grp_disp' || true)"
+_udg872_n="$(live_src "$LIB" | grep -cF '$_un_devgrp_disp' || true)"
 if [ "$_ud872_n" -eq 4 ] && [ "$_udg872_n" -eq 1 ]; then
     pass "all 5 name-render sites use the display copies (#872)"
 else
     fail "display-copy wiring drifted: group=$_ud872_n of 4, devgrp=$_udg872_n of 1 (#872)"
+fi
+# #1081 guard probe (the #260 class shape, test-project-paths.sh): the
+# drifted-lib leg — every _un_grp_disp line deleted from a scratch copy
+# of the lib — must reach the comparison with count=0 (the FAIL row's
+# input), never abort the assignment under set -e. The bare leg proves
+# the abort shape the guard removes. Both legs run as sh -c children
+# carrying their own set -e (a child honors errexit regardless of the
+# caller's || context, #280 a Q1); needle and file reach the child as
+# arguments, never interpolated.
+_u1081w="$(work_new)"
+sed '/_un_grp_disp/d' "$LIB" >"$_u1081w/lib-no-grpdisp"
+_u1081_bare=$(sh -c 'set -e; _n=$(grep -cF "$1" "$2"); echo "reached n=$_n"' \
+    _ '$_un_grp_disp' "$_u1081w/lib-no-grpdisp") || true
+_u1081_guarded=$(sh -c 'set -e; _n=$(grep -cF "$1" "$2" || true); echo "reached n=$_n"' \
+    _ '$_un_grp_disp' "$_u1081w/lib-no-grpdisp") || true
+if [ -z "$_u1081_bare" ] && [ "$_u1081_guarded" = "reached n=0" ]; then
+    pass "zero-match drift leg: guarded count reaches the FAIL row, bare aborts (#1081)"
+else
+    fail "zero-match drift leg: bare='$_u1081_bare' guarded='$_u1081_guarded' (#1081)"
 fi
 
 # --- c W1: userdel + audit-log arms honest (#211 c W1) ------------------------------
