@@ -665,7 +665,7 @@ _git_heal_on() {
     # — and the miss is invisible to the audit log: the hook never
     # fires, so the log gains no rows at all (success or #820 G6
     # failure rows alike). Warn at activation (soft floor, never an
-    # abort — the other three carriers still cover their operations;
+    # abort — the other four carriers still cover their operations;
     # the probe runs through the developer's own git invocation shape).
     _ghc_on_gitver=$(_ghc_devgit "$_ghc_on_dev" "$_ghc_on_home" --version 2>/dev/null || true)
     _ghc_on_gv=$(printf '%s\n' "$_ghc_on_gitver" |
@@ -675,7 +675,7 @@ _git_heal_on() {
         awk '{ exit ($1 < 2 || ($1 == 2 && $2 < 31)) ? 0 : 1 }'; then
         ui_warn "git-heal: git $_ghc_on_gitver is below 2.31 — the post-index-change carrier"
         ui_warn "never fires there (the index-write family: add/reset/read-tree/stale status);"
-        ui_warn "the other three hooks cover their operations; upgrade git for full coverage"
+        ui_warn "the other four hooks cover their operations; upgrade git for full coverage"
     fi
     if ! _ghc_devgit "$_ghc_on_dev" "$_ghc_on_home" \
         config --global core.hooksPath "$(_ghc_hooksdir)"; then

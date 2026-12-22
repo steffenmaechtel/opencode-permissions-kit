@@ -13,7 +13,7 @@
 #     post-index-change on add/reset/commit + stale-cache status, no
 #     fire on fresh-cache status, post-merge on ff-pull, post-rewrite
 #     on rebase, post-commit after the commit's final index rename --
-#     the #1086 END-state pins, which heal SAW which index --,
+#     the #1086 END-state pins observe WHICH index a heal saw --,
 #     common-dir resolution for worktrees), the hard no-op outside
 #     kit-managed roots, projects.conf comment tolerance, and the
 #     fail-loud sudo-failed arm.
@@ -1408,9 +1408,10 @@ fi
 # and the assertion is "some heal run saw the FINAL index with the lock
 # gone". The inode alone discriminates -- the old index and index.lock
 # coexist, so they never share one. The as-is commit is the positive
-# control (true before #1086 as well); the pathspec commit and commit -a
-# ride post-commit, and the in-suite discrimination arm below executes
-# the red path with the file moved aside. External of the stub: stat.
+# control (true before #1086 as well); the pathspec, --include, --only
+# and -a commits ride post-commit, and the in-suite discrimination arm
+# below executes the red path with the file moved aside. The stub's
+# one external: stat.
 mkdir -p "$WORK/sbin-obs"
 cat >"$WORK/sbin-obs/sudo" <<'EOF'
 #!/bin/sh
@@ -1437,6 +1438,9 @@ _saw_final() { # rc 0 when a logged heal run saw the index on disk NOW
 echo k >"$WORK/zone/repo/k"
 : >"$WORK/observed"
 _mgit_obs add k
+# The control observes the commit's OWN heal: its log starts empty
+# (#1164 a D1) -- the add's line must not be able to satisfy it.
+: >"$WORK/observed"
 _mgit_obs commit -q -m ck
 if _saw_final; then
     pass "end state: a heal saw the final index of the as-is commit (control)"
@@ -1450,6 +1454,25 @@ if _saw_final; then
     pass "end state: a heal saw the final index of the pathspec commit -- post-commit after the final rename (#1086)"
 else
     fail "end state: the pathspec commit healed only the old, locked-out index (#1086)"
+fi
+# --include and --only: the two lock-held forms the header names
+# besides -a and a pathspec (#1164 a C3) -- each needs a heal that saw
+# the final index.
+echo k5 >>"$WORK/zone/repo/k"
+: >"$WORK/observed"
+_mgit_obs commit -q -i k -m ck5
+if _saw_final; then
+    pass "end state: a heal saw the final index of commit --include -- post-commit after the final rename (#1086)"
+else
+    fail "end state: commit --include healed only the old, locked-out index (#1086)"
+fi
+echo k6 >>"$WORK/zone/repo/k"
+: >"$WORK/observed"
+_mgit_obs commit -q -o k -m ck6
+if _saw_final; then
+    pass "end state: a heal saw the final index of commit --only -- post-commit after the final rename (#1086)"
+else
+    fail "end state: commit --only healed only the old, locked-out index (#1086)"
 fi
 echo k3 >>"$WORK/zone/repo/k"
 : >"$WORK/observed"
@@ -1467,7 +1490,7 @@ fi
 : >"$WORK/observed"
 _mgit_obs commit -q --amend -m ck3a
 if _saw_final; then
-    pass "end state: a heal saw the final index of commit --amend (post-rewrite, post-commit)"
+    pass "end state: a heal saw the final index of commit --amend (post-commit or post-rewrite -- the stub cannot attribute hooks)"
 else
     fail "end state: no heal saw the final index after commit --amend"
 fi
@@ -1491,12 +1514,18 @@ mv "$WORK/pc-aside" "$WORK/lib/git-heal/hooks/post-commit"
 # keep local main behind, then pull --ff-only (no clone needed).
 git -C "$WORK/zone" init -q --bare origin.git
 _mgit remote add origin "$WORK/zone/origin.git"
+# The push's own outcome is part of the assertion (#1164 a C5): a
+# FAILED push fires nothing either and would otherwise green this pin
+# -- so the rc is observed, and the direct env form is used because
+# _mgit discards both rc and output by design.
 _before=$(_mlog)
-_mgit push -q origin main 2>/dev/null
-if [ "$(_mlog)" = "$_before" ]; then
-    pass "push fires no heal: a push writes no index and runs no kit hook (#1086)"
+_push_rc=0
+_push_out=$(env PATH="$WORK/sbin:$PATH" $(_gitenv) \
+    git -C "$WORK/zone/repo" push -q origin main 2>&1) || _push_rc=$?
+if [ "$_push_rc" -eq 0 ] && [ "$(_mlog)" = "$_before" ]; then
+    pass "push fires no heal: the push succeeded, the heal count stayed equal (#1086)"
 else
-    fail "push fired a heal -- a carrier rides the push, re-measure (#1086)"
+    fail "push pin: rc=$_push_rc rows before=$_before after=$(_mlog) out=$_push_out -- a failed push or a carrier riding the push (#1086)"
 fi
 _mgit checkout -q -b throwaway
 echo three >"$WORK/zone/repo/g"
@@ -2380,8 +2409,9 @@ _out=$( (
 ) 2>&1) || _hr_rc=$?
 if [ "$_hr_rc" -eq 0 ] &&
     printf '%s' "$_out" | grep -qF 'below 2.31 — the post-index-change carrier' &&
+    printf '%s' "$_out" | grep -qF 'the other four hooks cover their operations' &&
     [ "$(git config --file "$WORK/devhome/.gitconfig" core.hooksPath)" = "$WORK/lib/git-heal/hooks" ]; then
-    pass "core: on warns below git 2.31 (dead carrier named), still activates (#818 a G5)"
+    pass "core: on warns below git 2.31 (dead carrier named, the four other hooks counted), still activates (#818 a G5)"
 else
     fail "core: version-warn leg (rc=$_hr_rc out=$_out) (#818 a G5)"
 fi

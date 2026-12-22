@@ -112,8 +112,8 @@ from agent-writable surfaces there:
   `core.hooksPath` at the kit-owned hook directory
   (`git-heal/hooks/`), whose `post-merge`, `post-checkout`,
   `post-rewrite`, `post-index-change` and `post-commit` bodies re-pin
-  the measured
-  operand set — `index`/`HEAD`/`ORIG_HEAD`/`REBASE_HEAD`/`packed-refs`
+  the measured operand set —
+  `index`/`HEAD`/`ORIG_HEAD`/`REBASE_HEAD`/`packed-refs`
   plus the conflict pseudo-refs, each only when it exists —
   to the agent user after every developer git operation, via a narrow
   root heal (`git-heal/heal-index-head`) behind a sudoers grant. The

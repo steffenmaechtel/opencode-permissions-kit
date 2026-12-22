@@ -100,13 +100,15 @@ are the robust carrier.)
 `--only`, a pathspec — write `index.lock` and fire `post-index-change`
 while the lock is still held: that heal lands on the *old* index, and
 git renames the lock over `index` only at the very end of the commit.
-In these forms `post-commit` is the only hook git runs after that
-rename, so the final index is re-pinned (issue
+`post-commit` runs after that rename — in these forms it is the only
+hook that does unless the commit amends (an amend fires `post-rewrite`
+too) — so the final index is re-pinned (issue
 [#1086](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1086)).
-A plain `git commit` after `git add` was never affected — its index is
-renamed before `post-index-change` fires — and `commit --amend` was
-already carried by `post-rewrite`. A following `git push` changes
-nothing either way: it writes no index and runs none of these hooks.
+A plain `git commit` after `git add` was never affected: when it
+rewrites the index at all, the rename happens before
+`post-index-change` fires — and `commit --amend` was already carried
+by `post-rewrite`. A following `git push` changes nothing either way:
+it writes no index and runs none of these hooks.
 
 ## Turn it off, inspect it
 

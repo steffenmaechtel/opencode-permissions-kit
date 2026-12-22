@@ -13,7 +13,7 @@
 #
 #   post-merge         pull/merge, including fast-forward pulls
 #   post-checkout      every checkout/switch (both -b and cross-commit)
-#   post-rewrite       rebase / am
+#   post-rewrite       rebase / commit --amend (git-am does not fire it)
 #   post-index-change  EVERY index write: mutating commands (add,
 #                      reset, read-tree) AND refreshing `git status`
 #                      runs on a stale cache (IDE refreshes while the
@@ -26,10 +26,10 @@
 #                      --only, a pathspec) write index.lock and fire
 #                      post-index-change while the lock is still held
 #                      -- that heal lands on the OLD index -- and git
-#                      renames the lock over index at the very end; in
-#                      these forms post-commit is the only hook that
-#                      fires after that rename (issue #1086; an
-#                      --amend fires post-rewrite as well).
+#                      renames the lock over index at the very end
+#                      (issue #1086). Without --amend, post-commit is
+#                      the only hook after that rename; an amend fires
+#                      post-rewrite as well.
 #
 # (There is no post-reset hook in git; post-index-change is that
 # family's real carrier -- measured live, #671 pilot.)
