@@ -3312,13 +3312,19 @@ fi
 # --- issue #165: silently-droppable lib guards warn LOUDLY (counted) -------------
 # status.sh sources its section libs behind existence guards; a damaged
 # or partially deployed sh/ tree must not vanish a whole check family
-# while the verdict stays green. Five sites owe a counted warn row
-# (advisories, ddev-terminal, ddev-migrate, ddev-hosts, and — since
-# issue #1052 reversed the family's original keep-as-is for it — the
-# wsl2 bridge verdict, whose not-checked arm gates on the carrier
-# probe's presence so every skip cause routes there); one stays as
-# designed (log.sh, a silent best-effort audit
-# line). Behavioral per site: the extracted block against fixture
+# while the verdict stays green. Five #165-spec sites owe a counted
+# warn row (advisories, ddev-terminal, ddev-migrate, ddev-hosts, and —
+# since issue #1052 reversed the family's original keep-as-is for it —
+# the wsl2 bridge verdict, whose not-checked arm gates on the carrier
+# probe's presence so every skip cause that survives the source
+# reaches it, a proven-safe opencode version still rendering the
+# not-needed green ahead); one stays as designed (log.sh, a silent
+# best-effort audit line). The exact-wording class-set pin below (f)
+# counts NINE rows, not five: the family's ddev sites and the bridge
+# arm plus the later joiners named there (ddev-handover #199 a W1,
+# update-check #358, git-check, git-protection-core #764,
+# git-heal-core #777 review a S3) — advisories stays outside it by
+# its variant row wording. Behavioral per site: the extracted block against fixture
 # LIBDIRs — missing-lib arm (row fires, guarded body skipped) and
 # present-lib control (body renders, no row) — plus the compound-guard
 # negatives (unstamped install / unready host stay row-free) and the
@@ -3871,10 +3877,16 @@ fi
 # from probes the unsourced bridge lib cannot supply — the OLD chain
 # fell through to the unprobed "stand-in only — no wsl.conf carrier"
 # mislabel whenever the lib was missing, unreadable, or skipped by the
-# advisories source gate, and its remedy pointed at the consent-gated
-# wsl.conf instead of re-deploying the lib. The not-checked
+# advisories source gate AND the opencode version was unknown or in
+# the carrier-serving range (a proven-safe version rendered the
+# not-needed green ahead of it, then as now — pinned by arm 5 below);
+# the mislabel's remedy pointed at the consent-gated wsl.conf instead
+# of re-deploying the lib. The not-checked
 # arm — gated on the carrier probe's PRESENCE, so every skip cause
-# routes there — replaces that mislabel; the stand-in-absent shape
+# that survives the source reaches it (a present copy whose content
+# lacks the probe routes here too: truncated or pre-#968 vintage,
+# "outdated" in the row's wording) — replaces that mislabel; the
+# stand-in-absent shape
 # keeps its red "missing" verdict (proven without the lib) and the
 # carrier-probed shapes keep their rows. Behavioral per arm over the
 # extracted verdict chain; the sourcing seam the chain depends on is
@@ -3883,7 +3895,7 @@ _b1052="$(sed -n '/^            if \[ "\$_st_bridge_unneeded" -eq 1 \]; then$/,/
 if printf '%s' "$_b1052" | grep -qF 'elif [ -x "$LIBDIR/wsl/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" ] &&' &&
     printf '%s' "$_b1052" | grep -qF '! command -v browser_bridge_carrier_present >/dev/null 2>&1; then' &&
     printf '%s' "$_b1052" | grep -qF 'ui_kv_warn "browser bridge" "not checked' &&
-    printf '%s' "$_b1052" | grep -qF 'kit file sh/wsl-browser-bridge.sh missing or unreadable""'; then
+    printf '%s' "$_b1052" | grep -qF 'kit file sh/wsl-browser-bridge.sh missing,""'; then
     pass "#1052: bridge not-checked arm extractable (presence gate + counted row)"
 else
     fail "#1052: bridge not-checked arm not extractable (anchor drift?)"
@@ -3907,7 +3919,7 @@ chmod 755 "$_b1052_si"
 _b1052_empty=$(mktemp -d "$WORK/b1052e.XXXXXX")
 # arm 1 — the issue's trigger: stand-in present, carrier probe absent
 _b1052_out=$(_b1052_run "$_b1052_dir" '_st_bridge_unneeded=0' || true)
-if printf '%s' "$_b1052_out" | grep -q 'not checked — kit file sh/wsl-browser-bridge.sh missing or unreadable (fix: sudo opk update)' &&
+if printf '%s' "$_b1052_out" | grep -q 'not checked — kit file sh/wsl-browser-bridge.sh missing, outdated or unreadable (fix: sudo opk update)' &&
     ! printf '%s' "$_b1052_out" | grep -q 'wsl.conf'; then
     pass "#1052: unsourced bridge lib renders the counted not-checked row (no carrier mislabel)"
 else

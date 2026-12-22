@@ -1493,16 +1493,21 @@ status_section_advisories() {
         # above.
         # Shared never-shadow probe for the xdg-open verdict (0.0.42d S1/C1)
         # and the CRLF-tolerant carrier probe for the bridge verdict (#968
-        # W12): optional like the other libs — a missing lib degrades the
-        # verdict to its counted not-checked row (the red "missing" branch
-        # only when the stand-in is gone too, issue #1052), never to a
-        # false green.
+        # W12): optional like the other libs — a missing, outdated or
+        # unreadable lib degrades the verdict to its counted not-checked
+        # row whenever the opencode version is not proven safe (a
+        # proven-safe version keeps the honest "not needed" green, which
+        # derives from these advisories probes and never from the bridge
+        # lib; the red "missing" branch holds when the stand-in is gone
+        # too, issue #1052), never to a false green.
         # Sourced BEFORE the advisories guards: the bridge verdict runs in a
         # LATER section (status_section_wsl2), so the early advisories
         # return below must not skip this source.
         # -r joins -f (#946, the resolver class -- the advisories block's
         # shape above): the used-set probes downstream keep the verdict
-        # on its degraded rows instead of a raw dash death.
+        # off the raw dash death — it lands on its honest rows (the
+        # counted not-checked degradation or the version-proven green)
+        # instead.
         if [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ] && [ -r "$LIBDIR/sh/wsl-browser-bridge.sh" ]; then
             # shellcheck disable=SC1090
             . "$LIBDIR/sh/wsl-browser-bridge.sh"
@@ -2645,25 +2650,33 @@ status_section_wsl2() {
             elif [ -x "$LIBDIR/wsl/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" ] &&
                 ! command -v browser_bridge_carrier_present >/dev/null 2>&1; then
                 # Issue #1052: the carrier probe never loaded — the bridge
-                # lib itself is missing or unreadable, or the advisories
-                # section's source gate skipped it (that section's own
-                # fallback row names that cause). Broken kit either way:
-                # counted not-checked row instead of the unprobed "no
-                # wsl.conf carrier" mislabel, whose remedy would send the
-                # operator to the consent-gated wsl.conf — a file whose
-                # only kit writer is the explicit-consent command — when a
-                # plain re-deploy repairs the lib. The stand-in-absent
-                # shape keeps the red "missing" row below — that verdict is
-                # proven without the lib and its remedy already re-deploys
-                # it. Gated on the probe's PRESENCE, not the lib file's
-                # readability, so every skip cause routes here: the
-                # function-shape idiom the deployed arm below already
-                # carries (#946 wave a) and the xdg verdict uses for its
-                # gate lib. Wrap discipline: the `kit file sh/<name>.sh
-                # missing` fragment stays contiguous — the #165 census in
-                # test-status.sh greps it raw.
-                ui_kv_warn "browser bridge" "not checked — kit file sh/wsl-browser-bridge.sh missing or unreadable""\
- (fix: sudo opk update)"
+                # lib itself is missing, unreadable, or a present copy
+                # whose content lacks the probe (a truncated or pre-#968
+                # vintage — "outdated" in the family wording), or the
+                # advisories section's source gate skipped it (that
+                # section's own fallback row names that cause). Broken
+                # kit either way: counted not-checked row instead of the
+                # unprobed "no wsl.conf carrier" mislabel, whose remedy
+                # would send the operator to the consent-gated wsl.conf
+                # — a file whose only kit writer is the explicit-consent
+                # command — when a plain re-deploy repairs the lib. The
+                # stand-in-absent shape keeps the red "missing" row below
+                # — that verdict is proven without the lib and its remedy
+                # already re-deploys it. Gated on the probe's PRESENCE,
+                # not the lib file's readability, so every skip cause
+                # that SURVIVES the source reaches this arm (an
+                # unbalanced truncation dies at the source itself — the
+                # #946 dash-death residual, pre-existing for every lib
+                # gate). A proven-safe version (the not-needed arm above)
+                # still renders its green ahead of this arm — that green
+                # is version-proven, never lib-derived. Presence idiom:
+                # the deployed arm below already carries it (#946 wave a)
+                # and the xdg verdict uses it for its gate lib. Wrap
+                # discipline: the `kit file sh/<name>.sh missing` fragment
+                # stays contiguous — the #165 census in test-status.sh
+                # greps it raw.
+                ui_kv_warn "browser bridge" "not checked — kit file sh/wsl-browser-bridge.sh missing,""\
+ outdated or unreadable (fix: sudo opk update)"
             elif [ -x "$LIBDIR/wsl/c/Windows/System32/WindowsPowerShell/v1.0/powershell.exe" ] &&
                 command -v browser_bridge_carrier_present >/dev/null 2>&1 &&
                 browser_bridge_carrier_present; then
@@ -2686,9 +2699,12 @@ status_section_wsl2() {
             # #257): a binary with a PROVEN version that opens without one
             # renders green, never the stale alert — an unprovable shape
             # (unknown version, missing gate lib) keeps the red verdict
-            # safe-side, never a false green like the bridge block above
-            # (which degrades that shape to its counted not-checked row,
-            # issue #1052; opk update withheld the shim by the same
+            # safe-side, never a false green (the bridge block above
+            # degrades only ITS OWN unprovable shape — the carrier
+            # probe's lib gone while the version is not proven safe —
+            # to the counted not-checked row, issue #1052; with the
+            # bridge lib healthy, unknown versions keep the proven old
+            # verdicts. opk update withheld the shim by the same
             # gate — the old version-blind verdict made status and
             # update disagree forever on that host shape).
             # Dangling-target check (0.0.42d C2): readlink alone reports a
