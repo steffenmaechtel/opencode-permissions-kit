@@ -2019,11 +2019,19 @@ install_deploy_library() {
 #     sticky bit. A content swap of the developer's OWN binary under
 #     the whole-home g+rw baseline keeps the owner while the agent
 #     chooses the bytes — and the copied bytes are what the post-deploy
-#     root-run probes of $SYSTEM_BIN then execute.
+#     root-run probes of $SYSTEM_BIN then execute. Sticky chain dirs
+#     pass only when ROOT- or DEV-owned (round a A2: the kernel lets
+#     the DIRECTORY owner replace entries in its sticky dir, man 2
+#     rename — an agent-owned sticky relay dir refuses).
 # COVERAGE BOUNDARY (#1166 rewrite of the #1007 a/b B1 statement): the
 # old boundary accepted the whole-home content swap as the residual
 # the path-sane warning discloses — that shape is a gate case now, in
-# home and out: the content arm refuses exactly it. No digest check
+# home and out: the content arm refuses exactly it (the sticky
+# carve-out above excepted, and only for root/dev-owned sticky dirs).
+# The scan-then-act window between gate and the privileged copy is
+# closed by the loop's immediate re-checks (#1007 a B2, all three
+# copy sites) — this side never had the probe leg the update twin
+# carries; the re-checks run the same function. No digest check
 # exists — 2.x
 # resolves latest at runtime, a pinned digest would pin the version
 # (the update-core trust-model note). The pickup loop RE-CHECKS the source
@@ -2125,6 +2133,28 @@ pickup_source_sane() {
  — the official installer fetch is the trusted source"
             log "binary pickup skipped (agent-writable source, mode $_pss_mode at $_pss_cur): $_pss_loc_disp"
             return 1
+        fi
+        # Sticky-dir owner condition (#1166 round a A2, the update
+        # twin's wording): the kernel's sticky rule lets the DIRECTORY
+        # owner replace entries (man 2 rename) — an agent-owned
+        # sticky+g+w dir passed the walk while its owner can replace a
+        # dev-owned entry. The sticky exception holds only for a dir
+        # owned by root or the developer user (_pss_dev_uid may be
+        # unset for out-of-home candidates — resolve lazily, refuse
+        # fail-closed when neither uid resolves).
+        if [ "$_pss_leaf" -eq 0 ] && [ $((0$_pss_mode & 01000)) -ne 0 ] &&
+            [ $((0$_pss_mode & 0022)) -ne 0 ]; then
+            _pss_suid="$(stat -c %u "$_pss_cur" 2>/dev/null || true)"
+            _pss_devuid2="${_pss_dev_uid:-$(id -u "$DEFAULT_USER" 2>/dev/null || true)}"
+            if [ -z "$_pss_suid" ] || [ -z "$_pss_devuid2" ] ||
+                { [ "$_pss_suid" != "0" ] && [ "$_pss_suid" != "$_pss_devuid2" ]; }; then
+                ui_warn "skip $_pss_loc_disp — a sticky directory in its chain is not""\
+ owned by you or root: its owner can replace entries in it, whatever the sticky bit""\
+ — the official installer fetch is the trusted source"
+                log "binary pickup skipped (sticky dir owner uid ${_pss_suid:-unresolvable},""\
+ expected ${_pss_devuid2:-unresolvable} or 0): $_pss_loc_disp"
+                return 1
+            fi
         fi
     done
     return 0

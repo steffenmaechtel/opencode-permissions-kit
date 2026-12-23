@@ -1084,8 +1084,8 @@ E 'sudo -u opencode /usr/local/lib/opencode-permissions-kit/bin/opencode service
 # actually replaced by the given stub.
 E 'rm -rf /tmp/update-test && mkdir -p /tmp/update-test/files && cp -r /home/dev/repo/files/* /tmp/update-test/files/ && echo "8.8.8" > /tmp/update-test/VERSION'
 E 'sudo sh -c "echo marker > /usr/local/lib/opencode-permissions-kit/.only-binary-marker"'
-# #1166: chmod 755, not +x (the container umask is 002 — see the
-# shorthand arm below).
+# #1166: chmod 755, not +x (the container exec path has shown a
+# 002-class umask — see the shorthand arm below).
 E 'printf "#!/bin/sh\necho \"opencode version 9.9.9-onlybinary\"\n" > /tmp/stub-opencode && chmod 755 /tmp/stub-opencode'
 E 'sudo bash /tmp/update-test/files/opencode-permissions-kit-lib/management/update.sh --yes --only-binary --binary-path /tmp/stub-opencode' &&
     echo "  ${GREEN}OK${NC}  update.sh --only-binary completed"
@@ -1097,8 +1097,12 @@ check "11b: install.conf version NOT re-stamped (still section 11's sentinel)" \
     E 'grep -qx "VERSION=9.9.9" /etc/opencode-permissions-kit/install.conf && ! grep -qx "VERSION=8.8.8" /etc/opencode-permissions-kit/install.conf'
 # top-level shorthand (issue #24): kit CLI maps upgrade-opencode onto
 # update.sh --yes --only-binary, flags pass through. #1166: chmod 755,
-# not +x — the container shell's umask is 002 (measured: fresh files
-# 664) and +x leaves a g+w 775 stub the content arm refuses.
+# not +x — on this suite's runs the container exec path created fresh
+# files at 664 (a 002-class umask; the kit's login-shell profile does
+# not apply to these non-login sh -c shells, and the exec path's umask
+# is daemon-layout-dependent — the observation, not a container
+# property, is what the pinned mode defends against: +x on 664 leaves
+# a g+w 775 stub the content arm refuses).
 E 'printf "#!/bin/sh\necho \"opencode version 7.7.7-shorthand\"\n" > /tmp/stub-opencode2 && chmod 755 /tmp/stub-opencode2'
 E 'opk upgrade-opencode --binary-path /tmp/stub-opencode2' &&
     echo "  ${GREEN}OK${NC}  kit CLI upgrade-opencode completed"
@@ -1155,9 +1159,11 @@ check "downgrade: system binary is $OLD_VERSION" \
     E 'test "$(sudo /usr/local/lib/opencode-permissions-kit/bin/opencode --version | sed "s/^opencode v//")" = "'"$OLD_VERSION"'"'
 # #1166: the candidate is prepared the way the operator flow shapes it —
 # dev-placed, 755, on the sticky /tmp. Pointing --binary-path at the raw
-# cache path worked only by a uid coincidence (the bind mount maps the
-# host fetcher's uid 1001 onto the container's dev, which owns uid 1001
-# because ubuntu:24.04's default user takes 1000) — on kit hosts the
+# cache path worked only by a uid coincidence: the bind mount PRESERVES
+# numeric uids, and the host-side fetcher's uid happened to numerically
+# equal the container dev's uid (dev sits at 1001 because
+# ubuntu:24.04's default user takes 1000 — both measured; the fetcher's
+# uid is whoever ran the suite) — on kit hosts the
 # cache is agent-fetched in a group-writable tree (the content arm's
 # exact refusal shape) and the upgrade would skip there while CI stays
 # green. A prepared candidate makes the happy path deterministic.

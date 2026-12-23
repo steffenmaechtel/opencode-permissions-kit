@@ -172,11 +172,13 @@ is checked like the installer's binary pickup: a symlink in the chain
 owned neither by you nor root, a file — or a directory in its chain —
 that is group- or world-writable (the agent shares every registered
 project tree, so a shared-writable source's content is not yours even
-when the file is), or an invalid developer identity in
-`install.conf` is refused loud and the current binary stays in place —
-fetch through `--binary` (the release channels) instead. The named file
-is executed exactly once to verify it runs — as the unprivileged
-`opencode` user, never as root.
+when the file is; a sticky directory owned by you or root — `/tmp` —
+is the exception: entry replacement there is owner-restricted), or an
+invalid developer identity in `install.conf` is refused loud and the
+current binary stays in place — fetch through `--binary` (the release
+channels) instead. The named file is executed at most once to verify
+it runs — as the unprivileged `opencode` user (a refused source never
+runs).
 
 Every **full** update run (not `--only-binary`, which touches only the
 binary) also writes its other recovery material under

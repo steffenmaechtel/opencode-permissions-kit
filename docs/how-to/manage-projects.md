@@ -45,8 +45,10 @@ tokens your own shell already expanded before `opk` started: an unquoted
 metacharacters out of them) so what you type is what arrives.
 
 The kit's **own surfaces in your home are never project roots** —
-`~/.opencode` (the binary the installer picks up from there and later
-executes as root), `~/.config/opencode`, `~/.config/openchamber` and
+`~/.opencode` (the binary the installer picks up from there — the
+source gates refuse an agent-rewritable pickup, and the blacklist
+keeps the kit's own pickup surface out of the shared tree entirely),
+`~/.config/opencode`, `~/.config/openchamber` and
 `~/.ddev` (including everything below them) are refused at
 registration, and `opk update`, `opk config refresh` and the
 uninstaller skip such lines in an existing conf. Registering one would

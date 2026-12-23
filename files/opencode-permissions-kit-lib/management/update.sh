@@ -1372,8 +1372,8 @@ Usage: ./update.sh [--yes] [--refresh] [--binary] [--only-binary] [--binary-path
                    of the CURRENT major (never crosses majors)
   --only-binary    skip every kit step, ONLY upgrade the opencode binary
   --binary-path    install the given binary file instead of downloading
-                   (the file is executed once, as the opencode user, to
-                   verify it runs)
+                   (executed at most once — as the opencode user — to
+                   verify it runs; refused sources never run)
   --channel        switch the tracking ref for this and every future update
                    (stable, master, a feature branch, or a pinned tag)
   --major          switch the opencode major: 1 or 2 (default: stay on the

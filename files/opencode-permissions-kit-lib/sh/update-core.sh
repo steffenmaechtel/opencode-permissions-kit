@@ -1444,6 +1444,18 @@ install_binary() {
     sudo pkill -u "$OPENCODE_USER" -f "serve --servic[e]" >/dev/null 2>&1 || true
     current=$(opencode_version_line)
     [ -n "$current" ] || current="unknown"
+    # L5 scan-then-act re-check (#1166 round a A1, the install twin's
+    # #1007 a B2 idiom): the source gate ran at SRC assignment — the
+    # window since (this probe, the daemon stop above that can block
+    # seconds) re-opens it, and the copy below is a ROOT read of $src.
+    # The local candidate is re-gated IMMEDIATELY before that read; a
+    # refusal skips the copy (the gate's own loud rows above are the
+    # explanation, re-printed by the re-run). Fetched candidates skip
+    # the re-check: they sit in a root-owned mktemp tree the agent
+    # cannot write.
+    if [ "$_ib_local" -eq 1 ] && ! update_binary_source_sane "$src"; then
+        return 1
+    fi
     # Named-cause deploy guard (#364 class, #1141): the caller's generic
     # "verification/install" row cannot tell the deploy leg from the probe
     # legs — the rc-2 arm below names its step the same way. The callee
@@ -1799,19 +1811,27 @@ sync_tui_registration() {
 #     stats every chain component from the filesystem root — an
 #     out-of-home path never sees the dev_home_sane walk (that walker
 #     classifies it out-of-base and returns 0 silently), so THIS walk
-#     is the only chain check it gets; a sticky dir (the /tmp shape)
-#     stays passable, sticky makes entry replacement owner-only, and
-#     the e2e stub sources live there.
-# COVERAGE BOUNDARY (#1166 rewrite): the old boundary accepted "a
-# content swap of a dev-owned or root-owned binary passes by design"
-# as the whole-home residual — that shape is a gate case now, in home
-# and out: the content arm refuses exactly it. Residual: the walk is
-# scan-then-act, content can change between this gate and the probe —
-# but a --binary-path candidate probes as the opencode user
-# (install_binary, #1166), so content swapped into that window
-# executes unprivileged, and the deployed bytes are root-owned and
-# secured (secure_binary) before the next root-run probe touches
-# them.
+#     is the only chain check it gets. A sticky dir (the /tmp shape)
+#     stays passable only when ROOT- or DEV-owned: the kernel's sticky
+#     rule also lets the DIRECTORY owner replace entries (man 2
+#     rename, the EPERM clause — round a A2), so an agent-owned
+#     sticky+g+w dir refuses; the e2e stub sources live under
+#     root-owned sticky /tmp.
+# COVERAGE BOUNDARY (#1166 rewrite, round a A1/A2 correction): the old
+# boundary accepted "a content swap of a dev-owned or root-owned
+# binary passes by design" as the whole-home residual — that shape is
+# a gate case now, in home and out. The scan-then-act window extends
+# past the probe to the privileged copy (the daemon stop between them
+# can block seconds — round a A1); install_binary closes that leg with
+# an immediate re-check of the local source right before
+# copy_binary_atomic (the install twin's #1007 a B2 L5 idiom), and the
+# probe itself runs a --binary-path candidate as the opencode user.
+# The residual is the re-check-to-copy instant; the agent-owned
+# sticky-dir rename-replace class that could race it is closed by the
+# owner condition in the walk. The deployed bytes are root-owned and
+# secured (secure_binary) before the next root-run probe touches them
+# — a statement about the deployed FILE's owner, never about who
+# chose the pre-re-check bytes.
 update_binary_source_sane() {
     _ubs_loc="$1"
     # Render strip (#1075 Tier A, the pr-01079 ledger line): --binary-path
@@ -1914,6 +1934,28 @@ update_binary_source_sane() {
             log "binary upgrade skipped (agent-writable source, mode $_ubs_mode at $_ubs_cur): $_ubs_loc"
             return 1
         fi
+        # Sticky-dir owner condition (#1166 round a A2): the kernel
+        # permits unlink/rename in a sticky directory to the file
+        # owner, the DIRECTORY owner, or root (man 2 rename, the EPERM
+        # clause) — "sticky makes entry replacement owner-only" skipped
+        # the dir-owner clause, so an agent-owned sticky+g+w dir (its
+        # own mkdir -m 1777 relay) passed the walk while its owner can
+        # replace a dev-owned entry at any instant. The sticky exception
+        # now holds only for a dir owned by root or the developer user.
+        if [ "$_ubs_leaf" -eq 0 ] && [ $((0$_ubs_mode & 01000)) -ne 0 ] &&
+            [ $((0$_ubs_mode & 0022)) -ne 0 ]; then
+            _ubs_suid="$(stat -c %u "$_ubs_cur" 2>/dev/null || true)"
+            _ubs_devuid2="${_ubs_dev_uid:-$(id -u "$DEFAULT_USER" 2>/dev/null || true)}"
+            if [ -z "$_ubs_suid" ] || [ -z "$_ubs_devuid2" ] ||
+                { [ "$_ubs_suid" != "0" ] && [ "$_ubs_suid" != "$_ubs_devuid2" ]; }; then
+                ui_warn "skip $_ubs_show — a sticky directory in its chain is not""\
+ owned by you or root: its owner can replace entries in it, whatever the sticky bit""\
+ — fetch through --binary, the release channels"
+                log "binary upgrade skipped (sticky dir owner uid ${_ubs_suid:-unresolvable},""\
+ expected $_ubs_devuid2 or 0): $_ubs_loc"
+                return 1
+            fi
+        fi
     done
     return 0
 }
@@ -1933,13 +1975,19 @@ update_binary_upgrade() {
             # empty and the existing binary stays in place.
             if update_binary_source_sane "$BINARY_PATH"; then
                 SRC="$BINARY_PATH"
-                # Disclosure row (#1166): --binary-path EXECUTES the
-                # named file once — the --version probe below, as the
-                # opencode user, never root. A flag that reads as
-                # "install this file" must not carry a hidden
-                # execution; the row states the semantics at the
-                # moment of use.
-                ui_detail "verifying the candidate: it runs once as $OPENCODE_USER for the --version probe"
+                # Disclosure row (#1166; round a C5 wording: no count —
+                # abort arms between this row and the probe, the
+                # backup-dir skip among them, execute the file zero
+                # times): --binary-path EXECUTES the named file — the
+                # --version probe below, as the opencode user. A flag
+                # that reads as "install this file" must not carry a
+                # hidden execution; the row states the semantics at
+                # the moment of use. Principal caveat (round a A3):
+                # sudo -u execve's the operand without stripping
+                # setuid bits — a root-owned suid operand would run
+                # the probe euid 0 (root-authored bytes, no
+                # escalation; recorded residual, not enforced here).
+                ui_detail "verifying the candidate: it runs as $OPENCODE_USER for the --version probe"
             else
                 ui_warn "binary upgrade skipped: --binary-path refused by the source gate""\
  — the current binary stays in place"

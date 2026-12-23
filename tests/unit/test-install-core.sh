@@ -3768,8 +3768,10 @@ STAGEDWRITE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-writ
 mkdir -p "$_pss_w/home/.opencode/bin" "$_pss_w/home/real"
 # #1166: the content arm reads MODE BITS — the fixtures pin them
 # explicitly: a umask-002 runner would create 775 files and g+w dirs and
-# flip the clean-pass pins below into content-arm refusals (cp keeps
-# the source's 755 under any umask, probed; the redirect creation and
+# flip the clean-pass pins below into content-arm refusals (cp applies
+# the umask to new-file destinations and can only REMOVE bits — a cp'd
+# 755 source never GAINS group write, but a 775 source LOSES it under
+# umask 022, round a D1; the redirect creation and
 # every mkdir do not).
 chmod 755 "$_pss_w" "$_pss_w/home" "$_pss_w/home/.opencode" "$_pss_w/home/.opencode/bin" "$_pss_w/home/real"
 : >"$_pss_w/home/real/opencode"
@@ -3879,6 +3881,10 @@ else
 fi
 check_live "pickup content-arm log row names mode and chain site (#1166)" "$LIB" \
     -qF 'agent-writable source, mode $_pss_mode at $_pss_cur'
+check_live "pickup sticky-owner refusal row present (round a A2, the update twin)" "$LIB" \
+    -qF 'a sticky directory in its chain is not'
+check_live "pickup sticky-owner log row names the dir uid (round a A2)" "$LIB" \
+    -qF 'sticky dir owner uid'
 # call sites: the gate runs BEFORE the menu in the pickup loop and before
 # the copy in the official-installer dev-home arm. The loop re-checks
 # (#1007 a B2) share the $loc fragment with the pre-prompt gate — count

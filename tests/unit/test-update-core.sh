@@ -3179,7 +3179,9 @@ mkdir -p "$_ubs_w/home/.opencode/bin" "$_ubs_w/home/real" "$_ubs_w/outside"
 # #1166: the content arm reads MODE BITS, so the fixtures pin them
 # explicitly — a umask-002 runner would create 775 files and g+w dirs
 # and flip every clean-pass pin below into a content-arm refusal (cp
-# keeps the source's 755 even under umask 002, probed; the redirect
+# applies the umask to new-file destinations and can only REMOVE
+# bits — a cp'd 755 source never GAINS group write, but a 775 source
+# LOSES it under umask 022, round a D1; the redirect
 # creation below and every mkdir do not).
 chmod 755 "$_ubs_w" "$_ubs_w/home" "$_ubs_w/home/.opencode" "$_ubs_w/home/.opencode/bin" \
     "$_ubs_w/home/real" "$_ubs_w/outside"
@@ -3445,10 +3447,96 @@ if printf '%s' "$_ubs11_out" | grep -q '^GATE-ALLOW$'; then
 else
     fail "update binary gate must pass the sticky-dir source (out=$_ubs11_out) (#1166)"
 fi
+# --- round a A2: the sticky-dir owner condition -----------------------------------
+# The kernel lets the DIRECTORY owner replace entries in its sticky dir
+# (man 2 rename) — a dev-owned file inside an agent-owned sticky+g+w dir
+# is replaceable by the agent at any instant, so the sticky exception
+# holds only for root/dev-owned dirs. The pass pin above drives the
+# dev-owned shape; the REFUSE arm needs a dir owned by a uid that is
+# neither root nor the dev — a non-root suite cannot create foreign-owned
+# fixtures, so the drive rewrites the one stat call that reads the
+# sticky dir's owner uid through a hermetic-bin wrapper (the
+# test-status.sh stat-stub idiom: real binary baked in at write time,
+# everything else passed through). DEFAULT_USER stays the runner so the
+# ownership arm passes; the wrapper reports the sticky dir as uid 1
+# (a resolvable third party): the gate must refuse.
+_a2_bin="$_ubs11_w/bin"
+mkdir -p "$_a2_bin"
+for _a2_t in tr id; do
+    _a2_tp="$(command -v "$_a2_t" 2>/dev/null)" &&
+        ln -sf "$_a2_tp" "$_a2_bin/$_a2_t"
+done
+printf '#!/bin/sh\n[ "$1" = "-c" ] && [ "$2" = "%%u" ] && [ "$3" = "%s" ] && { echo 1; exit 0; }\nexec %s "$@"\n' \
+    "$_ubs11_w/sticky" "$(command -v stat)" >"$_a2_bin/stat"
+chmod 755 "$_a2_bin/stat"
+[ -x "$_a2_bin/stat" ] && [ -x "$_a2_bin/id" ] && [ -x "$_a2_bin/tr" ] ||
+    fail "aA2 drive hermetic bin incomplete (stat/id/tr)"
+_a2_out="$(PATH="$_a2_bin:$PATH" sh -c '
+    . "$2"; . "$3"
+    ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
+    log() { printf "log: %s\n" "$*" >&2; }
+    DEFAULT_HOME="$4"; DEFAULT_USER="$5"
+    if update_binary_source_sane "$1"; then echo GATE-ALLOW; else echo "GATE-REFUSE rc=$?"; fi
+' _ "$_ubs11_w/sticky/opencode" "$_ubs_sw" "$LIB" "$_ubs_w/home" "$(id -un)" 2>&1)"
+if printf '%s' "$_a2_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_a2_out" | grep -qF 'a sticky directory in its chain is not'; then
+    pass "update binary gate: an agent-owned sticky dir refuses loud (round a A2)"
+else
+    fail "update binary gate must refuse the agent-owned sticky dir (out=$_a2_out) (round a A2)"
+fi
+# --- round a A1: the pre-copy re-check ---------------------------------------------
+# Driven REAL: install_binary with a local candidate whose bits the
+# re-gate must refuse — a g+w executable (the assignment-shape gate
+# would have refused it too; the drive pins the re-check INSIDE
+# install_binary, after the passing probe, before the copy). The probe
+# passes (exit-0 stub), the re-check fires before copy_binary_atomic,
+# the target file must stay UNTOUCHED (deleting the re-check lets the
+# copy land — the discrimination arm).
+_a1_w="$_ubs11_w/a1"
+mkdir -p "$_a1_w"
+printf 'original-target\n' >"$_a1_w/target"
+printf '#!/bin/sh\nexit 0\n' >"$_a1_w/cand"
+chmod 775 "$_a1_w/cand"
+_a1_rc=0
+_a1_out="$(BINARY_PATH="$_a1_w/cand" SYSTEM_BIN="$_a1_w/target" BINARY_GROUP="$(id -gn)" \
+OPENCODE_USER="opencode" DEFAULT_USER="$(id -un)" DEFAULT_HOME="$_ubs_w/home" \
+    sh -c '
+        ui_section() { :; }
+        ui_detail() { :; }
+        ui_success() { :; }
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        # -u-stripping pass-through: the probe command `sudo -u <user> cmd`
+        # runs the cmd directly (the suite host cannot elevate), while
+        # copy_binary_atomic _sb_sudo cp/mv/[ -d ] legs keep their
+        # REAL semantics — a blanket return-0 stub would make the
+        # [ -d ] probe lie and the copy never land (the round-F cycle
+        # caught exactly that).
+        sudo() {
+            case "$1" in
+                -u) shift 2 ;;
+            esac
+            "$@"
+        }
+        . "$2"
+        . "$3"
+        . "$1"
+        install_binary "$BINARY_PATH"
+    ' _ "$LIB" "$_ubs_sw" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/secure-binary.sh" 2>&1)" || _a1_rc=$?
+if printf '%s' "$_a1_out" | grep -qF 'the file or a chain directory is group- or world-writable' &&
+    [ "$(cat "$_a1_w/target")" = "original-target" ] &&
+    [ "$_a1_rc" -eq 1 ]; then
+    pass "install_binary: the pre-copy re-check refuses an in-window-writable source, target untouched (round a A1)"
+else
+    fail "install_binary pre-copy re-check broken (rc=$_a1_rc target=[$(cat "$_a1_w/target")] out=$_a1_out) (round a A1)"
+fi
 # relative operand: the walk anchors at the invoking cwd — the
 # group-writable refusal (not the chain-stat row) discriminates a
-# working anchor from a broken one.
-_ubs11_out="$(cd "$_ubs11_w/rel" && cp "$_ubs11_w/gw/opencode" ./opencode &&
+# working anchor from a broken one. The mode is pinned AFTER the cp
+# (round a D1): cp applies the umask to the destination, and a 775
+# source lands 755 under a 022 runner — the pin would flip green-side
+# exactly where it must discriminate.
+_ubs11_out="$(cd "$_ubs11_w/rel" && cp "$_ubs11_w/gw/opencode" ./opencode && chmod 775 ./opencode &&
     sh -c '
         . "$1"; . "$2"
         ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
@@ -3469,18 +3557,26 @@ check_live "local candidate probes as the opencode user, bounded arm (#1166)" "$
     -qF 'sudo -u "$OPENCODE_USER" timeout 30 "$src" --version'
 check_live "local candidate probes as the opencode user, unbounded arm (#1166)" "$LIB" \
     -qF 'sudo -u "$OPENCODE_USER" "$src" --version'
-check_live "fetched candidate keeps the root probe (#1166, the #662 S2 split)" "$LIB" \
-    -qF 'timeout 30 "$src" --version'
+check_live "fetched candidate keeps the root probe — its refusal row carries no principal suffix (#1166, #662 S2; round a B1/D2 needle)" "$LIB" \
+    -qF 'failed the --version probe — binary left untouched'
+check_live "fetched unbounded arm keeps the bare-name command (round a B1/D2)" "$LIB" \
+    -qF '            "$src" --version >/dev/null 2>&1'
 check_live "the empty-user guard names its cause (#1166)" "$LIB" \
     -qF 'no opencode user resolved for the unprivileged candidate probe'
 check_live "the local probe refusal names its principal (#1166)" "$LIB" \
     -qF '(run as $OPENCODE_USER) — binary left untouched'
 check_live "the disclosure row states the probe semantics (#1166)" "$LIB" \
-    -qF 'it runs once as $OPENCODE_USER for the --version probe'
+    -qF 'it runs as $OPENCODE_USER for the --version probe'
 check_live "content-arm log row names mode and chain site (#1166)" "$LIB" \
     -qF 'agent-writable source, mode $_ubs_mode at $_ubs_cur'
 check_live "chain-stat fail-closed arm present (#1166)" "$LIB" \
     -qF 'chain stat failed at $_ubs_cur'
+check_live "the pre-copy re-check guards the privileged copy (round a A1)" "$LIB" \
+    -qF 'if [ "$_ib_local" -eq 1 ] && ! update_binary_source_sane "$src"; then'
+check_live "sticky-owner refusal row present (round a A2)" "$LIB" \
+    -qF 'a sticky directory in its chain is not'
+check_live "sticky-owner log row names the dir uid (round a A2)" "$LIB" \
+    -qF 'sticky dir owner uid'
 # The chain-stat behavioral arm is a RACE GUARD (a component losing
 # stat-ability between the ownership stat and the walk) — statically
 # unreachable: any missing/unsearchable component fails the ownership
@@ -3507,10 +3603,12 @@ DEFAULT_USER="$(id -un)" DEFAULT_HOME="$_ubs_w/home" \
         current_opencode_major() { echo 1; }
         update_binary_upgrade
     ' _ "$LIB" "$_ubs_sw" 2>&1)" || _eu_rc=$?
-if printf '%s' "$_eu_out" | grep -qF 'no opencode user resolved for the unprivileged candidate probe'; then
-    pass "install_binary: empty OPENCODE_USER refuses the local probe with the named cause (#1166)"
+if printf '%s' "$_eu_out" | grep -qF 'no opencode user resolved for the unprivileged candidate probe' &&
+    [ "$_eu_rc" -eq 0 ] &&
+    ! printf '%s' "$_eu_out" | grep -qF '(run as'; then
+    pass "install_binary: empty OPENCODE_USER refuses the local probe with the named cause (#1166, round a D3: best-effort rc 0, guard fired before any probe)"
 else
-    fail "install_binary empty-user guard missing (out=$_eu_out) (#1166)"
+    fail "install_binary empty-user guard missing (rc=$_eu_rc out=$_eu_out) (#1166)"
 fi
 # The de-escalated probe, driven REAL and hermetic: sudo is stubbed to
 # FAIL (a non-root suite host cannot elevate; the stub makes the forced
@@ -3539,10 +3637,12 @@ DEFAULT_USER="$(id -un)" DEFAULT_HOME="$_ubs_w/home" \
         current_opencode_major() { echo 1; }
         update_binary_upgrade
     ' _ "$LIB" "$_ubs_sw" 2>&1)" || _pr_rc=$?
-if printf '%s' "$_pr_out" | grep -qF 'the candidate binary failed the --version probe (run as opencode)'; then
-    pass "install_binary: the local candidate probes through sudo -u, never bare root (#1166)"
+if printf '%s' "$_pr_out" | grep -qF 'the candidate binary failed the --version probe (run as opencode)' &&
+    [ "$_pr_rc" -eq 0 ] &&
+    ! printf '%s' "$_pr_out" | grep -qF 'deploying the candidate binary failed'; then
+    pass "install_binary: the local candidate probes through sudo -u, never bare root (#1166, round a D3: rc 0, flow stopped at the probe)"
 else
-    fail "install_binary local probe did not take the sudo -u leg (out=$_pr_out) (#1166)"
+    fail "install_binary local probe did not take the sudo -u leg (rc=$_pr_rc out=$_pr_out) (#1166)"
 fi
 
 # --- #1076 pr 2: the echo-row family drive (shared construct) ---------------------
