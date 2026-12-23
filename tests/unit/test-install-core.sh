@@ -3766,8 +3766,16 @@ _pss_run() { # <dev-home> <default-user> <loc> [staged-write-lib]
 _pss_w="$WORK/pss965"
 STAGEDWRITE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh"
 mkdir -p "$_pss_w/home/.opencode/bin" "$_pss_w/home/real"
+# #1166: the content arm reads MODE BITS — the fixtures pin them
+# explicitly: a umask-002 runner would create 775 files and g+w dirs and
+# flip the clean-pass pins below into content-arm refusals (cp applies
+# the umask to new-file destinations and can only REMOVE bits — a cp'd
+# 755 source never GAINS group write, but a 775 source LOSES it under
+# umask 022, round a D1; the redirect creation and
+# every mkdir do not).
+chmod 755 "$_pss_w" "$_pss_w/home" "$_pss_w/home/.opencode" "$_pss_w/home/.opencode/bin" "$_pss_w/home/real"
 : >"$_pss_w/home/real/opencode"
-chmod +x "$_pss_w/home/real/opencode"
+chmod 755 "$_pss_w/home/real/opencode"
 # clean dev-owned source (owner = the runner, DEFAULT_USER = the runner)
 cp "$_pss_w/home/real/opencode" "$_pss_w/home/.opencode/bin/opencode"
 _pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/home/.opencode/bin/opencode" "$STAGEDWRITE")"
@@ -3823,6 +3831,7 @@ fi
 # outside the developer home: root-owned territory walks through (no
 # ownership check outside the base).
 mkdir -p "$_pss_w/outside"
+chmod 755 "$_pss_w/outside"
 cp "$_pss_w/home/real/opencode" "$_pss_w/outside/opencode"
 _pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/outside/opencode" "$STAGEDWRITE")"
 if printf '%s' "$_pss_out" | grep -q '^GATE-ALLOW$'; then
@@ -3830,6 +3839,90 @@ if printf '%s' "$_pss_out" | grep -q '^GATE-ALLOW$'; then
 else
     fail "pickup gate must pass out-of-base sources (out=$_pss_out) (#965 S2)"
 fi
+# --- #1166: the pickup content arm (the update twin's sweep) ---------------------
+# The whole-home opt-in makes the developer home itself agent-writable
+# (g+rwxs dirs, g+rw files): the #965/#1007 arms pass the developer's
+# OWN binary after an in-place content swap — the content arm refuses
+# exactly that shape (the update twin's walk, same semantics: write
+# bits on the file or a non-sticky chain dir, and every chain dir
+# root- or dev-owned).
+mkdir -p "$_pss_w/1166gw" "$_pss_w/1166sticky" "$_pss_w/1166home/.opencode/bin"
+chmod 755 "$_pss_w/1166gw" "$_pss_w/1166sticky" "$_pss_w/1166home/.opencode" \
+    "$_pss_w/1166home/.opencode/bin"
+: >"$_pss_w/1166gw/opencode"
+chmod 775 "$_pss_w/1166gw/opencode"
+: >"$_pss_w/1166sticky/opencode"
+chmod 755 "$_pss_w/1166sticky/opencode"
+: >"$_pss_w/1166home/.opencode/bin/opencode"
+chmod 755 "$_pss_w/1166home/.opencode/bin/opencode"
+chmod 2775 "$_pss_w/1166home"
+chmod 1777 "$_pss_w/1166sticky"
+_pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/1166gw/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_pss_out" | grep -qF 'group- or world-writable'; then
+    pass "pickup gate: the group-writable dev-owned file refuses loud (#1166)"
+else
+    fail "pickup gate must refuse the group-writable file (out=$_pss_out) (#1166)"
+fi
+# the whole-home content-swap shape itself: a g+rwxs developer home
+# (the baseline's own mode), the developer's clean 755 binary inside —
+# link walk and ownership arm both pass, the content arm refuses.
+_pss_out="$(_pss_run "$_pss_w/1166home" "$(id -un)" "$_pss_w/1166home/.opencode/bin/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_pss_out" | grep -qF 'group- or world-writable'; then
+    pass "pickup gate: the whole-home content-swap shape refuses (#1166)"
+else
+    fail "pickup gate must refuse the whole-home content-swap shape (out=$_pss_out) (#1166)"
+fi
+_pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/1166sticky/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-ALLOW$'; then
+    pass "pickup gate: a sticky dir chain passes (the /tmp class) (#1166)"
+else
+    fail "pickup gate must pass the sticky-dir source (out=$_pss_out) (#1166)"
+fi
+# --- round b F6: the twin's behavioral owner-rule drive -----------------------------
+# The update twin got the stat-wrapper drive in round a; the install
+# twin's owner arm was static-only (round b F6). Same idiom through the
+# pss_run harness: the wrapper rewrites the merged mode+uid stat for
+# the relay dir to a third-party uid (1), the real mode passes
+# through — the gate must refuse at every mode shape.
+mkdir -p "$_pss_w/1166relay"
+chmod 755 "$_pss_w/1166relay"
+cp "$_pss_w/home/real/opencode" "$_pss_w/1166relay/opencode"
+_b6_bin="$_pss_w/bin1166"
+mkdir -p "$_b6_bin"
+printf '#!/bin/sh\nRS=%s\n[ "$1" = "-c" ] && [ "$2" = "%%a %%u" ] && [ "$3" = "%s" ] && { m="$($RS -c %%a "$3")"; echo "$m 1"; exit 0; }\nexec "$RS" "$@"\n' \
+    "$(command -v stat)" "$_pss_w/1166relay" >"$_b6_bin/stat"
+chmod 755 "$_b6_bin/stat"
+# round c J1: the twin's completeness row — a silently unwritten wrapper
+# would surface as an opaque loop dump instead of this named cause.
+[ -x "$_b6_bin/stat" ] ||
+    fail "bF6 drive hermetic bin incomplete (stat)"
+_b6_bad=""
+for _b6_mode in 1777 1700 0700; do
+    chmod "$_b6_mode" "$_pss_w/1166relay"
+    _b6_out="$( (
+        PATH="$_b6_bin:$PATH"
+        _pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/1166relay/opencode" "$STAGEDWRITE"
+    ))"
+    if printf '%s' "$_b6_out" | grep -q '^GATE-REFUSE' &&
+        printf '%s' "$_b6_out" | grep -qF 'a directory in its chain is not'; then
+        :
+    else
+        _b6_bad="$_b6_bad mode=$_b6_mode out=$_b6_out"
+    fi
+done
+if [ -z "$_b6_bad" ]; then
+    pass "pickup gate: an agent-owned chain dir refuses at every mode shape (round b F6, E1/E2)"
+else
+    fail "pickup gate must refuse the agent-owned chain dir ($_b6_bad) (round b F6, E1/E2)"
+fi
+check_live "pickup content-arm log row names mode and chain site (#1166)" "$LIB" \
+    -qF 'agent-writable source, mode $_pss_mode at $_pss_cur'
+check_live "pickup chain-dir owner refusal row present (round b E1/E2, the update twin)" "$LIB" \
+    -qF 'a directory in its chain is not'
+check_live "pickup chain-dir owner log row names the dir uid (round b E1/E2)" "$LIB" \
+    -qF 'chain dir owner uid'
 # call sites: the gate runs BEFORE the menu in the pickup loop and before
 # the copy in the official-installer dev-home arm. The loop re-checks
 # (#1007 a B2) share the $loc fragment with the pre-prompt gate — count
@@ -3844,17 +3937,17 @@ else
 fi
 check_live "pickup gate called in the official-installer dev-home arm (#965 S2)" "$LIB" \
     -qF 'if ! pickup_source_sane "$DEV_HOME/.opencode/bin/opencode"; then'
-# B1 coverage-boundary claim: the gate documents that a content swap of the
-# developer's own binary passes BY DESIGN (the whole-home residual) — the
-# comment is the claim's record, the six behavioral arms above are the
-# link/foreign-owner half. The pin greps the EXTRACTED function source
-# (captured-output shape): the subject IS a comment line, so the
-# comment-strip riders cannot carry it and the sed span keeps comments.
-if printf '%s' "$_pss_src" | grep -qF "a content swap of the developer's" &&
-    printf '%s' "$_pss_src" | grep -qF "passes both arms BY DESIGN"; then
-    pass "pickup gate names the content-plant coverage boundary (#1007 a B1)"
+# B1 coverage-boundary claim (#1166 rewrite): the gate's comment now
+# states that the whole-home content-swap shape — accepted as a
+# residual by #1007 a/b B1 — is a gate case the content arm refuses.
+# The pin greps the EXTRACTED function source (captured-output shape):
+# the subject IS a comment line, so the comment-strip riders cannot
+# carry it and the sed span keeps comments.
+if printf '%s' "$_pss_src" | grep -qF "that shape is a gate case now" &&
+    printf '%s' "$_pss_src" | grep -qF "the content arm refuses exactly it"; then
+    pass "pickup gate names the #1166 content-arm coverage boundary (#1007 a B1, #1166)"
 else
-    fail "pickup gate coverage-boundary comment missing (#1007 a B1)"
+    fail "pickup gate coverage-boundary comment missing the content-arm case (#1007 a B1, #1166)"
 fi
 # C1: the preview loop runs the same gate and the not-found prompt stops
 # claiming a source was never there. The preview block is captured by a
@@ -4114,8 +4207,8 @@ if [ "$_oc_flag_n" -eq 3 ]; then
 else
     fail "refusal flag arm count drifted ($_oc_flag_n/3: pre-prompt, y re-check, b re-check) (#1007 b A1)"
 fi
-check_live "refused prompt names all 3 causes (#1007 b A3)" "$LIB" \
-    -qF 'foreign owner, or the gate unavailable'
+check_live "refused prompt names the refusal causes (#1007 b A3, #1166, round c I5/d K1)" "$LIB" \
+    -qF 'an agent-writable source, a chain directory'
 
 # --- issue #1073: the pickup render family — candidate display twins ----------
 # Every transcript render of the binary-pickup candidate ($loc /
@@ -4273,6 +4366,11 @@ fi
 _p1073_w="$WORK/p1073"
 _p1073_home="${_p1073_w:?}/ho$(printf '\033')me"
 mkdir -p "${_p1073_home:?}/.opencode/bin" "${_p1073_w:?}/sysbin" "${_p1073_w:?}/backup"
+# #1166: the pickup content arm reads MODE BITS along the whole chain —
+# pin them explicitly (a umask-002 agent shell creates 775 dirs and the
+# gate would refuse the fixture's clean candidates; cp preserves 755).
+chmod 755 "${_p1073_w:?}" "${_p1073_w:?}/sysbin" "${_p1073_w:?}/backup" \
+    "${_p1073_home:?}" "${_p1073_home:?}/.opencode" "${_p1073_home:?}/.opencode/bin"
 cp "$_pss_w/home/real/opencode" "${_p1073_home:?}/.opencode/bin/opencode"
 _p1073_loc="${_p1073_home}/.opencode/bin/opencode"
 _p1073_disp="$(printf '%s' "$_p1073_loc" | tr -c 'A-Za-z0-9_./-' '?')"

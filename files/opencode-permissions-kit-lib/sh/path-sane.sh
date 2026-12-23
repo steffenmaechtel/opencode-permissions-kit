@@ -252,16 +252,17 @@ directories (register the target directory)" >&2
     fi
     # The developer's whole home as a root is allowed but deserves a
     # warning: the baseline gives the agent group-write over every file
-    # in it. #965: the warning names the root-exec consequence too — the
-    # group-write includes ~/.opencode, whose binary the install picks up
-    # and then executes as root at its version probes (the blacklist above
-    # closes only the registered-root route, not the whole-home opt-in).
+    # in it. #965/#1166: the warning names the binary consequence — the
+    # group-write includes ~/.opencode, and a binary the agent can
+    # rewrite there is REFUSED by the install/update source gates (the
+    # #1166 content arm; the pre-#1166 root-exec route it names is
+    # closed), while every other file in the home stays agent-writable.
     if [ -n "${PROJECT_TILDE_HOME:-}" ] && [ "$_pp" = "$PROJECT_TILDE_HOME" ]; then
         # Same twin (the row fires only on the exact equality above, so
         # $_pp_disp IS the strip of $PROJECT_TILDE_HOME here — the
         # getent-class home through the same scrub).
         echo "  warn     '$_pp_disp' is your whole home — the agent gains group-write over it,\
- including ~/.opencode: the binary picked up from there is executed as root by install/update" >&2
+ including ~/.opencode: a binary rewritten through that write is refused by the install/update source gates" >&2
     fi
     return 0
 }

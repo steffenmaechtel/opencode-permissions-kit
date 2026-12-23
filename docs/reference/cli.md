@@ -685,7 +685,7 @@ error; `KIT_SHA_VERIFY=0` is the break-glass) — details in the
 | `--refresh` | Force the full rescan; re-apply the group baseline (plain updates re-apply when stamps invalidate) |
 | `--binary` | Also upgrade the opencode binary to the latest release **of the current major** |
 | `--only-binary` | Skip every kit step, only upgrade the opencode binary |
-| `--binary-path <file>` | Install a specific binary file instead |
+| `--binary-path <file>` | Install a specific binary file instead (runs at most once, as the opencode user, to verify) |
 | `--channel <ref>` | Switch the tracking ref for this and every future update (re-stamps `KIT_CHANNEL`) |
 | `--major 1\|2` | Switch the opencode major (TUI registration flips with it) |
 | `--version <ver>` | Upgrade to exactly this opencode version |
