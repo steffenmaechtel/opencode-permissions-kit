@@ -3879,12 +3879,45 @@ if printf '%s' "$_pss_out" | grep -q '^GATE-ALLOW$'; then
 else
     fail "pickup gate must pass the sticky-dir source (out=$_pss_out) (#1166)"
 fi
+# --- round b F6: the twin's behavioral owner-rule drive -----------------------------
+# The update twin got the stat-wrapper drive in round a; the install
+# twin's owner arm was static-only (round b F6). Same idiom through the
+# pss_run harness: the wrapper rewrites the merged mode+uid stat for
+# the relay dir to a third-party uid (1), the real mode passes
+# through — the gate must refuse at every mode shape.
+mkdir -p "$_pss_w/1166relay"
+chmod 755 "$_pss_w/1166relay"
+cp "$_pss_w/home/real/opencode" "$_pss_w/1166relay/opencode"
+_b6_bin="$_pss_w/bin1166"
+mkdir -p "$_b6_bin"
+printf '#!/bin/sh\nRS=%s\n[ "$1" = "-c" ] && [ "$2" = "%%a %%u" ] && [ "$3" = "%s" ] && { m="$($RS -c %%a "$3")"; echo "$m 1"; exit 0; }\nexec "$RS" "$@"\n' \
+    "$(command -v stat)" "$_pss_w/1166relay" >"$_b6_bin/stat"
+chmod 755 "$_b6_bin/stat"
+_b6_bad=""
+for _b6_mode in 1777 1700 0700; do
+    chmod "$_b6_mode" "$_pss_w/1166relay"
+    _b6_out="$( (
+        PATH="$_b6_bin:$PATH"
+        _pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/1166relay/opencode" "$STAGEDWRITE"
+    ))"
+    if printf '%s' "$_b6_out" | grep -q '^GATE-REFUSE' &&
+        printf '%s' "$_b6_out" | grep -qF 'a directory in its chain is not'; then
+        :
+    else
+        _b6_bad="$_b6_bad mode=$_b6_mode out=$_b6_out"
+    fi
+done
+if [ -z "$_b6_bad" ]; then
+    pass "pickup gate: an agent-owned chain dir refuses at every mode shape (round b F6, E1/E2)"
+else
+    fail "pickup gate must refuse the agent-owned chain dir ($_b6_bad) (round b F6, E1/E2)"
+fi
 check_live "pickup content-arm log row names mode and chain site (#1166)" "$LIB" \
     -qF 'agent-writable source, mode $_pss_mode at $_pss_cur'
-check_live "pickup sticky-owner refusal row present (round a A2, the update twin)" "$LIB" \
-    -qF 'a sticky directory in its chain is not'
-check_live "pickup sticky-owner log row names the dir uid (round a A2)" "$LIB" \
-    -qF 'sticky dir owner uid'
+check_live "pickup chain-dir owner refusal row present (round b E1/E2, the update twin)" "$LIB" \
+    -qF 'a directory in its chain is not'
+check_live "pickup chain-dir owner log row names the dir uid (round b E1/E2)" "$LIB" \
+    -qF 'chain dir owner uid'
 # call sites: the gate runs BEFORE the menu in the pickup loop and before
 # the copy in the official-installer dev-home arm. The loop re-checks
 # (#1007 a B2) share the $loc fragment with the pre-prompt gate — count

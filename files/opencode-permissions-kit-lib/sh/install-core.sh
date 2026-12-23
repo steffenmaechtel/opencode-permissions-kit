@@ -2119,12 +2119,36 @@ pickup_source_sane() {
         # already inspected the same inode — skip it, never refuse on it.
         [ -n "$_pss_seg" ] || continue
         _pss_cur="$_pss_cur/$_pss_seg"
-        _pss_mode="$(stat -c %a "$_pss_cur" 2>/dev/null || true)"
-        if [ -z "$_pss_mode" ]; then
+        _pss_mu="$(stat -c '%a %u' "$_pss_cur" 2>/dev/null || true)"
+        if [ -z "$_pss_mu" ]; then
             ui_warn "skip $_pss_loc_disp — a component in its chain could not be inspected""\
  — not picking up an uninspectable binary source"
             log "binary pickup skipped (chain stat failed at $_pss_cur): $_pss_loc_disp"
             return 1
+        fi
+        _pss_mode="${_pss_mu%% *}"
+        if [ "$_pss_leaf" -eq 0 ]; then
+            # Chain-dir ownership rule (round b E1/E2, the update
+            # twin's wording): every chain dir must be root- or
+            # dev-owned — its owner controls entry replacement in it
+            # WHATEVER the mode bits (the kernel's rename/unlink rule
+            # grants the file owner, the DIRECTORY owner, and root).
+            # The round-a sticky-scoped rule missed owner-w-only
+            # shapes (1700/0700) — probed in round b. _pss_dev_uid is
+            # set only for in-home candidates — resolve lazily for the
+            # out-of-home shape, refuse fail-closed when neither uid
+            # resolves.
+            _pss_cuid="${_pss_mu##* }"
+            _pss_devuid2="${_pss_dev_uid:-$(id -u "$DEFAULT_USER" 2>/dev/null || true)}"
+            if [ -z "$_pss_devuid2" ] ||
+                { [ "$_pss_cuid" != "0" ] && [ "$_pss_cuid" != "$_pss_devuid2" ]; }; then
+                ui_warn "skip $_pss_loc_disp — a directory in its chain is not""\
+ owned by you or root: its owner can replace entries in it, whatever the mode bits""\
+ — the official installer fetch is the trusted source"
+                log "binary pickup skipped (chain dir owner uid ${_pss_cuid:-unresolved},""\
+ expected ${_pss_devuid2:-unresolved} or 0): $_pss_loc_disp"
+                return 1
+            fi
         fi
         if [ $((0$_pss_mode & 0022)) -ne 0 ] &&
             { [ "$_pss_leaf" -eq 1 ] || [ $((0$_pss_mode & 01000)) -eq 0 ]; }; then
@@ -2133,28 +2157,6 @@ pickup_source_sane() {
  — the official installer fetch is the trusted source"
             log "binary pickup skipped (agent-writable source, mode $_pss_mode at $_pss_cur): $_pss_loc_disp"
             return 1
-        fi
-        # Sticky-dir owner condition (#1166 round a A2, the update
-        # twin's wording): the kernel's sticky rule lets the DIRECTORY
-        # owner replace entries (man 2 rename) — an agent-owned
-        # sticky+g+w dir passed the walk while its owner can replace a
-        # dev-owned entry. The sticky exception holds only for a dir
-        # owned by root or the developer user (_pss_dev_uid may be
-        # unset for out-of-home candidates — resolve lazily, refuse
-        # fail-closed when neither uid resolves).
-        if [ "$_pss_leaf" -eq 0 ] && [ $((0$_pss_mode & 01000)) -ne 0 ] &&
-            [ $((0$_pss_mode & 0022)) -ne 0 ]; then
-            _pss_suid="$(stat -c %u "$_pss_cur" 2>/dev/null || true)"
-            _pss_devuid2="${_pss_dev_uid:-$(id -u "$DEFAULT_USER" 2>/dev/null || true)}"
-            if [ -z "$_pss_suid" ] || [ -z "$_pss_devuid2" ] ||
-                { [ "$_pss_suid" != "0" ] && [ "$_pss_suid" != "$_pss_devuid2" ]; }; then
-                ui_warn "skip $_pss_loc_disp — a sticky directory in its chain is not""\
- owned by you or root: its owner can replace entries in it, whatever the sticky bit""\
- — the official installer fetch is the trusted source"
-                log "binary pickup skipped (sticky dir owner uid ${_pss_suid:-unresolvable},""\
- expected ${_pss_devuid2:-unresolvable} or 0): $_pss_loc_disp"
-                return 1
-            fi
         fi
     done
     return 0

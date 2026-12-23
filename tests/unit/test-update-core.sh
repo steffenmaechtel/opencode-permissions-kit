@@ -3447,42 +3447,59 @@ if printf '%s' "$_ubs11_out" | grep -q '^GATE-ALLOW$'; then
 else
     fail "update binary gate must pass the sticky-dir source (out=$_ubs11_out) (#1166)"
 fi
-# --- round a A2: the sticky-dir owner condition -----------------------------------
-# The kernel lets the DIRECTORY owner replace entries in its sticky dir
-# (man 2 rename) — a dev-owned file inside an agent-owned sticky+g+w dir
-# is replaceable by the agent at any instant, so the sticky exception
-# holds only for root/dev-owned dirs. The pass pin above drives the
-# dev-owned shape; the REFUSE arm needs a dir owned by a uid that is
-# neither root nor the dev — a non-root suite cannot create foreign-owned
-# fixtures, so the drive rewrites the one stat call that reads the
-# sticky dir's owner uid through a hermetic-bin wrapper (the
+# --- round b E1/E2: the chain-dir ownership rule -----------------------------------
+# A directory's owner controls entry replacement in it WHATEVER the
+# mode bits (the kernel's rename/unlink rule grants the file owner,
+# the DIRECTORY owner, and root) — the round-a sticky-scoped rule
+# missed owner-w-only shapes (1700/0700: probed in round b, both
+# passed with no owner check at all). The generalized rule: every
+# chain dir root- or dev-owned. The REFUSE arm needs a dir owned by a
+# uid that is neither root nor the dev — a non-root suite cannot
+# create foreign-owned fixtures, so the drive rewrites the merged
+# mode+uid stat for the relay dir through a hermetic-bin wrapper (the
 # test-status.sh stat-stub idiom: real binary baked in at write time,
-# everything else passed through). DEFAULT_USER stays the runner so the
-# ownership arm passes; the wrapper reports the sticky dir as uid 1
-# (a resolvable third party): the gate must refuse.
+# everything else passed through). DEFAULT_USER stays the runner so
+# the ownership arm passes; the wrapper reports the relay dir as
+# uid 1 (a resolvable third party). Three shapes through the same
+# wrapper: g+w (the round-a shape), 1700 and 0700 (the round-b
+# owner-w-only shapes) — all must refuse with the owner row.
 _a2_bin="$_ubs11_w/bin"
 mkdir -p "$_a2_bin"
 for _a2_t in tr id; do
     _a2_tp="$(command -v "$_a2_t" 2>/dev/null)" &&
         ln -sf "$_a2_tp" "$_a2_bin/$_a2_t"
 done
-printf '#!/bin/sh\n[ "$1" = "-c" ] && [ "$2" = "%%u" ] && [ "$3" = "%s" ] && { echo 1; exit 0; }\nexec %s "$@"\n' \
-    "$_ubs11_w/sticky" "$(command -v stat)" >"$_a2_bin/stat"
+printf '#!/bin/sh\nRS=%s\n[ "$1" = "-c" ] && [ "$2" = "%%a %%u" ] && [ "$3" = "%s" ] && { m="$($RS -c %%a "$3")"; echo "$m 1"; exit 0; }\nexec "$RS" "$@"\n' \
+    "$(command -v stat)" "$_ubs11_w/relay" >"$_a2_bin/stat"
 chmod 755 "$_a2_bin/stat"
 [ -x "$_a2_bin/stat" ] && [ -x "$_a2_bin/id" ] && [ -x "$_a2_bin/tr" ] ||
     fail "aA2 drive hermetic bin incomplete (stat/id/tr)"
-_a2_out="$(PATH="$_a2_bin:$PATH" sh -c '
-    . "$2"; . "$3"
-    ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
-    log() { printf "log: %s\n" "$*" >&2; }
-    DEFAULT_HOME="$4"; DEFAULT_USER="$5"
-    if update_binary_source_sane "$1"; then echo GATE-ALLOW; else echo "GATE-REFUSE rc=$?"; fi
-' _ "$_ubs11_w/sticky/opencode" "$_ubs_sw" "$LIB" "$_ubs_w/home" "$(id -un)" 2>&1)"
-if printf '%s' "$_a2_out" | grep -q '^GATE-REFUSE' &&
-    printf '%s' "$_a2_out" | grep -qF 'a sticky directory in its chain is not'; then
-    pass "update binary gate: an agent-owned sticky dir refuses loud (round a A2)"
+_a2_run() { # <mode> — relay dir fixed at that mode, wrapper reports uid 1
+    chmod "$1" "$_ubs11_w/relay"
+    PATH="$_a2_bin:$PATH" sh -c '
+        . "$2"; . "$3"
+        ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
+        log() { printf "log: %s\n" "$*" >&2; }
+        DEFAULT_HOME="$4"; DEFAULT_USER="$5"
+        if update_binary_source_sane "$1"; then echo GATE-ALLOW; else echo "GATE-REFUSE rc=$?"; fi
+    ' _ "$_ubs11_w/relay/opencode" "$_ubs_sw" "$LIB" "$_ubs_w/home" "$(id -un)" 2>&1
+}
+mkdir -p "$_ubs11_w/relay"
+cp "$_ubs_w/home/real/opencode" "$_ubs11_w/relay/opencode"
+_a2_bad=""
+for _a2_mode in 1777 1700 0700; do
+    _a2_out="$(_a2_run "$_a2_mode")"
+    if printf '%s' "$_a2_out" | grep -q '^GATE-REFUSE' &&
+        printf '%s' "$_a2_out" | grep -qF 'a directory in its chain is not'; then
+        :
+    else
+        _a2_bad="$_a2_bad mode=$_a2_mode out=$_a2_out"
+    fi
+done
+if [ -z "$_a2_bad" ]; then
+    pass "update binary gate: an agent-owned chain dir refuses at every mode shape (round b E1/E2)"
 else
-    fail "update binary gate must refuse the agent-owned sticky dir (out=$_a2_out) (round a A2)"
+    fail "update binary gate must refuse the agent-owned chain dir ($_a2_bad) (round b E1/E2)"
 fi
 # --- round a A1: the pre-copy re-check ---------------------------------------------
 # Driven REAL: install_binary with a local candidate whose bits the
@@ -3573,10 +3590,12 @@ check_live "chain-stat fail-closed arm present (#1166)" "$LIB" \
     -qF 'chain stat failed at $_ubs_cur'
 check_live "the pre-copy re-check guards the privileged copy (round a A1)" "$LIB" \
     -qF 'if [ "$_ib_local" -eq 1 ] && ! update_binary_source_sane "$src"; then'
-check_live "sticky-owner refusal row present (round a A2)" "$LIB" \
-    -qF 'a sticky directory in its chain is not'
-check_live "sticky-owner log row names the dir uid (round a A2)" "$LIB" \
-    -qF 'sticky dir owner uid'
+check_live "chain-dir owner refusal row present (round b E1/E2)" "$LIB" \
+    -qF 'a directory in its chain is not'
+check_live "chain-dir owner log row names the dir uid (round b E1/E2)" "$LIB" \
+    -qF 'chain dir owner uid'
+check_live "fetched bounded arm keeps the root-probe command (round b F2/G1)" "$LIB" \
+    -qF '            timeout 30 "$src" --version'
 # The chain-stat behavioral arm is a RACE GUARD (a component losing
 # stat-ability between the ownership stat and the walk) — statically
 # unreachable: any missing/unsearchable component fails the ownership

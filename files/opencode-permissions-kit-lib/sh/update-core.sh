@@ -1397,7 +1397,9 @@ install_binary() {
         return 1
     fi
     # Probe legs (#1166): a local (--binary-path) candidate probes as
-    # the opencode user — argv content, never root; a fetched candidate
+    # the opencode user — argv content, not a root probe (the suid
+    # residual is recorded at the disclosure row below); a fetched
+    # candidate
     # keeps the root probe (TLS anchor, #662 S2 above). Both classes
     # keep the #248 two-class shape: a broken-but-findable timeout
     # degrades to the UNBOUNDED arm, not to a failed probe.
@@ -1817,21 +1819,25 @@ sync_tui_registration() {
 #     rename, the EPERM clause — round a A2), so an agent-owned
 #     sticky+g+w dir refuses; the e2e stub sources live under
 #     root-owned sticky /tmp.
-# COVERAGE BOUNDARY (#1166 rewrite, round a A1/A2 correction): the old
-# boundary accepted "a content swap of a dev-owned or root-owned
-# binary passes by design" as the whole-home residual — that shape is
-# a gate case now, in home and out. The scan-then-act window extends
-# past the probe to the privileged copy (the daemon stop between them
-# can block seconds — round a A1); install_binary closes that leg with
-# an immediate re-check of the local source right before
-# copy_binary_atomic (the install twin's #1007 a B2 L5 idiom), and the
-# probe itself runs a --binary-path candidate as the opencode user.
-# The residual is the re-check-to-copy instant; the agent-owned
-# sticky-dir rename-replace class that could race it is closed by the
-# owner condition in the walk. The deployed bytes are root-owned and
-# secured (secure_binary) before the next root-run probe touches them
-# — a statement about the deployed FILE's owner, never about who
-# chose the pre-re-check bytes.
+# COVERAGE BOUNDARY (#1166 rewrite, round a A1/A2 + round b E1/E2
+# correction): the old boundary accepted "a content swap of a
+# dev-owned or root-owned binary passes by design" as the whole-home
+# residual — that shape is a gate case now, in home and out. The
+# scan-then-act window extends past the probe to the privileged copy
+# (the daemon stop between them can block seconds — round a A1);
+# install_binary closes that leg with an immediate re-check of the
+# local source right before copy_binary_atomic (the install twin's
+# #1007 a B2 L5 idiom), and the probe itself runs a --binary-path
+# candidate as the opencode user. The residual is the
+# re-check-to-copy instant: the chain-dir ownership rule closes the
+# rename-replace class for every agent- or third-party-owned chain
+# dir (round b — the round-a sticky-scoped rule missed owner-w-only
+# shapes), and the re-check re-gates write-bit sources; an agent
+# racing the instant needs a write channel that passed both gates.
+# The deployed bytes are root-owned and secured (secure_binary)
+# before the next root-run probe touches them — a statement about the
+# deployed FILE's owner, never about who chose the pre-re-check
+# bytes.
 update_binary_source_sane() {
     _ubs_loc="$1"
     # Render strip (#1075 Tier A, the pr-01079 ledger line): --binary-path
@@ -1881,20 +1887,29 @@ update_binary_source_sane() {
         log "binary upgrade skipped (foreign owner $_ubs_src_uid, expected $_ubs_dev_uid or 0): $_ubs_loc"
         return 1
     fi
-    # Content arm (#1166): the arms above see IDENTITY and LINKS,
-    # neither sees write bits. A dev-owned file in a group-baseline
-    # tree is content the agent chooses, so the walk stats every chain
-    # component from / (literal components; '..' and '.' segments
-    # resolve through the kernel, over-refusing only in the fail-closed
-    # direction), a relative operand is anchored at the invoking cwd
-    # first ($PWD — update.sh never changes directory). Refuse: write
-    # bits on the file, or write bits on a chain dir without sticky
-    # (sticky dirs — /tmp — keep entry replacement owner-only, so the
-    # e2e stub sources there stay passable). ACL note: with an access
-    # ACL present the group-class mode bits ARE the ACL mask, the
-    # maximum any entry grants, so the bit check sees ACL-granted
-    # group write too. A chain component that cannot be stat'ed
-    # refuses fail-closed.
+    # Content arm (#1166; round b E1/E2 generalization): the arms above
+    # see IDENTITY and LINKS, neither sees write bits or chain-dir
+    # ownership. A dev-owned file in a group-baseline tree is content
+    # the agent chooses, so the walk stats every chain component
+    # from / (literal components; '..' and '.' segments resolve through
+    # the kernel, over-refusing only in the fail-closed direction), a
+    # relative operand is anchored at the invoking cwd first ($PWD —
+    # update.sh never changes directory). Two refusals per component:
+    # a DIRECTORY not owned by root or the developer user — its owner
+    # controls entry replacement in it WHATEVER the mode bits (the
+    # kernel's rename/unlink rule grants the file owner, the DIRECTORY
+    # owner, and root; the round-a arm checked this only for
+    # sticky+g+w dirs, and owner-w-only shapes — 1700/0700 — passed
+    # with no owner check at all, round b probed both) — and write
+    # bits (leaf file, or a chain dir without sticky: sticky
+    # root/dev-owned dirs — /tmp — keep entry replacement restricted
+    # for everyone else, so they stay passable). The leaf is exempt
+    # from the owner rule: the ownership arm above checked it, and its
+    # own write bits are the content lever below. One stat per
+    # component carries mode AND uid (no intra-check swap window);
+    # with an access ACL present the group-class mode bits ARE the ACL
+    # mask, so the bit check sees ACL-granted group write too. A chain
+    # component that cannot be stat'ed refuses fail-closed.
     _ubs_path="$_ubs_loc"
     case "$_ubs_path" in
         /*) ;;
@@ -1919,12 +1934,31 @@ update_binary_source_sane() {
         # already inspected the same inode — skip it, never refuse on it.
         [ -n "$_ubs_seg" ] || continue
         _ubs_cur="$_ubs_cur/$_ubs_seg"
-        _ubs_mode="$(stat -c %a "$_ubs_cur" 2>/dev/null || true)"
-        if [ -z "$_ubs_mode" ]; then
+        _ubs_mu="$(stat -c '%a %u' "$_ubs_cur" 2>/dev/null || true)"
+        if [ -z "$_ubs_mu" ]; then
             ui_warn "skip $_ubs_show — a component in its chain could not be inspected""\
  — not installing an uninspectable binary source"
             log "binary upgrade skipped (chain stat failed at $_ubs_cur): $_ubs_loc"
             return 1
+        fi
+        _ubs_mode="${_ubs_mu%% *}"
+        if [ "$_ubs_leaf" -eq 0 ]; then
+            # Chain-dir ownership rule (round b E1/E2): every chain dir
+            # must be root- or dev-owned. The dev uid is resolved at the
+            # ownership arm above; an unresolvable identity refuses
+            # fail-closed here (the lazy fallback covers the install
+            # twin's out-of-home shape; update-side it is defensive).
+            _ubs_cuid="${_ubs_mu##* }"
+            _ubs_devuid2="${_ubs_dev_uid:-$(id -u "$DEFAULT_USER" 2>/dev/null || true)}"
+            if [ -z "$_ubs_devuid2" ] ||
+                { [ "$_ubs_cuid" != "0" ] && [ "$_ubs_cuid" != "$_ubs_devuid2" ]; }; then
+                ui_warn "skip $_ubs_show — a directory in its chain is not""\
+ owned by you or root: its owner can replace entries in it, whatever the mode bits""\
+ — fetch through --binary, the release channels"
+                log "binary upgrade skipped (chain dir owner uid ${_ubs_cuid:-unresolved},""\
+ expected ${_ubs_devuid2:-unresolved} or 0): $_ubs_loc"
+                return 1
+            fi
         fi
         if [ $((0$_ubs_mode & 0022)) -ne 0 ] &&
             { [ "$_ubs_leaf" -eq 1 ] || [ $((0$_ubs_mode & 01000)) -eq 0 ]; }; then
@@ -1933,28 +1967,6 @@ update_binary_source_sane() {
  — fetch through --binary, the release channels"
             log "binary upgrade skipped (agent-writable source, mode $_ubs_mode at $_ubs_cur): $_ubs_loc"
             return 1
-        fi
-        # Sticky-dir owner condition (#1166 round a A2): the kernel
-        # permits unlink/rename in a sticky directory to the file
-        # owner, the DIRECTORY owner, or root (man 2 rename, the EPERM
-        # clause) — "sticky makes entry replacement owner-only" skipped
-        # the dir-owner clause, so an agent-owned sticky+g+w dir (its
-        # own mkdir -m 1777 relay) passed the walk while its owner can
-        # replace a dev-owned entry at any instant. The sticky exception
-        # now holds only for a dir owned by root or the developer user.
-        if [ "$_ubs_leaf" -eq 0 ] && [ $((0$_ubs_mode & 01000)) -ne 0 ] &&
-            [ $((0$_ubs_mode & 0022)) -ne 0 ]; then
-            _ubs_suid="$(stat -c %u "$_ubs_cur" 2>/dev/null || true)"
-            _ubs_devuid2="${_ubs_dev_uid:-$(id -u "$DEFAULT_USER" 2>/dev/null || true)}"
-            if [ -z "$_ubs_suid" ] || [ -z "$_ubs_devuid2" ] ||
-                { [ "$_ubs_suid" != "0" ] && [ "$_ubs_suid" != "$_ubs_devuid2" ]; }; then
-                ui_warn "skip $_ubs_show — a sticky directory in its chain is not""\
- owned by you or root: its owner can replace entries in it, whatever the sticky bit""\
- — fetch through --binary, the release channels"
-                log "binary upgrade skipped (sticky dir owner uid ${_ubs_suid:-unresolvable},""\
- expected $_ubs_devuid2 or 0): $_ubs_loc"
-                return 1
-            fi
         fi
     done
     return 0
