@@ -2014,7 +2014,7 @@ install_deploy_library() {
 #   - a dev-home source whose owner is not the developer user (a NEW
 #     agent-planted file is foreign-owned; the official installer
 #     leaves the binary owned by the developer),
-#   - an agent-writable source (#1166, the update twin's content arm):
+#   - an agent-writable or agent-owned source (#1166, the update twin's content arm):
 #     write bits on the file, or on a chain directory without the
 #     sticky bit — and every chain DIRECTORY must be root- or
 #     dev-owned (round b E1/E2: its owner controls entry replacement
@@ -2489,8 +2489,8 @@ do_deploy_phase() {
         # claim a source was never there when the gate skipped one loud.
         if [ "$_oc_pickup_refused" = true ]; then
             _oc_nf="opencode binary found but refused (see the skip rows above —""\
- link in the chain, foreign owner, an agent-writable or agent-owned chain""\
- directory, or the gate unavailable). Run official installer"
+ link in the chain, foreign owner, an agent-writable source, a chain directory""\
+ not owned by you or root, or the gate unavailable). Run official installer"
         else
             _oc_nf="opencode not found. Run official installer"
         fi

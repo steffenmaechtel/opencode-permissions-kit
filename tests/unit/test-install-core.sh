@@ -4207,8 +4207,8 @@ if [ "$_oc_flag_n" -eq 3 ]; then
 else
     fail "refusal flag arm count drifted ($_oc_flag_n/3: pre-prompt, y re-check, b re-check) (#1007 b A1)"
 fi
-check_live "refused prompt names all 4 causes (#1007 b A3, #1166, round c I5)" "$LIB" \
-    -qF 'an agent-writable or agent-owned chain'
+check_live "refused prompt names the refusal causes (#1007 b A3, #1166, round c I5/d K1)" "$LIB" \
+    -qF 'an agent-writable source, a chain directory'
 
 # --- issue #1073: the pickup render family — candidate display twins ----------
 # Every transcript render of the binary-pickup candidate ($loc /
