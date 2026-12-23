@@ -169,9 +169,14 @@ failure leaves the current binary in place, the previous one is kept in
 `/var/backups/opencode-permissions-kit/update-*/bin/`. A `--binary-path`
 is checked like the installer's binary pickup: a symlink in the chain
 (or, on a partially deployed kit, an unavailable link gate), a file
-owned neither by you nor root, or an invalid developer identity in
+owned neither by you nor root, a file — or a directory in its chain —
+that is group- or world-writable (the agent shares every registered
+project tree, so a shared-writable source's content is not yours even
+when the file is), or an invalid developer identity in
 `install.conf` is refused loud and the current binary stays in place —
-fetch through `--binary` (the release channels) instead.
+fetch through `--binary` (the release channels) instead. The named file
+is executed exactly once to verify it runs — as the unprivileged
+`opencode` user, never as root.
 
 Every **full** update run (not `--only-binary`, which touches only the
 binary) also writes its other recovery material under

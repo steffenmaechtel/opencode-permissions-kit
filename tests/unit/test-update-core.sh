@@ -3176,8 +3176,15 @@ _ubs_lib="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/update-core.sh
 _ubs_sw="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh"
 _ubs_w="$WORK/ubs1007"
 mkdir -p "$_ubs_w/home/.opencode/bin" "$_ubs_w/home/real" "$_ubs_w/outside"
+# #1166: the content arm reads MODE BITS, so the fixtures pin them
+# explicitly — a umask-002 runner would create 775 files and g+w dirs
+# and flip every clean-pass pin below into a content-arm refusal (cp
+# keeps the source's 755 even under umask 002, probed; the redirect
+# creation below and every mkdir do not).
+chmod 755 "$_ubs_w" "$_ubs_w/home" "$_ubs_w/home/.opencode" "$_ubs_w/home/.opencode/bin" \
+    "$_ubs_w/home/real" "$_ubs_w/outside"
 : >"$_ubs_w/home/real/opencode"
-chmod +x "$_ubs_w/home/real/opencode"
+chmod 755 "$_ubs_w/home/real/opencode"
 _ubs_run() { # <default-home> <default-user> <loc> [staged-write-lib]
     sh -c '
         [ -z "$4" ] || . "$4"
@@ -3397,6 +3404,146 @@ check_live "upgrade row arms the C0+DEL twin on both versions (construct pin, #1
     "$LIB" -Fq '_ub_cur_show="$(printf'
 check_live "upgrade row renders the twin interpolation (row pin, #1075 pr 2)" \
     "$LIB" -Fq 'opencode binary upgraded: ${_ub_cur_show} -> ${_ub_new_show}'
+
+# --- #1166: the content arm + the de-escalated candidate probe -------------------
+# The #1007 arms pass a dev-owned executable whose CONTENT the agent can
+# rewrite (the fs baseline: g+rw files, g+rwxs dirs, ownership unchanged)
+# — the content arm refuses the writable shapes, the sticky exception
+# keeps the /tmp and mktemp classes passable, a relative operand anchors
+# at the invoking cwd, and install_binary probes a --binary-path
+# candidate as the opencode user (argv content, never root).
+_ubs11_w="$WORK/ubs1166"
+mkdir -p "$_ubs11_w/gw" "$_ubs11_w/base" "$_ubs11_w/sticky" "$_ubs11_w/rel" "$_ubs11_w/clean"
+chmod 755 "$_ubs11_w" "$_ubs11_w/gw" "$_ubs11_w/base" "$_ubs11_w/sticky" "$_ubs11_w/rel" "$_ubs11_w/clean"
+: >"$_ubs11_w/gw/opencode"
+chmod 775 "$_ubs11_w/gw/opencode"
+: >"$_ubs11_w/base/opencode"
+chmod 755 "$_ubs11_w/base/opencode"
+chmod 2775 "$_ubs11_w/base"
+: >"$_ubs11_w/sticky/opencode"
+chmod 755 "$_ubs11_w/sticky/opencode"
+chmod 1777 "$_ubs11_w/sticky"
+: >"$_ubs11_w/clean/opencode"
+chmod 755 "$_ubs11_w/clean/opencode"
+_ubs11_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs11_w/gw/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs11_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs11_out" | grep -qF 'group- or world-writable'; then
+    pass "update binary gate: the group-writable dev-owned file refuses loud (#1166)"
+else
+    fail "update binary gate must refuse the group-writable file (out=$_ubs11_out) (#1166)"
+fi
+_ubs11_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs11_w/base/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs11_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs11_out" | grep -qF 'group- or world-writable'; then
+    pass "update binary gate: the baseline shape (g+rwxs dir, clean file) refuses (#1166)"
+else
+    fail "update binary gate must refuse the g+rwxs chain dir (out=$_ubs11_out) (#1166)"
+fi
+_ubs11_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs11_w/sticky/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs11_out" | grep -q '^GATE-ALLOW$'; then
+    pass "update binary gate: a sticky dir chain passes (the /tmp class) (#1166)"
+else
+    fail "update binary gate must pass the sticky-dir source (out=$_ubs11_out) (#1166)"
+fi
+# relative operand: the walk anchors at the invoking cwd — the
+# group-writable refusal (not the chain-stat row) discriminates a
+# working anchor from a broken one.
+_ubs11_out="$(cd "$_ubs11_w/rel" && cp "$_ubs11_w/gw/opencode" ./opencode &&
+    sh -c '
+        . "$1"; . "$2"
+        ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
+        log() { printf "log: %s\n" "$*" >&2; }
+        DEFAULT_HOME="$3"; DEFAULT_USER="$4"
+        if update_binary_source_sane ./opencode; then echo GATE-ALLOW; else echo "GATE-REFUSE rc=$?"; fi
+    ' _ "$_ubs_sw" "$LIB" "$_ubs_w/home" "$(id -un)" 2>&1)"
+if printf '%s' "$_ubs11_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs11_out" | grep -qF 'group- or world-writable' &&
+    ! printf '%s' "$_ubs11_out" | grep -qF 'could not be inspected'; then
+    pass "update binary gate: a relative operand anchors at the cwd (#1166)"
+else
+    fail "update binary gate relative anchoring broken (out=$_ubs11_out) (#1166)"
+fi
+rm -f "${_ubs11_w:?}/rel/opencode"
+# structural pins: the probe legs and their named-cause rows.
+check_live "local candidate probes as the opencode user, bounded arm (#1166)" "$LIB" \
+    -qF 'sudo -u "$OPENCODE_USER" timeout 30 "$src" --version'
+check_live "local candidate probes as the opencode user, unbounded arm (#1166)" "$LIB" \
+    -qF 'sudo -u "$OPENCODE_USER" "$src" --version'
+check_live "fetched candidate keeps the root probe (#1166, the #662 S2 split)" "$LIB" \
+    -qF 'timeout 30 "$src" --version'
+check_live "the empty-user guard names its cause (#1166)" "$LIB" \
+    -qF 'no opencode user resolved for the unprivileged candidate probe'
+check_live "the local probe refusal names its principal (#1166)" "$LIB" \
+    -qF '(run as $OPENCODE_USER) — binary left untouched'
+check_live "the disclosure row states the probe semantics (#1166)" "$LIB" \
+    -qF 'it runs once as $OPENCODE_USER for the --version probe'
+check_live "content-arm log row names mode and chain site (#1166)" "$LIB" \
+    -qF 'agent-writable source, mode $_ubs_mode at $_ubs_cur'
+check_live "chain-stat fail-closed arm present (#1166)" "$LIB" \
+    -qF 'chain stat failed at $_ubs_cur'
+# The chain-stat behavioral arm is a RACE GUARD (a component losing
+# stat-ability between the ownership stat and the walk) — statically
+# unreachable: any missing/unsearchable component fails the ownership
+# arm's own stat first, so the fixture cannot produce the row without
+# the earlier refusal firing (pinned structurally above instead; the
+# fail-closed direction is the point — an empty mode must never allow).
+# The empty-OPENCODE_USER guard, driven REAL through
+# update_binary_upgrade: the gate passes (dev-owned, clean chain), the
+# un-stubbed install_binary must refuse at the identity guard BEFORE
+# any probe — the named cause, never a bare sudo failure.
+_eu_rc=0
+_eu_out="$(BINARY_PATH="$_ubs11_w/clean/opencode" SYSTEM_BIN="" BINARY_GROUP="$(id -gn)" \
+UPD_BACKUP_ROOT="$WORK/ubs1166-backup" OPENCODE_USER="" \
+DEFAULT_USER="$(id -un)" DEFAULT_HOME="$_ubs_w/home" \
+    sh -c '
+        ui_section() { :; }
+        ui_detail() { :; }
+        ui_success() { :; }
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        . "$2"
+        . "$1"
+        update_ensure_backup_dir() { UPD_BACKUP_DIR="$UPD_BACKUP_ROOT"; }
+        current_opencode_major() { echo 1; }
+        update_binary_upgrade
+    ' _ "$LIB" "$_ubs_sw" 2>&1)" || _eu_rc=$?
+if printf '%s' "$_eu_out" | grep -qF 'no opencode user resolved for the unprivileged candidate probe'; then
+    pass "install_binary: empty OPENCODE_USER refuses the local probe with the named cause (#1166)"
+else
+    fail "install_binary empty-user guard missing (out=$_eu_out) (#1166)"
+fi
+# The de-escalated probe, driven REAL and hermetic: sudo is stubbed to
+# FAIL (a non-root suite host cannot elevate; the stub makes the forced
+# failure deterministic on every host). The candidate is a clean
+# dev-owned stub the gate passes; the probe must take the sudo -u leg —
+# its failure produces the named-cause row with the principal. The
+# un-stubbed root leg would run the exit-0 stub successfully and
+# install instead, so the row discriminates the leg.
+_1166_cand="$_ubs11_w/clean/opencode"
+printf '#!/bin/sh\nexit 0\n' >"$_1166_cand"
+chmod 755 "$_1166_cand"
+_pr_rc=0
+_pr_out="$(BINARY_PATH="$_1166_cand" SYSTEM_BIN="" BINARY_GROUP="$(id -gn)" \
+UPD_BACKUP_ROOT="$WORK/ubs1166-backup" OPENCODE_USER="opencode" \
+DEFAULT_USER="$(id -un)" DEFAULT_HOME="$_ubs_w/home" \
+    sh -c '
+        ui_section() { :; }
+        ui_detail() { :; }
+        ui_success() { :; }
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        sudo() { echo "sudo-called: $*" >&2; return 1; }
+        . "$2"
+        . "$1"
+        update_ensure_backup_dir() { UPD_BACKUP_DIR="$UPD_BACKUP_ROOT"; }
+        current_opencode_major() { echo 1; }
+        update_binary_upgrade
+    ' _ "$LIB" "$_ubs_sw" 2>&1)" || _pr_rc=$?
+if printf '%s' "$_pr_out" | grep -qF 'the candidate binary failed the --version probe (run as opencode)'; then
+    pass "install_binary: the local candidate probes through sudo -u, never bare root (#1166)"
+else
+    fail "install_binary local probe did not take the sudo -u leg (out=$_pr_out) (#1166)"
+fi
 
 # --- #1076 pr 2: the echo-row family drive (shared construct) ---------------------
 # The pr-2 ledger rows + the same-value sweep finds in update-core. The

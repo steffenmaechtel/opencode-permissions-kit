@@ -2005,22 +2005,26 @@ install_deploy_library() {
 # window extends into the install run itself. A planted source would
 # land in SYSTEM_BIN, where every root-run --version probe
 # (install-core here, update-core on every later update) executes it.
-# TWO refusals, both loud, both SKIP the candidate (the #960 theme-arm
-# policy — a planted link is user structure, never copied through):
+# TWO refusals plus the content arm, all loud, all SKIP the candidate
+# (the #960 theme-arm policy — a planted link is user structure, never
+# copied through):
 #   - a symlink anywhere in the chain below the developer home
 #     (dev_home_sane walk, final component included; the gate being
 #     unavailable refuses too — fail-closed, the theme-arm shape),
 #   - a dev-home source whose owner is not the developer user (a NEW
 #     agent-planted file is foreign-owned; the official installer
-#     leaves the binary owned by the developer).
-# COVERAGE BOUNDARY (#1007 a B1, stated precisely; #1007 b B1): the
-# ownership check sees METADATA only — a content swap of the developer's
-# OWN binary (rewritten in place under the whole-home g+rw baseline,
-# ownership unchanged) passes both arms BY DESIGN. That arm is the
-# whole-home residual, not a gate case: the path-sane whole-home warning
-# names it ("the binary picked up from there is executed as root"), the
-# gate narrows the plant surface (links + foreign-owned files), the
-# warning discloses what the gate cannot see. No digest check exists — 2.x
+#     leaves the binary owned by the developer),
+#   - an agent-writable source (#1166, the update twin's content arm):
+#     write bits on the file, or on a chain directory without the
+#     sticky bit. A content swap of the developer's OWN binary under
+#     the whole-home g+rw baseline keeps the owner while the agent
+#     chooses the bytes — and the copied bytes are what the post-deploy
+#     root-run probes of $SYSTEM_BIN then execute.
+# COVERAGE BOUNDARY (#1166 rewrite of the #1007 a/b B1 statement): the
+# old boundary accepted the whole-home content swap as the residual
+# the path-sane warning discloses — that shape is a gate case now, in
+# home and out: the content arm refuses exactly it. No digest check
+# exists — 2.x
 # resolves latest at runtime, a pinned digest would pin the version
 # (the update-core trust-model note). The pickup loop RE-CHECKS the source
 # immediately before each privileged copy (#1007 a B2 — the menu latency
@@ -2072,6 +2076,57 @@ pickup_source_sane() {
             fi
             ;;
     esac
+    # Content arm (#1166, the update twin's content arm — the twin's
+    # comment in update-core.sh carries the walk semantics; the short
+    # form): write bits on the file, or on a chain dir without sticky,
+    # mean the agent chooses the bytes whatever the owner — the
+    # whole-home g+rw baseline produces exactly that shape for the
+    # developer's own binary. The walk stats every chain component
+    # from / (a relative operand anchored at $PWD first), a sticky dir
+    # (the /tmp shape) stays passable, an unstatable component
+    # refuses fail-closed, and with an access ACL present the
+    # group-class mode bits ARE the ACL mask (the bit check sees
+    # ACL-granted group write too).
+    _pss_path="$_pss_loc"
+    case "$_pss_path" in
+        /*) ;;
+        *) _pss_path="$PWD/$_pss_path" ;;
+    esac
+    _pss_cur=""
+    _pss_rest="${_pss_path#/}"
+    while [ -n "$_pss_rest" ]; do
+        _pss_leaf=0
+        case "$_pss_rest" in
+            */*)
+                _pss_seg="${_pss_rest%%/*}"
+                _pss_rest="${_pss_rest#*/}"
+                ;;
+            *)
+                _pss_seg="$_pss_rest"
+                _pss_rest=""
+                _pss_leaf=1
+                ;;
+        esac
+        # a doubled slash's empty segment: the prefix stat below
+        # already inspected the same inode — skip it, never refuse on it.
+        [ -n "$_pss_seg" ] || continue
+        _pss_cur="$_pss_cur/$_pss_seg"
+        _pss_mode="$(stat -c %a "$_pss_cur" 2>/dev/null || true)"
+        if [ -z "$_pss_mode" ]; then
+            ui_warn "skip $_pss_loc_disp — a component in its chain could not be inspected""\
+ — not picking up an uninspectable binary source"
+            log "binary pickup skipped (chain stat failed at $_pss_cur): $_pss_loc_disp"
+            return 1
+        fi
+        if [ $((0$_pss_mode & 0022)) -ne 0 ] &&
+            { [ "$_pss_leaf" -eq 1 ] || [ $((0$_pss_mode & 01000)) -eq 0 ]; }; then
+            ui_warn "skip $_pss_loc_disp — the file or a chain directory is group- or""\
+ world-writable: content the agent can rewrite is agent-chosen, whatever the owner""\
+ — the official installer fetch is the trusted source"
+            log "binary pickup skipped (agent-writable source, mode $_pss_mode at $_pss_cur): $_pss_loc_disp"
+            return 1
+        fi
+    done
     return 0
 }
 
@@ -2396,7 +2451,7 @@ do_deploy_phase() {
         # claim a source was never there when the gate skipped one loud.
         if [ "$_oc_pickup_refused" = true ]; then
             _oc_nf="opencode binary found but refused (see the skip rows above —""\
- link in the chain, foreign owner, or the gate unavailable). Run official installer"
+ link in the chain, foreign owner, an agent-writable source, or the gate unavailable). Run official installer"
         else
             _oc_nf="opencode not found. Run official installer"
         fi

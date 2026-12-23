@@ -1353,8 +1353,9 @@ opencode_version_line() {
 }
 
 install_binary() {
-    local src="$1" current new
-    # Trust model (#662 S2, deliberate): the candidate arrives from the
+    local src="$1" current new _ib_local
+    # Trust model (#662 S2, deliberate; #1166 splits the candidate
+    # leg): a FETCHED candidate arrives from the
     # upstream channels (npm registry / GitHub releases, fetch_opencode_
     # version) with TLS as the only trust anchor — no digest or signature
     # check, mirroring the official installer's model. Digest pinning was
@@ -1366,29 +1367,72 @@ install_binary() {
     # pinned release would be design-compatible if a hardening need
     # arises there. Fetched bytes
     # execute as ROOT at every probe of the opencode binary in the
-    # update path — this run's fresh candidate below; the freshly
+    # update path — the freshly
     # deployed $SYSTEM_BIN (opencode_version_line right after the
     # deploy, the major re-stamp, the xdg-shim redeploy's version
     # read); the pre-upgrade probes of the OLD deployed binary (same
     # trust class: upstream-built bytes from an earlier fetch); and
     # the install-side probes (install-core.sh) — wrapper-mediated
-    # runs are the opencode user. A follow-up could drop that delta
-    # by probing as the opencode user (runuser), covering every
-    # $SYSTEM_BIN probe; not pursued here.
-    if _opk_timeout_ok; then
-        timeout 30 "$src" --version >/dev/null 2>&1 || {
-            # Named-cause probe guard (#364 class, #1141): the candidate
-            # refusing to run refused bare before — the caller's generic
-            # "verification/install" row cannot tell the probe leg from
-            # the deploy leg (the rc-2 arm below names its step too).
-            echo "  error: the candidate binary failed the --version probe — binary left untouched" >&2
-            return 1
-        }
+    # runs are the opencode user. A --binary-path candidate is NOT
+    # TLS-anchored — operator argv content, the #1166 class — so its
+    # probe runs as the opencode user instead (the principal the
+    # wrapper runs the deployed binary as): the source gate
+    # (update_binary_source_sane) refuses agent-writable sources, and
+    # the de-escalated probe keeps the scan-then-act window between
+    # gate and probe unprivileged. The runuser idea once named here
+    # for the $SYSTEM_BIN probes stays declined: deployed bytes are
+    # root-owned and secured (secure_binary) before any of those
+    # probes run, so their root exec touches kit-secured content.
+    _ib_local=0
+    if [ -n "${BINARY_PATH:-}" ] && [ "$src" = "$BINARY_PATH" ]; then
+        _ib_local=1
+    fi
+    if [ "$_ib_local" -eq 1 ] && [ -z "${OPENCODE_USER:-}" ]; then
+        # Named-cause guard (#364 class, the #1141 family): the resolved
+        # identity cannot be empty in the real flow (update.sh's shape
+        # gate falls back to the canonical literal), but a drive without
+        # it must refuse with the cause named — never fail a probe that
+        # never ran, never fall back to a root probe.
+        echo "  error: no opencode user resolved for the unprivileged candidate probe — binary left untouched" >&2
+        return 1
+    fi
+    # Probe legs (#1166): a local (--binary-path) candidate probes as
+    # the opencode user — argv content, never root; a fetched candidate
+    # keeps the root probe (TLS anchor, #662 S2 above). Both classes
+    # keep the #248 two-class shape: a broken-but-findable timeout
+    # degrades to the UNBOUNDED arm, not to a failed probe.
+    if [ "$_ib_local" -eq 1 ]; then
+        if _opk_timeout_ok; then
+            sudo -u "$OPENCODE_USER" timeout 30 "$src" --version >/dev/null 2>&1 || {
+                # Named-cause probe guard (#364 class, #1141): the row
+                # names the probe leg AND its principal, so the caller's
+                # generic "verification/install" row can tell it from
+                # the deploy leg (the rc-2 arm below names its step too).
+                echo "  error: the candidate binary failed the --version probe (run as $OPENCODE_USER) — binary left untouched" >&2
+                return 1
+            }
+        else
+            sudo -u "$OPENCODE_USER" "$src" --version >/dev/null 2>&1 || {
+                echo "  error: the candidate binary failed the --version probe (run as $OPENCODE_USER) — binary left untouched" >&2
+                return 1
+            }
+        fi
     else
-        "$src" --version >/dev/null 2>&1 || {
-            echo "  error: the candidate binary failed the --version probe — binary left untouched" >&2
-            return 1
-        }
+        if _opk_timeout_ok; then
+            timeout 30 "$src" --version >/dev/null 2>&1 || {
+                # Named-cause probe guard (#364 class, #1141): the candidate
+                # refusing to run refused bare before — the caller's generic
+                # "verification/install" row cannot tell the probe leg from
+                # the deploy leg (the rc-2 arm below names its step too).
+                echo "  error: the candidate binary failed the --version probe — binary left untouched" >&2
+                return 1
+            }
+        else
+            "$src" --version >/dev/null 2>&1 || {
+                echo "  error: the candidate binary failed the --version probe — binary left untouched" >&2
+                return 1
+            }
+        fi
     fi
     # opencode 2.x keeps a background service daemon running the binary
     # (issue #80): replacing it while the daemon lives fails with "Text
@@ -1744,10 +1788,30 @@ sync_tui_registration() {
 #     agent-writable non-home paths (the scratch prefixes) are exactly
 #     the relay shape this gate narrows, so the ownership check runs on
 #     every source; an agent-owned file is a plant.
-# COVERAGE BOUNDARY (the install twin's wording applies verbatim): the
-# ownership check sees METADATA only — a content swap of a dev-owned or
-# root-owned binary passes by design; that is the whole-home residual the
-# path-sane warning names, not a gate case.
+#   - an agent-writable source (#1166): write bits on the file itself,
+#     or on a chain directory without the sticky bit. The fs baseline
+#     makes every registered project root g+rwxs (dirs) and g+rw
+#     (files), so an agent rewrites a dev-owned file's CONTENT with the
+#     metadata unchanged — the #1007 arms stay green while the bytes
+#     install_binary probes are agent-chosen (the #1166 round-1 probe:
+#     dev-owned executable at an out-of-home group-writable path, both
+#     arms pass, the planted content ran as root). The content walk
+#     stats every chain component from the filesystem root — an
+#     out-of-home path never sees the dev_home_sane walk (that walker
+#     classifies it out-of-base and returns 0 silently), so THIS walk
+#     is the only chain check it gets; a sticky dir (the /tmp shape)
+#     stays passable, sticky makes entry replacement owner-only, and
+#     the e2e stub sources live there.
+# COVERAGE BOUNDARY (#1166 rewrite): the old boundary accepted "a
+# content swap of a dev-owned or root-owned binary passes by design"
+# as the whole-home residual — that shape is a gate case now, in home
+# and out: the content arm refuses exactly it. Residual: the walk is
+# scan-then-act, content can change between this gate and the probe —
+# but a --binary-path candidate probes as the opencode user
+# (install_binary, #1166), so content swapped into that window
+# executes unprivileged, and the deployed bytes are root-owned and
+# secured (secure_binary) before the next root-run probe touches
+# them.
 update_binary_source_sane() {
     _ubs_loc="$1"
     # Render strip (#1075 Tier A, the pr-01079 ledger line): --binary-path
@@ -1797,6 +1861,60 @@ update_binary_source_sane() {
         log "binary upgrade skipped (foreign owner $_ubs_src_uid, expected $_ubs_dev_uid or 0): $_ubs_loc"
         return 1
     fi
+    # Content arm (#1166): the arms above see IDENTITY and LINKS,
+    # neither sees write bits. A dev-owned file in a group-baseline
+    # tree is content the agent chooses, so the walk stats every chain
+    # component from / (literal components; '..' and '.' segments
+    # resolve through the kernel, over-refusing only in the fail-closed
+    # direction), a relative operand is anchored at the invoking cwd
+    # first ($PWD — update.sh never changes directory). Refuse: write
+    # bits on the file, or write bits on a chain dir without sticky
+    # (sticky dirs — /tmp — keep entry replacement owner-only, so the
+    # e2e stub sources there stay passable). ACL note: with an access
+    # ACL present the group-class mode bits ARE the ACL mask, the
+    # maximum any entry grants, so the bit check sees ACL-granted
+    # group write too. A chain component that cannot be stat'ed
+    # refuses fail-closed.
+    _ubs_path="$_ubs_loc"
+    case "$_ubs_path" in
+        /*) ;;
+        *) _ubs_path="$PWD/$_ubs_path" ;;
+    esac
+    _ubs_cur=""
+    _ubs_rest="${_ubs_path#/}"
+    while [ -n "$_ubs_rest" ]; do
+        _ubs_leaf=0
+        case "$_ubs_rest" in
+            */*)
+                _ubs_seg="${_ubs_rest%%/*}"
+                _ubs_rest="${_ubs_rest#*/}"
+                ;;
+            *)
+                _ubs_seg="$_ubs_rest"
+                _ubs_rest=""
+                _ubs_leaf=1
+                ;;
+        esac
+        # a doubled slash's empty segment: the prefix stat below
+        # already inspected the same inode — skip it, never refuse on it.
+        [ -n "$_ubs_seg" ] || continue
+        _ubs_cur="$_ubs_cur/$_ubs_seg"
+        _ubs_mode="$(stat -c %a "$_ubs_cur" 2>/dev/null || true)"
+        if [ -z "$_ubs_mode" ]; then
+            ui_warn "skip $_ubs_show — a component in its chain could not be inspected""\
+ — not installing an uninspectable binary source"
+            log "binary upgrade skipped (chain stat failed at $_ubs_cur): $_ubs_loc"
+            return 1
+        fi
+        if [ $((0$_ubs_mode & 0022)) -ne 0 ] &&
+            { [ "$_ubs_leaf" -eq 1 ] || [ $((0$_ubs_mode & 01000)) -eq 0 ]; }; then
+            ui_warn "skip $_ubs_show — the file or a chain directory is group- or""\
+ world-writable: content the agent can rewrite is agent-chosen, whatever the owner""\
+ — fetch through --binary, the release channels"
+            log "binary upgrade skipped (agent-writable source, mode $_ubs_mode at $_ubs_cur): $_ubs_loc"
+            return 1
+        fi
+    done
     return 0
 }
 
@@ -1806,13 +1924,22 @@ update_binary_upgrade() {
     TMP=""
     if [ -n "$BINARY_PATH" ]; then
         if [ -x "$BINARY_PATH" ]; then
-            # Source gate (#1007 a A1, the install twin): a dev-home path
-            # under the whole-home opt-in is agent-writable — link chains
-            # and foreign-owned files refuse loud. rc 1 skips the upgrade
+            # Source gate (#1007 a A1, the install twin; #1166 adds the
+            # content arm): a dev-home path under the whole-home opt-in
+            # is agent-writable — link chains, foreign-owned files and
+            # agent-writable sources (write bits on the file or a chain
+            # dir) refuse loud. rc 1 skips the upgrade
             # best-effort (the kit update still completes); SRC stays
             # empty and the existing binary stays in place.
             if update_binary_source_sane "$BINARY_PATH"; then
                 SRC="$BINARY_PATH"
+                # Disclosure row (#1166): --binary-path EXECUTES the
+                # named file once — the --version probe below, as the
+                # opencode user, never root. A flag that reads as
+                # "install this file" must not carry a hidden
+                # execution; the row states the semantics at the
+                # moment of use.
+                ui_detail "verifying the candidate: it runs once as $OPENCODE_USER for the --version probe"
             else
                 ui_warn "binary upgrade skipped: --binary-path refused by the source gate""\
  — the current binary stays in place"

@@ -946,11 +946,11 @@ _pp965_wh_err="$(project_path_sane "/home/some-user-max-mustermann" 2>&1 >/dev/n
     _pp965_wh_rc=0 || _pp965_wh_rc=$?
 if [ "$_pp965_wh_rc" -eq 0 ] &&
     printf '%s' "$_pp965_wh_err" | grep -qF "group-write over it" &&
-    printf '%s' "$_pp965_wh_err" | grep -qF "executed as root"; then
-    pass "whole-home warning still allows and now names the root-exec pickup (#965)"
+    printf '%s' "$_pp965_wh_err" | grep -qF "refused by the install/update source gates"; then
+    pass "whole-home warning still allows and now names the source-gate refusal (#965, #1166)"
 else
-    fail "whole-home warning must allow (rc 0) and name the root-exec pickup""\
- (rc=$_pp965_wh_rc err=$_pp965_wh_err) (#965)"
+    fail "whole-home warning must allow (rc 0) and name the source-gate refusal""\
+ (rc=$_pp965_wh_rc err=$_pp965_wh_err) (#965, #1166)"
 fi
 : >"$_pp965w/afile"
 _pp965_f_err="$(project_path_sane "$_pp965w/afile" 2>&1 >/dev/null)" && _pp965_f_rc=0 || _pp965_f_rc=$?

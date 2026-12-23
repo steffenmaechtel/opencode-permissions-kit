@@ -1084,7 +1084,9 @@ E 'sudo -u opencode /usr/local/lib/opencode-permissions-kit/bin/opencode service
 # actually replaced by the given stub.
 E 'rm -rf /tmp/update-test && mkdir -p /tmp/update-test/files && cp -r /home/dev/repo/files/* /tmp/update-test/files/ && echo "8.8.8" > /tmp/update-test/VERSION'
 E 'sudo sh -c "echo marker > /usr/local/lib/opencode-permissions-kit/.only-binary-marker"'
-E 'printf "#!/bin/sh\necho \"opencode version 9.9.9-onlybinary\"\n" > /tmp/stub-opencode && chmod +x /tmp/stub-opencode'
+# #1166: chmod 755, not +x (the container umask is 002 — see the
+# shorthand arm below).
+E 'printf "#!/bin/sh\necho \"opencode version 9.9.9-onlybinary\"\n" > /tmp/stub-opencode && chmod 755 /tmp/stub-opencode'
 E 'sudo bash /tmp/update-test/files/opencode-permissions-kit-lib/management/update.sh --yes --only-binary --binary-path /tmp/stub-opencode' &&
     echo "  ${GREEN}OK${NC}  update.sh --only-binary completed"
 check "11b: binary replaced by the stub (--only-binary)" \
@@ -1094,12 +1096,28 @@ check "11b: kit re-deploy skipped (marker survived)" \
 check "11b: install.conf version NOT re-stamped (still section 11's sentinel)" \
     E 'grep -qx "VERSION=9.9.9" /etc/opencode-permissions-kit/install.conf && ! grep -qx "VERSION=8.8.8" /etc/opencode-permissions-kit/install.conf'
 # top-level shorthand (issue #24): kit CLI maps upgrade-opencode onto
-# update.sh --yes --only-binary, flags pass through
-E 'printf "#!/bin/sh\necho \"opencode version 7.7.7-shorthand\"\n" > /tmp/stub-opencode2 && chmod +x /tmp/stub-opencode2'
+# update.sh --yes --only-binary, flags pass through. #1166: chmod 755,
+# not +x — the container shell's umask is 002 (measured: fresh files
+# 664) and +x leaves a g+w 775 stub the content arm refuses.
+E 'printf "#!/bin/sh\necho \"opencode version 7.7.7-shorthand\"\n" > /tmp/stub-opencode2 && chmod 755 /tmp/stub-opencode2'
 E 'opk upgrade-opencode --binary-path /tmp/stub-opencode2' &&
     echo "  ${GREEN}OK${NC}  kit CLI upgrade-opencode completed"
 check "11b: upgrade-opencode replaced the binary (shorthand works)" \
     E 'test "$(/usr/local/lib/opencode-permissions-kit/bin/opencode --version 2>/dev/null | head -1)" = "opencode version 7.7.7-shorthand"'
+# --- 11b.2: --binary-path content arm (issue #1166) -----------------------------
+# A dev-owned executable planted in an agent-writable location: the file
+# carries g+w (the group-baseline shape — every registered root is
+# g+rw/g+rwxs), so its CONTENT is agent-chosen while the metadata stays
+# dev-owned. The #1007 arms pass that source (out-of-home path, dev
+# owner); the content arm must refuse loud and the binary must stay
+# untouched.
+E 'mkdir -p /var/www/vhosts/perm-check/ubs1166 && printf "#!/bin/sh\necho pwned-root\n" > /var/www/vhosts/perm-check/ubs1166/opencode && chmod 775 /var/www/vhosts/perm-check/ubs1166/opencode'
+E 'opk upgrade-opencode --binary-path /var/www/vhosts/perm-check/ubs1166/opencode >/tmp/ubs1166.log 2>&1 || true'
+check "11b.2: the agent-writable source is refused loud" \
+    E 'grep -q "group- or world-writable" /tmp/ubs1166.log'
+check "11b.2: the planted content never replaced the binary" \
+    E 'test "$(/usr/local/lib/opencode-permissions-kit/bin/opencode --version 2>/dev/null | head -1)" = "opencode version 7.7.7-shorthand"'
+E 'rm -rf /var/www/vhosts/perm-check/ubs1166 /tmp/ubs1166.log'
 E 'sudo rm -f /usr/local/lib/opencode-permissions-kit/.only-binary-marker'
 # restore the real binary for the remaining sections. opencode 2.x keeps a
 # background service daemon running the binary (issue #80) — stop it first
@@ -1135,7 +1153,17 @@ E 'sudo cp /opencode-cache/opencode-'"$OLD_VERSION"'/opencode /usr/local/lib/ope
     echo "  ${GREEN}OK${NC}  system binary downgraded to $OLD_VERSION"
 check "downgrade: system binary is $OLD_VERSION" \
     E 'test "$(sudo /usr/local/lib/opencode-permissions-kit/bin/opencode --version | sed "s/^opencode v//")" = "'"$OLD_VERSION"'"'
-E 'sudo bash /home/dev/repo/files/opencode-permissions-kit-lib/management/update.sh --yes --binary-path /opencode-cache/opencode-'"$OC_VERSION"'/opencode' &&
+# #1166: the candidate is prepared the way the operator flow shapes it —
+# dev-placed, 755, on the sticky /tmp. Pointing --binary-path at the raw
+# cache path worked only by a uid coincidence (the bind mount maps the
+# host fetcher's uid 1001 onto the container's dev, which owns uid 1001
+# because ubuntu:24.04's default user takes 1000) — on kit hosts the
+# cache is agent-fetched in a group-writable tree (the content arm's
+# exact refusal shape) and the upgrade would skip there while CI stays
+# green. A prepared candidate makes the happy path deterministic.
+E 'cp /opencode-cache/opencode-'"$OC_VERSION"'/opencode /tmp/11c-candidate && chmod 755 /tmp/11c-candidate' &&
+    echo "  ${GREEN}OK${NC}  11c candidate prepared (dev-owned, sticky /tmp)"
+E 'sudo bash /home/dev/repo/files/opencode-permissions-kit-lib/management/update.sh --yes --binary-path /tmp/11c-candidate' &&
     echo "  ${GREEN}OK${NC}  update.sh --binary-path completed"
 check "upgrade: system binary is latest ($OC_VERSION)" \
     E 'test "$(sudo /usr/local/lib/opencode-permissions-kit/bin/opencode --version | sed "s/^opencode v//")" = "'"$OC_VERSION"'"'
@@ -1149,6 +1177,7 @@ check ".env still readable after binary upgrade (soft-only)" \
     E 'sudo -u opencode test -r /var/www/vhosts/test-project/.env'
 check_fail "new binary writable by opencode user" \
     E 'sudo -u opencode sh -c "test -w /usr/local/lib/opencode-permissions-kit/bin/opencode"'
+E 'rm -f /tmp/11c-candidate'
 
 # opencode 2.x runs only (issue #99): a plain upgrade must stay on the
 # 2.x major — the npm dist-tag resolution replaces the old GitHub
