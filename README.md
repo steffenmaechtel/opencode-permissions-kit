@@ -47,7 +47,7 @@ Optional verified variant — download, check the checksum, then run
 
 ```bash
 curl -fsSL -o /tmp/opk-install.sh https://steffenmaechtel.github.io/opencode-permissions-kit/install.sh &&
-echo "c639c5a1b874cc1b01ff9ddf7b9421162f1ce39a23adca6c7b6433a5fdc32b5c  /tmp/opk-install.sh" | sha256sum -c - &&
+echo "08933846758da294b0779f508641a9f34302fdefded3c8a067bf03935c72855e  /tmp/opk-install.sh" | sha256sum -c - &&
 sudo env KIT_BRANCH=stable bash /tmp/opk-install.sh
 ```
 
