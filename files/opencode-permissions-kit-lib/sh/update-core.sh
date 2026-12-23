@@ -1802,8 +1802,12 @@ sync_tui_registration() {
 #     agent-writable non-home paths (the scratch prefixes) are exactly
 #     the relay shape this gate narrows, so the ownership check runs on
 #     every source; an agent-owned file is a plant.
-#   - an agent-writable source (#1166): write bits on the file itself,
-#     or on a chain directory without the sticky bit. The fs baseline
+#   - an agent-writable or agent-owned source (#1166; round b E1/E2):
+#     write bits on the file itself, or on a chain directory without
+#     the sticky bit — and every chain DIRECTORY must be root- or
+#     dev-owned (its owner controls entry replacement in it whatever
+#     the mode bits; owner-w-only shapes 1700/0700 refused since round
+#     b). The fs baseline
 #     makes every registered project root g+rwxs (dirs) and g+rw
 #     (files), so an agent rewrites a dev-owned file's CONTENT with the
 #     metadata unchanged — the #1007 arms stay green while the bytes

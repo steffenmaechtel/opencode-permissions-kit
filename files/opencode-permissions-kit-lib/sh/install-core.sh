@@ -2016,7 +2016,10 @@ install_deploy_library() {
 #     leaves the binary owned by the developer),
 #   - an agent-writable source (#1166, the update twin's content arm):
 #     write bits on the file, or on a chain directory without the
-#     sticky bit. A content swap of the developer's OWN binary under
+#     sticky bit — and every chain DIRECTORY must be root- or
+#     dev-owned (round b E1/E2: its owner controls entry replacement
+#     in it whatever the mode bits; owner-w-only shapes refuse).
+#     A content swap of the developer's OWN binary under
 #     the whole-home g+rw baseline keeps the owner while the agent
 #     chooses the bytes — and the copied bytes are what the post-deploy
 #     root-run probes of $SYSTEM_BIN then execute. Sticky chain dirs
@@ -2084,14 +2087,17 @@ pickup_source_sane() {
             fi
             ;;
     esac
-    # Content arm (#1166, the update twin's content arm — the twin's
-    # comment in update-core.sh carries the walk semantics; the short
-    # form): write bits on the file, or on a chain dir without sticky,
-    # mean the agent chooses the bytes whatever the owner — the
+    # Content arm (#1166; round b E1/E2, the update twin's content
+    # arm — the twin's comment in update-core.sh carries the full walk
+    # semantics): a chain DIRECTORY not owned by root or the developer
+    # user (its owner controls entry replacement in it whatever the
+    # mode bits), and write bits on the file or on a chain dir without
+    # sticky (sticky root/dev-owned dirs — /tmp — stay passable),
+    # mean the agent chooses the bytes whatever the file's owner — the
     # whole-home g+rw baseline produces exactly that shape for the
     # developer's own binary. The walk stats every chain component
-    # from / (a relative operand anchored at $PWD first), a sticky dir
-    # (the /tmp shape) stays passable, an unstatable component
+    # from / (a relative operand anchored at $PWD first), one merged
+    # mode+uid stat per component, an unstatable component
     # refuses fail-closed, and with an access ACL present the
     # group-class mode bits ARE the ACL mask (the bit check sees
     # ACL-granted group write too).
@@ -2483,7 +2489,8 @@ do_deploy_phase() {
         # claim a source was never there when the gate skipped one loud.
         if [ "$_oc_pickup_refused" = true ]; then
             _oc_nf="opencode binary found but refused (see the skip rows above —""\
- link in the chain, foreign owner, an agent-writable source, or the gate unavailable). Run official installer"
+ link in the chain, foreign owner, an agent-writable or agent-owned chain""\
+ directory, or the gate unavailable). Run official installer"
         else
             _oc_nf="opencode not found. Run official installer"
         fi

@@ -3844,7 +3844,8 @@ fi
 # (g+rwxs dirs, g+rw files): the #965/#1007 arms pass the developer's
 # OWN binary after an in-place content swap — the content arm refuses
 # exactly that shape (the update twin's walk, same semantics: write
-# bits on the file, or on a chain dir without sticky).
+# bits on the file or a non-sticky chain dir, and every chain dir
+# root- or dev-owned).
 mkdir -p "$_pss_w/1166gw" "$_pss_w/1166sticky" "$_pss_w/1166home/.opencode/bin"
 chmod 755 "$_pss_w/1166gw" "$_pss_w/1166sticky" "$_pss_w/1166home/.opencode" \
     "$_pss_w/1166home/.opencode/bin"
@@ -3893,6 +3894,10 @@ mkdir -p "$_b6_bin"
 printf '#!/bin/sh\nRS=%s\n[ "$1" = "-c" ] && [ "$2" = "%%a %%u" ] && [ "$3" = "%s" ] && { m="$($RS -c %%a "$3")"; echo "$m 1"; exit 0; }\nexec "$RS" "$@"\n' \
     "$(command -v stat)" "$_pss_w/1166relay" >"$_b6_bin/stat"
 chmod 755 "$_b6_bin/stat"
+# round c J1: the twin's completeness row — a silently unwritten wrapper
+# would surface as an opaque loop dump instead of this named cause.
+[ -x "$_b6_bin/stat" ] ||
+    fail "bF6 drive hermetic bin incomplete (stat)"
 _b6_bad=""
 for _b6_mode in 1777 1700 0700; do
     chmod "$_b6_mode" "$_pss_w/1166relay"
@@ -4202,8 +4207,8 @@ if [ "$_oc_flag_n" -eq 3 ]; then
 else
     fail "refusal flag arm count drifted ($_oc_flag_n/3: pre-prompt, y re-check, b re-check) (#1007 b A1)"
 fi
-check_live "refused prompt names all 4 causes (#1007 b A3, #1166)" "$LIB" \
-    -qF 'an agent-writable source, or the gate unavailable'
+check_live "refused prompt names all 4 causes (#1007 b A3, #1166, round c I5)" "$LIB" \
+    -qF 'an agent-writable or agent-owned chain'
 
 # --- issue #1073: the pickup render family — candidate display twins ----------
 # Every transcript render of the binary-pickup candidate ($loc /

@@ -3411,9 +3411,11 @@ check_live "upgrade row renders the twin interpolation (row pin, #1075 pr 2)" \
 # The #1007 arms pass a dev-owned executable whose CONTENT the agent can
 # rewrite (the fs baseline: g+rw files, g+rwxs dirs, ownership unchanged)
 # — the content arm refuses the writable shapes, the sticky exception
-# keeps the /tmp and mktemp classes passable, a relative operand anchors
-# at the invoking cwd, and install_binary probes a --binary-path
-# candidate as the opencode user (argv content, never root).
+# keeps the /tmp and mktemp classes passable, the chain-dir ownership
+# rule refuses agent- or third-party-owned dirs at any mode, a relative
+# operand anchors at the invoking cwd, and install_binary probes a
+# --binary-path candidate as the opencode user (argv content, not a
+# root probe — the suid residual is recorded in the lib).
 _ubs11_w="$WORK/ubs1166"
 mkdir -p "$_ubs11_w/gw" "$_ubs11_w/base" "$_ubs11_w/sticky" "$_ubs11_w/rel" "$_ubs11_w/clean"
 chmod 755 "$_ubs11_w" "$_ubs11_w/gw" "$_ubs11_w/base" "$_ubs11_w/sticky" "$_ubs11_w/rel" "$_ubs11_w/clean"
