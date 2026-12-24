@@ -902,6 +902,84 @@ else
     chmod 755 "$SCRATCH/internal/rules-meta/9/0/1" # teardown
 fi
 
+# 997 B5 (scripts part): the BARE generator mode stages its write to
+#     the real INDEX (#997 B5, the #572-B5 rationale) — a mid-write
+#     failure can no longer truncate the committed INDEX. Pins: first
+#     generation lands the house 664 (mkstemp rides no umask, #976 a
+#     S1 class), the success path consumes the temp (no stray
+#     dot-temp), a regen preserves the previous INDEX's mode, and the
+#     failure path (unwritable rules-meta root) dies with a named
+#     cause and a byte-identical previous INDEX. Probe runs as the
+#     non-root suite user; root skips disclosed, like the #322 peer —
+#     root writes through 555.
+if [ "$(id -u)" -eq 0 ]; then
+    echo "  pin skipped: #997 B5 gen staging probe needs a non-root uid (root writes through 555)"
+else
+    new_scratch n997b5
+    if (cd "$SCRATCH" && python3 scripts/gen-rules-index.py) >/dev/null 2>&1; then
+        pass "#997 B5 control: bare regen into a writable scratch succeeds"
+    else
+        fail "#997 B5 control: bare regen into a writable scratch must succeed"
+    fi
+    check "#997 B5 first generation lands the house 664" \
+        [ "$(stat -c %a "$SCRATCH/internal/rules-meta/INDEX.md")" = 664 ]
+    _IDX_LEFT=0
+    for _f in "$SCRATCH/internal/rules-meta"/.INDEX.staged.*; do
+        [ -e "$_f" ] && _IDX_LEFT=$((_IDX_LEFT + 1))
+    done
+    check "#997 B5 success consumes the staging temp (no stray dot-temp)" \
+        [ "$_IDX_LEFT" -eq 0 ]
+    cp "$SCRATCH/internal/rules-meta/INDEX.md" "$WORK/index997.keep"
+    chmod 644 "$SCRATCH/internal/rules-meta/INDEX.md"
+    if (cd "$SCRATCH" && python3 scripts/gen-rules-index.py) >/dev/null 2>&1; then
+        pass "#997 B5 regen over an existing INDEX succeeds"
+    else
+        fail "#997 B5 regen over an existing INDEX must succeed"
+    fi
+    check "#997 B5 regen preserves the previous INDEX's mode (#976 a S1 class)" \
+        [ "$(stat -c %a "$SCRATCH/internal/rules-meta/INDEX.md")" = 644 ]
+    cmp -s "$SCRATCH/internal/rules-meta/INDEX.md" "$WORK/index997.keep" ||
+        fail "#997 B5 regen changed the INDEX bytes (date variance? #527)"
+    chmod 555 "$SCRATCH/internal/rules-meta"
+    _B5_RC=0
+    _B5_ERR="$(cd "$SCRATCH" && python3 scripts/gen-rules-index.py 2>&1 >/dev/null)" || _B5_RC=$?
+    chmod 755 "$SCRATCH/internal/rules-meta" # teardown
+    check "#997 B5 unwritable rules-meta root aborts rc 1" \
+        [ "$_B5_RC" -eq 1 ]
+    case "$_B5_ERR" in
+        *'staging temp'*) pass "#997 B5 the staging abort names its cause" ;;
+        *) fail "#997 B5 the staging abort names its cause (err=$_B5_ERR)" ;;
+    esac
+    check "#997 B5 failed staging leaves the previous INDEX byte-identical" \
+        cmp -s "$SCRATCH/internal/rules-meta/INDEX.md" "$WORK/index997.keep"
+    # Arm 2 (#997 B5, the claimed mechanism exact): an unwritable
+    # rules-meta root with NO INDEX yet — the staged bare run must die
+    # at the temp CREATION (named, no traceback, nothing written). A
+    # reverted direct write dies in open() with a bare traceback
+    # instead — the existing-INDEX arm above cannot see that shape (an
+    # existing target is writable by file mode alone; S3 sabotage:
+    # there the direct write SUCCEEDED (rc 0, empty stderr) and the
+    # rc-1 + named-cause pins red).
+    new_scratch n997b5b
+    chmod 555 "$SCRATCH/internal/rules-meta"
+    _B5B_RC=0
+    _B5B_ERR="$(cd "$SCRATCH" && python3 scripts/gen-rules-index.py 2>&1 >/dev/null)" || _B5B_RC=$?
+    chmod 755 "$SCRATCH/internal/rules-meta" # teardown
+    check "#997 B5 no-artifact arm: unwritable rules-meta root aborts rc 1" \
+        [ "$_B5B_RC" -eq 1 ]
+    case "$_B5B_ERR" in
+        *'staging temp'*) pass "#997 B5 no-artifact arm: the abort names its cause" ;;
+        *) fail "#997 B5 no-artifact arm: the abort names its cause (err=$_B5B_ERR)" ;;
+    esac
+    if printf '%s' "$_B5B_ERR" | grep -q Traceback; then
+        fail "#997 B5 no-artifact arm: abort carries no bare traceback"
+    else
+        pass "#997 B5 no-artifact arm: abort carries no bare traceback"
+    fi
+    check "#997 B5 no-artifact arm: nothing is written into the dead root" \
+        [ ! -e "$SCRATCH/internal/rules-meta/INDEX.md" ]
+fi
+
 # 6c. inv 6 -- duplicate frontmatter keys block (#321): a malformed
 #     hand edit (the #233 slip class) used to split the three
 #     extractors (shell first-wins, gen last-wins). Both orders block;

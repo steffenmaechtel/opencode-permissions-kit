@@ -192,6 +192,13 @@ jobs:
             ${{ (github.event_name != 'workflow_dispatch' || inputs.site_tier == true)
             && 'camino' || 'none' }}
           DDEV_VERSION: ${{ inputs.ddev_version }}
+          # The resolved 2.x travels via env, never interpolated into
+          # the run: shell. Without it lib.sh re-resolves npm
+          # latest on its own — an npm publish landing inside the cron
+          # window tested ver-B while the cache saved npm<ver-A> and the
+          # Summary below named ver-A (#997 B4). The 1x lane's Run step
+          # carries the same seam for its resolved pin.
+          E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}
           # Base image via the Google Docker Hub mirror: auth.docker.io
           # 504s (2026-10) killed every suite at metadata resolve. (Inner
           # ddev image pulls still go to Docker Hub directly.)
@@ -221,7 +228,7 @@ jobs:
             ${{ (github.event_name != 'workflow_dispatch' || inputs.site_tier == true)
             && 'camino' || 'none' }}
           DDEV_VERSION: ${{ inputs.ddev_version }}
-          # Via env, never interpolated into the run: shell (S6).
+          # Via env, never interpolated into the run: shell.
           E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}
         run: |
           echo "### ddev-e2e-2x (run-ddev.sh, opencode ${E2E_OC_VERSION:-unresolved})" >> "$GITHUB_STEP_SUMMARY"
@@ -303,7 +310,7 @@ jobs:
             && 'camino' || 'none' }}
           DDEV_VERSION: ${{ inputs.ddev_version }}
           # Pinned 1.x version travels via env, never interpolated into
-          # the run: shell (S6).
+          # the run: shell.
           E2E_OC_VERSION: ${{ steps.version.outputs.OC_VERSION }}
           # Base image via the Google Docker Hub mirror: auth.docker.io
           # 504s (2026-10) killed every suite at metadata resolve. (Inner
@@ -327,7 +334,7 @@ jobs:
             ${{ (github.event_name != 'workflow_dispatch' || inputs.site_tier == true)
             && 'camino' || 'none' }}
           DDEV_VERSION: ${{ inputs.ddev_version }}
-          # Via env, never interpolated into the run: shell (S6).
+          # Via env, never interpolated into the run: shell.
           E2E_OC_VERSION: ${{ steps.version.outputs.OC_VERSION }}
         run: |
           echo "### ddev-e2e-1x (run-ddev.sh, opencode ${E2E_OC_VERSION:-unresolved})" >> "$GITHUB_STEP_SUMMARY"

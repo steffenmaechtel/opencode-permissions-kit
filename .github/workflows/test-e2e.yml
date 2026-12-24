@@ -232,6 +232,12 @@ jobs:
         run: |
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run.sh
         env:
+          # The resolved 2.x travels via env, never interpolated into
+          # the run: shell. Without it lib.sh re-resolves npm
+          # latest on its own — an npm publish landing inside the cron
+          # window tested ver-B while the cache saved npm<ver-A>
+          # (#997 B4). Same seam as the 1x lanes' static pin.
+          E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}
           # Git channel explicit in both halves of the pair (convention:
           # no suffix = git-distro) — travels via env into lib.sh's
           # --build-arg GIT_CHANNEL.
@@ -336,6 +342,12 @@ jobs:
         run: |
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run.sh
         env:
+          # The resolved 2.x travels via env, never interpolated into
+          # the run: shell. Without it lib.sh re-resolves npm
+          # latest on its own — an npm publish landing inside the cron
+          # window tested ver-B while the cache saved npm<ver-A>
+          # (#997 B4). Same seam as the 1x lanes' static pin.
+          E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}
           # PPA leg of the git pair (issue #118) — travels via env into
           # lib.sh's --build-arg GIT_CHANNEL; run.sh asserts the PPA git
           # landed.
@@ -429,6 +441,12 @@ jobs:
         run: |
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run-docker-rootless.sh
         env:
+          # The resolved 2.x travels via env, never interpolated into
+          # the run: shell. Without it lib.sh re-resolves npm
+          # latest on its own — an npm publish landing inside the cron
+          # window tested ver-B while the cache saved npm<ver-A>
+          # (#997 B4). Same seam as the 1x lanes' static pin.
+          E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}
           # Base image via the Google Docker Hub mirror: auth.docker.io
           # 504s (2026-10) killed every suite at metadata resolve.
           E2E_BASE_IMAGE: mirror.gcr.io/library/ubuntu:24.04
@@ -527,7 +545,7 @@ jobs:
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run.sh
         env:
           # Pinned 1.x version travels via env, never interpolated into
-          # the run: shell (S6).
+          # the run: shell.
           E2E_OC_VERSION: ${{ steps.version.outputs.OC_VERSION }}
           # Base image via the Google Docker Hub mirror: auth.docker.io
           # 504s (2026-10) killed every suite at metadata resolve.
@@ -609,7 +627,7 @@ jobs:
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run-docker-rootless.sh
         env:
           # Pinned 1.x version travels via env, never interpolated into
-          # the run: shell (S6).
+          # the run: shell.
           E2E_OC_VERSION: ${{ steps.version.outputs.OC_VERSION }}
           # Base image via the Google Docker Hub mirror: auth.docker.io
           # 504s (2026-10) killed every suite at metadata resolve.

@@ -24,13 +24,19 @@ never built from a broken tree.
 Usage: python3 scripts/gen-rules-index.py [--output PATH]   (repo root)
 Writes internal/rules-meta/INDEX.md; --output stages the same bytes to
 PATH instead (the staging idiom of the parity test and the audit's
-regen, #572 T2/B5: neither ever writes the real INDEX directly). Hand
-edits are pointless — the parity test
-(tests/unit/test-rules-index-parity.sh) regenerates staged and compares.
+regen, #572 T2/B5: neither ever writes the real INDEX directly). The
+bare write to the real INDEX is itself staged (#997 B5): the bytes
+land via a dot-temp renamed into place on success, so a mid-write
+failure cannot truncate the committed INDEX. The staged rename needs
+only the rules-meta root's write bit — an existing read-only tripwire
+INDEX is replaced silently (#1189 a P2). Hand edits are pointless —
+the parity test (tests/unit/test-rules-index-parity.sh) regenerates
+staged and compares.
 """
 import os
 import re
 import sys
+import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RMROOT = os.path.join(ROOT, 'internal', 'rules-meta')
@@ -153,10 +159,12 @@ def iter_metas():
 def main():
     args = sys.argv[1:]
     out = os.path.join(RMROOT, 'INDEX.md')
+    bare = True
     if args and args[0] == '--output':
         if len(args) != 2:
             die('usage: gen-rules-index.py [--output PATH]')
         out = args[1]
+        bare = False
         args = args[2:]
     if args:
         die('usage: gen-rules-index.py [--output PATH]')
@@ -250,8 +258,47 @@ def main():
                     fm['id'], rel, desc(fm['quote']), fm['status'], review,
                     fm['revisit-interval'], fm['next-revisit']))
             lines.append('')
-    with open(out, 'w', encoding='utf-8') as fh:
-        fh.write('\n'.join(lines).rstrip() + '\n')
+    payload = '\n'.join(lines).rstrip() + '\n'
+    if bare:
+        # Staged write to the real INDEX (#997 B5, the #572-B5
+        # rationale): a bare maintainer run used to truncate the
+        # committed INDEX directly on a mid-write failure. The temp
+        # name is mkstemp-random (#969 B4), the committed INDEX's mode
+        # is preserved (house 664 on first generation, the #976 a S1
+        # class), and the name is re-checked for a planted symlink
+        # right before the rename (#1023 per-act pairing — the write
+        # and the fchmod run through the fd, only os.replace
+        # dereferences the name). --output stays a direct write: its
+        # callers (parity test, audit regen) stage themselves.
+        mode = 0o664
+        try:
+            mode = os.stat(out).st_mode & 0o777
+        except OSError:
+            pass  # first generation — the house default stands
+        try:
+            fd, tmp = tempfile.mkstemp(
+                dir=os.path.dirname(out) or '.', prefix='.INDEX.staged.')
+        except OSError as exc:
+            die('cannot create the INDEX staging temp (%s)' % exc)
+        try:
+            with os.fdopen(fd, 'w', encoding='utf-8') as fh:
+                fh.write(payload)
+                os.fchmod(fh.fileno(), mode)
+        except OSError as exc:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            die('cannot write the staged INDEX (%s)' % exc)
+        if os.path.islink(tmp):
+            die('INDEX staging temp is a symlink (plant?) -- left in place: %s' % tmp)
+        try:
+            os.replace(tmp, out)
+        except OSError as exc:
+            die('cannot move the staged INDEX into place (%s)' % exc)
+    else:
+        with open(out, 'w', encoding='utf-8') as fh:
+            fh.write(payload)
     print('%s: %d metas' % (os.path.basename(out), len(metas)))
 
 
