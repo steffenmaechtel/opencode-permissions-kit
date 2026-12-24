@@ -191,10 +191,11 @@ and stays).
 
 | Path | Purpose |
 |---|---|
-| `opencode-permissions-kit` | `(opencode)` RunAs rights for the kit binary, the probes, and the ddev helper |
+| `opencode-permissions-kit` | `(opencode)` RunAs: kit binary, probes, ddev helper + one `(root)` git-heal rule |
 
 Grants `(opencode)` RunAs for the kit binary, the socket-check/cwd-check
-probes, and the ddev-as-opencode helper; keeps `DOCKER_HOST`,
+probes, and the ddev-as-opencode helper, plus one `(root)` rule for the
+git heal (`heal-index-head`); keeps `DOCKER_HOST`,
 `XDG_RUNTIME_DIR` and the `OPENCODE_SERVER_*` pair in env_keep —
 command-scoped to the wrapper's sudo exec of the kit binary (`Cmnd_Alias
 OPK_ENV_CMNDS` → `Defaults!OPK_ENV_CMNDS env_keep += …`, #679; sudo
@@ -235,6 +236,8 @@ install/update re-run.
 | `/home/opencode/.config/opencode/opencode.jsonc` | opencode config with the soft deny list |
 | `/home/opencode/.ddev/` | opencode user's global ddev home |
 | `/home/opencode/.config/opencode/tui.json` | TUI mode display registration (kit-managed) |
+| `/home/opencode/.gitconfig` | the agent's global gitconfig — kit-ensured `safe.directory` entry |
+| `/home/opencode/.local/share/mkcert` | ddev TLS CA incl. its 0600 private key (copied at install) |
 | `/home/<dev>/.config/opencode/opencode.jsonc` | deny-* lockout config (self-update bypass) |
 | `/home/<dev>/.config/opencode/tui.json` | TUI mode display registration for the default user |
 | `/home/<dev>/.config/opencode/themes/opencode-danger.json` | red danger theme (the bypass warning) |
