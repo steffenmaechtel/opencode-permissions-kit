@@ -498,6 +498,25 @@ grep -q 'is the deliberate exception: it installs' "$REPO_ROOT/docs/reference/fi
     echo "FAIL files.md: deny-all carve-out from the dev-side chain gate missing (#977 a Q1)" >>"$TMP"
 grep -q 'logged on every surface' "$REPO_ROOT/docs/reference/files.md" ||
     echo "FAIL files.md: skip-row channel honesty (logged vs terminal) missing (#977 a Q4)" >>"$TMP"
+
+# --- issue #939 (Q1/Q3): the /home/ table must inventory the developer rc
+# files the installer edits (the page's contract: every file the kit
+# manages) — install-core appends the tagged PATH-export, shell-warn and
+# ddev-terminal lines, and the glob-rejection era stamp must name a
+# release tag (0.0.42f was a dev-wave label, never a release — first
+# release carrying a36c1725 is 0.0.43). Presence pins on the row
+# literals, absence pin on the dead stamp; single-line fragments per
+# the wrap discipline (agent/conventions.md "Source-counting pins").
+grep -q '| `/home/<dev>/.bashrc` |' "$REPO_ROOT/docs/reference/files.md" ||
+    echo "FAIL files.md: .bashrc row missing from the /home/ table (#939 Q1)" >>"$TMP"
+grep -q '| `/home/<dev>/.zshrc` |' "$REPO_ROOT/docs/reference/files.md" ||
+    echo "FAIL files.md: .zshrc row missing from the /home/ table (#939 Q1)" >>"$TMP"
+grep -q '| `/home/<dev>/.profile` |' "$REPO_ROOT/docs/reference/files.md" ||
+    echo "FAIL files.md: .profile row missing from the /home/ table (#939 Q1)" >>"$TMP"
+grep -q 'since 0.0.43' "$REPO_ROOT/docs/reference/files.md" ||
+    echo "FAIL files.md: --projects glob-rejection era stamp missing (#939 Q3)" >>"$TMP"
+grep -q '0.0.42f' "$REPO_ROOT/docs/reference/files.md" &&
+    echo "FAIL files.md: 0.0.42f dev-wave stamp is back — no such release (#939 Q3)" >>"$TMP"
 grep -q 'checked helper families' "$REPO_ROOT/docs/reference/cli.md" ||
     echo "FAIL cli.md: missing-library scope missing (#273 c C10)" >>"$TMP"
 grep -q 'pre-install exception: full mode exits 0' "$REPO_ROOT/docs/reference/cli.md" ||
