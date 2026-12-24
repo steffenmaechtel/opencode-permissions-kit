@@ -9,8 +9,9 @@ opk uninstall
 ```
 
 Run it as your default user (it asks for `sudo` where needed). Options:
-`--yes` (skip prompts), `--dry-run` (show what would be removed),
-`--debug` (trace execution).
+`--yes` (answer yes to every prompt — that includes removing the
+`opencode` user with their home directory, see below), `--dry-run` (show
+what would be removed), `--debug` (trace execution).
 
 ## What is removed
 
@@ -70,7 +71,7 @@ On WSL, the uninstaller also **asks** whether to remove the kit's
 browser-bridge block from `/etc/wsl.conf` (kit-owned lines: the marked
 comment block, plus the legacy `[opencode-permissions-kit]` section if
 present; default: no). Decline and it prints the exact line range to
-delete by hand.
+delete by hand. A `--yes` run removes the block without asking.
 
 Since #704 the uninstaller also asks whether to **revert the
 [git-protection pointer layout](git-protection.md)** (default: no —
@@ -113,7 +114,10 @@ manual dance (`sudo chattr -i <project>/.git && sudo rm
   config — delete or rename it to use opencode as your own user again (see
   [the wrapper](../concepts/wrapper.md)).
 - The `opencode` user's home — the script **asks** whether to remove the
-  user **and their home directory** (default: no).
+  user **and their home directory** (default: no). `--yes` (or answering
+  `y` at the prompt) consents to both: the home directory is deleted
+  with the account (`userdel -r`), the agent-resource backups above
+  excepted.
 
 During an interactive run you are asked whether the
 [audit log](../reference/audit-log.md) should be deleted too (recommended).

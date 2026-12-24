@@ -35,8 +35,12 @@ Goals (from the issue):
 
 - `install.sh` / `update.sh` fetch every kit file from
   `KIT_BASE_URL = https://raw.githubusercontent.com/<repo>/$KIT_BRANCH`
-  with `KIT_BRANCH` defaulting to `master` (files/install.sh:41,
-  files/opencode-permissions-kit-lib/management/update.sh:57-59).
+  with `KIT_BRANCH` defaulting to `master` — the `KIT_BRANCH=` and
+  `KIT_BASE_URL=` assignments near the top of `files/install.sh` and of
+  `files/opencode-permissions-kit-lib/management/update.sh` (cited by
+  construct, not by line number: line cites drift with every edit).
+  Since Phase 1, `update.sh` falls back to the `KIT_CHANNEL` stamp
+  before `master` (`${_kit_stamped_channel:-master}`, §7 step 3).
 - `KIT_BRANCH` already accepts **any ref raw.githubusercontent
   understands** — branches, and also tags:
   `KIT_BRANCH=0.0.29` resolves `refs/tags/0.0.29`. Exact-version
