@@ -545,7 +545,7 @@ jobs:
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run.sh
         env:
           # Pinned 1.x version travels via env, never interpolated into
-          # the run: shell (S6).
+          # the run: shell.
           E2E_OC_VERSION: ${{ steps.version.outputs.OC_VERSION }}
           # Base image via the Google Docker Hub mirror: auth.docker.io
           # 504s (2026-10) killed every suite at metadata resolve.
@@ -627,7 +627,7 @@ jobs:
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run-docker-rootless.sh
         env:
           # Pinned 1.x version travels via env, never interpolated into
-          # the run: shell (S6).
+          # the run: shell.
           E2E_OC_VERSION: ${{ steps.version.outputs.OC_VERSION }}
           # Base image via the Google Docker Hub mirror: auth.docker.io
           # 504s (2026-10) killed every suite at metadata resolve.
