@@ -363,10 +363,12 @@ for _uc in $_ui_consumers; do
     # shape every core pairing guard already carries). Order pinned
     # (#998): presence alone stays green if the call is moved above the
     # resolution (the guard would then check an unloaded ui.sh). The
-    # anchor matches both resolution shapes the consumers carry (the
-    # UI_LIB= resolver lines, install.sh's ui.sh kit_source); a missing
+    # anchor matches the resolution's SOURCE lines — `. "$UI_LIB"` for
+    # the four UI_LIB resolvers, install.sh's ui.sh kit_source — not
+    # the resolver init (`UI_LIB=""` at update.sh:812/config.sh:103
+    # would open a pre-source green window, #1192 a Q1); a missing
     # anchor fails loud.
-    _uc_res_ln=$(live_src "$_uc_entry" | grep -nE 'UI_LIB=|kit_source "[^"]*sh/ui\.sh' | head -1 | cut -d: -f1) || true
+    _uc_res_ln=$(live_src "$_uc_entry" | grep -nE '\. "\$UI_LIB"|kit_source "[^"]*sh/ui\.sh' | head -1 | cut -d: -f1) || true
     _uc_call_ln=$(live_src "$_uc_entry" | grep -nF "${_uc_guard} || exit 1" | head -1 | cut -d: -f1) || true
     if [ -n "$_uc_res_ln" ] && [ -n "$_uc_call_ln" ] && [ "$_uc_res_ln" -lt "$_uc_call_ln" ]; then
         pass "$_uc_name: entry wires ${_uc_guard} after the ui.sh resolution""\

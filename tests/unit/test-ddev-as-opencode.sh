@@ -1397,6 +1397,10 @@ check "tail note stays silent for an empty backend value" \
 # loop — inside handover() the loop's `done` has to precede the
 # _handover_rootless_hint call (function-scoped via the awk range, NR
 # compare pins the order; a missing anchor fails the END gate loud).
+# The `done` anchor binds the function's first loop terminator — today
+# handover() carries exactly one loop (verified at review a), so that
+# is the repair loop; a second, earlier loop would rebind the anchor
+# (#1192 a R5) and the pin would need a loop-identifying anchor then.
 if live_src "$CONFIG" | awk '/^handover\(\)/,/^}/' |
     awk '/^[[:space:]]*done[[:space:]]*$/{if (l == 0) l = NR}
         /_handover_rootless_hint/{if (h == 0) h = NR}

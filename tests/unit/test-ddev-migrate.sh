@@ -2129,8 +2129,10 @@ check "install.sh uses the propagated DD_MIG_* counts, never a manifest re-grep 
     sh -c "grep -qF '[ -n \"\${DD_MIG_OK:-}\${DD_MIG_FAIL:-}\" ]' \"\$1\" && ! grep -qF 'grep -c \"^OK|\"' \"\$1\"" _ "$INSTALL_CORE"
 # Order pinned (#998): the FAIL list must precede the continue gate —
 # presence alone stays green if the list is moved below the question
-# (missing anchor fails loud). || true keeps the one-red-row failure
-# path under set -e.
+# (missing anchor fails loud). The || true guards are pipefail
+# insurance only: on the suites' dash contract a cut-terminated
+# pipeline cannot abort under set -e (#1192 a R2), the loud arm is the
+# -n check below.
 _fm_list_ln=$(live_src "$INSTALL_CORE" |
     grep -n 'could NOT be exported' | head -1 | cut -d: -f1) || true
 _fm_gate_ln=$(live_src "$INSTALL_CORE" |
@@ -2155,8 +2157,8 @@ check_absent "no raw FAILLIST display left (#824 D5)" \
 # marker — moved below the "(failures accepted)" log the install would
 # announce accepted failures before the consent question. The default-n
 # presence leg stays (the "default: abort" half of the claim); a
-# missing anchor fails loud. || true keeps the one-red-row failure
-# path under set -e.
+# missing anchor fails loud. The || true guards are pipefail insurance
+# only (#1192 a R2 — see the twin pin above).
 _fm_ask_ln=$(live_src "$INSTALL_CORE" |
     grep -n 'ui_confirm "Continue the install anyway' | head -1 | cut -d: -f1) || true
 _fm_def_ln=$(live_src "$INSTALL_CORE" |
@@ -2174,8 +2176,10 @@ fi
 # Order pinned (#998, weakest member of the class): the decline-abort
 # message must sit BEFORE the handover call — a reorder that keeps the
 # (then-false) message below the handover stays green on presence only.
+# The dot is bracketed (#1192 a R1): a message reword reshaping the
+# literal ".ddev" must not keep the anchor alive.
 _fm_abort_ln=$(live_src "$INSTALL_CORE" |
-    grep -n 'the .ddev handover did NOT run' | head -1 | cut -d: -f1) || true
+    grep -n 'the [.]ddev handover did NOT run' | head -1 | cut -d: -f1) || true
 _fm_ho_ln=$(live_src "$INSTALL_CORE" |
     grep -n 'ddev_handover_root "' | head -1 | cut -d: -f1) || true
 if [ -n "$_fm_abort_ln" ] && [ -n "$_fm_ho_ln" ] && [ "$_fm_abort_ln" -lt "$_fm_ho_ln" ]; then

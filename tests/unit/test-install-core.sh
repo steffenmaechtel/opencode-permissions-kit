@@ -2364,9 +2364,10 @@ else
     fail "install must gate the shim deploy on xdg_shim_needed_for and classify through the shared walker (#257, #995 W2)"
 fi
 # Order pinned (#998): the version gate must precede the never-shadow
-# elif — swapped, the gate's skip classification could be shadowed by
-# the deploy arm. Presence-only would stay green under that reorder.
-# Missing anchor fails loud.
+# elif — within one if/elif block the text order is syntax-forced, so
+# the pin's teeth are the CROSS-block arms: the gate or the never-shadow
+# arm re-homed into a different chain flips the -lt or drops an anchor.
+# Missing anchor fails loud (#1192 a Q3).
 _xdg_gate_ln=$(live_src "$LIB" |
     grep -nF 'if ! xdg_shim_needed_for "${_xdi_maj:-}" "$_xdi_trip"; then' |
     head -1 | cut -d: -f1) || true
