@@ -1,10 +1,11 @@
 # Trouble runbook (agent sessions)
 
 > Status: on-demand operational runbook — the agent-side twin of
-> [docs/troubleshooting.md](../docs/troubleshooting.md). The recipes there
-> run from the developer's terminal (sudo-based); this page carries what an
-> agent session runs instead. Load when a session hits docker/ddev/network
-> failures.
+> [docs/troubleshooting.md](../docs/troubleshooting.md). The sudo-based
+> recipes there run from the developer's terminal — an agent session
+> cannot use them; this page carries the agent-side shapes for those
+> cases. Non-sudo fixes in the user docs work for you unchanged. Load
+> when a session hits docker/ddev/network failures.
 
 Your session already runs as the `opencode` user — the owner of the
 rootless container backend. Every `sudo` call is refused for you (no
@@ -50,9 +51,10 @@ ddev config global --router-http-port 8080 --router-https-port 8443
 ## Belt: the ddev helper, directly
 
 If your session environment is off (HOME, `XDG_RUNTIME_DIR`,
-`DOCKER_HOST`), the kit's helper re-derives all three from install.conf
-and execs the real ddev. Run it directly — no sudo; it refuses every
-caller except the opencode user:
+`DOCKER_HOST`), the kit's helper re-derives all three itself — HOME via
+getent, `XDG_RUNTIME_DIR` from the uid, `DOCKER_HOST` per the
+install.conf backend keys — and execs the real ddev. Run it directly —
+no sudo; it refuses every caller except the opencode user:
 
 ```sh
 /usr/local/lib/opencode-permissions-kit/bin/ddev-as-opencode <ddev args>

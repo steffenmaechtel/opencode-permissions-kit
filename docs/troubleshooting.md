@@ -1,10 +1,10 @@
 # Troubleshooting
 
 Known failure modes — each entry follows symptom → cause → fix. If your case
-is missing, open an issue. Every recipe here runs from your developer
-terminal (sudo-based). An agent session runs as the `opencode` user — the
-owner of the rootless daemon — and uses the no-sudo shapes in
-[agent/trouble-runbook.md](../agent/trouble-runbook.md) instead.
+is missing, open an issue. The sudo-based recipes here run from your
+developer terminal. An agent session runs as the `opencode` user — the
+owner of the rootless daemon, with no sudo access — and uses the no-sudo
+shapes in [agent/trouble-runbook.md](../agent/trouble-runbook.md) instead.
 
 ## The install refuses: "Ubuntu <version> is not supported by the kit"
 
