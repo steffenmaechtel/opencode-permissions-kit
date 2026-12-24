@@ -430,7 +430,8 @@ check_job_lane() { # wf label job ere-pattern...
 # caches carried over), and the resolved version threaded into the Run
 # env (#997 B4): without the env line lib.sh re-resolved npm latest on
 # its own — an npm publish landing inside the cron window tested ver-B
-# while the cache key and the Summary named ver-A. The step resolution
+# while the cache key — and, on the ddev lane, its Summary — named
+# ver-A. The step resolution
 # exists for the cache key, the flip signal, and the run's version pin.
 for _job in e2e-2x-git-distro e2e-2x-git-latest e2e-rootless-2x; do
     check_job_lane "$WF_E2E" "test-e2e.yml: '$_job' resolves npm 2.x (guard + key + env pin)" "$_job" \
@@ -452,11 +453,11 @@ check_job_lane "$WF_DDEV_E2E" "test-e2e-ddev.yml: 'e2e-ddev-2x' resolves npm 2.x
 # flip while its Run step did not — the suite tested an independently
 # re-resolved version). Live-source counts of the version2x-threaded
 # lines: 3 run + 0 summary in test-e2e.yml (its 2x lanes carry no
-# Summary step), 2 run + 1 summary in the ddev twin.
+# Summary step), 1 run + 1 summary in the ddev twin.
 _n2xrun_e2e=$(live_src "$WF_E2E" | grep -c 'E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}' || true)
 _n2xrun_ddev=$(live_src "$WF_DDEV_E2E" | grep -c 'E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}' || true)
 if [ "$_n2xrun_e2e" = 3 ] && [ "$_n2xrun_ddev" = 2 ]; then
-    pass "every 2x lane threads the resolved version into its steps (3 run + 2 ddev run/summary)"
+    pass "2x lanes thread the resolved version (totals 3 + 2; a lane added later owes its own lane pin + count bump)"
 else
     fail "version2x env threading: test-e2e=$_n2xrun_e2e (want 3), ddev=$_n2xrun_ddev (want 2)"
 fi

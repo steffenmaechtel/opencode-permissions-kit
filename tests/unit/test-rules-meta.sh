@@ -958,8 +958,8 @@ else
     # reverted direct write dies in open() with a bare traceback
     # instead — the existing-INDEX arm above cannot see that shape (an
     # existing target is writable by file mode alone; S3 sabotage:
-    # there the direct write SUCCEEDED and only the named-cause pin
-    # red).
+    # there the direct write SUCCEEDED (rc 0, empty stderr) and the
+    # rc-1 + named-cause pins red).
     new_scratch n997b5b
     chmod 555 "$SCRATCH/internal/rules-meta"
     _B5B_RC=0

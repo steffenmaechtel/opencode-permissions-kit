@@ -391,7 +391,7 @@ else
     mkdir -p "$WORK/stage"
     cp "$OLD_DATA"/b*.json "$WORK/stage/"
     if python3 "$SCRIPT" "$WORK/stage" >/dev/null 2>&1; then
-        pass "#997 B3 control: regen into a writable scratch succeeds"
+        pass "#997 B3 control: first generation into a writable scratch succeeds"
     else
         fail "#997 B3 control: regen into a writable scratch must succeed"
     fi
@@ -436,8 +436,8 @@ else
     # direct write dies in open() with a bare traceback instead — the
     # existing-file arm above cannot see that shape (an existing target
     # is writable by file mode alone, dir 555 or not; S1 sabotage:
-    # there the direct write SUCCEEDED and only the named-cause pin
-    # red).
+    # there the direct write SUCCEEDED (rc 0, empty stderr) and the
+    # rc-1 + named-cause pins red).
     mkdir -p "$WORK/stage2"
     cp "$OLD_DATA"/b*.json "$WORK/stage2/"
     chmod 555 "$WORK/stage2"

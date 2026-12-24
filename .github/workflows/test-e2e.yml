@@ -233,7 +233,7 @@ jobs:
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run.sh
         env:
           # The resolved 2.x travels via env, never interpolated into
-          # the run: shell (S6). Without it lib.sh re-resolves npm
+          # the run: shell. Without it lib.sh re-resolves npm
           # latest on its own — an npm publish landing inside the cron
           # window tested ver-B while the cache saved npm<ver-A>
           # (#997 B4). Same seam as the 1x lanes' static pin.
@@ -343,7 +343,7 @@ jobs:
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run.sh
         env:
           # The resolved 2.x travels via env, never interpolated into
-          # the run: shell (S6). Without it lib.sh re-resolves npm
+          # the run: shell. Without it lib.sh re-resolves npm
           # latest on its own — an npm publish landing inside the cron
           # window tested ver-B while the cache saved npm<ver-A>
           # (#997 B4). Same seam as the 1x lanes' static pin.
@@ -442,7 +442,7 @@ jobs:
           E2E_STRICT="${{ inputs.strict == true && '1' || '0' }}" ./tests/e2e/run-docker-rootless.sh
         env:
           # The resolved 2.x travels via env, never interpolated into
-          # the run: shell (S6). Without it lib.sh re-resolves npm
+          # the run: shell. Without it lib.sh re-resolves npm
           # latest on its own — an npm publish landing inside the cron
           # window tested ver-B while the cache saved npm<ver-A>
           # (#997 B4). Same seam as the 1x lanes' static pin.
