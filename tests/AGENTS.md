@@ -147,6 +147,26 @@ review host):
   every harness exported `GH_STORAGE`, so the no-storage default host
   had no pin — the empty-prefix degeneration it fed is codified in
   conventions.md "Shell security" (opk-agent-feedback#29). (RM-0227)
+- A stub PATH that REPLACES the inherited PATH steers the driver's
+  own command lookup: an assignment prefix applies to the lookup of
+  the command it precedes, so `PATH="$STUB" sh "$file"` searches for
+  `sh` INSIDE the stub — a closed stub carrying only the payload's
+  tools (the hostile-paste shape: `opk` deliberately absent so a
+  pasted row dies on it like the operator's shell) dies rc 127 at
+  the driver line itself: no FAIL row, under `set -e` a mid-run
+  abort with no counted verdict, without it every later assertion
+  judges a marker the drive never produced (PR #956's hostile-paste
+  drive, PR #1107 round a's section-pin drive, PR #1155 fix waves
+  a/b — opk-agent-feedback#193, three sessions; probed 2026-12-24,
+  dash and bash: rc 127 and marker absent with a bare-name driver
+  over the closed stub; the interpreter symlinked into the stub
+  beside the payload tools restores the drive, and the appended
+  spelling `PATH="$STUB:$PATH"` never loses the driver but gives up
+  the closure). The closed stub carries the interpreter itself; a
+  drive that needs env restrictions rather than closure moves the
+  assignments INSIDE the single-quoted -c body instead of the outer
+  prefix — the env-assignment prefix rule above names the
+  function-call twin of the same scoping. (RM-0247)
 
 Enforced by `tests/unit/test-sandbox-policy.sh`, three checks over every
 unit suite (backslash-continued commands are joined first; full-comment

@@ -305,16 +305,28 @@ are the distilled incidents:
   inside a subshell — `( : </dev/tty ) 2>/dev/null` — so the fatality
   becomes a plain non-zero rc the caller can branch on (the config.sh
   M1 guard shape, pr-00568 wave a). (RM-0163)
-- Comment text inside a single-quoted `sh -c` worker string (xargs
-  workers) stays apostrophe-free — an apostrophe terminates the
-  string and the remainder becomes garbage. Neither `sh -n` nor a
-  clean run is the discriminator: an UNBALANCED apostrophe fails
-  `sh -n` outright, but a balanced pair mangles the worker into a
-  silent no-op that `sh -n` AND a clean execution both pass (probe,
-  pr-00586 round a A2). The check is the grep — worker-string
-  comments carry no apostrophe at all (the pr-00568 wave broke
-  ddev-handover.sh twice on `abort's` before that rule existed).
-  (RM-0164)
+- Comment text inside a single-quoted shell string — an `sh -c`
+  span (xargs workers and plain test drives alike) or an awk program
+  held in single quotes — stays apostrophe-free: comments feel
+  quote-transparent (the sandbox scanner even skips full-comment
+  lines by design), but inside the span their bytes are
+  outer-string content and an apostrophe terminates it. Neither
+  `sh -n` nor a clean run is the discriminator: an UNBALANCED
+  apostrophe fails `sh -n` outright — with the syntax error at
+  EOF, far from the edited line, and the format gate's parser
+  dying on the same file (probed 2026-12-24, dash and bash: red
+  one line past the file's last line, the awk-program twin the
+  same way) — while a balanced pair mangles the span into a
+  silent no-op that `sh -n`
+  AND a clean execution both pass (probe, pr-00586 round a A2).
+  The check is the grep — comment text inside any single-quoted
+  span carries no apostrophe at all (the pr-00568 wave broke
+  ddev-handover.sh twice on `abort's` before that rule existed; the
+  scope widened from xargs workers to every single-quoted shell
+  string 2026-12-24 — three sessions walked into the narrower
+  reading: PR #814's pre-gate catch, pr-01126's two awk-comment
+  instances, PR #1181 round a's test-drive comment —
+  opk-agent-feedback#74). (RM-0164)
 - A `case` pattern list split across lines is not parseable shell:
   POSIX case grammar takes one arm's alternatives on one physical
   line — a list ending in `|` with the further alternatives on the

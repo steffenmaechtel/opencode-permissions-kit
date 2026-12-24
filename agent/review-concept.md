@@ -734,7 +734,16 @@ CI wait (the implementer's entry into it: [gates.md](gates.md),
   sanctioned (#516 corrected body claims mid-loop per its round a A2;
   adding a missing `Track:` line at discovery is exactly this
   bookkeeping); the timeline record stays in the append-only comments
-  — a body edit never replaces a round-comment entry. (RM-0153)
+  — a body edit never replaces a round-comment entry, and the body's
+  CONTENT carries a boundary with it: the body holds the wave's own
+  claims and steering records, never the loop's ledgers — findings,
+  dispositions, per-round evidence updates, fix-commit enumerations,
+  sabotage-cycle lists and CI refresh lines are round-comment
+  material only, and a body edit that accumulates them comes back
+  out on maintainer steering (pr-839 rounds a–b's findings section,
+  pr-01078's per-round evidence updates, pr-01164's disposition
+  paragraph and CI lines — opk-agent-feedback#98, three sessions).
+  (RM-0153)
 - PR-body prose that asserts live tracker state — an issue's
   open/closed, a label's population count — names its observation
   scope ("open at PR creation", "…by 2026-11-16") or is dropped:
