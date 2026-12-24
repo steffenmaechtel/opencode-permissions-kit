@@ -352,6 +352,116 @@ PATH="$SH_STUB:$PATH" sh "$HELPER" --opk-ensure-shared "$SH/does-not-exist" >/de
     _hmt_rc=$?
 check "heal: missing target is a clean no-op (exit 0)" [ "$_hmt_rc" = 0 ]
 
+# --- 2b'. the dead-walk note (best-effort is not silent) -------------------------
+# A walk that dies (an unreadable subtree, an operand vanished after the
+# -d gate) used to exit 0 having repaired NOTHING: find's stderr died in
+# the 2>/dev/null and the pipeline rc in the || true — the repair-arm
+# false-clean shape. The helper now captures the walk's stderr in a side
+# file and prints a named warn before the clean exit. The drive is an
+# OPERAND-KEYED find stub (the conventions.md stub idiom: the real
+# binary's absolute path baked at write time, unquoted delimiter, every
+# $ escaped) so the arm is deterministic and root-hermetic — a chmod 000
+# fixture would skip silently for a root suite user. Fixture cost
+# (~45 lines) deliberately exceeds the LOW-severity pin budget: the
+# issues prescribe the stub-drive class for this exact fix shape
+# (conventions.md "Pin-cost budget", the explicit-prescription arm).
+_find_real="$(command -v find)"
+cat >"$SH_STUB/find" <<EOF
+#!/bin/sh
+if [ "\${ES_FIND_DEAD:-}" = "walk" ] || [ "\${ES_FIND_DEAD:-}" = "gone" ]; then
+    if [ "\${ES_FIND_DEAD:-}" = "walk" ]; then
+        echo "find: '\$1': Permission denied (stub)" >&2
+    else
+        echo "find: '\$1': No such file or directory (stub)" >&2
+    fi
+    exit 1
+fi
+exec $_find_real "\$@"
+EOF
+chmod 755 "$SH_STUB/find"
+
+_es_reset_fixture() {
+    chmod -R 755 "$SH/.ddev" 2>/dev/null || :
+    chmod 644 "$SH/.ddev/config.yaml" "$SH/.ddev/commands/web/hostcmd"
+    chmod 755 "$SH/.ddev" "$SH/.ddev/commands" "$SH/.ddev/commands/web"
+}
+
+# Stub-neutral control: the delegating stub on PATH must not perturb the
+# healthy arm — clean exit, still silent, tree healed.
+_es_reset_fixture
+_es_rc=0
+_es_out="$(PATH="$SH_STUB:$PATH" sh "$HELPER" --opk-ensure-shared "$SH/.ddev" 2>&1)" ||
+    _es_rc=$?
+check "heal: healthy arm with the delegating stub: exit 0" [ "$_es_rc" = 0 ]
+check "heal: healthy arm with the delegating stub: silent" [ -z "$_es_out" ]
+check "heal: healthy arm with the delegating stub: tree healed" \
+    [ "$(stat -c %a "$SH/.ddev/config.yaml")" = "664" ]
+
+# Dead-walk arm (the stub models the unreadable-subtree death): the note
+# fires with the operand rendered, the heal STILL exits 0 (the
+# never-fails contract), and nothing was repaired (the stub short-circuits
+# before any chmod — the fixture stays unhealed).
+_es_reset_fixture
+_es_rc=0
+_es_out="$(PATH="$SH_STUB:$PATH" ES_FIND_DEAD=walk sh "$HELPER" \
+    --opk-ensure-shared "$SH/.ddev" 2>&1)" || _es_rc=$?
+_es_note=0
+_es_unrep=0
+_es_operand=0
+printf '%s' "$_es_out" | grep -qF 'ensure-shared: walk over' && _es_note=1
+printf '%s' "$_es_out" | grep -qF 'may be unrepaired' && _es_unrep=1
+printf '%s' "$_es_out" | grep -qF "$SH/.ddev" && _es_operand=1
+check "heal: dead walk still exits 0 (never-fails contract)" [ "$_es_rc" = 0 ]
+check "heal: dead walk notes the walk death" [ "$_es_note" = 1 ]
+check "heal: dead-walk note carries the unrepaired consequence" [ "$_es_unrep" = 1 ]
+check "heal: dead-walk note renders the operand" [ "$_es_operand" = 1 ]
+check "heal: dead walk repaired nothing (stub short-circuits before chmod)" \
+    [ "$(stat -c %a "$SH/.ddev/config.yaml")" = "644" ]
+
+# Vanished-operand arm (the post-[ -d ] window): find reports ENOENT —
+# the same note leg fires, exit stays 0.
+_es_reset_fixture
+_es_rc=0
+_es_out="$(PATH="$SH_STUB:$PATH" ES_FIND_DEAD=gone sh "$HELPER" \
+    --opk-ensure-shared "$SH/.ddev" 2>&1)" || _es_rc=$?
+_es_gone=0
+printf '%s' "$_es_out" | grep -qF 'No such file or directory' && _es_gone=1
+check "heal: vanished operand still exits 0" [ "$_es_rc" = 0 ]
+check "heal: vanished operand notes the walk death" [ "$_es_gone" = 1 ]
+
+# mktemp-failure arm: the named-cause note fires and the heal still runs
+# bare (stderr to /dev/null, the pre-note behavior — repair strength is
+# never traded for observability). The TMPDIR target must NOT exist —
+# an existing writable dir would let mktemp succeed and the arm would
+# silently become the healthy walk.
+_es_reset_fixture
+_es_rc=0
+_es_out="$(PATH="$SH_STUB:$PATH" TMPDIR="$SH/no-such-tmp-dir" sh "$HELPER" \
+    --opk-ensure-shared "$SH/.ddev" 2>&1)" || _es_rc=$?
+_es_named=0
+printf '%s' "$_es_out" | grep -qF 'healed without walk check' && _es_named=1
+check "heal: mktemp failure names the cause (note)" [ "$_es_named" = 1 ]
+check "heal: mktemp failure exits 0" [ "$_es_rc" = 0 ]
+check "heal: mktemp failure still heals (bare walk)" \
+    [ "$(stat -c %a "$SH/.ddev/config.yaml")" = "664" ]
+
+# Construct pins: the side-file capture and the note rows must exist in
+# the shipped handler (rider-lint canonical shape).
+check_live "heal: walk stderr lands in the side file" \
+    "$HELPER" -qF '2>"$_opk_es_err" |'
+check_live "heal: dead-walk note renders the scrubbed operand twin" \
+    "$HELPER" -qF '"$_opk_dir_show" '
+check_live "heal: mktemp arm names its cause" \
+    "$HELPER" -qF 'healed without walk check'
+
+# Docs pin: the integration concept page discloses the heal's walk-death
+# note (raw docs-pin shape, fragment verified single-line before the gate).
+DOCS_DDEV_INT="$SCRIPT_DIR/../../docs/concepts/ddev-integration.md"
+check "docs: ddev-integration.md discloses the heal's walk-death note" \
+    grep -qF -- 'a warn naming the path instead of exiting silently' "$DOCS_DDEV_INT"
+
+rm -rf "$SH" "$SH_STUB"
+
 # The heal must sit BEFORE the ddev resolution/exec: it never needs ddev,
 # and the resolve block must not run for it. (#285: the walk runs over a
 # comment-stripped copy -- substitute, not delete, so the NR bookkeeping

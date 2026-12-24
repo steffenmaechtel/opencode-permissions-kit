@@ -134,7 +134,10 @@ user's **live primary group** (typically `opencode`; the live group of
 the agent user wins — a hand-edited `OPENCODE_GROUP` in install.conf
 does not reach the ownership ops), mode
 `3770`; its **parent** must not be group-writable (else the agent
-could move the whole storage aside); the filesystem must support
+could move the whole storage aside — when the parent check cannot run,
+the migration prints a skip warning naming the parent instead of
+reporting a clean result: an unreadable parent must not read as tight);
+the filesystem must support
 `chattr` (ext4/xfs — not drvfs/9p, i.e. not `/mnt/c` on WSL).
 
 ## What the migration does

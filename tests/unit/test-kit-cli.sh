@@ -1180,6 +1180,13 @@ check "docs: cli.md states the channel doctrine, every ui_* severity helper on s
 check "docs: cli.md names the doctrine stderr exception surface roster (#1111)" \
     grep -qF -- '(`ui_confirm`, `ui_ask`, `ui_menu`, the no-terminal abort row' "$CLI_MD"
 
+# --- the ensure-shared walk-death note (repair-arm false-clean class) --------
+# The heal's best-effort contract discloses its failure signal: a dead
+# walk prints a named warn instead of exiting silently. Raw docs-pin
+# shape; fragment verified single-line (grep -cF = 1) before the gate.
+check "docs: cli.md discloses the ensure-shared walk-death note" \
+    grep -qF -- 'prints a warn naming the path and' "$CLI_MD"
+
 # --- round a G1: the fallback stub set covers every sourced core -------------
 # A damaged ui.sh engages the six-stub fallback; the dispatcher's sourced
 # cores then render through the stub set -- a helper missing from it died

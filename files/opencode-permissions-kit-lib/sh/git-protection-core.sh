@@ -442,10 +442,40 @@ _gp_storage_init() {
         return 1
     }
     _gpsi_parent=$(dirname "$_gpsi_stor")
-    if [ "$(stat -c '%G' "$_gpsi_parent" 2>/dev/null)" = "$(_gp_group)" ] &&
-        [ -n "$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>/dev/null)" ]; then
-        ui_warn "storage parent $(printf '%s' "$_gpsi_parent" | tr -d '\000-\037\177') is group-writable for $(_gp_group)"
-        ui_detail "the agent could move the whole storage aside (Phase A w11) — tighten the parent"
+    # The stat leg stays the gate, unchanged: an unreadable parent fails
+    # it exactly like a foreign group, and the probe below runs only for
+    # a parent that READS as the kit group. The find probe runs with a
+    # stderr side file + its own rc instead of the raw 2>/dev/null
+    # verdict probe: a dead probe (the stat→find race, a vanished dir,
+    # root-squash) used to yield empty output and read as "not
+    # group-writable" — the false-clean direction on a security-
+    # visibility row (the agent could move the whole storage aside), so
+    # a probe that could not run renders its own skip row: an
+    # unreadable parent must not read as tight.
+    _gpsi_parent_show="$(printf '%s' "$_gpsi_parent" | tr -d '\000-\037\177')"
+    if [ "$(stat -c '%G' "$_gpsi_parent" 2>/dev/null)" = "$(_gp_group)" ]; then
+        _gpsi_err=$(mktemp) || _gpsi_err=""
+        if [ -z "$_gpsi_err" ]; then
+            ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
+ (mktemp failed — is \$TMPDIR writable?)"
+            ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
+            return 0
+        fi
+        if command -v _tmp_track >/dev/null 2>&1; then
+            _tmp_track "$_gpsi_err"
+        fi
+        _gpsi_rc=0
+        _gpsi_hit=$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>"$_gpsi_err") || _gpsi_rc=$?
+        if [ -n "$_gpsi_hit" ]; then
+            ui_warn "storage parent $_gpsi_parent_show is group-writable for $(_gp_group)"
+            ui_detail "the agent could move the whole storage aside (Phase A w11) — tighten the parent"
+        elif [ -s "$_gpsi_err" ] || [ "$_gpsi_rc" -ne 0 ]; then
+            _gpsi_cause="$(head -1 "$_gpsi_err" | tr -d '\000-\037\177')"
+            ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
+ (probe failed: $_gpsi_cause)"
+            ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
+        fi
+        rm -f "$_gpsi_err"
     fi
     return 0
 }

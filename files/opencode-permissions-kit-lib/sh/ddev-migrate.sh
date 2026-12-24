@@ -651,6 +651,14 @@ ddev_migrate_export() {
     # manifest; dev keeps full reign over their own dumps). The dir
     # OWNER (dev) stays above sticky by POSIX — accepted: dev is the
     # cooperating principal, the agent is the contained one.
+    # The trailing 2>/dev/null || true on these two legs is a RECORDED
+    # deliberate leave (the repair-arm false-clean class): the operand
+    # is the dir root created one line above — no walk runs, and the
+    # act cannot miss a subtree; a failure is ENOSPC/EIO-class or the
+    # vanished-mid-run race, both of which abort loudly in the export
+    # loop below (and the finalize twins are covered by the same
+    # disposition). A skip row here would name an unreachable case in a
+    # root-run UI.
     chown "$dm_dev:$dm_ocg" "$DD_MIG_DUMP_DIR" 2>/dev/null || true
     chmod 3770 "$DD_MIG_DUMP_DIR" 2>/dev/null || true
     # Root-owned staging (0.0.44a V3, hardened 0.0.44b W1/W2): the dump
@@ -1058,6 +1066,11 @@ ddev_migrate_export() {
     #      over the dir — it would hand the root-owned manifest along
     #      (0.0.44d F2).
     rm -rf "$DM_STAGE" 2>/dev/null || true
+    # The 2>/dev/null || true legs below share the pre-loop disposition:
+    # direct acts (or -maxdepth 1 walks) over the LOCKED root-owned dir —
+    # root's CAP_DAC_OVERRIDE reads every entry, so the walk cannot die
+    # by permission and there is no subtree to miss; best-effort by
+    # design, not a false-clean (see the pre-loop chown/chmod above).
     chown "root:$dm_ocg" "$DD_MIG_DUMP_DIR" 2>/dev/null || true
     chmod 750 "$DD_MIG_DUMP_DIR" 2>/dev/null || true
     find "$DD_MIG_DUMP_DIR" -maxdepth 1 ! -type l -name '*.sql.gz' \

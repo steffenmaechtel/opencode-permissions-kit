@@ -101,14 +101,48 @@ fi
 # and gitignored). No new privilege: the opencode user could chmod its
 # own files without this helper too — the sudoers gate on this exact
 # path just makes the heal reachable from the ddev() shell function.
-# Idempotent, best-effort, never fails.
+# Idempotent, best-effort, never fails. Best-effort is not silent: the
+# walk's stderr lands in a side file and a dead walk (an unreadable
+# subtree, an operand vanished after the -d gate) prints a named warn
+# before the clean exit — a partial or empty repair must not read as an
+# unobserved success (the detector-arm idiom, sh/fs-baseline.sh
+# _fsb_heal_hookwarn).
 if [ "${1:-}" = "--opk-ensure-shared" ]; then
     _opk_dir="${2:-}"
-    if [ -n "$_opk_dir" ] && [ -d "$_opk_dir" ]; then
+    _opk_es_walk() {
+        # The pipeline rc is xargs's, deliberately masked by the || true:
+        # a chmod EPERM on a dev-owned entry (deliberately not healed —
+        # the parity ddev_reshare_needed detects on) makes xargs exit
+        # 123 on healthy runs. The chmod stderr stays swallowed with it.
+        # Only the WALK's death is surfaced, through the side file; a
+        # signal-killed find writes no stderr and its rc dies in the
+        # pipeline (POSIX sh has no pipefail) — recorded residual.
         find "$_opk_dir" \
             -type d \( -name db_snapshots -o -name import-db -o -name import-files \) -prune -o \
-            -print0 2>/dev/null |
+            -print0 2>"$_opk_es_err" |
             xargs -0 -r chmod g+w 2>/dev/null || true
+    }
+    if [ -n "$_opk_dir" ] && [ -d "$_opk_dir" ]; then
+        # Display twin (the _dao_home_show idiom): the note rows render
+        # the ARGV path scrubbed; the raw value stays the walk operand.
+        _opk_dir_show="$(printf '%s' "$_opk_dir" | tr -c 'A-Za-z0-9_./-' '?')"
+        _opk_es_err=$(mktemp) || _opk_es_err=""
+        if [ -n "$_opk_es_err" ]; then
+            _opk_es_walk
+            if [ -s "$_opk_es_err" ]; then
+                printf 'ddev-as-opencode: ensure-shared: walk over %s failed (%s)\n' \
+                    "$_opk_dir_show" \
+                    "$(tail -1 "$_opk_es_err" | tr -d '\000-\037\177')" >&2
+                printf '  some entries may be unrepaired — fix the cause and re-run\n' >&2
+            fi
+            rm -f "$_opk_es_err"
+        else
+            printf 'ddev-as-opencode: ensure-shared: %s healed without walk check\n' \
+                "$_opk_dir_show" >&2
+            printf '  (mktemp failed — is $TMPDIR writable?)\n' >&2
+            _opk_es_err=/dev/null
+            _opk_es_walk
+        fi
     fi
     exit 0
 fi
