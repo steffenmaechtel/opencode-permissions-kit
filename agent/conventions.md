@@ -315,7 +315,7 @@ are the distilled incidents:
   apostrophe fails `sh -n` outright — the red points away from the
   edited line (probed 2026-12-24, dash and bash: dash names one
   line past the file's last line, bash the span's nominal closing
-  quote — 2–4 lines past the edit in the probe fixtures, the
+  quote (2–4 lines past the edit in the probe fixtures), the
   awk-program twins the same per interpreter), and the format
   gate's parser dies on the same file — while a balanced pair
   mangles the span into a
