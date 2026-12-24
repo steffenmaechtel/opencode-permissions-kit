@@ -12,7 +12,7 @@ The kit's hard guarantees are UID-level — file permissions are opencode's own
 |---|---|
 | Agent ≠ developer | wrapper execs `sudo -u opencode`; the developer's home is `750` and not group-shared |
 | Containers ≠ root | rootless backend owned by `opencode` (per-user socket / daemonless podman) |
-| No developer-RunAs | sudoers carry only `(opencode)` rules — kit binary, socket probe, cwd check, ddev helper |
+| No developer-RunAs | sudoers: `(opencode)` rules (kit binary, socket/cwd checks, ddev helper) + `(root)` heal rule |
 
 Concretely:
 

@@ -40,7 +40,7 @@ yourself.
   characters and backslashes are refused by the writer (they clobber
   the report rows that render conf lines), and so are glob characters
   (`*`, `?`, `[`, issue #665): install.sh has rejected them in
-  `--projects` values since 0.0.42f, and every reader that runs root
+  `--projects` values since 0.0.43, and every reader that runs root
   operations over the roots skips them like the other malformed
   forms. The display-only readers (status rows, the doctor `all`
   scan roots, `config projects list`) render such lines as written.
@@ -239,6 +239,10 @@ install/update re-run.
 | `/home/<dev>/.config/opencode/tui.json` | TUI mode display registration for the default user |
 | `/home/<dev>/.config/opencode/themes/opencode-danger.json` | red danger theme (the bypass warning) |
 | `/home/<dev>/.config/opencode/plugins/opencode-permissions-kit/` | opencode 2.x local CLI plugin dir |
+| `/home/<dev>/.bashrc` | tagged rc-hook lines: opk PATH export, wrapper-bypass warning, ddev hook |
+| `/home/<dev>/.zshrc` | same tagged rc-hook lines as `.bashrc` |
+| `/home/<dev>/.profile` | same tagged rc-hook lines as `.bashrc` |
+| `~/.cache/opencode-permissions-kit/` | per-user cache of the daily update-check verdict |
 
 `tui.json` is kit-managed for the mode registration only — the user's own
 theme choice is never touched. The plugin dir carries the kit-mode-2x
