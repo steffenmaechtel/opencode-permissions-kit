@@ -1349,27 +1349,48 @@ else
 fi
 
 # Racy-clean status — the same-second nuance the hook header documents,
-# pinned as the racy half of the carrier claim (#674 a C1). A normally
-# staged entry's cached mtime ties the index-write second; until a
-# boundary-crossing rewrite stamps a newer index mtime, EVERY status
-# re-smudges (rewrites the index, post-index-change fires) — the tie is
-# between cache and index (both stamped by the add), so the racy firing
-# is deterministic regardless of when the status runs. The settled half's
+# pinned as the racy half of the carrier claim (#674 a C1). A staged
+# entry whose cached mtime ties the index-write second is racily clean;
+# until a boundary-crossing rewrite stamps a newer index mtime, EVERY
+# status re-smudges (rewrites the index, post-index-change fires). The
+# tie holds only when the add lands in f's write second: an add that
+# straddles the boundary stamps the index strictly AFTER f's cached
+# second, the entry is not racily clean, the status writes nothing and
+# the hook legitimately never fires — the CI-only flake this leg used
+# to bet on (#1010: warm local hosts green while cold CI runners red).
+# The leg therefore FORCES the straddle and repairs it in-arm, making
+# every assert deterministic at second granularity: the untied status
+# must stay quiet (proof the tie really is defeated), then touch -r
+# re-imposes the tie (the index's own mtime onto f) and the next
+# status must fire again — via the stat-dirty refresh (f's re-stamped
+# mtime differs from the cached stat) or the pure racy re-smudge;
+# post-index-change fires either way. The settled half's
 # quiet-guarantee, however, holds only on an honest clock: it is the
-# invariant "index on disk stamped strictly later than f", which sleep 1
-# establishes — unless a backward host-clock step lands in the window
-# (#741). _settle_tie verifies the invariant instead of trusting the
-# sleep and converges past a step; the pin below re-imposes the tie to
-# prove the guard discriminates.
+# invariant "index on disk stamped strictly later than f" — a backward
+# host-clock step inside the window defeats it (#741), and on a fast
+# host the repair can land inside the add's own second, leaving the
+# tie in place. _settle_tie verifies the invariant instead of trusting
+# any sleep and converges past both; the pin below re-imposes the tie
+# to prove the guard discriminates.
 echo racy >"$WORK/zone/repo/f"
-_mgit add f
+# force the straddle (#1010): the add now stamps strictly after f's
+# cached second — the state a cold CI runner used to hit by luck
 sleep 1
+_mgit add f
+_before=$(_mlog)
+_mgit status --porcelain >/dev/null
+if [ "$(_mlog)" = "$_before" ]; then
+    pass "matrix: forced straddle — the untied status writes nothing and fires nothing"
+else
+    fail "matrix: untied straddle status fired (straddle setup broken)"
+fi
+touch -r "$WORK/zone/repo/.git/index" "$WORK/zone/repo/f"
 _before=$(_mlog)
 _mgit status --porcelain >/dev/null
 if [ "$(_mlog)" -gt "$_before" ]; then
-    pass "matrix: racy-clean statuses keep re-smudging until a second passes (fires)"
+    pass "matrix: re-imposed tie — the status re-smudges and fires again (#674 a C1)"
 else
-    fail "matrix: racy-clean status did not fire"
+    fail "matrix: re-imposed-tie status did not fire"
 fi
 _settle_tie
 _before=$(_mlog)
