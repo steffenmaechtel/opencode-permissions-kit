@@ -58,8 +58,9 @@ differently today, the bullet says so.
 - `opk update` runs the **deployed** update.sh, whose self-fetch falls
   back to its in-code default. The installed kit has no memory of which
   channel it came from — `install.conf` carries no channel key.
-- e2e suites are channel-agnostic: they pin `KIT_BASE_URL` per branch
-  already.
+- e2e suites are channel-agnostic: they run `install.sh` / `update.sh`
+  from a checkout copy inside the container (the scripts' local-checkout
+  path fetches no kit files), so there is no fetch ref to pin.
 
 **The bootstrap constraint** (it drives every option below): a streamed
 script cannot know the ref it was fetched from. The channel must be
@@ -372,7 +373,8 @@ no-runtime philosophy regardless of scale.
    `make check-version` unchanged (in-code defaults stay `master`).
 6. Optional: GitHub Action that fast-forwards `stable` on tag push and
    fails loudly if `git diff master stable` would not be empty.
-7. e2e: no changes (suites already pin `KIT_BASE_URL` per branch).
+7. e2e: no changes (the suites run the scripts from a checkout copy — no
+   kit-file fetch, no ref to pin).
 8. Pages entry site (2026-10, short one-liner URLs): `.github/pages/`
    landing page (Cayman) plus `install.sh`/`update.sh` copies, deployed
    by `.github/workflows/pages.yml` on every `stable` push (and manual
