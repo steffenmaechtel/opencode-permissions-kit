@@ -4,8 +4,9 @@
 > [docs/troubleshooting.md](../docs/troubleshooting.md). The sudo-based
 > recipes there run from the developer's terminal — an agent session
 > cannot use them; this page carries the agent-side shapes for those
-> cases. Non-sudo fixes in the user docs work for you unchanged. Load
-> when a session hits docker/ddev/network failures.
+> cases. Non-sudo entries there either work for you unchanged or label
+> their own carve-out (developer-side, by-design). Load when a session
+> hits docker/ddev/network failures.
 
 Your session already runs as the `opencode` user — the owner of the
 rootless container backend. Every `sudo` call is refused for you (no
