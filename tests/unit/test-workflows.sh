@@ -427,22 +427,39 @@ check_job_lane() { # wf label job ere-pattern...
 
 # 2x lanes: npm dist-tag latest, anchored 2.x guard, the former
 # 2x-lane cache keys (adopted byte-identical with the flip so the warm
-# caches carried over). The 2x jobs run the suite UNPINNED — lib.sh
-# resolves the same npm channel itself at run time; the step resolution
-# exists for the cache key and the flip signal.
+# caches carried over), and the resolved version threaded into the Run
+# env (#997 B4): without the env line lib.sh re-resolved npm latest on
+# its own — an npm publish landing inside the cron window tested ver-B
+# while the cache key and the Summary named ver-A. The step resolution
+# exists for the cache key, the flip signal, and the run's version pin.
 for _job in e2e-2x-git-distro e2e-2x-git-latest e2e-rootless-2x; do
-    check_job_lane "$WF_E2E" "test-e2e.yml: '$_job' resolves npm 2.x (guard + 2x cache key)" "$_job" \
+    check_job_lane "$WF_E2E" "test-e2e.yml: '$_job' resolves npm 2.x (guard + key + env pin)" "$_job" \
         'registry\.npmjs\.org/@opencode/cli-linux-x64/latest' \
         '\^2\\\.\[0' \
         '::error::npm dist-tag latest' \
-        'key: opencode-e2e-2x-'
+        'key: opencode-e2e-2x-' \
+        'E2E_OC_VERSION: \$\{\{ steps\.version2x\.outputs\.OC2_VERSION \}\}'
 done
-check_job_lane "$WF_DDEV_E2E" "test-e2e-ddev.yml: 'e2e-ddev-2x' resolves npm 2.x (guard + 2x cache key)" e2e-ddev-2x \
+check_job_lane "$WF_DDEV_E2E" "test-e2e-ddev.yml: 'e2e-ddev-2x' resolves npm 2.x (guard + key + env pin)" e2e-ddev-2x \
     'registry\.npmjs\.org/@opencode/cli-linux-x64/latest' \
     '\^2\\\.\[0' \
     '::error::npm dist-tag latest' \
     'key: opencode-e2e-2x-npm' \
-    'OPK_GH_TOKEN: \$\{\{ github\.token \}\}'
+    'OPK_GH_TOKEN: \$\{\{ github\.token \}\}' \
+    'E2E_OC_VERSION: \$\{\{ steps\.version2x\.outputs\.OC2_VERSION \}\}'
+# The run-env pin must reach the RUN steps, not only the Summary
+# renderers (#997 B4: the ddev lane's Summary carried the pin since the
+# flip while its Run step did not — the suite tested an independently
+# re-resolved version). Live-source counts of the version2x-threaded
+# lines: 3 run + 0 summary in test-e2e.yml (its 2x lanes carry no
+# Summary step), 2 run + 1 summary in the ddev twin.
+_n2xrun_e2e=$(live_src "$WF_E2E" | grep -c 'E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}' || true)
+_n2xrun_ddev=$(live_src "$WF_DDEV_E2E" | grep -c 'E2E_OC_VERSION: ${{ steps.version2x.outputs.OC2_VERSION }}' || true)
+if [ "$_n2xrun_e2e" = 3 ] && [ "$_n2xrun_ddev" = 2 ]; then
+    pass "every 2x lane threads the resolved version into its steps (3 run + 2 ddev run/summary)"
+else
+    fail "version2x env threading: test-e2e=$_n2xrun_e2e (want 3), ddev=$_n2xrun_ddev (want 2)"
+fi
 
 # The git pair must stay explicit and complete (issue #118 / #116):
 # the PPA leg is the only lane that can see new-git breakage — a lost

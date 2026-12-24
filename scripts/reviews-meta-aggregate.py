@@ -3,8 +3,10 @@
 
 Usage: python3 scripts/reviews-meta-aggregate.py <data-dir>
 (<data-dir> = the run folder that holds b*.json, e.g.
-internal/reviews-meta/2026-10-22/data). Writes <data-dir>/stats.json.
-Stdlib only.
+internal/reviews-meta/2026-10-22/data). Writes <data-dir>/stats.json
+STAGED: a dot-temp beside the target is renamed into place only after
+the full dump succeeded (#997 B3 — a mid-write failure can no longer
+leave a truncated stats.json in the run folder). Stdlib only.
 
 Stem eras: legacy version stems (0.0.47b) group by version (0.0.47);
 PR-keyed stems (pr-00211g) group by case (pr-00211). Version groups
@@ -12,7 +14,7 @@ sort before PR groups, PR groups by number — both follow corpus
 chronology. Regenerating the 2026-10-10 data must reproduce its frozen
 stats.json byte-for-byte (compat pin).
 """
-import json, glob, re, sys
+import json, glob, os, re, sys, tempfile
 from collections import Counter, defaultdict
 
 DATA = sys.argv[1] if len(sys.argv) > 1 else '.'
@@ -184,8 +186,42 @@ out['trend'] = trend
 # utf-8 pinned on the write arm too (#513 A3): stats.json is ASCII
 # today (json.dump's ensure_ascii default), but the codec must not ride
 # the locale (same class as the read arm).
-with open(DATA + '/stats.json', 'w', encoding='utf-8') as fh:
-    json.dump(out, fh, indent=1, default=list)
+#
+# Staged write (#997 B3, the #572-B5 rationale): the dump used to go
+# straight into the run folder's stats.json — a mid-dump failure
+# (ENOSPC, quota) left a truncated file in the group-writable tree. The
+# temp name is mkstemp-random (the #969 B4 unguessable-name standard),
+# the previous file's mode is preserved (house 664 on first generation,
+# the #976 a S1 class), and the name is re-checked for a planted
+# symlink right before the rename (the #1023 per-act pairing — the
+# write and the fchmod run through the fd, only os.replace
+# dereferences the name).
+_target = DATA + '/stats.json'
+_mode = 0o664
+try:
+    _mode = os.stat(_target).st_mode & 0o777
+except OSError:
+    pass  # first generation — the house default stands
+try:
+    _fd, _tmp = tempfile.mkstemp(dir=DATA, prefix='.stats.staged.')
+except OSError as exc:
+    sys.exit(f'cannot create the stats.json staging temp in {DATA}: {exc}')
+try:
+    with os.fdopen(_fd, 'w', encoding='utf-8') as fh:
+        json.dump(out, fh, indent=1, default=list)
+        os.fchmod(fh.fileno(), _mode)
+except OSError as exc:
+    try:
+        os.unlink(_tmp)
+    except OSError:
+        pass
+    sys.exit(f'cannot write the staged stats.json: {exc}')
+if os.path.islink(_tmp):
+    sys.exit(f'stats.json staging temp is a symlink (plant?) -- left in place: {_tmp}')
+try:
+    os.replace(_tmp, _target)
+except OSError as exc:
+    sys.exit(f'cannot move the staged stats.json into place: {exc}')
 
 # console summary: printed values derive from batch data (areas, class
 # names, reviewer keys, stems); under a 7-bit locale stdout would become

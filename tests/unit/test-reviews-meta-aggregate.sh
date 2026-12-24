@@ -17,7 +17,9 @@
 # batch stem dies with a named cause, never a bare traceback: string
 # malformation is the live crash site (#826 B3), non-string batch stems
 # coerce into the same named exit (#850 a C1), and the vgroup twin is
-# defensive depth (#850 a C2).
+# defensive depth (#850 a C2); (8) STAGING — the stats.json write is
+# staged (#997 B3): mode preservation, temp consumption, and a
+# named-cause abort that leaves the previous stats.json intact.
 # Run: sh tests/unit/test-reviews-meta-aggregate.sh
 set -u
 
@@ -370,6 +372,93 @@ else
 fi
 check "no stats.json after the non-string-stem death (#850 a C1)" \
     [ ! -e "$WORK/bad2/stats.json" ]
+
+# --- staged write (#997 B3) -----------------------------------------------------
+# The stats.json write is staged (#997 B3, the #572-B5 rationale): a
+# dot-temp beside the target is renamed into place only after the full
+# dump succeeded — a mid-dump failure can no longer leave a truncated
+# stats.json in the run folder. Pins: first generation lands the house
+# 664 regardless of the invoker umask (#976 a S1 class, mkstemp rides
+# 0600 + fchmod), the success path consumes the temp (no stray
+# dot-temp), a regen preserves the previous file's mode, and the
+# failure path (unwritable run folder) dies with a named cause and a
+# byte-identical previous stats.json. Probe runs as the non-root suite
+# user; root skips disclosed, like the peers (#318 a B3) — root writes
+# through 555.
+if [ "$(id -u)" -eq 0 ]; then
+    echo "  pin skipped: #997 B3 staging probe needs a non-root uid (root writes through 555)"
+else
+    mkdir -p "$WORK/stage"
+    cp "$OLD_DATA"/b*.json "$WORK/stage/"
+    if python3 "$SCRIPT" "$WORK/stage" >/dev/null 2>&1; then
+        pass "#997 B3 control: regen into a writable scratch succeeds"
+    else
+        fail "#997 B3 control: regen into a writable scratch must succeed"
+    fi
+    check "#997 B3 first generation lands the house 664 (mkstemp rides no umask)" \
+        [ "$(stat -c %a "$WORK/stage/stats.json")" = 664 ]
+    _STAGED_LEFT=0
+    for _f in "$WORK/stage"/.stats.staged.*; do
+        [ -e "$_f" ] && _STAGED_LEFT=$((_STAGED_LEFT + 1))
+    done
+    check "#997 B3 success consumes the staging temp (no stray dot-temp)" \
+        [ "$_STAGED_LEFT" -eq 0 ]
+    chmod 644 "$WORK/stage/stats.json"
+    if python3 "$SCRIPT" "$WORK/stage" >/dev/null 2>&1; then
+        pass "#997 B3 regen over an existing stats.json succeeds"
+    else
+        fail "#997 B3 regen over an existing stats.json must succeed"
+    fi
+    check "#997 B3 regen preserves the previous file's mode (#976 a S1 class)" \
+        [ "$(stat -c %a "$WORK/stage/stats.json")" = 644 ]
+    cp "$WORK/stage/stats.json" "$WORK/stage.keep"
+    chmod 555 "$WORK/stage"
+    _STAGE_RC=0
+    _STAGE_ERR="$(python3 "$SCRIPT" "$WORK/stage" 2>&1 >/dev/null)" || _STAGE_RC=$?
+    chmod 755 "$WORK/stage" # teardown
+    check "#997 B3 unwritable run folder aborts rc 1" \
+        [ "$_STAGE_RC" -eq 1 ]
+    if printf '%s' "$_STAGE_ERR" | grep -qF 'staging temp'; then
+        pass "the staging abort names its cause (#997 B3)"
+    else
+        fail "the staging abort names its cause (#997 B3, err=$_STAGE_ERR)"
+    fi
+    if printf '%s' "$_STAGE_ERR" | grep -q Traceback; then
+        fail "the staging abort carries no bare traceback (#997 B3)"
+    else
+        pass "the staging abort carries no bare traceback (#997 B3)"
+    fi
+    check "#997 B3 failed staging leaves the previous stats.json byte-identical" \
+        cmp -s "$WORK/stage/stats.json" "$WORK/stage.keep"
+    # Arm 2 (#997 B3, the claimed mechanism exact): an unwritable run
+    # folder with NO stats.json yet — the staged run must die at the
+    # temp CREATION (named, no traceback, nothing written). A reverted
+    # direct write dies in open() with a bare traceback instead — the
+    # existing-file arm above cannot see that shape (an existing target
+    # is writable by file mode alone, dir 555 or not; S1 sabotage:
+    # there the direct write SUCCEEDED and only the named-cause pin
+    # red).
+    mkdir -p "$WORK/stage2"
+    cp "$OLD_DATA"/b*.json "$WORK/stage2/"
+    chmod 555 "$WORK/stage2"
+    _STG2_RC=0
+    _STG2_ERR="$(python3 "$SCRIPT" "$WORK/stage2" 2>&1 >/dev/null)" || _STG2_RC=$?
+    chmod 755 "$WORK/stage2" # teardown
+    check "#997 B3 no-artifact arm: unwritable run folder aborts rc 1" \
+        [ "$_STG2_RC" -eq 1 ]
+    if printf '%s' "$_STG2_ERR" | grep -qF 'staging temp'; then
+        pass "#997 B3 no-artifact arm: the abort names its cause"
+    else
+        fail "#997 B3 no-artifact arm: the abort names its cause (err=$_STG2_ERR)"
+    fi
+    if printf '%s' "$_STG2_ERR" | grep -q Traceback; then
+        fail "#997 B3 no-artifact arm: abort carries no bare traceback"
+    else
+        pass "#997 B3 no-artifact arm: abort carries no bare traceback"
+    fi
+    check "#997 B3 no-artifact arm: nothing is written into the dead folder" \
+        [ ! -e "$WORK/stage2/stats.json" ]
+fi
 
 # --- summary gate --------------------------------------------------------------
 echo
