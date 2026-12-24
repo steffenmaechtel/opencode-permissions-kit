@@ -33,10 +33,20 @@ Goals (from the issue):
 
 ## 2. What exists today
 
+*A snapshot, not today's state:* this section records what existed when
+the options in §3 were weighed — before Phase 1. For current behavior
+read §7 (the `KIT_CHANNEL` stamp and `update.sh`'s stamp-before-`master`
+resolution exist since Phase 1); read the bullets below as the baseline
+they changed.
+
 - `install.sh` / `update.sh` fetch every kit file from
   `KIT_BASE_URL = https://raw.githubusercontent.com/<repo>/$KIT_BRANCH`
-  with `KIT_BRANCH` defaulting to `master` (files/install.sh:41,
-  files/opencode-permissions-kit-lib/management/update.sh:57-59).
+  with `KIT_BRANCH` defaulting to `master` — the `KIT_BRANCH=` and
+  `KIT_BASE_URL=` assignments near the top of `files/install.sh` and of
+  `files/opencode-permissions-kit-lib/management/update.sh` (cited by
+  construct, not by line number: line cites drift with every edit).
+  Since Phase 1, `update.sh` falls back to the `KIT_CHANNEL` stamp
+  before `master` (`${_kit_stamped_channel:-master}`, §7 step 3).
 - `KIT_BRANCH` already accepts **any ref raw.githubusercontent
   understands** — branches, and also tags:
   `KIT_BRANCH=0.0.29` resolves `refs/tags/0.0.29`. Exact-version
@@ -47,8 +57,9 @@ Goals (from the issue):
 - `opk update` runs the **deployed** update.sh, whose self-fetch falls
   back to its in-code default. The installed kit has no memory of which
   channel it came from — `install.conf` carries no channel key.
-- e2e suites are channel-agnostic: they pin `KIT_BASE_URL` per branch
-  already.
+- e2e suites are channel-agnostic: they run `install.sh` / `update.sh`
+  from a checkout copy inside the container (the scripts' local-checkout
+  path fetches no kit files), so there is no fetch ref to pin.
 
 **The bootstrap constraint** (it drives every option below): a streamed
 script cannot know the ref it was fetched from. The channel must be
@@ -361,7 +372,8 @@ no-runtime philosophy regardless of scale.
    `make check-version` unchanged (in-code defaults stay `master`).
 6. Optional: GitHub Action that fast-forwards `stable` on tag push and
    fails loudly if `git diff master stable` would not be empty.
-7. e2e: no changes (suites already pin `KIT_BASE_URL` per branch).
+7. e2e: no changes (the suites run the scripts from a checkout copy — no
+   kit-file fetch, no ref to pin).
 8. Pages entry site (2026-10, short one-liner URLs): `.github/pages/`
    landing page (Cayman) plus `install.sh`/`update.sh` copies, deployed
    by `.github/workflows/pages.yml` on every `stable` push (and manual

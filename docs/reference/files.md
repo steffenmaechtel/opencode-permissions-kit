@@ -13,10 +13,11 @@ the browser bridge stand-in; WSL itself only ever sees comments, so no
 warning, no restart needed). Only relevant for opencode
 **1.x < 1.18.33 and 2.x < 2.0.18** — newer versions ship a WSL-safe browser
 opener. The `[automount]` hardening is yours to add manually. Uninstall
-asks before removing the kit block; your own entries always stay. The
-kit's block detection tolerates a Windows-editor re-save of the file
-(CRLF line endings, issue #968): the fix command stays idempotent on
-such a file and uninstall still finds and removes the block.
+asks before removing the kit block (`--yes` assumes yes); your own
+entries always stay. The kit's block detection tolerates a
+Windows-editor re-save of the file (CRLF line endings, issue #968): the
+fix command stays idempotent on such a file and uninstall still finds
+and removes the block.
 If `/etc/wsl.conf` is a **symlink** (a dotfile manager carries it as a
 link), the kit never replaces it: the fix command, the legacy-section
 strip on install/update and the uninstall removal all skip with a loud

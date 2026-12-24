@@ -568,6 +568,30 @@ grep -qF 'is not in the sudoers file' "$REPO_ROOT/agent/trouble-runbook.md" ||
 grep -q 'sudo -u ' "$REPO_ROOT/agent/trouble-runbook.md" &&
     echo "FAIL trouble-runbook.md: a sudo -u recipe crept into the agent runbook (#975)" >>"$TMP"
 
+# --- #999: the uninstall --yes consent is stated where the prompts are ----------
+# `--yes` answers EVERY uninstall prompt yes (prompt_yn's short-circuit in
+# sh/uninstall-core.sh), so it consents to every default-no prompt too --
+# the destructive ones included: the opencode user WITH their home
+# directory (userdel -r) and the WSL browser-bridge block in wsl.conf.
+# uninstall.md stated that consent for the git-protection revert only;
+# each prompt site names it now, the page's option line and the reference
+# row included. One single-line literal per site (agent/conventions.md
+# "Source-counting pins"). Sabotage: delete a sentence or flatten the
+# row -- this goes red.
+_un_md="$REPO_ROOT/docs/how-to/uninstall.md"
+grep -qF -- 'answer yes to every prompt' "$_un_md" ||
+    echo "FAIL uninstall.md: --yes option line lost the every-prompt-yes meaning (#999)" >>"$TMP"
+grep -qF -- 'removes the block without asking' "$_un_md" ||
+    echo "FAIL uninstall.md: wsl.conf bridge-block prompt lost its --yes consent note (#999)" >>"$TMP"
+grep -qF -- 'consents to both: the home directory is deleted' "$_un_md" ||
+    echo "FAIL uninstall.md: user + home removal prompt lost its --yes consent note (#999)" >>"$TMP"
+grep -qF -- 'kit block (`--yes` assumes yes)' "$REPO_ROOT/docs/reference/files.md" ||
+    echo "FAIL files.md: wsl.conf block removal lost its --yes consent note (#999)" >>"$TMP"
+grep -qF -- 'removing the block (`--yes` assumes yes)' "$REPO_ROOT/docs/concepts/security-model.md" ||
+    echo "FAIL security-model.md: wsl.conf block removal lost its --yes consent note (#999)" >>"$TMP"
+grep -qF -- 'the `opencode` user + home removal included' "$_cli_md" ||
+    echo "FAIL cli.md: uninstall --yes row no longer names the user + home removal (#999)" >>"$TMP"
+
 # --- #441 a B1: scratch-creation failure fails loud, not silent-green -----------
 # Hermetic self-re-execution: the suite as a child process under a
 # dead TMPDIR must abort rc 1 with the loud guard message above (the

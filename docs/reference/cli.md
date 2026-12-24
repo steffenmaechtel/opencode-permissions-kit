@@ -873,6 +873,6 @@ bash /usr/local/lib/opencode-permissions-kit/management/uninstall.sh
 
 | Flag | Meaning |
 |---|---|
-| `--yes`, `-y` | Skip all prompts |
+| `--yes`, `-y` | Skip all prompts — each answered yes, the `opencode` user + home removal included |
 | `--dry-run` | Show what would be removed, change nothing |
 | `--debug` | Trace execution (`set -x`) |
