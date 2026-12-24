@@ -14,6 +14,8 @@
 #   git, make, python3, shellcheck, bash, setfacl + getfacl (the acl
 #   package — most ACL fixtures fail named rows without them; the V9
 #   mid-batch discriminator degenerates vacuous, #955, #957 a A4)
+#   seq + timeout (coreutils) — load-bearing probe counters, the
+#   no-hang discriminators (rc 124 vs rc 1) (#970 T1)
 #   shfmt — EXACT version v3.14.1 (format gate; formatting output
 #           drifts between shfmt versions, so the pin is hard:
 #           make install-shfmt installs it, downloading only when

@@ -3562,7 +3562,13 @@ fi
 # `test()` function shadows the builtin (PATH stubs cannot — the
 # builtin wins over PATH) and answers rc 2 on everything: both
 # carriers dead-listed, WARN, no claims. The section's own `[ ... ]`
-# uses are a different builtin and stay live.
+# uses are a different builtin and stay live. The carrier carries an
+# ACTIVE grant (planted like sd9, #970 T3): the dead probes must read
+# the active grant as unproven — never missing, never clean — the D3
+# scenario as instantiated (the arm previously ran over an ABSENT
+# carrier, the weaker shape).
+mkdir -p "$WORK/sd11/home/.config/git"
+git config --file "$WORK/sd11/home/.gitconfig" --add safe.directory '*'
 _out=$(
     (
         UN_SD_AGENT_HOME="$WORK/sd11/home"
@@ -3580,10 +3586,11 @@ _out=$(
 if printf '%s' "$_out" | grep -qF 'WARN: could not read the agent gitconfig:' &&
     printf '%s' "$_out" | grep -qF "$WORK/sd11/home/.gitconfig" &&
     ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
-    ! printf '%s' "$_out" | grep -qF 'removed from:'; then
-    pass "safe.directory removal: probe death (rc>=2) is unproven, never missing (#941 b D3)"
+    ! printf '%s' "$_out" | grep -qF 'removed from:' &&
+    [ "$(git config --file "$WORK/sd11/home/.gitconfig" --get-all safe.directory 2>/dev/null)" = '*' ]; then
+    pass "safe.directory removal: probe death (rc>=2) is unproven, never missing — the active grant stays unclaimed (#941 b D3; planted grant, #970 T3)"
 else
-    fail "safe.directory removal: probe-death leg failed (out=$_out)"
+    fail "safe.directory removal: probe-death leg failed (out=$_out gc=$(git config --file "$WORK/sd11/home/.gitconfig" --get-all safe.directory 2>/dev/null))"
 fi
 rm -rf "${WORK:?}/sd11"
 # Static pins over the load-bearing shapes (comment-stripped,

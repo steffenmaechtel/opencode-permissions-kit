@@ -56,4 +56,26 @@ arm devel warn # unparseable version -> sed extraction non-match (empty capture)
 arm 2.87 ok    # the minimum itself
 arm 2.87.3 ok
 
+# Header↔row agreement (#970 T1): every blocking `check` row's tool is
+# named in the script's own "Required for the unit suite" header block.
+# The rows anchor col-0 (`check`, never `check_opt` — opt rows are
+# informational; a commented-out row drops out by the same anchor, so
+# the required set only counts live rows). The header span stays RAW by
+# design: the pinned bytes ARE comment lines (a comment-strip rider
+# would delete them — the recorded inversion class); the #970 T1
+# omission survived two header edit waves as exactly this drift.
+chk_rows="$(grep -E '^check [A-Za-z0-9_]+' "$REPO_ROOT/tests/check-host.sh" | awk '{print $2}')"
+chk_hdr="$(sed -n '/^# Required for the unit suite/,/^# Optional/{/^# Optional/!p;}' "$REPO_ROOT/tests/check-host.sh")"
+chk_miss=""
+for t in $chk_rows; do
+    printf '%s\n' "$chk_hdr" | grep -qE "(^|[^A-Za-z0-9_-])$t([^A-Za-z0-9_-]|$)" || chk_miss="$chk_miss $t"
+done
+chk_n="$(printf '%s' "$chk_rows" | wc -w | tr -d ' ')"
+if [ -n "$chk_rows" ] && [ -z "$chk_miss" ]; then
+    echo "ok:   header required-list names every blocking check row ($chk_n tools)"
+else
+    echo "FAIL: header required-list omits blocking tool(s):$chk_miss (rows: $chk_rows)"
+    fails=$((fails + 1))
+fi
+
 [ "$fails" -eq 0 ] && echo "test-check-host: passed" || exit 1
