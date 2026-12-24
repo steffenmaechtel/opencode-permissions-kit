@@ -587,6 +587,8 @@ grep -qF -- 'consents to both: the home directory is deleted' "$_un_md" ||
     echo "FAIL uninstall.md: user + home removal prompt lost its --yes consent note (#999)" >>"$TMP"
 grep -qF -- 'kit block (`--yes` assumes yes)' "$REPO_ROOT/docs/reference/files.md" ||
     echo "FAIL files.md: wsl.conf block removal lost its --yes consent note (#999)" >>"$TMP"
+grep -qF -- 'removing the block (`--yes` assumes yes)' "$REPO_ROOT/docs/concepts/security-model.md" ||
+    echo "FAIL security-model.md: wsl.conf block removal lost its --yes consent note (#999)" >>"$TMP"
 grep -qF -- 'the `opencode` user + home removal included' "$_cli_md" ||
     echo "FAIL cli.md: uninstall --yes row no longer names the user + home removal (#999)" >>"$TMP"
 

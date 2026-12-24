@@ -648,8 +648,8 @@ not proven safe keeps the red "missing" verdict when the stand-in is
 gone.
 `OPK_BROWSER_BRIDGE_DEBUG=1`
 before a direct invocation traces the decision. Uninstall asks before
-removing the block and always removes the stand-in tree and the shim
-symlink.
+removing the block (`--yes` assumes yes) and always removes the
+stand-in tree and the shim symlink.
 
 ## Other root-equivalent surfaces (audit)
 
