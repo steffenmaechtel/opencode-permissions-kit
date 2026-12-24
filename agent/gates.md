@@ -362,10 +362,18 @@ commit and runs once more before the session declares the work done
 — the case's final report, not a step of this tail (AGENTS.md Rules;
 [learnings.md](learnings.md)).
 
-**Push.** Push the feature branch — without `-u` (the
-`.github/workflows/` permission-denied exception can hand the initial
-push to the maintainer). The push rules live in AGENTS.md Rules (the
-never-commit-on-master rule).
+**Push.** Push the feature branch — without `-u` (the `.git` heal
+pins `.git/config` developer-owned; the `.github/workflows/`
+permission-denied exception can hand the initial push to the
+maintainer). The push rules live in AGENTS.md Rules (the
+never-commit-on-master rule). Agent-side `git add`/`git switch`/
+`git merge` depend on the maintainer-side git heal hooks being on
+(`opk git-heal on`) — a state the session need not probe (the heal
+row resolves from the developer's gitconfig, readable for the agent
+only on a world-readable home; the heal commands are sudo-gated
+either way): proceed, and treat an actual git-permission failure,
+never an unverifiable heal state, as the signal; agent worktrees
+are the self-sufficient fallback.
 
 **PR creation.** The agent creates the PR against `master` in every
 mode. The PR body is written at CREATION, before any review runs —

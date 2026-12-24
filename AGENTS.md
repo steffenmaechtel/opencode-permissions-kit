@@ -48,8 +48,7 @@ its audience and is loaded on demand:
 
 - **Never commit on `master`.** Work on `feature/<name>` branches,
   merged via pull request with green CI. The agent commits its finished
-  work on the feature branch, pushes it (without `-u` — the `.git`
-  heal pins `.git/config` developer-owned) and creates the
+  work on the feature branch, pushes it (without `-u`) and creates the
   PR — the agent is the PR author and makes the PR's last push: a
   GitHub approval only counts from someone who is neither. Exception: a
   push touching `.github/workflows/` can be rejected with permission
@@ -58,14 +57,10 @@ its audience and is loaded on demand:
   `Track:` line and the issue-closing keyword (`Ref`/`Closes`) at PR
   creation (agent/gates.md, "The wave tail"); merging and closing the
   review loop stay with the maintainer. Agent-side `git add`/`git
-  switch`/`git merge` depend on
-  the maintainer-side git heal hooks being on (`opk git-heal on`)
-  — a state the session need not probe (the heal row
-  resolves from the developer's gitconfig, readable for the agent
-  only on a world-readable home; the heal commands are sudo-gated
-  either way): proceed, and treat an actual git-permission failure,
-  never an unverifiable heal state, as the signal; agent worktrees
-  are the self-sufficient fallback. (RM-0097)
+  switch`/`git merge`: proceed — an actual git-permission failure,
+  never an unverifiable heal state, is the signal; agent worktrees are
+  the self-sufficient fallback (heal dependency and `-u` rationale:
+  agent/gates.md, "The wave tail"). (RM-0097)
 - **All shipped content is English** — scripts, docs, prompts, messages. (RM-0098)
 - **Follow `agent/conventions.md`** for interactive prompts, output
   style, shell security (untrusted input), and other shipped-code
@@ -76,39 +71,31 @@ its audience and is loaded on demand:
 - **Don't rename scripts** in `files/` — the Makefile, tests, docs, and the
   install/update deploy lists (`KIT_FILES`) reference them everywhere. (RM-0101)
 - **Don't bump `VERSION`** unless the maintainer asks. Release tags (when
-  set at all) are the bare version stamp **without a `v` prefix** —
-  `0.0.17`, not `v0.0.17` (matches the `VERSION` file). Tags are also
-  installable pins (`KIT_BRANCH=0.0.17`); the stable channel is the
-  `stable` mirror branch, fast-forwarded to `master` on release.
-  Releases are cut with `make release VERSION=x.y.z`. (RM-0102)
+  set at all) are the bare version stamp **without a `v` prefix**
+  (`0.0.17`, not `v0.0.17`); tags are installable pins, the `stable`
+  mirror branch is fast-forwarded on release, and releases are cut
+  with `make release VERSION=x.y.z` — tag and channel discipline:
+  `internal/process/release-handling.md`. (RM-0102)
 - The security model is deliberately **soft-only** — never re-introduce
-  OS-level deny ACLs. Sanctioned exceptions, no deny ACLs, each named:
-  the `.git` heal (ownership/sticky-bit — issues #651/#671, PR #655)
-  and its opt-in maintainer-side hooks; the #655-era project-root
-  stickies were REMOVED again by #702/#703; and the git-protection
-  pointer seal's hard-immutable `chattr +i` inode flag (the shipped
-  #704 design — a further deliberate exception: neither ownership nor
-  sticky, still not a deny ACL). Background:
-  `internal/records/ddev-working.md`, current model:
-  `docs/concepts/security-model.md`. (RM-0103)
+  OS-level deny ACLs. The sanctioned exceptions (no deny ACLs, each
+  named — the `.git` heal with its opt-in maintainer-side hooks, the
+  git-protection pointer seal's hard-immutable `chattr +i` flag) and
+  the current model live in `docs/concepts/security-model.md`;
+  background: `internal/records/ddev-working.md`. (RM-0103)
 - **The kit never edits user-owned system config on its own — above all
   `/etc/wsl.conf`.** Install/update only *show* snippets or name opt-in
-  commands the user runs themselves; `opk wsl-add-opencode-1-fix` is the
-  only command that writes wsl.conf, and only on explicit invocation.
-  Sanctioned exception: install/update strip the broken
-  legacy 0.0.36 hyphen section — removal of kit-owned bytes only.
-  Rationale: `internal/records/wsl-conf-consent.md`. (RM-0104)
+  commands; the one wsl.conf writer is `opk wsl-add-opencode-1-fix`, on
+  explicit invocation; the sanctioned strip of the broken legacy
+  0.0.36 hyphen section removes kit-owned bytes only (rationale:
+  `internal/records/wsl-conf-consent.md`). (RM-0104)
 - **Run the L1–L7 checklist before committing and again before declaring
   the work done** — every new feature is a new instance of a known error
   class; `agent/learnings.md` is authoritative. (RM-0105)
 - **`AGENTS.md` does not grow past its byte cap** — 14 KiB, pinned by
-  `tests/unit/test-docs-loop.sh`: every session pays this file up
-  front, and the docs-loop pilot grew it by half in a week. The 2026
-  surface split (#768) took the file from 27,351 to ~12.8 KB (detail
-  to `agent/gates.md` and `tests/AGENTS.md`) and the cap followed the
-  rewrite. New detail routes into an on-demand file; overflow means
-  compress or move. The cap is a first stop, not the target — the
-  compression question lives in
+  `tests/unit/test-docs-loop.sh`; every session pays this file up
+  front. New detail routes into an on-demand file; overflow means
+  compress or move. The cap is a first stop, not the target — history
+  and the compression question live in
   `internal/records/agents-md-surface-plan.md`. (RM-0218)
 
 ## What this repo is
