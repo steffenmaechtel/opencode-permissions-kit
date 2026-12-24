@@ -2127,7 +2127,21 @@ check_live "install.sh gates the DDEV_EXPORTED stamp on zero failures" "$INSTALL
 # read an agent-owned file as root — the old pin demanded exactly that.
 check "install.sh uses the propagated DD_MIG_* counts, never a manifest re-grep (F1)" \
     sh -c "grep -qF '[ -n \"\${DD_MIG_OK:-}\${DD_MIG_FAIL:-}\" ]' \"\$1\" && ! grep -qF 'grep -c \"^OK|\"' \"\$1\"" _ "$INSTALL_CORE"
-check_live "install.sh lists failed projects before continuing" "$INSTALL_CORE" -q 'could NOT be exported'
+# Order pinned (#998): the FAIL list must precede the continue gate —
+# presence alone stays green if the list is moved below the question
+# (missing anchor fails loud). || true keeps the one-red-row failure
+# path under set -e.
+_fm_list_ln=$(live_src "$INSTALL_CORE" |
+    grep -n 'could NOT be exported' | head -1 | cut -d: -f1) || true
+_fm_gate_ln=$(live_src "$INSTALL_CORE" |
+    grep -n 'Continue the install anyway' | head -1 | cut -d: -f1) || true
+if [ -n "$_fm_list_ln" ] && [ -n "$_fm_gate_ln" ] && [ "$_fm_list_ln" -lt "$_fm_gate_ln" ]; then
+    pass "install.sh lists failed projects before continuing""\
+ (order: list $_fm_list_ln < gate $_fm_gate_ln)"
+else
+    fail "install.sh FAIL-list order violated""\
+ (list: ${_fm_list_ln:-missing}, gate: ${_fm_gate_ln:-missing})"
+fi
 # (#824 D5) the FAIL list is registry/manifest-derived (the export name
 # gate refuses only slash/dash shapes — escape bytes pass) and renders at
 # a root-terminal abort question: the display scrubs like the export
@@ -2137,15 +2151,40 @@ check_live "install.sh scrubs the FAIL list display (#824 D5)" \
     "$INSTALL_CORE" -qF 's/[^ -~][^ -~]*/?/g'
 check_absent "no raw FAILLIST display left (#824 D5)" \
     "$INSTALL_CORE" -qF "sed '/^\$/d; s/^/     /'"
-if live_src "$INSTALL_CORE" | grep -q 'ui_confirm "Continue the install anyway?' &&
-    live_src "$INSTALL_CORE" | grep -q '"n"'; then
-    pass "install.sh asks before continuing with failed exports (default: abort)"
+# Order pinned (#998, same class): the ask must precede the continue
+# marker — moved below the "(failures accepted)" log the install would
+# announce accepted failures before the consent question. The default-n
+# presence leg stays (the "default: abort" half of the claim); a
+# missing anchor fails loud. || true keeps the one-red-row failure
+# path under set -e.
+_fm_ask_ln=$(live_src "$INSTALL_CORE" |
+    grep -n 'ui_confirm "Continue the install anyway' | head -1 | cut -d: -f1) || true
+_fm_def_ln=$(live_src "$INSTALL_CORE" |
+    grep -n 'become unreachable)" "n' | head -1 | cut -d: -f1) || true
+_fm_go_ln=$(live_src "$INSTALL_CORE" |
+    grep -n 'failures accepted' | head -1 | cut -d: -f1) || true
+if [ -n "$_fm_ask_ln" ] && [ -n "$_fm_def_ln" ] && [ -n "$_fm_go_ln" ] &&
+    [ "$_fm_ask_ln" -lt "$_fm_go_ln" ]; then
+    pass "install.sh asks before continuing with failed exports""\
+ (default: abort, order: ask $_fm_ask_ln < continue $_fm_go_ln)"
 else
-    fail "install.sh asks before continuing with failed exports (default: abort)"
+    fail "install.sh ask-before-continue order violated""\
+ (ask: ${_fm_ask_ln:-missing}, default-n: ${_fm_def_ln:-missing}, continue: ${_fm_go_ln:-missing})"
 fi
-check_live "install.sh aborts BEFORE the handover when the user declines" \
-    "$INSTALL_CORE" \
-    -q 'the .ddev handover did NOT run'
+# Order pinned (#998, weakest member of the class): the decline-abort
+# message must sit BEFORE the handover call — a reorder that keeps the
+# (then-false) message below the handover stays green on presence only.
+_fm_abort_ln=$(live_src "$INSTALL_CORE" |
+    grep -n 'the .ddev handover did NOT run' | head -1 | cut -d: -f1) || true
+_fm_ho_ln=$(live_src "$INSTALL_CORE" |
+    grep -n 'ddev_handover_root "' | head -1 | cut -d: -f1) || true
+if [ -n "$_fm_abort_ln" ] && [ -n "$_fm_ho_ln" ] && [ "$_fm_abort_ln" -lt "$_fm_ho_ln" ]; then
+    pass "install.sh aborts BEFORE the handover when the user declines""\
+ (order: abort $_fm_abort_ln < handover $_fm_ho_ln)"
+else
+    fail "install.sh decline-abort order violated""\
+ (abort: ${_fm_abort_ln:-missing}, handover: ${_fm_ho_ln:-missing})"
+fi
 check_live "install.sh keeps exporting the remaining projects on failure (non-fatal loop)" "$MIG" -qF 'continue'
 check_live "install.sh skips the export when already stamped" "$INSTALL_CORE" -q 'DDEV_EXPORTED_PRE'
 

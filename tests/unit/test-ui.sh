@@ -360,11 +360,20 @@ for _uc in $_ui_consumers; do
     _uc_gs="$(printf '%s\n' "$_uc_gsrc" | sed 's/^[[:space:]]*#.*$//')"
     # wiring pin: a guard defined but never CALLED protects nothing —
     # the entry must invoke it right after its ui.sh resolution (the
-    # shape every core pairing guard already carries).
-    if live_src "$_uc_entry" | grep -qF "${_uc_guard} || exit 1"; then
-        pass "$_uc_name: entry wires ${_uc_guard} after the ui.sh resolution (#456)"
+    # shape every core pairing guard already carries). Order pinned
+    # (#998): presence alone stays green if the call is moved above the
+    # resolution (the guard would then check an unloaded ui.sh). The
+    # anchor matches both resolution shapes the consumers carry (the
+    # UI_LIB= resolver lines, install.sh's ui.sh kit_source); a missing
+    # anchor fails loud.
+    _uc_res_ln=$(live_src "$_uc_entry" | grep -nE 'UI_LIB=|kit_source "[^"]*sh/ui\.sh' | head -1 | cut -d: -f1) || true
+    _uc_call_ln=$(live_src "$_uc_entry" | grep -nF "${_uc_guard} || exit 1" | head -1 | cut -d: -f1) || true
+    if [ -n "$_uc_res_ln" ] && [ -n "$_uc_call_ln" ] && [ "$_uc_res_ln" -lt "$_uc_call_ln" ]; then
+        pass "$_uc_name: entry wires ${_uc_guard} after the ui.sh resolution""\
+ (#456, order: resolve $_uc_res_ln < call $_uc_call_ln)"
     else
-        fail "$_uc_name: $(basename "$_uc_entry") must call ${_uc_guard} || exit 1 (#456)"
+        fail "$_uc_name: guard wiring order violated""\
+ (resolution: ${_uc_res_ln:-missing}, call: ${_uc_call_ln:-missing}) (#456)"
     fi
     # rider, used direction: every ui token the run references must sit
     # in the guard list (emptiness probe per #455 a C2 — an empty

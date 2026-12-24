@@ -113,6 +113,22 @@ if live_src "$UNINSTALL" |
 else
     fail "entry resolver shape (checkout-first + LIBDIR fallback)"
 fi
+# Order pinned (#998): checkout-first is a textual order — the checkout
+# assignment must precede the LIBDIR fallback (swapped, the resolver
+# would prefer the deployed lib while both literals above stay green).
+# Missing anchor fails loud.
+_un_ck_ln=$(live_src "$UNINSTALL" |
+    grep -nF 'UNINSTALL_CORE="$UN_CALL_DIR/../sh/uninstall-core.sh"' |
+    head -1 | cut -d: -f1) || true
+_un_fb_ln=$(live_src "$UNINSTALL" |
+    grep -nF 'UNINSTALL_CORE="/usr/local/lib/opencode-permissions-kit/sh/uninstall-core.sh"' |
+    head -1 | cut -d: -f1) || true
+if [ -n "$_un_ck_ln" ] && [ -n "$_un_fb_ln" ] && [ "$_un_ck_ln" -lt "$_un_fb_ln" ]; then
+    pass "uninstall.sh resolver prefers checkout over deployed (order: checkout $_un_ck_ln < fallback $_un_fb_ln)"
+else
+    fail "uninstall.sh checkout-first order violated""\
+ (checkout: ${_un_ck_ln:-missing}, fallback: ${_un_fb_ln:-missing})"
+fi
 # resolver sits before the first section call (order pin)
 _res_ln=$(grep -n 'UNINSTALL_CORE="$UN_CALL_DIR/../sh/uninstall-core.sh"' "$UNINSTALL" | cut -d: -f1)
 _ctx_ln=$(grep -n '^un_context_load$' "$UNINSTALL" | cut -d: -f1)
@@ -2788,10 +2804,17 @@ if [ "$_pg_tr_rc" -eq 1 ] &&
 else
     fail "pairing guard must refuse a skewed pairing (rc=$_pg_tr_rc out=$_pg_tr_out) (#413)"
 fi
-if live_src "$UNINSTALL" | grep -qF 'un_pairing_guard || exit 1'; then
-    pass "uninstall.sh wires the guard right after the resolver (#413)"
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the guard call must sit AFTER the uninstall-core
+# sourcing — moved above it, the guard would check an unloaded lib and
+# refuse every healthy pairing. Missing anchor fails loud.
+_pg_src_ln=$(live_src "$UNINSTALL" | grep -n '[.] "\$UNINSTALL_CORE"' | head -1 | cut -d: -f1) || true
+_pg_call_ln=$(live_src "$UNINSTALL" | grep -nF 'un_pairing_guard || exit 1' | head -1 | cut -d: -f1) || true
+if [ -n "$_pg_src_ln" ] && [ -n "$_pg_call_ln" ] && [ "$_pg_call_ln" -gt "$_pg_src_ln" ]; then
+    pass "uninstall.sh wires the guard right after the resolver (#413, order: source $_pg_src_ln < guard $_pg_call_ln)"
 else
-    fail "uninstall.sh must call the guard after sourcing uninstall-core.sh (#413)"
+    fail "uninstall.sh guard-after-resolver order violated""\
+ (source: ${_pg_src_ln:-missing}, guard: ${_pg_call_ln:-missing})"
 fi
 _pg_missing=""
 # C1 (#460 context note): the whole-line extraction is deliberately

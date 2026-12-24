@@ -1393,10 +1393,17 @@ check "tail note stays silent for a non-rootless backend value" \
     sh -c "! printf '%s\n' \"\$1\" | grep -qF 'EPERM ... futime'" _ "$HRH_DOCKER"
 check "tail note stays silent for an empty backend value" \
     sh -c "! printf '%s\n' \"\$1\" | grep -qF 'EPERM ... futime'" _ "$HRH_EMPTY"
-if live_src "$CONFIG" | awk '/^handover\(\)/,/^}/' | grep -q '_handover_rootless_hint'; then
+# Order pinned (#998): the tail note must be wired AFTER the repair
+# loop — inside handover() the loop's `done` has to precede the
+# _handover_rootless_hint call (function-scoped via the awk range, NR
+# compare pins the order; a missing anchor fails the END gate loud).
+if live_src "$CONFIG" | awk '/^handover\(\)/,/^}/' |
+    awk '/^[[:space:]]*done[[:space:]]*$/{if (l == 0) l = NR}
+        /_handover_rootless_hint/{if (h == 0) h = NR}
+        END{exit !(l > 0 && h > 0 && l < h)}'; then
     pass "config.sh handover wires the tail note after the repair loop"
 else
-    fail "config.sh handover wires the tail note after the repair loop"
+    fail "config.sh handover wires the tail note after the repair loop (loop-done/hint anchor missing or misordered)"
 fi
 rm -rf "${HRH:?}"
 

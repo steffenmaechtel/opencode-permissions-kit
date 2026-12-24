@@ -1217,10 +1217,20 @@ if [ "$_pg_tr_rc" -eq 1 ] &&
 else
     fail "pairing guard must refuse a skewed pairing (rc=$_pg_tr_rc out=$_pg_tr_out) (#413)"
 fi
-if live_src "$INSTALL" | grep -qF 'install_pairing_guard || exit 1'; then
-    pass "install.sh wires the guard right after kit_source (#413)"
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the guard call must sit AFTER the install-core
+# kit_source — moved above it, the guard would check an unloaded lib
+# and refuse every healthy pairing. Missing anchor fails loud.
+_pg_src_ln=$(live_src "$INSTALL" |
+    grep -n 'kit_source "\$SCRIPT_DIR/opencode-permissions-kit-lib/sh/install-core.sh"' |
+    head -1 | cut -d: -f1) || true
+_pg_call_ln=$(live_src "$INSTALL" |
+    grep -nF 'install_pairing_guard || exit 1' | head -1 | cut -d: -f1) || true
+if [ -n "$_pg_src_ln" ] && [ -n "$_pg_call_ln" ] && [ "$_pg_call_ln" -gt "$_pg_src_ln" ]; then
+    pass "install.sh wires the guard right after kit_source (#413, order: source $_pg_src_ln < guard $_pg_call_ln)"
 else
-    fail "install.sh must call the guard after sourcing install-core.sh (#413)"
+    fail "install.sh guard-after-kit_source order violated""\
+ (source: ${_pg_src_ln:-missing}, guard: ${_pg_call_ln:-missing})"
 fi
 _pg_missing=""
 # A2 (#460): the digit class the #457 standard names -- latent today
@@ -2352,6 +2362,21 @@ if live_src "$LIB" | grep -qF 'if ! xdg_shim_needed_for "${_xdi_maj:-}" "$_xdi_t
     pass "install xdg block: version gate before the never-shadow arm, classification through the shared walker (#257, #995 W2)"
 else
     fail "install must gate the shim deploy on xdg_shim_needed_for and classify through the shared walker (#257, #995 W2)"
+fi
+# Order pinned (#998): the version gate must precede the never-shadow
+# elif — swapped, the gate's skip classification could be shadowed by
+# the deploy arm. Presence-only would stay green under that reorder.
+# Missing anchor fails loud.
+_xdg_gate_ln=$(live_src "$LIB" |
+    grep -nF 'if ! xdg_shim_needed_for "${_xdi_maj:-}" "$_xdi_trip"; then' |
+    head -1 | cut -d: -f1) || true
+_xdg_elif_ln=$(live_src "$LIB" |
+    grep -nF 'elif ! [ -e /usr/local/bin/xdg-open ] && ! [ -L /usr/local/bin/xdg-open ] &&' |
+    head -1 | cut -d: -f1) || true
+if [ -n "$_xdg_gate_ln" ] && [ -n "$_xdg_elif_ln" ] && [ "$_xdg_gate_ln" -lt "$_xdg_elif_ln" ]; then
+    pass "install xdg block: gate precedes the never-shadow arm (order: gate $_xdg_gate_ln < elif $_xdg_elif_ln)"
+else
+    fail "install xdg gate order violated (gate line: ${_xdg_gate_ln:-missing}, elif line: ${_xdg_elif_ln:-missing})"
 fi
 
 # --- LOWS-6 (#428 disposition): the re-configure ask stays default-y -------------
