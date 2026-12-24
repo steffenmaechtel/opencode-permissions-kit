@@ -264,7 +264,8 @@ Notes:
   ports:
 
   ```bash
-  sudo -u opencode ddev config global --router-http-port 8080 --router-https-port 8443
+  sudo -u opencode /usr/local/lib/opencode-permissions-kit/bin/ddev-as-opencode \
+    config global --router-http-port 8080 --router-https-port 8443
   ```
 
 - **mkcert CA** — reused from the Windows user or the developer's CAROOT so

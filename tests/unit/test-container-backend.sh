@@ -278,6 +278,18 @@ check_absent "config.sh has NO ddev_mode_apply" \
     "$CONFIG" -Fq 'ddev_mode_apply'
 check_live "config.sh menu has a container backend entry" "$CONFIG" -Fq 'Switch container backend'
 
+# --- #975: the backend-switch manual hint routes through the kit's helper -------
+# The old env-form spelling rode the stock %sudo path (password); the
+# helper route is the kit's documented developer shape (passwordless,
+# live-probed 2026-12-24). The row is splice-wrapped: pinned as both
+# fragments (agent/conventions.md "Formatting").
+check_live "backend-switch hint routes through the ddev helper (#975)" \
+    "$CONFIG" -Fq 'sudo -u $OPENCODE_USER $LIBDIR/bin/ddev-as-opencode ""'
+check_live "backend-switch hint wrap fragment 2 (#975)" \
+    "$CONFIG" -Fq 'config global --no-bind-mounts"'
+check_absent "backend-switch env-form ddev hint is gone (#975)" \
+    "$CONFIG" -Fq 'sudo -u $OPENCODE_USER env HOME=/home/$OPENCODE_USER'
+
 echo ""
 echo "-- status.sh wiring (section rows live in sh/status-core.sh, #346 wave 1) --"
 # #403: 'backend:' matched exactly one line — the re-run HINT (ui_detail

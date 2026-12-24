@@ -1240,8 +1240,8 @@ container_backend_apply() {
                     2)
                         ui_warn "could not set ddev's no-bind-mounts global — an old ddev (1.25.0-1.25.2) on"
                         ui_warn "docker-rootless fails with 'bind mounts can't be used with Docker Rootless'. Fix:"
-                        ui_detail "sudo -u $OPENCODE_USER env HOME=/home/$OPENCODE_USER ""\
-ddev config global --no-bind-mounts"
+                        ui_detail "sudo -u $OPENCODE_USER $LIBDIR/bin/ddev-as-opencode ""\
+config global --no-bind-mounts"
                         log "ddev no-bind-mounts setup failed (backend switch)"
                         ;;
                 esac

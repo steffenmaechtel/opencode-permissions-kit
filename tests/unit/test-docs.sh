@@ -532,6 +532,42 @@ grep -qF -- 'batches the paths it enumerated' "$REPO_ROOT/docs/how-to/manage-pro
 grep -qF -- 're-tested right before each command runs' "$REPO_ROOT/docs/how-to/manage-projects.md" ||
     echo "FAIL manage-projects.md: contained-pass alternative missing beside the raw recipe (#888)" >>"$TMP"
 
+# --- #975: the ddev recipes route through the kit's sudoers helper ---------------
+# The old env-form/raw-ddev spellings rode the stock %sudo path (password);
+# the helper route is the kit's documented developer shape (passwordless,
+# ddev-integration.md "Call the helper explicitly"; live-probed 2026-12-24)
+# and the agent-side twin lives in agent/trouble-runbook.md (pointer pinned
+# from the page intro). The env-form docker prune (:88) and the VAR=x
+# systemctl recipe (:109) are deliberately UNTOUCHED — live-proven for the
+# developer — so the absence pins scope to the ddev recipe spellings only.
+grep -qF -- 'sudo -u opencode /usr/local/lib/opencode-permissions-kit/bin/ddev-as-opencode \' \
+    "$REPO_ROOT/docs/troubleshooting.md" ||
+    echo "FAIL troubleshooting.md: ddev recipe lost the helper route (#975)" >>"$TMP"
+grep -qF 'sudo -u opencode env HOME=/home/opencode ddev config global' "$REPO_ROOT/docs/troubleshooting.md" &&
+    echo "FAIL troubleshooting.md: env-form ddev recipe is back (#975)" >>"$TMP"
+grep -qF 'sudo -u opencode ddev config global' "$REPO_ROOT/docs/troubleshooting.md" &&
+    echo "FAIL troubleshooting.md: raw-ddev router-ports recipe is back (#975)" >>"$TMP"
+grep -qF -- 'sudo -u opencode /usr/local/lib/opencode-permissions-kit/bin/ddev-as-opencode \' \
+    "$REPO_ROOT/docs/concepts/ddev-integration.md" ||
+    echo "FAIL ddev-integration.md: router-ports recipe lost the helper route (#975)" >>"$TMP"
+grep -qF 'sudo -u opencode ddev config global' "$REPO_ROOT/docs/concepts/ddev-integration.md" &&
+    echo "FAIL ddev-integration.md: raw-ddev router-ports recipe is back (#975)" >>"$TMP"
+grep -q 'agent/trouble-runbook.md' "$REPO_ROOT/docs/troubleshooting.md" ||
+    echo "FAIL troubleshooting.md: agent-session pointer to the runbook missing (#975)" >>"$TMP"
+
+# --- #975: the agent-side runbook (agent/trouble-runbook.md) ---------------------
+# The runbook is the agent twin of the user recipes: direct, no-sudo
+# commands; the sudo-refusal marker names the mechanism; no `sudo -u`
+# recipe may ever appear in it (the agent has no invoking-user rule).
+grep -qF 'docker network prune -f' "$REPO_ROOT/agent/trouble-runbook.md" ||
+    echo "FAIL trouble-runbook.md: docker prune recipe missing (#975)" >>"$TMP"
+grep -qF 'systemctl --user restart docker.service' "$REPO_ROOT/agent/trouble-runbook.md" ||
+    echo "FAIL trouble-runbook.md: daemon-restart recipe missing (#975)" >>"$TMP"
+grep -qF 'is not in the sudoers file' "$REPO_ROOT/agent/trouble-runbook.md" ||
+    echo "FAIL trouble-runbook.md: sudo-refusal marker missing (#975)" >>"$TMP"
+grep -q 'sudo -u ' "$REPO_ROOT/agent/trouble-runbook.md" &&
+    echo "FAIL trouble-runbook.md: a sudo -u recipe crept into the agent runbook (#975)" >>"$TMP"
+
 # --- #441 a B1: scratch-creation failure fails loud, not silent-green -----------
 # Hermetic self-re-execution: the suite as a child process under a
 # dead TMPDIR must abort rc 1 with the loud guard message above (the

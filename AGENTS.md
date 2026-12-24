@@ -22,6 +22,7 @@ its audience and is loaded on demand:
   before declaring work done
 - [agent/test-fidelity.md](agent/test-fidelity.md) — why bugs pass unit
   and e2e suites but still hit real terminals
+- [agent/trouble-runbook.md](agent/trouble-runbook.md) — no-sudo docker/ddev fixes; load on docker/network errors
 - [agent/review-concept.md](agent/review-concept.md) — the review
   process: loop, stop rule, verification duty, reviewer mechanics
 - [agent/issue-triage.md](agent/issue-triage.md) — Issue Triage: prepare
@@ -33,7 +34,7 @@ its audience and is loaded on demand:
 - `.agents/skills/` — loadable procedures for on-demand workflows
   (opencode loads them by description match): the session EXECUTING a
   review pass loads the `opk-review-pass` skill first — rules stay in
-  agent/, the skill carries the choreography only (issue #178)
+  agent/, the skill carries the choreography only
 - [internal/reviews/README.md](internal/reviews/README.md) — review
   corpus archive: tag `review-corpus` is the authoritative record
   (citation resolution); for live cases the birth-PR timeline IS the
@@ -48,7 +49,7 @@ its audience and is loaded on demand:
 - **Never commit on `master`.** Work on `feature/<name>` branches,
   merged via pull request with green CI. The agent commits its finished
   work on the feature branch, pushes it (without `-u` — the `.git`
-  heal pins `.git/config` developer-owned, issue #651) and creates the
+  heal pins `.git/config` developer-owned) and creates the
   PR — the agent is the PR author and makes the PR's last push: a
   GitHub approval only counts from someone who is neither. Exception: a
   push touching `.github/workflows/` can be rejected with permission
@@ -58,13 +59,12 @@ its audience and is loaded on demand:
   creation (agent/gates.md, "The wave tail"); merging and closing the
   review loop stay with the maintainer. Agent-side `git add`/`git
   switch`/`git merge` depend on
-  the maintainer-side git heal hooks being on (`opk git-heal on`,
-  issue #671) — a state the session need not probe (the heal row
+  the maintainer-side git heal hooks being on (`opk git-heal on`)
+  — a state the session need not probe (the heal row
   resolves from the developer's gitconfig, readable for the agent
   only on a world-readable home; the heal commands are sudo-gated
   either way): proceed, and treat an actual git-permission failure,
-  never an unverifiable heal state, as the signal
-  (opk-agent-feedback#130, opk-agent-feedback#328); agent worktrees
+  never an unverifiable heal state, as the signal; agent worktrees
   are the self-sufficient fallback. (RM-0097)
 - **All shipped content is English** — scripts, docs, prompts, messages. (RM-0098)
 - **Follow `agent/conventions.md`** for interactive prompts, output
@@ -95,7 +95,7 @@ its audience and is loaded on demand:
   `/etc/wsl.conf`.** Install/update only *show* snippets or name opt-in
   commands the user runs themselves; `opk wsl-add-opencode-1-fix` is the
   only command that writes wsl.conf, and only on explicit invocation.
-  Sanctioned exception (issue #100): install/update strip the broken
+  Sanctioned exception: install/update strip the broken
   legacy 0.0.36 hyphen section — removal of kit-owned bytes only.
   Rationale: `internal/records/wsl-conf-consent.md`. (RM-0104)
 - **Run the L1–L7 checklist before committing and again before declaring
@@ -187,7 +187,7 @@ make e2e-rootless        # docker-rootless e2e (skips without systemd-in-contain
   grew past 120 content columns. Shorten it; a deliberate exception goes
   through `sh tests/unit/test-line-length.sh --regen` with the baseline
   diff reviewed.
-- **Unit suites are sandboxed by policy** (0.0.42e C1): they create/delete
+- **Unit suites are sandboxed by policy**: they create/delete
   only inside their own scratch and `/tmp`, `/var/tmp` — never in real
   project or system trees, not even in teardown. Enforced by
   `tests/unit/test-sandbox-policy.sh`; the rule lives in
