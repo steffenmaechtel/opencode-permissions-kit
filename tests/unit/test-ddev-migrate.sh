@@ -2570,7 +2570,19 @@ printf '#!/bin/sh\necho real-ddev\n' >"$WORK/spaced home/.local/bin/ddev"
 chmod +x "$WORK/spaced home/.local/bin/ddev"
 printf '#!/bin/sh\n' >"$WORK/spaced/ddev"
 # non-executable `ddev` on PATH: command -v must not find it
-cat >"$WORK/getent" <<EOF
+# The fallback exec is WRITE-TIME GUARDED (#970 T2, the #955 shrink
+# discipline): unguarded, the write-time expansion degenerates on a
+# getent-less host to `exec "$@"` — it EXECS THE SHIM'S FIRST ARGUMENT
+# (the round-3 probe: rc 127 "not found", or an unintended host
+# command). The guarded capture bakes the ABSOLUTE real path (a PATH
+# re-consult inside the shim would resolve the shim itself — the
+# self-exec loop) and appends the line only when getent exists at all;
+# without it the shim falls through, the tolerated shrink the
+# check-host getent row documents.
+_getent_real="$(command -v getent 2>/dev/null || true)"
+_write_getent_shim() {
+    {
+        cat <<EOF
 #!/bin/sh
 [ "\$1" = passwd ] && [ "\$2" = spaced ] && {
     # OPK_GETENT_MODE=empty (R-a2): answers with NO passwd line, so the
@@ -2579,9 +2591,30 @@ cat >"$WORK/getent" <<EOF
     printf '%s\n' "spaced:x:\$(id -u):\$(id -g)::$WORK/spaced home:/bin/sh"
     exit 0
 }
-exec $(command -v getent) "\$@"
 EOF
-chmod +x "$WORK/getent"
+        if [ -n "$_getent_real" ]; then
+            printf 'exec "%s" "$@"\n' "$_getent_real"
+        fi
+    } >"${1:-$WORK/getent}"
+    chmod +x "${1:-$WORK/getent}"
+}
+_write_getent_shim
+# (#970 T2) the guard, executed hermetically: an EMPTY capture (the
+# getent-less host — absence is check_opt-tolerated) writes NO exec
+# line, so an unanswered query falls through — rc 1, clean channels.
+# The degenerate shapes the guard prevents instead exec or die: the
+# first-argument exec (rc 127 + stderr) and the quoted-empty exec
+# (rc 126 + stderr) — either shape reds this pin.
+_getent_real=""
+_write_getent_shim "$WORK/getent-less970"
+_ng_rc=0
+_ng_out="$(PATH="$WORK:$PATH" sh "$WORK/getent-less970" hosts probe-970 2>&1)" || _ng_rc=$?
+if [ "$_ng_rc" = 1 ] && [ -z "$_ng_out" ]; then
+    pass "getent shim: getent-less generation writes no fallback exec — unanswered query falls through clean (#970 T2)"
+else
+    fail "getent shim: guarded fallback regressed — degenerate exec line? (rc=$_ng_rc out=$_ng_out) (#970 T2)"
+fi
+rm -f "${WORK:?}/getent-less970"
 if [ -x /usr/local/bin/ddev ] || [ -x /usr/bin/ddev ]; then
     echo "  SKIP  spaced-home bin resolution (host has a system ddev — absolute-path candidates would win)"
 else

@@ -1585,7 +1585,11 @@ fi
 # advisories_ids on every run, surfaced the flaw.
 ADV="$WORK/adv"
 mkdir -p "$ADV/sh" "$ADV/bin" "$WORK/advbin"
+# The #955 guard (#970 T5): a listed tool missing from the host shrinks
+# the stub — never an empty ln source under set -e, never a silent
+# shrink; the ghs/nogfacl loop's comment names the class.
 for _t in stat grep sed head cut sort tail tr; do
+    command -v "$_t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_t")" "$WORK/advbin/$_t"
 done
 cp "$REPO_FILES/sh/advisories.sh" "$ADV/sh/"
@@ -1692,8 +1696,11 @@ fi
 mkdir -p "$WORK/advbin510"
 # cut, sort, tail, tr: real advisories internals — the advbin repair
 # comment names the gap and the mechanisms (#1000 U9).
+# The #955 guard (#970 T5): tool absence shrinks the stub; the old
+# silent form (`2>/dev/null || true`) also buried real ln errors.
 for _t in stat grep sed head cut sort tail tr cat python3; do
-    ln -s "$(command -v "$_t")" "$WORK/advbin510/$_t" 2>/dev/null || true
+    command -v "$_t" >/dev/null 2>&1 || continue
+    ln -s "$(command -v "$_t")" "$WORK/advbin510/$_t"
 done
 printf '#!/bin/sh\ncat "%s"\n' "$WORK/adv-feed-nb.json" >"$WORK/advbin510/curl"
 chmod 755 "$WORK/advbin510/curl"
@@ -2203,7 +2210,10 @@ fi
 printf '# truncated copy: definitions gone\n' >"${_936:?}/lib/sh/advisories.sh"
 cp "$REPO_FILES/sh/advisories.sh" "${_936:?}/call/sh/advisories.sh"
 mkdir -p "${_936:?}/lib/bin" "${_936:?}/libbin"
+# The #955 guard (#970 T5): a listed tool missing from the host shrinks
+# the stub, never an empty ln source under set -e.
 for _t in stat grep sed head cut sort tail tr sh; do
+    command -v "$_t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_t")" "${_936:?}/libbin/$_t"
 done
 printf '#!/bin/sh\necho "opencode version 9.9.9"\n' >"${_936:?}/lib/bin/opencode"
