@@ -540,7 +540,7 @@ _ek_out="$(PATH="$WORK/badbin:$PATH" sh "$WORK/r/scripts/release-sums.sh" 2>&1)"
 printf '%s' "$_ek_out" | grep -q 'could not derive a sha256' &&
     pass "empty-hash abort names the derivation failure (a A3)" ||
     fail "empty-hash abort names the derivation failure (out=$_ek_out)"
-if [ -z "$(git -C "$WORK/r" status --porcelain)" ]; then
+if [ -z "$(git -C "$WORK/r" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain)" ]; then
     pass "failed derivation touched no page (a A3)"
 else
     fail "failed derivation modified the tree (a A3)"
@@ -600,7 +600,7 @@ else
     fail "sums: failing mv aborts loud (rc=$_701_rc out=$_701_out) (#701)"
 fi
 if [ -z "$(ls "${WORK:?}"/r/SHA256SUMS.*tmp* 2>/dev/null)" ] &&
-    [ -z "$(git -C "$WORK/r" status --porcelain -- SHA256SUMS)" ]; then
+    [ -z "$(git -C "$WORK/r" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain -- SHA256SUMS)" ]; then
     pass "sums: failed mv leaves no temp, committed manifest intact (#701)"
 else
     fail "sums: failed mv leaves no temp, committed manifest intact (#701)"
@@ -610,7 +610,7 @@ _701_rc=0
 _701_out="$(make -C "$WORK/r" sums 2>&1)" || _701_rc=$?
 if [ "$_701_rc" -eq 0 ] &&
     printf '%s' "$_701_out" | grep -q 'SHA256SUMS regenerated' &&
-    [ -n "$(git -C "$WORK/r" status --porcelain -- SHA256SUMS)" ]; then
+    [ -n "$(git -C "$WORK/r" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain -- SHA256SUMS)" ]; then
     pass "sums: stale manifest regenerates and really writes (#701)"
 else
     fail "sums: stale manifest regenerates and really writes (rc=$_701_rc out=$_701_out) (#701)"
