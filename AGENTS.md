@@ -48,8 +48,7 @@ its audience and is loaded on demand:
 
 - **Never commit on `master`.** Work on `feature/<name>` branches,
   merged via pull request with green CI. The agent commits its finished
-  work on the feature branch, pushes it (without `-u` — the `.git`
-  heal pins `.git/config` developer-owned) and creates the
+  work on the feature branch, pushes it (without `-u`) and creates the
   PR — the agent is the PR author and makes the PR's last push: a
   GitHub approval only counts from someone who is neither. Exception: a
   push touching `.github/workflows/` can be rejected with permission
@@ -58,14 +57,10 @@ its audience and is loaded on demand:
   `Track:` line and the issue-closing keyword (`Ref`/`Closes`) at PR
   creation (agent/gates.md, "The wave tail"); merging and closing the
   review loop stay with the maintainer. Agent-side `git add`/`git
-  switch`/`git merge` depend on
-  the maintainer-side git heal hooks being on (`opk git-heal on`)
-  — a state the session need not probe (the heal row
-  resolves from the developer's gitconfig, readable for the agent
-  only on a world-readable home; the heal commands are sudo-gated
-  either way): proceed, and treat an actual git-permission failure,
-  never an unverifiable heal state, as the signal; agent worktrees
-  are the self-sufficient fallback. (RM-0097)
+  switch`/`git merge`: proceed — an actual git-permission failure,
+  never an unverifiable heal state, is the signal; agent worktrees are
+  the self-sufficient fallback (heal dependency and `-u` rationale:
+  agent/gates.md, "The wave tail"). (RM-0097)
 - **All shipped content is English** — scripts, docs, prompts, messages. (RM-0098)
 - **Follow `agent/conventions.md`** for interactive prompts, output
   style, shell security (untrusted input), and other shipped-code
@@ -76,39 +71,31 @@ its audience and is loaded on demand:
 - **Don't rename scripts** in `files/` — the Makefile, tests, docs, and the
   install/update deploy lists (`KIT_FILES`) reference them everywhere. (RM-0101)
 - **Don't bump `VERSION`** unless the maintainer asks. Release tags (when
-  set at all) are the bare version stamp **without a `v` prefix** —
-  `0.0.17`, not `v0.0.17` (matches the `VERSION` file). Tags are also
-  installable pins (`KIT_BRANCH=0.0.17`); the stable channel is the
-  `stable` mirror branch, fast-forwarded to `master` on release.
-  Releases are cut with `make release VERSION=x.y.z`. (RM-0102)
+  set at all) are the bare version stamp **without a `v` prefix**
+  (`0.0.17`, not `v0.0.17`); tags are installable pins, the `stable`
+  mirror branch is fast-forwarded on release, and releases are cut
+  with `make release VERSION=x.y.z` — tag and channel discipline:
+  `internal/process/release-handling.md`. (RM-0102)
 - The security model is deliberately **soft-only** — never re-introduce
-  OS-level deny ACLs. Sanctioned exceptions, no deny ACLs, each named:
-  the `.git` heal (ownership/sticky-bit — issues #651/#671, PR #655)
-  and its opt-in maintainer-side hooks; the #655-era project-root
-  stickies were REMOVED again by #702/#703; and the git-protection
-  pointer seal's hard-immutable `chattr +i` inode flag (the shipped
-  #704 design — a further deliberate exception: neither ownership nor
-  sticky, still not a deny ACL). Background:
-  `internal/records/ddev-working.md`, current model:
-  `docs/concepts/security-model.md`. (RM-0103)
+  OS-level deny ACLs. The sanctioned exceptions (no deny ACLs, each
+  named — the `.git` heal with its opt-in maintainer-side hooks, the
+  git-protection pointer seal's hard-immutable `chattr +i` flag) and
+  the current model live in `docs/concepts/security-model.md`;
+  background: `internal/records/ddev-working.md`. (RM-0103)
 - **The kit never edits user-owned system config on its own — above all
   `/etc/wsl.conf`.** Install/update only *show* snippets or name opt-in
-  commands the user runs themselves; `opk wsl-add-opencode-1-fix` is the
-  only command that writes wsl.conf, and only on explicit invocation.
-  Sanctioned exception: install/update strip the broken
-  legacy 0.0.36 hyphen section — removal of kit-owned bytes only.
-  Rationale: `internal/records/wsl-conf-consent.md`. (RM-0104)
+  commands; the one wsl.conf writer is `opk wsl-add-opencode-1-fix`, on
+  explicit invocation; the sanctioned strip of the broken legacy
+  0.0.36 hyphen section removes kit-owned bytes only (rationale:
+  `internal/records/wsl-conf-consent.md`). (RM-0104)
 - **Run the L1–L7 checklist before committing and again before declaring
   the work done** — every new feature is a new instance of a known error
   class; `agent/learnings.md` is authoritative. (RM-0105)
 - **`AGENTS.md` does not grow past its byte cap** — 14 KiB, pinned by
-  `tests/unit/test-docs-loop.sh`: every session pays this file up
-  front, and the docs-loop pilot grew it by half in a week. The 2026
-  surface split (#768) took the file from 27,351 to ~12.8 KB (detail
-  to `agent/gates.md` and `tests/AGENTS.md`) and the cap followed the
-  rewrite. New detail routes into an on-demand file; overflow means
-  compress or move. The cap is a first stop, not the target — the
-  compression question lives in
+  `tests/unit/test-docs-loop.sh`; every session pays this file up
+  front. New detail routes into an on-demand file; overflow means
+  compress or move. The cap is a first stop, not the target — history
+  and the compression question live in
   `internal/records/agents-md-surface-plan.md`. (RM-0218)
 
 ## What this repo is
@@ -187,47 +174,23 @@ make e2e-rootless        # docker-rootless e2e (skips without systemd-in-contain
   grew past 120 content columns. Shorten it; a deliberate exception goes
   through `sh tests/unit/test-line-length.sh --regen` with the baseline
   diff reviewed.
-- **Unit suites are sandboxed by policy**: they create/delete
-  only inside their own scratch and `/tmp`, `/var/tmp` — never in real
-  project or system trees, not even in teardown. Enforced by
-  `tests/unit/test-sandbox-policy.sh`; the rule lives in
+- **Unit suites are sandboxed by policy** — never in real project or
+  system trees, not even in teardown; the rules live in
   `tests/AGENTS.md` ("Test sandbox (unit suites)" — auto-loads on
-  reads under `tests/`).
+  reads under `tests/`), enforced by `tests/unit/test-sandbox-policy.sh`.
 - **gh auth:** where the context may lack gh auth (e2e containers, foreign
   hosts), probe `gh auth status` before gh-dependent steps; for read-only
   lookups, `curl` against api.github.com replaces failing gh calls.
 
 ## Subagent fan-out (concurrency cap)
 
-**Default: at most 5 concurrent subagents.** Stage a larger fan-out in
-waves of ≤ 5 and backfill as seats free up — an over-wide launch hits
-provider rate limits (the 2026-10-22 meta run lost 1 of 8 seats that
-way). Reviewer subagents always run the fast tier (house instance:
-GLM-5.3-Flash), regardless of batch size — the verifier batch rides
-the main session's model (the maintainer's session-start choice);
-the pairing and its cost why:
+**Default: at most 5 concurrent subagents, staged and backfilled as
+seats free up — never one over-wide launch** (the provider's burst
+limit is account-wide). The USER may explicitly raise or lower the cap
+for a task; the agent never raises it on its own. Reviewer subagents
+always run the fast tier (house instance: GLM-5.3-Flash); pairing
+rationale, verifier model, per-process caps and precedence:
 [review-concept.md](agent/review-concept.md#parallel-reviewer-agents).
-Exceptions, in order of precedence:
-
-1. The USER explicitly raises or lowers the limit for a task.
-2. A dedicated process defines its own cap for its fan-out — that cap
-   applies within the process's scope only (today the review process
-   caps at 5 concurrent reviewers on any tier — the provider's burst
-   limit is account-wide, [review-concept.md](agent/review-concept.md);
-   no process defines a higher cap yet).
-
-## Review learnings (recurring error classes)
-
-[agent/learnings.md](agent/learnings.md) is authoritative. The corpus
-finding (meta-analyses 0.0.38–0.0.46 and 0.0.47–0.0.55): every new feature
-is a new instance of a known error class — the checklist applies to
-features, not only fix waves (running it is a Rules bullet above). Memory
-aid: **class sweep** (same-shape siblings before "implemented") ·
-**fail-loud pins** (execute the failure path) · **claim audit** (every
-behavior claim carries a pin or is deleted) · **pins discriminate** (and
-sit before the summary gate) · **root ops on agent-writable trees**
-(`[ -L ]` on every component, chmod before chown) · **fix waves are
-first-class code** (own re-review, own pins).
 
 ## Checkout ownership on kit-managed installs
 
@@ -237,15 +200,14 @@ for `opencode`: file CONTENTS are editable, but `chmod`/`chown` are not —
 the agent is not the owner of the pre-existing tree
 (`git update-index --chmod=…` still works; it only touches the index).
 Files the agent itself creates are the exception: the agent IS their
-owner and may `chmod` them (verified 2026-10-25). When a mode change is
-needed:
+owner and may `chmod` them (verified 2026-10-25). When a mode change
+is needed:
 
 1. Stage the authoritative change yourself:
    `git update-index --chmod=+x <path>` (or `--chmod=-x`) — the index is
    what commits and what CI checks out.
 2. **Tell the USER right away** and hand over the exact matching `chmod`
-   commands so the working tree aligns with the index (e.g.
-   `chmod +x tests/unit/test-foo.sh`). Until aligned, `make test` can
-   fail locally on files whose disk mode lags the index (fresh clones
-   always match — `sh tests/unit/test-*.sh` sidesteps the disk mode
-   entirely). Never silently leave worktree and index out of sync.
+   commands (e.g. `chmod +x tests/unit/test-foo.sh`) until worktree and
+   index align — a lagging disk mode fails local `make test` (fresh
+   clones always match — `sh tests/unit/test-*.sh` sidesteps the disk
+   mode entirely). Never silently leave the two out of sync.
