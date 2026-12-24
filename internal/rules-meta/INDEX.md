@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**246 metas · 241 active · 5 retired · 33 review-pending · next due 2026-12-06**
+**247 metas · 242 active · 5 retired · 36 review-pending · next due 2026-12-06**
 
 ## Actionable
 
-- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0183 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0202 (2026-12-20), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0218 (2026-12-24)
+- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246, RM-0247
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0202 (2026-12-20), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0153 (2026-12-24), RM-0164 (2026-12-24), RM-0183 (2026-12-24), RM-0218 (2026-12-24)
 
 ## AGENTS.md
 
@@ -119,7 +119,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0163](0/1/6/RM-0163.md) | A special builtin's failed redirection is FATAL | active | approved | 1m | 2026-12-17 |
-| [RM-0164](0/1/6/RM-0164.md) | Comment text inside a single-quoted sh -c worker | active | approved | 1m | 2026-12-17 |
+| [RM-0164](0/1/6/RM-0164.md) | Comment text inside a single-quoted shell string | active | **amended — pending** | 1m | 2026-12-17 |
 | [RM-0203](0/2/0/RM-0203.md) | A case pattern list split | active | approved | 1m | 2026-12-22 |
 | [RM-0209](0/2/0/RM-0209.md) | A presence check on a | active | approved | 1m | 2026-12-22 |
 
@@ -354,7 +354,7 @@
 |---|---|---|---|---|---|
 | [RM-0128](0/1/2/RM-0128.md) | One comment per review | active | approved | 6m | 2027-06-05 |
 | [RM-0129](0/1/2/RM-0129.md) | Size guard: GitHub caps | active | approved | 6m | 2027-06-05 |
-| [RM-0153](0/1/5/RM-0153.md) | PR-body edits for wave-authored | active | approved | 1m | 2026-12-15 |
+| [RM-0153](0/1/5/RM-0153.md) | PR-body edits for wave-authored | active | **amended — pending** | 1m | 2026-12-15 |
 | [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 1m | 2026-12-16 |
 | [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 1m | 2026-12-17 |
@@ -588,3 +588,4 @@
 | [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 1m | 2026-12-22 |
 | [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | approved | 1m | 2027-01-05 |
 | [RM-0227](0/2/2/RM-0227.md) | A seam variable a shared | active | approved | 1m | 2027-01-05 |
+| [RM-0247](0/2/4/RM-0247.md) | A stub PATH that REPLACES | active | **pending** | 1m | 2027-01-24 |

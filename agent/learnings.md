@@ -113,6 +113,26 @@ stage-chain arms the round-a review then found (a A2, MED); PR
 both `mv -f` consumers, its completeness sentence inheriting the
 blind spot (round a S1, the round's MED).
 
+The sweep's OUTPUT truncation is the same family's false-COMPLETE
+arm: a grep piped through `head -N`, capped by a tool's output
+limit, or read from a scrolled-off terminal window classifies only
+the visible PREFIX of the hit list — the enumeration succeeded,
+the classification saw a prefix, and no error and no count mismatch
+marks the cut, so the sweep READS complete while tail hits sit
+unclassified (PR #814 round a A1: a `head -60` view of the L2
+sibling sweep left two same-class fixture arms beyond the cut under
+a completion claim that was true for every hit the sweep SAW, the
+untruncated re-sweep classified all 250; pr-01144 fix wave a: a
+`head -20` consumer-sweep view missed a consumer pin and the gate
+reddened one cycle later; the issue #1103 triage session
+classified a 149-row sweep output through `head -25`/`head -30`
+views and paid a follow-up correction comment —
+opk-agent-feedback#75, three sessions, 2026-11 → 2026-12). The
+classification duty covers the FULL hit list: write the untruncated
+list to a scratch file (or count it) before classifying, and derive
+any completeness claim from that list — a sweep that paginates
+classifies every page.
+
 A correction's sweep key is the claim's MEANING, not its literal
 token: a claim's substance — a notice's lifetime, a state machine's
 bounds — lives in many wordings, so a claim-correction fix lists the

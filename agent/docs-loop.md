@@ -337,7 +337,21 @@ sessions, one per PR).
   happens wherever text wraps, not only where a sweep records its
   patterns (opk-agent-feedback#24, three sessions: pr-00774 round
   a's skill-file verification, PR #887 round b's record sweep,
-  pr-00980 round a's comment-quote verification). The split is not
+  pr-00980 round a's comment-quote verification). Casing is the
+  arm's sibling: house text capitalizes the lead words of rule
+  bullets and section headings by convention, so a case-sensitive
+  lowercase phrase grep misses the exact coins a collision check
+  exists to catch — PR #752's wave grepped its own severity-anchors
+  coin in lowercase and read EMPTY (the case-insensitive re-check
+  found the bullet and its meta, the collision answer); pr-01139
+  round a's claim-text sweep grepped fail.open over a sibling claim
+  spelled with caps for emphasis, since rewritten; PR #1197's
+  birth-wave uninstall sweep missed a sentence-initial capital in
+  the docs — its round a found it (opk-agent-feedback#22, three
+  sessions). A collision or
+  verdict-feeding grep runs case-insensitively (or records both
+  casings) — capitalization is house convention, not a distinction.
+  The split is not
   only backslash continuations: `#`-comment and markdown prose
   wraps with no continuation marker, so a join there strips the
   prefix and the newline first — the single-word re-check stays
