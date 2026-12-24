@@ -345,9 +345,10 @@ sessions, one per PR).
   coin in lowercase and read EMPTY (the case-insensitive re-check
   found the bullet and its meta, the collision answer); pr-01139
   round a's claim-text sweep grepped fail.open over a sibling claim
-  spelled with caps for emphasis, since rewritten; PR #1197 round
-  a's uninstall sweep missed a sentence-initial capital in the docs
-  (opk-agent-feedback#22, three sessions). A collision or
+  spelled with caps for emphasis, since rewritten; PR #1197's
+  birth-wave uninstall sweep missed a sentence-initial capital in
+  the docs — its round a found it (opk-agent-feedback#22, three
+  sessions). A collision or
   verdict-feeding grep runs case-insensitively (or records both
   casings) — capitalization is house convention, not a distinction.
   The split is not

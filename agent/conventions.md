@@ -312,11 +312,13 @@ are the distilled incidents:
   lines by design), but inside the span their bytes are
   outer-string content and an apostrophe terminates it. Neither
   `sh -n` nor a clean run is the discriminator: an UNBALANCED
-  apostrophe fails `sh -n` outright — with the syntax error at
-  EOF, far from the edited line, and the format gate's parser
-  dying on the same file (probed 2026-12-24, dash and bash: red
-  one line past the file's last line, the awk-program twin the
-  same way) — while a balanced pair mangles the span into a
+  apostrophe fails `sh -n` outright — the red points away from the
+  edited line (probed 2026-12-24, dash and bash: dash names one
+  line past the file's last line, bash the span's nominal closing
+  quote — 2–4 lines past the edit in the probe fixtures, the
+  awk-program twins the same per interpreter), and the format
+  gate's parser dies on the same file — while a balanced pair
+  mangles the span into a
   silent no-op that `sh -n`
   AND a clean execution both pass (probe, pr-00586 round a A2).
   The check is the grep — comment text inside any single-quoted
