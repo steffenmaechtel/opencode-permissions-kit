@@ -1165,7 +1165,7 @@ _ptr=$(cat "$WORK/roots/r1/proj1/.git" 2>/dev/null)
 if [ "$_rc" = 0 ] && [ -d "$WORK/storage/proj1.git" ] &&
     [ "$_ptr" = "gitdir: $WORK/storage/proj1.git" ] &&
     [ -f "$WORK/roots/r1/proj1/.git.nailed" ] &&
-    git -C "$WORK/roots/r1/proj1" status --porcelain >/dev/null 2>&1; then
+    git -C "$WORK/roots/r1/proj1" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
     pass "migrate: happy path — pointer written, gitdir moved, nailed, git green"
 else
     fail "migrate: happy path (rc=$_rc ptr=$_ptr out=$_out)"
@@ -1388,7 +1388,7 @@ _out=$(_core_run '_gp_rollback "$WORK/roots/r1/rb" "$WORK/storage/rb.git"') || _
 if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/rb/.git" ] &&
     [ -e "$WORK/roots/r1/rb/.git/HEAD" ] &&
     [ "$(stat -c %A "$WORK/roots/r1/rb/.git/refs/heads")" = "drwxrwsr-x" ] &&
-    git -C "$WORK/roots/r1/rb" status --porcelain >/dev/null 2>&1; then
+    git -C "$WORK/roots/r1/rb" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
     pass "rollback: pointer out, gitdir back, perm walk re-granted, git green"
 else
     fail "rollback: leg (rc=$_rc heads=$(stat -c %A "$WORK/roots/r1/rb/.git/refs/heads" 2>/dev/null) out=$_out)"
@@ -3302,7 +3302,7 @@ if [ "$_rc" = 0 ] &&
     [ "$(grep -c '^GITDIR_STORAGE=' "$IC")" = 1 ] &&
     [ -d "$WORK/roots/gitdirs" ] && [ -k "$WORK/roots/gitdirs" ] &&
     [ "$(cat "$WORK/roots/r6/c1/.git")" = "gitdir: $WORK/roots/gitdirs/c1.git" ] &&
-    git -C "$WORK/roots/r6/c1" status --porcelain >/dev/null 2>&1; then
+    git -C "$WORK/roots/r6/c1" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
     pass "on: a declined marker is replaced — storage derived, persisted over none, project migrated (#764)"
 else
     fail "on: declined-override arm (rc=$_rc out=$_out ic=$(cat "$IC"))"
@@ -3924,7 +3924,7 @@ _out=$(_core_run '_gp_revert_one "$WORK/roots/r1/proj1"') || _rc=$?
 if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r1/proj1/.git" ] &&
     grep -qF 'chattr -i' "$GP_STUB_LOG" &&
     [ "$(stat -c %A "$WORK/roots/r1/proj1/.git/refs/heads")" = "drwxrwsr-x" ] &&
-    git -C "$WORK/roots/r1/proj1" status --porcelain >/dev/null 2>&1; then
+    git -C "$WORK/roots/r1/proj1" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
     pass "revert: happy path — chattr -i, pointer out, gitdir back, perm walk re-granted (#852)"
 else
     fail "revert: happy leg (rc=$_rc heads=$(stat -c %A "$WORK/roots/r1/proj1/.git/refs/heads" 2>/dev/null) out=$_out)"
@@ -3989,7 +3989,7 @@ _out=$(PATH="$WORK/g4bin1:$WORK/bin:/usr/bin:/bin" _core_run \
 if [ "$_rc" = 0 ] &&
     [ -f "$WORK/roots/r1/g4a/.git/HEAD" ] &&
     [ ! -e "$WORK/roots/r1/g4a/.git/plant-junk" ] &&
-    git -C "$WORK/roots/r1/g4a" status --porcelain >/dev/null 2>&1; then
+    git -C "$WORK/roots/r1/g4a" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
     pass "revert: a directory planted at .git is cleared, the gitdir lands flat, rc 0 (#818 a G4)"
 else
     fail "revert: pre-clear leg (rc=$_rc head=$([ -e "$WORK/roots/r1/g4a/.git/HEAD" ] && echo y || echo n) out=$_out) (#818 a G4)"
@@ -4287,7 +4287,7 @@ if [ "$_rc" = 0 ]; then
     _out2=$(_core_run '_gp_revert_all') || _rc2=$?
     if [ "$_rc2" = 0 ] && [ -d "$WORK/roots/r3/wtrt/.git" ] &&
         [ -f "$WORK/roots/r3/wtrt-side/.git" ] &&
-        git -C "$WORK/roots/r3/wtrt-side" status --porcelain >/dev/null 2>&1; then
+        git -C "$WORK/roots/r3/wtrt-side" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
         pass "security B4: revert --all leaves linked worktrees working"
     else
         fail "security B4: revert roundtrip (rc=$_rc2 wtptr=$(cat "$WORK/roots/r3/wtrt-side/.git" 2>/dev/null))"
@@ -4312,7 +4312,7 @@ if [ "$_rc" = 1 ] && printf '%s' "$_out" | grep -qF 'chown -R failed' &&
     printf '%s' "$_out" | grep -qF 'birth-net walk incomplete' &&
     printf '%s' "$_out" | grep -qF 'rolling back' &&
     [ -d "$WORK/roots/r1/badgrp/.git" ] &&
-    git -C "$WORK/roots/r1/badgrp" status --porcelain >/dev/null 2>&1; then
+    git -C "$WORK/roots/r1/badgrp" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
     pass "security C1/A9: heal chown failure rolls back loudly"
 else
     fail "security C1: badgroup arm (rc=$_rc out=$_out)"
@@ -4406,7 +4406,7 @@ printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\nGITDIR_STORAGE=%s\
 _rc=0
 _out=$(_core_run 'unset GP_STORAGE; _git_protection_off') || _rc=$?
 if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r4/d1p/.git" ] &&
-    git -C "$WORK/roots/r4/d1w" status --porcelain >/dev/null 2>&1; then
+    git -C "$WORK/roots/r4/d1w" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1; then
     pass "security D1/D2: off succeeds over a worktree host (no forced re-run)"
 else
     fail "security D1/D2: off arm (rc=$_rc out=$_out)"
@@ -4471,7 +4471,7 @@ if [ "$_rc" = 0 ] &&
     [ "$_sp_ptr" = "gitdir: $WORK/storage/sp.git/modules/vendor/pkg" ] &&
     [ "$_sp_wt" = "$WORK/roots/r8/sp/vendor/pkg" ] &&
     git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
-    git -C "$WORK/roots/r8/sp" submodule status >/dev/null 2>&1 &&
+    git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null submodule status >/dev/null 2>&1 &&
     [ "$(stat -c '%a' "$WORK/roots/r8/sp/vendor/pkg/.git")" = 664 ] &&
     [ -z "$(ls "$WORK/roots/r8/sp/vendor/pkg/".git.opk* 2>/dev/null || true)" ]; then
     pass "#853: migrate a submodule project — gitfile re-pointed, core.worktree absolutized, git green"
@@ -4523,7 +4523,7 @@ _out=$(_core_run '_gp_revert_one "$WORK/roots/r8/sp"') || _rc=$?
 if [ "$_rc" = 0 ] && [ -d "$WORK/roots/r8/sp/.git" ] &&
     [ "$(cat "$WORK/roots/r8/sp/vendor/pkg/.git" 2>/dev/null)" = "gitdir: $WORK/roots/r8/sp/.git/modules/vendor/pkg" ] &&
     git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
-    git -C "$WORK/roots/r8/sp" submodule status >/dev/null 2>&1; then
+    git -C "$WORK/roots/r8/sp" -c core.fsmonitor=false -c core.hooksPath=/dev/null submodule status >/dev/null 2>&1; then
     pass "#853: revert re-points the submodule gitfile back — classic layout fully green"
 else
     fail "#853: revert leg (rc=$_rc out=$_out ptr=$(cat "$WORK/roots/r8/sp/vendor/pkg/.git" 2>/dev/null))"
@@ -5174,7 +5174,7 @@ if [ "$_rc" != 0 ] &&
     # spelling in place (it names the restored .git, never storage):
     [ "$(cat "$WORK/roots/r8/ptms/vendor/pkg/.git" 2>/dev/null)" = "gitdir: ../../.git/modules/vendor/pkg" ] &&
     git -C "$WORK/roots/r8/ptms" -c core.fsmonitor=false -c core.hooksPath=/dev/null status --porcelain >/dev/null 2>&1 &&
-    git -C "$WORK/roots/r8/ptms" submodule status >/dev/null 2>&1 &&
+    git -C "$WORK/roots/r8/ptms" -c core.fsmonitor=false -c core.hooksPath=/dev/null submodule status >/dev/null 2>&1 &&
     [ "$(cat "$WORK/ptms-attacker" 2>/dev/null)" = "attacker bytes" ] &&
     [ -z "$(ls "$WORK/roots/r8/ptms/vendor/pkg/".git.opk* 2>/dev/null || true)" ]; then
     pass "#1023: a swapped module pointer temp refuses loud at the repair leg — rollback walks the gitfile back"
