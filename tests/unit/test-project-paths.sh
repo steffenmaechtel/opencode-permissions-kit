@@ -75,6 +75,17 @@ if live_src "$CONFIG" | grep -q '"$SCRIPT_DIR/../sh/path-sane.sh"' &&
 else
     fail "config.sh sources sh/path-sane.sh (checkout first, LIBDIR fallback) (issue #216)"
 fi
+# Order pinned (#998): the resolver is a first-match candidate loop, so
+# the preference lives in the LIST ORDER — the order-encoded full line
+# literal pins checkout before LIBDIR (swapped, both literals above
+# stay green while the deployed lib wins). Missing line fails loud.
+_pf_order_n=$(live_src "$CONFIG" |
+    grep -cF 'for cand in "$SCRIPT_DIR/../sh/path-sane.sh" "$LIBDIR/sh/path-sane.sh"' || true)
+if [ "$_pf_order_n" -ge 1 ]; then
+    pass "config.sh path-sane resolver lists checkout first (order-encoded literal, issue #216)"
+else
+    fail "config.sh path-sane candidate order changed (checkout-first literal absent, issue #216)"
+fi
 
 # The two stubs must stay identical — the drift guard the old two-copy
 # comparison provided, narrowed to the stubs.

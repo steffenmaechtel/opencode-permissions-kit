@@ -2428,6 +2428,26 @@ if live_src "$STATUS" | grep -qF 'UI_LIB="$ST_CALL_DIR/../sh/ui.sh"' &&
 else
     fail "status.sh resolves ui.sh/git-check.sh deployed-first (pre-#158 skew)"
 fi
+# Order pinned (#998): checkout-first is a textual order — each
+# checkout assignment must precede its LIBDIR fallback (swapped, the
+# resolver would prefer the deployed lib while the literals above stay
+# green). Missing anchor fails loud.
+_st_uick_ln=$(live_src "$STATUS" |
+    grep -nF 'UI_LIB="$ST_CALL_DIR/../sh/ui.sh"' | head -1 | cut -d: -f1) || true
+_st_uifb_ln=$(live_src "$STATUS" |
+    grep -nF '[ -f "$UI_LIB" ] && [ -r "$UI_LIB" ] || UI_LIB=' | head -1 | cut -d: -f1) || true
+_st_gcck_ln=$(live_src "$STATUS" |
+    grep -nF 'GIT_CHECK_LIB="$ST_CALL_DIR/../sh/git-check.sh"' | head -1 | cut -d: -f1) || true
+_st_gcfb_ln=$(live_src "$STATUS" |
+    grep -nF 'GIT_CHECK_LIB="$LIBDIR/sh/git-check.sh"' | head -1 | cut -d: -f1) || true
+if [ -n "$_st_uick_ln" ] && [ -n "$_st_uifb_ln" ] && [ -n "$_st_gcck_ln" ] && [ -n "$_st_gcfb_ln" ] &&
+    [ "$_st_uick_ln" -lt "$_st_uifb_ln" ] && [ "$_st_gcck_ln" -lt "$_st_gcfb_ln" ]; then
+    pass "status.sh resolver prefers checkout for ui.sh/git-check.sh""\
+ (order: ui $_st_uick_ln < $_st_uifb_ln, git-check $_st_gcck_ln < $_st_gcfb_ln)"
+else
+    fail "status.sh checkout-first order violated (ui: ${_st_uick_ln:-missing}""\
+/${_st_uifb_ln:-missing}, git-check: ${_st_gcck_ln:-missing}/${_st_gcfb_ln:-missing})"
+fi
 
 # usage error: unknown flag -> exit 64 + usage line, before any probing
 # (deterministic on every host, installed or not). rc=0 sentinel + `|| u_rc=$?`

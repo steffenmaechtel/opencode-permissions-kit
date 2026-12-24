@@ -1115,10 +1115,18 @@ else
     fail "wrapper lost the opencode debug config probe"
 fi
 
-if live_src "$CORE_LIB" | grep -q 'tools_from_config -' && live_src "$CORE_LIB" | grep -q 'tools_from_config "\$PROJECT_CONFIG"'; then
-    pass "wrapper evaluates the merged config first, project file as fallback"
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the merged-config call must precede the
+# project-file fallback — swapped, a present project config would
+# shadow the merged one. Missing anchor fails loud.
+_oc_merged_ln=$(live_src "$CORE_LIB" | grep -nF 'tools_from_config -' | head -1 | cut -d: -f1) || true
+_oc_proj_ln=$(live_src "$CORE_LIB" | grep -nF 'tools_from_config "$PROJECT_CONFIG"' | head -1 | cut -d: -f1) || true
+if [ -n "$_oc_merged_ln" ] && [ -n "$_oc_proj_ln" ] && [ "$_oc_merged_ln" -lt "$_oc_proj_ln" ]; then
+    pass "wrapper evaluates the merged config first, project file as fallback""\
+ (order: merged $_oc_merged_ln < project $_oc_proj_ln)"
 else
-    fail "wrapper lost the merged/project detection order"
+    fail "wrapper merged/project order violated""\
+ (merged: ${_oc_merged_ln:-missing}, project: ${_oc_proj_ln:-missing})"
 fi
 
 # --- #249: tools_from_config runs the parser isolated (-I) ------------------------

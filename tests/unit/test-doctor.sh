@@ -767,6 +767,26 @@ if live_src "$DOCTOR" | grep -qF 'DOCTOR_CORE="$DR_CALL_DIR/../sh/doctor-core.sh
 else
     fail "entry sources doctor-core.sh checkout-first + pairing guard (#448)"
 fi
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the resolver's checkout-first preference (checkout
+# assignment precedes the LIBDIR fallback) and the guard call after the
+# resolver are textual orders the presence pin above leaves unpinned.
+# Missing anchor fails loud.
+_doc_ck_ln=$(live_src "$DOCTOR" |
+    grep -nF 'DOCTOR_CORE="$DR_CALL_DIR/../sh/doctor-core.sh"' | head -1 | cut -d: -f1) || true
+_doc_fb_ln=$(live_src "$DOCTOR" |
+    grep -nF 'DOCTOR_CORE="/usr/local/lib/opencode-permissions-kit/sh/doctor-core.sh"' |
+    head -1 | cut -d: -f1) || true
+_doc_gd_ln=$(live_src "$DOCTOR" |
+    grep -nF 'doctor_pairing_guard || exit 1' | head -1 | cut -d: -f1) || true
+if [ -n "$_doc_ck_ln" ] && [ -n "$_doc_fb_ln" ] && [ -n "$_doc_gd_ln" ] &&
+    [ "$_doc_ck_ln" -lt "$_doc_fb_ln" ] && [ "$_doc_fb_ln" -lt "$_doc_gd_ln" ]; then
+    pass "doctor.sh resolver checkout-first + guard-after order""\
+ (order: checkout $_doc_ck_ln < fallback $_doc_fb_ln < guard $_doc_gd_ln)"
+else
+    fail "doctor.sh resolver/guard order violated""\
+ (checkout: ${_doc_ck_ln:-missing}, fallback: ${_doc_fb_ln:-missing}, guard: ${_doc_gd_ln:-missing})"
+fi
 
 # invalid opk.json end-to-end (python stderr passes through, rc 1)
 policy '{"containerTrees":[]}extra'

@@ -937,10 +937,21 @@ if [ "$_uig_full_rc" -eq 0 ] && printf '%s' "$_uig_full" | grep -q 'rc=0'; then
 else
     fail "ui guard must pass against the real ui.sh (rc=$_uig_full_rc out=$_uig_full) (#456)"
 fi
-if live_src "$INSTALL" | grep -qF 'install_ui_pairing_guard || exit 1'; then
-    pass "install.sh wires the ui guard right after the ui.sh kit_source (#456)"
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the ui guard call must sit AFTER the ui.sh
+# kit_source — moved above it, the guard would check an unloaded ui.sh
+# and refuse every healthy pairing. Missing anchor fails loud.
+_uig_src_ln=$(live_src "$INSTALL" |
+    grep -n 'kit_source "\$SCRIPT_DIR/opencode-permissions-kit-lib/sh/ui.sh"' |
+    head -1 | cut -d: -f1) || true
+_uig_call_ln=$(live_src "$INSTALL" |
+    grep -nF 'install_ui_pairing_guard || exit 1' | head -1 | cut -d: -f1) || true
+if [ -n "$_uig_src_ln" ] && [ -n "$_uig_call_ln" ] && [ "$_uig_call_ln" -gt "$_uig_src_ln" ]; then
+    pass "install.sh wires the ui guard right after the ui.sh kit_source""\
+ (#456, order: source $_uig_src_ln < guard $_uig_call_ln)"
 else
-    fail "install.sh must call the ui guard after sourcing ui.sh (#456)"
+    fail "install.sh ui-guard-after-kit_source order violated""\
+ (source: ${_uig_src_ln:-missing}, guard: ${_uig_call_ln:-missing})"
 fi
 
 # --- root-shell guard (issue #192) ---------------------------------------------

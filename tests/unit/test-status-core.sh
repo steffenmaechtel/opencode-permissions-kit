@@ -1791,10 +1791,17 @@ if [ "$_pg_tr_rc" -eq 1 ] &&
 else
     fail "pairing guard must refuse a skewed pairing (rc=$_pg_tr_rc out=$_pg_tr_out) (#413)"
 fi
-if live_src "$STATUS_ENTRY" | grep -qF 'status_pairing_guard || exit 1'; then
-    pass "status.sh wires the guard right after the resolver (#413)"
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the guard call must sit AFTER the status-core
+# sourcing — moved above it, the guard would check an unloaded lib and
+# refuse every healthy pairing. Missing anchor fails loud.
+_pg_src_ln=$(live_src "$STATUS_ENTRY" | grep -n '[.] "\$STATUS_CORE"' | head -1 | cut -d: -f1) || true
+_pg_call_ln=$(live_src "$STATUS_ENTRY" | grep -nF 'status_pairing_guard || exit 1' | head -1 | cut -d: -f1) || true
+if [ -n "$_pg_src_ln" ] && [ -n "$_pg_call_ln" ] && [ "$_pg_call_ln" -gt "$_pg_src_ln" ]; then
+    pass "status.sh wires the guard right after the resolver (#413, order: source $_pg_src_ln < guard $_pg_call_ln)"
 else
-    fail "status.sh must call the guard after sourcing status-core.sh (#413)"
+    fail "status.sh guard-after-resolver order violated""\
+ (source: ${_pg_src_ln:-missing}, guard: ${_pg_call_ln:-missing})"
 fi
 # completeness rider (entry direction): every section the entry CALLS
 # (the report order) must sit in the guard's list — a section added to
@@ -2512,6 +2519,22 @@ if live_src "$STATUS_ENTRY" | grep -qF 'GIT_PROTECTION_CORE="$ST_CALL_DIR/../sh/
     pass "status.sh resolves sh/git-protection-core.sh checkout-first and sources it (#764)"
 else
     fail "status.sh must resolve + source sh/git-protection-core.sh checkout-first (#764)"
+fi
+# Order pinned (#998): checkout-first is a textual order — the checkout
+# assignment must precede the LIBDIR fallback (swapped, a deployed-
+# first lookup would run an older core against a checkout's status-core
+# while both literals above stay green). Missing anchor fails loud.
+_st_ck_ln=$(live_src "$STATUS_ENTRY" |
+    grep -nF 'GIT_PROTECTION_CORE="$ST_CALL_DIR/../sh/git-protection-core.sh"' |
+    head -1 | cut -d: -f1) || true
+_st_fb_ln=$(live_src "$STATUS_ENTRY" |
+    grep -nF 'GIT_PROTECTION_CORE="$LIBDIR/sh/git-protection-core.sh"' |
+    head -1 | cut -d: -f1) || true
+if [ -n "$_st_ck_ln" ] && [ -n "$_st_fb_ln" ] && [ "$_st_ck_ln" -lt "$_st_fb_ln" ]; then
+    pass "status.sh git-protection resolver prefers checkout (order: checkout $_st_ck_ln < fallback $_st_fb_ln, #764)"
+else
+    fail "status.sh git-protection checkout-first order violated""\
+ (checkout: ${_st_ck_ln:-missing}, fallback: ${_st_fb_ln:-missing}, #764)"
 fi
 
 # --- progress tee under hostile PYTHONHOME (#249) ---------------------------------

@@ -308,11 +308,21 @@ UNINSTALL_CORE="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/uninstal
 check_live "uninstall removes only the kit-owned xdg-open symlink" "$UNINSTALL_CORE" -qF 'not kit-owned'
 check "uninstall.sh passes sh -n" sh -n "$UNINSTALL"
 check "uninstall-core.sh passes sh -n" sh -n "$UNINSTALL_CORE"
-if live_src "$UNINSTALL_CORE" | grep -q "Remove the kit's wsl.conf bridge block?" &&
-    live_src "$UNINSTALL_CORE" | grep -q 'prompt_yn'; then
-    pass "uninstall.sh asks before removing kit-owned wsl.conf content"
+# Order pinned (#998, the #224 a W6 class): the consent question must
+# precede the removal call — moved below it, the kit-owned wsl.conf
+# content would be removed before the user is asked. The first removal
+# call is the consent-gated arm; the --yes arm's twin sits later. The
+# prompt literal rides prompt_yn, so the ask anchor carries the
+# prompt-presence half too. Missing anchor fails loud.
+_wsl_ask_ln=$(live_src "$UNINSTALL_CORE" |
+    grep -n "Remove the kit's wsl.conf bridge block" | head -1 | cut -d: -f1) || true
+_wsl_rm_ln=$(live_src "$UNINSTALL_CORE" |
+    grep -nF 'browser_bridge_remove "' | head -1 | cut -d: -f1) || true
+if [ -n "$_wsl_ask_ln" ] && [ -n "$_wsl_rm_ln" ] && [ "$_wsl_ask_ln" -lt "$_wsl_rm_ln" ]; then
+    pass "uninstall.sh asks before removing kit-owned wsl.conf content (order: ask $_wsl_ask_ln < remove $_wsl_rm_ln)"
 else
-    fail "uninstall.sh asks before removing kit-owned wsl.conf content"
+    fail "uninstall.sh ask-before-remove order violated""\
+ (ask: ${_wsl_ask_ln:-missing}, remove: ${_wsl_rm_ln:-missing})"
 fi
 if live_src "$UNINSTALL_CORE" | grep -qF 'tr -d '\''\r'\'' 2>/dev/null <"${OPK_WSL_CONF-/etc/wsl.conf}"' &&
     live_src "$UNINSTALL_CORE" | grep -q 'left untouched'; then

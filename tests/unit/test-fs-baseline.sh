@@ -1127,14 +1127,27 @@ live_src "$INSTALL" | grep -q 'opencode-permissions-kit-lib/sh/fs-baseline.sh' &
 live_src "$UPDATE" | grep -q 'opencode-permissions-kit-lib/sh/fs-baseline.sh' &&
     pass "update.sh KIT_FILES includes fs-baseline.sh" ||
     fail "update.sh KIT_FILES includes fs-baseline.sh"
-live_src "$UPDATE_CORE" | grep -q 'large trees: this can take a while' &&
-    pass "update.sh hints before the ddev handover scan (issue #14)" ||
-    fail "update.sh hints before the ddev handover scan (issue #14)"
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the hint's line must sit BEFORE the scan loop's
+# first consumer call. Both greps run over the same comment-stripped
+# stream, so the two line numbers share one numbering; a missing anchor
+# fails loud instead of passing vacuously.
+_fsb_hint_ln=$(live_src "$UPDATE_CORE" | grep -n 'large trees: this can take a while' | head -1 | cut -d: -f1)
+_fsb_scan_ln=$(live_src "$UPDATE_CORE" | grep -n 'fs_baseline_root "\$root"' | head -1 | cut -d: -f1)
+if [ -n "$_fsb_hint_ln" ] && [ -n "$_fsb_scan_ln" ] && [ "$_fsb_hint_ln" -lt "$_fsb_scan_ln" ]; then
+    pass "update.sh hints before the ddev handover scan (issue #14, order: hint $_fsb_hint_ln < scan $_fsb_scan_ln)"
+else
+    fail "update.sh hint order violated (hint line: ${_fsb_hint_ln:-missing}, scan line: ${_fsb_scan_ln:-missing})"
+fi
 # The hint line lives in do_plan_phase's getfacl backup (install-core.sh
-# since #346 wave 3).
-live_src "$INSTALL_CORE" | grep -q 'large trees: this can take minutes' &&
-    pass "install.sh hints before the getfacl backup (issue #14)" ||
-    fail "install.sh hints before the getfacl backup (issue #14)"
+# since #346 wave 3). Order pinned like the update.sh twin above (#998).
+_fsb_hint2_ln=$(live_src "$INSTALL_CORE" | grep -n 'large trees: this can take minutes' | head -1 | cut -d: -f1)
+_fsb_acl_ln=$(live_src "$INSTALL_CORE" | grep -n 'if getfacl -R \$PROJECTS_ROOTS' | head -1 | cut -d: -f1)
+if [ -n "$_fsb_hint2_ln" ] && [ -n "$_fsb_acl_ln" ] && [ "$_fsb_hint2_ln" -lt "$_fsb_acl_ln" ]; then
+    pass "install.sh hints before the getfacl backup (issue #14, order: hint $_fsb_hint2_ln < backup $_fsb_acl_ln)"
+else
+    fail "install.sh hint order violated (hint line: ${_fsb_hint2_ln:-missing}, getfacl line: ${_fsb_acl_ln:-missing})"
+fi
 
 # --- 7. ancestor traversal (fs_ensure_traversable) ------------------------------------
 # Fresh chain outside $WORK (which already carries the traverse entry

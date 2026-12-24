@@ -509,10 +509,17 @@ fi
 # Comment-strip rider (conventions.md "Source-counting pins", the #451
 # a Q3 shape): a commented-out guard wiring line must not satisfy the
 # pin.
-if live_src "$UPDATE" | grep -qF 'update_pairing_guard || exit 1'; then
-    pass "update.sh wires the guard right after the resolver (#413)"
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the guard call must sit AFTER the update-core
+# sourcing — moved above it, the guard would check an unloaded lib and
+# refuse every healthy pairing. Missing anchor fails loud.
+_pg_src_ln=$(live_src "$UPDATE" | grep -n '[.] "\$UPDATE_CORE"' | head -1 | cut -d: -f1) || true
+_pg_call_ln=$(live_src "$UPDATE" | grep -nF 'update_pairing_guard || exit 1' | head -1 | cut -d: -f1) || true
+if [ -n "$_pg_src_ln" ] && [ -n "$_pg_call_ln" ] && [ "$_pg_call_ln" -gt "$_pg_src_ln" ]; then
+    pass "update.sh wires the guard right after the resolver (#413, order: source $_pg_src_ln < guard $_pg_call_ln)"
 else
-    fail "update.sh must call the guard after sourcing update-core.sh (#413)"
+    fail "update.sh guard-after-resolver order violated""\
+ (source: ${_pg_src_ln:-missing}, guard: ${_pg_call_ln:-missing})"
 fi
 _pg_missing=""
 # A2 (#460): the digit class the #457 standard names -- no digit-bearing

@@ -130,10 +130,17 @@ if [ "$_pg_tr_rc" -eq 1 ] &&
 else
     fail "pairing guard must refuse a skewed pairing (rc=$_pg_tr_rc out=$_pg_tr_out) (#413)"
 fi
-if live_src "$DOCTOR_ENTRY" | grep -qF 'doctor_pairing_guard || exit 1'; then
-    pass "doctor.sh wires the guard right after the resolver (#413)"
+# Order pinned (#998, the #224 a W6 class: presence-only stays green
+# under a reorder): the guard call must sit AFTER the doctor-core
+# sourcing — moved above it, the guard would check an unloaded lib and
+# refuse every healthy pairing. Missing anchor fails loud.
+_dpg_src_ln=$(live_src "$DOCTOR_ENTRY" | grep -n '[.] "\$DOCTOR_CORE"' | head -1 | cut -d: -f1) || true
+_dpg_call_ln=$(live_src "$DOCTOR_ENTRY" | grep -nF 'doctor_pairing_guard || exit 1' | head -1 | cut -d: -f1) || true
+if [ -n "$_dpg_src_ln" ] && [ -n "$_dpg_call_ln" ] && [ "$_dpg_call_ln" -gt "$_dpg_src_ln" ]; then
+    pass "doctor.sh wires the guard right after the resolver (#413, order: source $_dpg_src_ln < guard $_dpg_call_ln)"
 else
-    fail "doctor.sh must call the guard after sourcing doctor-core.sh (#413)"
+    fail "doctor.sh guard-after-resolver order violated""\
+ (source: ${_dpg_src_ln:-missing}, guard: ${_dpg_call_ln:-missing})"
 fi
 # completeness rider (entry direction): every section the entry CALLS
 # at col 0 (the run sequence) must sit in the guard's list -- a
