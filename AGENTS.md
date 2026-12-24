@@ -200,12 +200,14 @@ for `opencode`: file CONTENTS are editable, but `chmod`/`chown` are not —
 the agent is not the owner of the pre-existing tree
 (`git update-index --chmod=…` still works; it only touches the index).
 Files the agent itself creates are the exception: the agent IS their
-owner and may `chmod` them. When a mode change is needed:
+owner and may `chmod` them (verified 2026-10-25). When a mode change
+is needed:
 
 1. Stage the authoritative change yourself:
    `git update-index --chmod=+x <path>` (or `--chmod=-x`) — the index is
    what commits and what CI checks out.
 2. **Tell the USER right away** and hand over the exact matching `chmod`
    commands (e.g. `chmod +x tests/unit/test-foo.sh`) until worktree and
-   index align — a lagging disk mode fails local `make test`. Never
-   silently leave the two out of sync.
+   index align — a lagging disk mode fails local `make test` (fresh
+   clones always match — `sh tests/unit/test-*.sh` sidesteps the disk
+   mode entirely). Never silently leave the two out of sync.

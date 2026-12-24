@@ -53,3 +53,8 @@ first (review-efficiency extraction, `internal/reviews-meta/
 2026-11-25/`), then the O2 root rewrite (AGENTS.md 27,351 → 12,758
 bytes; detail to `agent/gates.md`), then the O4 nested file
 (this wave). The cap retune is its own wave at the end.
+
+The growth the cap answered: the docs-loop pilot grew AGENTS.md
+from 17,956 to 26,930 bytes in its first week (2026-11-15 →
+2026-11-21, commits a91e7879 → 5993337c) — half the file's size
+(issue #755).

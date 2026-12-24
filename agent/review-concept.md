@@ -1043,8 +1043,12 @@ here.
   launches cost three restarts in pr-00211; the 2026-10-22 meta run,
   an over-wide 8-seat batch launch, lost 1 of them) — backfilling
   one seat as each agent returns. An explicit USER-named cap for the
-  case (10, 20, … bigger plans allow more) overrides the standard
-  upward; the agent never raises the cap on its own. (RM-0108)
+  case — up (10, 20, … bigger plans allow more) or down — overrides
+  the standard in either direction; the agent never raises the cap
+  on its own; a dedicated process may define its own cap for its
+  fan-out — it applies within the process's scope only, and no
+  process defines a higher cap than the standard (precedence: USER >
+  process cap > default 5). (RM-0108)
 - Sabotage spot-checks mutate the tree the fan-out reads: they run
   only (a) before the fan-out launches, (b) after all reviewer agents
   returned, or (c) in a scratch worktree. A window that overlapped
