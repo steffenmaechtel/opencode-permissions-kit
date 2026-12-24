@@ -6,7 +6,9 @@ Usage: python3 scripts/reviews-meta-aggregate.py <data-dir>
 internal/reviews-meta/2026-10-22/data). Writes <data-dir>/stats.json
 STAGED: a dot-temp beside the target is renamed into place only after
 the full dump succeeded (#997 B3 — a mid-write failure can no longer
-leave a truncated stats.json in the run folder). Stdlib only.
+leave a truncated stats.json in the run folder). The staged rename
+needs only the run folder's write bit — an existing read-only tripwire
+target is replaced silently (#1189 a P2). Stdlib only.
 
 Stem eras: legacy version stems (0.0.47b) group by version (0.0.47);
 PR-keyed stems (pr-00211g) group by case (pr-00211). Version groups

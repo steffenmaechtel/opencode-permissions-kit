@@ -27,7 +27,9 @@ PATH instead (the staging idiom of the parity test and the audit's
 regen, #572 T2/B5: neither ever writes the real INDEX directly). The
 bare write to the real INDEX is itself staged (#997 B5): the bytes
 land via a dot-temp renamed into place on success, so a mid-write
-failure cannot truncate the committed INDEX. Hand edits are pointless —
+failure cannot truncate the committed INDEX. The staged rename needs
+only the rules-meta root's write bit — an existing read-only tripwire
+INDEX is replaced silently (#1189 a P2). Hand edits are pointless —
 the parity test (tests/unit/test-rules-index-parity.sh) regenerates
 staged and compares.
 """
