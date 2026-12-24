@@ -37,8 +37,7 @@ Goals (from the issue):
 the options in §3 were weighed — before Phase 1. For current behavior
 read §7 (the `KIT_CHANNEL` stamp and `update.sh`'s stamp-before-`master`
 resolution exist since Phase 1); read the bullets below as the baseline
-they changed. Where a bullet's construct cite leads into code that reads
-differently today, the bullet says so.
+they changed.
 
 - `install.sh` / `update.sh` fetch every kit file from
   `KIT_BASE_URL = https://raw.githubusercontent.com/<repo>/$KIT_BRANCH`
