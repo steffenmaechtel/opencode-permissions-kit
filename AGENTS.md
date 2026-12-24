@@ -187,47 +187,23 @@ make e2e-rootless        # docker-rootless e2e (skips without systemd-in-contain
   grew past 120 content columns. Shorten it; a deliberate exception goes
   through `sh tests/unit/test-line-length.sh --regen` with the baseline
   diff reviewed.
-- **Unit suites are sandboxed by policy**: they create/delete
-  only inside their own scratch and `/tmp`, `/var/tmp` — never in real
-  project or system trees, not even in teardown. Enforced by
-  `tests/unit/test-sandbox-policy.sh`; the rule lives in
+- **Unit suites are sandboxed by policy** — never in real project or
+  system trees, not even in teardown; the rules live in
   `tests/AGENTS.md` ("Test sandbox (unit suites)" — auto-loads on
-  reads under `tests/`).
+  reads under `tests/`), enforced by `tests/unit/test-sandbox-policy.sh`.
 - **gh auth:** where the context may lack gh auth (e2e containers, foreign
   hosts), probe `gh auth status` before gh-dependent steps; for read-only
   lookups, `curl` against api.github.com replaces failing gh calls.
 
 ## Subagent fan-out (concurrency cap)
 
-**Default: at most 5 concurrent subagents.** Stage a larger fan-out in
-waves of ≤ 5 and backfill as seats free up — an over-wide launch hits
-provider rate limits (the 2026-10-22 meta run lost 1 of 8 seats that
-way). Reviewer subagents always run the fast tier (house instance:
-GLM-5.3-Flash), regardless of batch size — the verifier batch rides
-the main session's model (the maintainer's session-start choice);
-the pairing and its cost why:
+**Default: at most 5 concurrent subagents, staged and backfilled as
+seats free up — never one over-wide launch** (the provider's burst
+limit is account-wide). The USER may explicitly raise or lower the cap
+for a task; the agent never raises it on its own. Reviewer subagents
+always run the fast tier (house instance: GLM-5.3-Flash); pairing
+rationale, verifier model, per-process caps and precedence:
 [review-concept.md](agent/review-concept.md#parallel-reviewer-agents).
-Exceptions, in order of precedence:
-
-1. The USER explicitly raises or lowers the limit for a task.
-2. A dedicated process defines its own cap for its fan-out — that cap
-   applies within the process's scope only (today the review process
-   caps at 5 concurrent reviewers on any tier — the provider's burst
-   limit is account-wide, [review-concept.md](agent/review-concept.md);
-   no process defines a higher cap yet).
-
-## Review learnings (recurring error classes)
-
-[agent/learnings.md](agent/learnings.md) is authoritative. The corpus
-finding (meta-analyses 0.0.38–0.0.46 and 0.0.47–0.0.55): every new feature
-is a new instance of a known error class — the checklist applies to
-features, not only fix waves (running it is a Rules bullet above). Memory
-aid: **class sweep** (same-shape siblings before "implemented") ·
-**fail-loud pins** (execute the failure path) · **claim audit** (every
-behavior claim carries a pin or is deleted) · **pins discriminate** (and
-sit before the summary gate) · **root ops on agent-writable trees**
-(`[ -L ]` on every component, chmod before chown) · **fix waves are
-first-class code** (own re-review, own pins).
 
 ## Checkout ownership on kit-managed installs
 
@@ -237,15 +213,12 @@ for `opencode`: file CONTENTS are editable, but `chmod`/`chown` are not —
 the agent is not the owner of the pre-existing tree
 (`git update-index --chmod=…` still works; it only touches the index).
 Files the agent itself creates are the exception: the agent IS their
-owner and may `chmod` them (verified 2026-10-25). When a mode change is
-needed:
+owner and may `chmod` them. When a mode change is needed:
 
 1. Stage the authoritative change yourself:
    `git update-index --chmod=+x <path>` (or `--chmod=-x`) — the index is
    what commits and what CI checks out.
 2. **Tell the USER right away** and hand over the exact matching `chmod`
-   commands so the working tree aligns with the index (e.g.
-   `chmod +x tests/unit/test-foo.sh`). Until aligned, `make test` can
-   fail locally on files whose disk mode lags the index (fresh clones
-   always match — `sh tests/unit/test-*.sh` sidesteps the disk mode
-   entirely). Never silently leave worktree and index out of sync.
+   commands (e.g. `chmod +x tests/unit/test-foo.sh`) until worktree and
+   index align — a lagging disk mode fails local `make test`. Never
+   silently leave the two out of sync.
