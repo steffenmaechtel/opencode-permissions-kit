@@ -1,7 +1,10 @@
 # Troubleshooting
 
 Known failure modes — each entry follows symptom → cause → fix. If your case
-is missing, open an issue.
+is missing, open an issue. Every recipe here runs from your developer
+terminal (sudo-based). An agent session runs as the `opencode` user — the
+owner of the rootless daemon — and uses the no-sudo shapes in
+[agent/trouble-runbook.md](../agent/trouble-runbook.md) instead.
 
 ## The install refuses: "Ubuntu <version> is not supported by the kit"
 
@@ -305,10 +308,12 @@ Docker daemon; upstream fixed that in v1.25.3.
 docker-rootless` switch set ddev's global `no-bind-mounts` flag
 automatically when they detect one of those versions — nothing to do. On an
 affected existing install, run it once yourself (or upgrade ddev to
->= 1.25.3):
+>= 1.25.3) — through the kit's ddev helper (the sudoers route, no
+password):
 
 ```bash
-sudo -u opencode env HOME=/home/opencode ddev config global --no-bind-mounts
+sudo -u opencode /usr/local/lib/opencode-permissions-kit/bin/ddev-as-opencode \
+  config global --no-bind-mounts
 ```
 
 ## ddev complains it cannot bind port 80/443
@@ -325,7 +330,8 @@ sudo sysctl net.ipv4.ip_unprivileged_port_start=80
 under `/etc/sysctl.d/` does this for you), or use higher router ports:
 
 ```bash
-sudo -u opencode ddev config global --router-http-port 8080 --router-https-port 8443
+sudo -u opencode /usr/local/lib/opencode-permissions-kit/bin/ddev-as-opencode \
+  config global --router-http-port 8080 --router-https-port 8443
 ```
 
 ## ddev reports EPERM/permission errors on settings directories

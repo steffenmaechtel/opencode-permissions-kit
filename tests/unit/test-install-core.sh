@@ -3165,6 +3165,29 @@ else
     fail "port-start block extractable (WO-3 restart pins; empty extraction)"
 fi
 
+# --- #975: the ddev manual hints route through the kit's sudoers helper ---------
+# The old spellings (env-form no-bind-mounts, raw-ddev router ports) rode
+# the stock %sudo path (password); the helper route is the kit's documented
+# developer shape (passwordless — live-probed 2026-12-24, issue #975). The
+# router-ports hint is splice-wrapped inside the WO-3 block above: pinned
+# as both fragments, comment-stripped at grep (the inline block-strip
+# sanction — the WO-3 pins above predate it); the no-bind-mounts hint
+# sits in the ddev phase above it (check_live strips comments itself).
+if printf '%s\n' "$_w3_block" | sed 's/^[[:space:]]*#.*$//' |
+    grep -qF 'sudo -u $OPENCODE_USER $LIBDIR/bin/ddev-as-opencode ""' &&
+    printf '%s\n' "$_w3_block" | sed 's/^[[:space:]]*#.*$//' |
+    grep -qF 'config global --router-http-port 8080 --router-https-port 8443"'; then
+    pass "router-ports hint routes through the ddev helper (#975)"
+else
+    fail "router-ports hint: helper-route fragments missing (#975)"
+fi
+check_live "no-bind-mounts hint routes through the ddev helper (#975)" "$LIB" \
+    -qF 'sudo -u $OPENCODE_USER $LIBDIR/bin/ddev-as-opencode config global --no-bind-mounts'
+check_absent "install-core env-form ddev hint is gone (#975)" "$LIB" \
+    -qF 'sudo -u $OPENCODE_USER env HOME=/home/$OPENCODE_USER'
+check_absent "install-core raw-ddev router-ports hint is gone (#975)" "$LIB" \
+    -qF 'sudo -u $OPENCODE_USER ddev config global --router-http'
+
 # --- #893 WO-A: the bypass-warning append probe is line-anchored -------------
 # A comment mentioning the hook path must not suppress the append (the old
 # substring probe matched prose and silently skipped the hook on every

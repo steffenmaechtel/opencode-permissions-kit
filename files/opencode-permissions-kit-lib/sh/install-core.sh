@@ -1383,7 +1383,7 @@ do_ddev_phase() {
                 2)
                     ui_warn "could not set ddev's no-bind-mounts global — ddev $DDEV_VERSION on docker-rootless"
                     ui_warn "may fail with 'bind mounts can't be used with Docker Rootless'. Fix manually:"
-                    ui_detail "sudo -u $OPENCODE_USER env HOME=/home/$OPENCODE_USER ddev config global --no-bind-mounts"
+                    ui_detail "sudo -u $OPENCODE_USER $LIBDIR/bin/ddev-as-opencode config global --no-bind-mounts"
                     log "ddev no-bind-mounts setup failed (backend=docker-rootless, ddev=$DDEV_VERSION)"
                     ;;
             esac
@@ -1453,7 +1453,8 @@ do_ddev_phase() {
             fi
         else
             ui_detail "skipped — either set the sysctl manually or use higher router ports:"
-            echo "  sudo -u $OPENCODE_USER ddev config global --router-http-port 8080 --router-https-port 8443"
+            echo "  sudo -u $OPENCODE_USER $LIBDIR/bin/ddev-as-opencode ""\
+config global --router-http-port 8080 --router-https-port 8443"
         fi
     fi
 
