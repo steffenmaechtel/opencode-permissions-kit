@@ -67,6 +67,12 @@ arm 2.87.3 ok
 chk_rows="$(grep -E '^check [A-Za-z0-9_]+' "$REPO_ROOT/tests/check-host.sh" | awk '{print $2}')"
 chk_hdr="$(sed -n '/^# Required for the unit suite/,/^# Optional/{/^# Optional/!p;}' "$REPO_ROOT/tests/check-host.sh")"
 chk_miss=""
+# A span that still contains live `check` rows can only come from the
+# end anchor no longer matching (the sed range ran to EOF) — the
+# vacuous green this pin exists to prevent (#1187 a A1): fail loud.
+if printf '%s\n' "$chk_hdr" | grep -q '^check '; then
+    chk_miss="$chk_miss hdr-span(eof-run)"
+fi
 for t in $chk_rows; do
     printf '%s\n' "$chk_hdr" | grep -qE "(^|[^A-Za-z0-9_-])$t([^A-Za-z0-9_-]|$)" || chk_miss="$chk_miss $t"
 done
