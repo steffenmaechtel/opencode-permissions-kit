@@ -1253,9 +1253,11 @@ _settle_tie() { # clock-step guard (#741): spin (bounded) until the
     # up to 2.5 s, ~15/h even idle — #741 journal forensics); in that
     # state a re-fire is git's documented racy-clean behavior, not a
     # heal defect, so wait the step out and let a status re-establish a
-    # strictly-newer index before the quiet assertion runs. The body
-    # never runs on an honest clock: status #1 already stamped a later
-    # second, so the loop condition is false on entry.
+    # strictly-newer index before the quiet assertion runs. The body runs
+    # whenever the invariant is already violated on entry: a backward step
+    # lands it violated, and so does a same-second repair on a fast honest
+    # host (the racy leg's pr-01196 rework removed the sleep that used to
+    # pre-stamp a later second). Both converge inside the bounded spin.
     _st_tries=0
     while [ "$(stat -c %Y "$WORK/zone/repo/.git/index")" \
         -le "$(stat -c %Y "$WORK/zone/repo/f")" ] &&
@@ -1368,9 +1370,10 @@ fi
 # stat-dirty refresh (f's re-stamped mtime differs from the cached
 # stat) or the pure racy re-smudge; post-index-change fires either
 # way. Residual, kept honest: the quiet assert's own sabotage proof
-# (dropping the staging line) rides the warm tie holding, ~98 %/run —
-# an accidental straddle during a sabotage attempt can leave it green
-# (pr-01196 a Q2). The settled half's quiet-guarantee holds on the
+# (dropping the staging line) rides the warm tie holding — all but
+# boundary-crossing sabotage runs redden it; an accidental straddle
+# leaves it green (pr-01196 a Q2; estimate, not a measured rate). The
+# settled half's quiet-guarantee holds on the
 # invariant "index on disk stamped strictly later than f": a backward
 # host-clock step inside the window defeats it (#741), and on a fast
 # host the repair can land inside the add's own second, leaving the
@@ -1380,7 +1383,8 @@ fi
 echo racy >"$WORK/zone/repo/f"
 # force the untied state (#1010) with the fresh-cache leg's own staging
 # idiom: this OLD mtime puts f's cached second strictly below any index
-# write — immune to the add's timing and to backward clock steps
+# write — immune to the add's timing and to backward clock steps that
+# stay inside the backdate window (a ≥ 120 s step re-ties the entry)
 touch -d "@$(($(date +%s) - 120))" "$WORK/zone/repo/f"
 _mgit add f
 _before=$(_mlog)
