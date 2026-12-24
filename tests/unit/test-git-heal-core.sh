@@ -1358,24 +1358,30 @@ fi
 # second, the entry is not racily clean, the status writes nothing and
 # the hook legitimately never fires — the CI-only flake this leg used
 # to bet on (#1010: warm local hosts green while cold CI runners red).
-# The leg therefore FORCES the straddle and repairs it in-arm, making
-# every assert deterministic at second granularity: the untied status
-# must stay quiet (proof the tie really is defeated), then touch -r
-# re-imposes the tie (the index's own mtime onto f) and the next
-# status must fire again — via the stat-dirty refresh (f's re-stamped
-# mtime differs from the cached stat) or the pure racy re-smudge;
-# post-index-change fires either way. The settled half's
-# quiet-guarantee, however, holds only on an honest clock: it is the
-# invariant "index on disk stamped strictly later than f" — a backward
+# The leg therefore FORCES the untied state and repairs it in-arm,
+# making every assert deterministic under the documented clock class
+# (steps below the staging backdate's 120 s — the #741 forensics
+# measured 2.5 s): the untied status must stay quiet (proof the tie
+# really is defeated — f's cached second sits strictly below any
+# index write), then touch -r re-imposes the tie (the index's own
+# mtime onto f) and the next status must fire again — via the
+# stat-dirty refresh (f's re-stamped mtime differs from the cached
+# stat) or the pure racy re-smudge; post-index-change fires either
+# way. Residual, kept honest: the quiet assert's own sabotage proof
+# (dropping the staging line) rides the warm tie holding, ~98 %/run —
+# an accidental straddle during a sabotage attempt can leave it green
+# (pr-01196 a Q2). The settled half's quiet-guarantee holds on the
+# invariant "index on disk stamped strictly later than f": a backward
 # host-clock step inside the window defeats it (#741), and on a fast
 # host the repair can land inside the add's own second, leaving the
 # tie in place. _settle_tie verifies the invariant instead of trusting
-# any sleep and converges past both; the pin below re-imposes the tie
-# to prove the guard discriminates.
+# the status spacing and converges past both; the pin below re-imposes
+# the tie to prove the guard discriminates.
 echo racy >"$WORK/zone/repo/f"
-# force the straddle (#1010): the add now stamps strictly after f's
-# cached second — the state a cold CI runner used to hit by luck
-sleep 1
+# force the untied state (#1010) with the fresh-cache leg's own staging
+# idiom: this OLD mtime puts f's cached second strictly below any index
+# write — immune to the add's timing and to backward clock steps
+touch -d "@$(($(date +%s) - 120))" "$WORK/zone/repo/f"
 _mgit add f
 _before=$(_mlog)
 _mgit status --porcelain >/dev/null
