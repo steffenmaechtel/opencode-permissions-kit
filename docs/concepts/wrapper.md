@@ -183,3 +183,7 @@ opencode major (stamped as `OPENCODE_MAJOR`):
    copy; classified by name — a symlink to either is treated as kit, not
    a bypass).
 3. **Wrapper self-check.** Every wrapper start re-checks both conditions.
+   Only absolute `command -v` results classify (issue #1120): a
+   cwd-relative PATH hit or an alias name would resolve against the
+   wrapper process's cwd — never PATH — so the check stays quiet rather
+   than let a hostile cwd print or suppress the warning.

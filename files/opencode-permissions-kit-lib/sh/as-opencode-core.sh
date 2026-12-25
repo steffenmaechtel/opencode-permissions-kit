@@ -590,19 +590,27 @@ wrapper_path_shadow_warning() {
     # literal bytes -- the pre-#935 compare for that leg).
     # openchamber_guard's kit-symlink check already resolved this
     # way; this is the PATH twin.
-    if [ -n "$RESOLVED" ]; then
-        _psw_kit=0
-        _psw_real="$(readlink -f "$RESOLVED" 2>/dev/null || printf '%s' "$RESOLVED")"
-        case "$_psw_real" in
-            */opencode-permissions-kit/bin/opencode-as-opencode) _psw_kit=1 ;;
-        esac
-        if [ "$_psw_kit" != 1 ] &&
-            [ "$_psw_real" != "${SELF:-}" ] &&
-            [ "$RESOLVED" != "/usr/local/bin/opencode" ]; then
-            note "${YELLOW}WARNING: 'opencode' on this PATH resolves to $RESOLVED, not the kit wrapper.${NC}"
-            note ""
-        fi
-    fi
+    # The /*) gate (the shell-warn twin's #972 a B3 shape, issue #1120):
+    # a non-absolute command -v result (an alias/function name, a
+    # cwd-PATH bare hit — command -v output is operator-influenced via
+    # PATH) is not a PATH shadow verdict and stays quiet. Resolving it
+    # anyway would classify against this process's CWD, never PATH: a
+    # hostile cwd could suppress a real shadow warning or fabricate one.
+    case "$RESOLVED" in
+        /*)
+            _psw_kit=0
+            _psw_real="$(readlink -f "$RESOLVED" 2>/dev/null || printf '%s' "$RESOLVED")"
+            case "$_psw_real" in
+                */opencode-permissions-kit/bin/opencode-as-opencode) _psw_kit=1 ;;
+            esac
+            if [ "$_psw_kit" != 1 ] &&
+                [ "$_psw_real" != "${SELF:-}" ] &&
+                [ "$RESOLVED" != "/usr/local/bin/opencode" ]; then
+                note "${YELLOW}WARNING: 'opencode' on this PATH resolves to $RESOLVED, not the kit wrapper.${NC}"
+                note ""
+            fi
+            ;;
+    esac
 }
 
 # WSL2 exposure check: the drvfs /mnt/c mount runs with the Windows session

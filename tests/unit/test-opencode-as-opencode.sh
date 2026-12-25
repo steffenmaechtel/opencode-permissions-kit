@@ -1099,6 +1099,37 @@ out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-foreign-link") || true
 assert_eq "symlink chained onto a foreign binary -> warns (chain must not over-accept) (#935 W9)" "1" \
     "$(printf '%s' "$out" | grep -c 'not the kit wrapper')"
 
+# --- #1120: the relative-PATH leg -------------------------------------------
+# The W9 drive above plants only ABSOLUTE PATH dirs, so the relative leg is
+# undriven. command -v output is operator-influenced through PATH: with a
+# RELATIVE PATH component it returns a cwd-relative value, and pre-#1120
+# logic resolved it with readlink -f against THIS process's cwd. Both arms
+# run FROM a hostile scratch cwd, so the first arm discriminates the gate
+# itself (the #1117 b-M1 idiom): deleting the /*) guard lets the resolve
+# run cwd-colluded and the verdict flips from quiet to warn.
+mkdir -p "$TMPDIR/psw-hostile/relbin"
+printf '#!/bin/sh\nexit 0\n' >"$TMPDIR/psw-hostile/relbin/opencode"
+chmod 755 "$TMPDIR/psw-hostile/relbin/opencode"
+# psw_run's PATH arg holds the RELATIVE component verbatim — command -v
+# then reports the cwd-relative value the gate exists to refuse.
+out=$(cd "$TMPDIR/psw-hostile" && psw_run "$PSW_KITWRAPPER" relbin) || true
+assert_eq "relative PATH hit -> quiet, never cwd-classified (#1120)" "" "$out"
+# The suppression direction, the issue's probed mechanism: the same
+# relative hit linked onto a kit-SUFFIX-shaped plain file planted in the
+# hostile cwd — readlink -f classifies _psw_kit=1 and the warning dies,
+# cwd-colluded rather than PATH-grounded. Gated and guardless logic are
+# quiet ALIKE here (the verdict flip lives in the arm above), so this arm
+# pins the mechanism, not the gate.
+mkdir -p "$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin" \
+    "$TMPDIR/psw-hostile/relbin2"
+printf '#!/bin/sh\nexit 0\n' \
+    >"$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin/opencode-as-opencode"
+chmod 755 "$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin/opencode-as-opencode"
+ln -s "$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin/opencode-as-opencode" \
+    "$TMPDIR/psw-hostile/relbin2/opencode"
+out=$(cd "$TMPDIR/psw-hostile" && psw_run "$PSW_KITWRAPPER" relbin2) || true
+assert_eq "relative hit resolving kit-shaped from a hostile cwd -> quiet (#1120)" "" "$out"
+
 # --- Container-tool detection from the final merged config (issue #81) ---
 # The wrapper asks opencode itself (`opencode debug config`, run as the
 # opencode user from the cwd) for the session's FINAL permission config and
