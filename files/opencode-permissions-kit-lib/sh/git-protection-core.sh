@@ -442,11 +442,67 @@ _gp_storage_init() {
         return 1
     }
     _gpsi_parent=$(dirname "$_gpsi_stor")
-    if [ "$(stat -c '%G' "$_gpsi_parent" 2>/dev/null)" = "$(_gp_group)" ] &&
-        [ -n "$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>/dev/null)" ]; then
-        ui_warn "storage parent $(printf '%s' "$_gpsi_parent" | tr -d '\000-\037\177') is group-writable for $(_gp_group)"
-        ui_detail "the agent could move the whole storage aside (Phase A w11) — tighten the parent"
+    # The parent check runs BOTH legs with a side file + rc instead of
+    # the raw swallowed verdict probes: the stat group read and the find
+    # -maxdepth 0 probe each used to die silently (a vanished parent —
+    # the stat→find race window —, a non-searchable ancestor,
+    # root-squash) and read as "not group-writable" — the false-clean
+    # direction on a security-visibility row (the agent could move the
+    # whole storage aside). A leg that could not run renders its own
+    # skip row: an unreadable parent must not read as tight, on either
+    # leg. The side file is created before the group gate because both
+    # legs need it: a foreign-group parent now costs one mktemp+rm per
+    # check, and a mktemp-broken host renders the skip row where the
+    # old shape read silent — the honest direction.
+    _gpsi_parent_show="$(printf '%s' "$_gpsi_parent" | tr -d '\000-\037\177')"
+    _gpsi_err=$(mktemp) || _gpsi_err=""
+    if [ -z "$_gpsi_err" ]; then
+        ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
+ (mktemp failed — is \$TMPDIR writable?)"
+        ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
+        return 0
     fi
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_gpsi_err"
+    fi
+    # The stat leg stays the gate, and its own death renders: the group
+    # read runs with the side file + its rc. rc 0 with a foreign group
+    # is the documented clean — the row guards kit-group writability
+    # only (the w11 threat is the agent's own group's write path); rc
+    # nonzero — the parent vanished between dirname and the call, an
+    # ancestor lost search permission, root-squash — read the group as
+    # EMPTY and used to skip the whole check silently: the same
+    # false-clean direction the find probe guards against, on the leg
+    # the issue's own race window names first. stat(2) needs search on
+    # the ancestors only, and the find probe below likewise needs no
+    # read on the target: a mode 000 PARENT passes BOTH legs and reads
+    # legitimately tight with no row — the verdict is computed, not
+    # missed. The skip rows are for legs that could not run: an
+    # unrunnable leg must never read as tight.
+    _gpsi_grp_rc=0
+    _gpsi_grp="$(stat -c '%G' "$_gpsi_parent" 2>"$_gpsi_err")" || _gpsi_grp_rc=$?
+    if [ "$_gpsi_grp_rc" -ne 0 ]; then
+        _gpsi_cause="$(head -1 "$_gpsi_err" | tr -d '\000-\037\177')"
+        ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
+ (stat failed: $_gpsi_cause)"
+        ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
+        rm -f "$_gpsi_err"
+        return 0
+    fi
+    if [ "$_gpsi_grp" = "$(_gp_group)" ]; then
+        _gpsi_rc=0
+        _gpsi_hit=$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>"$_gpsi_err") || _gpsi_rc=$?
+        if [ -n "$_gpsi_hit" ]; then
+            ui_warn "storage parent $_gpsi_parent_show is group-writable for $(_gp_group)"
+            ui_detail "the agent could move the whole storage aside (Phase A w11) — tighten the parent"
+        elif [ -s "$_gpsi_err" ] || [ "$_gpsi_rc" -ne 0 ]; then
+            _gpsi_cause="$(head -1 "$_gpsi_err" | tr -d '\000-\037\177')"
+            ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
+ (probe failed: $_gpsi_cause)"
+            ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
+        fi
+    fi
+    rm -f "$_gpsi_err"
     return 0
 }
 

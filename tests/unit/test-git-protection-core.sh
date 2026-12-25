@@ -163,8 +163,8 @@ check_live "protection: worktree-repair warn renders the stripped path (fragment
     "$CORE" -qF 'worktree repair failed for '
 check_live "protection: worktree-repair strip fragment (#1012 h AH3)" \
     "$CORE" -qF '$(printf '"'"'%s'"'"' "$_gpr_wt" | tr -d'
-check_live "protection: parent-warn row renders the stripped dirname (#1012 h AH4)" \
-    "$CORE" -qF 'storage parent $(printf '"'"'%s'"'"' "$_gpsi_parent" | tr -d'
+check_live "protection: parent-warn row renders the stripped dirname twin (#1012 h AH4)" \
+    "$CORE" -qF 'storage parent $_gpsi_parent_show is group-writable for'
 check_live "protection: reheal-skip row renders the stripped root (fragments, #1012 h AH5)" \
     "$CORE" -qF 'storage reheal skipped'
 check_live "protection: reheal-skip strip fragment (#1012 h AH5)" \
@@ -1148,6 +1148,136 @@ if [ "$(id -u)" != 0 ]; then
     fi
 else
     echo "  SKIP  unreadable-subtree scan-note arm needs a non-root suite user (root reads through 000) (#859)"
+fi
+
+# --- 5b. the storage-parent probe (the #1105 false-clean detector arm) ---------
+# BOTH legs of the parent check render their own skip row when they
+# cannot run (the false-clean direction on a security-visibility row):
+# the stat group read (a vanished parent, a non-searchable ancestor,
+# root-squash) and the -maxdepth 0 find probe (the stat→find race).
+# The dead-LEG arms are driven by OPERAND-KEYED PATH STUBS (the
+# conventions.md stub idiom: real binary baked absolute, unquoted
+# delimiter, every $ escaped): only the marked operand dies, every
+# other find/stat call in the suite delegates — deterministic and
+# root-hermetic. Fixture cost (~65 lines) deliberately exceeds the
+# LOW-severity pin budget: the #1105 triage record prescribes the
+# operand-keyed stub drive class for this exact fix shape
+# (conventions.md "Pin-cost budget", the explicit-prescription arm).
+_find_real="$(command -v find)"
+cat >"$WORK/bin/find" <<EOF
+#!/bin/sh
+if [ "\${GP_FIND_DEAD:-}" = "1" ] && [ "\$1" = "\${GP_FIND_DEAD_PARENT:-}" ]; then
+    echo "find: '\$1': Permission denied (stub)" >&2
+    exit 1
+fi
+exec $_find_real "\$@"
+EOF
+chmod 755 "$WORK/bin/find"
+_stat_real="$(command -v stat)"
+cat >"$WORK/bin/stat" <<EOF
+#!/bin/sh
+if [ "\${GP_STAT_DEAD:-}" = "1" ] && [ "\$3" = "\${GP_STAT_DEAD_PARENT:-}" ]; then
+    echo "stat: cannot stat '\$3' (stub)" >&2
+    exit 1
+fi
+exec $_stat_real "\$@"
+EOF
+chmod 755 "$WORK/bin/stat"
+# The probe fixture sets the conf triple HOST-INDEPENDENTLY: the last
+# earlier `$IC` writer is the #1037 planted-dir restore (DEFAULT_USER +
+# GITDIR_STORAGE only — no OPENCODE keys), so without this write
+# _gp_group would fall back to the canonical 'opencode' group — masked
+# on kit-developer hosts (the user exists there) and fatal on foreign
+# hosts (the CI runner has no opencode user: chown runner:opencode
+# dies). The suite's local convention is per-section conf fixtures;
+# this block writes its own before any drive.
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
+# The probe fixture's arms set the parent mode EXPLICITLY (a mkdir
+# follows the suite umask — 002 on user-private-group hosts makes new
+# dirs group-writable, which would silently turn the tight arms loose).
+mkdir -p "$WORK/sp"
+chmod 775 "$WORK/sp"
+
+# Dead-probe arm: the parent is group-writable (the warn WOULD be due),
+# the find probe dies — the skip row fires instead, the group-writable
+# warn does NOT (a live probe would have warned: the absence leg proves
+# the death was observed), and the storage init itself still succeeds
+# (the probe is advisory to the shape).
+_sp_rc=0
+_sp_out="$(GP_FIND_DEAD=1 GP_FIND_DEAD_PARENT="$WORK/sp" \
+    _core_run "_gp_storage_init $WORK/sp/storage")" || _sp_rc=$?
+_sp_skip=0
+_sp_warn=0
+printf '%s' "$_sp_out" | grep -qF 'group-write check skipped' && _sp_skip=1
+printf '%s' "$_sp_out" | grep -qF 'is group-writable for' && _sp_warn=1
+check "protection: dead storage-parent probe still inits (rc 0)" [ "$_sp_rc" = 0 ]
+check "protection: dead storage-parent probe renders the skip row" [ "$_sp_skip" = 1 ]
+check "protection: dead storage-parent probe never reads as tight (no warn)" \
+    [ "$_sp_warn" = 0 ]
+check "protection: dead-probe arm leaves the storage shape intact" \
+    [ "$(stat -c %a "$WORK/sp/storage")" = "3770" ]
+
+# Healthy-tight control: the same fixture, stub disarmed, parent tight —
+# silent (no skip row, no warn). The capture is rc-masked (a drive death
+# must fail THIS check loudly, never abort the suite mid-way — the
+# pr-00868 partial-assertion class).
+chmod 755 "$WORK/sp"
+_sp_rc=0
+_sp_out="$(_core_run "_gp_storage_init $WORK/sp/storage2")" || _sp_rc=$?
+check "protection: healthy tight parent drive runs (rc 0)" [ "$_sp_rc" = 0 ]
+check "protection: healthy tight parent renders nothing" [ -z "$_sp_out" ]
+
+# Positive control: parent group-writable, stub live — the warn fires
+# (the probe still observes the tight/loose verdict through the stub).
+chmod 775 "$WORK/sp"
+_sp_rc=0
+_sp_out="$(_core_run "_gp_storage_init $WORK/sp/storage3")" || _sp_rc=$?
+_sp_warn=0
+printf '%s' "$_sp_out" | grep -qF 'is group-writable for' && _sp_warn=1
+check "protection: loose parent drive runs (rc 0)" [ "$_sp_rc" = 0 ]
+check "protection: loose parent still warns (stub-neutral probe)" [ "$_sp_warn" = 1 ]
+
+# Stat-death arm (the leg the issue's own race window names first): the
+# parent is group-writable (a live stat would reach the warn through the
+# find probe), the stat group read dies — the skip row fires with the
+# stat cause, the warn does NOT, and the storage init still succeeds.
+chmod 775 "$WORK/sp"
+_sp_rc=0
+_sp_out="$(GP_STAT_DEAD=1 GP_STAT_DEAD_PARENT="$WORK/sp" \
+    _core_run "_gp_storage_init $WORK/sp/storage4")" || _sp_rc=$?
+_sp_stat=0
+_sp_warn=0
+printf '%s' "$_sp_out" | grep -qF 'stat failed' && _sp_stat=1
+printf '%s' "$_sp_out" | grep -qF 'is group-writable for' && _sp_warn=1
+check "protection: dead stat leg still inits (rc 0)" [ "$_sp_rc" = 0 ]
+check "protection: dead stat leg renders its skip row" [ "$_sp_stat" = 1 ]
+check "protection: dead stat leg never reads as tight (no warn)" [ "$_sp_warn" = 0 ]
+check "protection: stat-death arm leaves the storage shape intact" \
+    [ "$(stat -c %a "$WORK/sp/storage4")" = "3770" ]
+
+# Construct pins: the hoisted parent twin and both skip rows (rider-lint
+# canonical shape).
+check_live "protection: parent probe arms the stripped dirname twin" \
+    "$CORE" -qF '_gpsi_parent_show="$(printf'
+check_live "protection: parent skip rows name the skipped check" \
+    "$CORE" -qF 'group-write check skipped'
+check_live "protection: parent skip rows carry the tightness rule" \
+    "$CORE" -qF 'an unreadable parent must not read as tight'
+check_live "protection: parent probe captures the walk rc" \
+    "$CORE" -qF '_gpsi_hit=$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>"$_gpsi_err")'
+check_live "protection: parent mktemp guard names its cause" \
+    "$CORE" -qF 'mktemp failed — is \$TMPDIR writable?'
+check_live "protection: stat-death skip row names the leg" \
+    "$CORE" -qF '(stat failed: $_gpsi_cause)'
+# The parent twin family is count-pinned over the function's own range
+# (the AG1/AG2 form, the AC4 lesson): arming + the four render rows
+# (mktemp guard, group-writable warn, stat-death skip, probe-death skip).
+_gp_c12_n="$(sed -n '/^_gp_storage_init() {/,/^}$/p' "$CORE" | grep -cF '_gpsi_parent_show' || true)"
+if [ "${_gp_c12_n:-0}" -eq 5 ]; then
+    pass "protection: parent twin family renders the stripped dirname (arming + 4)"
+else
+    fail "protection: the parent display family found ${_gp_c12_n:-0} of 5"
 fi
 
 # --- 6. the atomic migrate -----------------------------------------------------------
@@ -5541,5 +5671,7 @@ check "docs: the storage constraints name the live primary group (#996 G3)" \
     grep -qF -- '**live primary group**' "$DOCS_GP_HOWTO"
 check "docs: the pointer ownership rows name the agent-group placeholder (#996 G3)" \
     grep -qF -- '<developer>:<agent-group> 664' "$DOCS_GP_HOWTO"
+check "docs: the storage-parent constraint discloses the skip warning" \
+    grep -qF -- 'prints a skip warning naming the parent' "$DOCS_GP_HOWTO"
 
 suite_done "git-protection core tests"

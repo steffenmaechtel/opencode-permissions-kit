@@ -552,7 +552,19 @@ mode of agent-owned entries to `g+w` and never touches ownership —
 dev-owned entries without group-write are deliberately left alone
 (`opk config handover <project-root>` re-runs the full handover if a tree
 needs more). Heavy generated subtrees (`db_snapshots`, import dumps) are
-pruned. Idempotent and best-effort. Background:
+pruned. Idempotent and best-effort: the heal never fails the calling
+command, but it is not silent — when the tree walk dies (an unreadable
+subtree, a vanished directory), it prints a warn naming the path and
+cause, and the entries the walk could not reach stay unrepaired (re-run
+once the cause is fixed). The warn surfaces on this command and on
+direct helper runs; the automatic per-command heal inside the
+developer's `ddev()` shell function stays silent by its own contract
+(cheap, per-invocation). For tree state, `opk status`'s `ddev share`
+scan reports drift on trees it can read (an unreadable `.ddev` entry
+itself surfaces as a counted row) and deliberately stays silent on
+subtrees it cannot reach and missing roots — the direct check for a
+suspect tree is this command, whose walk-death note names the cause.
+Background:
 [ddev integration](../concepts/ddev-integration.md#team-git-workflows-group-write-on-ddev-created-content).
 
 ## ddev-hosts-add / ddev-hosts-check

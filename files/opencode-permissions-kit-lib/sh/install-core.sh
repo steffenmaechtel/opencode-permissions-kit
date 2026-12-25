@@ -3287,6 +3287,14 @@ do_deploy_phase() {
             return 0
         fi
         [ -d "$_opk_src" ] || return 0
+        # The swallowed stderr on this source-presence probe is a RECORDED
+        # accepted residual (the gate-probe sibling of the false-clean
+        # class, twin of the menu-offer probe at the have-agent-dirs loop
+        # below): a dead ls (an unreadable source, a -d→ls vanish race)
+        # reads as "nothing to migrate" and the migration silently skips.
+        # Cosmetic consumer — the offer is the only surface; a readable
+        # source that stops being readable later reaches the sane-gates,
+        # which warn their own (symlink-class) causes.
         [ -n "$(ls -A "$_opk_src" 2>/dev/null)" ] || return 0
         # Operand gate (review 0.0.39h F1), covering the whole chain incl. the
         # destination leaf and its parent (~/.claude for .claude/skills):
@@ -3515,6 +3523,17 @@ do_deploy_phase() {
         fi
     }
     _opk_have_agent_dirs=false
+    # The ls probe's swallowed stderr is a RECORDED accepted residual
+    # (the gate-probe sibling of the repair/detector false-clean class):
+    # a dead ls (an unreadable dev-home dir, a -d→ls vanish race) reads
+    # as "empty dir" and the migration menu offer silently skips. The
+    # consumer is cosmetic — an OFFER that is not made; the migration is
+    # optional and re-offered on the next install. Nothing louder
+    # happens for this case downstream: the sane-gates below warn
+    # SYMLINK causes, and on local filesystems the root-side copy reads
+    # through an unreadable source rather than failing (a squash-NFS
+    # home is the accepted edge where root CAN be denied — the same
+    # cause class the storage-parent probe names).
     for _opk_d in $MIGRATE_AGENT_DIRS; do
         [ -d "$DEV_HOME/$_opk_d" ] && [ -n "$(ls -A "$DEV_HOME/$_opk_d" 2>/dev/null)" ] &&
             _opk_have_agent_dirs=true
