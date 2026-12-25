@@ -554,8 +554,9 @@ empty-match greps (`grep … || true` where empty output is rc 1), `IFS= read
   wave classes (a docs wave's new process docs, a shipped-code
   feature wave's comment blocks, a fix wave's test narrative)
   authored `(RM-NNNN)` cites into new text where the token is
-  illegal — it belongs to the files the rules audit walks and their
-  metas only — and each paid one pin-10 red cycle at gate time. The
+  illegal — it belongs to the files the rules audit walks, their
+  metas and the INDEX only — and each paid one pin-10 red cycle at
+  gate time. The
   L1–L7 pass greps the wave's own added lines outside the closed
   world (the audit's scope files, their metas, the INDEX) for a bare
   `RM-0` token before the chain runs (the

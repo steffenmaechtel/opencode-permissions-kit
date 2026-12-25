@@ -263,8 +263,8 @@ sessions, one per PR).
   (RM-0143)
 - A docs wave's new prose never cites a rule by its bare RM-ID: the
   `(RM-NNNN)` token is legal only inside the files the rules audit
-  walks and their metas, and prose outside them cites issues, PRs,
-  or file and section instead (the domain rule:
+  walks, their metas and the INDEX, and prose outside them cites
+  issues, PRs, or file and section instead (the domain rule:
   [conventions.md](conventions.md#referencing-house-rules-rm-keys)).
   The demand is authoring-time, not gate-time: the self-application
   sweep greps the wave's own added lines outside the closed world
