@@ -549,6 +549,17 @@ empty-match greps (`grep … || true` where empty output is rc 1), `IFS= read
   duty, `0.0.46a F2`). The fidelity twin — the coupling hides in a
   sibling unit suite, not e2e — is told in
   [test-fidelity.md](test-fidelity.md) §2.
+- **Bare RM-ID citations are swept at pre-commit, not paid at the
+  gate** (2026-12, three sessions — opk-agent-feedback#387): three
+  wave classes (a docs wave's new process docs, a shipped-code
+  feature wave's comment blocks, a fix wave's test narrative)
+  authored `(RM-NNNN)` cites into new text where the token is
+  illegal — it belongs to the files the rules audit walks and their
+  metas only — and each paid one pin-10 red cycle at gate time. The
+  L1–L7 pass greps the wave's own added lines outside the audit's
+  scope files for a bare `RM-0` token before the chain runs (the
+  domain rule: conventions.md, "Referencing house rules"; the
+  docs-wave arm: docs-loop.md, "What doc waves owe").
 
 ## When a rule fails
 

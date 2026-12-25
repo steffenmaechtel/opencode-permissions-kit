@@ -74,11 +74,27 @@ recorded as deferrals>.
 
 After EVERY completed section, append your findings so far to the
 checkpoint file <CHECKPOINT PATH — under /tmp/opencode/<case>/
-<letter>/> (create it at start; one line at launch, one at return —
-your sandbox clock is fine, the main session normalizes). Empty
-sections get a `clean` line. End-synthesis turns are the primary
+<letter>/> (create it at start; one line at launch, one at return).
+Empty sections get a `clean` line. End-synthesis turns are the primary
 failure mode; checkpoints survive them (the checkpoint rules in
 agent/review-concept.md, "Parallel reviewer agents").
+
+Both stamp lines are EXECUTED `date -u` output, appended by the same
+shell call that reads the clock — never a time you remember, estimate
+or believe, never a script variable (`$TS`), never an unexpanded
+`$(date …)` literal:
+
+    printf 'launched %s — <axis letter> <subject>\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> <CHECKPOINT PATH>
+    printf 'returned %s — <status>\n' \
+        "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> <CHECKPOINT PATH>
+
+A hand-composed stamp is a fabricated value — a recorded return stamp
+claimed 14 minutes after its own write, the time estimated because no
+`date` ran. If you cannot run `date`, the line names the window
+unmeasured, never a guess. Stamps order events inside this one
+checkpoint file; all provenance timing is the main session's host
+records, never these lines.
 
 ## Output contract (verbatim requirements)
 

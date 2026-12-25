@@ -136,7 +136,10 @@ BEFORE the fan-out launches.
   overrides upward; never raise the cap yourself (AGENTS.md,
   "Subagent fan-out").
 - Record ONE host timestamp at fan-out start (and later at end);
-  reviewers stamp with their own sandbox clock.
+  reviewer checkpoint stamps are executed `date -u` output appended
+  by the reviewer's own shell call — ordering evidence inside the
+  checkpoint file, never provenance timing
+  ([axis-prompt.md](axis-prompt.md), "Checkpoints").
 - **Async returns: stamp first, read second.** The FIRST action on a
   subagent return notification is the host stamp — `date -u` into
   the case scratch, labeled as that reviewer's return — BEFORE the
@@ -148,8 +151,8 @@ BEFORE the fan-out launches.
 - Budgets: the axis prompt carries ~5/~8 minutes as the
   scope-limiter and that number stays as written; PLANNING (round
   pipelines, targets) uses the observed 8–10 minutes per axis,
-  host-measured only — sandbox clocks drift (review-concept,
-  "Parallel reviewer agents").
+  host-measured only — checkpoint stamps are not trusted
+  measurements (review-concept, "Parallel reviewer agents").
 - **The tree is a shared read substrate while reviewers run**: no
   sabotage spot-checks, no fixes, no writes into the reviewed tree.
   Sabotage windows are before launch, after all reviewers returned,

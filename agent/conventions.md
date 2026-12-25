@@ -945,6 +945,23 @@ Citations in new text name the file and section, never the bare ID:
   generated indexes sit outside the count; of the living files under
   `internal/reviews/`, the README is covered while the
   machine-generated legacy-index is exempt. (RM-0116)
+- The ID token is legal ONLY inside that closed world — the files
+  the rules audit walks (its SCOPE_FILES list in
+  scripts/rules-audit.sh — learnings.md deliberately outside it, out
+  of rule-meta scope by design) plus their meta and INDEX sites; new
+  prose everywhere else in the living tree — shipped files, tests,
+  scripts, docs, records — carries no `(RM-NNNN)` token at all and
+  cites issues, PRs, or file and section instead (pin 10's lane c
+  enforces exactly this shape: no real ID outside refs and meta
+  files). The agent/ pages model the ID idiom everywhere, so a wave
+  that carries the idiom into new comment or docs text pays one red
+  gate cycle for it — three wave classes did, and in none of them
+  did this page's rule reach the authoring step: the docs wave never
+  loads this page, and one code wave's read truncated above this
+  section. The domain therefore rides the authoring surfaces a wave
+  actually reads (docs-loop.md, "What doc waves owe", for docs
+  waves; learnings.md, "Keep doing", for the pre-commit checklist).
+  (opk-agent-feedback#387, three sessions) (RM-0248)
 - Citation-FIXING waves are the prime fourth-site authors: rewording a
   comment that cites a rule invites writing the bare ID into the new
   text (a #606 a Q5 fix did exactly that; the rules-meta pin caught it
