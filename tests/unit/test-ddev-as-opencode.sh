@@ -358,13 +358,15 @@ check "heal: missing target is a clean no-op (exit 0)" [ "$_hmt_rc" = 0 ]
 # the 2>/dev/null and the pipeline rc in the || true — the repair-arm
 # false-clean shape. The helper now captures the walk's stderr in a side
 # file and prints a named warn before the clean exit. The drive is an
-# OPERAND-KEYED find stub (the conventions.md stub idiom: the real
-# binary's absolute path baked at write time, unquoted delimiter, every
-# $ escaped) so the arm is deterministic and root-hermetic — a chmod 000
-# fixture would skip silently for a root suite user. Fixture cost
-# (~45 lines) deliberately exceeds the LOW-severity pin budget: the
-# issues prescribe the stub-drive class for this exact fix shape
-# (conventions.md "Pin-cost budget", the explicit-prescription arm).
+# ENV-KEYED find stub (the conventions.md stub idiom: the real binary's
+# absolute path baked at write time, unquoted delimiter, every $ escaped)
+# — the helper invokes find exactly once per run, so the operand key the
+# git-protection twin needs is unnecessary here; deterministic and
+# root-hermetic either way (a chmod 000 fixture would skip silently for
+# a root suite user). Fixture cost (~45 lines) deliberately exceeds the
+# LOW-severity pin budget: the #1102 triage record names the drive class
+# for this exact fix shape ("dead-walk drive with healthy control";
+# conventions.md "Pin-cost budget", the explicit-prescription arm).
 _find_real="$(command -v find)"
 cat >"$SH_STUB/find" <<EOF
 #!/bin/sh
@@ -453,6 +455,8 @@ check_live "heal: dead-walk note renders the scrubbed operand twin" \
     "$HELPER" -qF '"$_opk_dir_show" '
 check_live "heal: mktemp arm names its cause" \
     "$HELPER" -qF 'healed without walk check'
+check_live "heal: the side file carries the INT/TERM trap pair" \
+    "$HELPER" -qF "trap '_opk_es_cleanup; exit 1' INT TERM"
 
 # Docs pin: the integration concept page discloses the heal's walk-death
 # note (raw docs-pin shape, fragment verified single-line before the gate).

@@ -442,28 +442,49 @@ _gp_storage_init() {
         return 1
     }
     _gpsi_parent=$(dirname "$_gpsi_stor")
-    # The stat leg stays the gate, unchanged: an unreadable parent fails
-    # it exactly like a foreign group, and the probe below runs only for
-    # a parent that READS as the kit group. The find probe runs with a
-    # stderr side file + its own rc instead of the raw 2>/dev/null
-    # verdict probe: a dead probe (the stat→find race, a vanished dir,
-    # root-squash) used to yield empty output and read as "not
-    # group-writable" — the false-clean direction on a security-
-    # visibility row (the agent could move the whole storage aside), so
-    # a probe that could not run renders its own skip row: an
-    # unreadable parent must not read as tight.
+    # The parent check runs BOTH legs with a side file + rc instead of
+    # the raw swallowed verdict probes: the stat group read and the find
+    # -maxdepth 0 probe each used to die silently (the stat→find race,
+    # a vanished parent, a non-searchable ancestor, root-squash) and
+    # read as "not group-writable" — the false-clean direction on a
+    # security-visibility row (the agent could move the whole storage
+    # aside). A leg that could not run renders its own skip row: an
+    # unreadable parent must not read as tight, on either leg.
     _gpsi_parent_show="$(printf '%s' "$_gpsi_parent" | tr -d '\000-\037\177')"
-    if [ "$(stat -c '%G' "$_gpsi_parent" 2>/dev/null)" = "$(_gp_group)" ]; then
-        _gpsi_err=$(mktemp) || _gpsi_err=""
-        if [ -z "$_gpsi_err" ]; then
-            ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
+    _gpsi_err=$(mktemp) || _gpsi_err=""
+    if [ -z "$_gpsi_err" ]; then
+        ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
  (mktemp failed — is \$TMPDIR writable?)"
-            ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
-            return 0
-        fi
-        if command -v _tmp_track >/dev/null 2>&1; then
-            _tmp_track "$_gpsi_err"
-        fi
+        ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
+        return 0
+    fi
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_gpsi_err"
+    fi
+    # The stat leg stays the gate, and its own death renders: the group
+    # read runs with the side file + its rc. rc 0 with a foreign group
+    # is the documented clean (not the kit group, not the agent's
+    # write path); rc nonzero — the parent vanished between dirname
+    # and the call, an ancestor lost search permission, root-squash —
+    # read the group as EMPTY and used to skip the whole check
+    # silently: the same false-clean direction the find probe guards
+    # against, on the leg the issue's own race window names first.
+    # stat(2) needs search on the ancestors only — an unreadable
+    # (mode 000) PARENT is still statable and passes this leg; such
+    # parents fail the find probe below and get ITS skip row. An
+    # unreadable parent must not read as tight, on either leg.
+    _gpsi_grp_rc=0
+    _gpsi_grp="$(stat -c '%G' "$_gpsi_parent" 2>"$_gpsi_err")" || _gpsi_grp_rc=$?
+    if [ "$_gpsi_grp_rc" -ne 0 ]; then
+        _gpsi_cause="$(head -1 "$_gpsi_err" | tr -d '\000-\037\177')"
+        ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
+ (stat failed: $_gpsi_cause)"
+        ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
+        rm -f "$_gpsi_err"
+        return 0
+    fi
+    if [ "$_gpsi_grp" = "$(_gp_group)" ]; then
+        : >"$_gpsi_err"
         _gpsi_rc=0
         _gpsi_hit=$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>"$_gpsi_err") || _gpsi_rc=$?
         if [ -n "$_gpsi_hit" ]; then
@@ -475,8 +496,8 @@ _gp_storage_init() {
  (probe failed: $_gpsi_cause)"
             ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
         fi
-        rm -f "$_gpsi_err"
     fi
+    rm -f "$_gpsi_err"
     return 0
 }
 

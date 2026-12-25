@@ -203,7 +203,11 @@ row is claimed for a tree that was not actually scanned. The
 `opk ensure-shared` heal is equally honest about its limits: when its own
 tree walk dies (an unreadable subtree, a vanished directory), it prints
 a warn naming the path instead of exiting silently, and the entries the
-walk could not reach stay unrepaired.
+walk could not reach stay unrepaired. The note surfaces through
+`opk ensure-shared` and direct helper runs; the automatic heal in the
+`ddev()` hook keeps its silent per-invocation contract — a tree it
+could not walk surfaces through `opk status`'s `ddev share` skip
+warning instead.
 Its fix hint — and the fallback `opk ensure-shared` prints
 when the heal could not run — carry a `<project>/.ddev` placeholder
 instead of the real path, for the same reason as the retry hints above:

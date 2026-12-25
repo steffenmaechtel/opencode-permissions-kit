@@ -123,6 +123,19 @@ if [ "${1:-}" = "--opk-ensure-shared" ]; then
             xargs -0 -r chmod g+w 2>/dev/null || true
     }
     if [ -n "$_opk_dir" ] && [ -d "$_opk_dir" ]; then
+        # INT/TERM between the mktemp below and the rm strands the side
+        # file (the devowned arm's #606 a S3/M2 class): this arm has
+        # exactly one temp, so a registry-less trap pair set before the
+        # mktemp covers it. The EXIT trap cleans the normal exits; the
+        # /dev/null fallback arm must never be rm'd, hence the guard.
+        _opk_es_err=""
+        _opk_es_cleanup() {
+            [ -n "$_opk_es_err" ] && [ "$_opk_es_err" != /dev/null ] &&
+                rm -f -- "$_opk_es_err"
+            return 0
+        }
+        trap _opk_es_cleanup EXIT
+        trap '_opk_es_cleanup; exit 1' INT TERM
         # Display twin (the _dao_home_show idiom): the note rows render
         # the ARGV path scrubbed; the raw value stays the walk operand.
         _opk_dir_show="$(printf '%s' "$_opk_dir" | tr -c 'A-Za-z0-9_./-' '?')"

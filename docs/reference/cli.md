@@ -556,7 +556,12 @@ pruned. Idempotent and best-effort: the heal never fails the calling
 command, but it is not silent — when the tree walk dies (an unreadable
 subtree, a vanished directory), it prints a warn naming the path and
 cause, and the entries the walk could not reach stay unrepaired (re-run
-once the cause is fixed). Background:
+once the cause is fixed). The warn surfaces on this command and on
+direct helper runs; the automatic per-command heal inside the
+developer's `ddev()` shell function stays silent by its own contract
+(cheap, per-invocation) — a tree it could not walk surfaces through
+`opk status`'s `ddev share` scan instead, which renders its own skip
+warning when a tree cannot be scanned. Background:
 [ddev integration](../concepts/ddev-integration.md#team-git-workflows-group-write-on-ddev-created-content).
 
 ## ddev-hosts-add / ddev-hosts-check

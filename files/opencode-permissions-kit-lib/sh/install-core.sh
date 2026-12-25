@@ -3292,8 +3292,9 @@ do_deploy_phase() {
         # class, twin of the menu-offer probe at the have-agent-dirs loop
         # below): a dead ls (an unreadable source, a -d→ls vanish race)
         # reads as "nothing to migrate" and the migration silently skips.
-        # Cosmetic consumer — the copy that follows fails loudly once a
-        # readable source reaches the sane-gates.
+        # Cosmetic consumer — the offer is the only surface; a readable
+        # source that stops being readable later reaches the sane-gates,
+        # which warn their own (symlink-class) causes.
         [ -n "$(ls -A "$_opk_src" 2>/dev/null)" ] || return 0
         # Operand gate (review 0.0.39h F1), covering the whole chain incl. the
         # destination leaf and its parent (~/.claude for .claude/skills):
@@ -3527,9 +3528,10 @@ do_deploy_phase() {
     # a dead ls (an unreadable dev-home dir, a -d→ls vanish race) reads
     # as "empty dir" and the migration menu offer silently skips. The
     # consumer is cosmetic — an OFFER that is not made; the migration is
-    # optional, re-offered on the next install, and an unreadable source
-    # would fail the copy loudly anyway (the agent_home_sane/dev_home_sane
-    # gates warn their own causes below).
+    # optional and re-offered on the next install. Nothing louder
+    # happens for this case downstream: the sane-gates below warn
+    # SYMLINK causes, and the root-side copy reads through an unreadable
+    # source rather than failing.
     for _opk_d in $MIGRATE_AGENT_DIRS; do
         [ -d "$DEV_HOME/$_opk_d" ] && [ -n "$(ls -A "$DEV_HOME/$_opk_d" 2>/dev/null)" ] &&
             _opk_have_agent_dirs=true

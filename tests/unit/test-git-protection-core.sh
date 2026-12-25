@@ -1151,19 +1151,18 @@ else
 fi
 
 # --- 5b. the storage-parent probe (the #1105 false-clean detector arm) ---------
-# A dead find on the storage PARENT (-maxdepth 0 probe) used to read as
-# "not group-writable": empty output under a swallowed 2>/dev/null, the
-# stat→find race's false-clean direction on a security-visibility row.
-# The probe now runs with a stderr side file + rc; a probe that could not
-# run renders its own skip row — an unreadable parent must not read as
-# tight. The dead-probe arm is driven by an OPERAND-KEYED find stub (the
+# BOTH legs of the parent check render their own skip row when they
+# cannot run (the false-clean direction on a security-visibility row):
+# the stat group read (a vanished parent, a non-searchable ancestor,
+# root-squash) and the -maxdepth 0 find probe (the stat→find race).
+# The dead-LEG arms are driven by OPERAND-KEYED PATH STUBS (the
 # conventions.md stub idiom: real binary baked absolute, unquoted
-# delimiter, every $ escaped): only the marked parent dies, every other
-# find call in the suite delegates — deterministic and root-hermetic.
-# Fixture cost (~40 lines) deliberately exceeds the LOW-severity pin
-# budget: the issue prescribes the operand-keyed stub drive for this
-# exact fix shape (conventions.md "Pin-cost budget", the
-# explicit-prescription arm).
+# delimiter, every $ escaped): only the marked operand dies, every
+# other find/stat call in the suite delegates — deterministic and
+# root-hermetic. Fixture cost (~65 lines) deliberately exceeds the
+# LOW-severity pin budget: the #1105 triage record prescribes the
+# operand-keyed stub drive class for this exact fix shape
+# (conventions.md "Pin-cost budget", the explicit-prescription arm).
 _find_real="$(command -v find)"
 cat >"$WORK/bin/find" <<EOF
 #!/bin/sh
@@ -1174,6 +1173,16 @@ fi
 exec $_find_real "\$@"
 EOF
 chmod 755 "$WORK/bin/find"
+_stat_real="$(command -v stat)"
+cat >"$WORK/bin/stat" <<EOF
+#!/bin/sh
+if [ "\${GP_STAT_DEAD:-}" = "1" ] && [ "\$3" = "\${GP_STAT_DEAD_PARENT:-}" ]; then
+    echo "stat: cannot stat '\$3' (stub)" >&2
+    exit 1
+fi
+exec $_stat_real "\$@"
+EOF
+chmod 755 "$WORK/bin/stat"
 # The probe fixture sets the conf triple HOST-INDEPENDENTLY: the storage-
 # derive section above leaves $IC with DEFAULT_USER+GITDIR_STORAGE only,
 # so _gp_group would fall back to the canonical 'opencode' group — masked
@@ -1227,6 +1236,24 @@ printf '%s' "$_sp_out" | grep -qF 'is group-writable for' && _sp_warn=1
 check "protection: loose parent drive runs (rc 0)" [ "$_sp_rc" = 0 ]
 check "protection: loose parent still warns (stub-neutral probe)" [ "$_sp_warn" = 1 ]
 
+# Stat-death arm (the leg the issue's own race window names first): the
+# parent is group-writable (a live stat would reach the warn through the
+# find probe), the stat group read dies — the skip row fires with the
+# stat cause, the warn does NOT, and the storage init still succeeds.
+chmod 775 "$WORK/sp"
+_sp_rc=0
+_sp_out="$(GP_STAT_DEAD=1 GP_STAT_DEAD_PARENT="$WORK/sp" \
+    _core_run "_gp_storage_init $WORK/sp/storage4")" || _sp_rc=$?
+_sp_stat=0
+_sp_warn=0
+printf '%s' "$_sp_out" | grep -qF 'stat failed' && _sp_stat=1
+printf '%s' "$_sp_out" | grep -qF 'is group-writable for' && _sp_warn=1
+check "protection: dead stat leg still inits (rc 0)" [ "$_sp_rc" = 0 ]
+check "protection: dead stat leg renders its skip row" [ "$_sp_stat" = 1 ]
+check "protection: dead stat leg never reads as tight (no warn)" [ "$_sp_warn" = 0 ]
+check "protection: stat-death arm leaves the storage shape intact" \
+    [ "$(stat -c %a "$WORK/sp/storage4")" = "3770" ]
+
 # Construct pins: the hoisted parent twin and both skip rows (rider-lint
 # canonical shape).
 check_live "protection: parent probe arms the stripped dirname twin" \
@@ -1239,6 +1266,17 @@ check_live "protection: parent probe captures the walk rc" \
     "$CORE" -qF '_gpsi_hit=$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>"$_gpsi_err")'
 check_live "protection: parent mktemp guard names its cause" \
     "$CORE" -qF 'mktemp failed — is \$TMPDIR writable?'
+check_live "protection: stat-death skip row names the leg" \
+    "$CORE" -qF '(stat failed: $_gpsi_cause)'
+# The parent twin family is count-pinned over the function's own range
+# (the AG1/AG2 form, the AC4 lesson): arming + the four render rows
+# (mktemp guard, group-writable warn, stat-death skip, probe-death skip).
+_gp_c12_n="$(sed -n '/^_gp_storage_init() {/,/^}$/p' "$CORE" | grep -cF '_gpsi_parent_show' || true)"
+if [ "${_gp_c12_n:-0}" -eq 5 ]; then
+    pass "protection: parent twin family renders the stripped dirname (arming + 4)"
+else
+    fail "protection: the parent display family found ${_gp_c12_n:-0} of 5"
+fi
 
 # --- 6. the atomic migrate -----------------------------------------------------------
 
