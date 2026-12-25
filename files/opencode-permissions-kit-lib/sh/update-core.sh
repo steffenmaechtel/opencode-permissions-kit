@@ -2125,6 +2125,14 @@ update_binary_upgrade() {
                     # fallback (the b-S1 accepted shape).
                     _sb_disp="$(printf '%s' "$SYSTEM_BIN" | tr -c 'A-Za-z0-9_./-' '?')"
                     _ubt_disp="$(printf '%s' "$_ubu_tail" | tr -d '\000-\037\177')"
+                    # Candidate cleanup before the abort (#1152): the raw
+                    # return skipped the function's tail cleanup and left
+                    # the staging dir -- the downloaded candidate included
+                    # -- in the host $TMPDIR on every aborted upgrade.
+                    rm -rf "$TMP"
+                    TMP=""
+                    _BIN_TMP=""
+                    SRC=""
                     echo "error: pre-upgrade backup of $_sb_disp failed — binary upgrade aborted, $_ubt_disp" >&2
                     log "opencode binary upgrade aborted: pre-upgrade backup copy FAILED"
                     return 1

@@ -89,6 +89,13 @@ TMPDIR=$(mktemp -d)
 # #314 a F4's class sweep); the receiver-completeness probe below keeps
 # the list honest from here on.
 _trap_cleanup() {
+    # Chain the harness work registry cleanup (#1152): the suite keeps
+    # its own trap (unconverted, the raw-mktemp receiver idiom), which
+    # replaced the harness's central trap -- but hostile_stdio_python
+    # (the #510 wrapper bin below) still registers its dir into the
+    # registry FILE, whose collector was disarmed. Without this chain
+    # every run leaked the registry file plus the python3 stub dir.
+    _work_cleanup
     rm -rf "${TMPDIR:-}" "${WF:-}" "${SH_STUB:-}" "${SH:-}" \
         "${DF_STUB:-}" "${DF:-}" "${DFW:-}" "${CONF:-}" "${VCHAIN:-}" \
         "${HWORK:-}" "${HRH:-}" "${BH:-}" "${DFH:-}" "${DFH2:-}" \
@@ -127,6 +134,17 @@ _opk_recv_check() {
 }
 check "trap cleanup lists every mktemp receiver (receiver completeness)" \
     _opk_recv_check "$(readlink -f "$0")"
+
+# The registry chain pin (#1152): hostile_stdio_python registers its
+# wrapper dir into the harness registry FILE, whose central trap this
+# suite's own trap replaced -- the _work_cleanup chain line is what
+# collects it. Extraction leg rides live_src in the parent (conventions.md
+# "Source-counting pins": no live_src inside sh -c).
+if live_src "$(readlink -f "$0")" | awk '/^_trap_cleanup\(\)/,/^}/' | grep -qF '_work_cleanup'; then
+    pass "trap cleanup chains the harness work registry (#1152)"
+else
+    fail "trap cleanup must chain the harness work registry (_work_cleanup) -- the #510 stub dir registers there (#1152)"
+fi
 
 echo ""
 echo "ddev-as-opencode Tests (DDEV-WORKING §7)"
