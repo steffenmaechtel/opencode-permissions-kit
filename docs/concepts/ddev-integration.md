@@ -205,9 +205,10 @@ tree walk dies (an unreadable subtree, a vanished directory), it prints
 a warn naming the path instead of exiting silently, and the entries the
 walk could not reach stay unrepaired. The note surfaces through
 `opk ensure-shared` and direct helper runs; the automatic heal in the
-`ddev()` hook keeps its silent per-invocation contract — a tree it
-could not walk surfaces through `opk status`'s `ddev share` skip
-warning instead.
+`ddev()` hook keeps its silent per-invocation contract. `opk status`
+reports share drift for trees it can read and deliberately stays silent
+on unreadable subtrees and missing roots — the direct check for a
+suspect tree is `opk ensure-shared` (the walk-death note).
 Its fix hint — and the fallback `opk ensure-shared` prints
 when the heal could not run — carry a `<project>/.ddev` placeholder
 instead of the real path, for the same reason as the retry hints above:

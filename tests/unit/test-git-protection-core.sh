@@ -1183,13 +1183,15 @@ fi
 exec $_stat_real "\$@"
 EOF
 chmod 755 "$WORK/bin/stat"
-# The probe fixture sets the conf triple HOST-INDEPENDENTLY: the storage-
-# derive section above leaves $IC with DEFAULT_USER+GITDIR_STORAGE only,
-# so _gp_group would fall back to the canonical 'opencode' group — masked
-# on kit-developer hosts (the user exists there) and fatal on foreign
-# hosts (the CI runner has no opencode user: chown runner:opencode dies).
-# The suite's local convention is per-section conf fixtures; this block
-# writes its own before any drive.
+# The probe fixture sets the conf triple HOST-INDEPENDENTLY: the last
+# earlier `$IC` writer is the #932 stale-group fixture (its
+# OPENCODE_USER/OPENCODE_GROUP values cannot survive their own shape
+# gates), so without this write _gp_group would fall back to the
+# canonical 'opencode' group — masked on kit-developer hosts (the user
+# exists there) and fatal on foreign hosts (the CI runner has no
+# opencode user: chown runner:opencode dies). The suite's local
+# convention is per-section conf fixtures; this block writes its own
+# before any drive.
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
     "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 # The probe fixture's arms set the parent mode EXPLICITLY (a mkdir
@@ -1230,6 +1232,7 @@ check "protection: healthy tight parent renders nothing" [ -z "$_sp_out" ]
 # Positive control: parent group-writable, stub live — the warn fires
 # (the probe still observes the tight/loose verdict through the stub).
 chmod 775 "$WORK/sp"
+_sp_rc=0
 _sp_out="$(_core_run "_gp_storage_init $WORK/sp/storage3")" || _sp_rc=$?
 _sp_warn=0
 printf '%s' "$_sp_out" | grep -qF 'is group-writable for' && _sp_warn=1

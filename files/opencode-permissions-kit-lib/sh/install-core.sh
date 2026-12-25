@@ -3530,8 +3530,10 @@ do_deploy_phase() {
     # consumer is cosmetic — an OFFER that is not made; the migration is
     # optional and re-offered on the next install. Nothing louder
     # happens for this case downstream: the sane-gates below warn
-    # SYMLINK causes, and the root-side copy reads through an unreadable
-    # source rather than failing.
+    # SYMLINK causes, and on local filesystems the root-side copy reads
+    # through an unreadable source rather than failing (a squash-NFS
+    # home is the accepted edge where root CAN be denied — the same
+    # cause class the storage-parent probe names).
     for _opk_d in $MIGRATE_AGENT_DIRS; do
         [ -d "$DEV_HOME/$_opk_d" ] && [ -n "$(ls -A "$DEV_HOME/$_opk_d" 2>/dev/null)" ] &&
             _opk_have_agent_dirs=true

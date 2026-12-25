@@ -559,9 +559,11 @@ cause, and the entries the walk could not reach stay unrepaired (re-run
 once the cause is fixed). The warn surfaces on this command and on
 direct helper runs; the automatic per-command heal inside the
 developer's `ddev()` shell function stays silent by its own contract
-(cheap, per-invocation) — a tree it could not walk surfaces through
-`opk status`'s `ddev share` scan instead, which renders its own skip
-warning when a tree cannot be scanned. Background:
+(cheap, per-invocation). For tree state, `opk status`'s `ddev share`
+scan reports drift on trees it can read and deliberately stays silent
+on unreadable subtrees and missing roots — the direct check for a
+suspect tree is this command, whose walk-death note names the cause.
+Background:
 [ddev integration](../concepts/ddev-integration.md#team-git-workflows-group-write-on-ddev-created-content).
 
 ## ddev-hosts-add / ddev-hosts-check

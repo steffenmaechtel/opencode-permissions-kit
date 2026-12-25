@@ -444,12 +444,16 @@ _gp_storage_init() {
     _gpsi_parent=$(dirname "$_gpsi_stor")
     # The parent check runs BOTH legs with a side file + rc instead of
     # the raw swallowed verdict probes: the stat group read and the find
-    # -maxdepth 0 probe each used to die silently (the stat→find race,
-    # a vanished parent, a non-searchable ancestor, root-squash) and
-    # read as "not group-writable" — the false-clean direction on a
-    # security-visibility row (the agent could move the whole storage
-    # aside). A leg that could not run renders its own skip row: an
-    # unreadable parent must not read as tight, on either leg.
+    # -maxdepth 0 probe each used to die silently (a vanished parent —
+    # the stat→find race window —, a non-searchable ancestor,
+    # root-squash) and read as "not group-writable" — the false-clean
+    # direction on a security-visibility row (the agent could move the
+    # whole storage aside). A leg that could not run renders its own
+    # skip row: an unreadable parent must not read as tight, on either
+    # leg. The side file is created before the group gate because both
+    # legs need it: a foreign-group parent now costs one mktemp+rm per
+    # check, and a mktemp-broken host renders the skip row where the
+    # old shape read silent — the honest direction.
     _gpsi_parent_show="$(printf '%s' "$_gpsi_parent" | tr -d '\000-\037\177')"
     _gpsi_err=$(mktemp) || _gpsi_err=""
     if [ -z "$_gpsi_err" ]; then
@@ -463,15 +467,17 @@ _gp_storage_init() {
     fi
     # The stat leg stays the gate, and its own death renders: the group
     # read runs with the side file + its rc. rc 0 with a foreign group
-    # is the documented clean (not the kit group, not the agent's
-    # write path); rc nonzero — the parent vanished between dirname
-    # and the call, an ancestor lost search permission, root-squash —
-    # read the group as EMPTY and used to skip the whole check
-    # silently: the same false-clean direction the find probe guards
-    # against, on the leg the issue's own race window names first.
-    # stat(2) needs search on the ancestors only — an unreadable
-    # (mode 000) PARENT is still statable and passes this leg; such
-    # parents fail the find probe below and get ITS skip row. An
+    # is the documented clean — the row guards kit-group writability
+    # only (the w11 threat is the agent's own group's write path); rc
+    # nonzero — the parent vanished between dirname and the call, an
+    # ancestor lost search permission, root-squash — read the group as
+    # EMPTY and used to skip the whole check silently: the same
+    # false-clean direction the find probe guards against, on the leg
+    # the issue's own race window names first. stat(2) needs search on
+    # the ancestors only, and the find probe below likewise needs no
+    # read on the target: a mode 000 PARENT passes BOTH legs and reads
+    # legitimately tight with no row — the verdict is computed, not
+    # missed. The skip rows are for legs that could not run; an
     # unreadable parent must not read as tight, on either leg.
     _gpsi_grp_rc=0
     _gpsi_grp="$(stat -c '%G' "$_gpsi_parent" 2>"$_gpsi_err")" || _gpsi_grp_rc=$?
@@ -484,7 +490,6 @@ _gp_storage_init() {
         return 0
     fi
     if [ "$_gpsi_grp" = "$(_gp_group)" ]; then
-        : >"$_gpsi_err"
         _gpsi_rc=0
         _gpsi_hit=$(find "$_gpsi_parent" -maxdepth 0 -perm -g+w 2>"$_gpsi_err") || _gpsi_rc=$?
         if [ -n "$_gpsi_hit" ]; then
