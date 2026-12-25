@@ -831,7 +831,6 @@ _cb902_frag="$(awk -v s='Observed append (#902 sweep): a failing write' -v t='lo
 _cb902_run() { # sets _cb902_out / _cb902_rc
     _cb902_rc=0
     _cb902_out=$(sh -c '
-        log() { :; }
         user=demouser start=100000 count=65534
         file="$1"
         eval "$2"
@@ -868,7 +867,6 @@ _cb902_gate_run() { # sets _cb902_out / _cb902_rc; evals INSIDE a function —
     # exits rc 0 under dash but errors rc 2 under bash-as-sh (round b B3)
     _cb902_rc=0
     _cb902_out=$(sh -c '
-        log() { :; }
         user=demouser
         file="$1"
         GATE_FRAG="$2"

@@ -1757,7 +1757,6 @@ if [ -n "$_brb_fn" ]; then
             ui_success() { :; }
             ui_detail() { :; }
             ui_warn() { :; }
-            log() { :; }
             grep() { command grep "$@"; }
             eval "$_brb_fn"
             update_redeploy_wsl_bridge
@@ -1803,7 +1802,6 @@ if [ -n "$_brb_fn" ]; then
             ui_success() { :; }
             ui_detail() { :; }
             ui_warn() { :; }
-            log() { :; }
             grep() { command grep "$@"; }
             eval "$1"
             update_redeploy_wsl_bridge
