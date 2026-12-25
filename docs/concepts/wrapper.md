@@ -179,11 +179,13 @@ opencode major (stamped as `OPENCODE_MAJOR`):
 2. **Shell-start warning.** A hook in `~/.bashrc`, `~/.zshrc`, `~/.profile`
    and the profile.d script prints a loud warning when a real
    `~/.opencode/bin/opencode` exists or `command -v opencode` resolves to
-   anything but a kit-tree wrapper path (a deployed install or a checkout
-   copy; classified by name — a symlink to either is treated as kit, not
-   a bypass).
+   an absolute path that is not a kit-tree wrapper (a deployed install or
+   a checkout copy; classified by name — a symlink to either is treated
+   as kit, not a bypass; non-absolute results stay quiet, see item 3).
 3. **Wrapper self-check.** Every wrapper start re-checks both conditions.
    Only absolute `command -v` results classify (issue #1120): a
    cwd-relative PATH hit or an alias name would resolve against the
    wrapper process's cwd — never PATH — so the check stays quiet rather
-   than let a hostile cwd print or suppress the warning.
+   than let a hostile cwd print or suppress the warning. A genuine
+   shadow delivered through a relative PATH entry is outside the check's
+   reach: quiet is the deterministic verdict, not a safety statement.

@@ -590,7 +590,7 @@ wrapper_path_shadow_warning() {
     # literal bytes -- the pre-#935 compare for that leg).
     # openchamber_guard's kit-symlink check already resolved this
     # way; this is the PATH twin.
-    # The /*) gate (the shell-warn twin's #972 a B3 shape, issue #1120):
+    # The /*) gate (the shell-warn gate's #972 a B3 shape, issue #1120):
     # a non-absolute command -v result (an alias/function name, a
     # cwd-PATH bare hit — command -v output is operator-influenced via
     # PATH) is not a PATH shadow verdict and stays quiet. Resolving it

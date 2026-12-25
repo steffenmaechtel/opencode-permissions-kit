@@ -1039,6 +1039,7 @@ fi
 psw_run() {
     _psw_self="$1"
     _psw_dir="$2"
+    _psw_pre="${3:-}"
     (
         PATH="$_psw_dir:$PSW_UTILS"
         RED='' GREEN='' CYAN='' YELLOW='W:' NC=''
@@ -1046,6 +1047,10 @@ psw_run() {
         note() { if [ -n "$1" ]; then _psw_notes="$_psw_notes
 $1"; fi; }
         SELF="$_psw_self"
+        # Arm-local pre-body (#1204 a Q2): eval'd after the block, before
+        # the call — e.g. a shell function that makes command -v print
+        # the bare name. Empty for every W9 arm.
+        [ -z "$_psw_pre" ] || eval "$_psw_pre"
         # Guarded call (the oc_run precedent): an empty PSW_BLOCK
         # (extraction drift) never defines the function; the
         # warning-expectation arms red on their own and the quiet arms
@@ -1129,6 +1134,13 @@ ln -s "$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin/opencode-as-opencod
     "$TMPDIR/psw-hostile/relbin2/opencode"
 out=$(cd "$TMPDIR/psw-hostile" && psw_run "$PSW_KITWRAPPER" relbin2) || true
 assert_eq "relative hit resolving kit-shaped from a hostile cwd -> quiet (#1120)" "" "$out"
+# The bare-name leg (#1204 a Q2): a shell FUNCTION named opencode makes
+# command -v print the bare name (the twin's #972 a B3 arm shape,
+# test-bypass-guard.sh:161) — the gate refuses it like every
+# non-absolute result. Discriminating: with the gate deleted, the bare
+# name readlink-resolves against this cwd and the warning prints.
+out=$(psw_run "$PSW_KITWRAPPER" "$PSW_UTILS" 'opencode() { :; }') || true
+assert_eq "bare-name command -v hit (shell function) -> quiet (#1204 a Q2)" "" "$out"
 
 # --- Container-tool detection from the final merged config (issue #81) ---
 # The wrapper asks opencode itself (`opencode debug config`, run as the
