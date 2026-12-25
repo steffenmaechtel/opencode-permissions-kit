@@ -700,8 +700,15 @@ doctor_git_heal() {
     # GH_GITCONFIG_XDG are the unit-suite overrides.
     _dgh_state=unknown
     _dgh_cur=""
+    # #1157 A12 (the status-core twin's flag): an empty home capture is
+    # the getent cause — the unknown arm names it, never the dual-cause
+    # gitconfig row.
+    _dgh_unres=0
     if [ -n "$_dgh_dev" ]; then
         _dgh_home=$(getent passwd "$_dgh_dev" 2>/dev/null | cut -d: -f6)
+        if [ -z "$_dgh_home" ]; then
+            _dgh_unres=1
+        fi
         _dgh_gc="${GH_GITCONFIG:-$_dgh_home/.gitconfig}"
         _dgh_xgc="${GH_GITCONFIG_XDG:-$_dgh_home/.config/git/config}"
         if [ -n "$_dgh_home" ] && { [ -r "$_dgh_gc" ] || [ -r "$_dgh_xgc" ]; }; then
@@ -750,9 +757,17 @@ doctor_git_heal() {
         unknown)
             # #857 a F7: both degrade causes named (unreadable gitconfig
             # and the multi-valued carrier), with the inspection form.
-            ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
-            ui_detail "or core.hooksPath is defined more than once:"
-            ui_detail "inspect with: git config -f <file> --get-all core.hooksPath"
+            # #1157 A12 twin: an empty home capture names getent instead
+            # (counted degradation, the status-core twin's row; the name
+            # rides _dgh_devshow, already stripped above).
+            if [ "$_dgh_unres" -eq 1 ]; then
+                ui_kv_warn "git-heal" "unknown — home of '$_dgh_devshow' unresolvable""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
+            else
+                ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
+                ui_detail "or core.hooksPath is defined more than once:"
+                ui_detail "inspect with: git config -f <file> --get-all core.hooksPath"
+            fi
             ;;
     esac
     # Lockout classification for THIS project's main checkout. The row

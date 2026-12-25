@@ -538,6 +538,56 @@ else
     fail "doctor git-heal: multi-carrier mapping leg (out=$(printf '%s' "$_out" | head -3)) (#857 b B6)"
 fi
 rm -rf "${WORK:?}/dgh-multi"
+
+# --- the unresolvable-home unknown arm (#1157 A12 twin) ----------------------------
+# A DEFAULT_USER with no passwd entry empties the getent capture — the
+# doctor twin must name THAT cause in a counted warn row, never the
+# dual-cause gitconfig row. Everything stages in a DEDICATED fixture dir
+# (the shared dgh/install.conf stays the later blocks' property), the
+# pieces ride complete and DOCTOR_ROOT has no .git (lockout rows stay
+# silent), so the tally line is exactly 1: the row is ui_kv_warn and the
+# doctor verdict reads this counter.
+mkdir -p "${WORK:?}/dgh-unres/lib/git-heal/hooks" "${WORK:?}/dgh-unres/empty"
+cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/heal-index-head" \
+    "${WORK:?}/dgh-unres/lib/git-heal/"
+for _h in post-merge post-checkout post-rewrite post-index-change post-commit; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/hooks/$_h" \
+        "${WORK:?}/dgh-unres/lib/git-heal/hooks/"
+done
+printf 'DEFAULT_USER=no-such-user-1157\nOPENCODE_USER=opencode-dgh-agent\n' \
+    >"${WORK:?}/dgh-unres/install.conf"
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_LIBDIR="$WORK/dgh-unres/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$_dgh_repo_lib/sh/git-heal-core.sh"
+        export GH_STORAGE="$WORK/dgh-unres/ptstor" GH_CONF_RELAX=1
+        INSTALL_CONF="$WORK/dgh-unres/install.conf"
+        DOCTOR_ROOT="$WORK/dgh-unres/empty"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+        printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q "home of 'no-such-user-1157' unresolvable" &&
+    printf '%s' "$_out" | grep -q 'fix: install the getent provider' &&
+    ! printf '%s' "$_out" | grep -q 'defined more than once' &&
+    ! printf '%s' "$_out" | grep -q 'ON — developer git ops re-pin' &&
+    printf '%s' "$_out" | grep -q '^tally=1$'; then
+    pass "doctor git-heal: an unresolvable home names getent in ONE counted warn row (#1157 A12)"
+else
+    fail "doctor git-heal: unresolvable-home leg (out=$(printf '%s' "$_out" | head -4)) (#1157 A12)"
+fi
+check_live "doctor git-heal: the unres row literal rides the source, fragment 1 (#1157 A12)" \
+    "$LIB" -qF "unknown — home of '\$_dgh_devshow' unresolvable"
+check_live "doctor git-heal: the unres row literal rides the source, fragment 2 (#1157 A12)" \
+    "$LIB" -qF 'fix: install the getent provider'
+check_live "doctor git-heal: the unres flag keys off the empty capture (#1157 A12)" \
+    "$LIB" -qF '_dgh_unres=1'
+rm -rf "${WORK:?}/dgh-unres"
 # B3: the doctor twin's behavioral rc table (the status twin has the
 # 4/4 drive; the doctor twin shipped source-pinned only, so a future
 # semantic drift reds nothing — #857 b B3). set -e suite: the house

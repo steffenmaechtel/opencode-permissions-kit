@@ -1489,12 +1489,43 @@ $(printf '%s' "$_gprs_stor" | tr -d '\000-\037\177')"
 # also keep a planted fsmonitor from running as the dev).
 _gp_devgit() {
     if [ "$(id -u)" -eq 0 ]; then
-        _gpdg_home=$(getent passwd "$(_gp_devuser)" 2>/dev/null | cut -d: -f6) ||
-            true
+        _gpdg_user=$(_gp_devuser) || true
+        # _gp_devuser renders its refusal through ui_error (stdout), so a
+        # conf-broken capture carries that TEXT, not a user name — shape-
+        # re-gate it: garbage becomes an empty user, and the captured
+        # refusal forwards to stderr where the operator can see it (the
+        # old spelling let the refusal ride sudo's -u operand invisibly).
+        case "$_gpdg_user" in
+            *[!A-Za-z0-9_.-]* | [.-]* | *[.])
+                [ -z "$_gpdg_user" ] || printf '%s\n' "$_gpdg_user" >&2
+                _gpdg_user=""
+                ;;
+        esac
+        _gpdg_home=""
+        if [ -n "$_gpdg_user" ]; then
+            _gpdg_home=$(getent passwd "$_gpdg_user" 2>/dev/null | cut -d: -f6) ||
+                true
+        fi
         if [ -n "$_gpdg_home" ]; then
-            sudo -u "$(_gp_devuser)" env HOME="$_gpdg_home" git "$@"
+            sudo -u "$_gpdg_user" env HOME="$_gpdg_home" git "$@"
         else
-            sudo -u "$(_gp_devuser)" git "$@"
+            # #1157 A11: on an empty capture the env HOME= hop is lost and
+            # the leg resolves ROOT's gitconfig under HOME-preserving
+            # sudoers (700 /root fails every leg, #754 b D4). The leg
+            # still runs hop-less (degrade, not refuse) — but the cause
+            # is named BEFORE the git leg: on the _gp_verify capture
+            # (2>&1 into the variable) this row is the first stderr line
+            # the failure renders, so the operator-facing cause is the
+            # getent loss, not the bare git error. stderr, never stdout
+            # (this function's stdout is the data channel), UI_SILENT-
+            # gated like ddev_migrate_home's note (the one-line report
+            # contract). An empty _gpdg_user means the conf reader
+            # already refused loud — no second misnamed row.
+            if [ -n "$_gpdg_user" ] && [ "${UI_SILENT:-0}" != 1 ]; then
+                printf "git-protection: cannot resolve the home of %s (getent missing/broken""\
+ or no passwd entry) — git runs without the HOME= hop\n" "$_gpdg_user" >&2
+            fi
+            sudo -u "$_gpdg_user" git "$@"
         fi
     else
         git "$@"

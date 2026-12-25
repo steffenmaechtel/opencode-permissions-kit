@@ -564,6 +564,13 @@ status_section_git_heal() {
     # wrong state for XDG-only homes. GH_GITCONFIG / GH_GITCONFIG_XDG
     # are the unit-suite overrides.
     _st_gh_home=$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6)
+    # #1157 A12: an empty capture means the home itself is unresolvable
+    # (getent missing/broken or no passwd entry) — the unknown arm then
+    # names THAT cause instead of the dual-cause gitconfig row.
+    _st_gh_unres=0
+    if [ -z "$_st_gh_home" ]; then
+        _st_gh_unres=1
+    fi
     _st_gh_gc="${GH_GITCONFIG:-$_st_gh_home/.gitconfig}"
     _st_gh_xgc="${GH_GITCONFIG_XDG:-$_st_gh_home/.config/git/config}"
     _st_gh_state=unknown
@@ -615,9 +622,19 @@ status_section_git_heal() {
             # #857 a F7: the state word cannot carry the cause (unreadable
             # gitconfig AND multi-valued carrier both degrade to unknown) —
             # the row names both causes and renders the inspection form.
-            ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
-            ui_detail "or core.hooksPath is defined more than once:"
-            ui_detail "inspect with: git config -f <file> --get-all core.hooksPath"
+            # #1157 A12: an EMPTY home capture is a third unknown cause —
+            # getent, not the gitconfig — and gets its own row (counted
+            # degradation, the OpenChamber skip row's posture at :384;
+            # the conf-derived name prints stripped, the #870 a A1 class).
+            if [ "$_st_gh_unres" -eq 1 ]; then
+                _st_gh_unres_show="$(printf '%s' "$DEFAULT_USER" | tr -d '\000-\037\177')"
+                ui_kv_warn "git-heal" "unknown — home of '$_st_gh_unres_show' unresolvable""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
+            else
+                ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
+                ui_detail "or core.hooksPath is defined more than once:"
+                ui_detail "inspect with: git config -f <file> --get-all core.hooksPath"
+            fi
             ;;
     esac
     # Per-gitdir lockout rows: dev-owned operands under a sticky .git
