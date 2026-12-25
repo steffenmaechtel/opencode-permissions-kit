@@ -747,7 +747,13 @@ waves (#496 a B1, #498, #519: `_rule2_batch`, `_rule1_batch`,
   per presence leg, `check_absent` for absence legs — and the
   beyond-suite census live in issue #1129
   (opk-agent-feedback#120, three sessions: PR #866 round a fix
-  wave, pr-00868 round a, pr-01127 rounds a-c). (RM-0246)
+  wave, pr-00868 round a, pr-01127 rounds a-c). The census is
+  standing now: the canonical walker `tests/unit/lib/leg_census.py`
+  (rider_detect's pinned joiner/tokenizer reused, single-sourced)
+  sweeps every tracked test script, and the tree-wide zero pin
+  `tests/unit/test-leg-census.sh` fails the suite on a new blind
+  leg — a regression lands as a red census row instead of waiting
+  for the next manual census (opk-agent-feedback#433). (RM-0246)
 
 ## Named-cause failure guards (shipped runners)
 

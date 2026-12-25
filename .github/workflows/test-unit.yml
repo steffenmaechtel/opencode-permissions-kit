@@ -222,6 +222,8 @@ jobs:
         run: ./tests/unit/test-harness.sh
       - name: Run rider lint tests (issue #460)
         run: ./tests/unit/test-rider-lint.sh
+      - name: Run blind-leg census gate (opk-agent-feedback#433)
+        run: ./tests/unit/test-leg-census.sh
       - name: Run stdin-run caller-dir anchor tests (issue #405)
         run: ./tests/unit/test-stdin-anchor.sh
       - name: Run browser bridge tests
