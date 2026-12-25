@@ -687,6 +687,84 @@ else
     fail "binary abort tail must be mode-true (only-binary out=$_ubm_out full out=$_ubm_full_out) (#1040 R-d1)"
 fi
 
+# --- 16b-pin. the abort arm cleans the candidate staging dir (#1152) ------------
+# The pre-upgrade backup-copy abort used to `return 1` straight past the
+# function's tail cleanup, stranding the candidate staging dir -- the
+# downloaded binary included -- in the host $TMPDIR. The two 16b drives
+# above stub the fetch (nothing lands under $TMP), so their pins could not
+# see the leak; this arm drives the same abort with a download shape that
+# WRITES into $TMP (TMPDIR inside the registered $WORK) and asserts the
+# scratch TMPDIR is empty afterwards.
+_ubm_lk_td="$WORK/ubm-lk-tmpdir"
+mkdir -p "$_ubm_lk_td"
+_ubm_lk_out=$(
+    TMPDIR="$_ubm_lk_td" sh -c '
+        set -eu
+        ONLY_BINARY=true
+        BINARY_PATH=""
+        UPGRADE_VERSION=""
+        SYSTEM_BIN="$1/ubm-bin-opencode"
+        UPD_BACKUP_ROOT="$1/updbackups-lk"
+        ui_section() { :; }
+        ui_detail() { :; }
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        . "$2"
+        copy_binary_atomic() { return 1; }
+        current_opencode_major() { echo 1; }
+        resolve_latest_opencode_version() { echo "1.9.9"; }
+        fetch_opencode_version() { mkdir -p "$1/dl" && printf "c\n" >"$1/dl/candidate" && echo "$1/dl/candidate"; }
+        install_binary() { echo "INSTALL_BIN"; return 0; }
+        update_binary_upgrade
+    ' _ "$WORK" "$LIB" 2>&1
+) || true
+if printf '%s\n' "$_ubm_lk_out" | grep -qF 'binary upgrade aborted, nothing changed' &&
+    [ -z "$(find "$_ubm_lk_td" -mindepth 1 -print -quit 2>/dev/null)" ]; then
+    pass "binary abort arm cleans the candidate staging dir (#1152)"
+else
+    fail "binary abort arm leaked the candidate staging dir (leftover=$(find "$_ubm_lk_td" -mindepth 1 2>/dev/null | head -3) out=$_ubm_lk_out) (#1152)"
+fi
+
+# --- 16b-pin b. the abort arm survives a failing cleanup rm (#1209 a B1) --------
+# update.sh calls the function bare under set -eu, and inside the final
+# compound of an AND-OR list a failing simple command kills the whole run
+# (probed dash + bash, pr-1209 round a): an unguarded rm would collapse the
+# abort's rc-1 contract into rm's rc and swallow the diagnostic. This drive
+# FORCES the rm to fail (the fetch stub chmod 000s the candidate dir) under
+# set -eu and asserts the abort render still happens -- without the guard
+# the sh -c dies at the rm and the needle never prints.
+_ubm_b1_td="$WORK/ubm-b1-tmpdir"
+mkdir -p "$_ubm_b1_td"
+_ubm_b1_out=$(
+    TMPDIR="$_ubm_b1_td" sh -c '
+        set -eu
+        ONLY_BINARY=true
+        BINARY_PATH=""
+        UPGRADE_VERSION=""
+        SYSTEM_BIN="$1/ubm-bin-opencode"
+        UPD_BACKUP_ROOT="$1/updbackups-b1"
+        ui_section() { :; }
+        ui_detail() { :; }
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        . "$2"
+        copy_binary_atomic() { return 1; }
+        current_opencode_major() { echo 1; }
+        resolve_latest_opencode_version() { echo "1.9.9"; }
+        fetch_opencode_version() {
+            mkdir -p "$1/dl" && printf "c\n" >"$1/dl/candidate" &&
+                chmod 000 "$1" && echo "$1/dl/candidate"
+        }
+        install_binary() { echo "INSTALL_BIN"; return 0; }
+        update_binary_upgrade
+    ' _ "$WORK" "$LIB" 2>&1
+) || true
+if printf '%s\n' "$_ubm_b1_out" | grep -qF 'binary upgrade aborted, nothing changed'; then
+    pass "binary abort arm renders its diagnostic through a failing cleanup rm (#1209 a B1)"
+else
+    fail "binary abort arm died on a failing cleanup rm -- set -e guard missing (out=$_ubm_b1_out) (#1209 a B1)"
+fi
+
 # --- 17. update_ensure_backup_dir (#376 B5/B3'): durable root, lazy, fail-loud ----
 # Behavioral: the helper creates the run's backup dir under
 # UPD_BACKUP_ROOT (sandbox override of /var/backups — the DDEV_MIG_

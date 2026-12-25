@@ -990,10 +990,56 @@ mkdir -p "$WORK/ghs/nogfacl"
 # product tolerates the miss), so the shrink degrades rows instead of
 # dying; the rest are POSIX-baseline, the guard costs nothing on full
 # hosts.
-for _ghd_b in stat find git getent cut grep wc mktemp sort; do
+# The list is one variable on purpose: the stub loop and the symlink
+# pins below iterate the SAME set, so they can never drift apart
+# (#1209 b C1). Its contents: the git-heal section's runtime external
+# set minus getfacl (the one leg this arm means to take away —
+# status is display-only, so the section's inline cleanup rm's dying
+# rc 127 on a stub without rm were the #1152 leak: 8 files per run —
+# the sticky-drift raw/list/det trio with content, the planted-hooks
+# out/err pair, the comment-only drive's three empty receivers). Every
+# other external stays present, or further rows silently drop
+# (dirname/awk/paste/realpath were missing before #1152's stub widen —
+# the owner-mismatch, repo-keys and pointer-resolve legs all lost;
+# tail rides the storage-leg reader _ghc_key through the cross-lib
+# helpers, #1209 b C1). id is NOT a section external: the drive
+# harness's own DEFAULT_USER resolution below calls it inside the
+# restricted subshells, so the stub must carry it.
+# Derivation (per round, re-enumerated on every edit of this list):
+# dictionary scan over status_section_git_heal (status-core.sh 539-1358,
+# comments stripped) UNION the git-heal-core helpers it actually
+# reaches (_ghc_key, _ghc_pt_target, _ghc_root_ok, and transitively
+# _ghc_agentuser) UNION status-core's own _st_gh_free and
+# _st_hookspath_read UNION the drive harness's own id call.
+_ghd_tools="stat find git getent cut grep wc mktemp sort rm tr head \
+sed tail awk paste dirname realpath id"
+for _ghd_b in $_ghd_tools; do
     command -v "$_ghd_b" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_ghd_b")" "$WORK/ghs/nogfacl/$_ghd_b"
 done
+# The stub dir itself is pinned per tool — CONDITIONALLY, mirroring the
+# loop's #955 shrink: a tool the host lacks shrinks the stub by design,
+# and pinning it unconditionally would false-red the suite on
+# distroless images (#1209 b R3). On hosts that carry the tool, a drop
+# from the list above leaves no symlink here and reds below,
+# behaviorally, wrap-immune.
+for _s2t in $_ghd_tools; do
+    if command -v "$_s2t" >/dev/null 2>&1; then
+        check "nogfacl stub symlinks $_s2t (#1209 a S2)" test -e "$WORK/ghs/nogfacl/$_s2t"
+    fi
+done
+# The WIDENED set (the #1152/#1209 additions) is pinned at the source,
+# host-independent -- the behavioral pins above shrink with the host
+# (#955), so a widened tool silently dropped from _ghd_tools would
+# otherwise red nothing (#1209 b C1 class, twice). The base dozen rides
+# the derivation comment's re-enumeration duty instead. Split needle:
+# no single source line may carry the contiguous bytes this greps for
+# except the list itself (self-match trap). If the list grows and
+# shfmt rewraps it, extend the needle halves -- the red is the
+# reminder.
+_s2_needle="sed tail awk paste"
+check_live "nogfacl stub list carries the widened externals (#1209 b C1)" \
+    "$SCRIPT_DIR/test-status-core.sh" -qF "${_s2_needle} dirname realpath id"
 chmod -t "$WORK/ghs/drift/clone/.git"
 _out=$(
     (
@@ -1007,6 +1053,13 @@ _out=$(
         OPENCODE_USER=opencode-ghs-agent
         LIBDIR="$WORK/ghs/lib"
         PROJECTS_CONF="$WORK/ghs/projects.conf"
+        # Hermetic storage leg (#1209 b C1): the conf is a fixture, so
+        # _ghc_key's value never depends on the host. Pre-fix the drive
+        # ran the reader with INSTALL_CONF unset (empty operand, empty
+        # value) -- this assignment is hermeticity insurance; the
+        # storage leg's actual fix was +tail in the stub list above
+        # (the per-call "tail: not found" noise line is gone).
+        INSTALL_CONF="$WORK/ghs/install.conf"
         status_section_git_heal
     ) 2>&1 || true
 )
@@ -1033,6 +1086,7 @@ _out=$(
         OPENCODE_USER=opencode-ghs-agent
         LIBDIR="$WORK/ghs/lib"
         PROJECTS_CONF="$WORK/ghs/projects.conf"
+        INSTALL_CONF="$WORK/ghs/install.conf"
         status_section_git_heal
     ) 2>&1 || true
 )

@@ -451,7 +451,8 @@ fi
 # what this pin exists to avoid) against a spaced scratch path: the
 # file must be GONE after cleanup. Static twins for update.sh/config.sh
 # below.
-_f8_w="$(mktemp -d)/dir with space"
+_f8_b="$(mktemp -d)"
+_f8_w="$_f8_b/dir with space"
 mkdir -p "$_f8_w"
 _f8_f="$(mktemp "$_f8_w/scratch.XXXXXXXX")"
 _f8_c="$(extract_func "$INSTALL" _tmp_track)
@@ -504,7 +505,7 @@ _trap_cleanup() {
     rm -rf "${FKWORK:-}" "${_dg_w:-}" "${_pb_w:-}" "${_py3w:-}" \
         "${_p3tmp:-}" "${_p3g:-}" "${_p3raw:-}" "${_p3mods:-}" \
         "${_p3fx:-}" "${_p3fraw:-}" "${_p3fmods:-}" "${_p3fwant:-}" \
-        "${_iar_libroot:-}"
+        "${_iar_libroot:-}" "${_f8_b:-}" "${_f8_f:-}"
 }
 trap _trap_cleanup EXIT INT TERM
 mkdir -p "$FKWORK/bin"
@@ -552,9 +553,16 @@ eval "$(sed -n '/^# --- fetch integrity (issue #478) ---/,/^# --- end fetch inte
 # fetch_kit registers its fetch temps via _tmp_track (the host script's
 # trap empties the registry; the isolated function only needs it defined).
 _tmp_track() { :; }
+# The staging tree lands under FKWORK (#1152): with the tracking stub
+# above a no-op and the drive running inside a command substitution
+# (no cleanup trap), the fetched tree in the ambient /tmp leaked one
+# dir (~120 KB) per run. TMPDIR points the base mktemp into the
+# trapped FKWORK; the pins below read the rendered output, never the
+# staging path.
+mkdir -p "$FKWORK/fk-out"
 FKOUT=""
 FKRC=0
-FKOUT=$(PATH="$FKWORK/bin:$PATH" KIT_BASE_URL="https://example.test" fetch_kit 2>&1) || FKRC=$?
+FKOUT=$(TMPDIR="$FKWORK/fk-out" PATH="$FKWORK/bin:$PATH" KIT_BASE_URL="https://example.test" fetch_kit 2>&1) || FKRC=$?
 # Both conjuncts on purpose (#493 a C3): the empty-body file must be
 # NAMED — "empty" alone also matches the manifest-stage error and the
 # arm would pass vacuously on extraction drift.

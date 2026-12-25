@@ -568,14 +568,18 @@ check-host:
 # zero operands exits 0, so a broken derivation must not green the gate
 # vacuously. PYTHONPYCACHEPREFIX keeps the bytecode cache out of the
 # repo tree (the workflow-consistency test derives requirements from
-# files/ on disk). The tui/*.tsx assets are gated CI-only by
-# tests/tsx-syntax-gate.sh (issue #114): a parse check needs node +
-# pinned typescript — kept out of the unit-suite host requirements on
-# purpose.
+# files/ on disk) -- the prefix dir is a mktemp receiver the recipe
+# removes on exit (issue #1152: the bare mktemp -d leaked one pyc-mirror
+# dir into the host /tmp per run). The tui/*.tsx assets are gated
+# CI-only by tests/tsx-syntax-gate.sh (issue #114): a parse check needs
+# node + pinned typescript — kept out of the unit-suite host
+# requirements on purpose.
 check-py:
 	@echo "=== Python syntax check (shipped scripts) ==="
 	@test -n "$(CHECK_PY_FILES)" || { echo "error:  no py scripts found under files/opencode-permissions-kit-lib/py"; exit 1; }
-	@PYTHONPYCACHEPREFIX="$$(mktemp -d)" python3 -m py_compile $(CHECK_PY_FILES)
+	@pfx="$$(mktemp -d)" && trap 'rm -rf "$$pfx"' EXIT INT TERM HUP && \
+		trap 'exit 130' INT && trap 'exit 143' TERM && trap 'exit 129' HUP && \
+		PYTHONPYCACHEPREFIX="$$pfx" python3 -m py_compile $(CHECK_PY_FILES)
 	@echo "Python syntax OK."
 
 test-opencode-as-opencode:
