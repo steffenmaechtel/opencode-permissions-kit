@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""leg_census.py -- the canonical blind-leg census walker (feedback #433).
+"""leg_census.py -- the canonical blind-leg census walker (opk-agent-feedback#433).
 
 Class: a blind top-level `&&` leg after a check-family call (the
 fail-loud detector-sweep defect class, agent/conventions.md

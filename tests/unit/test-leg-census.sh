@@ -126,7 +126,7 @@ _census_rc=0
 _census_out="$(printf '%s\n' "$_census_files" | xargs python3 "$TOOL" 2>&1)" || _census_rc=$?
 check "census tool: scans the whole corpus without dying" [ "$_census_rc" = 0 ]
 _census_n="$(printf '%s\n' "$_census_out" | grep -c '^MEMBER' || true)"
-check "tree-wide census: zero blind check-family && legs (standing gate, #433)" \
+check "tree-wide census: zero blind check-family && legs (standing gate, opk-agent-feedback#433)" \
     [ "$_census_n" = 0 ]
 
 # --- summary -----------------------------------------------------------------------
