@@ -39,7 +39,13 @@ the shared tree (the sanctioned arm: agent/review-concept.md,
 
 <AXIS BRIEF — what this axis hunts first. Mechanical sweep: carry the
 anti-pattern grep list for this round's classes and sweep every sibling
-site, not just the diff's files. Security: root operations, symlink
+site, not just the diff's files. For the check-family blind-leg class
+(a check / check_live / check_absent call leg followed by a top-level
+`&&` whose next leg is not itself a check-family call — census issue
+#1129), run the canonical census tool instead of re-deriving a walker:
+`python3 tests/unit/lib/leg_census.py <files>` (corpus: tracked
+`tests/**/*.sh`, prune `tests/e2e/dumps/`; the standing zero pin is
+tests/unit/test-leg-census.sh). Security: root operations, symlink
 windows, untrusted input reaching argv/eval/format strings, fail-open
 paths. Quality: claim-vs-behavior drift, dead code, naming, docs that
 lie. Every axis: unintentional BEHAVIOR CHANGES are findings in their
