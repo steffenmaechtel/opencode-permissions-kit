@@ -1030,7 +1030,7 @@ else
     fail "shadow-warning extraction/rewrite drifted (#935 W9)"
 fi
 
-# psw_run <self> <path-dir> — eval the rewritten block with a stubbed
+# psw_run <self> <path-dir> [pre-body] — eval the rewritten block with a stubbed
 # note(), run the section, print every non-empty note (empty = quiet).
 # Controlled PATH (#sandbox rule): fixture dir + the function's one
 # external (readlink) — never the ambient PATH, which on kit-installed
@@ -1049,8 +1049,11 @@ $1"; fi; }
         SELF="$_psw_self"
         # Arm-local pre-body (#1204 a Q2): eval'd after the block, before
         # the call — e.g. a shell function that makes command -v print
-        # the bare name. Empty for every W9 arm.
-        [ -z "$_psw_pre" ] || eval "$_psw_pre"
+        # the bare name. Empty for every W9 arm. Fails LOUD (#1204 b R3):
+        # a broken snippet lands in the notes instead of dying masked
+        # behind the call site's || true — the quiet arms red on it.
+        [ -z "$_psw_pre" ] || eval "$_psw_pre" ||
+            _psw_notes="psw_run pre-body eval failed (#1204 b R3)"
         # Guarded call (the oc_run precedent): an empty PSW_BLOCK
         # (extraction drift) never defines the function; the
         # warning-expectation arms red on their own and the quiet arms
