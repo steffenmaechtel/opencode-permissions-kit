@@ -1495,8 +1495,9 @@ _gp_devgit() {
         # re-gate it: garbage becomes an empty user, and the captured
         # refusal forwards to stderr — operator-visible at the one
         # stderr-capturing caller (_gp_verify); the other call sites
-        # discard stderr, where their own generic rows fire instead
-        # (#1208 a A2). The user is unusable either way.
+        # discard stderr (five fire their own generic rows; the
+        # submodule read leg's empty fallback swallows its leg silently).
+        # The user is unusable either way (#1208 a A2, b D1).
         case "$_gpdg_user" in
             *[!A-Za-z0-9_.-]* | [.-]* | *[.])
                 [ -z "$_gpdg_user" ] || printf '%s\n' "$_gpdg_user" >&2
