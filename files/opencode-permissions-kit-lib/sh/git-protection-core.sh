@@ -477,8 +477,8 @@ _gp_storage_init() {
     # the ancestors only, and the find probe below likewise needs no
     # read on the target: a mode 000 PARENT passes BOTH legs and reads
     # legitimately tight with no row — the verdict is computed, not
-    # missed. The skip rows are for legs that could not run; an
-    # unreadable parent must not read as tight, on either leg.
+    # missed. The skip rows are for legs that could not run: an
+    # unrunnable leg must never read as tight.
     _gpsi_grp_rc=0
     _gpsi_grp="$(stat -c '%G' "$_gpsi_parent" 2>"$_gpsi_err")" || _gpsi_grp_rc=$?
     if [ "$_gpsi_grp_rc" -ne 0 ]; then

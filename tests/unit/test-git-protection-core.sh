@@ -1184,14 +1184,13 @@ exec $_stat_real "\$@"
 EOF
 chmod 755 "$WORK/bin/stat"
 # The probe fixture sets the conf triple HOST-INDEPENDENTLY: the last
-# earlier `$IC` writer is the #932 stale-group fixture (its
-# OPENCODE_USER/OPENCODE_GROUP values cannot survive their own shape
-# gates), so without this write _gp_group would fall back to the
-# canonical 'opencode' group — masked on kit-developer hosts (the user
-# exists there) and fatal on foreign hosts (the CI runner has no
-# opencode user: chown runner:opencode dies). The suite's local
-# convention is per-section conf fixtures; this block writes its own
-# before any drive.
+# earlier `$IC` writer is the #1037 planted-dir restore (DEFAULT_USER +
+# GITDIR_STORAGE only — no OPENCODE keys), so without this write
+# _gp_group would fall back to the canonical 'opencode' group — masked
+# on kit-developer hosts (the user exists there) and fatal on foreign
+# hosts (the CI runner has no opencode user: chown runner:opencode
+# dies). The suite's local convention is per-section conf fixtures;
+# this block writes its own before any drive.
 printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
     "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 # The probe fixture's arms set the parent mode EXPLICITLY (a mkdir

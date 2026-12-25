@@ -560,8 +560,9 @@ once the cause is fixed). The warn surfaces on this command and on
 direct helper runs; the automatic per-command heal inside the
 developer's `ddev()` shell function stays silent by its own contract
 (cheap, per-invocation). For tree state, `opk status`'s `ddev share`
-scan reports drift on trees it can read and deliberately stays silent
-on unreadable subtrees and missing roots — the direct check for a
+scan reports drift on trees it can read (an unreadable `.ddev` entry
+itself surfaces as a counted row) and deliberately stays silent on
+subtrees it cannot reach and missing roots — the direct check for a
 suspect tree is this command, whose walk-death note names the cause.
 Background:
 [ddev integration](../concepts/ddev-integration.md#team-git-workflows-group-write-on-ddev-created-content).
