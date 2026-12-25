@@ -343,6 +343,21 @@ done
 # that the unset carries the kit's socket or nothing into the session.
 grep -qF -- 'unsets both variables before the execs' "$REPO_ROOT/docs/concepts/wrapper.md" ||
     echo "FAIL wrapper.md: DOCKER_HOST env_keep closure disclosure missing (#935 W5)" >>"$TMP"
+# --- #1120/#1204 a Q3: the wrapper-bypass guard's absolute-value
+# disclosure stays pinned — wrapper.md item 3 must keep stating that
+# only absolute command -v results classify and that a relative-
+# delivered genuine shadow is outside the check's reach (#1204 a X1).
+for _i1204_lit in \
+    'Only absolute `command -v` results classify' \
+    'outside the check'; do
+    grep -qF -- "$_i1204_lit" "$REPO_ROOT/docs/concepts/wrapper.md" ||
+        echo "FAIL wrapper.md: absolute-value disclosure '$_i1204_lit' missing (#1204 a Q3)" >>"$TMP"
+done
+# --- #1204 b R2: the item-2 reconciliation clause carries its OWN row —
+# a recurrence of the Q1 drift class must report against item 2 / R2,
+# not under the item-3 row above (#1204 c C1).
+grep -qF -- 'non-absolute results stay quiet' "$REPO_ROOT/docs/concepts/wrapper.md" ||
+    echo "FAIL wrapper.md: item-2 absolute-scope clause missing (#1204 b R2)" >>"$TMP"
 # --- #986: the rc-loop link gate disclosure stays in the residual list ---
 # the old "deliberate follow-through" entry must not silently return and
 # the narrowed gate + race residual must stay named.

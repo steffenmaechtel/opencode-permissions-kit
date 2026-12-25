@@ -24,7 +24,7 @@ f8f6376cc3e2eff77d210bfeca4243375f2c9d29d8f25f14025f5273a73bb69f  files/opencode
 3a1c23aeec59d985d574bcbc50420f3e318c51ce5c30685e5bb9b54c3615d971  files/opencode-permissions-kit-lib/py/jsonc-parser.py
 ae44a68448986b1aabecf2491807985a9e3dfb96ec21737a36755c299bb99940  files/opencode-permissions-kit-lib/py/tui-register.py
 7df759a8ebfe097aab7cd7774c2e7a301d37da4178f1248b9e2eda6cd06ced8b  files/opencode-permissions-kit-lib/sh/advisories.sh
-6336ed34b183f9d9735cc0a2c67ececc69ed242a15ad259d808ea93f6232aff1  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
+5c3b8bcd3d9d2a8d828f58984eba15937163d52337ffd5010331b16cd8b34c05  files/opencode-permissions-kit-lib/sh/as-opencode-core.sh
 16c37cb8d532b8a3281a59576c96fa079ecaaf87f5b1d77101c3de5b1064ca2b  files/opencode-permissions-kit-lib/sh/ddev-handover.sh
 04d2d09f09446439f4a9c8284e65ac54d6eb34167543abf26d93da6a96ceca37  files/opencode-permissions-kit-lib/sh/ddev-hosts.sh
 1e4f25158acc939b7a3f80e56d5d70f4f4dffa89725dc76e280086d22bc9aa51  files/opencode-permissions-kit-lib/sh/ddev-migrate.sh

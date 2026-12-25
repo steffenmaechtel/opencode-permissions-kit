@@ -1030,7 +1030,7 @@ else
     fail "shadow-warning extraction/rewrite drifted (#935 W9)"
 fi
 
-# psw_run <self> <path-dir> — eval the rewritten block with a stubbed
+# psw_run <self> <path-dir> [pre-body] — eval the rewritten block with a stubbed
 # note(), run the section, print every non-empty note (empty = quiet).
 # Controlled PATH (#sandbox rule): fixture dir + the function's one
 # external (readlink) — never the ambient PATH, which on kit-installed
@@ -1039,6 +1039,7 @@ fi
 psw_run() {
     _psw_self="$1"
     _psw_dir="$2"
+    _psw_pre="${3:-}"
     (
         PATH="$_psw_dir:$PSW_UTILS"
         RED='' GREEN='' CYAN='' YELLOW='W:' NC=''
@@ -1046,6 +1047,13 @@ psw_run() {
         note() { if [ -n "$1" ]; then _psw_notes="$_psw_notes
 $1"; fi; }
         SELF="$_psw_self"
+        # Arm-local pre-body (#1204 a Q2): eval'd after the block, before
+        # the call — e.g. a shell function that makes command -v print
+        # the bare name. Empty for every W9 arm. Fails LOUD (#1204 b R3):
+        # a broken snippet lands in the notes instead of dying masked
+        # behind the call site's || true — the quiet arms red on it.
+        [ -z "$_psw_pre" ] || eval "$_psw_pre" ||
+            _psw_notes="psw_run pre-body eval failed (#1204 b R3)"
         # Guarded call (the oc_run precedent): an empty PSW_BLOCK
         # (extraction drift) never defines the function; the
         # warning-expectation arms red on their own and the quiet arms
@@ -1098,6 +1106,44 @@ assert_eq "foreign real binary on PATH -> warns (#935 W9)" "1" \
 out=$(psw_run "$PSW_KITWRAPPER" "$TMPDIR/psw-foreign-link") || true
 assert_eq "symlink chained onto a foreign binary -> warns (chain must not over-accept) (#935 W9)" "1" \
     "$(printf '%s' "$out" | grep -c 'not the kit wrapper')"
+
+# --- #1120: the relative-PATH leg -------------------------------------------
+# The W9 drive above plants only ABSOLUTE PATH dirs, so the relative leg is
+# undriven. command -v output is operator-influenced through PATH: with a
+# RELATIVE PATH component it returns a cwd-relative value, and pre-#1120
+# logic resolved it with readlink -f against THIS process's cwd. Both arms
+# run FROM a hostile scratch cwd, so the first arm discriminates the gate
+# itself (the #1117 b-M1 idiom): deleting the /*) guard lets the resolve
+# run cwd-colluded and the verdict flips from quiet to warn.
+mkdir -p "$TMPDIR/psw-hostile/relbin"
+printf '#!/bin/sh\nexit 0\n' >"$TMPDIR/psw-hostile/relbin/opencode"
+chmod 755 "$TMPDIR/psw-hostile/relbin/opencode"
+# psw_run's PATH arg holds the RELATIVE component verbatim — command -v
+# then reports the cwd-relative value the gate exists to refuse.
+out=$(cd "$TMPDIR/psw-hostile" && psw_run "$PSW_KITWRAPPER" relbin) || true
+assert_eq "relative PATH hit -> quiet, never cwd-classified (#1120)" "" "$out"
+# The suppression direction, the issue's probed mechanism: the same
+# relative hit linked onto a kit-SUFFIX-shaped plain file planted in the
+# hostile cwd — readlink -f classifies _psw_kit=1 and the warning dies,
+# cwd-colluded rather than PATH-grounded. Gated and guardless logic are
+# quiet ALIKE here (the verdict flip lives in the arm above), so this arm
+# pins the mechanism, not the gate.
+mkdir -p "$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin" \
+    "$TMPDIR/psw-hostile/relbin2"
+printf '#!/bin/sh\nexit 0\n' \
+    >"$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin/opencode-as-opencode"
+chmod 755 "$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin/opencode-as-opencode"
+ln -s "$TMPDIR/psw-hostile/evil/opencode-permissions-kit/bin/opencode-as-opencode" \
+    "$TMPDIR/psw-hostile/relbin2/opencode"
+out=$(cd "$TMPDIR/psw-hostile" && psw_run "$PSW_KITWRAPPER" relbin2) || true
+assert_eq "relative hit resolving kit-shaped from a hostile cwd -> quiet (#1120)" "" "$out"
+# The bare-name leg (#1204 a Q2): a shell FUNCTION named opencode makes
+# command -v print the bare name (the twin's #972 a B3 arm shape,
+# test-bypass-guard.sh:161) — the gate refuses it like every
+# non-absolute result. Discriminating: with the gate deleted, the bare
+# name readlink-resolves against this cwd and the warning prints.
+out=$(psw_run "$PSW_KITWRAPPER" "$PSW_UTILS" 'opencode() { :; }') || true
+assert_eq "bare-name command -v hit (shell function) -> quiet (#1204 a Q2)" "" "$out"
 
 # --- Container-tool detection from the final merged config (issue #81) ---
 # The wrapper asks opencode itself (`opencode debug config`, run as the
