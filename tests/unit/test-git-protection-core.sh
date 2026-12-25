@@ -352,6 +352,127 @@ else
     fail "functions missing after sourcing:$_missing"
 fi
 
+# --- 0b. _gp_devgit's root-arm degradation legs (#1157 A11) ------------------------
+# The suite user is unprivileged, so the root arm is driven with stubs: an
+# `id` stub answering 0 on -u (every other form through the real id), a
+# `sudo` stub that RECORDS argv and succeeds (the hop shape is then an argv
+# assert, never a privilege assert), and two `getent` variants (broken =
+# empty output, the degradation class; healthy = a passwd line). The stub
+# dir rides the FRONT of the suite PATH inside the drive subshell only
+# (the appended spelling keeps the driver and every real tool _gp_var's
+# reader legs need); the suite's own bin sudo stub is shadowed there, so
+# this drive logs into its own file. Channel legs: the named-cause row
+# must reach STDERR (stdout is _gp_devgit's data channel) and must honor
+# UI_SILENT (ddev_migrate_home's one-line report contract).
+_gp_dg_stage() { # <dir> <getent-line-or-empty>
+    mkdir -p "$1"
+    cat >"$1/id" <<EOF
+#!/bin/sh
+if [ "\$1" = "-u" ]; then
+    echo 0
+else
+    exec $(command -v id) "\$@"
+fi
+EOF
+    cat >"$1/getent" <<EOF
+#!/bin/sh
+printf '%s\n' '$2'
+EOF
+    cat >"$1/sudo" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >>"${GP_DG_SUDO_LOG:?}"
+exit 0
+EOF
+    chmod 755 "$1/id" "$1/getent" "$1/sudo"
+}
+_gp_dg_body() { # <stubdir> <expr> <conf>
+    PATH="$1:$PATH"
+    export PATH NO_COLOR=1
+    GP_DG_SUDO_LOG="$WORK/a11/sudo.log"
+    GP_INSTALL_CONF="$3"
+    export GP_DG_SUDO_LOG GP_INSTALL_CONF
+    _ui_stubs
+    # shellcheck disable=SC1090
+    . "$CORE"
+    eval "$2"
+}
+_gp_dg_run() { # <stubdir> <expr> [conf] [channel: merged|stdout]
+    case "${4:-merged}" in
+        stdout) (_gp_dg_body "$1" "$2" "${3:-$WORK/a11/install.conf}") 2>/dev/null ;;
+        *) (_gp_dg_body "$1" "$2" "${3:-$WORK/a11/install.conf}") 2>&1 ;;
+    esac
+}
+mkdir -p "${WORK:?}/a11"
+printf 'DEFAULT_USER=gp-dev-1157\nOPENCODE_USER=gp-agent-1157\nOPENCODE_GROUP=gp-agent-1157\n' \
+    >"${WORK:?}/a11/install.conf"
+printf 'OPENCODE_USER=gp-agent-1157\nOPENCODE_GROUP=gp-agent-1157\n' \
+    >"${WORK:?}/a11/install-nouser.conf"
+_gp_dg_stage "${WORK:?}/a11/bin-broken" ''
+_gp_dg_stage "${WORK:?}/a11/bin-ok" 'gp-dev-1157:x:1001:1001::/var/tmp/gp-dev-home:/bin/sh'
+
+: >"${WORK:?}/a11/sudo.log"
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" '_gp_devgit status --porcelain') || _rc=$?
+if printf '%s' "$_out" | grep -qF "cannot resolve the home of 'gp-dev-1157'" &&
+    printf '%s' "$_out" | grep -qF 'git runs without the HOME= hop' &&
+    grep -qxF -- '-u gp-dev-1157 git status --porcelain' "${WORK:?}/a11/sudo.log" &&
+    ! grep -q 'env HOME=' "${WORK:?}/a11/sudo.log"; then
+    pass "devgit: an empty capture degrades hop-less WITH the named-cause row (#1157 A11)"
+else
+    fail "devgit: empty-capture leg (out=$(printf '%s' "$_out" | head -2), argv=$(cat "${WORK:?}/a11/sudo.log")) (#1157 A11)"
+fi
+
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" '_gp_devgit status --porcelain' \
+    "$WORK/a11/install.conf" stdout) || _rc=$?
+if [ -z "$_out" ]; then
+    # Sound as the PAIR's second half (#1208 a C2): leg 1 above runs the
+    # identical body merged — its positive conjuncts exclude the
+    # zero-output states this emptiness assert alone would accept
+    # vacuously; this leg's genuine red is the row reaching stdout.
+    pass "devgit: the named-cause row is stderr-only (stdout stays the data channel) (#1157 A11)"
+else
+    fail "devgit: channel leg (stdout='$_out') (#1157 A11)"
+fi
+
+: >"${WORK:?}/a11/sudo.log"
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" 'UI_SILENT=1; export UI_SILENT; _gp_devgit status --porcelain') || _rc=$?
+if [ -z "$_out" ] &&
+    grep -qxF -- '-u gp-dev-1157 git status --porcelain' "${WORK:?}/a11/sudo.log"; then
+    pass "devgit: the named-cause row honors UI_SILENT, the hop-less leg still runs (#1157 A11)"
+else
+    fail "devgit: UI_SILENT leg (out=$_out) (#1157 A11)"
+fi
+
+: >"${WORK:?}/a11/sudo.log"
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-ok" '_gp_devgit status --porcelain') || _rc=$?
+if [ -z "$_out" ] &&
+    grep -qxF -- '-u gp-dev-1157 env HOME=/var/tmp/gp-dev-home git status --porcelain' "${WORK:?}/a11/sudo.log"; then
+    pass "devgit: a resolved home keeps the env HOME= hop and renders no row (#1157 A11)"
+else
+    fail "devgit: hop control leg (out=$_out, argv=$(cat "${WORK:?}/a11/sudo.log")) (#1157 A11)"
+fi
+
+# The negative arm of the new user gate: a conf without DEFAULT_USER makes
+# _gp_devuser refuse via ui_error on its own (its ui_error stdout is
+# captured by the substitution, then shape-gated to empty and forwarded to
+# stderr — muted entirely under UI_SILENT=1, which no drive here sets) —
+# the refusal must surface and the degradation row must NOT misname it as
+# a getent loss.
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" '_gp_devgit status --porcelain' \
+    "$WORK/a11/install-nouser.conf") || _rc=$?
+if printf '%s' "$_out" | grep -qF 'DEFAULT_USER not found' &&
+    ! printf '%s' "$_out" | grep -qF 'cannot resolve the home of'; then
+    pass "devgit: a conf-broken user surfaces its own refusal, no getent misname (#1157 A11)"
+else
+    fail "devgit: empty-user misname leg (out=$(printf '%s' "$_out" | head -3)) (#1157 A11)"
+fi
+
+check_live "devgit: the named-cause row literal rides the source, fragment 1 (#1157 A11)" \
+    "$CORE" -qF "cannot resolve the home of '%s' (getent missing/broken"
+check_live "devgit: the named-cause row literal rides the source, fragment 2 (#1157 A11)" \
+    "$CORE" -qF 'or no passwd entry) — git runs without the HOME= hop'
+check_live "devgit: the row gate carries the UI_SILENT contract (#1157 A11)" \
+    "$CORE" -qF '[ -n "$_gpdg_user" ] && [ "${UI_SILENT:-0}" != 1 ]'
+
 # --- 1. sourcing purity + the CLI surface ----------------------------------------
 
 _purity_rc=0

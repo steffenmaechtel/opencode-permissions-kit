@@ -1535,6 +1535,94 @@ else
 fi
 rm -rf "${WORK:?}/ghs-multi"
 
+# --- 4b. the unresolvable-home unknown arm (#1157 A12) -----------------------------
+# A DEFAULT_USER with no passwd entry empties the getent capture — the
+# section must name THAT cause (getent) in a counted warn row, never the
+# dual-cause gitconfig row. The kit pieces ride complete so the tally is
+# exactly 1: the row is ui_kv_warn (the OpenChamber skip row's counted
+# posture), and the verdict reads this counter.
+mkdir -p "${WORK:?}/ghs-unres/lib/git-heal/hooks" "${WORK:?}/ghs-unres/devhome"
+for _f in heal-index-head; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/$_f" \
+        "${WORK:?}/ghs-unres/lib/git-heal/"
+done
+for _h in post-merge post-checkout post-rewrite post-index-change post-commit; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/hooks/$_h" \
+        "${WORK:?}/ghs-unres/lib/git-heal/hooks/"
+done
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$GH_CORE"
+        DEFAULT_USER=no-such-user-1157
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs-unres/lib"
+        INSTALL_CONF="$WORK/ghs-unres/install.conf"
+        PROJECTS_CONF="$WORK/ghs-unres/projects.conf"
+        status_section_git_heal
+        printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q "home of 'no-such-user-1157' unresolvable" &&
+    printf '%s' "$_out" | grep -q 'fix: install the getent provider' &&
+    ! printf '%s' "$_out" | grep -q 'defined more than once' &&
+    ! printf '%s' "$_out" | grep -q 'ON — developer git ops re-pin' &&
+    printf '%s' "$_out" | grep -q '^tally=1$'; then
+    pass "git-heal section: an unresolvable home names getent in ONE counted warn row (#1157 A12)"
+else
+    fail "git-heal section: unresolvable-home leg (out=$(printf '%s' "$_out" | head -4)) (#1157 A12)"
+fi
+# (#1208 a B1) the empty-name route: DEFAULT_USER="" is "nothing
+# configured", not a getent fault — the lookup couples to the NON-EMPTY
+# name, so the class renders the dual-cause row UNCOUNTED (tally=0),
+# never the misnamed getent row for ''.
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$GH_CORE"
+        DEFAULT_USER=""
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs-unres/lib"
+        INSTALL_CONF="$WORK/ghs-unres/install.conf"
+        PROJECTS_CONF="$WORK/ghs-unres/projects.conf"
+        status_section_git_heal
+        printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q 'defined more than once' &&
+    ! printf '%s' "$_out" | grep -q 'unresolvable' &&
+    ! printf '%s' "$_out" | grep -q "home of ''" &&
+    printf '%s' "$_out" | grep -q '^tally=0$'; then
+    pass "git-heal section: an empty developer name keeps the dual-cause row, uncounted (#1208 a B1)"
+else
+    fail "git-heal section: empty-name leg (out=$(printf '%s' "$_out" | head -4)) (#1208 a B1)"
+fi
+rm -rf "${WORK:?}/ghs-unres"
+check_live "git-heal section: the unres row literal rides the source, fragment 1 (#1157 A12)" \
+    "$LIB" -qF "unknown — home of '\$_st_gh_unres_show' unresolvable"
+# Fragment 2's bytes are shared with FOUR other continuation lines in
+# this file (the OpenChamber skip row and the #1047-class unres rows) —
+# a lone presence grep would survive deleting THIS row's continuation,
+# so the pin reads the PAIR (line 2 right after line 1 of the unres row)
+# through the live_src pipe, anchored on fragment 1, which is unique to
+# this row (#1208 a C3).
+if live_src "$LIB" | grep -A1 -F "unknown — home of '\$_st_gh_unres_show'" |
+    grep -qF 'fix: install the getent provider'; then
+    pass "git-heal section: the unres row's getent continuation follows fragment 1 (#1157 A12)"
+else
+    fail "git-heal section: unres row pair pin (#1157 A12)"
+fi
+check_live "git-heal section: the unres flag keys off the empty capture (#1157 A12)" \
+    "$LIB" -qF '_st_gh_unres=1'
+
 # --- 5. Leak scan section: the no-config leg at function level -------------------
 # The section derives SCAN_CFG from OPENCODE_USER's home itself (pure
 # movement — no env seam was added), so only the no-config leg runs
