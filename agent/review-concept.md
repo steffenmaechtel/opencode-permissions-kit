@@ -311,6 +311,23 @@ nothing to review.
 
   Either way the round comments' work-order records remain the
   ledger. (RM-0136)
+- The gate's proposal and its execution are DERIVED by walking the
+  curated findings table, never composed from the session's
+  remembered summary of it: every table row lands in exactly one
+  disposition column — filed / folded / dup-recorded / declined —
+  never in two (a row listed as a bundle member AND marked dup
+  forces an either-or question a walk would have answered upfront),
+  never in none; the coverage count is reconciled against the
+  table's row count BEFORE the ask is posed (a proposal of 14
+  bundles covering 48 of 49 posted findings reached the gate, the
+  miss invisible until the closing ledger walk); and the execution
+  re-walks the maintainer's approved list the same way — an
+  approved fold is its row's disposition, written when the bundle
+  executes, not an annotation recovered by the closing summary
+  later. Both recorded rounds were saved only by the closing
+  ledger's own walk, through append-only addenda and a late pointer
+  comment (opk-agent-feedback#221, two sessions: PR #984 round 3,
+  PR #1165 round 1). (RM-0250)
 - The prio label follows the highest-severity finding recorded in the
   issue — at filing (the derivation above) and after: a round's
   verification re-rating a duplicate-matched finding above the issue's
@@ -673,10 +690,10 @@ Review-relevant code touched this round: yes/no → …
   The end stamp is never drafted as an estimate: it is either the
   comment's own posting stamp (GitHub stamps it — no draft can carry
   that value) or a boundary record read BEFORE the body is composed,
-  never normalized after posting, and the wrong-source arm — sandbox
-  stamps quoted as host stamps — is the recorded stumble at the
-  composition step of the rule that reads the boundary records first
-  ("Parallel reviewer agents"); the pre-posting
+  never normalized after posting, and the wrong-source arm —
+  checkpoint stamps quoted as host stamps — is the recorded stumble
+  at the composition step of the rule that reads the boundary
+  records first ("Parallel reviewer agents"); the pre-posting
   self-check compares every drafted timestamp against the clock — a
   value in the future of the posting time is provably fabricated
   (opk-agent-feedback#121, three sessions: PR #866 round a's
@@ -1128,11 +1145,27 @@ here.
 - Checkpoint files timestamp every subagent (one line at launch, one
   at return) — the minute budgets are guidance without enforcement;
   the timestamps are the evidence base that will validate or
-  recalibrate them. (RM-0092)
-- Agents stamp with their own (sandbox) clock — the main agent records
-  one HOST timestamp at fan-out start and end so subagent windows can
-  be normalized against it, and notes observed skew in run
-  provenance. (RM-0114)
+  recalibrate them. A stamp line is the EXECUTED output of `date -u`
+  in the appending command itself — never a value the reviewer
+  composes, remembers or estimates, never a script variable, never
+  an unexpanded `$(date …)` literal: a hand-composed stamp is a
+  fabricated value, and every recorded future-dated return stamp was
+  one (written by a plain file write with no `date` run). A reviewer
+  that cannot run `date` writes the window as unmeasured, never as a
+  guess. (opk-agent-feedback#250, opk-agent-feedback#322) (RM-0092)
+- The main agent records one HOST timestamp at fan-out start, at
+  every reviewer return (the boundary-stamp rule below) and at end —
+  the host records are the run's timing record, and subagent windows
+  are read from them. A reviewer's checkpoint stamps are ordering
+  evidence inside its own checkpoint file, never clock-grade
+  provenance: the recorded future-dated return stamps were estimated
+  values, not readings from any clock (verified against the session
+  DB — the return lines were written by plain file writes with no
+  `date` executed, and the reviewers run on the same host as the
+  main session), so the "sandbox clock" framing that licensed them
+  is retired; a stamp disagreeing with a host record is quoted as a
+  labeled checkpoint value in the completion-disagreement note the
+  host-order rule below prescribes. (RM-0114)
 - Every phase boundary the run provenance will name — fan-out start,
   each reviewer return notification, verification start and end,
   posting — takes its host `date -u` AT the boundary into the case
@@ -1144,21 +1177,21 @@ here.
   provenance, append-only). The composition step is mechanical, not
   remembered: at draft time the boundary records are read FIRST and
   timestamps are transcribed from them — a host timestamp never
-  comes from checkpoint material. The reviewer checkpoints carry sandbox stamps
-  (the checkpoint-timestamp rule in this section), and a sandbox stamp
-  quoted as a host stamp — or an estimated window whose host record
-  exists — is the recorded stumble: a sandbox return value posted as
-  a host stamp with a fabricated skew note, an invented future
-  window — three sessions: one quoted a sandbox stamp over host
-  records that sat in the case scratch, one filled an unmeasured
-  boundary with the sandbox value, one quoted a sandbox pair as a
-  window the host records contradicted (opk-agent-feedback#45).
-  Checkpoint stamps are normalization input for the sandbox-clock
-  rule, never provenance sources for a host value — the one
-  sanctioned appearance of a sandbox stamp in provenance is the
-  completion-disagreement note the host-order rule below prescribes
-  (host order authoritative, the disagreeing stamps quoted as
-  labeled sandbox values). (RM-0202)
+  comes from checkpoint material. The reviewer checkpoints carry
+  checkpoint stamps (the checkpoint-timestamp rule in this section),
+  and a checkpoint stamp quoted as a host stamp — or an estimated
+  window whose host record exists — is the recorded stumble: a
+  checkpoint return value posted as a host stamp with a fabricated
+  skew note, an invented future window — three sessions: one quoted
+  a checkpoint stamp over host records that sat in the case scratch,
+  one filled an unmeasured boundary with the checkpoint value, one
+  quoted a checkpoint pair as a window the host records contradicted
+  (opk-agent-feedback#45). Checkpoint stamps are ordering evidence
+  inside one checkpoint file, never provenance sources for a host
+  value — the one sanctioned appearance of a checkpoint stamp in
+  provenance is the completion-disagreement note the host-order rule
+  below prescribes (host order authoritative, the disagreeing stamps
+  quoted as labeled checkpoint values). (RM-0202)
 - The async return boundary is stamped FIRST on the resume: the
   first action on a subagent return notification is the host `date
   -u` into the case scratch — labeled as THAT reviewer's return —
@@ -1172,15 +1205,17 @@ here.
   (the boundary-stamp rule's disclosure arm above) — the disclosure
   is the rule failing, not its safety net: every background-result
   resume opens with the stamp. (RM-0244)
-- When sandbox stamps and the host's return notifications disagree
+- When checkpoint stamps and the host's return notifications disagree
   about completion order, the HOST observation is authoritative for
   the record: the provenance line names the host completion order and
-  quotes the disagreeing sandbox stamps as labeled sandbox values —
-  never as host values, never edited to match the host order (the
-  both-sources spelling; the boundary-stamp rule above carves it as
-  the one sanctioned appearance of checkpoint stamps in provenance).
-  The disagreement is the expected shape, not a contradiction: sandbox
-  clocks drift (the planning rule's host-measured-only arm), so both
+  quotes the disagreeing checkpoint stamps as labeled checkpoint
+  values — never as host values, never edited to match the host order
+  (the both-sources spelling; the boundary-stamp rule above carves it
+  as the one sanctioned appearance of checkpoint stamps in
+  provenance). The disagreement is the expected shape, not a
+  contradiction: checkpoint stamps are not guaranteed measurements
+  (the planning rule's host-measured-only arm; the
+  checkpoint-timestamp rule's estimated-stamp shape), so both
   sources are recorded and one of them is authoritative (pr-01131
   round a: checkpoint order C then S, host order S then C, recorded
   together). (RM-0245)
@@ -1193,9 +1228,10 @@ here.
   budgets. The numbers in the axis PROMPT are scope-limiters and
   stay there as written; PLANNING (round pipelines, targets) uses
   the observed 8–10 minutes per axis, measured by host timestamps
-  only — sandbox clocks drift, so budgets and overrun targets are
-  never enforced against them (the percentage-overrun target was
-  dropped 2026-10-31, issue #324). (RM-0087)
+  only — checkpoint stamps are not guaranteed measurements, so
+  budgets and overrun targets are never enforced against them (the
+  percentage-overrun target was dropped 2026-10-31, issue #324).
+  (RM-0087)
 - High-tier snapshot-scope passes: ~15 minutes per agent PLUS a
   coverage map — every
   shipped file gets at least one grep-anchored look, every deferral is

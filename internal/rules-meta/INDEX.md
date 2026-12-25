@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**247 metas · 242 active · 5 retired · 36 review-pending · next due 2026-12-06**
+**250 metas · 245 active · 5 retired · 43 review-pending · next due 2026-12-06**
 
 ## Actionable
 
-- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246, RM-0247
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0170 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0202 (2026-12-20), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0153 (2026-12-24), RM-0164 (2026-12-24), RM-0183 (2026-12-24), RM-0218 (2026-12-24)
+- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246, RM-0247, RM-0248, RM-0249, RM-0250
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0153 (2026-12-24), RM-0164 (2026-12-24), RM-0183 (2026-12-24), RM-0218 (2026-12-24), RM-0087 (2026-12-25), RM-0092 (2026-12-25), RM-0114 (2026-12-25), RM-0116 (2026-12-25), RM-0170 (2026-12-25), RM-0202 (2026-12-25)
 
 ## AGENTS.md
 
@@ -183,8 +183,9 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0116](0/1/1/RM-0116.md) | Every RM key appears at exactly three sites | active | approved | 6m | 2027-06-05 |
+| [RM-0116](0/1/1/RM-0116.md) | Every RM key appears at exactly three sites | active | **amended — pending** | 6m | 2027-06-05 |
 | [RM-0180](0/1/8/RM-0180.md) | Citation-FIXING waves are the prime | active | approved | 1m | 2026-12-20 |
+| [RM-0248](0/2/4/RM-0248.md) | The ID token is legal | active | **pending** | 1m | 2027-01-25 |
 
 ### Referencing reflection topics
 
@@ -253,6 +254,7 @@
 | [RM-0182](0/1/8/RM-0182.md) | The wave's own new prose | active | approved | 1m | 2026-12-20 |
 | [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0215](0/2/1/RM-0215.md) | A landed topic's feedback issue | active | approved | 1m | 2027-01-05 |
+| [RM-0249](0/2/4/RM-0249.md) | A docs wave's new prose | active | **pending** | 1m | 2027-01-25 |
 
 ### Hygiene — the monthly sweep
 
@@ -311,6 +313,7 @@
 | [RM-0185](0/1/8/RM-0185.md) | A deferred-findings COLLECTION issue states | active | approved | 1m | 2026-12-20 |
 | [RM-0235](0/2/3/RM-0235.md) | The prio label follows the | active | **pending** | 1m | 2027-01-08 |
 | [RM-0236](0/2/3/RM-0236.md) | A filed work order carries | active | **pending** | 1m | 2027-01-08 |
+| [RM-0250](0/2/5/RM-0250.md) | The gate's proposal and its | active | **pending** | 1m | 2027-01-25 |
 
 ### Round typing and tiering
 
@@ -430,21 +433,21 @@
 | [RM-0084](0/0/8/RM-0084.md) | Invocation shape governs orchestration | active | approved | 1m | 2026-12-17 |
 | [RM-0085](0/0/8/RM-0085.md) | Reviewer prompts for recurring blind-spot | active | approved | 6m | 2027-05-20 |
 | [RM-0086](0/0/8/RM-0086.md) | Checkpoint discipline: each reviewer agent | active | approved | 6m | 2027-05-20 |
-| [RM-0087](0/0/8/RM-0087.md) | Med-tier diff-scope rounds: ~8 | active | approved | 6m | 2027-06-05 |
+| [RM-0087](0/0/8/RM-0087.md) | Med-tier diff-scope rounds: ~8 | active | **amended — pending** | 6m | 2027-06-05 |
 | [RM-0088](0/0/8/RM-0088.md) | High-tier snapshot-scope passes: ~15 | active | approved | 6m | 2027-05-20 |
 | [RM-0089](0/0/8/RM-0089.md) | Release-critical high-tier passes: | active | approved | 6m | 2027-05-20 |
 | [RM-0090](0/0/9/RM-0090.md) | Final chat answers are | active | approved | 6m | 2027-06-05 |
-| [RM-0092](0/0/9/RM-0092.md) | Checkpoint files timestamp every subagent | active | approved | 6m | 2027-05-20 |
+| [RM-0092](0/0/9/RM-0092.md) | Checkpoint files timestamp every subagent | active | **amended — pending** | 6m | 2027-05-20 |
 | [RM-0108](0/1/0/RM-0108.md) | Fan-out is staged, never launched | active | **amended — pending** | 6m | 2027-05-26 |
 | [RM-0111](0/1/1/RM-0111.md) | Sabotage spot-checks mutate the | active | approved | 6m | 2027-05-26 |
-| [RM-0114](0/1/1/RM-0114.md) | Agents stamp with their own | active | approved | 6m | 2027-05-26 |
+| [RM-0114](0/1/1/RM-0114.md) | The main agent records one | active | **amended — pending** | 6m | 2027-05-26 |
 | [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 1m | 2026-12-17 |
 | [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
 | [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | **pending** | 1m | 2027-01-08 |
 | [RM-0239](0/2/3/RM-0239.md) | A verification tool that WRITES | active | **pending** | 1m | 2027-01-11 |
 | [RM-0244](0/2/4/RM-0244.md) | The async return boundary is stamped | active | **pending** | 1m | 2027-01-20 |
-| [RM-0245](0/2/4/RM-0245.md) | When sandbox stamps and the host's | active | **pending** | 1m | 2027-01-20 |
+| [RM-0245](0/2/4/RM-0245.md) | When checkpoint stamps and the host's | active | **pending** | 1m | 2027-01-20 |
 
 ### The pre-release review cycle
 

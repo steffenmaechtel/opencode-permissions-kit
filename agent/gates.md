@@ -256,6 +256,26 @@ see the wipe by construction. Corollary: an `--amend` that commits
 nothing new after an edit you believe you made means the edit was
 already wiped — grep before amending.
 
+The cycle's own assertions are DERIVED at cycle-build time, never
+drafted from memory of the wave's prose: the red-discriminator
+string comes from the pin's FAIL branch — the suite source's own
+`fail()` call, in the shape the harness actually renders (the unit
+harness prints `FAIL  msg` — two spaces, no colon, ANSI-colored —
+while mini-suite echoes print `FAIL: msg`; the tree carries both
+idioms, and a prefix drafted from the wrong one matches nothing
+exactly when the sabotage works) — and the expected construct count
+comes from grepping the COMMITTED state (a sibling arm can share the
+construct text; a remembered count fails against a correctly
+restored tree). A PASS-side phrase as the red assertion is the
+silence trap: the PASS row never renders on a red run, so the
+assertion fails exactly when the sabotage succeeds. Three waves
+broke cycles mid-run on these legs — a PASS-side grep, a remembered
+count of 3 over a restored 4, a drafted `FAIL:` prefix against the
+harness row — each leaving the tree mutated past the break for the
+interrupted-cycle recovery; the corrected cycles, strings taken from
+the suite source, completed first try (opk-agent-feedback#252, three
+sessions: PR #1017, pr-01143, pr-01187 round a cycle S3).
+
 ### Sabotage windows (readers of the shared tree)
 
 During a review fan-out the tree is a shared read substrate: sabotage

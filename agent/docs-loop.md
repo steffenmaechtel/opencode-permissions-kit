@@ -261,6 +261,19 @@ sessions, one per PR).
   restating
   ([conventions.md](conventions.md#referencing-not-restating)).
   (RM-0143)
+- A docs wave's new prose never cites a rule by its bare RM-ID: the
+  `(RM-NNNN)` token is legal only inside the files the rules audit
+  walks, their metas and the INDEX, and prose outside them cites
+  issues, PRs, or file and section instead (the domain rule:
+  [conventions.md](conventions.md#referencing-house-rules-rm-keys)).
+  The demand is authoring-time, not gate-time: the self-application
+  sweep greps the wave's own added lines outside the closed world
+  (the audit's scope files, their metas, the INDEX) for a bare
+  `RM-0` token BEFORE the gate chain runs, because the rules-meta
+  suite's pin 10 finds the same tokens one red cycle later —
+  the recorded waves authored them in new process docs, comment
+  blocks and test narratives alike, docs waves and code waves both.
+  (opk-agent-feedback#387) (RM-0249)
 - A wave codifying a reflection issue's mechanism claims re-probes
   them in scratch before writing them into rule text — the issue is
   evidence, not verified truth: #578 §3's `sh -n` narrative was
