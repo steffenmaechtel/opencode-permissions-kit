@@ -151,7 +151,7 @@ BEFORE the fan-out launches.
 - Budgets: the axis prompt carries ~5/~8 minutes as the
   scope-limiter and that number stays as written; PLANNING (round
   pipelines, targets) uses the observed 8–10 minutes per axis,
-  host-measured only — checkpoint stamps are not trusted
+  host-measured only — checkpoint stamps are not guaranteed
   measurements (review-concept, "Parallel reviewer agents").
 - **The tree is a shared read substrate while reviewers run**: no
   sabotage spot-checks, no fixes, no writes into the reviewed tree.

@@ -951,9 +951,10 @@ Citations in new text name the file and section, never the bare ID:
   of rule-meta scope by design) plus their meta and INDEX sites; new
   prose everywhere else in the living tree — shipped files, tests,
   scripts, docs, records — carries no `(RM-NNNN)` token at all and
-  cites issues, PRs, or file and section instead (pin 10's lane c
-  enforces exactly this shape: no real ID outside refs and meta
-  files). The agent/ pages model the ID idiom everywhere, so a wave
+  cites issues, PRs, or file and section instead (the rules-meta
+  suite's pin 10, lane c, enforces the same shape over the file
+  classes it scans — md, sh, py, yml, json: no real ID outside refs
+  and meta files). The agent/ pages model the ID idiom everywhere, so a wave
   that carries the idiom into new comment or docs text pays one red
   gate cycle for it — three wave classes did, and in none of them
   did this page's rule reach the authoring step: the docs wave never

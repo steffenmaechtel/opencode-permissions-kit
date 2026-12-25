@@ -267,9 +267,10 @@ sessions, one per PR).
   or file and section instead (the domain rule:
   [conventions.md](conventions.md#referencing-house-rules-rm-keys)).
   The demand is authoring-time, not gate-time: the self-application
-  sweep greps the wave's own added lines outside the audit's scope
-  files for a bare `RM-0` token BEFORE the gate chain runs, because
-  the audit's pin 10 finds the same tokens one red cycle later —
+  sweep greps the wave's own added lines outside the closed world
+  (the audit's scope files, their metas, the INDEX) for a bare
+  `RM-0` token BEFORE the gate chain runs, because the rules-meta
+  suite's pin 10 finds the same tokens one red cycle later —
   the recorded waves authored them in new process docs, comment
   blocks and test narratives alike, docs waves and code waves both.
   (opk-agent-feedback#387) (RM-0249)

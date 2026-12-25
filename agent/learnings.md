@@ -556,8 +556,9 @@ empty-match greps (`grep … || true` where empty output is rc 1), `IFS= read
   authored `(RM-NNNN)` cites into new text where the token is
   illegal — it belongs to the files the rules audit walks and their
   metas only — and each paid one pin-10 red cycle at gate time. The
-  L1–L7 pass greps the wave's own added lines outside the audit's
-  scope files for a bare `RM-0` token before the chain runs (the
+  L1–L7 pass greps the wave's own added lines outside the closed
+  world (the audit's scope files, their metas, the INDEX) for a bare
+  `RM-0` token before the chain runs (the
   domain rule: conventions.md, "Referencing house rules"; the
   docs-wave arm: docs-loop.md, "What doc waves owe").
 
