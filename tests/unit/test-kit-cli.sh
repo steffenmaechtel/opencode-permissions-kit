@@ -260,7 +260,6 @@ _ucb932_drv() { # $1 = function call line; sets _ucb932_out / _ucb932_rc
         ui_success() { :; }
         ui_info() { :; }
         ui_warn() { :; }
-        log() { :; }
         sudo() { "$@"; }
         INSTALL_CONF="$1"
         eval "$2"
@@ -443,7 +442,6 @@ _1043_out=$(sh -c '
     ui_success() { :; }
     ui_detail() { :; }
     ui_warn() { :; }
-    log() { :; }
     _1043_c=0
     confirm() { _1043_c=$((_1043_c + 1)); return 0; }
     sudo() {
@@ -4005,7 +4003,6 @@ _k902_chain="$(awk -v s='Unique per-process temp (0.0.42e C5) — see update_ins
 printf 'DEFAULT_USER=dev\n' >"$_k902_udev"
 _k902_uc=0
 _k902_uout=$(sh -c '
-    log() { :; }
     die() { echo "die: $*"; exit 1; }
     _tmp_track() { :; }
     _udd_keep="DEFAULT_USER=dev"
@@ -4024,7 +4021,6 @@ fi
 printf 'DEFAULT_USER=dev\n' >"$_k902_udev"
 _k902_uc=0
 _k902_uout=$(sh -c '
-    log() { :; }
     die() { echo "die: $*"; exit 1; }
     _tmp_track() { :; }
     _udd_keep="DEFAULT_USER=dev"
@@ -4079,7 +4075,6 @@ else
     ui_info() { echo "info: $*"; }
     ui_success() { echo "success: $*"; }
     die() { echo "die: $*"; exit 1; }
-    log() { :; }
     sudo() { "$@"; }
     PROJECTS_CONF="$1"
     TARGETS="$2"
@@ -4105,7 +4100,6 @@ else
     ui_info() { echo "info: $*"; }
     ui_success() { echo "success: $*"; }
     die() { echo "die: $*"; exit 1; }
-    log() { :; }
     sudo() { "$@"; }
     _handover_rootless_hint() { :; }
     TARGETS="$2"
@@ -4149,7 +4143,6 @@ _k1051_stubs='
     ui_info() { echo "info: $*"; }
     ui_success() { echo "success: $*"; }
     die() { echo "die: $*"; exit 1; }
-    log() { :; }
     sudo() { "$@"; }
     _tmp_track() { :; }
 '

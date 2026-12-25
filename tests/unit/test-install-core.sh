@@ -2468,7 +2468,6 @@ if [ -n "$_f17i_block" ]; then
             ui_info() { :; }
             ui_warn() { :; }
             ui_detail() { :; }
-            log() { :; }
             sudo() {
                 case "$1" in
                     mkdir | chown | chmod | mv | cat) return 0 ;;
@@ -2549,7 +2548,6 @@ if [ -n "$_f17i_block" ]; then
             ui_info() { :; }
             ui_warn() { :; }
             ui_detail() { :; }
-            log() { :; }
             sudo() {
                 case "$1" in
                     mkdir | chown | chmod) return 0 ;;
@@ -2846,7 +2844,6 @@ _f44g_out=$(
         SCRIPT_DIR="$1/froot"
         LIBDIR="$1/ldir2"
         BACKUP_DIR="$1/nobackup/install"
-        log() { :; }
         ui_section() { :; }
         ui_success() { :; }
         ui_detail() { :; }
@@ -4072,7 +4069,6 @@ _a5_run() {
         DEV_HOME="$3"
         ui_have() { :; }
         ui_add() { :; }
-        log() { :; }
         pickup_source_sane() { return 0; }
         eval "$2"
         printf "FOUND=[%s]\n" "${OC_BINARY_FOUND:-}"

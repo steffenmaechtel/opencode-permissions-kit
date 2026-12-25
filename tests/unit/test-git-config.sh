@@ -170,7 +170,6 @@ if (
     ui_warn() { :; }
     ui_detail() { :; }
     ui_kv() { :; }
-    log() { :; }
     UI_GREEN=""
     UI_YELLOW=""
     # shellcheck disable=SC1090
@@ -457,7 +456,6 @@ if [ -n "$_gcag_block" ]; then
         ui_kv() { echo "BAD-KV: $*"; }
         ui_detail() { :; }
         ui_warn() { :; }
-        log() { :; }
         sudo() { return 1; }
         _tmp_track() { echo "BAD-TRACK: $*"; }
         agent_home_sane() { return 0; }

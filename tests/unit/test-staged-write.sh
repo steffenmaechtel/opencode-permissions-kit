@@ -1145,7 +1145,6 @@ if [ -n "$_f19_iblock" ] && [ -n "$_f19_ublock" ]; then
         SW_SUDO=""
         SW_STAGE_DIR="$1/stage"
         ui_success() { :; }
-        log() { :; }
         . "$5"
         eval "$6"
     ' _ "$_F19W" "$(id -un)" "$(id -gn)" "$REPO/files" "$STAGEDWRITE" "$_f19_iblock"
@@ -1231,7 +1230,6 @@ if [ -n "$_f19_iblock" ] && [ -n "$_f19_ublock" ]; then
             ui_success() { :; }
             ui_detail() { :; }
             ui_warn() { :; }
-            log() { :; }
             . "$5"
             eval "$6"
         ' _ "$_F19W" "$(id -un)" "$(id -gn)" "$REPO/files" "$STAGEDWRITE" "$_f19_ublock"

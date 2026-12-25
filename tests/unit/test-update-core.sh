@@ -715,7 +715,6 @@ chmod 500 "$_UBW/leafroot" # failure lands on the LEAF mkdir — the
 # pr-00429 a B3 arm (a pre-root failure never reaches the flag and
 # cannot discriminate; verified both ways during sabotage)
 _ubd_fail=$(UPD_BACKUP_ROOT="$_UBW/leafroot" sh -c '
-        log() { :; }
         . "$1"
         if update_ensure_backup_dir; then echo "BAD: rc 0"; else echo "rc1=$?"; fi
         if update_ensure_backup_dir; then echo "BAD: second rc 0"; else echo "rc2=$?"; fi
@@ -1632,7 +1631,6 @@ _w1_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
     die() { echo "die: $*"; exit 1; }
     _tmp_track() { :; }
     ui_success() { :; }
-    log() { :; }
     sudo() { "$@"; }
     . "$1"
     update_finalize_install_conf
@@ -1651,7 +1649,6 @@ _w1n_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
     die() { echo "die: $*"; exit 1; }
     _tmp_track() { :; }
     ui_success() { :; }
-    log() { :; }
     sudo() { "$@"; }
     . "$1"
     update_finalize_install_conf
@@ -1683,7 +1680,6 @@ _ndv_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
     die() { echo "die: $*"; exit 1; }
     _tmp_track() { :; }
     ui_success() { :; }
-    log() { :; }
     sudo() { "$@"; }
     . "$1"
     update_finalize_install_conf
@@ -1702,7 +1698,6 @@ _ndvn_out=$(CONFDIR="$WORK/conf" INSTALL_CONF="$WORK/conf/install.conf" sh -c '
     die() { echo "die: $*"; exit 1; }
     _tmp_track() { :; }
     ui_success() { :; }
-    log() { :; }
     sudo() { "$@"; }
     . "$1"
     update_finalize_install_conf
@@ -1742,7 +1737,6 @@ _w2d_out=$(CONFDIR="$_w2dir" INSTALL_CONF="$_w2dir/install.conf" sh -c '
     die() { echo "die: $*"; exit 1; }
     _tmp_track() { echo "TRACK $1" >&2; }
     ui_success() { :; }
-    log() { :; }
     sudo() { "$@"; }
     . "$1"
     update_finalize_install_conf
