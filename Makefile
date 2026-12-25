@@ -577,7 +577,8 @@ check-host:
 check-py:
 	@echo "=== Python syntax check (shipped scripts) ==="
 	@test -n "$(CHECK_PY_FILES)" || { echo "error:  no py scripts found under files/opencode-permissions-kit-lib/py"; exit 1; }
-	@pfx="$$(mktemp -d)" && trap 'rm -rf "$$pfx"' EXIT && \
+	@pfx="$$(mktemp -d)" && trap 'rm -rf "$$pfx"' EXIT INT TERM HUP && \
+		trap 'exit 130' INT && trap 'exit 143' TERM && trap 'exit 129' HUP && \
 		PYTHONPYCACHEPREFIX="$$pfx" python3 -m py_compile $(CHECK_PY_FILES)
 	@echo "Python syntax OK."
 

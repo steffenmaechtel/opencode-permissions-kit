@@ -990,19 +990,29 @@ mkdir -p "$WORK/ghs/nogfacl"
 # product tolerates the miss), so the shrink degrades rows instead of
 # dying; the rest are POSIX-baseline, the guard costs nothing on full
 # hosts.
-# The list is the git-heal section's FULL external set minus getfacl —
-# the only tool this arm means to take away. The section's inline
+# The list is the git-heal section's FULL external set minus getfacl and
+# id — getfacl the only tool this arm means to take away, id the drive
+# harness's own call (DEFAULT_USER resolution inside the restricted
+# subshells below). The section's inline
 # cleanup rm's are unguarded on purpose (status is display-only, never
 # fatal), so a stub without rm let them die rc 127 silently and leaked
 # every lockout receiver of these drives into the host /tmp (#1152:
 # 8 files per run — the sticky-drift raw/list/det trio with content,
 # the planted-hooks out/err pair, the comment-only drive's three
-# empty receivers). rm tr head sed chmod joined for that reason: with
-# them present the drives degrade exactly one leg (ACLs), like the
-# row says.
-for _ghd_b in stat find git getent cut grep wc mktemp sort rm tr head sed chmod; do
+# empty receivers). The drive must degrade exactly one leg (ACLs):
+# every other external stays present, or further rows silently drop
+# (dirname/awk/paste/realpath were missing before #1152's stub widen —
+# the owner-mismatch, repo-keys and pointer-resolve legs all lost).
+for _ghd_b in stat find git getent cut grep wc mktemp sort rm tr head \
+    sed chmod awk paste dirname realpath id; do
     command -v "$_ghd_b" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_ghd_b")" "$WORK/ghs/nogfacl/$_ghd_b"
+done
+# The stub dir itself is pinned per tool (the #653 W1 degrade drives must
+# lose exactly the ACL leg -- #1209 a S2): a tool dropped from the loop
+# above leaves no symlink here and reds below, behaviorally, wrap-immune.
+for _s2t in awk paste dirname realpath id rm tr head sed chmod; do
+    check "nogfacl stub symlinks $_s2t (#1209 a S2)" test -e "$WORK/ghs/nogfacl/$_s2t"
 done
 chmod -t "$WORK/ghs/drift/clone/.git"
 _out=$(

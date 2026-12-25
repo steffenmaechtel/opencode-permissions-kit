@@ -2129,7 +2129,15 @@ update_binary_upgrade() {
                     # return skipped the function's tail cleanup and left
                     # the staging dir -- the downloaded candidate included
                     # -- in the host $TMPDIR on every aborted upgrade.
-                    rm -rf "$TMP"
+                    # The rm is failure-exempt (|| :) because update.sh
+                    # calls this function bare under set -eu: inside the
+                    # final compound of an AND-OR list a failing simple
+                    # command kills the whole run -- the abort diagnostic
+                    # below would never render and the rc-1 contract
+                    # would collapse into rm's rc (#1209 a B1, probed
+                    # dash + bash). Best-effort cleanup, the diagnostics
+                    # are the contract.
+                    rm -rf "$TMP" || :
                     TMP=""
                     _BIN_TMP=""
                     SRC=""
