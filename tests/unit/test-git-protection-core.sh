@@ -411,8 +411,8 @@ _gp_dg_stage "${WORK:?}/a11/bin-broken" ''
 _gp_dg_stage "${WORK:?}/a11/bin-ok" 'gp-dev-1157:x:1001:1001::/var/tmp/gp-dev-home:/bin/sh'
 
 : >"${WORK:?}/a11/sudo.log"
-_out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" '_gp_devgit status --porcelain')
-if printf '%s' "$_out" | grep -qF 'cannot resolve the home of gp-dev-1157' &&
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" '_gp_devgit status --porcelain') || _rc=$?
+if printf '%s' "$_out" | grep -qF "cannot resolve the home of 'gp-dev-1157'" &&
     printf '%s' "$_out" | grep -qF 'git runs without the HOME= hop' &&
     grep -qxF -- '-u gp-dev-1157 git status --porcelain' "${WORK:?}/a11/sudo.log" &&
     ! grep -q 'env HOME=' "${WORK:?}/a11/sudo.log"; then
@@ -422,15 +422,19 @@ else
 fi
 
 _out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" '_gp_devgit status --porcelain' \
-    "$WORK/a11/install.conf" stdout)
+    "$WORK/a11/install.conf" stdout) || _rc=$?
 if [ -z "$_out" ]; then
+    # Sound as the PAIR's second half (#1208 a C2): leg 1 above runs the
+    # identical body merged — its positive conjuncts exclude the
+    # zero-output states this emptiness assert alone would accept
+    # vacuously; this leg's genuine red is the row reaching stdout.
     pass "devgit: the named-cause row is stderr-only (stdout stays the data channel) (#1157 A11)"
 else
     fail "devgit: channel leg (stdout='$_out') (#1157 A11)"
 fi
 
 : >"${WORK:?}/a11/sudo.log"
-_out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" 'UI_SILENT=1; export UI_SILENT; _gp_devgit status --porcelain')
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" 'UI_SILENT=1; export UI_SILENT; _gp_devgit status --porcelain') || _rc=$?
 if [ -z "$_out" ] &&
     grep -qxF -- '-u gp-dev-1157 git status --porcelain' "${WORK:?}/a11/sudo.log"; then
     pass "devgit: the named-cause row honors UI_SILENT, the hop-less leg still runs (#1157 A11)"
@@ -439,7 +443,7 @@ else
 fi
 
 : >"${WORK:?}/a11/sudo.log"
-_out=$(_gp_dg_run "${WORK:?}/a11/bin-ok" '_gp_devgit status --porcelain')
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-ok" '_gp_devgit status --porcelain') || _rc=$?
 if [ -z "$_out" ] &&
     grep -qxF -- '-u gp-dev-1157 env HOME=/var/tmp/gp-dev-home git status --porcelain' "${WORK:?}/a11/sudo.log"; then
     pass "devgit: a resolved home keeps the env HOME= hop and renders no row (#1157 A11)"
@@ -448,12 +452,13 @@ else
 fi
 
 # The negative arm of the new user gate: a conf without DEFAULT_USER makes
-# _gp_devuser refuse loud on its own (its ui_error stdout is captured by
-# the substitution, then shape-gated to empty and forwarded to stderr) —
+# _gp_devuser refuse via ui_error on its own (its ui_error stdout is
+# captured by the substitution, then shape-gated to empty and forwarded to
+# stderr — muted entirely under UI_SILENT=1, which no drive here sets) —
 # the refusal must surface and the degradation row must NOT misname it as
 # a getent loss.
 _out=$(_gp_dg_run "${WORK:?}/a11/bin-broken" '_gp_devgit status --porcelain' \
-    "$WORK/a11/install-nouser.conf")
+    "$WORK/a11/install-nouser.conf") || _rc=$?
 if printf '%s' "$_out" | grep -qF 'DEFAULT_USER not found' &&
     ! printf '%s' "$_out" | grep -qF 'cannot resolve the home of'; then
     pass "devgit: a conf-broken user surfaces its own refusal, no getent misname (#1157 A11)"
@@ -462,7 +467,7 @@ else
 fi
 
 check_live "devgit: the named-cause row literal rides the source, fragment 1 (#1157 A11)" \
-    "$CORE" -qF 'cannot resolve the home of %s (getent missing/broken'
+    "$CORE" -qF "cannot resolve the home of '%s' (getent missing/broken"
 check_live "devgit: the named-cause row literal rides the source, fragment 2 (#1157 A11)" \
     "$CORE" -qF 'or no passwd entry) — git runs without the HOME= hop'
 check_live "devgit: the row gate carries the UI_SILENT contract (#1157 A11)" \

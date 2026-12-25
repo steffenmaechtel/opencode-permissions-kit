@@ -563,13 +563,22 @@ status_section_git_heal() {
     # ~/.gitconfig is absent, so a ~/.gitconfig-only reader reports a
     # wrong state for XDG-only homes. GH_GITCONFIG / GH_GITCONFIG_XDG
     # are the unit-suite overrides.
-    _st_gh_home=$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6)
+    _st_gh_home=""
     # #1157 A12: an empty capture means the home itself is unresolvable
     # (getent missing/broken or no passwd entry) — the unknown arm then
-    # names THAT cause instead of the dual-cause gitconfig row.
+    # names THAT cause instead of the dual-cause gitconfig row. The
+    # lookup couples to a NON-EMPTY name (#1208 a B1): an empty
+    # developer name is "nothing configured", not a getent fault —
+    # getent on "" answers empty and would render the misnamed row with
+    # the wrong fix advice; the empty-name class keeps the dual-cause
+    # row, exactly the doctor twin's shape (its lookup sits behind the
+    # same non-empty gate).
     _st_gh_unres=0
-    if [ -z "$_st_gh_home" ]; then
-        _st_gh_unres=1
+    if [ -n "$DEFAULT_USER" ]; then
+        _st_gh_home=$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6)
+        if [ -z "$_st_gh_home" ]; then
+            _st_gh_unres=1
+        fi
     fi
     _st_gh_gc="${GH_GITCONFIG:-$_st_gh_home/.gitconfig}"
     _st_gh_xgc="${GH_GITCONFIG_XDG:-$_st_gh_home/.config/git/config}"

@@ -1493,8 +1493,10 @@ _gp_devgit() {
         # _gp_devuser renders its refusal through ui_error (stdout), so a
         # conf-broken capture carries that TEXT, not a user name — shape-
         # re-gate it: garbage becomes an empty user, and the captured
-        # refusal forwards to stderr where the operator can see it (the
-        # old spelling let the refusal ride sudo's -u operand invisibly).
+        # refusal forwards to stderr — operator-visible at the one
+        # stderr-capturing caller (_gp_verify); the other call sites
+        # discard stderr, where their own generic rows fire instead
+        # (#1208 a A2). The user is unusable either way.
         case "$_gpdg_user" in
             *[!A-Za-z0-9_.-]* | [.-]* | *[.])
                 [ -z "$_gpdg_user" ] || printf '%s\n' "$_gpdg_user" >&2
@@ -1520,9 +1522,12 @@ _gp_devgit() {
             # (this function's stdout is the data channel), UI_SILENT-
             # gated like ddev_migrate_home's note (the one-line report
             # contract). An empty _gpdg_user means the conf reader
-            # already refused loud — no second misnamed row.
+            # refused (ui_error) — no second misnamed row here; under
+            # inherited UI_SILENT=1 that refusal is muted too (the
+            # silence is the mode's contract), so on that arm nothing
+            # names the cause anywhere (#1208 a A1).
             if [ -n "$_gpdg_user" ] && [ "${UI_SILENT:-0}" != 1 ]; then
-                printf "git-protection: cannot resolve the home of %s (getent missing/broken""\
+                printf "git-protection: cannot resolve the home of '%s' (getent missing/broken""\
  or no passwd entry) — git runs without the HOME= hop\n" "$_gpdg_user" >&2
             fi
             sudo -u "$_gpdg_user" git "$@"

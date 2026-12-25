@@ -581,6 +581,35 @@ if printf '%s' "$_out" | grep -q "home of 'no-such-user-1157' unresolvable" &&
 else
     fail "doctor git-heal: unresolvable-home leg (out=$(printf '%s' "$_out" | head -4)) (#1157 A12)"
 fi
+# (#1208 a B2) the parity twin: an empty developer name is "nothing
+# configured" — the doctor's non-empty gate already keeps this class on
+# the dual-cause row, UNCOUNTED, and this pin locks that shape so the
+# two twins keep agreeing with the status side's B1 fix.
+printf 'DEFAULT_USER=\nOPENCODE_USER=opencode-dgh-agent\n' \
+    >"${WORK:?}/dgh-unres/install.conf"
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_LIBDIR="$WORK/dgh-unres/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$_dgh_repo_lib/sh/git-heal-core.sh"
+        export GH_STORAGE="$WORK/dgh-unres/ptstor" GH_CONF_RELAX=1
+        INSTALL_CONF="$WORK/dgh-unres/install.conf"
+        DOCTOR_ROOT="$WORK/dgh-unres/empty"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+        printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q 'defined more than once' &&
+    ! printf '%s' "$_out" | grep -q 'unresolvable' &&
+    printf '%s' "$_out" | grep -q '^tally=0$'; then
+    pass "doctor git-heal: an empty developer name keeps the dual-cause row, uncounted — twin parity (#1208 a B2)"
+else
+    fail "doctor git-heal: empty-name parity leg (out=$(printf '%s' "$_out" | head -4)) (#1208 a B2)"
+fi
 check_live "doctor git-heal: the unres row literal rides the source, fragment 1 (#1157 A12)" \
     "$LIB" -qF "unknown — home of '\$_dgh_devshow' unresolvable"
 check_live "doctor git-heal: the unres row literal rides the source, fragment 2 (#1157 A12)" \
