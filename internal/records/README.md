@@ -20,6 +20,7 @@ archive).
 | [openchamber-2x-hardening.md](openchamber-2x-hardening.md) | OpenChamber 2.x settings-pin bypass + policy-pin fix | CURRENT |
 | [root-ancestor-traversal.md](root-ancestor-traversal.md) | root ancestor traversal + versioned no-bind-mounts | IMPLEMENTED |
 | [path-sane-lib.md](path-sane-lib.md) | one project-root policy gate (sh/path-sane.sh) | IMPLEMENTED |
+| [whole-home-refusal.md](whole-home-refusal.md) | whole-home root refuses: rc-file reach (#1210) | IMPLEMENTED |
 | [wsl-conf-consent.md](wsl-conf-consent.md) | the kit never writes /etc/wsl.conf implicitly — scope | CURRENT |
 | [root-sticky-removal.md](root-sticky-removal.md) | root/ancestor sticky removal trade (#702/#703) | IMPLEMENTED |
 | [gitdir-pointer-protection.md](gitdir-pointer-protection.md) | O4: .git nailed with chattr +i (#704) | IMPLEMENTED |

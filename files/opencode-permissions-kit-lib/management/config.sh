@@ -642,7 +642,8 @@ projects_add() {
             # never reaches the terminal from this row. Raw $p stays the
             # gate's operand.
             _pa_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-            ui_error "'$_pa_show' is not a valid project root (system path, symlink, or malformed form) — refusing to add it."
+            ui_error "'$_pa_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form) — refusing to add it."
             continue
         fi
         p="${_PP_NORM:-$p}"
@@ -1326,6 +1327,22 @@ refresh() {
                 ui_warn "skip $_rf_show (agent home — never a project root)"
                 continue
             fi
+            # Whole-home refusal (#1210, the writer's refusal in
+            # sh/path-sane.sh, mirrored for the hand-edited-conf class —
+            # the update-core/uninstall-core reader twins): a conf row
+            # on the DEVELOPER's whole home is never re-baselined or
+            # handed over — the baseline would keep the agent's
+            # group-write over every file in it, the rc files included
+            # (a planted .bashrc line executes as the developer on the
+            # next login shell). Exact match only, lexical, before the
+            # existence gates. Same base as the writer:
+            # PROJECT_TILDE_HOME (path_sane_tilde_home above);
+            # emptiness-gated first.
+            _rf_wh="${PROJECT_TILDE_HOME:-$HOME}"
+            if [ -n "$_rf_wh" ] && [ "$p" = "$_rf_wh" ]; then
+                ui_warn "skip $_rf_show (your whole home — never a project root; register project subdirectories)"
+                continue
+            fi
             # Kit-surface refusal (#965, the writer's blacklist in
             # sh/path-sane.sh, mirrored for the hand-edited-conf class —
             # the update-core/uninstall-core reader twins): the kit's own
@@ -1467,7 +1484,8 @@ handover() {
             # twin): the refusal row shows the sanitized copy, the raw
             # refused argv stays the gate's operand.
             _ho_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-            ui_error "'$_ho_show' is not a valid project root (system path, symlink, or malformed form) — refusing to touch it."
+            ui_error "'$_ho_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form) — refusing to touch it."
             continue
         fi
         p="${_PP_NORM:-$p}"

@@ -948,6 +948,20 @@ update_redeploy_project_roots() {
                 ui_warn "skip $_ucr_show (agent home — never a project root)"
                 continue
             fi
+            # Whole-home refusal (#1210, the writer's refusal in
+            # sh/path-sane.sh, mirrored for the hand-edited-conf class —
+            # the config.sh/uninstall-core reader twins): a conf row on
+            # the DEVELOPER's whole home is never re-baselined — the
+            # baseline would keep the agent's group-write over every
+            # file in it, the rc files included (a planted .bashrc line
+            # executes as the developer on the next login shell). Exact
+            # match only, lexical, before the existence gates;
+            # DEFAULT_HOME is this reader's developer-home base
+            # (update.sh's getent derivation); emptiness-gated first.
+            if [ -n "${DEFAULT_HOME:-}" ] && [ "$root" = "$DEFAULT_HOME" ]; then
+                ui_warn "skip $_ucr_show (your whole home — never a project root; register project subdirectories)"
+                continue
+            fi
             # Kit-surface refusal (#965, the writer's blacklist in
             # sh/path-sane.sh, mirrored for the hand-edited-conf class the
             # blocklist below covers): the kit's own read/write surfaces

@@ -254,7 +254,8 @@ install_project_roots_select() {
                             # path-sane's own line printed — raw dialog input
                             # never reaches the terminal from this row.
                             _iprs_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-                            ui_error "'$_iprs_show' is not a valid project root (system path, symlink, or malformed form) — rejected."
+                            ui_error "'$_iprs_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form) — rejected."
                             _bad=1
                         fi
                     done
@@ -860,7 +861,8 @@ do_plan_phase() {
                 # whitespace hint — render the sanitized copy; the raw
                 # refused argv stays path-sane's gate operand.
                 _dpp_show="$(printf '%s' "$_fp" | tr -c 'A-Za-z0-9_./-' '?')"
-                ui_error "'$_dpp_show' is not a valid project root (system path, symlink, or malformed form) — refusing to use it."
+                ui_error "'$_dpp_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form) — refusing to use it."
                 ui_info "Use a dedicated folder like /var/www/vhosts or /home/<you>/projects."
                 # Issue #372 A3: a --projects value with internal
                 # whitespace word-splits here — the fragment above may
@@ -903,7 +905,8 @@ do_plan_phase() {
                         # twin): the refusal row shows the sanitized copy,
                         # the raw self-input stays path-sane's operand.
                         _dpp_show="$(printf '%s' "$_p" | tr -c 'A-Za-z0-9_./-' '?')"
-                        ui_error "'$_dpp_show' is not a valid project root (system path, symlink, or malformed form)."
+                        ui_error "'$_dpp_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form)."
                         ui_info "Use a dedicated folder like /var/www/vhosts, ~/dev or ~/projects."
                         continue
                     fi

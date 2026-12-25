@@ -318,8 +318,9 @@ else
 fi
 
 # --- review a Q1: caller refusal messages must not misname the cause ------
-# project_path_sane returns 1 for system paths, symlinks, relative and
-# dot forms alike; each caller prints ONE message for every refusal —
+# project_path_sane returns 1 for system paths, symlinks, the whole home,
+# relative and dot forms alike; each caller prints ONE message for every
+# refusal —
 # the old "is a system path" wording was factually false for the new
 # symlink arm (learnings L2: a fix that adds a rejection cause sweeps
 # every message that enumerates causes). Presence counts carry the
@@ -327,14 +328,22 @@ fi
 # "Source-counting pins").
 # #346 wave 3: install's three refusal sites moved to install-core.sh;
 # the count keeps its || true guard (grep -c aborts on zero under set -e).
+# The message is house-wrapped (the dq splice): the pin greps BOTH
+# fragments separately (agent/conventions.md "Formatting (shfmt)"),
+# each fragment once per site.
 _q1i=$(live_src "$INSTALL_CORE" |
-    grep -cF 'is not a valid project root (system path, symlink, or malformed form)' || true)
+    grep -cF 'is not a valid project root (system path, symlink, whole home,' || true)
 _q1c=$(live_src "$CONFIG" |
-    grep -cF 'is not a valid project root (system path, symlink, or malformed form)' || true)
-if [ "$_q1i" -eq 3 ] && [ "$_q1c" -eq 2 ]; then
+    grep -cF 'is not a valid project root (system path, symlink, whole home,' || true)
+_q1i_b=$(live_src "$INSTALL_CORE" |
+    grep -cF 'or malformed form)' || true)
+_q1c_b=$(live_src "$CONFIG" |
+    grep -cF 'or malformed form)' || true)
+if [ "$_q1i" -eq 3 ] && [ "$_q1c" -eq 2 ] &&
+    [ "$_q1i_b" -eq 3 ] && [ "$_q1c_b" -eq 2 ]; then
     pass "caller refusal messages enumerate the real causes at all five sites (a Q1)"
 else
-    fail "caller refusal messages must enumerate the real causes (install=$_q1i/3 config=$_q1c/2) (a Q1)"
+    fail "caller refusal messages must enumerate the real causes (install=$_q1i/$_q1i_b/3 config=$_q1c/$_q1c_b/2) (a Q1)"
 fi
 # Absence pin in if-found-then-fail shape: no caller message may claim
 # 'is a system path' -- a commented-out forbidden line SHOULD keep
@@ -368,10 +377,13 @@ if project_path_sane "~/dev" && [ "$_PP_NORM" = "/home/some-user-max-mustermann/
 else
     fail "~ expands against PROJECT_TILDE_HOME under sudo (got ${_PP_NORM:-nothing})"
 fi
+# bare ~ IS the whole home now: the #1210 refusal's exact-match arm
+# compares the tilde expansion against PROJECT_TILDE_HOME — the same
+# operand the acceptance pins above ride, only at the home itself.
 if project_path_sane "~"; then
-    pass "bare ~ accepted via PROJECT_TILDE_HOME (got $_PP_NORM)"
+    fail "bare ~ refused: it IS the whole home (#1210)"
 else
-    fail "bare ~ accepted via PROJECT_TILDE_HOME"
+    pass "bare ~ refused via PROJECT_TILDE_HOME (the whole-home arm, #1210)"
 fi
 # Without PROJECT_TILDE_HOME the old behavior holds (=$HOME) — callers
 # that never set it keep working.
@@ -908,8 +920,9 @@ fi
 # fictional home no real host carries drives every arm. PROJECT_TILDE_HOME
 # points at that prefix; the four kit surfaces and everything below them
 # refuse with the principle message; siblings, .config itself and
-# prefix-adjacent names stay registrable; the whole-home warning now names
-# the root-exec pickup consequence; an existing FILE refuses (the rc hooks
+# prefix-adjacent names stay registrable; the whole home itself REFUSES
+# (#1210 — the row names the rc-file reach; the #965/#1166 warning rows
+# are retired); an existing FILE refuses (the rc hooks
 # make the dev home's dotfiles kit write targets), a not-yet-existing path
 # still passes (plan-time allowance). Reader parity: every reader that
 # runs the root-run loop over conf roots carries the same surface set —
@@ -955,13 +968,41 @@ else
 fi
 _pp965_wh_err="$(project_path_sane "/home/some-user-max-mustermann" 2>&1 >/dev/null)" &&
     _pp965_wh_rc=0 || _pp965_wh_rc=$?
-if [ "$_pp965_wh_rc" -eq 0 ] &&
-    printf '%s' "$_pp965_wh_err" | grep -qF "group-write over it" &&
-    printf '%s' "$_pp965_wh_err" | grep -qF "refused by the install/update source gates"; then
-    pass "whole-home warning still allows and now names the source-gate refusal (#965, #1166)"
+if [ "$_pp965_wh_rc" -eq 1 ] &&
+    printf '%s' "$_pp965_wh_err" | grep -qF "is your whole home" &&
+    printf '%s' "$_pp965_wh_err" | grep -qF "register project subdirectories"; then
+    pass "whole home refuses: rc 1 + the rc-file reach named on stderr (#1210)"
 else
-    fail "whole-home warning must allow (rc 0) and name the source-gate refusal""\
- (rc=$_pp965_wh_rc err=$_pp965_wh_err) (#965, #1166)"
+    fail "whole home must refuse with the rc-file reach message""\
+ (rc=$_pp965_wh_rc err=$_pp965_wh_err) (#1210)"
+fi
+# The getent leg (the pr-00263 a F10 twin): a RELOCATED developer home —
+# DEFAULT_USER resolving to a home that is neither PROJECT_TILDE_HOME nor
+# $HOME — refuses too. Child-shell drive (the #340 sourcing idiom): the
+# stub getent answers for the fictional user, the suite shell keeps its
+# own environment; /var/home is outside the FHS blocklist, so the refusal
+# can only come from the whole-home arm. The subpath control proves the
+# leg is exact-match (no over-refusal below the relocated home).
+_pp1210_getent="$(sh -c '
+    . "$1"
+    DEFAULT_USER=some-user-max-mustermann
+    getent() { [ "$1" = "passwd" ] && [ "$2" = "some-user-max-mustermann" ] && printf "x:x:1000:1000::/var/home/some-user-max-mustermann:/bin/sh\n"; }
+    PROJECT_TILDE_HOME=/home/some-user-max-mustermann
+    HOME=/home/some-user-max-mustermann
+    project_path_sane "/var/home/some-user-max-mustermann" 2>/dev/null && echo ALLOWED || echo REFUSED
+' _ "$PATH_SANE" 2>/dev/null)" || true
+_pp1210_sub="$(sh -c '
+    . "$1"
+    DEFAULT_USER=some-user-max-mustermann
+    getent() { [ "$1" = "passwd" ] && [ "$2" = "some-user-max-mustermann" ] && printf "x:x:1000:1000::/var/home/some-user-max-mustermann:/bin/sh\n"; }
+    PROJECT_TILDE_HOME=/home/some-user-max-mustermann
+    HOME=/home/some-user-max-mustermann
+    project_path_sane "/var/home/some-user-max-mustermann/dev" 2>/dev/null && echo ALLOWED || echo REFUSED
+' _ "$PATH_SANE" 2>/dev/null)" || true
+if [ "$_pp1210_getent" = "REFUSED" ] && [ "$_pp1210_sub" = "ALLOWED" ]; then
+    pass "relocated developer home refuses via the getent leg; its subpath stays registrable (#1210)"
+else
+    fail "getent leg broken (home=$_pp1210_getent sub=$_pp1210_sub) (#1210)"
 fi
 : >"$_pp965w/afile"
 _pp965_f_err="$(project_path_sane "$_pp965w/afile" 2>&1 >/dev/null)" && _pp965_f_rc=0 || _pp965_f_rc=$?
@@ -1005,6 +1046,34 @@ if [ "$_pp965_mirror" -eq 4 ]; then
     pass "kit-surface set identical in writer + all 3 reader mirrors (#965)"
 else
     fail "kit-surface mirror count broken ($_pp965_mirror/4) (#965)"
+fi
+# Reader parity for the whole-home refusal (#1210): every conf reader
+# that runs the root-run loop carries the exact-match arm against its
+# developer-home base plus its loud skip row — a dropped arm or a
+# dropped mirror reddens here. The uninstaller keeps its own echo
+# idiom; the other two readers share the ui_warn spelling.
+_pp1210_mirror=0
+for _pp1210_site in "$UPDATE_CORE" "$UNINSTALL_CORE" "$CONFIG"; do
+    _pp1210_row=0
+    case "$_pp1210_site" in
+        *uninstall-core.sh)
+            live_src "$_pp1210_site" | grep -qF "Skipping your whole home" && _pp1210_row=1
+            ;;
+        *)
+            live_src "$_pp1210_site" | grep -qF "your whole home — never a project root" && _pp1210_row=1
+            live_src "$_pp1210_site" | grep -qF "register project subdirectories" && _pp1210_row=1
+            ;;
+    esac
+    if [ "$_pp1210_row" -eq 1 ]; then
+        _pp1210_mirror=$((_pp1210_mirror + 1))
+    else
+        fail "whole-home skip arm drifted in ${_pp1210_site##*/} (#1210)"
+    fi
+done
+if [ "$_pp1210_mirror" -eq 3 ]; then
+    pass "whole-home skip arm present in all 3 reader mirrors (#1210)"
+else
+    fail "whole-home mirror count broken ($_pp1210_mirror/3) (#1210)"
 fi
 PROJECT_TILDE_HOME="$_pp965_save"
 
@@ -1076,12 +1145,12 @@ else
 fi
 _pp2_wh_err="$(PROJECT_TILDE_HOME="$_pp2_home" project_path_sane "$_pp2_home" 2>&1 >/dev/null)" &&
     _pp2_wh_rc=0 || _pp2_wh_rc=$?
-if [ "$_pp2_wh_rc" -eq 0 ] &&
-    printf '%s' "$_pp2_wh_err" | grep -qF "warn     '/home/some-user-max-mustermann/tui?esc' is your whole home" &&
+if [ "$_pp2_wh_rc" -eq 1 ] &&
+    printf '%s' "$_pp2_wh_err" | grep -qF "refused: '/home/some-user-max-mustermann/tui?esc' is your whole home" &&
     ! printf '%s' "$_pp2_wh_err" | grep -q "$(printf '\233')"; then
-    pass "whole-home warning renders the getent-class home through the twin (#1075 pr 2)"
+    pass "whole-home refusal renders the getent-class home through the twin (#1075 pr 2, #1210)"
 else
-    fail "whole-home twin drive broken (rc=$_pp2_wh_rc err=$(printf '%s' "$_pp2_wh_err" | tr -d '\000-\037\177')) (#1075 pr 2)"
+    fail "whole-home twin drive broken (rc=$_pp2_wh_rc err=$(printf '%s' "$_pp2_wh_err" | tr -d '\000-\037\177')) (#1075 pr 2, #1210)"
 fi
 check_live "path-sane arms the shared display twin (construct pin, #1075 pr 2)" \
     "$PATH_SANE" -Fq '_pp_disp="$(printf'
@@ -1091,8 +1160,8 @@ check_live "path-sane file row renders the twin (row pin, #1075 pr 2)" \
     "$PATH_SANE" -Fq "refused: '\$_pp_disp' exists and is not a directory"
 check_live "path-sane kit-surface row renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
     "$PATH_SANE" -Fq "refused: '\$_pp_disp' covers the kit's own"
-check_live "path-sane whole-home row renders the twin (row pin, wrap-grepped; #1075 pr 2)" \
-    "$PATH_SANE" -Fq "warn     '\$_pp_disp' is your whole home"
+check_live "path-sane whole-home row renders the twin (row pin, wrap-grepped; #1075 pr 2, #1210)" \
+    "$PATH_SANE" -Fq "refused: '\$_pp_disp' is your whole home"
 
 if [ "$failures" -gt 0 ]; then
     echo "${RED}$failures test(s) failed${NC}"

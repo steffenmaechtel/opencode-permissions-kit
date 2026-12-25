@@ -262,9 +262,11 @@ only on a symlink-free chain: a user-managed symlink at `~/.config`,
 `~/.config/opencode`, the `themes` or `plugins` dirs, or at either
 destination file skips the write (logged on every surface) instead of
 being written through — the same rule the agent-side installs
-always enforced (it matters on the developer side too when the
-whole-home project-root opt-in shares the developer home with the
-agent, and it extends to the uninstall-side plugin cleanup). The
+always enforced (it matters on the developer side too when a
+whole-home project root shares the developer home with the
+agent — refused for new registrations, skipped loud as a legacy
+conf row for existing ones — and it extends to the uninstall-side
+plugin cleanup). The
 rc-hook writes take the same gate: a symlinked
 `.bashrc`/`.zshrc`/`.profile` is skipped loud as user-managed on install
 and update — hook lines are never knowingly appended through a link

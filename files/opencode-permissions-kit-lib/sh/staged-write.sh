@@ -203,8 +203,9 @@ agent_home_sane() {
 # /home, so the agent variant's username-derived base cannot serve
 # here. Why the trusted developer home still gets the belt: the trust
 # contract covers the default mode, where only the developer writes it
-# — but the whole-home project-root opt-in (path_sane's "the agent
-# gains group-write over it" warning) hands the fs-baseline's
+# — a hand-edited or legacy whole-home project-root row (refused for
+# new registrations, skipped loud by the conf readers — #1210) hands
+# the fs-baseline's
 # g+rwxs/default-ACL sweep to EVERY directory in it, so the agent —
 # the kit's adversarial principal — can plant links there the same way
 # it can in its own home, and the dev-addressed TUI writes run root

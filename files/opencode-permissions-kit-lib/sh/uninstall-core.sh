@@ -1877,6 +1877,23 @@ un_projects_revert() {
             echo "  Skipping agent home (never a project root): $_un_rootshow"
             continue
         fi
+        # Whole-home refusal (#1210, the writer's refusal in
+        # sh/path-sane.sh, mirrored for the hand-edited-conf class — the
+        # update-core/config.sh reader twins): a conf row on the
+        # DEVELOPER's whole home is never processed by the revert ops —
+        # the baseline had given the agent group-write over every file
+        # in it, the rc files included (a planted .bashrc line executes
+        # as the developer on the next login shell). Exact match only,
+        # lexical, before the existence gates, on the once-stripped form
+        # (the agent-home arm's compare shape); base: getent on
+        # DEFAULT_USER, the running dev's $HOME as the fallback (the
+        # kit-surface arm's derivation below) — emptiness-gated first.
+        _un_wh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+        [ -n "$_un_wh_home" ] || _un_wh_home="$HOME"
+        if [ -n "$_un_wh_home" ] && [ "${root%/}" = "$_un_wh_home" ]; then
+            echo "  Skipping your whole home (never a project root): $_un_rootshow"
+            continue
+        fi
         # Kit-surface refusal (#965, the writer's blacklist in
         # sh/path-sane.sh, mirrored for the hand-edited-conf class): the
         # kit's own read/write surfaces under the developer home are never

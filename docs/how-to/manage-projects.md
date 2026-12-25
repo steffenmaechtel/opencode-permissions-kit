@@ -61,10 +61,13 @@ listing/reading) on ancestors that would otherwise block the agent — a home
 directory is `0750` on Ubuntu 24.04, and without `+x` on every component
 above the root, opencode cannot reach it at all.
 
-Your **whole home** as a root stays allowed but prints a warning: the
-baseline gives the agent group-write over every file in it — including
-`~/.opencode`, whose binary the installer picks up and then executes as
-root. Prefer dedicated subdirectories (`~/dev`).
+Your **whole home** as a root is refused: the sharing baseline gives the
+agent group-write over every file in it — including your shell startup
+files (`.bashrc`, `.zshrc`, `.profile`), where a planted line executes as
+you on the next login shell. Register dedicated subdirectories (`~/dev`).
+A legacy whole-home line in `projects.conf` is skipped loud by `opk
+update`, `opk config refresh` and the uninstaller instead of being
+re-baselined — register subdirectories instead.
 
 ### Manual equivalent
 
