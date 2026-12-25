@@ -990,30 +990,54 @@ mkdir -p "$WORK/ghs/nogfacl"
 # product tolerates the miss), so the shrink degrades rows instead of
 # dying; the rest are POSIX-baseline, the guard costs nothing on full
 # hosts.
-# The list is the git-heal section's FULL external set minus getfacl and
-# id — getfacl the only tool this arm means to take away, id the drive
-# harness's own call (DEFAULT_USER resolution inside the restricted
-# subshells below). The section's inline
-# cleanup rm's are unguarded on purpose (status is display-only, never
-# fatal), so a stub without rm let them die rc 127 silently and leaked
-# every lockout receiver of these drives into the host /tmp (#1152:
-# 8 files per run — the sticky-drift raw/list/det trio with content,
-# the planted-hooks out/err pair, the comment-only drive's three
-# empty receivers). The drive must degrade exactly one leg (ACLs):
-# every other external stays present, or further rows silently drop
+# The list is one variable on purpose: the stub loop and the symlink
+# pins below iterate the SAME set, so they can never drift apart
+# (#1209 b C1). Its contents: the git-heal section's runtime external
+# set minus getfacl (the one leg this arm means to take away —
+# status is display-only, so the section's inline cleanup rm's dying
+# rc 127 on a stub without rm were the #1152 leak: 8 files per run —
+# the sticky-drift raw/list/det trio with content, the planted-hooks
+# out/err pair, the comment-only drive's three empty receivers). Every
+# other external stays present, or further rows silently drop
 # (dirname/awk/paste/realpath were missing before #1152's stub widen —
-# the owner-mismatch, repo-keys and pointer-resolve legs all lost).
-for _ghd_b in stat find git getent cut grep wc mktemp sort rm tr head \
-    sed chmod awk paste dirname realpath id; do
+# the owner-mismatch, repo-keys and pointer-resolve legs all lost;
+# tail rides the storage-leg reader _ghc_key through the cross-lib
+# helpers, #1209 b C1). id is NOT a section external: the drive
+# harness's own DEFAULT_USER resolution below calls it inside the
+# restricted subshells, so the stub must carry it.
+# Derivation (per round, re-enumerated on every edit of this list):
+# dictionary scan over status_section_git_heal (status-core.sh 539-1358,
+# comments stripped) UNION the section-reachable git-heal-core helpers
+# it calls (_ghc_key, _ghc_pt_target, _ghc_root_ok, _ghc_agentuser,
+# _ghc_libdir, _ghc_devhome, _st_gh_free, _st_hookspath_read) UNION the
+# drive harness's own id call.
+_ghd_tools="stat find git getent cut grep wc mktemp sort rm tr head \
+sed tail awk paste dirname realpath id"
+for _ghd_b in $_ghd_tools; do
     command -v "$_ghd_b" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_ghd_b")" "$WORK/ghs/nogfacl/$_ghd_b"
 done
-# The stub dir itself is pinned per tool (the #653 W1 degrade drives must
-# lose exactly the ACL leg -- #1209 a S2): a tool dropped from the loop
-# above leaves no symlink here and reds below, behaviorally, wrap-immune.
-for _s2t in awk paste dirname realpath id rm tr head sed chmod; do
-    check "nogfacl stub symlinks $_s2t (#1209 a S2)" test -e "$WORK/ghs/nogfacl/$_s2t"
+# The stub dir itself is pinned per tool — CONDITIONALLY, mirroring the
+# loop's #955 shrink: a tool the host lacks shrinks the stub by design,
+# and pinning it unconditionally would false-red the suite on
+# distroless images (#1209 b R3). On hosts that carry the tool, a drop
+# from the list above leaves no symlink here and reds below,
+# behaviorally, wrap-immune.
+for _s2t in $_ghd_tools; do
+    if command -v "$_s2t" >/dev/null 2>&1; then
+        check "nogfacl stub symlinks $_s2t (#1209 a S2)" test -e "$WORK/ghs/nogfacl/$_s2t"
+    fi
 done
+# The list's COMPLETENESS is pinned at the source, host-independent --
+# the behavioral pins above shrink with the host (#955), so a tool
+# silently dropped from _ghd_tools would otherwise red nothing (#1209
+# b C1 class, twice). Split needle: no single source line may carry
+# the contiguous bytes this greps for except the list itself
+# (self-match trap). If the list grows and shfmt rewraps it, extend
+# the needle halves -- the red is the reminder.
+_s2_needle="sed tail awk paste"
+check_live "nogfacl stub list carries the widened externals (#1209 b C1)" \
+    "$SCRIPT_DIR/test-status-core.sh" -qF "${_s2_needle} dirname realpath id"
 chmod -t "$WORK/ghs/drift/clone/.git"
 _out=$(
     (
@@ -1027,6 +1051,10 @@ _out=$(
         OPENCODE_USER=opencode-ghs-agent
         LIBDIR="$WORK/ghs/lib"
         PROJECTS_CONF="$WORK/ghs/projects.conf"
+        # Hermetic storage leg (#1209 b C1): without it _ghc_key reads the
+        # host's real /etc conf through the stub PATH — the value this
+        # drive's rows depend on must not depend on the host.
+        INSTALL_CONF="$WORK/ghs/install.conf"
         status_section_git_heal
     ) 2>&1 || true
 )
@@ -1053,6 +1081,7 @@ _out=$(
         OPENCODE_USER=opencode-ghs-agent
         LIBDIR="$WORK/ghs/lib"
         PROJECTS_CONF="$WORK/ghs/projects.conf"
+        INSTALL_CONF="$WORK/ghs/install.conf"
         status_section_git_heal
     ) 2>&1 || true
 )

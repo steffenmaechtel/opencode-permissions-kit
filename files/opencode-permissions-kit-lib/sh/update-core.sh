@@ -2061,7 +2061,7 @@ update_binary_upgrade() {
                 if ! SRC=$(fetch_opencode_version "$TMP" "$_up_ver"); then
                     ui_warn "download of opencode $_up_ver failed — binary left untouched"
                     log "opencode binary upgrade skipped: download of $_up_ver failed"
-                    rm -rf "$TMP"
+                    rm -rf "$TMP" || true
                     TMP=""
                     _BIN_TMP=""
                     SRC=""
@@ -2090,7 +2090,7 @@ update_binary_upgrade() {
         else
             ui_warn "no durable backup dir available — opencode binary upgrade skipped (nothing changed)"
             log "opencode binary upgrade skipped: update backup dir unavailable"
-            rm -rf "$TMP"
+            rm -rf "$TMP" || true
             TMP=""
             _BIN_TMP=""
             SRC=""
@@ -2129,15 +2129,16 @@ update_binary_upgrade() {
                     # return skipped the function's tail cleanup and left
                     # the staging dir -- the downloaded candidate included
                     # -- in the host $TMPDIR on every aborted upgrade.
-                    # The rm is failure-exempt (|| :) because update.sh
-                    # calls this function bare under set -eu: inside the
-                    # final compound of an AND-OR list a failing simple
-                    # command kills the whole run -- the abort diagnostic
-                    # below would never render and the rc-1 contract
+                    # Every rm in this function is failure-exempt
+                    # (|| true) because update.sh calls it bare under
+                    # set -eu: a failing simple command inside an if
+                    # body or an AND-OR final compound kills the whole
+                    # run -- the arm's designed contract (render, rc)
                     # would collapse into rm's rc (#1209 a B1, probed
-                    # dash + bash). Best-effort cleanup, the diagnostics
-                    # are the contract.
-                    rm -rf "$TMP" || :
+                    # dash + bash; #1209 b C2 for the sibling sites).
+                    # Best-effort cleanup, the diagnostics are the
+                    # contract.
+                    rm -rf "$TMP" || true
                     TMP=""
                     _BIN_TMP=""
                     SRC=""
@@ -2206,7 +2207,7 @@ update_binary_upgrade() {
                 ui_warn "candidate binary failed verification/install — binary left untouched"
                 log "opencode binary upgrade skipped: candidate failed verification/install"
             fi
-            [ -n "$BACKUP_DIR" ] && rm -rf "$BACKUP_DIR"
+            [ -n "$BACKUP_DIR" ] && rm -rf "$BACKUP_DIR" || true
         fi
         # Candidate dir cleanup AFTER the install attempt — never before
         # verification (issue #24). The if-form — not a `[ … ] &&` tail —
@@ -2215,7 +2216,7 @@ update_binary_upgrade() {
         # bare set -e caller dies silently after the binary phase, success
         # runs included (#479 a F2).
         if [ -n "$TMP" ]; then
-            rm -rf "$TMP"
+            rm -rf "$TMP" || true
         fi
     fi
 }
