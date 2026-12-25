@@ -337,7 +337,12 @@ chmod 644 "$SH/.ddev/config.yaml" "$SH/.ddev/commands/web/hostcmd" "$SH/.ddev/db
 HEAL_RC=0
 HEAL_OUT=$(PATH="$SH_STUB:$PATH" sh "$HELPER" --opk-ensure-shared "$SH/.ddev" 2>&1) || HEAL_RC=$?
 
-check "heal: exits 0 and stays silent" [ "$HEAL_RC" = 0 ] && [ -z "$HEAL_OUT" ]
+# (#1129) the silence conjunct rode as a bare top-level && leg after
+# check() — counted nowhere (check ends rc 0 on both verdict paths);
+# under this suite's set -e its failure aborted the whole suite instead
+# of landing as one counted FAIL row. One counted row per leg since.
+check "heal: exits 0" [ "$HEAL_RC" = 0 ]
+check "heal: stays silent" [ -z "$HEAL_OUT" ]
 check "heal: directories get group-write (git can deliver files there)" \
     [ "$(stat -c %a "$SH/.ddev/commands/web")" = "775" ]
 check "heal: files get group-write (git can rewrite them)" \
@@ -504,20 +509,32 @@ check "devowned-flag: flag sits below the head (issue #28 shape, after type:)" \
 check "devowned-flag: prints the commit-it note (dev-visible hint)" \
     sh -c "printf '%s' \"\$1\" | grep -q 'commit it'" _ "$DF_ON_OUT"
 DF_ON2_OUT=$(DDEV_DEV_OWNED=true PATH="$DF_STUB:$PATH" sh "$HELPER" --opk-devowned-flag "$DF/on" 2>&1) || true
-check "devowned-flag: idempotent — one flag, second run silent" \
-    [ "$(grep -c '^disable_settings_management:' "$DF/on/.ddev/config.yaml")" = 1 ] && [ -z "$DF_ON2_OUT" ]
+# (#1129) the silence conjunct rode as a bare top-level && leg after
+# check() — one counted row per leg since.
+check "devowned-flag: idempotent — one flag" \
+    [ "$(grep -c '^disable_settings_management:' "$DF/on/.ddev/config.yaml")" = 1 ]
+check "devowned-flag: idempotent — second run silent" [ -z "$DF_ON2_OUT" ]
 
 DF_OFF_RC=0
 DF_OFF_OUT=$(env -u DDEV_DEV_OWNED PATH="$DF_STUB:$PATH" sh "$HELPER" --opk-devowned-flag "$DF/off" 2>&1) ||
     DF_OFF_RC=$?
-check "devowned-flag: mode off writes nothing and stays silent" \
-    [ "$DF_OFF_RC" = 0 ] && [ -z "$DF_OFF_OUT" ] && ! grep -q '^disable_settings_management:' "$DF/off/.ddev/config.yaml"
+# (#1129) the silence and absence conjuncts rode as bare top-level &&
+# legs after check() — the absence leg as check_absent (grep rc >= 2
+# fails loud). One counted row per leg since.
+check "devowned-flag: mode off exits 0" [ "$DF_OFF_RC" = 0 ]
+check "devowned-flag: mode off stays silent" [ -z "$DF_OFF_OUT" ]
+check_absent "devowned-flag: mode off writes no flag" \
+    "$DF/off/.ddev/config.yaml" -q '^disable_settings_management:'
 
 DF_NONE_RC=0
 DF_NONE_OUT=$(DDEV_DEV_OWNED=true PATH="$DF_STUB:$PATH" sh "$HELPER" --opk-devowned-flag "$DF/none" 2>&1) ||
     DF_NONE_RC=$?
-check "devowned-flag: project without .ddev/config.yaml is a clean no-op" \
-    [ "$DF_NONE_RC" = 0 ] && [ -z "$DF_NONE_OUT" ]
+# (#1129) the silence conjunct rode as a bare top-level && leg after
+# check() — one counted row per leg since.
+check "devowned-flag: project without .ddev/config.yaml exits 0" \
+    [ "$DF_NONE_RC" = 0 ]
+check "devowned-flag: project without .ddev/config.yaml stays silent" \
+    [ -z "$DF_NONE_OUT" ]
 
 DF_EMPTY_RC=0
 mkdir -p "$DF/empty/.ddev"
@@ -1305,14 +1322,18 @@ FL_WQ="$HWORK/flag-quoted"
 mkdir -p "$FL_WQ/.ddev"
 printf 'name: wq\ntype: typo3\n"disable_settings_management": false\n' >"$FL_WQ/.ddev/config.yaml"
 FL_WQ_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" "$FL_WQ" 2>&1)
-check "flag write: quoted key counts as present — no duplicate, silent (#823 D1)" \
-    [ "$(grep -c 'disable_settings_management' "$FL_WQ/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WQ_OUT" ]
+# (#1129) the three flag-write silence conjuncts below rode as bare
+# top-level && legs after check() — one counted row per leg since.
+check "flag write: quoted key counts as present — no duplicate (#823 D1)" \
+    [ "$(grep -c 'disable_settings_management' "$FL_WQ/.ddev/config.yaml")" = 1 ]
+check "flag write: quoted key present — silent run (#823 D1)" [ -z "$FL_WQ_OUT" ]
 FL_WC="$HWORK/flag-comment"
 mkdir -p "$FL_WC/.ddev"
 printf 'name: wc\ntype: typo3\ndisable_settings_management: false # hand note\n' >"$FL_WC/.ddev/config.yaml"
 FL_WC_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" "$FL_WC" 2>&1)
 check "flag write: commented value counts as present — no second key (#823 D1)" \
-    [ "$(grep -c 'disable_settings_management' "$FL_WC/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WC_OUT" ]
+    [ "$(grep -c 'disable_settings_management' "$FL_WC/.ddev/config.yaml")" = 1 ]
+check "flag write: commented value present — silent run (#823 D1)" [ -z "$FL_WC_OUT" ]
 # Space-before-colon (issue #843 F3): the gate must count the spelling
 # ddev resolves as present or the insert duplicates a key yaml.v3
 # (uniqueKeys default true) rejects outright.
@@ -1321,7 +1342,8 @@ mkdir -p "$FL_WS/.ddev"
 printf 'name: ws\ntype: typo3\ndisable_settings_management : false\n' >"$FL_WS/.ddev/config.yaml"
 FL_WS_OUT=$(DDEV_DEV_OWNED=true sh -c '. "$1" && ddev_devowned_flag "$2"' _ "$HANDOVER" "$FL_WS" 2>&1)
 check "flag write: space-before-colon key counts as present — no duplicate (#843 F3)" \
-    [ "$(grep -c 'disable_settings_management' "$FL_WS/.ddev/config.yaml")" = 1 ] && [ -z "$FL_WS_OUT" ]
+    [ "$(grep -c 'disable_settings_management' "$FL_WS/.ddev/config.yaml")" = 1 ]
+check "flag write: space-before-colon present — silent run (#843 F3)" [ -z "$FL_WS_OUT" ]
 rm -rf "${FL_SPELL:?}" "${FL_WQ:?}" "${FL_WC:?}" "${FL_WS:?}"
 # pr-01163 b C1: the WRITER's conf reads (presence grep, anchor greps,
 # insert awk) carry the family stderr guard too — the writer runs as
