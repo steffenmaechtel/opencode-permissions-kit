@@ -1174,6 +1174,15 @@ fi
 exec $_find_real "\$@"
 EOF
 chmod 755 "$WORK/bin/find"
+# The probe fixture sets the conf triple HOST-INDEPENDENTLY: the storage-
+# derive section above leaves $IC with DEFAULT_USER+GITDIR_STORAGE only,
+# so _gp_group would fall back to the canonical 'opencode' group — masked
+# on kit-developer hosts (the user exists there) and fatal on foreign
+# hosts (the CI runner has no opencode user: chown runner:opencode dies).
+# The suite's local convention is per-section conf fixtures; this block
+# writes its own before any drive.
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
 # The probe fixture's arms set the parent mode EXPLICITLY (a mkdir
 # follows the suite umask — 002 on user-private-group hosts makes new
 # dirs group-writable, which would silently turn the tight arms loose).
@@ -1200,17 +1209,22 @@ check "protection: dead-probe arm leaves the storage shape intact" \
     [ "$(stat -c %a "$WORK/sp/storage")" = "3770" ]
 
 # Healthy-tight control: the same fixture, stub disarmed, parent tight —
-# silent (no skip row, no warn).
+# silent (no skip row, no warn). The capture is rc-masked (a drive death
+# must fail THIS check loudly, never abort the suite mid-way — the
+# pr-00868 partial-assertion class).
 chmod 755 "$WORK/sp"
-_sp_out="$(_core_run "_gp_storage_init $WORK/sp/storage2")"
+_sp_rc=0
+_sp_out="$(_core_run "_gp_storage_init $WORK/sp/storage2")" || _sp_rc=$?
+check "protection: healthy tight parent drive runs (rc 0)" [ "$_sp_rc" = 0 ]
 check "protection: healthy tight parent renders nothing" [ -z "$_sp_out" ]
 
 # Positive control: parent group-writable, stub live — the warn fires
 # (the probe still observes the tight/loose verdict through the stub).
 chmod 775 "$WORK/sp"
-_sp_out="$(_core_run "_gp_storage_init $WORK/sp/storage3")"
+_sp_out="$(_core_run "_gp_storage_init $WORK/sp/storage3")" || _sp_rc=$?
 _sp_warn=0
 printf '%s' "$_sp_out" | grep -qF 'is group-writable for' && _sp_warn=1
+check "protection: loose parent drive runs (rc 0)" [ "$_sp_rc" = 0 ]
 check "protection: loose parent still warns (stub-neutral probe)" [ "$_sp_warn" = 1 ]
 
 # Construct pins: the hoisted parent twin and both skip rows (rider-lint
