@@ -1007,10 +1007,10 @@ mkdir -p "$WORK/ghs/nogfacl"
 # restricted subshells, so the stub must carry it.
 # Derivation (per round, re-enumerated on every edit of this list):
 # dictionary scan over status_section_git_heal (status-core.sh 539-1358,
-# comments stripped) UNION the section-reachable git-heal-core helpers
-# it calls (_ghc_key, _ghc_pt_target, _ghc_root_ok, _ghc_agentuser,
-# _ghc_libdir, _ghc_devhome, _st_gh_free, _st_hookspath_read) UNION the
-# drive harness's own id call.
+# comments stripped) UNION the git-heal-core helpers it actually
+# reaches (_ghc_key, _ghc_pt_target, _ghc_root_ok, and transitively
+# _ghc_agentuser) UNION status-core's own _st_gh_free and
+# _st_hookspath_read UNION the drive harness's own id call.
 _ghd_tools="stat find git getent cut grep wc mktemp sort rm tr head \
 sed tail awk paste dirname realpath id"
 for _ghd_b in $_ghd_tools; do
@@ -1028,13 +1028,15 @@ for _s2t in $_ghd_tools; do
         check "nogfacl stub symlinks $_s2t (#1209 a S2)" test -e "$WORK/ghs/nogfacl/$_s2t"
     fi
 done
-# The list's COMPLETENESS is pinned at the source, host-independent --
-# the behavioral pins above shrink with the host (#955), so a tool
-# silently dropped from _ghd_tools would otherwise red nothing (#1209
-# b C1 class, twice). Split needle: no single source line may carry
-# the contiguous bytes this greps for except the list itself
-# (self-match trap). If the list grows and shfmt rewraps it, extend
-# the needle halves -- the red is the reminder.
+# The WIDENED set (the #1152/#1209 additions) is pinned at the source,
+# host-independent -- the behavioral pins above shrink with the host
+# (#955), so a widened tool silently dropped from _ghd_tools would
+# otherwise red nothing (#1209 b C1 class, twice). The base dozen rides
+# the derivation comment's re-enumeration duty instead. Split needle:
+# no single source line may carry the contiguous bytes this greps for
+# except the list itself (self-match trap). If the list grows and
+# shfmt rewraps it, extend the needle halves -- the red is the
+# reminder.
 _s2_needle="sed tail awk paste"
 check_live "nogfacl stub list carries the widened externals (#1209 b C1)" \
     "$SCRIPT_DIR/test-status-core.sh" -qF "${_s2_needle} dirname realpath id"
@@ -1051,9 +1053,12 @@ _out=$(
         OPENCODE_USER=opencode-ghs-agent
         LIBDIR="$WORK/ghs/lib"
         PROJECTS_CONF="$WORK/ghs/projects.conf"
-        # Hermetic storage leg (#1209 b C1): without it _ghc_key reads the
-        # host's real /etc conf through the stub PATH — the value this
-        # drive's rows depend on must not depend on the host.
+        # Hermetic storage leg (#1209 b C1): the conf is a fixture, so
+        # _ghc_key's value never depends on the host. Pre-fix the drive
+        # ran the reader with INSTALL_CONF unset (empty operand, empty
+        # value) -- this assignment is hermeticity insurance; the
+        # storage leg's actual fix was +tail in the stub list above
+        # (the per-call "tail: not found" noise line is gone).
         INSTALL_CONF="$WORK/ghs/install.conf"
         status_section_git_heal
     ) 2>&1 || true
