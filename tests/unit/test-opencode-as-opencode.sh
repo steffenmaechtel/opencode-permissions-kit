@@ -185,6 +185,15 @@ assert_eq "physical line validates the physical spelling (#1168 b Q5)" "valid" "
 result=$(validate_dir "$TMPDIR/other" "$TMPDIR/projects.conf")
 assert_eq "unrelated cwd stays invalid over a linked fixture (#1168 b Q5)" "invalid" "$result"
 
+# --- Test 15 (issue #1168 round c M4): the replica's /-alias refusal -------
+# The "/"-refusal arm mirrors the shipped guard's alias twin (a line
+# resolving to / never admits — the raw exact-match would admit here,
+# so the leg is the guard's sole witness in this suite).
+ln -s / "${TMPDIR:?}/rootlink2"
+printf '%s\n' "$TMPDIR/rootlink2" >"$TMPDIR/projects.conf"
+result=$(validate_dir "$TMPDIR/rootlink2" "$TMPDIR/projects.conf")
+assert_eq "a /-resolving line never admits its own subtree (#1168 c M4)" "invalid" "$result"
+
 # --- Version banner ---
 echo ""
 echo "--- Version banner ---"

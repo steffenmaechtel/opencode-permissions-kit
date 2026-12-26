@@ -167,9 +167,14 @@ wrapper_root_form_ok() {
 # sole witness of which is pinned. The former raw-physical arm
 # (CWD_P against the un-resolved line) was deleted in round b (b-M2):
 # subsumed by the resolution arm in every reachable state (a physical
-# path never contains a symlink spelling), and its one unique corner —
+# path never contains a symlink spelling); its one unique corner —
 # the line's own resolution failing between the caller's -d gate and
-# this cd — degrades fail-closed to the raw arm, the pre-fix behavior.
+# this cd — degrades fail-closed to the raw arm. That corner is a real
+# behavior change against the wave-a tree, not a preservation: wave-a
+# admitted there via the deleted arm (mixed spellings needed no
+# resolution), round b refuses (round c c-M2 wording). The raw arm's
+# own unique contribution — judging the resolution-failure corner at
+# all — is pinned race-free with a no-execute directory (round c c-M3).
 # A line whose own resolution is "/" is never a membership root
 # (round b b-S2): the alias twin of the bare-"/" fail-closed strip
 # (#674 c E1) — the literal line is refused by the callers' strip, the
@@ -1083,6 +1088,17 @@ wrapper_serve_cwd_fallback() {
                     # probe below would ask cwd-check about "" — the E1
                     # twin guards this reader shape too.
                     [ -n "$root_clean" ] || continue
+                    # A line resolving to / is never a root (issue #1168
+                    # round c S1 — the b-S2 alias twin): pass 2 probes
+                    # the raw spelling with no membership call, so a
+                    # link-to-/ line would promote the server start at /
+                    # via the alias. Resolution failure keeps the line
+                    # in the running (the probe judges it raw).
+                    _s2_phys=""
+                    if _s2_res=$(cd -- "$root_clean" 2>/dev/null && pwd -P); then _s2_phys="$_s2_res"; fi
+                    if [ "$_s2_phys" = "/" ]; then
+                        continue
+                    fi
                     if [ "$(cwd_probe "$root_clean")" = "readable" ]; then
                         SERVE_FALLBACK="$root_clean"
                         break

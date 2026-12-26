@@ -5019,6 +5019,18 @@ if [ "$_k1168_rc" -ne 0 ] &&
 else
     fail "install roots resolved-form gate broken (rc=$_k1168_rc out=$_k1168_out) (#1168 a S1)"
 fi
+# The backslash twin (round c c-M1): the identical clause needs its own
+# witness — the byte-twin arms drift independently.
+_k1168_bsdir="$_k1168/bs\\ash"
+mkdir -p "${_k1168_bsdir:?}/proj"
+ln -s "$_k1168_bsdir" "$_k1168/bslink"
+_k1168_run "$_k1168/bslink/proj"
+if [ "$_k1168_rc" -ne 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF 'resolved path of a project root carries control characters or a backslash'; then
+    pass "install roots: a backslash-carrying physical resolution dies named (#1168 c M1)"
+else
+    fail "install roots backslash arm broken (rc=$_k1168_rc out=$_k1168_out) (#1168 c M1)"
+fi
 
 echo ""
 suite_done "install core tests"

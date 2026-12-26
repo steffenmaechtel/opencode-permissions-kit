@@ -336,6 +336,27 @@ else
     fail "wrapper: /-resolving line admitted cwd=/ (VALID=$_vc) (#1168 b S2)"
 fi
 
+# --- issue #1168 round c M3: the raw arm's sole witness (race-free) --------
+# Arm 1's unique contribution is the resolution-failure corner: the line
+# cannot cd, so the resolution arm stays inert and the raw arm alone
+# judges. A no-execute directory (0644) passes the caller's [ -d ] and
+# fails the helper's cd — the corner without a race. Direct helper drive
+# (CWD/CWD_P set as strings — nothing cds into the no-execute tree).
+mkdir -p "$WORK/val1168/noperm/proj"
+chmod 644 "$WORK/val1168/noperm"
+_va=$( (
+    . "$LIB"
+    cd "$WORK/val1168" || exit 9
+    CWD="$WORK/val1168/noperm/proj"
+    CWD_P="$CWD"
+    if wrapper_cwd_member "$WORK/val1168/noperm"; then printf yes; else printf no; fi
+) 2>/dev/null)
+if [ "$_va" = "yes" ]; then
+    pass "wrapper: the raw arm alone admits through a no-execute line (resolution-failure corner, #1168 c M3)"
+else
+    fail "wrapper: raw-arm sole witness broken (got=$_va) (#1168 c M3)"
+fi
+
 # --- 6. wrapper_serve_cwd_fallback: a "/" conf line never reaches the probe -----
 # (#677 WO-2 — the E1 guard shape for the two serve readers). Function-level
 # with a RECORDING cwd_probe override, defined AFTER sourcing (calls
@@ -362,6 +383,7 @@ serve_arm() {
             case "$1" in
                 "") printf 'unreadable' ;;
                 "$WORK/serve/root") printf 'readable' ;;
+                "$WORK/serve/rootlink") printf 'readable' ;;
                 *) printf 'unreadable' ;;
             esac
         }
@@ -401,6 +423,16 @@ serve_arm "serve fallback: trailing-slash root still wins pass 1" \
 printf '%s\n' "/" "$WORK/serve/root/" >"$WORK/serve/conf-slash-then-root"
 serve_arm "serve fallback: pass 2 skips the / line and picks the root" \
     "$WORK/serve/conf-slash-then-root" "/home/some-user-max-mustermann/not-configured" "$WORK/serve/root"
+# 6d. issue #1168 round c S1: the ALIAS twin — a line that is a symlink
+# resolving to / passes the form gate and -d, and pass 2 probes the RAW
+# spelling with no membership call: without the skip it would promote
+# the server start at / via the alias (the stub answers readable for
+# the line, so the leg discriminates the skip, not the unreadability).
+# The next configured root must win instead.
+ln -s / "$WORK/serve/rootlink"
+printf '%s\n' "$WORK/serve/rootlink" "$WORK/serve/root/" >"$WORK/serve/conf-rootlink"
+serve_arm "serve fallback: pass 2 skips the /-resolving line and picks the root" \
+    "$WORK/serve/conf-rootlink" "/home/some-user-max-mustermann/not-configured" "$WORK/serve/root"
 
 # --- 7. form gate over projects.conf lines (#735) ---------------------------------
 # The wrapper's four conf loops -- cwd validation, refusal listing and

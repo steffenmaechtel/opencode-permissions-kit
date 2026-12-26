@@ -5218,4 +5218,16 @@ else
     fail "config add backslash arm broken (rc=$_k1168_rc n=$_k1168_n/$((_k1168_n2 + 0)) out=$_k1168_out) (#1168 b M1)"
 fi
 
+# Leg 14 — the handover twin of leg 13 (round c c-M1): the identical
+# cntrl-or-backslash clause at config handover needs its own witness —
+# the byte-twin arms drift independently (the Q4 incident in this family).
+_k1168_eval_ho "$_k1168_ho" "$_k1168/bslink/proj"
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF 'its resolved path carries control characters or a backslash' &&
+    [ ! -e "${_k1168_bsdir:?}/proj.mark-baseline" ]; then
+    pass "config handover: a backslash-carrying physical resolution is refused named (#1168 c M1)"
+else
+    fail "config handover backslash arm broken (rc=$_k1168_rc out=$_k1168_out) (#1168 c M1)"
+fi
+
 suite_done "CLI dispatcher tests"
