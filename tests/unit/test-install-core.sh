@@ -2350,6 +2350,139 @@ else
     fail "S2 real-walker control arm (out=$_O1026LC_OUT) (#1026 S2)"
 fi
 
+# --- issue #1167: the mkcert CA reuse's dev-side SOURCE operand ------------------
+# The reuse arm selected the developer CAROOT with a bare `[ -f ]`
+# (follows a standing link) and copied both CA files through
+# staged_write — whose staging cp READS the source as root — then
+# handed them to the agent: while a whole-home row's baseline stands
+# (#960; refused since #1210) a planted leaf link disclosed any
+# dev-side file cross-UID, no race needed. The fix is the #1026 S2
+# family twin in two legs, both driven here against the REAL walker:
+# the entry gate BEFORE the dereferencing `[ -f ]` (the extracted
+# selection block) and the exec-time recheck immediately before the
+# copy (extracted the same way) — plus the fail-closed stub arm and
+# clean-chain controls (a false trip would silently end all CA reuse).
+_MKC_W="$(work_new)"
+mkdir -p "$_MKC_W/dev/.local/share/mkcert" "$_MKC_W/victim"
+printf 'victim-ca\n' >"$_MKC_W/victim/rootCA.pem"
+ln -s "$_MKC_W/victim/rootCA.pem" "$_MKC_W/dev/.local/share/mkcert/rootCA.pem"
+sed -n '/if \[ -z "\$src" \] && \[ -n "\$DEFAULT_USER" \]; then/,/^            fi$/p' "$LIB" |
+    sed 's/^            //' >"$_MKC_W/select.sh"
+sed -n '/^            # Exec-time SOURCE recheck (issue #1167/,/^            fi$/p' "$LIB" |
+    sed 's/^            //' >"$_MKC_W/recheck.sh"
+_MKC_SW="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh"
+# Planted leaf link (the round-1 probe shape): the real walker trips,
+# the skip rows print, the source stays unset — and the link plus its
+# target are untouched (nothing was read or replaced).
+_MKC_E_OUT=$(
+    DEV_HOME="$_MKC_W/dev" DEFAULT_USER=dev sh -c '
+        . "$2"
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        src=""
+        src_label=""
+        . "$1"
+        printf "SRC=[%s]\n" "$src"
+    ' _ "$_MKC_W/select.sh" "$_MKC_SW" 2>&1
+)
+if printf '%s\n' "$_MKC_E_OUT" | grep -qF 'warn: mkcert: the chain to the developer CA contains a symlink' &&
+    printf '%s\n' "$_MKC_E_OUT" | grep -qF 'log: mkcert CA reuse skipped: symlink in the chain to' &&
+    printf '%s\n' "$_MKC_E_OUT" | grep -qF 'is a symlink inside the developer home' &&
+    printf '%s\n' "$_MKC_E_OUT" | grep -qF 'SRC=[]' &&
+    test -L "$_MKC_W/dev/.local/share/mkcert/rootCA.pem" &&
+    test -f "$_MKC_W/victim/rootCA.pem"; then
+    pass "entry gate trips over a planted leaf link: no reuse, loud skip, link and target untouched (#1167)"
+else
+    fail "planted-link selection arm (out=$_MKC_E_OUT) (#1167)"
+fi
+# Clean chain control: the gate must not false-trip — the developer CA
+# is still selected for reuse.
+mkdir -p "$_MKC_W/dev2/.local/share/mkcert"
+printf 'ca\n' >"$_MKC_W/dev2/.local/share/mkcert/rootCA.pem"
+printf 'key\n' >"$_MKC_W/dev2/.local/share/mkcert/rootCA-key.pem"
+_MKC_C_OUT=$(
+    DEV_HOME="$_MKC_W/dev2" DEFAULT_USER=dev sh -c '
+        . "$2"
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        src=""
+        src_label=""
+        . "$1"
+        printf "SRC=[%s]\n" "$src"
+    ' _ "$_MKC_W/select.sh" "$_MKC_SW" 2>&1
+)
+_mkc_sel="$(printf '%s\n' "$_MKC_C_OUT" | sed -n 's/^SRC=\[\(.*\)\]$/\1/p')"
+if [ "$_mkc_sel" = "$_MKC_W/dev2/.local/share/mkcert" ] &&
+    ! printf '%s\n' "$_MKC_C_OUT" | grep -qF 'contains a symlink'; then
+    pass "control: a clean developer CA chain is still selected for reuse (#1167)"
+else
+    fail "clean-chain selection control (out=$_MKC_C_OUT) (#1167)"
+fi
+# Fail-closed arm: an unavailable gate (the install.sh stub shape)
+# skips the reuse too — never falls through to the bare [ -f ].
+_MKC_F_OUT=$(
+    DEV_HOME="$_MKC_W/dev2" DEFAULT_USER=dev sh -c '
+        . "$2"
+        dev_home_sane() { return 1; }
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        src=""
+        src_label=""
+        . "$1"
+        printf "SRC=[%s]\n" "$src"
+    ' _ "$_MKC_W/select.sh" "$_MKC_SW" 2>&1
+)
+if printf '%s\n' "$_MKC_F_OUT" | grep -qF 'warn: mkcert: the chain to the developer CA contains a symlink' &&
+    printf '%s\n' "$_MKC_F_OUT" | grep -qF 'gate was unavailable' &&
+    printf '%s\n' "$_MKC_F_OUT" | grep -qF 'SRC=[]'; then
+    pass "fail-closed: an unavailable home-sane gate skips the developer CA reuse (#1167)"
+else
+    fail "fail-closed selection arm (out=$_MKC_F_OUT) (#1167)"
+fi
+# Exec-time recheck: a link swapped in AFTER the selection (the
+# gate-to-copy window) must clear the source before the copy arm runs.
+ln -sf "$_MKC_W/victim/rootCA.pem" "$_MKC_W/dev2/.local/share/mkcert/rootCA-key.pem"
+_MKC_R_OUT=$(
+    DEV_HOME="$_MKC_W/dev2" MKC_CA="$_MKC_W/dev2/.local/share/mkcert" sh -c '
+        . "$2"
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        src="$MKC_CA"
+        . "$1"
+        printf "SRC=[%s]\n" "$src"
+    ' _ "$_MKC_W/recheck.sh" "$_MKC_SW" 2>&1
+)
+if printf '%s\n' "$_MKC_R_OUT" | grep -qF 'warn: mkcert: the chain to the developer CA turned into a symlink before the copy' &&
+    printf '%s\n' "$_MKC_R_OUT" | grep -qF 'log: mkcert CA reuse skipped: exec-time source recheck tripped' &&
+    printf '%s\n' "$_MKC_R_OUT" | grep -qF 'is a symlink inside the developer home' &&
+    printf '%s\n' "$_MKC_R_OUT" | grep -qF 'SRC=[]'; then
+    pass "exec-time source recheck trips after a post-selection link swap: source cleared, loud skip (#1167)"
+else
+    fail "exec-time recheck arm (out=$_MKC_R_OUT) (#1167)"
+fi
+# Recheck control: over a clean chain the source survives the recheck
+# (the copy arm below keys on [ -n "$src" ]).
+mkdir -p "$_MKC_W/dev3/.local/share/mkcert"
+printf 'ca\n' >"$_MKC_W/dev3/.local/share/mkcert/rootCA.pem"
+printf 'key\n' >"$_MKC_W/dev3/.local/share/mkcert/rootCA-key.pem"
+_MKC_RC_OUT=$(
+    DEV_HOME="$_MKC_W/dev3" MKC_CA="$_MKC_W/dev3/.local/share/mkcert" sh -c '
+        . "$2"
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        src="$MKC_CA"
+        . "$1"
+        printf "SRC=[%s]\n" "$src"
+    ' _ "$_MKC_W/recheck.sh" "$_MKC_SW" 2>&1
+)
+_mkc_rc="$(printf '%s\n' "$_MKC_RC_OUT" | sed -n 's/^SRC=\[\(.*\)\]$/\1/p')"
+if [ "$_mkc_rc" = "$_MKC_W/dev3/.local/share/mkcert" ] &&
+    ! printf '%s\n' "$_MKC_RC_OUT" | grep -qF 'turned into a symlink'; then
+    pass "recheck control: a clean chain survives the exec-time recheck (#1167)"
+else
+    fail "exec-time recheck control (out=$_MKC_RC_OUT) (#1167)"
+fi
+
 # --- #257: install gates the xdg shim on the deployed binary's version ------------
 # Execution against /usr/local/bin literals is not hermetic (sandbox
 # policy) — the gate LOGIC is execution-pinned in test-deploy-lib.sh,

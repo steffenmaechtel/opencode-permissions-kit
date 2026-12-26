@@ -283,7 +283,10 @@ Notes:
   last resort (created as the `opencode` user — the install prints the
   import command for you to run yourself). A symlink anywhere in the chain
   to the agent's CAROOT is never followed — CA provisioning is skipped with
-  a warning until you remove the link. The copy includes the CA **private
+  a warning until you remove the link; the developer-side CAROOT source is
+  gated the same way (a link anywhere in the chain to it skips the reuse
+  with a warning, and a fresh CA becomes the fallback). The copy includes
+  the CA **private
   key** (see the [security model](security-model.md#known-residual-gaps)).
 
 ## Hostnames and the Windows hosts file
