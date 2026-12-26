@@ -2754,6 +2754,118 @@ else
     echo "  SKIP  resolve-failure arm needs a non-root suite user (root reads through 000) (#859)"
 fi
 
+# --- #1171 T1: the storage heal's hardlink census -----------------------------
+# The wholesale chown -R re-owns every shared inode it walks; a hardlink
+# planted into the agent-writable storage would drag its outside mate
+# along the ownership flip. The census refuses the gitdir all-or-nothing
+# and names the mates (rc-1, the load-bearing class — the caller wiring
+# is the #907 a S1 reheal arm's shape, already pinned there). Arm 1: the
+# refusal over a real hardlink (the classic heal's own skip pin,
+# test-git-heal-core.sh's hardlink-mate fixture, is the model); the
+# sticky act sitting AFTER the census is the did-not-act discriminator.
+# Arm 2 injects the race window: the census's find sees a clean tree
+# while the operand loop's per-operand gate sees the planted mate (a
+# stat stub answering %h=2 for exactly one operand) — the gate must skip
+# the chown-to-agent for exactly that operand (a chown stub records the
+# argv of every chown the heal attempts).
+_mkrepo "$WORK/hlproj"
+ln "$WORK/hlproj/.git/config" "$WORK/hl-mate"
+_rc=0
+_out=$(_core_run '_gp_heal_gitdir "$WORK/hlproj/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'hardlinked files inside' &&
+    printf '%s' "$_out" | grep -qF "mate: $WORK/hlproj/.git/config" &&
+    [ ! -k "$WORK/hlproj/.git" ]; then
+    pass "heal: the hardlink census refuses the gitdir, names the mate, nothing re-owned (#1171)"
+else
+    fail "heal: hardlink census arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'hardlink' | head -3)) (#1171)"
+fi
+rm -f "${WORK:?}/hl-mate"
+_rc=0
+_core_run '_gp_heal_gitdir "$WORK/hlproj/.git"' >/dev/null || _rc=$?
+if [ "$_rc" -eq 0 ] && [ -k "$WORK/hlproj/.git" ]; then
+    pass "heal: the census is a no-op on a clean gitdir, the heal completes (#1171)"
+else
+    fail "heal: census no-op arm (rc=$_rc sticky=$([ -k "$WORK/hlproj/.git" ] && echo yes || echo no)) (#1171)"
+fi
+
+# The census's own failure paths (L1): a mktemp-less TMPDIR fails the
+# census loud (the named cause + rc 1 — root-hermetic via a nonexistent
+# dir, the #906 arm's idiom), and a find dying ON THE CENSUS'S OWN
+# INVOCATION FORM (the only find in the heal carrying ! -links 1; the
+# perm walks and modules lanes carry other shapes) refuses the
+# unproven tree instead of reading as healed — a dropped rc guard would
+# leave a partial census file reading as clean.
+_rc=0
+_out=$(_core_run 'TMPDIR="$WORK/1171-no-such-tmp" _gp_heal_gitdir "$WORK/hlproj/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'mktemp failed (is $TMPDIR writable?) — cannot run the hardlink census'; then
+    pass "heal: a failing census mktemp fails loud with its named cause (L1, #1171)"
+else
+    fail "heal: census mktemp arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'mktemp' | head -1)) (#1171)"
+fi
+
+mkdir -p "$WORK/hlfind-bin"
+cat >"$WORK/hlfind-bin/find" <<STUB_EOF
+#!/bin/sh
+# test stub: find dies ONLY on the census's invocation form (the only
+# find in the heal carrying ! -links 1 — the unproven-tree refusal
+# injection); every other invocation (the perm walks' -exec walks, the
+# modules lanes) passes to the real binary (baked at write time).
+for a in "\$@"; do
+    [ "\$a" = "-links" ] && exit 1
+done
+exec $(command -v find) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlfind-bin/find"
+_mkrepo "$WORK/hlfind"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/hlfind-bin:$PATH" _gp_heal_gitdir "$WORK/hlfind/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'hardlink census failed on' &&
+    [ ! -k "$WORK/hlfind/.git" ]; then
+    pass "heal: a dying census find refuses the unproven tree loud, nothing re-owned (L1, #1171)"
+else
+    fail "heal: census find-death arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'census' | head -1)) (#1171)"
+fi
+
+mkdir -p "$WORK/hlrace-bin"
+cat >"$WORK/hlrace-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat answers nlink=2 for the race fixture's index (the
+# census's find sees a clean tree, the operand loop's per-operand gate
+# sees the planted mate); every other call passes to the real binary
+# (the path is baked at write time, the house stub idiom).
+case "\$*" in
+    *"$WORK/hlrace/.git/index"*)
+        echo 2
+        exit 0
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlrace-bin/stat"
+cat >"$WORK/hlrace-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown records its argv into CHOWN_LOG and succeeds (the
+# race drive asserts which operands reached the chown-to-agent).
+printf '%s\n' "\$*" >>"\$CHOWN_LOG"
+exit 0
+STUB_EOF
+chmod 755 "$WORK/hlrace-bin/chown"
+_mkrepo "$WORK/hlrace"
+: >"$WORK/hlrace-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlrace-chown.log" PATH="$WORK/hlrace-bin:$PATH" _gp_heal_gitdir "$WORK/hlrace/.git"') || _rc=$?
+if [ "$_rc" -eq 0 ] &&
+    grep -qF " $WORK/hlrace/.git/HEAD" "$WORK/hlrace-chown.log" &&
+    ! grep -qF " $WORK/hlrace/.git/index" "$WORK/hlrace-chown.log" &&
+    grep -qF "$WORK/hlrace/.git" "$WORK/hlrace-chown.log"; then
+    pass "heal: the operand loop's hardlink gate skips the planted mate in the census->act window (#1171)"
+else
+    fail "heal: operand-loop gate arm (rc=$_rc log=$(cat "$WORK/hlrace-chown.log")) (#1171)"
+fi
+
 # _gp_perm_walk (#852, the walk-window class closure): the perm walks'
 # worker re-resolves every operand at act time. Direct pins: a stale
 # enumerated string whose intermediate component is swapped to a
@@ -4705,8 +4817,12 @@ _mksub() { # <parent> <submodule-relpath> <src-repo>
     mkdir -p "$1/$(dirname "$2")"
     git -C "$1" init -q
     _mkrepo "$3"
+    # file:// forces the pack transport: a plain local path would
+    # hardlink the objects into the module gitdir (git's local clone
+    # transport) and trip the storage heal's hardlink census by design
+    # (#1171) — the fixtures must carry clean gitdirs.
     git -C "$1" -c protocol.file.allow=always -c user.email=t@e.st \
-        -c user.name=t submodule add -q "$3" "$2"
+        -c user.name=t submodule add -q "file://$3" "$2"
     git -C "$1" -c user.email=t@e.st -c user.name=t commit -qm submod
 }
 _mksub "$WORK/roots/r8/sp" vendor/pkg "$WORK/srcs/pkg1"

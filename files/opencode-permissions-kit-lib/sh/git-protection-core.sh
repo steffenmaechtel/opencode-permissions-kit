@@ -1248,10 +1248,10 @@ _gp_heal_modules() {
 # (L5: the walk order decides who can plant what — after the chmod
 # pass the moved tree is already group-shared, the chown pass then
 # flips ownership without re-opening a plant window). Failure
-# semantics (#754 a C1, closing the A9 trigger): the load-bearing
-# ownership/sticky steps and the config/hooks and COMMIT_EDITMSG
-# pins return 1 (the caller's rollback arm is LIVE; the pins
-# rc-loud since #908 WO1 / #909 a A3);
+# semantics (#754 a C1, closing the A9 trigger): the hardlink census
+# (#1171), the load-bearing ownership/sticky steps and the
+# config/hooks and COMMIT_EDITMSG pins return 1 (the caller's
+# rollback arm is LIVE; the pins rc-loud since #908 WO1 / #909 a A3);
 # the perm-walk failures warn and continue (partial perms are
 # recoverable, an un-owned or un-sticky gitdir is not). The modules
 # arm (issue #906) extends the same contract below the gitdir —
@@ -1310,6 +1310,41 @@ _gp_heal_gitdir() {
     else
         ui_warn "birth-net walk incomplete on $_gph_gd_show (resolve)"
     fi
+    # Hardlink census (#1171 T1): the wholesale re-own below flips
+    # EVERY shared inode it walks — a hardlink planted into the
+    # agent-writable storage would drag its outside mate along the
+    # ownership change. heal-index-head gates the same Mate-flip
+    # direction per operand; fs.protected_hardlinks is the kernel's
+    # line, this census is the kit's own for the walk-shaped act. A
+    # hit refuses the re-own ALL-OR-NOTHING and names the mates (the
+    # rc-1 class of the load-bearing steps: the migration rolls back,
+    # the #779 sweep warns per entry; the pass's earlier perm steps
+    # stay applied — the reheal sweep's PARTIAL row names the same
+    # event from its side). A LEGITIMATE hardlink population
+    # (local-clone object links — the default of git's local
+    # transport) refuses the same way — the operator decides from
+    # the listed mates. The census->act
+    # window is the kit's scan-then-act class (smaller than a
+    # no-check walk, not zero); the operand loop below re-gates each
+    # act against it.
+    _gph_hl=$(mktemp) || {
+        ui_error "mktemp failed (is \$TMPDIR writable?) — cannot run the hardlink census on $_gph_gd_show"
+        return 1
+    }
+    if ! find "$_gph_gd" -type f ! -links 1 >"$_gph_hl" 2>/dev/null; then
+        rm -f "$_gph_hl"
+        ui_error "hardlink census failed on $_gph_gd_show — refusing to re-own an unproven tree"
+        return 1
+    fi
+    if [ -s "$_gph_hl" ]; then
+        ui_error "hardlinked files inside $_gph_gd_show — the re-own would flip their mates too:"
+        while IFS= read -r _gph_hl_p; do
+            ui_error "  mate: $(printf '%s' "$_gph_hl_p" | tr -d '\000-\037\177')"
+        done <"$_gph_hl"
+        rm -f "$_gph_hl"
+        return 1
+    fi
+    rm -f "$_gph_hl"
     chown -R "$(_gp_devuser):$(_gp_group)" "$_gph_gd" || {
         ui_error "chown -R failed on $_gph_gd_show (group '$(_gp_group)' missing?)"
         return 1
@@ -1371,6 +1406,11 @@ _gp_heal_gitdir() {
         CHERRY_PICK_HEAD REVERT_HEAD; do
         [ -L "$_gph_gd/$_gph_f" ] && continue
         [ -e "$_gph_gd/$_gph_f" ] || continue
+        # Hardlink gate (#1171 T1, heal-index-head's per-operand
+        # shape): a mate planted in the census->act window must not
+        # ride the chown-to-agent either. Silent skip like every arm
+        # of this untallied transient loop — the next heal re-runs.
+        [ "$(stat -c %h -- "$_gph_gd/$_gph_f" 2>/dev/null)" = "1" ] || continue
         chown -h "$(_gp_agentuser)" "$_gph_gd/$_gph_f"
         chmod 664 "$_gph_gd/$_gph_f"
     done
@@ -1422,8 +1462,9 @@ _gp_heal_gitdir() {
 #     the glob->heal window spans the whole loop, so the operand is
 #     re-tested right before the root ops act on it).
 # Failure semantics: _gp_heal_gitdir's load-bearing failures (chown,
-# sticky bit, the config/hooks and COMMIT_EDITMSG pins since
-# #908 WO1 / #909 a A3, the modules arm since #906) return 1 and count
+# sticky bit, the hardlink census since #1171, the config/hooks and
+# COMMIT_EDITMSG pins since #908 WO1 / #909 a A3, the modules arm since
+# #906) return 1 and count
 # into _gprs_failed — the caller fails
 # its pass like a failed migration: an entry that cannot hold the
 # contract must not read as protected. Every other child (a file, a

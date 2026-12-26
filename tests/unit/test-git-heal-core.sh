@@ -2797,9 +2797,10 @@ fi
 # universe widens to any such directory, which the pre-#777 -type d
 # walk could never reach.
 if printf '%s' "$_out" | grep -qF 'skip (pointer): target outside the storage root and not a .git dir' &&
-    printf '%s' "$_out" | grep -qF "foreign or planted): $WORK/zone/ptzone/patk/.git" &&
+    printf '%s' "$_out" | grep -qF 'planted, or a classic submodule worktree' &&
+    printf '%s' "$_out" | grep -qF "the hooks heal it): $WORK/zone/ptzone/patk/.git" &&
     ! grep -qF "gitdir=$WORK/zone/ptzone/ptmirror.git" "$LOG"; then
-    pass "core: on refuses a pointer nominating an out-of-storage gitdir (C1 gate, review a)"
+    pass "core: on refuses a pointer nominating an out-of-storage gitdir, the row names the submodule-worktree case (C1 gate, review a; #1171 T2)"
 else
     fail "core: on nomination gate (out=$(printf '%s' "$_out" | grep 'outside the storage' | head -2) log=$(grep -c 'gitdir=' "$LOG" || true) healed) (review a C1)"
 fi
