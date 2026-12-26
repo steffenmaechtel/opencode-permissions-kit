@@ -1174,6 +1174,36 @@ else
     fail "heal: free-ground leg (rc=$_hr_rc mode=$(stat -c %A "$WORK/fgmod/store/R.git/worktrees/w1/modules/S/refs/heads/feature")) (#908 WO2)"
 fi
 
+# --- 3f. heal.log forgery: the gitdir renders control-byte-stripped (#1169) --------
+# A newline-bearing repository path component used to interpolate RAW
+# into the root-owned heal.log rows: one heal appended TWO rows, the
+# second fully attacker-chosen. Every log row now renders the stripped
+# twin; the raw value stays the act operand. Behavioral probe over the
+# documented GH seams (GH_LOG / GH_CONF_RELAX / GH_ALLOW_NONROOT /
+# GH_AGENT_USER) — the newline rides in via a variable (a $(printf
+# '\n') fixture would be EMPTY, the trailing-strip trap) and its
+# presence is asserted before the verdict is read.
+NL=$(printf '\nX')
+NL=${NL%X}
+_evil="$WORK/evil${NL}2026-01-01 00:00:00 caller_uid=0 gitdir=/etc healed HEAD"
+mkdir -p "${_evil:?}/.git/objects" "${_evil:?}/.git/refs/heads"
+: >"${_evil:?}/.git/HEAD"
+: >"${_evil:?}/.git/index"
+_nl=$(printf '%s\n' "${_evil#"$WORK"/}" | grep -c '')
+rm -f "$LOG" && : >"$LOG"
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 GH_AGENT_USER="$(id -un)" GH_PROJECTS_CONF="$CONF" \
+    GH_LOG="$LOG" "$HEAL" "${_evil:?}/.git" 2>&1) || _hr_rc=$?
+_forged=$(grep -c '^2026-01-01 00:00:00 caller_uid=0 gitdir=/etc' "$LOG" || true)
+_heads=$(grep -c 'healed HEAD$' "$LOG" || true)
+_idx=$(grep -c 'healed index$' "$LOG" || true)
+if [ "$_hr_rc" -eq 0 ] && [ "${_nl:-0}" -eq 2 ] &&
+    [ "${_forged:-0}" -eq 0 ] && [ "${_heads:-0}" -eq 1 ] && [ "${_idx:-0}" -eq 1 ]; then
+    pass "heal: a newline-bearing repo path cannot forge a second heal.log row (#1169)"
+else
+    fail "heal: heal.log forgery (rc=$_hr_rc nl=$_nl forged=$_forged heads=$_heads idx=$_idx log=$(cat "$LOG")) (#1169)"
+fi
+
 # --- 4c. the documented row model (#833 a A1) ---------------------------------------
 # The two docs pages describing heal.log must carry the two-row contract
 # (healed + chown-failed): the canonical docs-pin shape — raw un-ridden
