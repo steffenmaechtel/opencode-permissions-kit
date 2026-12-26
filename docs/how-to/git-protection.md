@@ -250,6 +250,18 @@ state without any hooks.
   migration heal deletes `FETCH_HEAD`, whoever fetches first
   recreates it). Same class as the classic layout — documented
   residual, self-healing after one heal or removal.
+- A gitdir whose files carry hardlinks refuses the storage heal
+  outright: the wholesale re-own would flip an outside mate's
+  ownership too, so `adopt`/`on`/`update` fail with rc 1 (the
+  migration rolls back) and the error rows name every mated file
+  (issue
+  [#1171](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1171)).
+  The usual cause is git's LOCAL clone transport — a plain-path
+  `git clone` or plain-path `git submodule add` hardlinks the object
+  store into the gitdir that later migrates. Remedy: re-clone
+  through a `file://` URL or with `--no-hardlinks`, or run
+  `git repack -a -d` inside a submodule's module gitdir, then re-run
+  the migration.
 - Inside a submodule worktree the agent cannot commit, stage, fetch,
   pull or run `git submodule update`: all of them write the module
   gitdir through lock+rename, which needs directory write on it —

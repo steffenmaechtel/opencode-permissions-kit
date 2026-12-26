@@ -1316,11 +1316,14 @@ _gp_heal_gitdir() {
     # ownership change. heal-index-head gates the same Mate-flip
     # direction per operand; fs.protected_hardlinks is the kernel's
     # line, this census is the kit's own for the walk-shaped act. A
-    # hit refuses the gitdir ALL-OR-NOTHING and names the mates (the
+    # hit refuses the re-own ALL-OR-NOTHING and names the mates (the
     # rc-1 class of the load-bearing steps: the migration rolls back,
-    # the #779 sweep warns per entry). A rare LEGITIMATE hardlink
-    # population (local-clone object links) refuses the same way —
-    # the operator decides from the listed mates. The census->act
+    # the #779 sweep warns per entry; the pass's earlier perm steps
+    # stay applied — the reheal sweep's PARTIAL row names the same
+    # event from its side). A LEGITIMATE hardlink population
+    # (local-clone object links — the default of git's local
+    # transport) refuses the same way — the operator decides from
+    # the listed mates. The census->act
     # window is the kit's scan-then-act class (smaller than a
     # no-check walk, not zero); the operand loop below re-gates each
     # act against it.
