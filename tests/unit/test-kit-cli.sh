@@ -3536,10 +3536,12 @@ else
 fi
 
 # --- #1170: the shipped usage gates call a die() that exists -------------------
-# The four parse-time usage gates ran BEFORE die()'s definition: every
-# `opk config` misuse exited rc 127 with dash's bare "die: not found"
-# instead of the designed refusal row + exit 1. The extract pins above
-# drive the block behind a die stub and never see the shipped ordering;
+# The four parse-time usage gates ran BEFORE die()'s definition: their
+# refusals exited rc 127 with dash's bare "die: not found" instead of
+# the designed refusal row + exit 1 (the only pre-definition callers —
+# runtime refusals behind the dispatch already worked). The extract
+# pins above drive the block behind a die stub and never see the
+# shipped ordering;
 # these probes drive the SHIPPED file with the triage's harmless
 # operands — the gates run before any mutating work, so the run is
 # read-only. Each probe asserts rc 1, the designed guidance row on
