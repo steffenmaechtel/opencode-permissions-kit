@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**250 metas · 245 active · 5 retired · 43 review-pending · next due 2026-12-06**
+**252 metas · 247 active · 5 retired · 45 review-pending · next due 2026-12-06**
 
 ## Actionable
 
-- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246, RM-0247, RM-0248, RM-0249, RM-0250
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0153 (2026-12-24), RM-0164 (2026-12-24), RM-0183 (2026-12-24), RM-0218 (2026-12-24), RM-0087 (2026-12-25), RM-0092 (2026-12-25), RM-0114 (2026-12-25), RM-0116 (2026-12-25), RM-0170 (2026-12-25), RM-0202 (2026-12-25)
+- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246, RM-0247, RM-0248, RM-0249, RM-0250, RM-0251, RM-0252
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0153 (2026-12-24), RM-0164 (2026-12-24), RM-0183 (2026-12-24), RM-0218 (2026-12-24), RM-0087 (2026-12-25), RM-0092 (2026-12-25), RM-0114 (2026-12-25), RM-0116 (2026-12-25), RM-0170 (2026-12-26), RM-0202 (2026-12-26)
 
 ## AGENTS.md
 
@@ -264,11 +264,18 @@
 
 ## agent/gates.md
 
+### E2E suites (definition of done, parallel runs)
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0252](0/2/5/RM-0252.md) | Agent sessions run each suite | active | **pending** | 1m | 2027-01-27 |
+
 ### The wave tail: PR, CI watch
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0160](0/1/6/RM-0160.md) | The PR body's closing keyword | active | **amended — pending** | 1m | 2026-12-16 |
+| [RM-0251](0/2/5/RM-0251.md) | A worktree branch created from | active | **pending** | 1m | 2027-01-26 |
 
 ## agent/review-concept.md
 
