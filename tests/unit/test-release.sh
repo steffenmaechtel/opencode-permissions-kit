@@ -693,10 +693,11 @@ grep -qF '[ -L "$_rs_tmp" ]' "$RELSUMS" &&
 # VERSION=x.y.z` reaches this script TWICE — plain env and inside
 # MAKEFLAGS — so the belt strips BOTH channels; a one-channel belt
 # loses the wrapper chain to the MAKEFLAGS re-injection (probed). The
-# grep targets the exact spelling, so deleting EITHER -u reds this row.
-grep -q 'env -u VERSION -u MAKEFLAGS make -C "$REPO" test check-version' "$RELEASE" &&
-    pass "release runs the suite by default, both channels stripped (env -u VERSION -u MAKEFLAGS belt, #1186)" ||
-    fail "release suite call lost the env -u VERSION -u MAKEFLAGS belt (#1186)"
+# literal targets the exact spelling, so deleting EITHER -u reds this
+# row; check_live counts live bytes only, so a commented-out belt reds
+# too (the survivor trap, #1215 b B1).
+check_live "release runs the suite by default, both channels stripped (env -u VERSION -u MAKEFLAGS belt, #1186)" \
+    "$RELEASE" -qF 'env -u VERSION -u MAKEFLAGS make -C "$REPO" test check-version'
 
 # --- 7a. static: release-sums temp hygiene (pr-00600 a A2) -------------------------
 # mktemp (not a predictable $$ name: the checkout is group-writable for
