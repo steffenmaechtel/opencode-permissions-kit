@@ -341,11 +341,15 @@ fi
 # cannot cd, so the resolution arm stays inert and the raw arm alone
 # judges. A no-execute directory (0644) passes the caller's [ -d ] and
 # fails the helper's cd — the corner without a race. Direct helper drive
-# (CWD/CWD_P set as strings — nothing cds into the no-execute tree).
-# DAC-dependent by construction: as uid 0 the cd succeeds, the
-# resolution arm admits on its own and the witness is vacuous-green
-# (round d d-M1) — the house guard applies (test-kit-cli.sh's mode-000
-# arms skip as root, marked environment-dependent, learnings L4).
+# (CWD/CWD_P set as strings — the drive establishes no cwd inside the
+# tree; the helper's own cd into it IS the corner under test).
+# DAC-dependent by construction, with a per-leg root outcome: in the
+# admit leg as uid 0 the raw arm answers first (CWD IS under the line)
+# and the corner ceases to exist — vacuous green; in the refuse leg as
+# uid 0 the resolution arm admits (CWD_P rides the line) and the leg
+# goes false-RED — the guard is load-bearing for both legs (round d
+# d-M1) — the house guard applies (test-kit-cli.sh's mode-000 arms skip
+# as root, marked environment-dependent, learnings L4).
 if [ "$(id -u)" = 0 ]; then
     echo "  pin skipped: the 0644 resolution-failure corner needs DAC (root bypasses mode bits) (#1168 c M3 / d M4)"
 else
