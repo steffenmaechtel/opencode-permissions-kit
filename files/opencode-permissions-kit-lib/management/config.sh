@@ -941,10 +941,24 @@ git_config_apply() {
     # opencode.jsonc would be destroyed by a plain on/off toggle.
     # Both writes go through staged_write (review 0.0.39g S1): the target
     # dir is agent-owned, a pre-planted symlink at the config or backup
-    # name must never be followed by root cp/chown — mv replaces the link
-    # itself, the backup content survives (a link is read, not replaced).
+    # name is never followed by root cp/chown — mv replaces the link
+    # itself. The READ side is gated too (issue #1167, the mkcert
+    # source-gate's backup twin): the chain gate above walks the PARENTS
+    # only, while the leaf sits in the agent's own home
+    # (agent-replaceable after any completed install — no whole-home
+    # opt-in needed), and `sudo test -f` follows a standing leaf link:
+    # staged_write's staging cp would read through it as root and land
+    # the link target's bytes in a 664 agent-readable backup — cross-UID
+    # disclosure, no race needed. Refuse the read, keep the write (the
+    # deploy's mv replaces the link and the link target's content
+    # survives it — only the link is lost, so no recovery copy is
+    # needed): skip the backup loudly, the toggle itself proceeds.
     backup=""
-    if sudo test -f "$target"; then
+    if sudo test -L "$target"; then
+        ui_warn "existing agent config $target is a symlink — backup skipped (user-managed link;""\
+ the kit never reads through it)."
+        log "git-config backup skipped: $target is a symlink (user-managed)"
+    elif sudo test -f "$target"; then
         backup="${target}.bak-$(date +%Y%m%d-%H%M%S)"
         staged_write 664 "$OPENCODE_USER:$OPENCODE_GROUP" "$target" "$backup"
     fi

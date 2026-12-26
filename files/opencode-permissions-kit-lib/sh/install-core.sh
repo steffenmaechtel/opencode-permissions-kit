@@ -1559,9 +1559,35 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
                     fi
                 done
             fi
-            if [ -z "$src" ] && [ -n "$DEFAULT_USER" ] && [ -f "$DEV_HOME/.local/share/mkcert/rootCA.pem" ]; then
-                src="$DEV_HOME/.local/share/mkcert"
-                src_label="developer '$DEFAULT_USER'"
+            if [ -z "$src" ] && [ -n "$DEFAULT_USER" ]; then
+                # Dev-side SOURCE gate (issue #1167, the #1026 S2 gate's
+                # mkcert twin): `[ -f ]` below follows a standing link, and
+                # the staged_write pair further down READS through both
+                # source operands as root ($src/rootCA.pem and the key).
+                # While a whole-home row's persisted baseline stands
+                # (issue #960; refused for new rows since #1210) the agent
+                # can plant that link, and the copy would land agent-owned
+                # at the caroot: cross-UID disclosure, no race needed.
+                # Same never-follows-a-link policy as every other
+                # privileged operand: walk the whole chain to BOTH CA
+                # files (the final component included) BEFORE any check
+                # dereferences the path. A trip skips the developer arm
+                # loudly; the fallback arms below apply unchanged (the
+                # Windows arm above is out of the developer home and
+                # never reaches this gate).
+                if dev_home_sane "$DEV_HOME" "$DEV_HOME/.local/share/mkcert/rootCA.pem" &&
+                    dev_home_sane "$DEV_HOME" "$DEV_HOME/.local/share/mkcert/rootCA-key.pem"; then
+                    if [ -f "$DEV_HOME/.local/share/mkcert/rootCA.pem" ]; then
+                        src="$DEV_HOME/.local/share/mkcert"
+                        src_label="developer '$DEFAULT_USER'"
+                    fi
+                else
+                    ui_warn "mkcert: the chain to the developer CA contains a symlink — the developer CA""\
+ is not reused (user-managed) — or the home-sane gate was unavailable""\
+ (staged-write.sh incomplete — fix: sudo opk update)."
+                    log "mkcert CA reuse skipped: symlink in the chain to $DEV_HOME/.local/share/mkcert — or""\
+ the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+                fi
             fi
             # Display twin (#1076 pr 2): src_label names the CA source for
             # the reuse rows — the Windows arm builds it from the profile
@@ -1572,6 +1598,30 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
             # escapes — #1083 a A1). Both assignments sit above; the twin
             # re-derives here before the only render cluster.
             _src_label_disp="$(printf '%s' "$src_label" | tr -d '\000-\037\177')"
+            # Exec-time SOURCE recheck (issue #1167, the #1026 S2
+            # exec-time twin, symmetric with the destination-side
+            # [ ! -L "$caroot" ] recheck in the copy arm below): the
+            # entry gate above classified the dev-side chain once — a
+            # link swapped into the source chain between that walk and
+            # staged_write's reads redirects the root cp at an
+            # agent-chosen file. Re-walk both source paths immediately
+            # before the copy; a trip prints its own skip rows and clears
+            # the source (the copy below then skips through its own
+            # [ -n "$src" ] gate and the fallback arms apply; out-of-home
+            # sources — the Windows arm — pass the walker unwalked by
+            # contract).
+            if [ -n "$src" ]; then
+                if ! dev_home_sane "$DEV_HOME" "$src/rootCA.pem" ||
+                    ! dev_home_sane "$DEV_HOME" "$src/rootCA-key.pem"; then
+                    ui_warn "mkcert: the chain to the developer CA turned into a symlink before the copy""\
+ — the developer CA is not reused (user-managed) — or the home-sane gate was unavailable""\
+ (staged-write.sh incomplete — fix: sudo opk update)."
+                    log "mkcert CA reuse skipped: exec-time source recheck tripped for $src — or the""\
+ home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+                    src=""
+                    src_label=""
+                fi
+            fi
             if [ -n "$src" ]; then
                 # No && chain: a mid-chain failure silently skipped the chmod 600
                 # on the copied CA PRIVATE KEY (0.0.39e C2). Each step is explicit;

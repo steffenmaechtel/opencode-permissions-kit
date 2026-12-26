@@ -64,6 +64,13 @@ check_live "install.sh keeps the developer-Linux CAROOT fallback" \
     "$INSTALL_CORE" -qF '$DEV_HOME/.local/share/mkcert/rootCA.pem'
 check "install.sh: Windows scan comes before the Linux fallback" \
     test -n "$inst_win" -a -n "$inst_linux" -a "$inst_win" -lt "$inst_linux"
+# The developer-Linux fallback is gated now (issue #1167): the selection
+# walks the source chain (both CA files, leaf included) through
+# dev_home_sane BEFORE the dereferencing [ -f ] — a planted link skips
+# the reuse loud. The behavioral drives (planted link, fail-closed,
+# exec-time recheck, clean controls) live in test-install-core.sh.
+check_live "install.sh gates the developer CAROOT source chain (issue #1167)" \
+    "$INSTALL_CORE" -qF 'dev_home_sane "$DEV_HOME" "$DEV_HOME/.local/share/mkcert/rootCA.pem"'
 
 # --- update.sh detection -----------------------------------------------------
 # (update.sh no longer provisions the CA — that ran with the legacy

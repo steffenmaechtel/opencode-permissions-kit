@@ -537,7 +537,10 @@ Operational notes:
   `*.ddev.site` certificates on the host, as the user running ddev — and
   that user is `opencode`. Install copies the CA (including the private
   key, mode `0600`) into `/home/opencode/.local/share/mkcert`; without a
-  readable key ddev silently degrades to HTTP-only URLs. Residual risk: the
+  readable key ddev silently degrades to HTTP-only URLs. The reuse source
+  is link-gated like every other privileged operand: a planted link in the
+  chain to the developer's CAROOT skips the reuse, so the agent cannot
+  steer the root copy at a file of its choice. Residual risk: the
   agent user can mint leaf certificates your browsers trust (a TLS-MITM
   capability). The keyless alternative is ddev's `.ddev/custom_certs/`
   flow, at the cost of per-project manual provisioning.

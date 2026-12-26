@@ -864,6 +864,70 @@ if live_src "$CONFIG" | grep -qF '_gca_tmp' &&
 else
     fail "wiring: config.sh git_config_apply renders offline, ONE staged_write (0.0.39h F8; staged_write sites: $_gca_n of 2)"
 fi
+# Issue #1167 (row 2, the mkcert source gate's backup twin): the
+# backup arm read the agent config through a standing LEAF link — the
+# chain gate above it walks the parents only, `sudo test -f` follows
+# the leaf link, and staged_write's staging cp reads through it as
+# root, landing the link target bytes in a 664 agent-readable backup
+# (the leaf sits in the agent own home: no whole-home opt-in needed).
+# The leaf gate refuses the READ (backup skipped loud, toggle
+# proceeds); the drive extracts the backup block and runs it with the
+# real test operators (sudo passthrough) and a stubbed staged_write
+# whose call is the asserted observable.
+_GCA_W="$WORK/gca1167"
+mkdir -p "$_GCA_W/agent/.config/opencode"
+printf 'secret-config\n' >"$_GCA_W/victim.json"
+ln -s "$_GCA_W/victim.json" "$_GCA_W/agent/.config/opencode/opencode.jsonc"
+sed -n '/^    backup=""$/,/^    fi$/p' "$CONFIG" | sed 's/^    //' >"$_GCA_W/backup.sh"
+if [ -s "$_GCA_W/backup.sh" ]; then
+    pass "backup block extracted (#1167)"
+else
+    fail "backup block extraction failed (#1167)"
+fi
+_GCA_OUT=$(
+    OPENCODE_USER=oc OPENCODE_GROUP=oc sh -c '
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        sudo() { "$@"; }
+        staged_write() { echo "STAGED_WRITE: $*"; }
+        target="$2"
+        backup=""
+        . "$1"
+        printf "BACKUP=[%s]\n" "$backup"
+    ' _ "$_GCA_W/backup.sh" "$_GCA_W/agent/.config/opencode/opencode.jsonc" 2>&1
+)
+if printf '%s\n' "$_GCA_OUT" | grep -qF 'warn: existing agent config' &&
+    printf '%s\n' "$_GCA_OUT" | grep -qF 'is a symlink — backup skipped (user-managed link; the kit never reads through it)' &&
+    printf '%s\n' "$_GCA_OUT" | grep -qF 'log: git-config backup skipped:' &&
+    ! printf '%s\n' "$_GCA_OUT" | grep -qF 'STAGED_WRITE:' &&
+    printf '%s\n' "$_GCA_OUT" | grep -qF 'BACKUP=[]' &&
+    test -L "$_GCA_W/agent/.config/opencode/opencode.jsonc" &&
+    test -f "$_GCA_W/victim.json"; then
+    pass "leaf link: backup skipped loud, no privileged read, link and target untouched (#1167)"
+else
+    fail "planted-leaf backup arm (out=$_GCA_OUT) (#1167)"
+fi
+# Control: a regular config file still gets its timestamped backup
+# through staged_write (the toggle data-safety path is unchanged).
+_GCA_C_OUT=$(
+    OPENCODE_USER=oc OPENCODE_GROUP=oc sh -c '
+        ui_warn() { echo "warn: $*"; }
+        log() { echo "log: $*"; }
+        sudo() { "$@"; }
+        staged_write() { echo "STAGED_WRITE: $*"; }
+        target="$2"
+        backup=""
+        . "$1"
+        printf "BACKUP=[%s]\n" "$backup"
+    ' _ "$_GCA_W/backup.sh" "$_GCA_W/victim.json" 2>&1
+)
+if printf '%s\n' "$_GCA_C_OUT" | grep -qF 'STAGED_WRITE: 664 oc:oc' &&
+    ! printf '%s\n' "$_GCA_C_OUT" | grep -qF 'is a symlink' &&
+    printf '%s\n' "$_GCA_C_OUT" | grep -qF 'BACKUP=['"$_GCA_W"'/victim.json.bak-'; then
+    pass "control: a regular config file is still backed up through staged_write (#1167)"
+else
+    fail "regular-file backup control (out=$_GCA_C_OUT) (#1167)"
+fi
 OPK="$REPO/files/opencode-permissions-kit-lib/bin/opk"
 # The handover arm's logic lives in sh/handover-core.sh since the #415
 # ride-along extraction — the F10/F4 pins follow the movement (the

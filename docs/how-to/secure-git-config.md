@@ -39,7 +39,9 @@ opk config git-config status
 `on` re-renders the agent's `opencode.jsonc` with the deny rules; `off`
 removes them. An existing file is backed up first (timestamped
 `opencode.jsonc.bak-*` next to it) — both states render from the kit
-template, so manual edits to the file are always replaced.
+template, so manual edits to the file are always replaced. A symlink at the
+config itself is never read through: the backup is skipped with a warning
+(the link is replaced, its target's content survives untouched).
 
 `status` spells out what the state means — the same wording `opk status`
 shows:
