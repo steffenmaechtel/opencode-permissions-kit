@@ -307,6 +307,18 @@ TARGETS=""
 # TARGETS carries whitespace -- consumed by the usage gate below.
 _TGT_SPACED=0
 
+# die() is defined BEFORE the parse-time usage gates below: the gates
+# call it at parse time, and bin/opk execs this entry as a fresh sh
+# process -- with the definition after the gates, every refusal exited
+# rc 127 with the shell's bare "die: not found" instead of the designed
+# refusal row + exit 1 (#1170). ui_error is guaranteed here: the ui.sh
+# source or its fallback stubs loaded above, and config_ui_pairing_guard
+# ran before this point.
+die() {
+    ui_error "$*"
+    exit 1
+}
+
 for arg; do
     case "$arg" in
         --yes | -y) YES=true ;;
@@ -407,11 +419,6 @@ esac
 
 banner() {
     ui_banner "${VERSION:-}" "config — change settings"
-}
-
-die() {
-    ui_error "$*"
-    exit 1
 }
 
 confirm() {

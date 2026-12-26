@@ -3535,6 +3535,36 @@ else
     fail "config arg loop + F11 gate extractable (#211 a F11)"
 fi
 
+# --- #1170: the shipped usage gates call a die() that exists -------------------
+# The four parse-time usage gates ran BEFORE die()'s definition: every
+# `opk config` misuse exited rc 127 with dash's bare "die: not found"
+# instead of the designed refusal row + exit 1. The extract pins above
+# drive the block behind a die stub and never see the shipped ordering;
+# these probes drive the SHIPPED file with the triage's harmless
+# operands — the gates run before any mutating work, so the run is
+# read-only. Each probe asserts rc 1, the designed guidance row on
+# stdout (ui_error renders there), and stderr free of the not-found
+# bytes (channels captured separately; the absence leg observes stderr).
+_cfg1170_probe() {
+    _p1170_lbl="$1"
+    _p1170_needle="$2"
+    shift 2
+    _p1170_rc=0
+    _p1170_out="$(sh "$CONFIG_ENTRY" "$@" 2>"$WORK/c1170-stderr")" || _p1170_rc=$?
+    _p1170_err="$(cat "$WORK/c1170-stderr")"
+    if [ "$_p1170_rc" -eq 1 ] &&
+        printf '%s' "$_p1170_out" | grep -qF -- "$_p1170_needle" &&
+        ! printf '%s' "$_p1170_err" | grep -qF 'die: not found'; then
+        pass "shipped usage gate: rc 1 + row, not rc 127 ($_p1170_lbl) (#1170)"
+    else
+        fail "gate #1170 ($_p1170_lbl): rc=$_p1170_rc out=[$_p1170_out] err=[$_p1170_err]"
+    fi
+}
+_cfg1170_probe "handover spaced path" "not expressible through config.sh" handover "/a/b c"
+_cfg1170_probe "projects add spaced path" "not supported as project roots" projects add "/a/b c"
+_cfg1170_probe "projects list junk target" "unknown or misplaced argument(s):/junk" projects list /junk/path
+_cfg1170_probe "misplaced target after git-config" "unknown or misplaced argument(s):ON" git-config ON
+
 # --- chained user symlink resolves (#211 a F15) -----------------------------------
 # A second hop (~/bin/opk -> $BIN/opk -> lib) used to defeat the
 # single-hop readlink: LIBDIR resolved one level short and every
