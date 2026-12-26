@@ -1335,18 +1335,22 @@ refresh() {
             # group-write over every file in it, the rc files included
             # (a planted .bashrc line executes as the developer on the
             # next login shell). Exact match only, lexical, before the
-            # existence gates. BOTH writer legs (round a A2: the
-            # PROJECT_TILDE_HOME base alone collapses to /root on
-            # root-origin runs — `opk config refresh` execs directly as
-            # root, SUDO_USER unset — so a row on the getent-resolved
-            # DEFAULT_USER home slipped it; the getent leg is the
+            # existence gates. BOTH writer legs (round a A2, run model
+            # corrected round b B2: the tilde base alone keys the
+            # INVOKER — dev origin keeps $HOME, `sudo opk config
+            # refresh` stamps SUDO_USER and resolves the invoker's home
+            # — so a row on the getent-resolved DEFAULT_USER home slips
+            # it whenever the invoker is not the developer (the
+            # multi-admin case); only su-/cron-style direct-root runs
+            # collapse the base to /root. The getent leg is the
             # identity-independent spelling the twin readers key):
             # emptiness-gated first. The realpath leg mirrors the
-            # writer's resolved-path arm (round a A1): an alias spelling
-            # of the whole home — the target of a symlinked home entry —
-            # is a real directory no lexical compare sees; a missing
-            # row or a realpath failure leaves the leg inert (realpath
-            # errors, the || true degrade empties it).
+            # writer's resolved-path arm (round a A1, semantics
+            # corrected round b B3): an alias spelling of the whole home
+            # — the target of a symlinked home entry — is a real
+            # directory no lexical compare sees; a missing row whose
+            # parent exists still resolves (inert by non-match), a
+            # realpath failure empties the leg via the || true degrade.
             _rf_th="${PROJECT_TILDE_HOME:-$HOME}"
             _rf_dev_getent=""
             if [ -n "${DEFAULT_USER:-}" ]; then

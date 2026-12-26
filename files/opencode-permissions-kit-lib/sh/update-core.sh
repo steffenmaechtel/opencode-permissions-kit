@@ -579,9 +579,9 @@ update_redeploy_shell_hooks() {
                 # Dev-side link gate (issue #986 — the install-loop twin,
                 # the #960 policy extended to the rc hooks' own loop): every
                 # write below is a root write at a developer-home path, and
-                # a legacy or hand-edited whole-home row makes that home
-                # agent-shared (registration refuses the whole home since
-                # #1210) — a planted .bashrc symlink passes [ -f ] and
+                # a whole-home row's persisted baseline keeps that home
+                # agent-shared (pre-#1210 registrations; later rows are
+                # refused or skipped since #1210) — a planted .bashrc symlink passes [ -f ] and
                 # would steer the tee -a appends and the sed -i edits into an
                 # agent-chosen root-owned target. A link is user structure,
                 # never written through: the leaf takes the precise
@@ -969,9 +969,9 @@ update_redeploy_project_roots() {
             # Round a A1: the realpath leg mirrors the writer's
             # resolved-path arm — an alias spelling of the whole home
             # (the target of a symlinked home entry) is a real directory
-            # no lexical compare sees; a missing row or a realpath
-            # failure leaves the leg inert (realpath errors, the
-            # || true degrade empties it).
+            # no lexical compare sees; a missing row whose parent
+            # exists still resolves (inert by non-match), a realpath
+            # failure empties the leg via the || true degrade.
             _ucr_wh_home="${DEFAULT_HOME:-}"
             if [ -z "$_ucr_wh_home" ] && [ -n "${SUDO_USER:-}" ]; then
                 _ucr_wh_home="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)"
@@ -2020,8 +2020,9 @@ update_binary_upgrade() {
     if [ -n "$BINARY_PATH" ]; then
         if [ -x "$BINARY_PATH" ]; then
             # Source gate (#1007 a A1, the install twin; #1166 adds the
-            # content arm): a dev-home path under the whole-home opt-in
-            # is agent-writable — link chains, foreign-owned files and
+            # content arm): a dev-home path under a whole-home row's
+            # persisted baseline (issue #960; refused/skipped since
+            # #1210) is agent-writable — link chains, foreign-owned files and
             # agent-writable sources (write bits on the file or a chain
             # dir) refuse loud. rc 1 skips the upgrade
             # best-effort (the kit update still completes); SRC stays
@@ -2568,10 +2569,10 @@ update_finalize_tui_files() {
         log "tui theme files skipped: missing developer home $DEFAULT_HOME"
     elif ! dev_home_sane "$DEFAULT_HOME" "$DEFAULT_THEME_DIR"; then
         # Dev-side belt (issue #960 — the twin of the agent arm above):
-        # a legacy or hand-edited whole-home row gives the agent
-        # group-write over the developer home (registration refuses the
-        # whole home since #1210), so the dev side carries the same
-        # planted-link risk as the agent side. Why the walker exists and
+        # a whole-home row's persisted baseline keeps the agent
+        # group-write over the developer home (pre-#1210 registrations;
+        # later rows are refused or skipped since #1210), so the dev
+        # side carries the same planted-link risk as the agent side. Why the walker exists and
         # where the trust boundary stays: staged-write.sh's
         # dev_home_sane docstring. The walk runs BEFORE mkdir -p (the
         # 0.0.39h F2 shape): a linked parent passes `sudo mkdir -p`

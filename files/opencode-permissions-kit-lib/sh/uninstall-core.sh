@@ -624,10 +624,10 @@ un_tui_plugins_remove() {
             # agent-replaceable): a planted link redirects the removal/rewrite
             # into the link target. The agent entry gates through
             # agent_home_sane; the developer entry gates through dev_home_sane
-            # (pr-00977 a Q2: a legacy or hand-edited whole-home row gives the
-            # agent group-write over the developer home — registration
-            # refuses the whole home since #1210, the conf readers skip such
-            # a row loud — the same planted-link risk as the install-side
+            # (pr-00977 a Q2: a whole-home row's persisted baseline keeps
+            # the agent group-write over the developer home — pre-#1210
+            # registrations; later rows are refused or skipped since
+            # #1210 — the same planted-link risk as the install-side
             # arms, here destruction). The
             # plugins leaves carry their own [ -L ] skips: a linked plugins/
             # dir would send the rm INTO its target, on both entries.
@@ -1894,8 +1894,9 @@ un_projects_revert() {
         # Round a A1: the realpath leg mirrors the writer's resolved-path
         # arm — an alias spelling of the whole home (the target of a
         # symlinked home entry) is a real directory no lexical compare
-        # sees; a missing row or a realpath failure leaves the leg inert
-        # (realpath errors, the || true degrade empties it).
+        # sees; a missing row whose parent exists still resolves (inert
+        # by non-match), a realpath failure empties the leg via the
+        # || true degrade.
         _un_dev_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
         [ -n "$_un_dev_home" ] || _un_dev_home="$HOME"
         _un_res="$(realpath "${root%/}" 2>/dev/null || true)"

@@ -1046,6 +1046,38 @@ if [ "$_ppA1_alias" = "REFUSED" ] && [ "$_ppA1_sub" = "ALLOWED" ]; then
 else
     fail "resolved leg broken (alias=$_ppA1_alias sub=$_ppA1_sub) (round a A1)"
 fi
+# --- round b B1: the resolved-leg result vars carry the empty-init -------
+# A set -eu caller with DEFAULT_USER shape-gated to empty (config.sh's
+# sanitized-WARN path) and an existing operand expands `_pp_dev_res` at
+# the refusal condition; without the reader-mirror empty-init the run
+# aborts un-named ("parameter not set", rc 2) instead of the documented
+# inert degrade. Child drive: set -eu + the realpath stub over fictional
+# paths + DEFAULT_USER empty — the run must REACH its echo (either
+# verdict; the tilde-resolved leg correctly refuses the alias), never
+# the abort.
+_ppB1="$(sh -c '
+    set -eu
+    . "$1"
+    realpath() {
+        case "$1" in
+            /home/alias-host/passwd-link) printf "%s" "/home/alias-host/real-home" ;;
+            /home/alias-host/real-home) printf "%s" "/home/alias-host/real-home" ;;
+            *) return 1 ;;
+        esac
+    }
+    PROJECT_TILDE_HOME=/home/alias-host/passwd-link
+    HOME=/home/alias-host/passwd-link
+    DEFAULT_USER=""
+    project_path_sane "$2" 2>/dev/null && echo ALLOWED || echo REFUSED
+' _ "$PATH_SANE" "/home/alias-host/real-home")" || true
+case "$_ppB1" in
+    ALLOWED | REFUSED)
+        pass "set -eu caller with shape-gated DEFAULT_USER degrades to a verdict, no abort (round b B1)"
+        ;;
+    *)
+        fail "resolved-leg empty-init broken (got ${_ppB1:-<abort>}) (round b B1)"
+        ;;
+esac
 # Round a A2/A3 + A1 reader parity: the refresh mirror carries the
 # writer's getent leg, update-core's arm the SUDO_USER fallback, and
 # every site carries its realpath leg (per-site operand-distinct

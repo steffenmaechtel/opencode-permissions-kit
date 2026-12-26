@@ -278,18 +278,25 @@ directories (register the target directory)" >&2
     if [ -n "${DEFAULT_USER:-}" ]; then
         _pp_dev_home_getent="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
     fi
-    # Resolved-path leg (round a A1): an ALIAS spelling of the whole home —
-    # the target of a symlinked home entry, a bind-mount-path spelling — is
-    # a real directory the lexical compares above never see. When the
-    # operand exists, compare the PHYSICAL locations: realpath resolves
-    # the registered path and both home spellings through symlinked
-    # ancestors alike, so /data/homes/dev and the passwd /home/dev collapse
-    # to one string. A missing operand (plan-time validation of future
-    # directories) or a realpath failure leaves the leg INERT — realpath
-    # errors on a missing path and the || true degrade empties it; the
-    # lexical legs above still cover the passwd spellings. The degrade
-    # idiom is handover-core's realpath fallback.
+    # Resolved-path leg (round a A1, semantics corrected round b B3): an
+    # ALIAS spelling of the whole home — the target of a symlinked home
+    # entry — is a real directory the lexical compares above never see.
+    # realpath resolves the registered path and both home spellings
+    # through symlinked ancestors alike, so /data/homes/dev and the
+    # passwd /home/dev collapse to one string and the resolved match
+    # refuses. Inert paths: a missing operand whose PARENT exists still
+    # RESOLVES (GNU realpath succeeds with only the final component
+    # missing — plan-time validation of future directories rides a
+    # non-match, not an empty leg), while a realpath failure (missing
+    # parent, ELOOP, absent binary) empties the leg via the || true
+    # degrade — the lexical legs above still cover the passwd spellings
+    # either way. Degrade direction: empty leg, never a raw spelling
+    # (handover-core's fallback keeps the operand — a different contract,
+    # cited for provenance only). Bind-mount aliases stay invisible to
+    # realpath — recorded residual (round b B14).
     _pp_res="$(realpath "$_pp" 2>/dev/null || true)"
+    _pp_th_res=""
+    _pp_dev_res=""
     [ -n "$_pp_th" ] &&
         _pp_th_res="$(realpath "$_pp_th" 2>/dev/null || true)"
     [ -n "$_pp_dev_home_getent" ] &&

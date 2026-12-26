@@ -3,7 +3,8 @@
 > Status: **IMPLEMENTED** — decided 2026-12-25, shipped by the #1210
 > wave. The whole-home allow-with-warning posture ended; the refusal
 > (writer + reader mirrors) and the loud legacy-row migration are the
-> shipped state.
+> shipped state. Amended by the #1213 round-a/b fix waves (resolved-path
+> legs, the empty-init contract).
 
 **Decision:** the developer's whole home is refused as a project root —
 at the writer (`sh/path-sane.sh` `project_path_sane`) and mirrored by
@@ -53,19 +54,28 @@ next `opk update` — the migration completes the census passively.
 ## What shipped
 
 - Writer: the whole-home warn became a refusal (rc 1 + a stderr row
-  naming the rc-file reach). Exact match only, two spellings:
-  `PROJECT_TILDE_HOME` (the tilde-expansion base, `$HOME` fallback) and
-  the getent-resolved `DEFAULT_USER` home (the pr-00263 a F10 twin
-  idiom). Subdirectories stay registrable; bare `~` refuses (it expands
-  to the home itself).
+  naming the rc-file reach). Four match dimensions (round a→b
+  amendment): the two lexical spellings — `PROJECT_TILDE_HOME` (the
+  tilde-expansion base, `$HOME` fallback) and the getent-resolved
+  `DEFAULT_USER` home (the pr-00263 a F10 twin idiom) — plus their
+  RESOLVED-PATH twins (realpath legs, round a A1: an alias spelling of
+  the whole home — the target of a symlinked home entry — refuses too;
+  bind-mount aliases stay a recorded residual). Subdirectories stay
+  registrable; bare `~` refuses (it expands to the home itself).
 - Readers: each conf reader skips a legacy whole-home row with its own
-  loud row (never re-baselined, never handed over).
+  loud row (never re-baselined, never handed over), carrying the same
+  four match dimensions.
 - Callers: the five generic refusal messages enumerate the new cause
   ("system path, symlink, whole home, or malformed form").
 - Tests: `tests/unit/test-project-paths.sh` — the two
   acceptance-with-warning pins flipped to refusal pins, the getent-leg
   child-shell arms (relocated home + subpath control), the reader-parity
-  mirror pin, the Q1 enumeration literal updated.
+  mirror pin, the Q1 enumeration literal updated. The round-a→b fix
+  waves added the alias-refusal stub pair (realpath STUB over fictional
+  paths — a real scratch dir would sit under /tmp, the writer's own
+  blocklist refuses it silently), the realpath mirror-count pin, the
+  A2/A3 leg pins, and the round-b empty-init pin (a set -eu caller with
+  a shape-gated DEFAULT_USER must reach a verdict, never the abort).
 - Docs: `docs/how-to/manage-projects.md` (refusal + migration), the
   security-model entry (registration-time blast-radius bound), the
   `docs/reference/files.md` context sentence.

@@ -722,9 +722,9 @@ _rh_n="$(live_src "$OCCORE" | grep -c 'restart OpenChamber if it is running' || 
 check "openchamber-secure prints the restart hint on every completing path (0.0.47c C2)" [ "$_rh_n" -ge 4 ]
 
 # S2 (#1000): the settings-pin greps run as ROOT over developer-home
-# bytes — under a whole-home row (the legacy/hand-edited shape;
-# registration refuses it since #1210) the agent can plant a FIFO at
-# the settings path as a STANDING
+# bytes — under a whole-home row's persisted baseline (the pre-#1210
+# shape; later rows are refused or skipped since #1210) the agent can
+# plant a FIFO at the settings path as a STANDING
 # file, and grep would open it as root and block until a writer appears
 # (verifier probe: grep -q on a writer-less FIFO -> rc 124). The
 # classification ([ -L ] first, then [ -f ]) gates every grep site: a
