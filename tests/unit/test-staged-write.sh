@@ -701,7 +701,7 @@ if sh -c 'rc=0; out=$(grep -vxF "$1" "$2" 2>/dev/null) || rc=$?; [ "$rc" -le 1 ]
 else
     pass "C3 (0.0.39g) / F4 (0.0.39h) control: grep rc 2 (read error) refuses the rewrite"
 fi
-if live_src "$CONFIG" | grep -qF '_pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?' &&
+if live_src "$CONFIG" | grep -qF '_pr_out=$(sudo grep -vxF -e "$_p_rec" -e "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?' &&
     live_src "$CONFIG" | grep -qF '[ "$_pr_rc" -le 1 ] || die' &&
     live_src "$CONFIG" | grep -qF 'if [ "$_pr_rc" -eq 1 ]; then' &&
     live_src "$CONFIG" | grep -qF 'if [ -s "$_pr_err" ]; then' &&

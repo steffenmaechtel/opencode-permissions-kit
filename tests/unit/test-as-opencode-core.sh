@@ -50,7 +50,7 @@ fi
 # _defs is a registration point for new lib functions (next to the
 # entry's pairing-guard list): a helper added to the lib is added here.
 _defs="wrapper_headless_classify wrapper_validate_cwd wrapper_root_form_ok
-wrapper_version_passthrough wrapper_refusal wrapper_banner
+wrapper_cwd_member wrapper_version_passthrough wrapper_refusal wrapper_banner
 wrapper_update_note wrapper_advisories wrapper_path_shadow_warning
 wrapper_wsl_checks wrapper_resolve_major wrapper_container_detect
 wrapper_container_resolve wrapper_container_advisory
@@ -246,6 +246,146 @@ else
     fail "wrapper: positive validation arm (VALID=$_vc)"
 fi
 
+# --- issue #1168 round a M1: the membership judges BOTH spellings ----------
+# The conf line carries the PHYSICAL resolution since the writer fix;
+# the developer's cd through a symlinked parent keeps the logical `pwd`.
+# A single-spelling membership refused the start from the linked
+# spelling ("cannot be started here" where pre-#1168 it worked). Arms:
+# a physical line validates a linked-spelled cwd; the legacy logical
+# line still validates its own spelling; an unrelated root stays closed.
+mkdir -p "$WORK/val1168/real/proj"
+ln -s "$WORK/val1168/real" "$WORK/val1168/link"
+printf '%s\n' "$WORK/val1168/real" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd "$WORK/val1168/link/proj" || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "true" ]; then
+    pass "wrapper: a physical conf line validates a cwd reached through the linked spelling (#1168 a M1)"
+else
+    fail "wrapper: physical-line/linked-cwd membership broken (VALID=$_vc) (#1168 a M1)"
+fi
+printf '%s\n' "$WORK/val1168/link" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd "$WORK/val1168/link/proj" || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "true" ]; then
+    pass "wrapper: a legacy logical conf line still validates its own spelling (#1168 a M1)"
+else
+    fail "wrapper: legacy-line raw membership broken (VALID=$_vc) (#1168 a M1)"
+fi
+printf '%s\n' "$WORK/val/root" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd "$WORK/val1168/link/proj" || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "false" ]; then
+    pass "wrapper: an unrelated root keeps the membership closed (negative control, #1168 a M1)"
+else
+    fail "wrapper: unrelated-root membership opened (VALID=$_vc) (#1168 a M1)"
+fi
+
+# --- issue #1168 round b: the resolution arm's sole witnesses --------------
+# b-M2: the round-a legs witnessed the raw arm and the arm-2-or-3 PAIR —
+# deleting either physical arm singly shipped the suite green. Shapes:
+# the legacy logical line with the developer starting at the PHYSICAL
+# target (raw arm misses, the resolution arm alone admits); and a conf
+# line resolving to "/" never admits (b-S2, the alias twin of the
+# bare-"/" strip guard — the literal line is stripped to empty by the
+# callers, the link line is not).
+printf '%s\n' "$WORK/val1168/link" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd "$WORK/val1168/real/proj" || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "true" ]; then
+    pass "wrapper: the resolution arm alone admits a legacy line's physical start (#1168 b M2)"
+else
+    fail "wrapper: resolution-arm sole witness broken (VALID=$_vc) (#1168 b M2)"
+fi
+# Bound (tests/AGENTS.md, "Test sandbox (unit suites)", the real-tree
+# ratchet's subject class): the fixture symlink's TARGET is the literal
+# "/" — the assertion's own subject (the alias twin of the "/"-line
+# guard); no mutation touches the host tree, and the verdict is
+# host-independent.
+ln -s / "$WORK/val1168/rootlink"
+printf '%s\n' "$WORK/val1168/rootlink" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd / || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "false" ]; then
+    pass "wrapper: a line resolving to / never admits cwd=/ (alias twin of the bare-/ guard, #1168 b S2)"
+else
+    fail "wrapper: /-resolving line admitted cwd=/ (VALID=$_vc) (#1168 b S2)"
+fi
+
+# --- issue #1168 round c M3: the raw arm's sole witness (race-free) --------
+# Arm 1's unique contribution is the resolution-failure corner: the line
+# cannot cd, so the resolution arm stays inert and the raw arm alone
+# judges. A no-execute directory (0644) passes the caller's [ -d ] and
+# fails the helper's cd — the corner without a race. Direct helper drive
+# (CWD/CWD_P set as strings — the drive establishes no cwd inside the
+# tree; the helper's own cd into it IS the corner under test).
+# DAC-dependent by construction, with a per-leg root outcome: in the
+# admit leg as uid 0 the raw arm answers first (CWD IS under the line)
+# and the corner ceases to exist — vacuous green; in the refuse leg as
+# uid 0 the resolution arm admits (CWD_P rides the line) and the leg
+# goes false-RED — the guard is load-bearing for both legs (round d
+# d-M1) — the house guard applies (test-kit-cli.sh's mode-000 arms skip
+# as root, marked environment-dependent, learnings L4).
+if [ "$(id -u)" = 0 ]; then
+    echo "  pin skipped: the 0644 resolution-failure corner needs DAC (root bypasses mode bits) (#1168 c M3 / d M4)"
+else
+    mkdir -p "$WORK/val1168/noperm/proj"
+    chmod 644 "$WORK/val1168/noperm"
+    _va=$( (
+        . "$LIB"
+        cd "$WORK/val1168" || exit 9
+        CWD="$WORK/val1168/noperm/proj"
+        CWD_P="$CWD"
+        if wrapper_cwd_member "$WORK/val1168/noperm"; then printf yes; else printf no; fi
+    ) 2>/dev/null)
+    if [ "$_va" = "yes" ]; then
+        pass "wrapper: the raw arm alone admits through a no-execute line (resolution-failure corner, #1168 c M3)"
+    else
+        fail "wrapper: raw-arm sole witness broken (got=$_va) (#1168 c M3)"
+    fi
+    # The corner's REFUSE half (round d d-M4): mixed spellings — the cwd
+    # an unrelated spelling while CWD_P rides the raw line — with the
+    # resolution inert: the raw arm misses, the resolution arm has
+    # nothing, the helper refuses. A regression re-admitting the corner
+    # (re-adding the deleted raw-physical arm) reddens exactly here.
+    _va=$( (
+        . "$LIB"
+        cd "$WORK/val1168" || exit 9
+        CWD="$WORK/val1168/real/proj"
+        CWD_P="$WORK/val1168/noperm/proj"
+        if wrapper_cwd_member "$WORK/val1168/noperm"; then printf yes; else printf no; fi
+    ) 2>/dev/null)
+    if [ "$_va" = "no" ]; then
+        pass "wrapper: the mixed-spelling resolution-failure corner refuses (#1168 d M4)"
+    else
+        fail "wrapper: the resolution-failure corner admitted mixed spellings (got=$_va) (#1168 d M4)"
+    fi
+fi
+
 # --- 6. wrapper_serve_cwd_fallback: a "/" conf line never reaches the probe -----
 # (#677 WO-2 — the E1 guard shape for the two serve readers). Function-level
 # with a RECORDING cwd_probe override, defined AFTER sourcing (calls
@@ -272,6 +412,7 @@ serve_arm() {
             case "$1" in
                 "") printf 'unreadable' ;;
                 "$WORK/serve/root") printf 'readable' ;;
+                "$WORK/serve/rootlink") printf 'readable' ;;
                 *) printf 'unreadable' ;;
             esac
         }
@@ -311,6 +452,16 @@ serve_arm "serve fallback: trailing-slash root still wins pass 1" \
 printf '%s\n' "/" "$WORK/serve/root/" >"$WORK/serve/conf-slash-then-root"
 serve_arm "serve fallback: pass 2 skips the / line and picks the root" \
     "$WORK/serve/conf-slash-then-root" "/home/some-user-max-mustermann/not-configured" "$WORK/serve/root"
+# 6d. issue #1168 round c S1: the ALIAS twin — a line that is a symlink
+# resolving to / passes the form gate and -d, and pass 2 probes the RAW
+# spelling with no membership call: without the skip it would promote
+# the server start at / via the alias (the stub answers readable for
+# the line, so the leg discriminates the skip, not the unreadability).
+# The next configured root must win instead.
+ln -s / "$WORK/serve/rootlink"
+printf '%s\n' "$WORK/serve/rootlink" "$WORK/serve/root/" >"$WORK/serve/conf-rootlink"
+serve_arm "serve fallback: pass 2 skips the /-resolving line and picks the root" \
+    "$WORK/serve/conf-rootlink" "/home/some-user-max-mustermann/not-configured" "$WORK/serve/root"
 
 # --- 7. form gate over projects.conf lines (#735) ---------------------------------
 # The wrapper's four conf loops -- cwd validation, refusal listing and
