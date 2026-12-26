@@ -1607,9 +1607,12 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
             # agent-chosen file. Re-walk both source paths immediately
             # before the copy; a trip prints its own skip rows and clears
             # the source (the copy below then skips through its own
-            # [ -n "$src" ] gate and the fallback arms apply; out-of-home
-            # sources — the Windows arm — pass the walker unwalked by
-            # contract).
+            # [ -n "$src" ] gate and the fallback arms apply). Out-of-home
+            # sources pass the walker unwalked by contract (staged-write.sh);
+            # a developer home itself under /mnt/c makes the Windows profile
+            # source in-base and walked too — a link in that chain then
+            # skips the Windows reuse fail-closed, same loud way as the
+            # dev arm (documented-layout rarity, never a disclosure).
             if [ -n "$src" ]; then
                 if ! dev_home_sane "$DEV_HOME" "$src/rootCA.pem" ||
                     ! dev_home_sane "$DEV_HOME" "$src/rootCA-key.pem"; then
@@ -1619,7 +1622,6 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
                     log "mkcert CA reuse skipped: exec-time source recheck tripped for $src — or the""\
  home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
                     src=""
-                    src_label=""
                 fi
             fi
             if [ -n "$src" ]; then

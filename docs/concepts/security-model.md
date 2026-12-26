@@ -518,6 +518,14 @@ Operational notes:
   by design (removal must not be held hostage on exactly the
   broken/old installs that most need a clean way out; the leaf
   `[ -L ]` check still holds everywhere).
+- **git-config backup gate (narrow residual):** the `opk config
+  git-config` backup arm refuses a linked config leaf before the root
+  read (the mkcert source gate's backup twin, #1167). What stays: the
+  probe→copy window — the `sudo test -L`/`sudo test -f` pair sits one
+  to two sudo spawns ahead of the staging cp, the same accepted race
+  class as the rc-edit and handover gates above (a link swapped in
+  after the probes redirects that one read); the standing-link
+  disclosure the gate exists for is closed.
 - **TMPDIR-rooted scratch re-open windows:** the root-run passes stage
   their work in `${TMPDIR:-/tmp}` and re-open staged files by name —
   the fs-baseline worker and uninstall's chown revert re-read their

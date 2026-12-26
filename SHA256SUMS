@@ -16,7 +16,7 @@ a2f13a54033850625db6ba6f92f8781e3d76d3a444a789bd14b544514aac42fb  files/opencode
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-merge
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-rewrite
-de584d95f034fd9971680307e85fcdfcd20394825932816fb9655a4da054b5b6  files/opencode-permissions-kit-lib/management/config.sh
+d989933efe4f54bc592b255b499d6a283d278eef14276124193ce177b3125fa1  files/opencode-permissions-kit-lib/management/config.sh
 bf004ef091d11589adb3d4c8fee9a317d4993bb83d4e7ab3a6ed4368481367b4  files/opencode-permissions-kit-lib/management/doctor.sh
 2c1ac71d9dbf88531ce9954be2e632fe2f65f5a6e77081bea8a16b315d45177d  files/opencode-permissions-kit-lib/management/status.sh
 70e6288c2cf88cbf012bed55ca8811222358cdbe328c506b0132b102adc98838  files/opencode-permissions-kit-lib/management/uninstall.sh
@@ -36,7 +36,7 @@ f86eb6b5b1ba1fa5b77561cd5eb89163963584c3b152b98050d33cd4361d2d02  files/opencode
 d54717fbc8576429dced0a0e3932883104c3aa7bbb7587672c814362b737a3e0  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 13dba5eaceb4423104f12ae06f3e87d7828962a943b0bb014c1f5435fb0af30b  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 1ecdde16d259dd7f34a5a087b48f66408cdf0a106920517566077a2af2440b47  files/opencode-permissions-kit-lib/sh/handover-core.sh
-a6c3298a09cc89be53f24dae4d8fcb9d9080ddc657cea22226bc66f5e293505f  files/opencode-permissions-kit-lib/sh/install-core.sh
+54ae962a46d0f1b3a28bed72ca61dbce89f3e2bc9787498ec761cc74571fc433  files/opencode-permissions-kit-lib/sh/install-core.sh
 0498233537ec6527365bfdc99424fc345489fd8fe4b47dfb0784a0aa7ed5b7b3  files/opencode-permissions-kit-lib/sh/log.sh
 31f848dea7c7595dd218c33529516e6e12448584402d68720f0639162f8158e6  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
 c1f1bdaf24bf935554fefc63ca38916e31836b29a68fc240f4a8c8608a8f1cd8  files/opencode-permissions-kit-lib/sh/path-sane.sh

@@ -869,7 +869,7 @@ fi
 # chain gate above it walks the parents only, `sudo test -f` follows
 # the leaf link, and staged_write's staging cp reads through it as
 # root, landing the link target bytes in a 664 agent-readable backup
-# (the leaf sits in the agent own home: no whole-home opt-in needed).
+# (the leaf sits in the agent's own home: no whole-home opt-in needed).
 # The leaf gate refuses the READ (backup skipped loud, toggle
 # proceeds); the drive extracts the backup block and runs it with the
 # real test operators (sudo passthrough) and a stubbed staged_write
@@ -891,7 +891,6 @@ _GCA_OUT=$(
         sudo() { "$@"; }
         staged_write() { echo "STAGED_WRITE: $*"; }
         target="$2"
-        backup=""
         . "$1"
         printf "BACKUP=[%s]\n" "$backup"
     ' _ "$_GCA_W/backup.sh" "$_GCA_W/agent/.config/opencode/opencode.jsonc" 2>&1
@@ -916,7 +915,6 @@ _GCA_C_OUT=$(
         sudo() { "$@"; }
         staged_write() { echo "STAGED_WRITE: $*"; }
         target="$2"
-        backup=""
         . "$1"
         printf "BACKUP=[%s]\n" "$backup"
     ' _ "$_GCA_W/backup.sh" "$_GCA_W/victim.json" 2>&1

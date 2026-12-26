@@ -949,10 +949,13 @@ git_config_apply() {
     # opt-in needed), and `sudo test -f` follows a standing leaf link:
     # staged_write's staging cp would read through it as root and land
     # the link target's bytes in a 664 agent-readable backup — cross-UID
-    # disclosure, no race needed. Refuse the read, keep the write (the
-    # deploy's mv replaces the link and the link target's content
-    # survives it — only the link is lost, so no recovery copy is
-    # needed): skip the backup loudly, the toggle itself proceeds.
+    # disclosure, no race needed. Refuse the read, keep the write: skip
+    # the backup loudly and let the toggle proceed — a link to a FILE is
+    # replaced by the deploy (mv, the link target's content survives it —
+    # only the link is lost, so no recovery copy is needed); a link to a
+    # DIRECTORY refuses the deploy too (staged_write's [ -d ] destination
+    # guard follows it), so the toggle is not applied — loud, fail-closed,
+    # the link stays as it was.
     backup=""
     if sudo test -L "$target"; then
         ui_warn "existing agent config $target is a symlink — backup skipped (user-managed link;""\
