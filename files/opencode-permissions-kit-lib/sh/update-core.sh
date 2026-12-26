@@ -1816,8 +1816,9 @@ sync_tui_registration() {
 # `opk update --binary-path <path>` copies any operator-named executable
 # into SYSTEM_BIN, where every root-run --version probe executes it — and
 # the canonical path an operator (or an agent-suggested command) passes is
-# the dev-home binary, agent-writable under the whole-home project-root
-# opt-in. Refusals (all loud, rc 1 = the caller skips the binary upgrade
+# the dev-home binary, agent-writable while a whole-home row's persisted
+# baseline stands (pre-#1210 registrations; refused/skipped since #1210).
+# Refusals (all loud, rc 1 = the caller skips the binary upgrade
 # best-effort — the kit update still completes, the update path's
 # documented binary contract):
 #   - no valid developer identity (#1007 b B2; #1007 c A1 wording): a

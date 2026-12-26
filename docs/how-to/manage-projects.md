@@ -69,7 +69,7 @@ A legacy whole-home line in `projects.conf` is skipped loud — `opk
 update` and `opk config refresh` skip the re-baseline, the uninstaller
 skips the revert loop (a skipped row's old group baseline stays in
 place — nothing revokes it automatically; revoke it manually with
-`chmod`/`chown` or an `opk handover` if needed) — register
+`chmod`/`chown` if needed) — register
 subdirectories instead.
 
 ### Manual equivalent

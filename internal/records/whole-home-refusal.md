@@ -63,8 +63,10 @@ next `opk update` — the migration completes the census passively.
   bind-mount aliases stay a recorded residual). Subdirectories stay
   registrable; bare `~` refuses (it expands to the home itself).
 - Readers: each conf reader skips a legacy whole-home row with its own
-  loud row (never re-baselined, never handed over), carrying the same
-  four match dimensions.
+  loud row (never re-baselined, never handed over), carrying the
+  identity-independent match dimensions (the getent spelling and its
+  resolved twin); config.sh additionally keys the tilde spellings its
+  writer adjacency provides (four dimensions there).
 - Callers: the five generic refusal messages enumerate the new cause
   ("system path, symlink, whole home, or malformed form").
 - Tests: `tests/unit/test-project-paths.sh` — the two
