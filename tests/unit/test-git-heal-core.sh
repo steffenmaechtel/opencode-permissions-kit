@@ -1186,6 +1186,8 @@ check "docs: the reference page names the chown-failed row model (#833 a A1)" \
 # The #996 G5 disposition is a docs claim: the enumeration universe
 # boundary lives on the how-to page's Limits list (raw docs-pin shape,
 # single-line fragment verified against the wrap).
+check "docs: the Limits bullet names the worktree/absolute-gitdir residual (#1168 a Q1)" \
+    grep -qF -- 'reports an absolute gitdir' "$DOCS_HEAL_HOWTO"
 check "docs: the Limits list states the symlinked-.git enumeration boundary (#996 G5)" \
     grep -qF -- 'is outside that enumeration' "$DOCS_HEAL_HOWTO"
 # #1086: single-line fragments (the docs-pin rule -- house wrapping

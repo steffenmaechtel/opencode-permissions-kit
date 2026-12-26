@@ -5156,4 +5156,47 @@ else
     fail "config handover link-root skip broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
 fi
 
+# Legs 10-12 — round a fix wave: the resolved spelling's form gate (S1)
+# and the dual dup probe (M2). The spaced target exists only BELOW the
+# link: the typed spelling stays clean so the typed gates pass and the
+# resolution is what carries the bytes.
+_k1168_spaced="$_k1168/sp ace"
+mkdir -p "${_k1168_spaced:?}/proj"
+ln -s "$_k1168_spaced" "$_k1168/slink"
+
+# Leg 10 — a spaced physical resolution is refused named, nothing lands.
+_k1168_n="$(grep -c . "$_k1168_conf" 2>/dev/null || true)"
+_k1168_eval_add "$_k1168_add" "$_k1168_conf" "$_k1168/slink/proj"
+_k1168_n2="$(grep -c . "$_k1168_conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF 'its resolved path carries whitespace or glob characters' &&
+    [ "$_k1168_n2" = "$_k1168_n" ]; then
+    pass "config add: a spaced physical resolution is refused named, conf untouched (#1168 a S1)"
+else
+    fail "config add resolved-form gate broken (rc=$_k1168_rc n=$_k1168_n/$((_k1168_n2 + 0)) out=$_k1168_out) (#1168 a S1)"
+fi
+
+# Leg 11 — the same gate in handover: skip named, no marks on the target.
+_k1168_eval_ho "$_k1168_ho" "$_k1168/slink/proj"
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF 'its resolved path carries whitespace or glob characters' &&
+    [ ! -e "${_k1168_spaced:?}/proj.mark-baseline" ]; then
+    pass "config handover: a spaced physical resolution is refused named (#1168 a S1)"
+else
+    fail "config handover resolved-form gate broken (rc=$_k1168_rc out=$_k1168_out) (#1168 a S1)"
+fi
+
+# Leg 12 — the dup probe matches a legacy logical line (dual spelling):
+# the re-add reports exists and no physical duplicate lands beside it.
+printf '%s\n' "$_k1168/link/proj" >"$_k1168/dup.conf"
+_k1168_eval_add "$_k1168_add" "$_k1168/dup.conf" "$_k1168/link/proj"
+_k1168_n="$(grep -c . "$_k1168/dup.conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "detail: exists: $_k1168_phys" &&
+    [ "$_k1168_n" = 1 ]; then
+    pass "config add: the dup probe matches a legacy logical line, no physical duplicate (#1168 a M2)"
+else
+    fail "config add legacy-line dup probe broken (rc=$_k1168_rc cnt=$_k1168_n out=$_k1168_out) (#1168 a M2)"
+fi
+
 suite_done "CLI dispatcher tests"

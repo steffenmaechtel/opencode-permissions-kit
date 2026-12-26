@@ -4982,6 +4982,8 @@ _k1168_phys="$(cd "$_k1168/link/proj" 2>/dev/null && pwd -P)"
 _k1168_run() { # $1 = roots list; sets _k1168_out / _k1168_rc
     _k1168_rc=0
     _k1168_out=$(sh -c '
+        ui_error() { echo "error: $*"; }
+        ui_info() { echo "info: $*"; }
         PROJECTS_ROOTS="$1"
         eval "$2"
         printf "%s\n" "$PROJECTS_ROOTS"
@@ -5002,6 +5004,20 @@ if [ "$_k1168_rc" -eq 0 ] && [ "$_k1168_out" = "$_k1168/link/future" ]; then
     pass "install roots: an unresolvable future directory keeps its typed spelling (#1168 degrade)"
 else
     fail "install roots future-dir degrade broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+# The resolved form gate (S1): a spaced physical resolution dies named
+# in the plan phase, before anything is touched — the space-joined root
+# list would otherwise split it into junk conf lines and unintended
+# deploy-phase targets.
+_k1168_spaced="$_k1168/sp ace"
+mkdir -p "${_k1168_spaced:?}/proj"
+ln -s "$_k1168_spaced" "$_k1168/slink"
+_k1168_run "$_k1168/slink/proj"
+if [ "$_k1168_rc" -ne 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF 'resolved path of a project root carries whitespace or glob'; then
+    pass "install roots: a spaced physical resolution dies named in the plan phase (#1168 a S1)"
+else
+    fail "install roots resolved-form gate broken (rc=$_k1168_rc out=$_k1168_out) (#1168 a S1)"
 fi
 
 echo ""

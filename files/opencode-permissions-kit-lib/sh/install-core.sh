@@ -1104,17 +1104,39 @@ do_plan_phase() {
     # roots from typed spellings (path-sane keeps the typed path in
     # _PP_NORM — a symlinked PARENT passes the gates). PROJECTS_ROOTS is
     # final here in all of them, so from this point the roots travel as
-    # their PHYSICAL resolution (cd + pwd -P, the git heal hook's own
-    # canonicalization): conf lines, the getfacl snapshot, the migrate
-    # exports and the baseline/handover stamps all carry one spelling —
-    # the one every projects.conf reader matches. A root that does not
-    # resolve yet (a plan-time future directory) keeps its typed
-    # spelling on the failed resolution — the degrade direction the
-    # config.sh writer shares.
+    # their PHYSICAL resolution (cd + pwd -P — the canonicalization the
+    # git heal hook applies to a relative gitdir result): conf lines,
+    # the getfacl snapshot, the migrate exports and the baseline/handover
+    # stamps all carry one spelling — the one every projects.conf reader
+    # matches. A root that does not resolve yet (a plan-time future
+    # directory) keeps its typed spelling on the failed resolution — the
+    # degrade direction the config.sh writer shares.
     _prj_norm=""
     for _prj_root in $PROJECTS_ROOTS; do
         _prj_norm_root="$_prj_root"
         if _prj_phys=$(cd "$_prj_root" 2>/dev/null && pwd -P); then _prj_norm_root="$_prj_phys"; fi
+        # Form gate on the RESOLVED spelling (issue #1168 round a S1):
+        # the typed gates judged the typed path — a symlinked parent can
+        # resolve into whitespace, glob or control bytes the typed path
+        # never carried. Refuse loud BEFORE anything is touched: the
+        # space-joined PROJECTS_ROOTS format would split a spaced member
+        # into junk conf lines and unintended deploy-phase targets.
+        case "$_prj_norm_root" in
+            *[[:space:]]* | *[\*\?\[]*)
+                _prj_bad_show="$(printf '%s' "$_prj_norm_root" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_error "the resolved path of a project root carries whitespace or glob""\
+ characters: $_prj_bad_show"
+                ui_info "register a spelling whose target path is clean — spaces and glob""\
+ characters cannot be project roots"
+                exit 1
+                ;;
+        esac
+        if printf '%s' "$_prj_norm_root" | LC_ALL=C grep -q "$(printf '[[:cntrl:]]')"; then
+            ui_error "the resolved path of a project root carries control""\
+ characters: $(printf '%s' "$_prj_norm_root" | tr -d '\000-\037\177')"
+            ui_info "register a spelling whose target path is clean"
+            exit 1
+        fi
         _prj_norm="${_prj_norm:+$_prj_norm }$_prj_norm_root"
     done
     PROJECTS_ROOTS="$_prj_norm"

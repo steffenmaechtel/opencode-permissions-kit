@@ -155,8 +155,39 @@ wrapper_root_form_ok() {
     return 0
 }
 
+# wrapper_cwd_member <root_clean>: 0 when the invoking developer's cwd
+# lives under <root_clean> — judged in BOTH spellings (issue #1168 round
+# a M1). The conf line carries the PHYSICAL resolution since the writer
+# fix while `pwd` keeps the logical spelling of a symlinked-parent cd,
+# so a single-spelling compare dead-ends one side (start from the linked
+# spelling refused where pre-#1168 it worked). The arms: raw against raw
+# (legacy logical lines, logical cds), the resolved cwd against the raw
+# line (the recorded physical spelling), and the resolved cwd against
+# the line's own physical resolution (a line whose spelling differs from
+# its target). One cd per candidate line — an interactive start, not a
+# hot path. Degrade: a failed line resolution drops that arm, the raw
+# arms still judge. $CWD_P (the physical cwd) is set by
+# wrapper_validate_cwd before any call site runs.
+wrapper_cwd_member() {
+    _wcm_root="$1"
+    _wcm_phys=""
+    if _wcm_res=$(cd -- "$_wcm_root" 2>/dev/null && pwd -P); then _wcm_phys="$_wcm_res"; fi
+    if [ "$CWD" = "$_wcm_root" ] || [ "${CWD#"$_wcm_root"/}" != "$CWD" ]; then
+        return 0
+    fi
+    if [ "${CWD_P#"$_wcm_root"/}" != "$CWD_P" ]; then
+        return 0
+    fi
+    if [ -n "$_wcm_phys" ] &&
+        { [ "$CWD_P" = "$_wcm_phys" ] || [ "${CWD_P#"$_wcm_phys"/}" != "$CWD_P" ]; }; then
+        return 0
+    fi
+    return 1
+}
+
 wrapper_validate_cwd() {
     CWD=$(pwd)
+    CWD_P="$(pwd -P)"
     VALID=false
     if [ -f "$PROJECTS_CONF" ]; then
         while IFS= read -r root; do
@@ -176,7 +207,7 @@ wrapper_validate_cwd() {
             # must not void the guard). Skip it: fail closed, like
             # the loop's other invalid-entry skips.
             [ -n "$root_clean" ] || continue
-            if [ "$CWD" = "$root_clean" ] || [ "${CWD#"$root_clean"/}" != "$CWD" ]; then
+            if wrapper_cwd_member "$root_clean"; then
                 VALID=true
                 break
             fi
@@ -1022,7 +1053,7 @@ wrapper_serve_cwd_fallback() {
                 # absolute cwd, and an empty probe target must never be
                 # promoted to SERVE_FALLBACK. Skip it — fail closed.
                 [ -n "$root_clean" ] || continue
-                if [ "$CWD" = "$root_clean" ] || [ "${CWD#"$root_clean"/}" != "$CWD" ]; then
+                if wrapper_cwd_member "$root_clean"; then
                     if [ "$(cwd_probe "$root_clean")" = "readable" ]; then
                         SERVE_FALLBACK="$root_clean"
                         break
