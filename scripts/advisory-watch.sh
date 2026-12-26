@@ -47,6 +47,11 @@ command -v curl >/dev/null 2>&1 || die "curl is required"
 # IFS='|' for exactly this reason. JSON null fields coerce to "" (one
 # null must not kill the whole feed parse with a TypeError, 0.0.43a F7);
 # a null severity then fails the per-line vocabulary check loudly.
+# The summary is the one free-text field and is stripped of the separator
+# itself (#1177 point 2): an upstream '|' inside a summary would yield a
+# 7-field line — SUMMARY truncated at the pipe, URL absorbing the tail —
+# at the reader below. The newline collapse above is the same sanitation
+# class; '|' is its missed member.
 # The fetch AUTHENTICATES when GH_TOKEN is set (CI always sets it, line 12):
 # GitHub's anonymous api.github.com budget is 60 req/h per IP, and Actions
 # runner IPs are shared across every tenant's workflows — an unauthenticated
@@ -82,7 +87,7 @@ for adv in feed or []:
     vulns = adv.get("vulnerabilities") or []
     ranges = ", ".join(v.get("vulnerable_version_range", "") for v in vulns if v.get("vulnerable_version_range"))
     patched = ", ".join(v.get("patched_versions", "") for v in vulns if v.get("patched_versions"))
-    summary = " ".join(str(adv.get("summary") or "").split())
+    summary = " ".join(str(adv.get("summary") or "").replace("|", " ").split())
     print("|".join([str(adv.get("ghsa_id") or ""), str(adv.get("severity") or ""), ranges, patched, summary, str(adv.get("html_url") or "")]))
 ' 2>/dev/null); then
     die "failed to parse the upstream feed (expected a JSON advisory list)"

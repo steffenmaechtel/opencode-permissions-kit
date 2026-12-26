@@ -102,8 +102,10 @@ make e2e-rootless      # docker-rootless daemon suite (needs systemd-in-containe
   in `internal/records/_archive/kcov-coverage.md`; the complete working
   setup is snapshotted by the `kcov-coverage-corpus` tag.
 
+- **Contributor hosts are Linux** (GNU coreutils, util-linux, acl);
+  macOS/BSD are not currently supported — the suites fail closed there.
 - **Call test and helper scripts with `sh <script>`.** Executable bits are
-  tracked in git, so a fresh Linux/macOS clone runs `make test` directly —
+  tracked in git, so a fresh Linux clone runs `make test` directly —
   but the bits are lost on Windows filesystems, WSL trees on `/mnt/c`, and
   by mode-stripping transfer channels (ZIP downloads, shared folders,
   `cp`/`scp` without `-p`). `sh <script>` works everywhere.

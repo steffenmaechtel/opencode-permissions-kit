@@ -973,7 +973,34 @@ if [ "$_mk_rc" -eq 0 ] && [ "$_grep_fresh" -ge 1 ] && [ "$_mk_leftovers" -eq 0 ]
 else
     fail "make sums fresh path/cleanup drifted (rc=$_mk_rc fresh=$_grep_fresh leftovers=$_mk_leftovers)"
 fi
-# 5b-4. source pins (the literals are the MAKE-ESCAPED file bytes —
+# 5b-4. mid-run destination swap (#1177 point 1): a concurrent writer
+# swapping the tracked manifest for a DIRECTORY between the entry refusal
+# and the mv makes mv move the temp INSIDE it and return 0 over a broken
+# tree (a "regenerated" row over no manifest at all). Deterministic probe:
+# the clone's gen-sums.sh is a wrapper that emits the real manifest and
+# THEN performs the swap — by then the recipe already owns the temp (its
+# stdout redirect), and cmp against a directory fails, so the replace path
+# reaches the mv. Sandbox: the wrapper's relative rm/mkdir run under
+# make -C's cwd, the scratch repo; the real generator is referenced by the
+# suite's $GENSUMS variable, baked at write time.
+cp "$GENSUMS" "$_mk_repo/scripts/gen-sums.sh"
+cat >"$_mk_repo/scripts/gen-sums.sh" <<EOF
+sh "$GENSUMS"
+rm -f SHA256SUMS
+mkdir SHA256SUMS
+EOF
+_mk_rc=0
+make -C "$_mk_repo" sums >"$WORK/mk-sums4.log" 2>&1 || _mk_rc=$?
+if [ "$_mk_rc" -ne 0 ] &&
+    grep -q 'SHA256SUMS turned into a directory mid-run' "$WORK/mk-sums4.log" &&
+    [ -d "$_mk_repo/SHA256SUMS" ] &&
+    [ "$(find "$_mk_repo" -maxdepth 1 -name 'SHA256SUMS.*tmp*' | wc -l | tr -d ' ')" -eq 0 ]; then
+    pass "make sums refuses a manifest swapped to a directory mid-run (#1177 point 1)"
+else
+    fail "make sums mid-run destination swap not refused (rc=$_mk_rc)"
+fi
+
+# 5b-5. source pins (the literals are the MAKE-ESCAPED file bytes —
 # $$ in the recipe source — and live_src strips comments, so these
 # target recipe code lines only).
 check_live "Makefile sums temp is mktemp-shaped (#937 B8)" \
@@ -984,6 +1011,8 @@ check_live "Makefile sums records the destination mode (#937 B4)" \
     "$MAKEFILE" -qF 'stat -c %a SHA256SUMS'
 check_live "Makefile sums chmods the recorded mode onto the temp (#937 B4)" \
     "$MAKEFILE" -qF 'chmod "$$_sums_mode"'
+check_live "Makefile sums refuses a directory swapped onto the manifest (#1177 point 1)" \
+    "$MAKEFILE" -qF '[ -d SHA256SUMS ]'
 check_absent "Makefile sums has no PID-predictable temp name (#937 B8)" \
     "$MAKEFILE" -F 'SHA256SUMS.$$$$.tmp'
 

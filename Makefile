@@ -414,6 +414,20 @@ fmt:
 # name in this group-writable checkout was a symlink-plant target, and
 # a redirect+mv chain rides the invoker umask into the tree — umask 077
 # dropped the group-read bit kit-managed checkouts rely on (#819).
+# The destination carries the #969 B4 half too (#1177 point 1): a
+# concurrent writer swapping the tracked manifest for a DIRECTORY between
+# the entry refusal and the mv makes mv move the temp INSIDE it and
+# return 0 over a broken tree. This closes the LAST uncovered member of
+# the destination-shape class — the entry check and the temp -L recheck
+# live here, #969 B4 carried both halves into rules-audit, release-sums.sh
+# is covered by its post-rewrite verification, and the install.sh /
+# update.sh manifest writes stage into fresh mktemp -d trees (the
+# destination never pre-exists — out of class). Consistency item, not a
+# threat-model one: the trigger needs a DELIBERATE concurrent actor (no
+# legitimate workflow swaps a tracked file for a directory) and the impact
+# is self-revealing — the temp carries the correct sums, git status/diff
+# show the typechange, release freshness fails loud. Class boundary:
+# pre-existing named destinations in concurrently-writable trees only.
 sums:
 	@_sums_tmp=""; \
 		_sums_mode=""; \
@@ -446,6 +460,11 @@ sums:
 			fi; \
 			if [ -n "$$_sums_mode" ] && ! chmod "$$_sums_mode" "$$_sums_tmp"; then \
 				echo "error:  cannot set mode $$_sums_mode on the SHA256SUMS temp — not replacing the manifest"; \
+				rm -f "$$_sums_tmp"; \
+				exit 1; \
+			fi; \
+			if [ -d SHA256SUMS ]; then \
+				echo "error:  SHA256SUMS turned into a directory mid-run — not replacing the manifest"; \
 				rm -f "$$_sums_tmp"; \
 				exit 1; \
 			fi; \
