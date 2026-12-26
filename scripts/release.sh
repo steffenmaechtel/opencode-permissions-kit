@@ -325,7 +325,16 @@ if [ "$SKIP_TESTS" = true ]; then
     say "tests skipped (--skip-tests)"
 else
     step "3.5/5 pre-flight: suite"
-    make -C "$REPO" test check-version
+    # env -u VERSION (#1186 belt): the documented wrapper invocation is
+    # `make release VERSION=x.y.z`, and GNU make exports command-line
+    # variables into every recipe's env — so this script itself starts
+    # with VERSION in its environment and, belt gone, hands it to this
+    # child make, whose recipes (the unit suite among them) inherit it.
+    # The suite's drives are bare-env hermetic (#1186), but the belt
+    # keeps the documented invocation safe even at a future non-hermetic
+    # site. The direct call `./scripts/release.sh x.y.z` stores the
+    # version unexported, so the belt is a no-op there.
+    env -u VERSION make -C "$REPO" test check-version
 fi
 
 step "4/5 tag + mirror"
