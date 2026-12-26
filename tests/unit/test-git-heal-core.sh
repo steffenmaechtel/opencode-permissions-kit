@@ -1179,8 +1179,10 @@ fi
 # into the root-owned heal.log rows: one heal appended TWO rows, the
 # second fully attacker-chosen. Every log row now renders the stripped
 # twin; the raw value stays the act operand. Behavioral probe over the
-# documented GH seams (GH_LOG / GH_PROJECTS_CONF / GH_CONF_RELAX /
-# GH_ALLOW_NONROOT / GH_AGENT_USER) — the newline rides in via a
+# documented GH seams it drives (GH_LOG / GH_PROJECTS_CONF /
+# GH_CONF_RELAX / GH_ALLOW_NONROOT / GH_AGENT_USER; the failure arm
+# below leaves GH_AGENT_GROUP at its documented fallback chain, so the
+# chown fails on the user operand) — the newline rides in via a
 # variable (a $(printf '\n') fixture would be EMPTY, the
 # trailing-strip trap) and its presence is asserted before the verdict
 # is read.
