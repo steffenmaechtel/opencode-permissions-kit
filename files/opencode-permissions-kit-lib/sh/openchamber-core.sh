@@ -198,8 +198,9 @@ openchamber_core() {
         fi
     done
     _oc_settings="$_oc_home/.config/openchamber/settings.json"
-    # Classify before the root grep (#1000 S2): the whole-home
-    # project-root opt-in (path-sane.sh's walker) makes every file under
+    # Classify before the root grep (#1000 S2): a legacy or hand-edited
+    # whole-home row (registration refuses the whole home since #1210,
+    # the conf readers skip such a row loud) makes every file under
     # the developer home agent-writable, so the settings path can carry
     # a planted FIFO as a STANDING file — grep would open it as root and
     # block until a writer appears (the root run hangs; probed rc 124).

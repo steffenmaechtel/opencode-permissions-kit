@@ -1335,11 +1335,34 @@ refresh() {
             # group-write over every file in it, the rc files included
             # (a planted .bashrc line executes as the developer on the
             # next login shell). Exact match only, lexical, before the
-            # existence gates. Same base as the writer:
-            # PROJECT_TILDE_HOME (path_sane_tilde_home above);
-            # emptiness-gated first.
-            _rf_wh="${PROJECT_TILDE_HOME:-$HOME}"
-            if [ -n "$_rf_wh" ] && [ "$p" = "$_rf_wh" ]; then
+            # existence gates. BOTH writer legs (round a A2: the
+            # PROJECT_TILDE_HOME base alone collapses to /root on
+            # root-origin runs — `opk config refresh` execs directly as
+            # root, SUDO_USER unset — so a row on the getent-resolved
+            # DEFAULT_USER home slipped it; the getent leg is the
+            # identity-independent spelling the twin readers key):
+            # emptiness-gated first. The realpath leg mirrors the
+            # writer's resolved-path arm (round a A1): an alias spelling
+            # of the whole home — the target of a symlinked home entry —
+            # is a real directory no lexical compare sees; a missing
+            # row or a realpath failure leaves the leg inert (realpath
+            # errors, the || true degrade empties it).
+            _rf_th="${PROJECT_TILDE_HOME:-$HOME}"
+            _rf_dev_getent=""
+            if [ -n "${DEFAULT_USER:-}" ]; then
+                _rf_dev_getent="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+            fi
+            _rf_res="$(realpath "$p" 2>/dev/null || true)"
+            _rf_th_res=""
+            _rf_dev_res=""
+            [ -n "$_rf_th" ] &&
+                _rf_th_res="$(realpath "$_rf_th" 2>/dev/null || true)"
+            [ -n "$_rf_dev_getent" ] &&
+                _rf_dev_res="$(realpath "$_rf_dev_getent" 2>/dev/null || true)"
+            if { [ -n "$_rf_th" ] && [ "$p" = "$_rf_th" ]; } ||
+                { [ -n "$_rf_dev_getent" ] && [ "$p" = "$_rf_dev_getent" ]; } ||
+                { [ -n "$_rf_res" ] && [ -n "$_rf_th_res" ] && [ "$_rf_res" = "$_rf_th_res" ]; } ||
+                { [ -n "$_rf_res" ] && [ -n "$_rf_dev_res" ] && [ "$_rf_res" = "$_rf_dev_res" ]; }; then
                 ui_warn "skip $_rf_show (your whole home — never a project root; register project subdirectories)"
                 continue
             fi
@@ -1350,10 +1373,10 @@ refresh() {
             # project roots — this loop re-runs the recursive group
             # baseline over every root. Exact match plus prefix; lexical
             # on purpose, before the existence gates. Same base as the
-            # writer: PROJECT_TILDE_HOME (path_sane_tilde_home above);
-            # emptiness-gated first — a prefix compare over an empty base
-            # accepts everything.
-            _rf_th="${PROJECT_TILDE_HOME:-$HOME}"
+            # whole-home arm above ($_rf_th, assigned there — round a
+            # A11: one derivation serves both arms); emptiness-gated
+            # first — a prefix compare over an empty base accepts
+            # everything.
             _rf_kit_surface=""
             if [ -n "$_rf_th" ]; then
                 for _rf_ks in .opencode .config/opencode .config/openchamber .ddev; do

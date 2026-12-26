@@ -1004,6 +1004,68 @@ if [ "$_pp1210_getent" = "REFUSED" ] && [ "$_pp1210_sub" = "ALLOWED" ]; then
 else
     fail "getent leg broken (home=$_pp1210_getent sub=$_pp1210_sub) (#1210)"
 fi
+# --- round a A1: an ALIAS spelling of the whole home refuses ------------
+# The symlink arm's own refusal coaches "register the target directory
+# instead" — the target spelling of a symlinked home entry is a real
+# directory no lexical compare sees. The realpath leg resolves both
+# operands and refuses the match. Child-shell drive with a realpath
+# STUB over FICTIONAL paths (the #340 sourcing idiom): a real scratch
+# dir would sit under /tmp — the writer's own blocklist refuses /tmp/*
+# silently — so the fs-backed fixture class is unusable here; the stub
+# resolves the two fictional spellings and errors otherwise (the leg's
+# failure-degrade), and DEFAULT_USER stays unset so the getent legs are
+# out — a refusal can only come from the resolved _pp_th leg.
+_ppA1_alias="$(sh -c '
+    . "$1"
+    realpath() {
+        case "$1" in
+            /home/alias-host/passwd-link) printf "%s" "/home/alias-host/real-home" ;;
+            /home/alias-host/real-home) printf "%s" "/home/alias-host/real-home" ;;
+            *) return 1 ;;
+        esac
+    }
+    PROJECT_TILDE_HOME=/home/alias-host/passwd-link
+    HOME=/home/alias-host/passwd-link
+    project_path_sane "$2" 2>/dev/null && echo ALLOWED || echo REFUSED
+' _ "$PATH_SANE" "/home/alias-host/real-home")" || true
+_ppA1_sub="$(sh -c '
+    . "$1"
+    realpath() {
+        case "$1" in
+            /home/alias-host/passwd-link) printf "%s" "/home/alias-host/real-home" ;;
+            /home/alias-host/real-home) printf "%s" "/home/alias-host/real-home" ;;
+            *) return 1 ;;
+        esac
+    }
+    PROJECT_TILDE_HOME=/home/alias-host/passwd-link
+    HOME=/home/alias-host/passwd-link
+    project_path_sane "$2" 2>/dev/null && echo ALLOWED || echo REFUSED
+' _ "$PATH_SANE" "/home/alias-host/real-home/projects")" || true
+if [ "$_ppA1_alias" = "REFUSED" ] && [ "$_ppA1_sub" = "ALLOWED" ]; then
+    pass "alias spelling of the whole home refuses via the resolved leg; its subpath stays registrable (round a A1)"
+else
+    fail "resolved leg broken (alias=$_ppA1_alias sub=$_ppA1_sub) (round a A1)"
+fi
+# Round a A2/A3 + A1 reader parity: the refresh mirror carries the
+# writer's getent leg, update-core's arm the SUDO_USER fallback, and
+# every site carries its realpath leg (per-site operand-distinct
+# fragments — a dropped leg reddens its row).
+_ppA1_mirror=0
+live_src "$PATH_SANE" | grep -qF 'realpath "$_pp" 2>/dev/null || true' && _ppA1_mirror=$((_ppA1_mirror + 1)) || fail "writer realpath leg missing (round a A1)"
+live_src "$UPDATE_CORE" | grep -qF 'realpath "$root" 2>/dev/null || true' && _ppA1_mirror=$((_ppA1_mirror + 1)) || fail "update-core realpath leg missing (round a A1)"
+live_src "$UNINSTALL_CORE" | grep -qF 'realpath "${root%/}" 2>/dev/null || true' && _ppA1_mirror=$((_ppA1_mirror + 1)) || fail "uninstall-core realpath leg missing (round a A1)"
+live_src "$CONFIG" | grep -qF 'realpath "$p" 2>/dev/null || true' && _ppA1_mirror=$((_ppA1_mirror + 1)) || fail "config.sh realpath leg missing (round a A1)"
+if [ "$_ppA1_mirror" -eq 4 ]; then
+    pass "resolved-path leg present in writer + all 3 reader mirrors (round a A1)"
+else
+    fail "realpath mirror count broken ($_ppA1_mirror/4) (round a A1)"
+fi
+live_src "$CONFIG" | grep -qF '_rf_dev_getent="$(getent passwd "$DEFAULT_USER"' &&
+    pass "refresh mirror carries the getent leg (round a A2)" ||
+    fail "config.sh refresh must carry the getent DEFAULT_USER leg (round a A2)"
+live_src "$UPDATE_CORE" | grep -qF 'getent passwd "$SUDO_USER"' &&
+    pass "update-core arm carries the SUDO_USER fallback (round a A3)" ||
+    fail "update-core whole-home arm must carry the SUDO_USER fallback (round a A3)"
 : >"$_pp965w/afile"
 _pp965_f_err="$(project_path_sane "$_pp965w/afile" 2>&1 >/dev/null)" && _pp965_f_rc=0 || _pp965_f_rc=$?
 if [ "$_pp965_f_rc" -eq 1 ] &&

@@ -2667,8 +2667,9 @@ do_deploy_phase() {
         if [ -f "$cf" ]; then
             # Dev-side link gate (issue #986 — the #960 wave's policy
             # extended to the rc hooks' own loop): every write below is a
-            # root write at a developer-home path, and the whole-home
-            # project-root opt-in makes that home agent-shared — a planted
+            # root write at a developer-home path, and a legacy or
+            # hand-edited whole-home row makes that home agent-shared
+            # (registration refuses the whole home since #1210) — a planted
             # .bashrc symlink passes [ -f ] and would steer the tee -a
             # appends and the sed -i edits into an agent-chosen root-owned
             # target. A link is user structure, never written through: the
@@ -3809,8 +3810,9 @@ do_deploy_phase() {
     DEFAULT_THEME_DIR="$DEFAULT_OC_DIR/themes"
     if ! dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR"; then
         # Dev-side belt (issue #960 — the twin of the agent arm above):
-        # the whole-home project-root opt-in gives the agent group-write
-        # over the developer home, so the dev side carries the same
+        # a legacy or hand-edited whole-home row gives the agent
+        # group-write over the developer home (registration refuses the
+        # whole home since #1210), so the dev side carries the same
         # planted-link risk as the agent side. Why the walker exists and
         # where the trust boundary stays: staged-write.sh's
         # dev_home_sane docstring. Chain gate BEFORE mkdir -p (the

@@ -624,9 +624,11 @@ un_tui_plugins_remove() {
             # agent-replaceable): a planted link redirects the removal/rewrite
             # into the link target. The agent entry gates through
             # agent_home_sane; the developer entry gates through dev_home_sane
-            # (pr-00977 a Q2: the whole-home project-root opt-in gives the
-            # agent group-write over the developer home — the same planted-
-            # link risk as the install-side arms, here destruction). The
+            # (pr-00977 a Q2: a legacy or hand-edited whole-home row gives the
+            # agent group-write over the developer home — registration
+            # refuses the whole home since #1210, the conf readers skip such
+            # a row loud — the same planted-link risk as the install-side
+            # arms, here destruction). The
             # plugins leaves carry their own [ -L ] skips: a linked plugins/
             # dir would send the rm INTO its target, on both entries.
             if ! agent_home_sane "$OPENCODE_USER" "$_un_dir"; then
@@ -1887,10 +1889,21 @@ un_projects_revert() {
         # lexical, before the existence gates, on the once-stripped form
         # (the agent-home arm's compare shape); base: getent on
         # DEFAULT_USER, the running dev's $HOME as the fallback (the
-        # kit-surface arm's derivation below) — emptiness-gated first.
-        _un_wh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
-        [ -n "$_un_wh_home" ] || _un_wh_home="$HOME"
-        if [ -n "$_un_wh_home" ] && [ "${root%/}" = "$_un_wh_home" ]; then
+        # kit-surface arm below reuses the same derivation — round a
+        # A11: one derivation serves both arms) — emptiness-gated first.
+        # Round a A1: the realpath leg mirrors the writer's resolved-path
+        # arm — an alias spelling of the whole home (the target of a
+        # symlinked home entry) is a real directory no lexical compare
+        # sees; a missing row or a realpath failure leaves the leg inert
+        # (realpath errors, the || true degrade empties it).
+        _un_dev_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+        [ -n "$_un_dev_home" ] || _un_dev_home="$HOME"
+        _un_res="$(realpath "${root%/}" 2>/dev/null || true)"
+        _un_dev_res=""
+        [ -n "$_un_dev_home" ] &&
+            _un_dev_res="$(realpath "$_un_dev_home" 2>/dev/null || true)"
+        if { [ -n "$_un_dev_home" ] && [ "${root%/}" = "$_un_dev_home" ]; } ||
+            { [ -n "$_un_res" ] && [ -n "$_un_dev_res" ] && [ "$_un_res" = "$_un_dev_res" ]; }; then
             echo "  Skipping your whole home (never a project root): $_un_rootshow"
             continue
         fi
@@ -1902,12 +1915,9 @@ un_projects_revert() {
         # ~/.config/opencode, ~/.config/openchamber or ~/.ddev must not be
         # processed. Exact match plus prefix; lexical on purpose, before
         # the existence gates (the agent-home arm's rationale). The
-        # developer-home base: getent on DEFAULT_USER, the running dev's
-        # $HOME as the fallback (uninstall refuses root/opencode, so $HOME
-        # IS the developer home) — emptiness-gated first, a prefix compare
-        # over an empty base accepts everything.
-        _un_dev_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
-        [ -n "$_un_dev_home" ] || _un_dev_home="$HOME"
+        # developer-home base: _un_dev_home, derived once for the
+        # whole-home arm above (round a A11) — emptiness-gated first, a
+        # prefix compare over an empty base accepts everything.
         _un_kit_surface=""
         if [ -n "$_un_dev_home" ]; then
             for _un_ks in .opencode .config/opencode .config/openchamber .ddev; do

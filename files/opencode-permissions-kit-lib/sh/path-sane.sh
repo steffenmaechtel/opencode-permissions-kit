@@ -36,10 +36,12 @@
 # at the head of the sh/ block is convention, not a load-bearing fix.
 #
 # Reads at CALL time (safe to source early): PROJECT_TILDE_HOME
-# (fallback $HOME) and OPENCODE_USER (fallback "opencode") — the former
-# is set by path_sane_tilde_home below (one implementation, issue #340),
-# the latter by the callers long before any call. Returns the
-# normalized path in _PP_NORM for the caller.
+# (fallback $HOME), OPENCODE_USER (fallback "opencode") and
+# DEFAULT_USER (no fallback — unset leaves the whole-home arm's getent
+# leg inert; the tilde leg still covers the passwd spelling) — the
+# first is set by path_sane_tilde_home below (one implementation,
+# issue #340), the other two by the callers long before any call.
+# Returns the normalized path in _PP_NORM for the caller.
 #
 # POSIX sh, SOURCED by install.sh (via kit_source — aborts loud when
 # missing) and config.sh (checkout copy first, deployed LIBDIR fallback
@@ -81,7 +83,9 @@ path_sane_tilde_home() {
 # binary pickup), and the developer's WHOLE home itself (#1210 — the
 # baseline would make the rc files agent-writable, a planted line
 # executes as the developer on the next login shell). "~" is expanded
-# to $HOME; the normalized path is returned in _PP_NORM for the caller.
+# to PROJECT_TILDE_HOME (the DEFAULT user's home when running under
+# sudo, $HOME otherwise); the normalized path is returned in _PP_NORM
+# for the caller.
 project_path_sane() {
     # Strip EVERY trailing slash (#377 F1): ${1%/} removed only one, so
     # "/foo//" entered the checks as "/foo/" — not caught by the *//* arm
@@ -258,9 +262,11 @@ directories (register the target directory)" >&2
     # kit's own rc-hook write targets (install-core.sh's rc loop) — an
     # agent-writable .bashrc/.zshrc/.profile lets a planted line execute
     # as the developer on the next login shell. `opk handover` refuses
-    # whole homes the same way ("hand over subpaths"); the
+    # /home-top-level whole homes with the same posture ("hand over
+    # subpaths") — its gate is literal-children only, no getent twin
+    # (round a A5: the claim stops at that parity); the
     # update/uninstall/config.sh readers skip a legacy conf row loud
-    # instead of re-baselining it. Both spellings, exact match only:
+    # instead of re-baselining it. Four spellings, exact match only:
     # $_pp_th (PROJECT_TILDE_HOME, the tilde-expansion base with the
     # $HOME fallback — assigned for the kit-surface loop above) and the
     # getent-resolved DEFAULT_USER home (the pr-00263 a F10 twin idiom —
@@ -272,8 +278,26 @@ directories (register the target directory)" >&2
     if [ -n "${DEFAULT_USER:-}" ]; then
         _pp_dev_home_getent="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
     fi
+    # Resolved-path leg (round a A1): an ALIAS spelling of the whole home —
+    # the target of a symlinked home entry, a bind-mount-path spelling — is
+    # a real directory the lexical compares above never see. When the
+    # operand exists, compare the PHYSICAL locations: realpath resolves
+    # the registered path and both home spellings through symlinked
+    # ancestors alike, so /data/homes/dev and the passwd /home/dev collapse
+    # to one string. A missing operand (plan-time validation of future
+    # directories) or a realpath failure leaves the leg INERT — realpath
+    # errors on a missing path and the || true degrade empties it; the
+    # lexical legs above still cover the passwd spellings. The degrade
+    # idiom is handover-core's realpath fallback.
+    _pp_res="$(realpath "$_pp" 2>/dev/null || true)"
+    [ -n "$_pp_th" ] &&
+        _pp_th_res="$(realpath "$_pp_th" 2>/dev/null || true)"
+    [ -n "$_pp_dev_home_getent" ] &&
+        _pp_dev_res="$(realpath "$_pp_dev_home_getent" 2>/dev/null || true)"
     if { [ -n "$_pp_th" ] && [ "$_pp" = "$_pp_th" ]; } ||
-        { [ -n "$_pp_dev_home_getent" ] && [ "$_pp" = "$_pp_dev_home_getent" ]; }; then
+        { [ -n "$_pp_dev_home_getent" ] && [ "$_pp" = "$_pp_dev_home_getent" ]; } ||
+        { [ -n "$_pp_res" ] && [ -n "$_pp_th_res" ] && [ "$_pp_res" = "$_pp_th_res" ]; } ||
+        { [ -n "$_pp_res" ] && [ -n "$_pp_dev_res" ] && [ "$_pp_res" = "$_pp_dev_res" ]; }; then
         echo "  refused: '$_pp_disp' is your whole home — the agent would gain group-write over every file in it,\
  including .bashrc: a planted line executes as you on the next login shell — register project subdirectories" >&2
         return 1

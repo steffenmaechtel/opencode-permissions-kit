@@ -46,8 +46,9 @@ the "ddev must work" decision:
 | ddev runs as one user | the `ddev()` function + the sudoers helper exec ddev as `opencode` |
 
 The baseline's blast radius is bounded at registration time: a project
-root can never be a system path, the agent's own home, the kit's own
-surfaces in the developer home, or the developer's whole home — the
+root can never be a system path, a symlink, an existing non-directory,
+the agent's own home, the kit's own surfaces in the developer home, or
+the developer's whole home — the
 whole home refused since the rc-file escalation
 ([#1210](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1210)):
 an agent-writable `.bashrc` executes planted lines as the developer on

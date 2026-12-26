@@ -65,9 +65,11 @@ Your **whole home** as a root is refused: the sharing baseline gives the
 agent group-write over every file in it — including your shell startup
 files (`.bashrc`, `.zshrc`, `.profile`), where a planted line executes as
 you on the next login shell. Register dedicated subdirectories (`~/dev`).
-A legacy whole-home line in `projects.conf` is skipped loud by `opk
-update`, `opk config refresh` and the uninstaller instead of being
-re-baselined — register subdirectories instead.
+A legacy whole-home line in `projects.conf` is skipped loud — `opk
+update` and `opk config refresh` skip the re-baseline, the uninstaller
+skips the revert loop (a skipped row's old group baseline stays in
+place until a subdirectory registration replaces it) — register
+subdirectories instead.
 
 ### Manual equivalent
 

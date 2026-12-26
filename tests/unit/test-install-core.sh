@@ -3787,8 +3787,9 @@ fi
 # --- pickup-source gate (#965 S2) -----------------------------------------------
 # The gate is nested inside do_deploy_phase, so the pin extracts its
 # definition by indent span and drives the REAL body (the #479 a F18
-# idiom). The whole-home project-root opt-in makes the developer home
-# agent-writable (the fs-baseline sweep runs in Step 5, the pickup in
+# idiom). A whole-home row makes the developer home agent-writable
+# (the legacy/hand-edited shape — registration refuses it since #1210;
+# the fs-baseline sweep runs in Step 5, the pickup in
 # Step 6), so a planted source must refuse loud BEFORE copy_binary_atomic:
 # a leaf or parent link (dev_home_sane walk), a foreign-owned file, a
 # missing gate (fail closed) — and a clean dev-owned source passes.
