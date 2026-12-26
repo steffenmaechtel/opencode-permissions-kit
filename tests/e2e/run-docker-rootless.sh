@@ -341,8 +341,12 @@ check "RL2c: migrated hooks dir stays un-armed (pin ordering, #840)" \
 # #853 twin (run.sh 12q): a checked-out submodule's .git FILE follows
 # the moved gitdir — the module gitfile is re-pointed, git stays green
 # (pre-fix the verify died on the dangling gitfile and rolled back).
+# The file:// URL forces git's pack transport: a plain local path would
+# hardlink the objects into the module gitdir (the local clone
+# transport) and trip the storage heal's hardlink census by design
+# (#1171) — the fixture must hand the adoption a clean gitdir.
 E 'mkdir -p /tmp/rl-sub-src && git -C /tmp/rl-sub-src init -q && printf s >/tmp/rl-sub-src/f.txt && git -C /tmp/rl-sub-src add f.txt && git -C /tmp/rl-sub-src -c user.email=t@e.st -c user.name=t commit -qm c1'
-E 'mkdir -p /var/www/vhosts/rl-submod && git -C /var/www/vhosts/rl-submod init -q && git -C /var/www/vhosts/rl-submod -c protocol.file.allow=always -c user.email=t@e.st -c user.name=t submodule add -q /tmp/rl-sub-src vendor/pkg && git -C /var/www/vhosts/rl-submod -c user.email=t@e.st -c user.name=t commit -qm submod'
+E 'mkdir -p /var/www/vhosts/rl-submod && git -C /var/www/vhosts/rl-submod init -q && git -C /var/www/vhosts/rl-submod -c protocol.file.allow=always -c user.email=t@e.st -c user.name=t submodule add -q file:///tmp/rl-sub-src vendor/pkg && git -C /var/www/vhosts/rl-submod -c user.email=t@e.st -c user.name=t commit -qm submod'
 E 'sudo opk git-protection adopt /var/www/vhosts/rl-submod >/tmp/rl-submod.log 2>&1' &&
     echo "  ${GREEN}OK${NC}  adopt (submodule project) completed"
 check "RL2c: #853 — a submodule project migrates, the module gitfile follows" \

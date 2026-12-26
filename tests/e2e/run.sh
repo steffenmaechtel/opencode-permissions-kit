@@ -2019,8 +2019,12 @@ check "12q: adopt arms the birth net on a stripped source gitdir (#840)" \
 # ../../.git/modules/<name>, plus the module's relative core.worktree)
 # must follow the moved gitdir — pre-fix, verify died on the dangling
 # gitfile and the parent rolled back to classic.
+# The file:// URL forces git's pack transport: a plain local path would
+# hardlink the objects into the module gitdir (the local clone
+# transport) and trip the storage heal's hardlink census by design
+# (#1171) — the fixture must hand the migration a clean gitdir.
 E 'mkdir -p /tmp/gp-sub-src && git -C /tmp/gp-sub-src init -q && printf s >/tmp/gp-sub-src/f.txt && git -C /tmp/gp-sub-src add f.txt && git -C /tmp/gp-sub-src -c user.email=t@e.st -c user.name=t commit -qm c1'
-E 'mkdir -p /var/www/vhosts/gp-submod && git -C /var/www/vhosts/gp-submod init -q && git -C /var/www/vhosts/gp-submod -c protocol.file.allow=always -c user.email=t@e.st -c user.name=t submodule add -q /tmp/gp-sub-src vendor/pkg && git -C /var/www/vhosts/gp-submod -c user.email=t@e.st -c user.name=t commit -qm submod'
+E 'mkdir -p /var/www/vhosts/gp-submod && git -C /var/www/vhosts/gp-submod init -q && git -C /var/www/vhosts/gp-submod -c protocol.file.allow=always -c user.email=t@e.st -c user.name=t submodule add -q file:///tmp/gp-sub-src vendor/pkg && git -C /var/www/vhosts/gp-submod -c user.email=t@e.st -c user.name=t commit -qm submod'
 E 'sudo opk git-protection adopt /var/www/vhosts/gp-submod >/tmp/gp-adopt-submod.log 2>&1' &&
     echo "  ${GREEN}OK${NC}  opk git-protection adopt (submodule project) completed"
 check "12q: a submodule project migrates — the module gitfile re-pointed, git green (#853)" \

@@ -470,7 +470,10 @@ _ghc_root_ok() {
 #     checked-out submodule — probed, #907 c M1) maps to the module
 #     gitdir, which the #906 pins hold: without the arm the
 #     registration dir itself would be enumerated and drift-flagged
-#     (sticky missing) on deliberately free ground;
+#     (sticky missing) on deliberately free ground; on a CLASSIC host
+#     the collapsed module gitdir is no accepted class (not a .git
+#     name, no storage behind it) — it refuses at the nomination
+#     gate, whose skip row names the case (#1171 T2);
 #   - everything downstream (allowlist, realpath, shape) stays
 #     heal-index-head's own gate: this is enumeration hygiene — the
 #     resolver never heals anything itself. It DOES steer which
@@ -586,7 +589,16 @@ _ghc_pt_target() {
                 ;;
         esac
     fi
-    ui_detail "skip (pointer): target outside the storage root and not a .git dir (foreign or planted): $_ghc_pt_show"
+    # #1171 T2: the row NAMES the classic submodule-worktree case (the
+    # module-worktree collapse lands here on classic hosts — a
+    # git-produced kit-adjacent shape, dev-pinned by design, which the
+    # heal hooks DO heal via --git-common-dir) so the operator stops
+    # hunting a plant that is not there. The gate stays closed: a
+    # module gitdir is developer-pinned by the fs baseline (#655
+    # b Q4), the relative-form refusal's rationale above stands.
+    ui_detail "skip (pointer): target outside the storage root and not a .git dir -- foreign, planted, or""\
+ a classic submodule worktree .git/modules/<sub> (dev-pinned by design, the hooks heal it):""\
+ $_ghc_pt_show"
     return 1
 }
 
