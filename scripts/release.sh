@@ -23,8 +23,11 @@
 #   - unit suite + lint + check-version green (unless --skip-tests)
 #
 # Then: create the annotated tag, move local 'stable' to master, push
-# tag + stable. --dry-run prints every step instead of running it (no
-# fetch, no push, nothing written).
+# tag + stable. --dry-run runs every read-only pre-flight for real (repo
+# state, CI check, suite) and only announces the mutating steps (fetch,
+# tag, stable update-ref, push) — no fetch, no push, nothing written.
+# Origin truth is as of the last fetch; the suite gate needs the full
+# toolchain (or --skip-tests) on a preview host.
 set -eu
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"

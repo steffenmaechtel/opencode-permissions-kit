@@ -444,7 +444,10 @@ cat >"$FEED_JSON" <<'EOF'
  {"ghsa_id":"GHSA-2222-2222-2222","severity":null,"html_url":"https://example/2",
   "summary":"null severity",
   "vulnerabilities":[{"vulnerable_version_range":"<2.0.0","patched_versions":null}]},
- {"ghsa_id":null,"severity":null,"html_url":null,"summary":null,"vulnerabilities":[]}
+ {"ghsa_id":null,"severity":null,"html_url":null,"summary":null,"vulnerabilities":[]},
+ {"ghsa_id":"GHSA-4444-4444-4444","severity":"low","html_url":"https://example/4",
+  "summary":"path traversal | arbitrary file write",
+  "vulnerabilities":[{"vulnerable_version_range":">=1.0.0","patched_versions":null}]}
 ]
 EOF
 FEED_OUT="$(python3 "$FEED_PY" <"$FEED_JSON" 2>/dev/null)" &&
@@ -467,6 +470,12 @@ if printf '%s\n' "$FEED_OUT" | grep -qxF "$EXPECT3"; then
     pass "feed parser: an all-null advisory yields six empty fields"
 else
     fail "feed parser: an all-null advisory yields six empty fields"
+fi
+EXPECT4='GHSA-4444-4444-4444|low|>=1.0.0||path traversal arbitrary file write|https://example/4'
+if printf '%s\n' "$FEED_OUT" | grep -qxF "$EXPECT4"; then
+    pass "feed parser: a '|' in the summary is stripped to a space — six fields stay six (#1177 point 2)"
+else
+    fail "feed parser: summary pipe not stripped, fields shift (#1177 point 2)"
 fi
 
 # hostile-locale pin (#510 M3): the feed is UTF-8 JSON with free-text
