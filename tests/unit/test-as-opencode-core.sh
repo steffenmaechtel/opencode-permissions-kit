@@ -342,19 +342,44 @@ fi
 # judges. A no-execute directory (0644) passes the caller's [ -d ] and
 # fails the helper's cd — the corner without a race. Direct helper drive
 # (CWD/CWD_P set as strings — nothing cds into the no-execute tree).
-mkdir -p "$WORK/val1168/noperm/proj"
-chmod 644 "$WORK/val1168/noperm"
-_va=$( (
-    . "$LIB"
-    cd "$WORK/val1168" || exit 9
-    CWD="$WORK/val1168/noperm/proj"
-    CWD_P="$CWD"
-    if wrapper_cwd_member "$WORK/val1168/noperm"; then printf yes; else printf no; fi
-) 2>/dev/null)
-if [ "$_va" = "yes" ]; then
-    pass "wrapper: the raw arm alone admits through a no-execute line (resolution-failure corner, #1168 c M3)"
+# DAC-dependent by construction: as uid 0 the cd succeeds, the
+# resolution arm admits on its own and the witness is vacuous-green
+# (round d d-M1) — the house guard applies (test-kit-cli.sh's mode-000
+# arms skip as root, marked environment-dependent, learnings L4).
+if [ "$(id -u)" = 0 ]; then
+    echo "  pin skipped: the 0644 resolution-failure corner needs DAC (root bypasses mode bits) (#1168 c M3 / d M4)"
 else
-    fail "wrapper: raw-arm sole witness broken (got=$_va) (#1168 c M3)"
+    mkdir -p "$WORK/val1168/noperm/proj"
+    chmod 644 "$WORK/val1168/noperm"
+    _va=$( (
+        . "$LIB"
+        cd "$WORK/val1168" || exit 9
+        CWD="$WORK/val1168/noperm/proj"
+        CWD_P="$CWD"
+        if wrapper_cwd_member "$WORK/val1168/noperm"; then printf yes; else printf no; fi
+    ) 2>/dev/null)
+    if [ "$_va" = "yes" ]; then
+        pass "wrapper: the raw arm alone admits through a no-execute line (resolution-failure corner, #1168 c M3)"
+    else
+        fail "wrapper: raw-arm sole witness broken (got=$_va) (#1168 c M3)"
+    fi
+    # The corner's REFUSE half (round d d-M4): mixed spellings — the cwd
+    # an unrelated spelling while CWD_P rides the raw line — with the
+    # resolution inert: the raw arm misses, the resolution arm has
+    # nothing, the helper refuses. A regression re-admitting the corner
+    # (re-adding the deleted raw-physical arm) reddens exactly here.
+    _va=$( (
+        . "$LIB"
+        cd "$WORK/val1168" || exit 9
+        CWD="$WORK/val1168/real/proj"
+        CWD_P="$WORK/val1168/noperm/proj"
+        if wrapper_cwd_member "$WORK/val1168/noperm"; then printf yes; else printf no; fi
+    ) 2>/dev/null)
+    if [ "$_va" = "no" ]; then
+        pass "wrapper: the mixed-spelling resolution-failure corner refuses (#1168 d M4)"
+    else
+        fail "wrapper: the resolution-failure corner admitted mixed spellings (got=$_va) (#1168 d M4)"
+    fi
 fi
 
 # --- 6. wrapper_serve_cwd_fallback: a "/" conf line never reaches the probe -----
