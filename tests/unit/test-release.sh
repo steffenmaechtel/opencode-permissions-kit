@@ -689,13 +689,14 @@ grep -qF '[ -L "$_rs_tmp" ]' "$RELSUMS" &&
     fail "release-sums lost the [ -L ] re-check before its chmod (#819)"
 
 # --- 7. static: test gate + suite wiring -------------------------------------------
-# The belt spelling is pinned (#1186): `make release VERSION=x.y.z`
-# exports the command-line variable into every recipe's env, this
-# script included — without `env -u VERSION` the step-3.5 suite call
-# inherits it. Deleting the belt reds this row.
-grep -q 'env -u VERSION make -C "$REPO" test check-version' "$RELEASE" &&
-    pass "release runs the suite by default, env-hermetic (env -u VERSION belt, #1186)" ||
-    fail "release suite call lost the env -u VERSION belt (#1186)"
+# The belt spelling is pinned (#1186, #1215 a A1): `make release
+# VERSION=x.y.z` reaches this script TWICE — plain env and inside
+# MAKEFLAGS — so the belt strips BOTH channels; a one-channel belt
+# loses the wrapper chain to the MAKEFLAGS re-injection (probed). The
+# grep targets the exact spelling, so deleting EITHER -u reds this row.
+grep -q 'env -u VERSION -u MAKEFLAGS make -C "$REPO" test check-version' "$RELEASE" &&
+    pass "release runs the suite by default, both channels stripped (env -u VERSION -u MAKEFLAGS belt, #1186)" ||
+    fail "release suite call lost the env -u VERSION -u MAKEFLAGS belt (#1186)"
 
 # --- 7a. static: release-sums temp hygiene (pr-00600 a A2) -------------------------
 # mktemp (not a predictable $$ name: the checkout is group-writable for

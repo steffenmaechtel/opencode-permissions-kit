@@ -325,16 +325,24 @@ if [ "$SKIP_TESTS" = true ]; then
     say "tests skipped (--skip-tests)"
 else
     step "3.5/5 pre-flight: suite"
-    # env -u VERSION (#1186 belt): the documented wrapper invocation is
-    # `make release VERSION=x.y.z`, and GNU make exports command-line
-    # variables into every recipe's env — so this script itself starts
-    # with VERSION in its environment and, belt gone, hands it to this
-    # child make, whose recipes (the unit suite among them) inherit it.
-    # The suite's drives are bare-env hermetic (#1186), but the belt
-    # keeps the documented invocation safe even at a future non-hermetic
-    # site. The direct call `./scripts/release.sh x.y.z` stores the
-    # version unexported, so the belt is a no-op there.
-    env -u VERSION make -C "$REPO" test check-version
+    # The #1186 belt, BOTH channels (#1215 a A1): `make release
+    # VERSION=x.y.z` puts the stamp into this script's environment
+    # twice — as plain env AND inside MAKEFLAGS (` -- VERSION=x.y.z`,
+    # probed) — and -u VERSION alone leaves the MAKEFLAGS channel open:
+    # the child make re-applies the definition as a command-line
+    # variable and exports it to every recipe below (probed: a
+    # grandchild recipe saw the value through the one-var belt; with
+    # -u MAKEFLAGS it sees none). The cost: flags propagated via
+    # MAKEFLAGS (-j, -s) do not reach this child — the suite run below
+    # stays serial. Ambient-shell exports ride the plain-env channel:
+    # with an ambient exported VERSION the direct call's `VERSION="$1"`
+    # keeps the export flag, so -u VERSION is load-bearing there;
+    # without one the version is stored unexported and the strip is a
+    # no-op (#1215 a A2). The suite's own #1186 seam drives run `env -i`
+    # bare; sibling suites' drives keep the ambient env with their rows
+    # pre-init-protected — the belt keeps the documented invocation safe
+    # at a future non-hermetic site (#1215 a A3).
+    env -u VERSION -u MAKEFLAGS make -C "$REPO" test check-version
 fi
 
 step "4/5 tag + mirror"
