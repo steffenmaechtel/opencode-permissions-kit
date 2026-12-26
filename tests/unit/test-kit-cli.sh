@@ -3916,6 +3916,7 @@ _k902_eval_cfg() { # $1 = fragment; sets _k902_out / _k902_rc
         PROJECTS_CONF="$1"
         sudo() { "$@"; }
         for p in "$3"; do
+            _p_typed="$p"  # the dual dup probe (#1168 a M2) rides this window
             eval "$2"
         done
     ' sh "$_k902_cfg" "$1" "$_k902_root" 2>&1) || _k902_rc=$?
@@ -5197,6 +5198,24 @@ if [ "$_k1168_rc" -eq 0 ] &&
     pass "config add: the dup probe matches a legacy logical line, no physical duplicate (#1168 a M2)"
 else
     fail "config add legacy-line dup probe broken (rc=$_k1168_rc cnt=$_k1168_n out=$_k1168_out) (#1168 a M2)"
+fi
+
+# Leg 13 — a backslash in the resolved name is refused named (b-M1):
+# dash's echo at the append would escape-interpret it into a real
+# newline, splitting the conf entry. The typed spelling stays clean —
+# the bytes ride only the link target.
+_k1168_bsdir="$_k1168/bs\\ash"
+mkdir -p "${_k1168_bsdir:?}/proj"
+ln -s "$_k1168_bsdir" "$_k1168/bslink"
+_k1168_n="$(grep -c . "$_k1168_conf" 2>/dev/null || true)"
+_k1168_eval_add "$_k1168_add" "$_k1168_conf" "$_k1168/bslink/proj"
+_k1168_n2="$(grep -c . "$_k1168_conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF 'its resolved path carries control characters or a backslash' &&
+    [ "$_k1168_n2" = "$_k1168_n" ]; then
+    pass "config add: a backslash-carrying physical resolution is refused named (#1168 b M1)"
+else
+    fail "config add backslash arm broken (rc=$_k1168_rc n=$_k1168_n/$((_k1168_n2 + 0)) out=$_k1168_out) (#1168 b M1)"
 fi
 
 suite_done "CLI dispatcher tests"

@@ -663,7 +663,8 @@ projects_add() {
         fi
         # Below the gates the root travels as its PHYSICAL resolution
         # (issue #1168): cd + pwd -P — the canonicalization the git heal
-        # hook applies to a relative gitdir result — so a root
+        # hook applies to a relative gitdir result (the how-to Limits
+        # residual names the absolute-gitdir worktree arm) — so a root
         # registered through a symlinked parent (/vol/www/x with /vol/www
         # a link to /var/www) is stored as /var/www/x and matches the
         # hook fast path and the heal's realpath re-check; the handover
@@ -677,12 +678,14 @@ projects_add() {
         if _p_phys=$(cd "$p" 2>/dev/null && pwd -P); then p="$_p_phys"; fi
         # Form gate on the RESOLVED spelling (issue #1168 round a S1):
         # the typed gates judged the typed path only — a symlinked
-        # parent can resolve into whitespace, glob or control bytes the
-        # typed path never carried. Refuse named BEFORE the append: a
-        # spaced conf line aborts the baseline belt under set -e after
-        # the registration, then skips forever at the dup probe. The
-        # row renders the sanitized copy (the A4 complement idiom); the
-        # raw resolved string stays the gate's operand.
+        # parent can resolve into whitespace, glob, control or backslash
+        # bytes the typed path never carried. Refuse named BEFORE the
+        # append: a spaced conf line aborts the baseline belt under set
+        # -e after the registration, then skips forever at the dup
+        # probe; a backslash would be escape-interpreted by dash's echo
+        # at the append itself (round b b-M1). The row renders the
+        # sanitized copy (the A4 complement idiom); the raw resolved
+        # string stays the gate's operand.
         case "$p" in
             *[[:space:]]* | *[\*\?\[]*)
                 _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
@@ -691,10 +694,11 @@ projects_add() {
                 continue
                 ;;
         esac
-        if printf '%s' "$p" | LC_ALL=C grep -q "$(printf '[[:cntrl:]]')"; then
+        if printf '%s' "$p" | LC_ALL=C grep -q "$(printf '[[:cntrl:]]')" ||
+            printf '%s' "$p" | LC_ALL=C grep -qF '\'; then
             _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-            ui_warn "skip $_pf_show (its resolved path carries control""\
- characters — register a spelling whose target path is clean)"
+            ui_warn "skip $_pf_show (its resolved path carries control characters""\
+ or a backslash — register a spelling whose target path is clean)"
             continue
         fi
         # Three-way gate + observed append (#902 sweep, the D5/D4 shapes):
@@ -1612,10 +1616,11 @@ handover() {
                 continue
                 ;;
         esac
-        if printf '%s' "$p" | LC_ALL=C grep -q "$(printf '[[:cntrl:]]')"; then
+        if printf '%s' "$p" | LC_ALL=C grep -q "$(printf '[[:cntrl:]]')" ||
+            printf '%s' "$p" | LC_ALL=C grep -qF '\'; then
             _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-            ui_warn "skip $_pf_show (its resolved path carries control""\
- characters — register a spelling whose target path is clean)"
+            ui_warn "skip $_pf_show (its resolved path carries control characters""\
+ or a backslash — register a spelling whose target path is clean)"
             continue
         fi
         ui_info "config handover on $p (group baseline + .ddev + settings dirs + typo3 bootstrap root) ..."

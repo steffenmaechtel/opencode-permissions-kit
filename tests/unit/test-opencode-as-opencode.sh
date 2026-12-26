@@ -25,11 +25,18 @@ SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 . "$SCRIPT_DIR/lib/harness.sh"
 
 # Run the wrapper's validation logic against a given CWD and projects.conf.
-# Prints "valid" or "invalid" to stdout.
+# Prints "valid" or "invalid" to stdout. Mirrors wrapper_cwd_member's
+# dual-spelling membership (issue #1168 round b Q5 — the replica stayed at
+# the pre-#1168 single-spelling compare and its matrix could not catch a
+# regression in the direction the writer fix moved): the raw spellings
+# judge each other AND the resolved cwd judges against the line's own
+# resolution, with the "/"-alias refusal (a line resolving to / never
+# admits — the alias twin of the bare-"/" strip guard).
 validate_dir() {
     local cwd="$1" conf="$2"
 
     CWD="$cwd"
+    CWD_P="$(cd -- "$cwd" 2>/dev/null && pwd -P)" || CWD_P="$cwd"
     PROJECTS_CONF="$conf"
     VALID=false
     if [ -f "$PROJECTS_CONF" ]; then
@@ -37,7 +44,17 @@ validate_dir() {
             [ -z "$root" ] && continue
             [ ! -d "$root" ] && continue
             root_clean="${root%/}"
+            _vd_phys=""
+            if _vd_res=$(cd -- "$root_clean" 2>/dev/null && pwd -P); then _vd_phys="$_vd_res"; fi
+            if [ "$_vd_phys" = "/" ]; then
+                continue
+            fi
             if [ "$CWD" = "$root_clean" ] || [ "${CWD#"$root_clean"/}" != "$CWD" ]; then
+                VALID=true
+                break
+            fi
+            if [ -n "$_vd_phys" ] &&
+                { [ "$CWD_P" = "$_vd_phys" ] || [ "${CWD_P#"$_vd_phys"/}" != "$CWD_P" ]; }; then
                 VALID=true
                 break
             fi
@@ -152,6 +169,21 @@ assert_eq "blank lines in projects.conf: invalid" "invalid" "$result"
 printf '%s\n%s\n' "$TMPDIR/project-a" "$TMPDIR/project-nonexistent" >"$TMPDIR/projects.conf"
 result=$(validate_dir "$TMPDIR/project-a" "$TMPDIR/projects.conf")
 assert_eq "skips non-existent entry, matches valid one" "valid" "$result"
+
+# --- Test 14 (issue #1168 round b Q5): linked-spelling parity --------------
+# The conf line carries the physical resolution (the writer fix); the
+# caller starts from the linked spelling. The replica must judge BOTH
+# spellings like wrapper_cwd_member does — this matrix leg is the
+# direction the pre-fix oracle could not see.
+mkdir -p "${TMPDIR:?}/linkroot/proj"
+ln -s "$TMPDIR/linkroot" "$TMPDIR/linked"
+printf '%s\n' "$TMPDIR/linkroot" >"$TMPDIR/projects.conf"
+result=$(validate_dir "$TMPDIR/linked/proj" "$TMPDIR/projects.conf")
+assert_eq "physical line validates a linked-spelled cwd (#1168 b Q5)" "valid" "$result"
+result=$(validate_dir "$TMPDIR/linkroot/proj" "$TMPDIR/projects.conf")
+assert_eq "physical line validates the physical spelling (#1168 b Q5)" "valid" "$result"
+result=$(validate_dir "$TMPDIR/other" "$TMPDIR/projects.conf")
+assert_eq "unrelated cwd stays invalid over a linked fixture (#1168 b Q5)" "invalid" "$result"
 
 # --- Version banner ---
 echo ""

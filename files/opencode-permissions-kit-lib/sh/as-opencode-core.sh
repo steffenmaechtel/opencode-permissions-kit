@@ -161,21 +161,31 @@ wrapper_root_form_ok() {
 # fix while `pwd` keeps the logical spelling of a symlinked-parent cd,
 # so a single-spelling compare dead-ends one side (start from the linked
 # spelling refused where pre-#1168 it worked). The arms: raw against raw
-# (legacy logical lines, logical cds), the resolved cwd against the raw
-# line (the recorded physical spelling), and the resolved cwd against
-# the line's own physical resolution (a line whose spelling differs from
-# its target). One cd per candidate line — an interactive start, not a
-# hot path. Degrade: a failed line resolution drops that arm, the raw
-# arms still judge. $CWD_P (the physical cwd) is set by
+# (legacy logical lines, logical cds), then the resolved cwd against the
+# line's own physical resolution — the degraded-stock companion (a
+# legacy logical line, developer starting at the physical target), the
+# sole witness of which is pinned. The former raw-physical arm
+# (CWD_P against the un-resolved line) was deleted in round b (b-M2):
+# subsumed by the resolution arm in every reachable state (a physical
+# path never contains a symlink spelling), and its one unique corner —
+# the line's own resolution failing between the caller's -d gate and
+# this cd — degrades fail-closed to the raw arm, the pre-fix behavior.
+# A line whose own resolution is "/" is never a membership root
+# (round b b-S2): the alias twin of the bare-"/" fail-closed strip
+# (#674 c E1) — the literal line is refused by the callers' strip, the
+# link line would pass it and admit cwd=/ through the equality arm.
+# One cd per candidate line — an interactive start, not a hot path.
+# Degrade: a failed line resolution drops the resolution arm, the raw
+# arm still judges. $CWD_P (the physical cwd) is set by
 # wrapper_validate_cwd before any call site runs.
 wrapper_cwd_member() {
     _wcm_root="$1"
     _wcm_phys=""
     if _wcm_res=$(cd -- "$_wcm_root" 2>/dev/null && pwd -P); then _wcm_phys="$_wcm_res"; fi
-    if [ "$CWD" = "$_wcm_root" ] || [ "${CWD#"$_wcm_root"/}" != "$CWD" ]; then
-        return 0
+    if [ "$_wcm_phys" = "/" ]; then
+        return 1
     fi
-    if [ "${CWD_P#"$_wcm_root"/}" != "$CWD_P" ]; then
+    if [ "$CWD" = "$_wcm_root" ] || [ "${CWD#"$_wcm_root"/}" != "$CWD" ]; then
         return 0
     fi
     if [ -n "$_wcm_phys" ] &&

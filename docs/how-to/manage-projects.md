@@ -31,10 +31,11 @@ readlink -f /var/www/vhosts/my-link                   # resolve a link to its ta
 
 Registering through a **symlinked parent** is fine: the kit stores the
 physical target path in `projects.conf` (resolved like `pwd -P`), so the
-git-heal hooks and the heal match the root no matter which spelling you
-`cd` through (say `/vol/www` being a link to `/var/www`). Output rows may
-name the stored spelling rather than the one you typed, and `projects
-remove` matches both spellings.
+git-heal hooks and the heal match the root for checkouts started from
+either spelling (a worktree entered through the linked spelling can
+still miss — see the [git-heal hooks](git-heal-hooks.md) Limits).
+Output rows may name the stored spelling rather than the one you typed,
+and `projects remove` matches both spellings.
 
 The same refusal covers a path that exists but is **not a directory**
 (a file — for example a dotfile in your home): the baseline would hand
