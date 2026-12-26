@@ -52,8 +52,10 @@
 #   3.  drives — the caller-export leak stays closed per site (the
 #                pre-init + extraction block, extracted and driven
 #                hermetically under a controlled PATH whose injection
-#                is itself pinned, #1113 b F2); metachar bytes stay data; a
-#                set -u reader survives a $-expansion conf line
+#                is itself pinned, #1113 b F2, and a bare environment —
+#                ambient vars cannot reach a row, #1186); metachar
+#                bytes stay data; a set -u reader survives a
+#                $-expansion conf line
 # Run: sh tests/unit/test-conf-source-seam.sh
 set -u
 
@@ -270,11 +272,20 @@ css_drive() {
     # block against the scratch conf, print the resolved keys. The
     # trace stub keeps the uninstall block (whose entry defines the
     # real trace) hermetic without the entry.
+    # env -i (#1186): the drive runs on a BARE environment. A
+    # controlled PATH alone still let ambient vars through — and GNU
+    # make exports command-line variables into every recipe's env, so
+    # the documented `make release VERSION=x.y.z` reached the rows'
+    # ${VERSION:-} reads and reddened the V=[] pins below (local
+    # release red / CI green; the 0.0.48 release-blocker class one
+    # environment layer deeper — PATH then, ENV now). The arms' own
+    # assignments still flow: they ride as env's explicit arguments,
+    # applied on top of the bare env.
     _css_block="$1"
     _css_body="$2"
     shift 2
     printf '%s\n' "$_css_body" >"$CSS_CONF"
-    env INSTALL_CONF="$CSS_CONF" PATH="$CSS_BIN" "$@" \
+    env -i INSTALL_CONF="$CSS_CONF" PATH="$CSS_BIN" "$@" \
         sh -c 'trace() { :; }; eval "$1"; printf "U=[%s] D=[%s] G=[%s] C=[%s] V=[%s] I=[%s] OCP=[%s] DV=[%s]\n" \
             "${OPENCODE_USER:-}" "${DEFAULT_USER:-}" "${OPENCODE_GROUP:-}" \
             "${CONTAINER_BACKEND:-}" "${VERSION:-}" "${INSTALLED_VERSION:-}" \
@@ -320,6 +331,22 @@ _out="$(css_drive "$_blk_update" 'OPENCHAMBER_POLICY=yes
 VERSION=2.0.0
 ' OPENCHAMBER_POLICY=no)"
 assert_eq "update.sh: a stamped OPENCHAMBER_POLICY reaches update-core's gate (12k)" \
+    "U=[opencode] D=[] G=[] C=[] V=[] I=[2.0.0] OCP=[yes] DV=[]" "$_out"
+
+# (#1186) Hermeticity pin — an AMBIENT var cannot reach a row, pinned
+# with a poisoned assignment prefix on the call, not with an arm
+# argument: an argument would ride env's own list and survive -i, so it
+# could never discriminate. The prefix reaches the drive exactly the
+# way `make release VERSION=x.y.z`'s exported variable did (GNU make
+# exports command-line variables into every recipe's env); it runs
+# inside the $() subshell, so any function-call-assignment persistence
+# difference between the shells stays confined there. Probed dash and
+# bash: hermetic drive → row unchanged; drive without -i →
+# V=[poisoned], red — CI included, no special invocation needed.
+_out="$(VERSION=poisoned css_drive "$_blk_update" 'OPENCHAMBER_POLICY=yes
+VERSION=2.0.0
+' OPENCHAMBER_POLICY=no)"
+assert_eq "css_drive: an ambient env var cannot reach a row (#1186 hermeticity)" \
     "U=[opencode] D=[] G=[] C=[] V=[] I=[2.0.0] OCP=[yes] DV=[]" "$_out"
 
 _out="$(css_drive "$_blk_status" 'DDEV_VERSION=1.25.6
@@ -376,7 +403,10 @@ printf 'OPENCODE_USER=$XDG_RUNTIME_DIR\n' >"$CSS_CONF"
 # marker, red.
 rm -f "${WORK:?}/css-sed-marker"
 _css_u7_rc=0
-_css_u7="$(env -u XDG_RUNTIME_DIR INSTALL_CONF="$CSS_CONF" PATH="$CSS_BIN" \
+# env -i here too (#1186): the bare environment subsumes the former
+# -u XDG_RUNTIME_DIR — the strict-mode simulation runs ambient-proof,
+# not one-var-stripped.
+_css_u7="$(env -i INSTALL_CONF="$CSS_CONF" PATH="$CSS_BIN" \
     sh -c 'set -u; eval "$1"; printf "U=[%s]\n" "${OPENCODE_USER:-}"' \
     sh "$_blk_status" 2>&1)" || _css_u7_rc=$?
 if [ "$_css_u7_rc" -eq 0 ] && [ "$_css_u7" = 'U=[$XDG_RUNTIME_DIR]' ]; then

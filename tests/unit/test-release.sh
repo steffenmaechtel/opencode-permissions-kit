@@ -689,9 +689,15 @@ grep -qF '[ -L "$_rs_tmp" ]' "$RELSUMS" &&
     fail "release-sums lost the [ -L ] re-check before its chmod (#819)"
 
 # --- 7. static: test gate + suite wiring -------------------------------------------
-grep -q 'make -C "$REPO" test check-version' "$RELEASE" &&
-    pass "release runs the suite (make test check-version) by default" ||
-    fail "release runs the suite (make test check-version) by default"
+# The belt spelling is pinned (#1186, #1215 a A1): `make release
+# VERSION=x.y.z` reaches this script TWICE — plain env and inside
+# MAKEFLAGS — so the belt strips BOTH channels; a one-channel belt
+# loses the wrapper chain to the MAKEFLAGS re-injection (probed). The
+# literal targets the exact spelling, so deleting EITHER -u reds this
+# row; check_live greps live bytes only, so a commented-out belt reds
+# too (the survivor trap, #1215 b B1).
+check_live "release runs the suite by default, both channels stripped (env -u VERSION -u MAKEFLAGS belt, #1186)" \
+    "$RELEASE" -qF 'env -u VERSION -u MAKEFLAGS make -C "$REPO" test check-version'
 
 # --- 7a. static: release-sums temp hygiene (pr-00600 a A2) -------------------------
 # mktemp (not a predictable $$ name: the checkout is group-writable for
