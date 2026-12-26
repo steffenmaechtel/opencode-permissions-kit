@@ -1052,9 +1052,12 @@ fi
 # the refusal condition; without the reader-mirror empty-init the run
 # aborts un-named ("parameter not set", rc 2) instead of the documented
 # inert degrade. Child drive: set -eu + the realpath stub over fictional
-# paths + DEFAULT_USER empty — the run must REACH its echo (either
-# verdict; the tilde-resolved leg correctly refuses the alias), never
-# the abort.
+# paths + DEFAULT_USER empty. The operand resolves DIFFERENTLY from the
+# tilde home — the third disjunct must be FALSE so evaluation REACHES
+# the fourth, whose `_pp_dev_res` expansion is the abort (an earlier
+# fixture hit the || short-circuit: the tilde-resolved match decided the
+# condition before the unset var was ever touched). Expected: the run
+# reaches ALLOWED (no match, no abort), never the abort.
 _ppB1="$(sh -c '
     set -eu
     . "$1"
@@ -1062,6 +1065,7 @@ _ppB1="$(sh -c '
         case "$1" in
             /home/alias-host/passwd-link) printf "%s" "/home/alias-host/real-home" ;;
             /home/alias-host/real-home) printf "%s" "/home/alias-host/real-home" ;;
+            /home/alias-host/other-real) printf "%s" "/home/alias-host/other-real" ;;
             *) return 1 ;;
         esac
     }
@@ -1069,10 +1073,10 @@ _ppB1="$(sh -c '
     HOME=/home/alias-host/passwd-link
     DEFAULT_USER=""
     project_path_sane "$2" 2>/dev/null && echo ALLOWED || echo REFUSED
-' _ "$PATH_SANE" "/home/alias-host/real-home")" || true
+' _ "$PATH_SANE" "/home/alias-host/other-real")" || true
 case "$_ppB1" in
-    ALLOWED | REFUSED)
-        pass "set -eu caller with shape-gated DEFAULT_USER degrades to a verdict, no abort (round b B1)"
+    ALLOWED)
+        pass "set -eu caller with shape-gated DEFAULT_USER degrades inert, no abort (round b B1)"
         ;;
     *)
         fail "resolved-leg empty-init broken (got ${_ppB1:-<abort>}) (round b B1)"
