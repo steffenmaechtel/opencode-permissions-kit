@@ -661,6 +661,19 @@ projects_add() {
             ui_warn "skip $p (symlink — register the target directory instead)"
             continue
         fi
+        # Below the gates the root travels as its PHYSICAL resolution
+        # (issue #1168): cd + pwd -P, the same canonicalization the git
+        # heal hook derives its gitdir with, so a root registered
+        # through a symlinked parent (/vol/www/x with /vol/www a link
+        # to /var/www) is stored as /var/www/x and matches the hook
+        # fast path and the heal's realpath re-check; the handover
+        # stamp (the root rides the compared record in ddev-handover.sh)
+        # agrees with the conf spelling the update/refresh passes use.
+        # $p above stayed the typed spelling the gates judged — the
+        # symlinked-ROOT refusal above is untouched. Degrade on a failed
+        # resolution keeps the typed spelling: the pre-#1168 shape (a
+        # conf line that can miss the hooks) beats a dead registration.
+        if _p_phys=$(cd "$p" 2>/dev/null && pwd -P); then p="$_p_phys"; fi
         # Three-way gate + observed append (#902 sweep, the D5/D4 shapes):
         # grep rc >= 2 must not route like a clean no-match into the append
         # (a duplicate registration), and a failing tee is named instead of
@@ -746,6 +759,14 @@ projects_remove() {
     _pr_sentinel='opk-projects-err-sentinel'
     for p in $TARGETS; do
         if _p_abs=$(cd "$p" 2>/dev/null && pwd); then p="$_p_abs"; fi
+        # Match spelling (issue #1168): conf lines carry the physical
+        # resolution since the writer fix — probe and rewrite BOTH
+        # spellings, so a post-fix line matches through any alias of a
+        # symlinked parent and a pre-fix (or hand-edited) logical line
+        # stays removable through the spelling it was registered with.
+        # $p stays the typed spelling for the display rows.
+        _p_rec="$p"
+        if _p_rec_phys=$(cd "$p" 2>/dev/null && pwd -P); then _p_rec="$_p_rec_phys"; fi
         # Render strip (issue #1071 M1, the pr-01066 a A4 twin idiom): the
         # remove path never runs project_path_sane — TARGETS is raw argv,
         # so every display row below renders the complement-form sanitized
@@ -755,7 +776,7 @@ projects_remove() {
         # ACCEPTED values (non-ASCII, mid-path ~) — deliberate: the idiom's
         # uniform shape; the raw operand keeps every removal exact.
         _pr_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-        if ! grep -qxF "$p" "$PROJECTS_CONF"; then
+        if ! grep -qxF -e "$_p_rec" -e "$p" "$PROJECTS_CONF"; then
             ui_warn "not found: $_pr_show"
             continue
         fi
@@ -831,7 +852,7 @@ projects_remove() {
         printf '%s' "$_pr_sentinel" >"$_pr_err" ||
             die "cannot seed the stderr side file — the read cannot be classified safely, '$_pr_show' NOT removed"
         _pr_rc=0
-        _pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?
+        _pr_out=$(sudo grep -vxF -e "$_p_rec" -e "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?
         [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$_pr_show' NOT removed"
         if [ "$_pr_rc" -eq 1 ]; then
             if [ -s "$_pr_err" ]; then
@@ -1547,6 +1568,14 @@ handover() {
             ui_warn "skip $p (symlink — register the target directory instead)"
             continue
         fi
+        # Below the gates the root travels as its PHYSICAL resolution
+        # (issue #1168 — see projects_add): the handover stamp records
+        # the root in its compared record, and a typed-logical stamp
+        # would flap against the physical conf spelling the update and
+        # refresh passes stamp with. $p above stayed the typed spelling
+        # the gates judged — the symlinked-ROOT refusal above is
+        # untouched.
+        if _p_phys=$(cd "$p" 2>/dev/null && pwd -P); then p="$_p_phys"; fi
         ui_info "config handover on $p (group baseline + .ddev + settings dirs + typo3 bootstrap root) ..."
         # Baseline first (#710 a C3): the handover's completed pass
         # re-stamps the record INCLUDING FS_BASELINE_STAMP_REV —

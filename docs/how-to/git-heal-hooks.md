@@ -250,6 +250,15 @@ the no-pack; no lockout).
   first developer git operation either way and the heal's own gates
   resolve the linked gitdir, so the layout carries no lockout risk —
   only the immediate-heal sweep and the report rows stay blind to it.
+- `projects.conf` roots are stored as physical paths (the kit's writers
+  resolve them like `pwd -P`), so a checkout reached through a symlinked
+  parent — `/vol/www/x` with `/vol/www` a link to `/var/www` — matches
+  the hooks' fast path. A hand-edited logical root line is the recorded
+  residual: the fast path misses it silently, the on-sweep heal refuses
+  after its realpath re-check, and the status rows mislabel the
+  resulting lockouts as transient — register roots through the kit's
+  writers (`projects add`, the installer), which store the physical
+  spelling (issue #1168).
 
 ## The git-protection companion (#704)
 

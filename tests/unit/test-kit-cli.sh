@@ -4949,4 +4949,211 @@ check_live "config template-missing die renders the twin (row pin, #1097 a M3)" 
 check_live "config libdir twin raw-degrade fallback armed (#1097 b B2)" \
     "$CONFIG_SH" -Fq '|| _libdir_disp="$LIBDIR"'
 
+# --- issue #1168: writer/consumer spelling contract ---------------------------
+# A root registered through a symlinked parent (<scratch>/link/proj with
+# link -> real) must land PHYSICAL in projects.conf: the hook fast path
+# matches the pwd -P gitdir literally, so a logical conf line silently
+# kills the hooks for the whole root (the hook side of this contract is
+# pinned in test-git-heal-core.sh). The symlinked-ROOT refusal (#245)
+# keeps judging the TYPED path; projects remove matches BOTH spellings;
+# handover acts (and stamps) on the physical spelling. The drives cut
+# the live fragments (#902 cutter shape, skip-count start for the
+# normalization line projects_add and handover share) — project_path_sane
+# stays out of every window (the /tmp blocklist refuses scratch roots;
+# the sane gate itself is the #1067/#247 suites' subject).
+_k1168_cut() { # $1 = file, $2 = start needle, $3 = 1-based occurrence, $4 = stop needle (exclusive)
+    awk -v s="$2" -v n="$3" -v t="$4" \
+        'f == 0 && index($0, s) { c++; if (c == n) { f = 1; next } } f == 1 && index($0, t) { exit } f == 1 { print }' "$1"
+}
+_k1168="$(work_new)"
+_k1168_real="$_k1168/real"
+_k1168_link="$_k1168/link"
+_k1168_conf="$_k1168/projects.conf"
+mkdir -p "$_k1168_real/proj" "$_k1168/plain" "$_k1168/real2"
+ln -s "$_k1168_real" "$_k1168_link"
+ln -s "$_k1168_real" "$_k1168/link2"
+ln -s "$_k1168/real2" "$_k1168/linkroot"
+_k1168_phys="$(cd "$_k1168_link/proj" 2>/dev/null && pwd -P)"
+
+# projects add: the fragment spans the gates + the physical resolution +
+# the three-way append (start: the normalization line projects_add
+# carries first in the file; stop: add's own final log row).
+_k1168_add="$(_k1168_cut "$CONFIG" 'p="${_PP_NORM:-$p}"' 1 'log "project added: $p"')"
+_k1168_eval_add() { # $1 = fragment, $2 = conf, $3 = target; sets _k1168_out / _k1168_rc
+    _k1168_rc=0
+    _k1168_out=$(sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_error() { echo "error: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        die() { echo "die: $*"; exit 1; }
+        fs_baseline_root() { : >"$1.mark-baseline"; }
+        ddev_handover_root() { : >"$1.mark-handover"; }
+        PROJECTS_CONF="$1"
+        sudo() { "$@"; }
+        for p in "$3"; do
+            eval "$2"
+        done
+    ' sh "$2" "$1" "$3" 2>&1) || _k1168_rc=$?
+}
+
+# Leg 1 — the linked-parent registration lands PHYSICAL: conf line,
+# baseline/handover marks and the success row all carry the resolution.
+_k1168_eval_add "$_k1168_add" "$_k1168_conf" "$_k1168_link/proj"
+_k1168_n="$(grep -cxF "$_k1168_phys" "$_k1168_conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    [ "$_k1168_n" = 1 ] &&
+    ! grep -qxF "$_k1168_link/proj" "$_k1168_conf" &&
+    [ -f "$_k1168_phys.mark-baseline" ] &&
+    [ -f "$_k1168_phys.mark-handover" ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "success: added $_k1168_phys"; then
+    pass "config add: a linked-parent registration lands PHYSICAL in projects.conf (#1168)"
+else
+    fail "config add physical recording broken (rc=$_k1168_rc cnt=$_k1168_n out=$_k1168_out) (#1168)"
+fi
+
+# Leg 2 — the dup probe matches the recorded spelling: a second alias of
+# the same parent resolves to the same line and skips at the gate.
+_k1168_eval_add "$_k1168_add" "$_k1168_conf" "$_k1168/link2/proj"
+_k1168_n="$(grep -cxF "$_k1168_phys" "$_k1168_conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    [ "$_k1168_n" = 1 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "detail: exists: $_k1168_phys"; then
+    pass "config add: the dup probe matches the physical spelling across parent aliases (#1168)"
+else
+    fail "config add dup probe broken (rc=$_k1168_rc cnt=$_k1168_n out=$_k1168_out) (#1168)"
+fi
+
+# Leg 3 — the symlinked-ROOT refusal survives (#245, typed-path gate):
+# a final-component link is skipped BEFORE the physical resolution, no
+# conf line, no baseline/handover marks on the link target.
+_k1168_eval_add "$_k1168_add" "$_k1168_conf" "$_k1168/linkroot"
+_k1168_n="$(grep -cxF "$_k1168_phys" "$_k1168_conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "skip $_k1168/linkroot (symlink" &&
+    [ "$_k1168_n" = 1 ] &&
+    [ ! -e "$_k1168/plain.mark-baseline" ]; then
+    pass "config add: the symlinked-ROOT refusal still judges the typed path (#1168, #245 intact)"
+else
+    fail "config add link-root refusal broken (rc=$_k1168_rc cnt=$_k1168_n out=$_k1168_out) (#1168)"
+fi
+
+# Leg 4 — the no-link case is byte-identical: a plain root registers
+# under its typed spelling (physical == typed there) and marks land.
+_k1168_eval_add "$_k1168_add" "$_k1168_conf" "$_k1168/plain"
+_k1168_n="$(grep -cxF "$_k1168/plain" "$_k1168_conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    [ "$_k1168_n" = 1 ] &&
+    [ -f "$_k1168/plain.mark-baseline" ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "success: added $_k1168/plain"; then
+    pass "config add: the no-link case keeps the typed spelling (regression leg, #1168)"
+else
+    fail "config add plain-root regression broken (rc=$_k1168_rc cnt=$_k1168_n out=$_k1168_out) (#1168)"
+fi
+
+# projects remove: the whole live function (extract_func) — the match
+# probe and the #1048/#1148 rewrite travel BOTH spellings.
+_k1168_pr="$(extract_func "$CONFIG" projects_remove)"
+_k1168_eval_remove() { # $1 = conf, $2 = target; sets _k1168_out / _k1168_rc
+    _k1168_rc=0
+    _k1168_out=$(sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_error() { echo "error: $*"; }
+        ui_info() { echo "info: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_detail() { echo "detail: $*"; }
+        die() { echo "die: $*"; exit 1; }
+        confirm() { return 0; }
+        _tmp_track() { :; }
+        _targets_glob_gate() { :; }
+        sudo() { "$@"; }
+        PROJECTS_CONF="$1"
+        TARGETS="$2"
+        eval "$3"
+        projects_remove
+    ' sh "$1" "$2" "$_k1168_pr" 2>&1) || _k1168_rc=$?
+}
+
+# Leg 5 — a post-fix conf line (physical) is removed through the typed
+# alias; the success row names the typed spelling.
+printf '%s\n' "$_k1168_phys" >"$_k1168/rm.conf"
+_k1168_eval_remove "$_k1168/rm.conf" "$_k1168/link/proj"
+if [ "$_k1168_rc" -eq 0 ] &&
+    [ ! -s "$_k1168/rm.conf" ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "removed $_k1168/link/proj"; then
+    pass "config remove: the typed alias removes the physical conf line (#1168)"
+else
+    fail "config remove typed-alias match broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+
+# Leg 6 — a pre-#1168 stock line (logical, the accepted residual stock)
+# stays removable through the spelling it was registered with.
+printf '%s\n' "$_k1168/link/proj" >"$_k1168/rm2.conf"
+_k1168_eval_remove "$_k1168/rm2.conf" "$_k1168/link/proj"
+if [ "$_k1168_rc" -eq 0 ] &&
+    [ ! -s "$_k1168/rm2.conf" ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "removed $_k1168/link/proj"; then
+    pass "config remove: a legacy logical line stays removable via its own spelling (#1168)"
+else
+    fail "config remove legacy-stock match broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+
+# Leg 7 — an unregistered root still reports not-found, conf untouched.
+printf '%s\n' "$_k1168_phys" >"$_k1168/rm3.conf"
+_k1168_eval_remove "$_k1168/rm3.conf" "$_k1168/plain"
+_k1168_n="$(grep -cxF "$_k1168_phys" "$_k1168/rm3.conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "not found: $_k1168/plain" &&
+    [ "$_k1168_n" = 1 ]; then
+    pass "config remove: an unregistered root stays not-found, conf untouched (#1168)"
+else
+    fail "config remove not-found arm broken (rc=$_k1168_rc cnt=$_k1168_n out=$_k1168_out) (#1168)"
+fi
+
+# config handover: the fragment spans the gates + the physical
+# resolution + the baseline/handover calls (start: the normalization
+# line's SECOND occurrence — handover's; stop: handover's final log row).
+_k1168_ho="$(_k1168_cut "$CONFIG" 'p="${_PP_NORM:-$p}"' 2 'log "ddev handover: $p"')"
+_k1168_eval_ho() { # $1 = fragment, $2 = target; sets _k1168_out / _k1168_rc
+    _k1168_rc=0
+    _k1168_out=$(sh -c '
+        log() { echo "log: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_info() { echo "info: $*"; }
+        ui_success() { echo "success: $*"; }
+        die() { echo "die: $*"; exit 1; }
+        fs_baseline_root() { : >"$1.mark-baseline"; }
+        ddev_handover_root() { : >"$1.mark-handover"; }
+        OPENCODE_GROUP="$(id -gn)"
+        OPENCODE_USER="$(id -un)"
+        DEFAULT_USER="$(id -un)"
+        for p in "$2"; do
+            eval "$1"
+        done
+    ' sh "$1" "$2" 2>&1) || _k1168_rc=$?
+}
+
+# Leg 8 — handover acts (and would stamp) on the physical spelling.
+_k1168_eval_ho "$_k1168_ho" "$_k1168/link/proj"
+if [ "$_k1168_rc" -eq 0 ] &&
+    [ -f "$_k1168_real/proj.mark-baseline" ] &&
+    [ -f "$_k1168_real/proj.mark-handover" ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "handover applied to $_k1168_phys"; then
+    pass "config handover: the linked-parent target acts on the physical spelling (#1168)"
+else
+    fail "config handover physical action broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+
+# Leg 9 — the symlinked-ROOT skip survives in handover (typed-path gate).
+_k1168_eval_ho "$_k1168_ho" "$_k1168/linkroot"
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "skip $_k1168/linkroot (symlink" &&
+    [ ! -e "$_k1168/real2.mark-baseline" ]; then
+    pass "config handover: the symlinked-ROOT refusal still judges the typed path (#1168, #245 intact)"
+else
+    fail "config handover link-root skip broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+
 suite_done "CLI dispatcher tests"

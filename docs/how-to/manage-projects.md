@@ -29,6 +29,13 @@ opk config projects add /var/www/vhosts/new-project   # a real directory, not a 
 readlink -f /var/www/vhosts/my-link                   # resolve a link to its target first
 ```
 
+Registering through a **symlinked parent** is fine: the kit stores the
+physical target path in `projects.conf` (resolved like `pwd -P`), so the
+git-heal hooks and the heal match the root no matter which spelling you
+`cd` through (say `/vol/www` being a link to `/var/www`). Output rows may
+name the stored spelling rather than the one you typed, and `projects
+remove` matches both spellings.
+
 The same refusal covers a path that exists but is **not a directory**
 (a file — for example a dotfile in your home): the baseline would hand
 the agent group-write over that one file. A path that does not exist

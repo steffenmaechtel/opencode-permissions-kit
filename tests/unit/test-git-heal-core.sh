@@ -3171,6 +3171,62 @@ else
     fail "status renderer: pointer skip notes (out=$(printf '%s' "$_out" | grep 'skip (pointer)' | head -2)) (#777)"
 fi
 
+# --- issue #1168: the fast path matches the PHYSICAL conf spelling ------------
+# The hook canonicalizes its gitdir with pwd -P (the cdg derivation) and
+# literal-matches the conf lines: a root registered through a symlinked
+# parent must sit PHYSICAL in projects.conf, or the fast path misses
+# silently and the hooks are dead for the whole root (the writer side of
+# this contract is pinned in test-kit-cli.sh). Scratch repo under a link
+# parent — the hook is driven FROM the linked path, the issue's own
+# trigger shape, so cdg's pwd -P canonicalization is load-bearing — with
+# a heal-less scratch lib: the MISS arm (logical line) is a
+# silent rc 0 no-op, the HIT arm (physical line) reaches the spawn leg
+# and the stub sudo's exec failure is the loud discriminator. The hook
+# always exits 0 — the combined capture, never the rc, carries the
+# verdict.
+_k1168="$WORK/g1168"
+_k1168_sbin="$WORK/sbin-g1168"
+mkdir -p "$_k1168/lib/git-heal/hooks" "$_k1168/real/repo" "$_k1168_sbin"
+cp "$HOOKS/post-commit" "$_k1168/lib/git-heal/hooks/"
+ln -s "$_k1168/real" "$_k1168/link"
+git -C "$_k1168/real/repo" init -q -b main
+git -C "$_k1168/real/repo" config user.email t@e
+git -C "$_k1168/real/repo" config user.name t
+# Flag-stripping stub sudo (the matrix shape): `-n` is stripped, the
+# exec of the absent heal script fails rc 127 — the hook's fail-loud
+# relay line is the HIT-arm signal.
+printf '#!/bin/sh\nwhile [ $# -gt 0 ]; do\n    case "$1" in\n    -*) shift ;;\n    *) break ;;\n    esac\ndone\nexec "$@"\n' >"$_k1168_sbin/sudo"
+chmod +x "$_k1168_sbin/sudo"
+_k1168_hook() { # $1 = conf; combined capture on stdout, the hook's rc as the return rc
+    (cd "$_k1168/link/repo" &&
+        env GH_LIBDIR="$_k1168/lib" GH_PROJECTS_CONF="$1" \
+            GP_STORAGE=none GP_NO_HINT=1 PATH="$_k1168_sbin:$PATH" \
+            sh "$_k1168/lib/git-heal/hooks/post-commit" 2>&1)
+}
+
+# MISS arm — a logical conf line (the pre-#1168 / hand-edited stock):
+# rc 0 with ZERO output on both channels, the silent kill from the issue.
+printf '%s\n' "$_k1168/link/repo" >"$_k1168/logical.conf"
+_k1168_rc=0
+_k1168_out=$(_k1168_hook "$_k1168/logical.conf") || _k1168_rc=$?
+if [ "$_k1168_rc" -eq 0 ] && [ -z "$_k1168_out" ]; then
+    pass "hooks: a logical conf line misses the fast path silently (the #1168 residual shape)"
+else
+    fail "hooks: logical-line MISS arm broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+
+# HIT arm — the physical line the writer records: the fast path passes
+# and the spawn leg runs (the relay line names the failing heal exec).
+printf '%s\n' "$_k1168/real/repo" >"$_k1168/physical.conf"
+_k1168_rc=0
+_k1168_out=$(_k1168_hook "$_k1168/physical.conf") || _k1168_rc=$?
+if [ "$_k1168_rc" -eq 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF '[opk git-heal post-commit] heal'; then
+    pass "hooks: the physical conf line hits the fast path and reaches the heal spawn (#1168)"
+else
+    fail "hooks: physical-line HIT arm broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+
 # Review a A1 (#875): _ghc_pt_target's blocking sed carries the
 # regular-file re-check — race-window gates are unreachable
 # behaviorally without racing the pass, so the pin is a counted
