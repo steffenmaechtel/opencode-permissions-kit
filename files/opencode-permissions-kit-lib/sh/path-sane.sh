@@ -36,10 +36,12 @@
 # at the head of the sh/ block is convention, not a load-bearing fix.
 #
 # Reads at CALL time (safe to source early): PROJECT_TILDE_HOME
-# (fallback $HOME) and OPENCODE_USER (fallback "opencode") — the former
-# is set by path_sane_tilde_home below (one implementation, issue #340),
-# the latter by the callers long before any call. Returns the
-# normalized path in _PP_NORM for the caller.
+# (fallback $HOME), OPENCODE_USER (fallback "opencode") and
+# DEFAULT_USER (no fallback — unset leaves the whole-home arm's getent
+# leg inert; the tilde leg still covers the passwd spelling) — the
+# first is set by path_sane_tilde_home below (one implementation,
+# issue #340), the other two by the callers long before any call.
+# Returns the normalized path in _PP_NORM for the caller.
 #
 # POSIX sh, SOURCED by install.sh (via kit_source — aborts loud when
 # missing) and config.sh (checkout copy first, deployed LIBDIR fallback
@@ -78,8 +80,12 @@ path_sane_tilde_home() {
 # existing non-directories, and the kit's own read/write surfaces in
 # the developer home (#965 — registering one gives the agent
 # group-write over paths the kit itself trusts, up to the root-exec
-# binary pickup). "~" is expanded to $HOME; the normalized path is
-# returned in _PP_NORM for the caller.
+# binary pickup), and the developer's WHOLE home itself (#1210 — the
+# baseline would make the rc files agent-writable, a planted line
+# executes as the developer on the next login shell). "~" is expanded
+# to PROJECT_TILDE_HOME (the DEFAULT user's home when running under
+# sudo, $HOME otherwise); the normalized path is returned in _PP_NORM
+# for the caller.
 project_path_sane() {
     # Strip EVERY trailing slash (#377 F1): ${1%/} removed only one, so
     # "/foo//" entered the checks as "/foo/" — not caught by the *//* arm
@@ -233,9 +239,9 @@ directories (register the target directory)" >&2
     # config.sh refresh) skip the same set, so a hand-edited conf cannot
     # drive the root-run baseline over them either. Base: PROJECT_TILDE_HOME
     # with the $HOME fallback — the same developer home the whole-home
-    # warning keys on when the variable is set (the warning stays silent
-    # on an empty variable, this blacklist refuses regardless — the safe
-    # direction). Emptiness-gated FIRST (a prefix
+    # refusal below keys on (that arm's own emptiness gate keeps the
+    # compare inert on an empty base; this blacklist refuses regardless —
+    # the safe direction). Emptiness-gated FIRST (a prefix
     # compare over an empty base accepts everything — conventions.md,
     # "Shell security (untrusted input)", the empty-gate rule).
     _pp_th="${PROJECT_TILDE_HOME:-$HOME}"
@@ -250,19 +256,58 @@ directories (register the target directory)" >&2
             esac
         done
     fi
-    # The developer's whole home as a root is allowed but deserves a
-    # warning: the baseline gives the agent group-write over every file
-    # in it. #965/#1166: the warning names the binary consequence — the
-    # group-write includes ~/.opencode, and a binary the agent can
-    # rewrite there is REFUSED by the install/update source gates (the
-    # #1166 content arm; the pre-#1166 root-exec route it names is
-    # closed), while every other file in the home stays agent-writable.
-    if [ -n "${PROJECT_TILDE_HOME:-}" ] && [ "$_pp" = "$PROJECT_TILDE_HOME" ]; then
-        # Same twin (the row fires only on the exact equality above, so
-        # $_pp_disp IS the strip of $PROJECT_TILDE_HOME here — the
-        # getent-class home through the same scrub).
-        echo "  warn     '$_pp_disp' is your whole home — the agent gains group-write over it,\
- including ~/.opencode: a binary rewritten through that write is refused by the install/update source gates" >&2
+    # The developer's whole home as a root is REFUSED (#1210, maintainer
+    # decision 2026-12-25): the baseline gives the agent group-write over
+    # every file in it, and the shell startup files in particular are the
+    # kit's own rc-hook write targets (install-core.sh's rc loop) — an
+    # agent-writable .bashrc/.zshrc/.profile lets a planted line execute
+    # as the developer on the next login shell. `opk handover` refuses
+    # /home-top-level whole homes with the same posture ("hand over
+    # subpaths") — its gate is literal-children only, no getent twin
+    # (round a A5: the claim stops at that parity); the
+    # update/uninstall/config.sh readers skip a legacy conf row loud
+    # instead of re-baselining it. Four spellings, exact match only:
+    # $_pp_th (PROJECT_TILDE_HOME, the tilde-expansion base with the
+    # $HOME fallback — assigned for the kit-surface loop above) and the
+    # getent-resolved DEFAULT_USER home (the pr-00263 a F10 twin idiom —
+    # a relocated developer home refuses too). Subdirectories stay
+    # registrable (~/dev and friends); the #965/#1166 warning rows are
+    # retired — the whole home never reaches the baseline now, so the
+    # pickup-source-gate consequence note lives in the gates themselves.
+    _pp_dev_home_getent=""
+    if [ -n "${DEFAULT_USER:-}" ]; then
+        _pp_dev_home_getent="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+    fi
+    # Resolved-path leg (round a A1, semantics corrected round b B3): an
+    # ALIAS spelling of the whole home — the target of a symlinked home
+    # entry — is a real directory the lexical compares above never see.
+    # realpath resolves the registered path and both home spellings
+    # through symlinked ancestors alike, so /data/homes/dev and the
+    # passwd /home/dev collapse to one string and the resolved match
+    # refuses. Inert paths: a missing operand whose PARENT exists still
+    # RESOLVES (GNU realpath succeeds with only the final component
+    # missing — plan-time validation of future directories rides a
+    # non-match, not an empty leg), while a realpath failure (missing
+    # parent, ELOOP, absent binary) empties the leg via the || true
+    # degrade — the lexical legs above still cover the passwd spellings
+    # either way. Degrade direction: empty leg, never a raw spelling
+    # (handover-core's fallback keeps the operand — a different contract,
+    # cited for provenance only). Bind-mount aliases stay invisible to
+    # realpath — recorded residual (round b B14).
+    _pp_res="$(realpath "$_pp" 2>/dev/null || true)"
+    _pp_th_res=""
+    _pp_dev_res=""
+    [ -n "$_pp_th" ] &&
+        _pp_th_res="$(realpath "$_pp_th" 2>/dev/null || true)"
+    [ -n "$_pp_dev_home_getent" ] &&
+        _pp_dev_res="$(realpath "$_pp_dev_home_getent" 2>/dev/null || true)"
+    if { [ -n "$_pp_th" ] && [ "$_pp" = "$_pp_th" ]; } ||
+        { [ -n "$_pp_dev_home_getent" ] && [ "$_pp" = "$_pp_dev_home_getent" ]; } ||
+        { [ -n "$_pp_res" ] && [ -n "$_pp_th_res" ] && [ "$_pp_res" = "$_pp_th_res" ]; } ||
+        { [ -n "$_pp_res" ] && [ -n "$_pp_dev_res" ] && [ "$_pp_res" = "$_pp_dev_res" ]; }; then
+        echo "  refused: '$_pp_disp' is your whole home — the agent would gain group-write over every file in it,\
+ including .bashrc: a planted line executes as you on the next login shell — register project subdirectories" >&2
+        return 1
     fi
     return 0
 }

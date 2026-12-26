@@ -579,8 +579,9 @@ update_redeploy_shell_hooks() {
                 # Dev-side link gate (issue #986 — the install-loop twin,
                 # the #960 policy extended to the rc hooks' own loop): every
                 # write below is a root write at a developer-home path, and
-                # the whole-home project-root opt-in makes that home
-                # agent-shared — a planted .bashrc symlink passes [ -f ] and
+                # a whole-home row's persisted baseline keeps that home
+                # agent-shared (pre-#1210 registrations; later rows are
+                # refused or skipped since #1210) — a planted .bashrc symlink passes [ -f ] and
                 # would steer the tee -a appends and the sed -i edits into an
                 # agent-chosen root-owned target. A link is user structure,
                 # never written through: the leaf takes the precise
@@ -946,6 +947,42 @@ update_redeploy_project_roots() {
             if [ "$root" = "/home/$OPENCODE_USER" ] ||
                 { [ -n "$_ho_agent_home" ] && [ "$root" = "$_ho_agent_home" ]; }; then
                 ui_warn "skip $_ucr_show (agent home — never a project root)"
+                continue
+            fi
+            # Whole-home refusal (#1210, the writer's refusal in
+            # sh/path-sane.sh, mirrored for the hand-edited-conf class —
+            # the config.sh/uninstall-core reader twins): a conf row on
+            # the DEVELOPER's whole home is never re-baselined — the
+            # baseline would keep the agent's group-write over every
+            # file in it, the rc files included (a planted .bashrc line
+            # executes as the developer on the next login shell). Exact
+            # match only, lexical, before the existence gates.
+            # DEFAULT_HOME is this reader's developer-home base
+            # (update.sh's getent derivation); emptiness-gated first.
+            # Round a A3: DEFAULT_USER shape-gated to empty leaves
+            # DEFAULT_HOME empty (update.sh warns and degrades — the
+            # baseline loop still RUNS), so the arm falls back to the
+            # sudo invoker's getent home (SUDO_USER — set on every
+            # `sudo opk update`, the documented invocation); a
+            # direct-root run with a damaged conf keeps the arm inert,
+            # the degraded state the WARN row already announced.
+            # Round a A1: the realpath leg mirrors the writer's
+            # resolved-path arm — an alias spelling of the whole home
+            # (the target of a symlinked home entry) is a real directory
+            # no lexical compare sees; a missing row whose parent
+            # exists still resolves (inert by non-match), a realpath
+            # failure empties the leg via the || true degrade.
+            _ucr_wh_home="${DEFAULT_HOME:-}"
+            if [ -z "$_ucr_wh_home" ] && [ -n "${SUDO_USER:-}" ]; then
+                _ucr_wh_home="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)"
+            fi
+            _ucr_res="$(realpath "$root" 2>/dev/null || true)"
+            _ucr_wh_res=""
+            [ -n "$_ucr_wh_home" ] &&
+                _ucr_wh_res="$(realpath "$_ucr_wh_home" 2>/dev/null || true)"
+            if { [ -n "$_ucr_wh_home" ] && [ "$root" = "$_ucr_wh_home" ]; } ||
+                { [ -n "$_ucr_res" ] && [ -n "$_ucr_wh_res" ] && [ "$_ucr_res" = "$_ucr_wh_res" ]; }; then
+                ui_warn "skip $_ucr_show (your whole home — never a project root; register project subdirectories)"
                 continue
             fi
             # Kit-surface refusal (#965, the writer's blacklist in
@@ -1779,8 +1816,9 @@ sync_tui_registration() {
 # `opk update --binary-path <path>` copies any operator-named executable
 # into SYSTEM_BIN, where every root-run --version probe executes it — and
 # the canonical path an operator (or an agent-suggested command) passes is
-# the dev-home binary, agent-writable under the whole-home project-root
-# opt-in. Refusals (all loud, rc 1 = the caller skips the binary upgrade
+# the dev-home binary, agent-writable while a whole-home row's persisted
+# baseline stands (pre-#1210 registrations; refused/skipped since #1210).
+# Refusals (all loud, rc 1 = the caller skips the binary upgrade
 # best-effort — the kit update still completes, the update path's
 # documented binary contract):
 #   - no valid developer identity (#1007 b B2; #1007 c A1 wording): a
@@ -1983,8 +2021,9 @@ update_binary_upgrade() {
     if [ -n "$BINARY_PATH" ]; then
         if [ -x "$BINARY_PATH" ]; then
             # Source gate (#1007 a A1, the install twin; #1166 adds the
-            # content arm): a dev-home path under the whole-home opt-in
-            # is agent-writable — link chains, foreign-owned files and
+            # content arm): a dev-home path under a whole-home row's
+            # persisted baseline (issue #960; refused/skipped since
+            # #1210) is agent-writable — link chains, foreign-owned files and
             # agent-writable sources (write bits on the file or a chain
             # dir) refuse loud. rc 1 skips the upgrade
             # best-effort (the kit update still completes); SRC stays
@@ -2531,9 +2570,10 @@ update_finalize_tui_files() {
         log "tui theme files skipped: missing developer home $DEFAULT_HOME"
     elif ! dev_home_sane "$DEFAULT_HOME" "$DEFAULT_THEME_DIR"; then
         # Dev-side belt (issue #960 — the twin of the agent arm above):
-        # the whole-home project-root opt-in gives the agent group-write
-        # over the developer home, so the dev side carries the same
-        # planted-link risk as the agent side. Why the walker exists and
+        # a whole-home row's persisted baseline keeps the agent
+        # group-write over the developer home (pre-#1210 registrations;
+        # later rows are refused or skipped since #1210), so the dev
+        # side carries the same planted-link risk as the agent side. Why the walker exists and
         # where the trust boundary stays: staged-write.sh's
         # dev_home_sane docstring. The walk runs BEFORE mkdir -p (the
         # 0.0.39h F2 shape): a linked parent passes `sudo mkdir -p`
@@ -2565,8 +2605,9 @@ update_finalize_tui_files() {
         # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
         # a C3 — the #267 L5 shape): the chain + leaf gates above precede
         # sixteen sudo spawns (mkdir, two staged_write calls at six each,
-        # then the ownership acts), and under the whole-home project-root
-        # opt-in (issue #960) the dev home is agent-writable — a link
+        # then the ownership acts), and while a whole-home row stands
+        # (issue #960 — registration refuses it since #1210, a pre-#1210
+        # baseline persists on disk) the dev home is agent-writable — a link
         # swapped into that window dereferences under the ownership acts
         # below, and a swap on a chain COMPONENT redirects the staged
         # writes themselves into the planted target (rename follows

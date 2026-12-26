@@ -3787,8 +3787,9 @@ fi
 # --- pickup-source gate (#965 S2) -----------------------------------------------
 # The gate is nested inside do_deploy_phase, so the pin extracts its
 # definition by indent span and drives the REAL body (the #479 a F18
-# idiom). The whole-home project-root opt-in makes the developer home
-# agent-writable (the fs-baseline sweep runs in Step 5, the pickup in
+# idiom). A whole-home row's persisted baseline keeps the developer
+# home agent-writable (the pre-#1210 shape; later rows are refused or
+# skipped since #1210; the fs-baseline sweep runs in Step 5, the pickup in
 # Step 6), so a planted source must refuse loud BEFORE copy_binary_atomic:
 # a leaf or parent link (dev_home_sane walk), a foreign-owned file, a
 # missing gate (fail closed) — and a clean dev-owned source passes.
@@ -3886,8 +3887,10 @@ else
     fail "pickup gate must pass out-of-base sources (out=$_pss_out) (#965 S2)"
 fi
 # --- #1166: the pickup content arm (the update twin's sweep) ---------------------
-# The whole-home opt-in makes the developer home itself agent-writable
-# (g+rwxs dirs, g+rw files): the #965/#1007 arms pass the developer's
+# A whole-home row's persisted baseline keeps the developer home itself
+# agent-writable (g+rwxs dirs, g+rw files; pre-#1210 registrations —
+# later rows are refused or skipped since #1210): the #965/#1007 arms
+# pass the developer's
 # OWN binary after an in-place content swap — the content arm refuses
 # exactly that shape (the update twin's walk, same semantics: write
 # bits on the file or a non-sticky chain dir, and every chain dir

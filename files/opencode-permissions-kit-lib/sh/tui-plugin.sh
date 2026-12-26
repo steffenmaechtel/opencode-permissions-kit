@@ -50,8 +50,9 @@ _tp_sudo() { ${TR_SUDO-sudo} "$@"; }
 # #968's wave disposition comment (2026-12-09). The agent_home_sane walker
 # no-ops outside the agent home; the developer entry carries its own
 # dev_home_sane chain gate instead (issue #960 — the blanket
-# "developer side is trusted" narrowed by the whole-home project-root
-# opt-in, which gives the agent group-write over the developer home).
+# "developer side is trusted" narrowed by a whole-home row's persisted
+# baseline (pre-#1210 registrations; refused/skipped since #1210),
+# which keeps the agent group-write over the developer home).
 tui_plugin_sync_user() {
     _tp_major="$1"
     _tp_user_dir="$2"

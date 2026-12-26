@@ -642,7 +642,8 @@ projects_add() {
             # never reaches the terminal from this row. Raw $p stays the
             # gate's operand.
             _pa_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-            ui_error "'$_pa_show' is not a valid project root (system path, symlink, or malformed form) — refusing to add it."
+            ui_error "'$_pa_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form) — refusing to add it."
             continue
         fi
         p="${_PP_NORM:-$p}"
@@ -1326,6 +1327,49 @@ refresh() {
                 ui_warn "skip $_rf_show (agent home — never a project root)"
                 continue
             fi
+            # Whole-home refusal (#1210, the writer's refusal in
+            # sh/path-sane.sh, mirrored for the hand-edited-conf class —
+            # the update-core/uninstall-core reader twins): a conf row
+            # on the DEVELOPER's whole home is never re-baselined or
+            # handed over — the baseline would keep the agent's
+            # group-write over every file in it, the rc files included
+            # (a planted .bashrc line executes as the developer on the
+            # next login shell). Exact match only, lexical, before the
+            # existence gates. BOTH writer legs (round a A2, run model
+            # corrected round b B2: the tilde base alone keys the
+            # INVOKER — dev origin keeps $HOME, `sudo opk config
+            # refresh` stamps SUDO_USER and resolves the invoker's home
+            # — so a row on the getent-resolved DEFAULT_USER home slips
+            # it whenever the invoker is not the developer (the
+            # multi-admin case); only su-/cron-style direct-root runs
+            # collapse the base to /root. The getent leg is the
+            # identity-independent spelling the twin readers key):
+            # emptiness-gated first. The realpath leg mirrors the
+            # writer's resolved-path arm (round a A1, semantics
+            # corrected round b B3): an alias spelling of the whole home
+            # — the target of a symlinked home entry — is a real
+            # directory no lexical compare sees; a missing row whose
+            # parent exists still resolves (inert by non-match), a
+            # realpath failure empties the leg via the || true degrade.
+            _rf_th="${PROJECT_TILDE_HOME:-$HOME}"
+            _rf_dev_getent=""
+            if [ -n "${DEFAULT_USER:-}" ]; then
+                _rf_dev_getent="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+            fi
+            _rf_res="$(realpath "$p" 2>/dev/null || true)"
+            _rf_th_res=""
+            _rf_dev_res=""
+            [ -n "$_rf_th" ] &&
+                _rf_th_res="$(realpath "$_rf_th" 2>/dev/null || true)"
+            [ -n "$_rf_dev_getent" ] &&
+                _rf_dev_res="$(realpath "$_rf_dev_getent" 2>/dev/null || true)"
+            if { [ -n "$_rf_th" ] && [ "$p" = "$_rf_th" ]; } ||
+                { [ -n "$_rf_dev_getent" ] && [ "$p" = "$_rf_dev_getent" ]; } ||
+                { [ -n "$_rf_res" ] && [ -n "$_rf_th_res" ] && [ "$_rf_res" = "$_rf_th_res" ]; } ||
+                { [ -n "$_rf_res" ] && [ -n "$_rf_dev_res" ] && [ "$_rf_res" = "$_rf_dev_res" ]; }; then
+                ui_warn "skip $_rf_show (your whole home — never a project root; register project subdirectories)"
+                continue
+            fi
             # Kit-surface refusal (#965, the writer's blacklist in
             # sh/path-sane.sh, mirrored for the hand-edited-conf class —
             # the update-core/uninstall-core reader twins): the kit's own
@@ -1333,10 +1377,10 @@ refresh() {
             # project roots — this loop re-runs the recursive group
             # baseline over every root. Exact match plus prefix; lexical
             # on purpose, before the existence gates. Same base as the
-            # writer: PROJECT_TILDE_HOME (path_sane_tilde_home above);
-            # emptiness-gated first — a prefix compare over an empty base
-            # accepts everything.
-            _rf_th="${PROJECT_TILDE_HOME:-$HOME}"
+            # whole-home arm above ($_rf_th, assigned there — round a
+            # A11: one derivation serves both arms); emptiness-gated
+            # first — a prefix compare over an empty base accepts
+            # everything.
             _rf_kit_surface=""
             if [ -n "$_rf_th" ]; then
                 for _rf_ks in .opencode .config/opencode .config/openchamber .ddev; do
@@ -1467,7 +1511,8 @@ handover() {
             # twin): the refusal row shows the sanitized copy, the raw
             # refused argv stays the gate's operand.
             _ho_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-            ui_error "'$_ho_show' is not a valid project root (system path, symlink, or malformed form) — refusing to touch it."
+            ui_error "'$_ho_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form) — refusing to touch it."
             continue
         fi
         p="${_PP_NORM:-$p}"

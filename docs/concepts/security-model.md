@@ -45,6 +45,16 @@ the "ddev must work" decision:
 | Developer ↔ agent file sharing | the `opencode` usergroup: setgid + default group ACLs + umask 002 |
 | ddev runs as one user | the `ddev()` function + the sudoers helper exec ddev as `opencode` |
 
+The baseline's blast radius is bounded at registration time: a project
+root can never be a system path, a symlink, an existing non-directory,
+the agent's own home, the kit's own surfaces in the developer home, or
+the developer's whole home — the
+whole home refused since the rc-file escalation
+([#1210](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1210)):
+an agent-writable `.bashrc` executes planted lines as the developer on
+the next login shell. Existing conf rows on the whole home are skipped
+loud by the update/refresh/uninstall readers instead of re-baselined.
+
 One exception: **browser-opening commands** (`launch`, `mailpit`,
 `phpmyadmin`, …) compute the URL as `opencode`, but the browser open runs as
 the developer — it needs the Windows interop the agent must not have. See

@@ -254,7 +254,8 @@ install_project_roots_select() {
                             # path-sane's own line printed — raw dialog input
                             # never reaches the terminal from this row.
                             _iprs_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-                            ui_error "'$_iprs_show' is not a valid project root (system path, symlink, or malformed form) — rejected."
+                            ui_error "'$_iprs_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form) — rejected."
                             _bad=1
                         fi
                     done
@@ -860,7 +861,8 @@ do_plan_phase() {
                 # whitespace hint — render the sanitized copy; the raw
                 # refused argv stays path-sane's gate operand.
                 _dpp_show="$(printf '%s' "$_fp" | tr -c 'A-Za-z0-9_./-' '?')"
-                ui_error "'$_dpp_show' is not a valid project root (system path, symlink, or malformed form) — refusing to use it."
+                ui_error "'$_dpp_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form) — refusing to use it."
                 ui_info "Use a dedicated folder like /var/www/vhosts or /home/<you>/projects."
                 # Issue #372 A3: a --projects value with internal
                 # whitespace word-splits here — the fragment above may
@@ -903,7 +905,8 @@ do_plan_phase() {
                         # twin): the refusal row shows the sanitized copy,
                         # the raw self-input stays path-sane's operand.
                         _dpp_show="$(printf '%s' "$_p" | tr -c 'A-Za-z0-9_./-' '?')"
-                        ui_error "'$_dpp_show' is not a valid project root (system path, symlink, or malformed form)."
+                        ui_error "'$_dpp_show' is not a valid project root (system path, symlink, whole home,\
+ or malformed form)."
                         ui_info "Use a dedicated folder like /var/www/vhosts, ~/dev or ~/projects."
                         continue
                     fi
@@ -2000,8 +2003,9 @@ install_deploy_library() {
 
 # Pickup-source gate (issue #965 S2, the maintainer decision's primary
 # leg): BEFORE copy_binary_atomic, every dev-home pickup candidate is
-# classification- and ownership-checked. The whole-home project-root
-# opt-in makes the developer home agent-writable — and the fs-baseline
+# classification- and ownership-checked. A whole-home row's persisted
+# baseline keeps the developer home agent-writable (pre-#1210
+# registrations; refused/skipped since #1210) — and the fs-baseline
 # g+rw sweep runs in Step 5, BEFORE this Step-6 pickup, so the plant
 # window extends into the install run itself. A planted source would
 # land in SYSTEM_BIN, where every root-run --version probe
@@ -2664,8 +2668,10 @@ do_deploy_phase() {
         if [ -f "$cf" ]; then
             # Dev-side link gate (issue #986 — the #960 wave's policy
             # extended to the rc hooks' own loop): every write below is a
-            # root write at a developer-home path, and the whole-home
-            # project-root opt-in makes that home agent-shared — a planted
+            # root write at a developer-home path, and a whole-home row's
+            # persisted baseline keeps that home agent-shared (pre-#1210
+            # registrations; later rows are refused or skipped since
+            # #1210) — a planted
             # .bashrc symlink passes [ -f ] and would steer the tee -a
             # appends and the sed -i edits into an agent-chosen root-owned
             # target. A link is user structure, never written through: the
@@ -3272,8 +3278,9 @@ do_deploy_phase() {
         # cp -a "$_opk_src/." below dereferences a linked source dir
         # (probed: the trailing /. copies the pointed tree's contents),
         # so a STANDING link at the dev-side path — the agent has
-        # group-write over the dev home under the whole-home project-root
-        # opt-in (issue #960) — would have root copy the pointed tree
+        # group-write over the dev home while a whole-home row's
+        # persisted baseline stands (issue #960; refused/skipped since
+        # #1210) — would have root copy the pointed tree
         # into the agent home and hand it over with the chown -R:
         # cross-UID disclosure, no race needed. Same never-follows-a-link
         # policy as every other privileged operand: skip loud BEFORE any
@@ -3339,9 +3346,10 @@ do_deploy_phase() {
         # Exec-time SOURCE recheck (issue #1026 S2 — the destination
         # recheck's twin mirrored onto the source operand, the same L5
         # rule): the entry gate classified the dev-side chain ONCE, and
-        # the gate→cp window spans sudo spawns — under the #960 opt-in a
-        # link swapped into it dereferences under cp -a src/. (the
-        # pointed tree copied into the agent home). Re-walk immediately
+        # the gate→cp window spans sudo spawns — while a whole-home
+        # row's persisted baseline stands (#960; refused/skipped since
+        # #1210) a link swapped into it dereferences under cp -a src/.
+        # (the pointed tree copied into the agent home). Re-walk immediately
         # before the copy and skip loud on a trip; the dev-side original
         # stays the recovery (the pr-00429 b D1 shape).
         if ! dev_home_sane "$DEV_HOME" "$_opk_src"; then
@@ -3806,9 +3814,10 @@ do_deploy_phase() {
     DEFAULT_THEME_DIR="$DEFAULT_OC_DIR/themes"
     if ! dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR"; then
         # Dev-side belt (issue #960 — the twin of the agent arm above):
-        # the whole-home project-root opt-in gives the agent group-write
-        # over the developer home, so the dev side carries the same
-        # planted-link risk as the agent side. Why the walker exists and
+        # a whole-home row's persisted baseline keeps the agent
+        # group-write over the developer home (pre-#1210 registrations;
+        # later rows are refused or skipped since #1210), so the dev
+        # side carries the same planted-link risk as the agent side. Why the walker exists and
         # where the trust boundary stays: staged-write.sh's
         # dev_home_sane docstring. Chain gate BEFORE mkdir -p (the
         # 0.0.39h F2 shape — a linked parent passes `sudo mkdir -p`
@@ -3845,8 +3854,9 @@ do_deploy_phase() {
         # Exec-time re-walk (the .config/.agents sibling idiom, pr-00429
         # a C3 — the #267 L5 shape): the chain + leaf gates above precede
         # sixteen sudo spawns (mkdir, two staged_write calls at six each,
-        # then the ownership acts), and under the whole-home project-root
-        # opt-in (issue #960) the dev home is agent-writable — a link
+        # then the ownership acts), and while a whole-home row's
+        # persisted baseline stands (issue #960; refused/skipped since
+        # #1210) the dev home is agent-writable — a link
         # swapped into that window dereferences under the ownership acts
         # below, and a swap on a chain COMPONENT redirects the staged
         # writes themselves into the planted target (rename follows

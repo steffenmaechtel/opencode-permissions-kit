@@ -144,8 +144,10 @@ staged_write() {
 # written through). OPK_AGENT_HOME overrides the home base for tests.
 # The developer-side twin is dev_home_sane below (issue #960): the
 # "developer's home is trusted" shortcut above holds for THIS walker's
-# out-of-base return only, not as a kit-wide claim — the whole-home
-# project-root opt-in narrows it on the dev side.
+# out-of-base return only, not as a kit-wide claim — a legacy or
+# hand-edited whole-home row narrows it on the dev side (registration
+# refuses the whole home since #1210; the conf readers skip such a row
+# loud — pre-#1210 baselines persist on disk).
 agent_home_sane() {
     _ahs_user="$1"
     _ahs_path="$2"
@@ -203,9 +205,10 @@ agent_home_sane() {
 # /home, so the agent variant's username-derived base cannot serve
 # here. Why the trusted developer home still gets the belt: the trust
 # contract covers the default mode, where only the developer writes it
-# — but the whole-home project-root opt-in (path_sane's "the agent
-# gains group-write over it" warning) hands the fs-baseline's
-# g+rwxs/default-ACL sweep to EVERY directory in it, so the agent —
+# — while a hand-edited or legacy whole-home project-root row stands
+# (refused for new registrations, skipped loud by the conf readers —
+# #1210, but a pre-#1210 baseline persists on disk), the fs-baseline's
+# g+rwxs/default-ACL sweep covers EVERY directory in it, so the agent —
 # the kit's adversarial principal — can plant links there the same way
 # it can in its own home, and the dev-addressed TUI writes run root
 # cp/chown over them. Same belt, same policy as the agent side: a link
