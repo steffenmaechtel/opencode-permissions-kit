@@ -694,7 +694,7 @@ grep -qF '[ -L "$_rs_tmp" ]' "$RELSUMS" &&
 # MAKEFLAGS — so the belt strips BOTH channels; a one-channel belt
 # loses the wrapper chain to the MAKEFLAGS re-injection (probed). The
 # literal targets the exact spelling, so deleting EITHER -u reds this
-# row; check_live counts live bytes only, so a commented-out belt reds
+# row; check_live greps live bytes only, so a commented-out belt reds
 # too (the survivor trap, #1215 b B1).
 check_live "release runs the suite by default, both channels stripped (env -u VERSION -u MAKEFLAGS belt, #1186)" \
     "$RELEASE" -qF 'env -u VERSION -u MAKEFLAGS make -C "$REPO" test check-version'
