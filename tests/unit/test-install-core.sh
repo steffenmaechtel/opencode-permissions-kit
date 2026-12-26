@@ -4960,5 +4960,65 @@ check_live "mixed-tree inspection row renders the twin (row pin, #1076 pr 2 roun
 check_live "mixed-tree construct (construct pin, #1076 pr 2 round a Q1)" \
     "$LIB" -Fq '_ilb_disp="$(printf'
 
+# --- issue #1168: PROJECTS_ROOTS travels as the physical resolution -----------
+# Every selection route (--projects, custom dialog, standard prompt,
+# numbered options) assembles the roots from typed spellings; the
+# normalization block right after Step 2 resolves them PHYSICAL (cd +
+# pwd -P) so conf lines, getfacl snapshot, migrate exports and the
+# baseline/handover stamps all carry the one spelling the conf readers
+# match. The block is cut by its own comment needle (unique) and driven
+# with a symlinked-parent fixture; the future-directory leg pins the
+# typed-spelling degrade (the config.sh writer shares the direction).
+_k1168="$(work_new)"
+_k1168_frag="$(_s902_cut 'Recorded spelling (issue #1168)' 'sudo mkdir -p /etc/opencode-permissions-kit')"
+if [ -n "$_k1168_frag" ]; then
+    pass "install roots: the recorded-spelling block extractable (#1168)"
+else
+    fail "install roots: the recorded-spelling block extraction failed (empty capture) (#1168)"
+fi
+mkdir -p "$_k1168/real/proj" "$_k1168/plain"
+ln -s "$_k1168/real" "$_k1168/link"
+_k1168_phys="$(cd "$_k1168/link/proj" 2>/dev/null && pwd -P)"
+_k1168_run() { # $1 = roots list; sets _k1168_out / _k1168_rc
+    _k1168_rc=0
+    _k1168_out=$(sh -c '
+        ui_error() { echo "error: $*"; }
+        ui_info() { echo "info: $*"; }
+        PROJECTS_ROOTS="$1"
+        eval "$2"
+        printf "%s\n" "$PROJECTS_ROOTS"
+    ' sh "$1" "$_k1168_frag" 2>&1) || _k1168_rc=$?
+}
+# Linked-parent root resolves physical, the plain sibling keeps its
+# spelling, order and the space join are preserved.
+_k1168_run "$_k1168/link/proj $_k1168/plain"
+if [ "$_k1168_rc" -eq 0 ] && [ "$_k1168_out" = "$_k1168_phys $_k1168/plain" ]; then
+    pass "install roots: a linked-parent root lands PHYSICAL, plain siblings unchanged (#1168)"
+else
+    fail "install roots physical resolution broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+# A root that does not resolve yet (plan-time future directory through a
+# linked parent) degrades to its typed spelling — the shared direction.
+_k1168_run "$_k1168/link/future"
+if [ "$_k1168_rc" -eq 0 ] && [ "$_k1168_out" = "$_k1168/link/future" ]; then
+    pass "install roots: an unresolvable future directory keeps its typed spelling (#1168 degrade)"
+else
+    fail "install roots future-dir degrade broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+# The resolved form gate (S1): a spaced physical resolution dies named
+# in the plan phase, before anything is touched — the space-joined root
+# list would otherwise split it into junk conf lines and unintended
+# deploy-phase targets.
+_k1168_spaced="$_k1168/sp ace"
+mkdir -p "${_k1168_spaced:?}/proj"
+ln -s "$_k1168_spaced" "$_k1168/slink"
+_k1168_run "$_k1168/slink/proj"
+if [ "$_k1168_rc" -ne 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF 'resolved path of a project root carries whitespace or glob'; then
+    pass "install roots: a spaced physical resolution dies named in the plan phase (#1168 a S1)"
+else
+    fail "install roots resolved-form gate broken (rc=$_k1168_rc out=$_k1168_out) (#1168 a S1)"
+fi
+
 echo ""
 suite_done "install core tests"

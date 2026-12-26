@@ -50,7 +50,7 @@ fi
 # _defs is a registration point for new lib functions (next to the
 # entry's pairing-guard list): a helper added to the lib is added here.
 _defs="wrapper_headless_classify wrapper_validate_cwd wrapper_root_form_ok
-wrapper_version_passthrough wrapper_refusal wrapper_banner
+wrapper_cwd_member wrapper_version_passthrough wrapper_refusal wrapper_banner
 wrapper_update_note wrapper_advisories wrapper_path_shadow_warning
 wrapper_wsl_checks wrapper_resolve_major wrapper_container_detect
 wrapper_container_resolve wrapper_container_advisory
@@ -244,6 +244,96 @@ if [ "$_vc" = "true" ]; then
     pass "wrapper: trailing-slash root still validates its project cwd"
 else
     fail "wrapper: positive validation arm (VALID=$_vc)"
+fi
+
+# --- issue #1168 round a M1: the membership judges BOTH spellings ----------
+# The conf line carries the PHYSICAL resolution since the writer fix;
+# the developer's cd through a symlinked parent keeps the logical `pwd`.
+# A single-spelling membership refused the start from the linked
+# spelling ("cannot be started here" where pre-#1168 it worked). Arms:
+# a physical line validates a linked-spelled cwd; the legacy logical
+# line still validates its own spelling; an unrelated root stays closed.
+mkdir -p "$WORK/val1168/real/proj"
+ln -s "$WORK/val1168/real" "$WORK/val1168/link"
+printf '%s\n' "$WORK/val1168/real" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd "$WORK/val1168/link/proj" || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "true" ]; then
+    pass "wrapper: a physical conf line validates a cwd reached through the linked spelling (#1168 a M1)"
+else
+    fail "wrapper: physical-line/linked-cwd membership broken (VALID=$_vc) (#1168 a M1)"
+fi
+printf '%s\n' "$WORK/val1168/link" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd "$WORK/val1168/link/proj" || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "true" ]; then
+    pass "wrapper: a legacy logical conf line still validates its own spelling (#1168 a M1)"
+else
+    fail "wrapper: legacy-line raw membership broken (VALID=$_vc) (#1168 a M1)"
+fi
+printf '%s\n' "$WORK/val/root" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd "$WORK/val1168/link/proj" || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "false" ]; then
+    pass "wrapper: an unrelated root keeps the membership closed (negative control, #1168 a M1)"
+else
+    fail "wrapper: unrelated-root membership opened (VALID=$_vc) (#1168 a M1)"
+fi
+
+# --- issue #1168 round b: the resolution arm's sole witnesses --------------
+# b-M2: the round-a legs witnessed the raw arm and the arm-2-or-3 PAIR —
+# deleting either physical arm singly shipped the suite green. Shapes:
+# the legacy logical line with the developer starting at the PHYSICAL
+# target (raw arm misses, the resolution arm alone admits); and a conf
+# line resolving to "/" never admits (b-S2, the alias twin of the
+# bare-"/" strip guard — the literal line is stripped to empty by the
+# callers, the link line is not).
+printf '%s\n' "$WORK/val1168/link" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd "$WORK/val1168/real/proj" || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "true" ]; then
+    pass "wrapper: the resolution arm alone admits a legacy line's physical start (#1168 b M2)"
+else
+    fail "wrapper: resolution-arm sole witness broken (VALID=$_vc) (#1168 b M2)"
+fi
+# Bound (tests/AGENTS.md, "Test sandbox (unit suites)", the real-tree
+# ratchet's subject class): the fixture symlink's TARGET is the literal
+# "/" — the assertion's own subject (the alias twin of the "/"-line
+# guard); no mutation touches the host tree, and the verdict is
+# host-independent.
+ln -s / "$WORK/val1168/rootlink"
+printf '%s\n' "$WORK/val1168/rootlink" >"$WORK/val1168/conf"
+_vc=$( (
+    . "$LIB"
+    PROJECTS_CONF="$WORK/val1168/conf"
+    cd / || exit 9
+    wrapper_validate_cwd
+    printf '%s' "$VALID"
+) 2>/dev/null)
+if [ "$_vc" = "false" ]; then
+    pass "wrapper: a line resolving to / never admits cwd=/ (alias twin of the bare-/ guard, #1168 b S2)"
+else
+    fail "wrapper: /-resolving line admitted cwd=/ (VALID=$_vc) (#1168 b S2)"
 fi
 
 # --- 6. wrapper_serve_cwd_fallback: a "/" conf line never reaches the probe -----

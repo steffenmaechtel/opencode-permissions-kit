@@ -661,13 +661,53 @@ projects_add() {
             ui_warn "skip $p (symlink — register the target directory instead)"
             continue
         fi
+        # Below the gates the root travels as its PHYSICAL resolution
+        # (issue #1168): cd + pwd -P — the canonicalization the git heal
+        # hook applies to a relative gitdir result (the how-to Limits
+        # residual names the absolute-gitdir worktree arm) — so a root
+        # registered through a symlinked parent (/vol/www/x with /vol/www
+        # a link to /var/www) is stored as /var/www/x and matches the
+        # hook fast path and the heal's realpath re-check; the handover
+        # stamp (the root rides the compared record in ddev-handover.sh)
+        # agrees with the conf spelling the update/refresh passes use.
+        # $p above stayed the typed spelling the gates judged — the
+        # symlinked-ROOT refusal above is untouched. Degrade on a failed
+        # resolution keeps the typed spelling: the pre-#1168 shape (a
+        # conf line that can miss the hooks) beats a dead registration.
+        _p_typed="$p"
+        if _p_phys=$(cd "$p" 2>/dev/null && pwd -P); then p="$_p_phys"; fi
+        # Form gate on the RESOLVED spelling (issue #1168 round a S1):
+        # the typed gates judged the typed path only — a symlinked
+        # parent can resolve into whitespace, glob, control or backslash
+        # bytes the typed path never carried. Refuse named BEFORE the
+        # append: a spaced conf line aborts the baseline belt under set
+        # -e after the registration, then skips forever at the dup
+        # probe; a backslash would be escape-interpreted by dash's echo
+        # at the append itself (round b b-M1). The row renders the
+        # sanitized copy (the A4 complement idiom); the raw resolved
+        # string stays the gate's operand.
+        case "$p" in
+            *[[:space:]]* | *[\*\?\[]*)
+                _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_warn "skip $_pf_show (its resolved path carries whitespace or glob""\
+ characters — register a spelling whose target path is clean)"
+                continue
+                ;;
+        esac
+        if printf '%s' "$p" | LC_ALL=C grep -q "$(printf '[[:cntrl:]]')" ||
+            printf '%s' "$p" | LC_ALL=C grep -qF '\'; then
+            _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_warn "skip $_pf_show (its resolved path carries control characters""\
+ or a backslash — register a spelling whose target path is clean)"
+            continue
+        fi
         # Three-way gate + observed append (#902 sweep, the D5/D4 shapes):
         # grep rc >= 2 must not route like a clean no-match into the append
         # (a duplicate registration), and a failing tee is named instead of
         # dying un-named under set -eu — the root is NOT registered then,
         # so baseline/handover/success are skipped for it.
         _pa_probe_rc=0
-        grep -qxF "$p" "$PROJECTS_CONF" 2>/dev/null || _pa_probe_rc=$?
+        grep -qxF -e "$p" -e "$_p_typed" "$PROJECTS_CONF" 2>/dev/null || _pa_probe_rc=$?
         if [ -f "$PROJECTS_CONF" ] && [ "$_pa_probe_rc" -eq 0 ]; then
             ui_detail "exists: $p"
             continue
@@ -746,16 +786,26 @@ projects_remove() {
     _pr_sentinel='opk-projects-err-sentinel'
     for p in $TARGETS; do
         if _p_abs=$(cd "$p" 2>/dev/null && pwd); then p="$_p_abs"; fi
+        # Match spelling (issue #1168): conf lines carry the physical
+        # resolution since the writer fix — probe and rewrite BOTH
+        # spellings, so a post-fix line matches through any alias of a
+        # symlinked parent and a pre-fix (or hand-edited) logical line
+        # stays removable through the spelling it was registered with.
+        # $p stays the typed spelling for the display rows.
+        _p_rec="$p"
+        if _p_rec_phys=$(cd "$p" 2>/dev/null && pwd -P); then _p_rec="$_p_rec_phys"; fi
         # Render strip (issue #1071 M1, the pr-01066 a A4 twin idiom): the
         # remove path never runs project_path_sane — TARGETS is raw argv,
         # so every display row below renders the complement-form sanitized
-        # copy (byte-identical with path-sane.sh's _pp_san). Raw $p stays
-        # the gate/argv operands: the cd probe, the conf match, the -v
-        # rewrite. The log arm is the log() channel scrub's (#1076 pr 1). The complement form also '?'-masks benign bytes in
+        # copy (byte-identical with path-sane.sh's _pp_san). Raw $p and
+        # _p_rec stay the match/rewrite operands: the cd probes, the
+        # dual-spelling conf match, the -v rewrite. The log arm is the
+        # log() channel scrub's (#1076 pr 1). The complement form also
+        # '?'-masks benign bytes in
         # ACCEPTED values (non-ASCII, mid-path ~) — deliberate: the idiom's
         # uniform shape; the raw operand keeps every removal exact.
         _pr_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
-        if ! grep -qxF "$p" "$PROJECTS_CONF"; then
+        if ! grep -qxF -e "$_p_rec" -e "$p" "$PROJECTS_CONF"; then
             ui_warn "not found: $_pr_show"
             continue
         fi
@@ -831,7 +881,7 @@ projects_remove() {
         printf '%s' "$_pr_sentinel" >"$_pr_err" ||
             die "cannot seed the stderr side file — the read cannot be classified safely, '$_pr_show' NOT removed"
         _pr_rc=0
-        _pr_out=$(sudo grep -vxF "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?
+        _pr_out=$(sudo grep -vxF -e "$_p_rec" -e "$p" "$PROJECTS_CONF" 2>"$_pr_err") || _pr_rc=$?
         [ "$_pr_rc" -le 1 ] || die "cannot rewrite $PROJECTS_CONF (grep rc $_pr_rc) — '$_pr_show' NOT removed"
         if [ "$_pr_rc" -eq 1 ]; then
             if [ -s "$_pr_err" ]; then
@@ -1545,6 +1595,32 @@ handover() {
         # no-op baseline/handover under the success lines below.
         if [ -L "$p" ]; then
             ui_warn "skip $p (symlink — register the target directory instead)"
+            continue
+        fi
+        # Below the gates the root travels as its PHYSICAL resolution
+        # (issue #1168 — see projects_add): the handover stamp records
+        # the root in its compared record, and a typed-logical stamp
+        # would flap against the physical conf spelling the update and
+        # refresh passes stamp with. $p above stayed the typed spelling
+        # the gates judged — the symlinked-ROOT refusal above is
+        # untouched.
+        if _p_phys=$(cd "$p" 2>/dev/null && pwd -P); then p="$_p_phys"; fi
+        # Form gate on the RESOLVED spelling (issue #1168 round a S1 —
+        # see projects_add): a symlinked parent can resolve into
+        # whitespace, glob or control bytes the typed gates never saw.
+        case "$p" in
+            *[[:space:]]* | *[\*\?\[]*)
+                _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+                ui_warn "skip $_pf_show (its resolved path carries whitespace or glob""\
+ characters — register a spelling whose target path is clean)"
+                continue
+                ;;
+        esac
+        if printf '%s' "$p" | LC_ALL=C grep -q "$(printf '[[:cntrl:]]')" ||
+            printf '%s' "$p" | LC_ALL=C grep -qF '\'; then
+            _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_warn "skip $_pf_show (its resolved path carries control characters""\
+ or a backslash — register a spelling whose target path is clean)"
             continue
         fi
         ui_info "config handover on $p (group baseline + .ddev + settings dirs + typo3 bootstrap root) ..."
