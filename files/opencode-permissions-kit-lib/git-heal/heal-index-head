@@ -90,7 +90,8 @@
 # window. Audit rows ride the shared log: healed refdir <path>,
 # armed refdir <path>, refdir-failed <path> (path relative to the
 # gitdir, control bytes stripped — dir names under refs/ are
-# agent-influenceable).
+# agent-influenceable; the gitdir prefix renders stripped too,
+# #1169 — every path a log row prints is control-byte-stripped).
 #
 # Runs as ROOT: invoked by the developer-side post-* hooks
 # (git-heal/hooks/) through a narrow sudoers grant (templates/
@@ -385,6 +386,17 @@ _gh_allowlisted "$gd" ||
         exit 1
     }
 
+# Display twin (#1169, the #931 _gph_gd_show discipline): the audit
+# rows below interpolate the gitdir into the root-owned heal.log, and
+# a repository path component is agent-influenceable — a raw newline
+# would forge complete log rows (the file's own worker strips the
+# identical class for the refdir names, the _gp_disp discipline).
+# Every log printf renders this control-byte-stripped twin; the raw
+# $gd stays every operand's act target. The say rows stay
+# terminal-only: the hook relay strips its capture (hooks/post-commit
+# per-line render strip).
+_gh_gd_show="$(printf '%s' "$gd" | tr -d '\000-\037\177')"
+
 [ -d "$gd" ] || {
     say "not a directory: $gd"
     exit 1
@@ -426,7 +438,7 @@ for f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
     # target it points at (L5: re-check paired with the act).
     if chown -h "$_gh_agent:$_gh_group" -- "$p" 2>/dev/null; then
         printf '%s caller_uid=%s gitdir=%s healed %s\n' \
-            "$(date '+%F %T')" "${SUDO_UID:-?}" "$gd" "$f" >>"$_gh_log" 2>/dev/null ||
+            "$(date '+%F %T')" "${SUDO_UID:-?}" "$_gh_gd_show" "$f" >>"$_gh_log" 2>/dev/null ||
             say "healed $p but could not append $_gh_log"
     else
         say "chown failed: $p"
@@ -437,7 +449,7 @@ for f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
         # effort like the success row: an unwritable log must not turn
         # the heal loud.
         printf '%s caller_uid=%s gitdir=%s chown-failed %s\n' \
-            "$(date '+%F %T')" "${SUDO_UID:-?}" "$gd" "$f" >>"$_gh_log" 2>/dev/null ||
+            "$(date '+%F %T')" "${SUDO_UID:-?}" "$_gh_gd_show" "$f" >>"$_gh_log" 2>/dev/null ||
             say "chown failed on $p and could not append $_gh_log"
     fi
 done
@@ -539,12 +551,15 @@ elif [ -d "$_gh_rd" ]; then
     # re-defined inline, comments inside stay apostrophe-free (the
     # worker-string rule), and the audit paths are control-byte
     # stripped (dir names under refs/ are agent-influenceable, a raw
-    # newline would forge log rows — the _gp_disp discipline).
+    # newline would forge log rows — the _gp_disp discipline). The
+    # same strip covers the gitdir prefix the rows print (#1169,
+    # base_show; the raw base stays the containment operand).
     find "$_gh_rd" -type d -exec sh -c '
         _wr_say() { printf "[opk git-heal] %s\n" "$*" >&2; }
         g=$1
         lg=$2
         base=$3
+        base_show=$(printf "%s\n" "$base" | tr -d "\000-\037\177")
         acl=$4
         mleg=$5
         shift 5
@@ -567,13 +582,13 @@ elif [ -d "$_gh_rd" ]; then
                 *)
                     if chmod g+rwxs -- "$d" 2>/dev/null; then
                         printf "%s caller_uid=%s gitdir=%s healed refdir %s\n" \
-                            "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
+                            "$(date "+%F %T")" "${SUDO_UID:-?}" "$base_show" "$rel" \
                             >>"$lg" 2>/dev/null ||
                             _wr_say "healed refdir $rel but could not append $lg"
                     else
                         _wr_say "chmod failed: $rel"
                         printf "%s caller_uid=%s gitdir=%s refdir-failed %s\n" \
-                            "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
+                            "$(date "+%F %T")" "${SUDO_UID:-?}" "$base_show" "$rel" \
                             >>"$lg" 2>/dev/null ||
                             _wr_say "refdir failure on $rel and could not append $lg"
                     fi
@@ -586,13 +601,13 @@ elif [ -d "$_gh_rd" ]; then
             getfacl --omit-header -p "$d" 2>/dev/null | grep -q "^default:" && continue
             if setfacl -d -m "g:$g:rwx" -- "$d" 2>/dev/null; then
                 printf "%s caller_uid=%s gitdir=%s armed refdir %s\n" \
-                    "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
+                    "$(date "+%F %T")" "${SUDO_UID:-?}" "$base_show" "$rel" \
                     >>"$lg" 2>/dev/null ||
                     _wr_say "armed refdir $rel but could not append $lg"
             else
                 _wr_say "setfacl failed: $rel"
                 printf "%s caller_uid=%s gitdir=%s refdir-failed %s\n" \
-                    "$(date "+%F %T")" "${SUDO_UID:-?}" "$base" "$rel" \
+                    "$(date "+%F %T")" "${SUDO_UID:-?}" "$base_show" "$rel" \
                     >>"$lg" 2>/dev/null ||
                     _wr_say "refdir failure on $rel and could not append $lg"
             fi
