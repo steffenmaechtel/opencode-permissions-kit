@@ -91,7 +91,7 @@
 # armed refdir <path>, refdir-failed <path> (path relative to the
 # gitdir, control bytes stripped — dir names under refs/ are
 # agent-influenceable; the gitdir prefix renders stripped too,
-# #1169 — every log row prints a control-byte-stripped path).
+# #1169 — every path a log row prints is control-byte-stripped).
 #
 # Runs as ROOT: invoked by the developer-side post-* hooks
 # (git-heal/hooks/) through a narrow sudoers grant (templates/
