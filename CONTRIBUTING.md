@@ -4,6 +4,10 @@ Thanks for your interest in the opencode permissions kit. This page explains
 how to work on the code. For what the kit does, see the
 [README](README.md) and the [documentation index](docs/README.md).
 
+This guide is written for human contributors. An agent session's execution
+mechanics — gate chains, agent-side e2e invocation, CI watch, review loops —
+live in [agent/](agent/README.md), with `AGENTS.md` as the entry point.
+
 ## Workflow
 
 1. Create a feature branch off `master`: `feature/<name>`.

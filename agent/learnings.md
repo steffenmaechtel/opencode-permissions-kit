@@ -518,10 +518,13 @@ empty-match greps (`grep … || true` where empty output is rc 1), `IFS= read
   not the trigger. When the anchor line does carry typographic
   characters, the shortest special-char-free anchor remains the
   cheapest recovery.
-- **Indent-anchored extractions re-check after re-nesting**
-  (2026-11-21, PR #710 F2, #714) — a test pin that extracts a
-  construct by indent-anchored sed/awk ranges breaks when the
-  construct moves one nesting level out, in two shapes — one loud,
+- **Extraction spans re-check after any line change, not only
+  re-nesting** (2026-11-21, PR #710 F2, #714; sharpened 2026-12-26,
+  opk-agent-feedback#128, three sessions) — a test pin that extracts
+  a construct by indent- or content-anchored sed/awk ranges breaks
+  when lines are inserted, deleted or relocated inside or adjacent
+  to the span (anchor-to-anchor), not only when the construct moves
+  one nesting level out, in two shapes — one loud,
   one silent: both anchors over-specific and the extraction comes
   back EMPTY — the pin drives nothing and the suite reds loud at
   rc 127, one gate cycle paid (test-kit-cli.sh's fs-baseline stub
@@ -530,9 +533,17 @@ empty-match greps (`grep … || true` where empty output is rc 1), `IFS= read
   construct and captures the file TAIL silently, all pins green (the
   pr-00381 comment block in test-ddev-as-opencode.sh documents that
   sibling; its awk end pattern is deliberately unanchored since).
-  After re-nesting shipped code, sweep the test tree for
-  indent-anchored sed/awk extractions over the touched files before
-  the gate run.
+  The wider trigger's own instances: a render-strip compute inserted
+  just above a span's start anchor rendered empty roots until three
+  pins redded (PR #870); a byte-identical row wrap grew the block
+  past a pinned `1,11p` bound and cut the closing `fi` (PR #940); a
+  die() hoist avoided its extract span only through the pre-edit
+  anchor check the old trigger wording never asked for (PR #1220).
+  After ANY edit that adds, deletes or moves lines in or next to a
+  span — and the placement decision itself: choose insertion points
+  outside content-anchored extract spans, checked before the edit —
+  sweep the test tree for sed/awk extractions over the touched files
+  before the gate run.
 - **Consumer sweeps key on the data the consumers assert, not the
   producer's message names** (2026-11-19, PR #680 round a B1 HIGH) —
   a wave that changes a producer's output shape sweeps the consumers

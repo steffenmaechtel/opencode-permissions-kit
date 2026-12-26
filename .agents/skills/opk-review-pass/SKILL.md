@@ -135,11 +135,16 @@ BEFORE the fan-out launches.
   backfill one seat as each returns. A USER-named cap for the case
   overrides upward; never raise the cap yourself (AGENTS.md,
   "Subagent fan-out").
-- Record ONE host timestamp at fan-out start (and later at end);
-  reviewer checkpoint stamps are executed `date -u` output appended
-  by the reviewer's own shell call — ordering evidence inside the
-  checkpoint file, never provenance timing
-  ([axis-prompt.md](axis-prompt.md), "Checkpoints").
+- Open a per-round stamp file at fan-out start; EVERY named
+  boundary appends executed `date -u | tee -a` (fan-out start, each
+  reviewer return, verification start and end, posting — the
+  boundary-stamp rule, review-concept "Parallel reviewer agents"):
+  composition transcribes from the file, and an unstamped boundary
+  renders as unmeasured, never a value. Reviewer checkpoint stamps
+  stay the reviewer's own executed `date -u` output appended by its
+  shell call — ordering evidence inside the checkpoint file, never
+  provenance timing ([axis-prompt.md](axis-prompt.md),
+  "Checkpoints").
 - **Async returns: stamp first, read second.** The FIRST action on a
   subagent return notification is the host stamp — `date -u` into
   the case scratch, labeled as that reviewer's return — BEFORE the

@@ -698,7 +698,16 @@ Review-relevant code touched this round: yes/no → …
   value in the future of the posting time is provably fabricated
   (opk-agent-feedback#121, three sessions: PR #866 round a's
   13-minutes-future end stamp, pr-00971 round c, pr-00977 round
-  b/c). (RM-0170)
+  b/c). The past-fact half (opk-agent-feedback#151, three sessions):
+  a timestamp the session's own records already hold is still
+  fabricated when composed from working memory — pr-901 round a
+  wrote a rerun-dispatch stamp 29 minutes late, PR #1058 and PR
+  #1201's later rounds typed fuzzy placeholders over complete
+  boundary records (the drift hit exactly the recalled-not-read
+  rounds while the same comments' other stamps transcribed
+  correctly) — so every timestamp line in a round comment is pasted
+  from its record at composition time, and a value that cannot be
+  copy-pasted from a record does not get written. (RM-0170)
 - The closing summary's marker carries `"wave":"z"` and CASE-TOTAL
   counts — raw/curated/posted/retracted and MED/HIGH summed across
   rounds, reviewers summed, tier = the closing round's — never the
@@ -1174,9 +1183,19 @@ here.
   approximated (PR #726 round a — reviewer-return and verification
   windows posted as elapsed-time estimates were all falsified by the
   round-b fan-out clock, and the correction had to ride round b's
-  provenance, append-only). The composition step is mechanical, not
-  remembered: at draft time the boundary records are read FIRST and
-  timestamps are transcribed from them — a host timestamp never
+  provenance, append-only). The collection is a mechanical form, not
+  a prose duty (opk-agent-feedback#230, three sessions): a per-round
+  stamp file opened at fan-out start, every named boundary appending
+  `date -u | tee -a` — a boundary whose stamp was skipped has
+  nothing to transcribe, and pr-01006 round b composed estimated
+  verification and posting stamps for exactly such unstamped
+  boundaries with the rule loaded in context; a return value skewed
+  against the host clock (sandbox skew) is unmeasurable at
+  normalization — checked, and its window written as unmeasured,
+  never normalized into a host value. The composition step is
+  mechanical, not remembered: at draft time the boundary records are
+  read FIRST and timestamps are transcribed from them — a host
+  timestamp never
   comes from checkpoint material. The reviewer checkpoints carry
   checkpoint stamps (the checkpoint-timestamp rule in this section),
   and a checkpoint stamp quoted as a host stamp — or an estimated
