@@ -701,13 +701,16 @@ Review-relevant code touched this round: yes/no → …
   b/c). The past-fact half (opk-agent-feedback#151, three sessions):
   a timestamp the session's own records already hold is still
   fabricated when composed from working memory — pr-901 round a
-  wrote a rerun-dispatch stamp 29 minutes late, PR #1058 and PR
-  #1201's later rounds typed fuzzy placeholders over complete
-  boundary records (the drift hit exactly the recalled-not-read
-  rounds while the same comments' other stamps transcribed
-  correctly) — so every timestamp line in a round comment is pasted
-  from its record at composition time, and a value that cannot be
-  copy-pasted from a record does not get written. (RM-0170)
+  wrote a rerun-dispatch stamp 29 minutes late, PR #1058's round b
+  drafted a precise-but-wrong value recalled from memory (17:12:37Z
+  over the record's 18:14:55Z) and PR #1201's later rounds typed
+  fuzzy placeholders over complete records (00:39:0xZ over
+  00:38:41Z) — the drift hit exactly the recalled-not-read shapes
+  while pr-901's paragraph was otherwise log-accurate, PR #1058's
+  round-a stamp and PR #1201's round a transcribed correctly — so
+  every timestamp line in a round comment is pasted from its record
+  at composition time, and a value that cannot be copy-pasted from a
+  record does not get written. (RM-0170)
 - The closing summary's marker carries `"wave":"z"` and CASE-TOTAL
   counts — raw/curated/posted/retracted and MED/HIGH summed across
   rounds, reviewers summed, tier = the closing round's — never the
@@ -1195,9 +1198,9 @@ here.
   never normalized into a host value. The composition step is
   mechanical, not remembered: at draft time the boundary records are
   read FIRST and timestamps are transcribed from them — a host
-  timestamp never
-  comes from checkpoint material. The reviewer checkpoints carry
-  checkpoint stamps (the checkpoint-timestamp rule in this section),
+  timestamp never comes from checkpoint material. The reviewer
+  checkpoints carry checkpoint stamps (the checkpoint-timestamp rule
+  in this section),
   and a checkpoint stamp quoted as a host stamp — or an estimated
   window whose host record exists — is the recorded stumble: a
   checkpoint return value posted as a host stamp with a fabricated
