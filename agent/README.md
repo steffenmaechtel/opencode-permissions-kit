@@ -1,7 +1,9 @@
 # agent/ — working rules for coding agents
 
 Always-on reading for every agent session in this repo. AGENTS.md (repo
-root) is the router; these pages are the rules themselves.
+root) is the router; these pages are the rules themselves. Agent
+execution mechanics never land in `CONTRIBUTING.md` (human contributor
+docs) or `docs/` (kit end users) — they land in `agent/`.
 
 | Page | What it governs |
 |---|---|

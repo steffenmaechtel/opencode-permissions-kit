@@ -344,6 +344,19 @@ resolved and cached its version; parallel runs are safe from there.
 The invocation pattern (including the three-suite variant with
 `e2e-ddev`) lives in [CONTRIBUTING.md](../CONTRIBUTING.md).
 
+- Agent sessions run each suite as its own background command — the
+  harness's background facility attached to the `make` invocation
+  itself — never a launcher shell wrapping the launches with `&`:
+  the launcher completes in seconds, the make processes run
+  detached (re-parented), and the session receives no completion
+  notification for the real suites — it sits idle until woken and
+  can only hand-roll a poll loop (`while kill -0 <pid>; do sleep
+  20; done`), exactly what the background facility exists to
+  replace. The `wait`-based blocks CONTRIBUTING.md carries are
+  written for an interactive shell, where `wait` blocks the human —
+  an agent following them verbatim is the recorded stumble.
+  (opk-agent-feedback#235, three sessions) (RM-0252)
+
 ## Executable bits, index modes, staging
 
 Executable bits live in the **git index** (issue #123): commit anything
@@ -394,6 +407,20 @@ only on a world-readable home; the heal commands are sudo-gated
 either way): proceed, and treat an actual git-permission failure,
 never an unverifiable heal state, as the signal; agent worktrees
 are the self-sufficient fallback.
+
+- A worktree branch created from `origin/master` tracks it
+  (`branch.<name>.merge = refs/heads/master`; on a kit-managed
+  checkout the write fails as expected kit noise, leaving the
+  branch with no usable upstream) — a bare `git push` from such a
+  branch either refuses with git's hint naming the forbidden `-u`
+  form, or refuses on the name mismatch with a hint naming
+  `HEAD:master`, or — under `push.default=upstream` — pushes the
+  feature HEAD onto master outright. Push worktree branches with
+  the explicit refspec (`git push origin
+  HEAD:refs/heads/<branch>`): it needs no upstream, writes no
+  `.git/config`, and covers every state; `git status` reading "up
+  to date with 'origin/master'" on a feature branch is the tell.
+  (opk-agent-feedback#54, three sessions) (RM-0251)
 
 **PR creation.** The agent creates the PR against `master` in every
 mode. The PR body is written at CREATION, before any review runs —

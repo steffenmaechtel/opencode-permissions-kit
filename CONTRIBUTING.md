@@ -4,6 +4,10 @@ Thanks for your interest in the opencode permissions kit. This page explains
 how to work on the code. For what the kit does, see the
 [README](README.md) and the [documentation index](docs/README.md).
 
+This guide is written for human contributors. An agent session's execution
+mechanics — gate chains, agent-side e2e invocation, CI watch, review loops —
+live in [agent/](agent/README.md), with `AGENTS.md` as the entry point.
+
 ## Workflow
 
 1. Create a feature branch off `master`: `feature/<name>`.
@@ -155,13 +159,13 @@ make e2e-rootless      # docker-rootless daemon suite (needs systemd-in-containe
   echo "e2e=$R1 e2e-rootless=$R2 e2e-ddev=$R3"
   ```
 
-- Background e2e during a review fan-out is a sanctioned combination
-  (validated in PR #515): the suites write only untracked paths
-  (`tests/e2e/cache/`, `tests/e2e/dumps/`), the reviewers read tracked
-  files — start them after the fan-out's checkout-sabotage window
-  closes (agent/gates.md names the e2e suite a same-class tree
-  reader), and e2e debt owed by the wave discharges inside the wave's
-  wall-clock.
+- Background e2e while a review runs is a sanctioned combination
+  (validated in PR #515) — the suites write only untracked paths
+  (`tests/e2e/cache/`, `tests/e2e/dumps/`) while reviewers read
+  tracked files, and e2e debt owed by a wave discharges inside the
+  wave's wall-clock. The fan-out mechanics — sabotage windows and
+  when the suites may start — are agent-session rules and live in
+  agent/gates.md (the e2e suite as a same-class tree reader).
 
 - A red e2e lane that fails in a **build step** (`[N/M] RUN` while the
   Docker image builds, before any repo content executes) is an upstream

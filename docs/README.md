@@ -61,3 +61,5 @@ Everything that is not user documentation lives outside this folder:
 - `.agents/skills/` — loadable agent procedures
 - [`internal/`](../internal/README.md) — maintainer process, design records,
   review evidence
+- [`CONTRIBUTING.md`](../CONTRIBUTING.md) — contributor docs for humans
+  (workflow, tests, e2e); agent-execution mechanics live in `agent/`
