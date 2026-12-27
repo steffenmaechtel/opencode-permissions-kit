@@ -16,7 +16,8 @@ archived corpus of the repo-file era lives at tag `review-corpus`
   it is the commission record.
 - **Render-output work comes only through the convergence program's
   cases** (#943, #1071, #1073, #1075, #1076 — all closed in
-  sequence, the ledger #1056 with them on 2026-12-17; the record:
+  sequence over 2026-12-14 → 17, the ledger #1056 with them at the
+  close, 2026-12-17; the record:
   [internal/records/render-output-convergence.md](../records/render-output-convergence.md)):
   per-cluster render commissions are retired, and render findings
   from other cases' rounds become recorded residuals, not new cases
