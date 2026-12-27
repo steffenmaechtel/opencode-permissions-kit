@@ -378,7 +378,7 @@ one_scratch() { # $1 interval  $2 next  -> fresh tree with RM-9001 active
 one_scratch 1m 2026-06-01 v1
 SCRATCH=$VSCRATCH
 T=2026-06-15
-run_revisit RM-9001 clean "still pinned upstream"
+run_revisit RM-9001 clean "pinned"
 M=$(meta_path "$VSCRATCH" RM-9001)
 if [ "$RC" -eq 0 ] && contains "$OUT" "RM-9001: clean" &&
     contains "$OUT" "1m -> 6m" && contains "$OUT" "next-revisit 2026-12-15" &&
@@ -386,7 +386,7 @@ if [ "$RC" -eq 0 ] && contains "$OUT" "RM-9001: clean" &&
     line_is "$M" "next-revisit: 2026-12-15" &&
     line_is "$M" "reviewed: 2026-05-01" &&
     line_is "$M" \
-        "- 2026-06-15 revisit clean — still pinned upstream (interval 1m -> 6m, next 2026-12-15)."; then
+        "- 2026-06-15 revisit clean — pinned (interval 1m -> 6m, next 2026-12-15)."; then
     pass "V1 clean ladder: interval bumped, next from the revisit date"
 else
     fail "V1 clean ladder: wrong update, rc=$RC: $OUT"
@@ -423,9 +423,10 @@ run_revisit RM-9001 findings "upstream dropped the flag"
 if [ "$RC" -eq 0 ] &&
     line_is "$(meta_path "$VSCRATCH" RM-9001)" "revisit-interval: 1m" &&
     line_is "$(meta_path "$VSCRATCH" RM-9001)" "next-revisit: 2026-07-15" &&
-    line_is "$(meta_path "$VSCRATCH" RM-9001)" \
-        "- 2026-06-15 revisit findings — upstream dropped the flag (interval reset to 1m from 6m, next 2026-07-15)."; then
-    pass "V3 findings: reset to 1m, note in the log line"
+    grep -qF -- "upstream dropped the flag" "$(meta_path "$VSCRATCH" RM-9001)" &&
+    grep -qF -- "(interval reset to 1m from 6m, next 2026-07-15)." \
+        "$(meta_path "$VSCRATCH" RM-9001)"; then
+    pass "V3 findings: reset to 1m, note in the log entry"
 else
     fail "V3 findings reset: wrong update, rc=$RC: $OUT"
 fi
@@ -1424,13 +1425,13 @@ fi
 # V30. #1235 ratchet leg: a planted over-long note leaves ZERO lines
 #      over the ratchet budget after the script runs. The note is
 #      multibyte-dense on purpose: one unit ('—w ') is 5 bytes but
-#      3 characters, so a wrap counting CHARACTERS instead of bytes
-#      fills lines to the full 118-character budget -- with these
-#      units up to ~178 bytes per line, well past the 120-byte
-#      ratchet -- this pin discriminates the byte-vs-column trap --
-#      and the trailing space-free token exercises the hard-split
-#      path (a single 200-byte token cannot stay inside the budget as
-#      one word).
+#      3 characters, so a wrap counting CHARACTERS ONLY -- blind to
+#      the byte cap of the dual budget -- fills lines to the full
+#      78-character width, up to ~130 bytes per line over the
+#      120-byte ratchet -- this pin discriminates the byte-blind
+#      arm -- and the trailing space-free token exercises the
+#      hard-split path (a single 200-byte token cannot stay inside
+#      the budget as one word).
 one_scratch 1m 2026-06-01 v30
 SCRATCH=$VSCRATCH
 T=2026-06-15
@@ -1454,18 +1455,46 @@ fi
 #      payload verbatim (no glob expansion at the case word, the
 #      command substitution or the fixed-string assert;
 #      conventions.md shell-security rule 6: payload attempts are
-#      unit-tested). Single-spaced note -> byte-identical entry.
+#      unit-tested). The entry wraps at the 78-character house width
+#      (the payload plus date and suffix exceed it), so the payload
+#      rides verbatim inside the wrapped entry.
 one_scratch 1m 2026-06-01 v31
 SCRATCH=$VSCRATCH
 T=2026-06-15
 run_revisit RM-9001 clean '* [a-z]? -- $PATH `x` %s'
 M=$(meta_path "$VSCRATCH" RM-9001)
 if [ "$RC" -eq 0 ] &&
-    line_is "$M" \
-        '- 2026-06-15 revisit clean — * [a-z]? -- $PATH `x` %s (interval 1m -> 6m, next 2026-12-15).'; then
+    grep -qF -- '* [a-z]? -- $PATH `x` %s' "$M" &&
+    grep -qF -- '(interval 1m -> 6m, next 2026-12-15).' "$M"; then
     pass "V31 payload note: glob metacharacters stay literal through the wrap gate"
 else
     fail "V31 payload note: expected rc=0 with the payload verbatim, got rc=$RC: $OUT"
+fi
+
+# V32. the character cap of the dual budget (maintainer call
+#      2026-12-27): an ASCII evidence-scale note wraps so that NO
+#      line exceeds the 80-column house mark -- a wrap honoring only
+#      the 118-byte cap would render this note as a single 160-char
+#      line, and this pin reds on exactly that arm. Unwrap identity:
+#      joining the entry's lines (bullet and indent stripped) must
+#      reproduce the note-plus-suffix string byte-identically.
+one_scratch 1m 2026-06-01 v32
+SCRATCH=$VSCRATCH
+T=2026-06-15
+V32NOTE=$(printf 'word%.0s ' $(seq 1 40)) && V32NOTE=${V32NOTE% }
+run_revisit RM-9001 clean "$V32NOTE"
+M=$(meta_path "$VSCRATCH" RM-9001)
+V32OVER=$(LC_ALL=C awk '
+    length > 80 { c++ }
+    END { print c + 0 }
+' "$M")
+V32UNWRAP=$(sed -n '/^- 2026-06-15 revisit clean/,/^\$/p' "$M" |
+    sed 's/^- //; s/^  //' | tr '\n' ' ' | sed 's/ $//')
+V32WANT="2026-06-15 revisit clean — $V32NOTE (interval 1m -> 6m, next 2026-12-15)."
+if [ "$RC" -eq 0 ] && [ "$V32OVER" = 0 ] && [ "$V32UNWRAP" = "$V32WANT" ]; then
+    pass "V32 char cap: zero lines over 80 columns, unwrap identity holds"
+else
+    fail "V32 char cap: rc=$RC over-80-columns lines=$V32OVER unwrap-mismatch"
 fi
 
 # ------------------------------------------------------------- summary
