@@ -162,7 +162,10 @@ the external fact still holds. The mechanical half is scripted —
 `sh scripts/rules-revisit.sh RM-NNNN clean|findings ["note"]` bumps
 the ladder (clean: up one step, 2y max; findings: reset to 1m),
 computes the next date calendar-correct from the revisit day itself,
-and appends one review-log line. A revisit log line is not an
+and appends one review-log entry, auto-wrapped to the house shape
+(byte budget, event keyword on line 1, 2-space continuations,
+interval suffix unbroken — long evidence notes need no hand-wrapping,
+#1235). A revisit log line is not an
 approval — `reviewed:` stays with the maintainer; an approval or
 re-approval re-anchors `next-revisit` to the approval date +
 interval (decided 2026-11-17, #579 a A1). A `findings`
