@@ -287,16 +287,17 @@ The cycle's own assertions are DERIVED at cycle-build time, never
 drafted from memory of the wave's prose: the red-discriminator
 string comes from the pin's FAIL branch — the suite source's own
 `fail()` call, in the shape the harness actually renders (the unit
-harness prints `FAIL  msg` — two spaces, no colon, ANSI-colored,
-with the SGR wrapper sitting between FAIL and the message, so no
-pattern spanning that boundary matches and the discriminator is
-the message tail; mini-suite echoes print `FAIL: msg`; the tree
-carries both idioms, and a prefix drafted from the wrong one
-matches nothing exactly when the sabotage works) — and the expected
-construct count comes from grepping the COMMITTED state (a sibling
-arm can share the construct text; a remembered count fails against
-a correctly restored tree). A PASS-side phrase as the red assertion is the
-silence trap: the PASS row never renders on a red run, so the
+harness prints `FAIL  msg` — two spaces, no colon, ANSI-colored:
+the SGR red wraps FAIL, the reset code sits between FAIL and the
+message, so no pattern spanning that boundary matches and the
+discriminator is the message tail; mini-suite echoes print
+`FAIL: msg`; the tree carries both idioms, and a prefix drafted
+from the wrong one matches nothing exactly when the sabotage
+works) — and the expected construct count comes from grepping the
+COMMITTED state (a sibling arm can share the construct text; a
+remembered count fails against a correctly restored tree). A
+PASS-side phrase as the red assertion is the silence trap: the
+PASS row never renders on a red run, so the
 assertion fails exactly when the sabotage succeeds. Three waves
 broke cycles mid-run on these legs — a PASS-side grep, a remembered
 count of 3 over a restored 4, a drafted `FAIL:` prefix against the
@@ -340,16 +341,23 @@ sits between FAIL and the message) — the discriminator is the
 expected-red message tail, grepped excluding PASS rows (the word
 FAIL can sit inside a PASS row's own message text, so a bare-FAIL
 count overcounts green rows: `grep FAIL log | grep -vc PASS`). A
-log that captured raw control bytes — NUL from tool output, raw C1
-bytes in the grepped rows — goes BINARY-classified by grep: row
+log that captured raw control bytes goes BINARY-classified by grep
+in two shapes with different tells (probed 2026-12-27, GNU grep
+3.11): a NUL byte anywhere suppresses the whole row stream — row
 output and every pipe consumer read empty while `grep -q` and `grep
 -c` keep working, so a row-shaped probe that reads empty over a log
 whose `-q` is green re-runs with `grep -a` before any vacuity
-verdict (the tree already runs that idiom on its logs:
-doctor_roots_append in sh/doctor-core.sh, the heal log pins in
-tests/unit/test-git-heal-core.sh). An OBSERVATION pipeline never
-reads a counted 0 as absence before its selector proves it
-selected: a visibility leg — the selected row echoed, a
+verdict; a raw C1 byte in a grepped row swallows exactly that row —
+every clean row flows, `grep -c` stays true, and the poisoned
+expected-red row vanishes WITHOUT the emptiness tell: the tell is
+the stderr "binary file matches" note (row-output mode fires it
+whenever a matching row is suppressed; `-c` mode fires nothing) or
+the rows-delivered versus `grep -c` reconciliation (probed: 2000
+rows delivered, the count 2001). The tree already runs the `-a`
+idiom on its logs: doctor_roots_append in sh/doctor-core.sh, the
+heal log pins in tests/unit/test-git-heal-core.sh). An OBSERVATION
+pipeline never reads a counted 0 as absence before its selector
+proves it selected: a visibility leg — the selected row echoed, a
 selector-hit count asserted ≥ 1 — precedes the absence leg (the
 observation-side twin of the capture-side empty-capture tell,
 conventions.md "Fail-loud detector sweeps"). A post-hoc scanner
