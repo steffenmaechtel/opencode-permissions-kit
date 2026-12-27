@@ -22,8 +22,14 @@
 # Feb 28), via python3 stdlib (required contributor tool,
 # tests/check-host.sh).
 #
-# The meta's review log gains exactly one line ("- DATE revisit
-# clean/findings -- ..."). A revisit log line is NOT an approval:
+# The meta's review log gains exactly one entry ("- DATE revisit
+# clean/findings -- ..."), auto-wrapped to the house log shape so the
+# ratchet-scoped meta files stay green by construction (#1235): the
+# budget counts BYTES (the ratchet measures LC_ALL=C byte lengths --
+# an em-dash costs 3), the event keyword stays on line 1,
+# continuations carry the 2-space indent, the interval suffix stays
+# unbroken, and a short entry stays one line. A revisit log line is
+# NOT an approval:
 # the reviewed: field stays with the maintainer (the audit's
 # invariant 9 pairs approvals only). Nothing else in the file is
 # touched, and the rewrite lands only after every field change was
@@ -168,12 +174,100 @@ grep -q '^## Review log$' "$META" || die "$ID: no '## Review log' section"
 
 if [ "$VERDICT" = clean ]; then
     [ -z "$NOTE" ] && NOTE='rationale holds'
-    LOG="$TODAY revisit clean — $NOTE (interval $iv -> $NEW, next $NEXT)."
+    BODY="$TODAY revisit clean — $NOTE"
+    SUF="(interval $iv -> $NEW, next $NEXT)."
 else
-    LOG="$TODAY revisit findings — $NOTE (interval reset to 1m from $iv, next $NEXT)."
+    BODY="$TODAY revisit findings — $NOTE"
+    SUF="(interval reset to 1m from $iv, next $NEXT)."
 fi
 
-# rewrite: both frontmatter fields replaced exactly once, log line
+# wrap the entry to the house log shape (#1235): a ratchet-scoped
+# meta file must stay green BY CONSTRUCTION, not by hand-wrapping --
+# every bulk revisit wave used to pay one red test-line-length cycle
+# for its hand-wrapped entries. The budget is BYTE width on the line
+# content: the ratchet measures LC_ALL=C byte lengths (the em-dash
+# alone costs 3), so a column-based budget would redden the gate
+# exactly on the multibyte-heavy notes -- the wrap counts the same
+# unit the gate counts. Greedy word fill: line 1 carries the bullet
+# and the event keyword, continuations the 2-space indent, the
+# interval suffix travels as ONE unbreakable token (a split inside it
+# would break the suffix shape), and a single token longer than the
+# budget (a space-free URL, say) is hard-split at CHARACTER
+# boundaries -- byte-aware, so a multibyte character is never cut in
+# half. The budget is 118 content bytes: with the bullet on line 1
+# and the 2-space indent on continuations that is the ratchet's exact
+# 120-byte ceiling -- entries that already fit inside the ratchet
+# keep their single-line shape byte-identical (the short-entry corpus
+# carries one-liners up to 119 bytes), and only entries genuinely
+# over the ratchet re-flow.
+WRAP_BUDGET=118
+WRAP=$(
+    "$PY" - "$WRAP_BUDGET" "$BODY" "$SUF" <<'PYEOF'
+import sys
+
+budget = int(sys.argv[1])
+body = sys.argv[2]
+suffix = sys.argv[3]
+
+
+def blen(s):
+    return len(s.encode("utf-8"))
+
+
+pieces = []
+for tok in body.split(" ") + [suffix]:
+    if not tok:
+        continue
+    if blen(tok) <= budget:
+        pieces.append(tok)
+        continue
+    cur = ""
+    for ch in tok:
+        if blen(cur + ch) > budget:
+            pieces.append(cur)
+            cur = ch
+        else:
+            cur += ch
+    pieces.append(cur)
+
+lines = []
+cur = ""
+for p in pieces:
+    if not cur:
+        cur = p
+    elif blen(cur) + 1 + blen(p) <= budget:
+        cur = cur + " " + p
+    else:
+        lines.append(cur)
+        cur = p
+lines.append(cur)
+out = ["- " + lines[0]]
+for ln in lines[1:]:
+    out.append("  " + ln)
+print("\n".join(out))
+PYEOF
+) || die "$ID: log entry wrap failed"
+
+# the wrap validates its own shape BEFORE anything is built (fail
+# loud): the first line must open with the bullet, the revisit date
+# and the event keyword -- which also rules out the doubled marker
+# ("- - DATE") a hand-wrap helper once produced --, every line must
+# stay inside the byte budget (bullet/indent included, budget + 2),
+# and the interval suffix must survive whole on one line.
+WFIRST=${WRAP%%"$NL"*}
+WLAST=${WRAP##*"$NL"}
+case $WFIRST in
+    "- $TODAY revisit $VERDICT —"*) ;;
+    *) die "$ID: wrapped log entry lost its first-line shape" ;;
+esac
+printf '%s\n' "$WRAP" | LC_ALL=C awk -v lim=$((WRAP_BUDGET + 2)) '
+    length > lim { bad = 1 }
+    END { exit bad }
+' || die "$ID: wrapped log entry exceeds the byte budget"
+printf '%s\n' "$WRAP" | grep -qF -- "$SUF" ||
+    die "$ID: wrapped log entry split the interval suffix"
+
+# rewrite: both frontmatter fields replaced exactly once, log entry
 # appended, everything validated BEFORE anything is written back;
 # the write goes through the original inode so owner/mode/ACL
 # survive (kit-managed checkout, 2026-11-17)
@@ -190,7 +284,7 @@ awk -v iv="revisit-interval: $NEW" -v nr="next-revisit: $NEXT" '
     rm -f "$TMP"
     die "$ID: frontmatter fields not found exactly once"
 }
-printf '%s\n' "- $LOG" >>"$TMP"
+printf '%s\n' "$WRAP" >>"$TMP"
 
 sed -n '2,/^---$/p' "$TMP" | grep -qx "revisit-interval: $NEW" ||
     {
@@ -202,7 +296,7 @@ sed -n '2,/^---$/p' "$TMP" | grep -qx "next-revisit: $NEXT" ||
         rm -f "$TMP"
         die "$ID: rewrite check failed (next-revisit)"
     }
-[ "$(tail -n 1 "$TMP")" = "- $LOG" ] ||
+[ "$(tail -n 1 "$TMP")" = "$WLAST" ] ||
     {
         rm -f "$TMP"
         die "$ID: rewrite check failed (log line)"
@@ -230,4 +324,4 @@ cat "$TMP" >"$META" || {
 }
 
 echo "$ID: $VERDICT — interval $iv -> $NEW, next-revisit $NEXT" \
-    "(from revisit date $TODAY); review log +1 line"
+    "(from revisit date $TODAY); review log +1 entry"

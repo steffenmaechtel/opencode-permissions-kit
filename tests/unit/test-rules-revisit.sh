@@ -21,7 +21,11 @@
 # Revisit pins: clean bumps the ladder and computes the next date
 # from the REVISIT date -- never from the stale due date;
 # 2y is the max; findings resets to 1m and requires a note; notes
-# stay single-line; unknown and retired metas are refused; corrupt
+# stay single-line; long notes are auto-wrapped to the house entry
+# shape -- the appended entry is multi-line with the event keyword on
+# line 1 and the interval suffix intact, and a planted over-long note
+# leaves zero lines over the ratchet budget (#1235); unknown and
+# retired metas are refused; corrupt
 # frontmatter (bad or missing status, duplicated or missing fields)
 # dies loud with the meta untouched; an unparsable revisit date dies
 # loud inside the date math; month
@@ -1379,6 +1383,66 @@ fi
 #      construct's presence pinned directly).
 check_live "V28 guard line live in rules-revisit.sh" \
     "$REPO_ROOT/scripts/rules-revisit.sh" -qF '[ -L "$TMP" ]'
+
+# V29. #1235: an evidence-scale note is auto-wrapped to the house log
+#      shape -- the appended entry is multi-line, the event keyword
+#      stays on line 1 (the assert keys on '- DATE revisit clean',
+#      so the doubled marker '- - DATE' a hand-wrap helper once
+#      produced cannot survive), every continuation carries exactly
+#      the 2-space indent, and the interval suffix survives whole on
+#      one line.
+one_scratch 1m 2026-06-01 v29
+SCRATCH=$VSCRATCH
+T=2026-06-15
+run_revisit RM-9001 clean \
+    "probe evidence: pinned construct survived the sabotage cycle; \
+sibling sweep found both twin sites; restored bytes matched the \
+committed state and the lane stayed green"
+M=$(meta_path "$VSCRATCH" RM-9001)
+V29ENTRY=$(sed -n '/^- 2026-06-15 revisit clean —/,$p' "$M")
+V29LINES=$(printf '%s\n' "$V29ENTRY" | wc -l | tr -d ' ')
+V29SHAPE=1
+case $(printf '%s\n' "$V29ENTRY" | head -n 1) in
+    "- 2026-06-15 revisit clean —"*) ;;
+    *) V29SHAPE=0 ;;
+esac
+# a line that is neither the bullet opener nor a 2-space continuation
+# breaks the house indent (printf pipes the entry -- an absence leg
+# over a multiline string goes through stdin, never a file operand)
+printf '%s\n' "$V29ENTRY" | grep -vE '^- |^  ' >/dev/null && V29SHAPE=0
+printf '%s\n' "$V29ENTRY" |
+    grep -qF -- "(interval 1m -> 6m, next 2026-12-15)." || V29SHAPE=0
+if [ "$RC" -eq 0 ] && [ "$V29SHAPE" = 1 ] && [ "$V29LINES" -ge 2 ]; then
+    pass "V29 auto-wrap: multi-line entry, keyword on line 1, indent 2, suffix intact"
+else
+    fail "V29 auto-wrap: rc=$RC lines=$V29LINES shape=$V29SHAPE entry: $V29ENTRY"
+fi
+
+# V30. #1235 ratchet leg: a planted over-long note leaves ZERO lines
+#      over the ratchet budget after the script runs. The note is
+#      multibyte-dense on purpose: one unit ('—w ') is 5 bytes but
+#      3 characters, so a wrap counting COLUMNS instead of bytes
+#      pushes ~76-column lines past the 120-byte ratchet -- this pin
+#      discriminates the byte-vs-column trap -- and the trailing
+#      space-free token exercises the hard-split path (a single
+#      200-byte token cannot stay inside the budget as one word).
+one_scratch 1m 2026-06-01 v30
+SCRATCH=$VSCRATCH
+T=2026-06-15
+V30NOTE=$(printf -- '—w %.0s' $(seq 1 60))$(printf 'u%.0s' $(seq 1 200))
+run_revisit RM-9001 clean "$V30NOTE"
+M=$(meta_path "$VSCRATCH" RM-9001)
+V30OVER=$(LC_ALL=C awk '
+    { sub(/^[[:space:]]+/, "") }
+    length > 120 { c++ }
+    END { print c + 0 }
+' "$M")
+if [ "$RC" -eq 0 ] && [ "$V30OVER" = 0 ] &&
+    line_is "$M" "next-revisit: 2026-12-15"; then
+    pass "V30 ratchet leg: zero over-budget lines after the wrap"
+else
+    fail "V30 ratchet leg: rc=$RC over-budget lines=$V30OVER"
+fi
 
 # ------------------------------------------------------------- summary
 suite_done "rules-revisit pins"
