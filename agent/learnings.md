@@ -435,11 +435,16 @@ empty-match greps (`grep … || true` where empty output is rc 1), `IFS= read
   `cmp`-ing the output discriminated. Idiom matrix:
   [conventions.md](conventions.md#formatting-shfmt) "Formatting (shfmt)".
 - **Trust the file, not your memory of the edit** (2026-11-15, two
-  sessions) — re-grep the construct before building a sabotage patch:
+  sessions; the sabotage arm refined 2026-12, three sessions —
+  opk-agent-feedback#348) — re-grep the MUTATION PATTERN before
+  building a sabotage patch, never only a construct substring:
   shfmt had reformatted the anchor text the writer remembered typing
   (`#519`, first-cycle assert-fail; a live instance of the PR #441
-  wipe class AGENTS.md names); and after a non-trivial edit to a
-  Python file, parse and read before trusting the edit rc
+  wipe class AGENTS.md names), and a substring pre-check still
+  blesses the cycle after the reshape while the sed lands nowhere —
+  the vacuous-green arm and its derivation rule live in
+  agent/gates.md, sabotage verification; and after a non-trivial
+  edit to a Python file, parse and read before trusting the edit rc
   (`python3 -c "import ast; ast.parse(open(<f>).read())"` plus the
   diff hunk — a lenient edit match mis-indented 8-vs-12 spaces in
   tui-register.py and 12 test rows caught it immediately, `#513`
