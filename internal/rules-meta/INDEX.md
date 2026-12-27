@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 45 review-pending · next due 2026-12-06**
+**252 metas · 247 active · 5 retired · 51 review-pending · next due 2026-12-06**
 
 ## Actionable
 
 - **Review pending:** RM-0235, RM-0236, RM-0237, RM-0238, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246, RM-0247, RM-0248, RM-0249, RM-0250, RM-0251, RM-0252
-- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0160 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0154 (2026-12-11), RM-0234 (2026-12-11), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0153 (2026-12-24), RM-0164 (2026-12-24), RM-0183 (2026-12-24), RM-0218 (2026-12-24), RM-0087 (2026-12-25), RM-0092 (2026-12-25), RM-0114 (2026-12-25), RM-0116 (2026-12-25), RM-0202 (2026-12-26), RM-0170 (2026-12-27)
+- **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0154 (2026-12-11), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0153 (2026-12-24), RM-0164 (2026-12-24), RM-0183 (2026-12-24), RM-0087 (2026-12-25), RM-0092 (2026-12-25), RM-0114 (2026-12-25), RM-0116 (2026-12-25), RM-0202 (2026-12-26), RM-0073 (2026-12-27), RM-0079 (2026-12-27), RM-0088 (2026-12-27), RM-0089 (2026-12-27), RM-0124 (2026-12-27), RM-0160 (2026-12-27), RM-0170 (2026-12-27), RM-0218 (2026-12-27), RM-0229 (2026-12-27), RM-0234 (2026-12-27)
 
 ## AGENTS.md
 
@@ -223,7 +223,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0229](0/2/2/RM-0229.md) | Kit vintages before 0.0.29 are | active | approved | 6m | 2027-06-05 |
+| [RM-0229](0/2/2/RM-0229.md) | Kit vintages before 0.0.29 are | active | **amended — pending** | 6m | 2027-06-05 |
 
 ## agent/docs-loop.md
 
@@ -326,7 +326,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0124](0/1/2/RM-0124.md) | Track selection is mechanical | active | approved | 1m | 2027-01-05 |
+| [RM-0124](0/1/2/RM-0124.md) | Track selection is mechanical | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0125](0/1/2/RM-0125.md) | Round typing names what | active | approved | 6m | 2027-06-05 |
 | [RM-0169](0/1/6/RM-0169.md) | A release PR is shipped-track | retired | approved | 1m | 2026-12-17 |
 
@@ -396,7 +396,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0072](0/0/7/RM-0072.md) | Every snapshot-scope review records | active | approved | 6m | 2027-06-05 |
-| [RM-0073](0/0/7/RM-0073.md) | Distinguish two dates in | active | approved | 1m | 2026-12-17 |
+| [RM-0073](0/0/7/RM-0073.md) | Distinguish two dates in | active | **amended — pending** | 1m | 2026-12-17 |
 
 ### Verification duty
 
@@ -420,7 +420,7 @@
 | [RM-0076](0/0/7/RM-0076.md) | Every finding class that can | active | approved | 6m | 2027-05-20 |
 | [RM-0077](0/0/7/RM-0077.md) | Root-script behavior changes owe | active | approved | 6m | 2027-05-20 |
 | [RM-0078](0/0/7/RM-0078.md) | Record the environment in | active | approved | 1m | 2026-12-17 |
-| [RM-0079](0/0/7/RM-0079.md) | A disposition claim | active | approved | 6m | 2027-05-20 |
+| [RM-0079](0/0/7/RM-0079.md) | A disposition claim | active | **amended — pending** | 6m | 2027-05-20 |
 | [RM-0113](0/1/1/RM-0113.md) | The debt's due date splits | active | approved | 1m | 2026-12-20 |
 
 ### Review focus: shipped code first, pins at a floor
@@ -441,8 +441,8 @@
 | [RM-0085](0/0/8/RM-0085.md) | Reviewer prompts for recurring blind-spot | active | approved | 6m | 2027-05-20 |
 | [RM-0086](0/0/8/RM-0086.md) | Checkpoint discipline: each reviewer agent | active | approved | 6m | 2027-05-20 |
 | [RM-0087](0/0/8/RM-0087.md) | Med-tier diff-scope rounds: ~8 | active | **amended — pending** | 6m | 2027-06-05 |
-| [RM-0088](0/0/8/RM-0088.md) | High-tier snapshot-scope passes: ~15 | active | approved | 6m | 2027-05-20 |
-| [RM-0089](0/0/8/RM-0089.md) | Release-critical high-tier passes: | active | approved | 6m | 2027-05-20 |
+| [RM-0088](0/0/8/RM-0088.md) | High-tier snapshot-scope passes: ~15 | active | **amended — pending** | 6m | 2027-05-20 |
+| [RM-0089](0/0/8/RM-0089.md) | Release-critical high-tier passes: | active | **amended — pending** | 6m | 2027-05-20 |
 | [RM-0090](0/0/9/RM-0090.md) | Final chat answers are | active | approved | 6m | 2027-06-05 |
 | [RM-0092](0/0/9/RM-0092.md) | Checkpoint files timestamp every subagent | active | **amended — pending** | 6m | 2027-05-20 |
 | [RM-0108](0/1/0/RM-0108.md) | Fan-out is staged, never launched | active | **amended — pending** | 6m | 2027-05-26 |
