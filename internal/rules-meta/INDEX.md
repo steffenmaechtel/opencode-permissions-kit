@@ -382,7 +382,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0241](0/2/4/RM-0241.md) | Render-output findings of the raw-interpolation… | active | **pending** | 1m | 2027-01-14 |
-| [RM-0242](0/2/4/RM-0242.md) | The class's only drain is the convergence… | active | **pending** | 1m | 2027-01-14 |
+| [RM-0242](0/2/4/RM-0242.md) | The class's drain was the convergence sequence | active | **pending** | 1m | 2027-01-14 |
 
 ### Who records what
 
