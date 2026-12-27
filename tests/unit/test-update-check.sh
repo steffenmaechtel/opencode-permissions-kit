@@ -525,9 +525,9 @@ grep -q 'sh/update-check.sh' "$WRAPPER_CORE" &&
 grep -q 'KIT_UPDATE_NOTE=\$(kit_update_daily_note' "$WRAPPER_CORE" &&
     pass "wrapper: banner note rides kit_update_daily_note" ||
     fail "wrapper: banner note call missing"
-grep -q '\[ "\$HEADLESS" != true \] && \[ -f /usr/local/lib/opencode-permissions-kit/sh/update-check.sh \]' "$WRAPPER_CORE" &&
-    pass "wrapper: check guarded to interactive starts (headless never runs it)" ||
-    fail "wrapper: interactive guard missing"
+grep -q '\[ "\$HEADLESS" != true \] && \[ -f "\$_uc_lib" \] && \[ -r "\$_uc_lib" \]; then' "$WRAPPER_CORE" &&
+    pass "wrapper: check guarded to interactive starts + a readable lib (headless/damaged never run it)" ||
+    fail "wrapper: interactive+readable guard missing (#1226 a S1)"
 
 echo "-- wiring: status.sh Core row --"
 grep -q 'ui_kv_warn "kit update" "new kit' "$STATUS_CORE" &&

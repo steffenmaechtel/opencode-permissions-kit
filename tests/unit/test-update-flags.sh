@@ -1600,6 +1600,12 @@ if [ "$(live_src "$UPDATE" | grep -c '\[ -r "' || true)" -eq 11 ]; then
 else
     fail "readability joins: update.sh gate count drifted (want 11) (#1172 U4, #946 class)"
 fi
+# LINE counting is the explicit per-pin decision, with the same disclosed
+# composition caveat the sibling #946 pin in test-status-core.sh carries:
+# a rogue `[ -r "` glued onto an already-counting line (or one clause of
+# a future two-joins-on-one-line edit) keeps this count green. The
+# behavioral backstops below narrow that window: leg B reds on
+# resolver-join deletion, leg A on the elif arm's row/exit.
 _uc_core="$(sed -n '/^UPDATE_CORE="\$SCRIPT_DIR/,/^fi$/p' "$UPDATE")"
 if [ -n "$_uc_core" ]; then
     pass "#1172 U4: the UPDATE_CORE resolver block extractable (drive substrate)"
@@ -1607,7 +1613,7 @@ else
     fail "#1172 U4: the UPDATE_CORE resolver block not extractable (anchor drift?)"
 fi
 if [ "$(id -u)" -eq 0 ]; then
-    echo "skip: #1172 U4 mode-000 legs are vacuous for root (-r is vacuously true — L4 marking duty)"
+    echo "  SKIP  #1172 U4 mode-000 legs (uid 0 reads through 000; needs non-root)"
 else
     UCR="$(mktemp -d)"
     # Layout mirrors the block's resolution shape: the checkout candidate
@@ -1662,6 +1668,11 @@ else
     fi
     rm -rf "${UCR:?}"
 fi
+# W2: the refusal row's operand renders through the A4 strip twin (the
+# _lib_disp shape the else arm carries; #1226 a W2). The leg A assertion
+# above pins the message fragment; this pins the strip construct.
+check_live "update-core refusal row strips its operand (A4 twin, #1226 a W2)" \
+    "$UPDATE" -Fq '_uc_disp="$(printf'
 
 # --- umask skip is loud like its sudoers twin (#211 a F6) ---------------------------
 # A missing $FILES_ROOT/etc/umask.sh used to skip the umask re-deploy

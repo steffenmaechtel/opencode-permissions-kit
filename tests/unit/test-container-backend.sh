@@ -958,6 +958,17 @@ check_live "socket-ready row renders the twin (row pin, #1076 pr 3)" \
 check_live "socket-recorded row renders the twin (row pin, #1076 pr 3)" \
     "$SETUP" -Fq "Socket (recorded for the wrapper's re-probe): \$_sock_show"
 
+# --- #1226 a S2: the setup-container-backend lib loops join -r ----------------
+# Counted (a 2-site class: the ui.sh and log.sh candidate loops) over
+# live_src — a commented-out join must not count (conventions
+# "Source-counting pins").
+_scb_joins="$(live_src "$SETUP" | grep -c 'if \[ -f "\$cand" \] && \[ -r "\$cand" \]' || true)"
+if [ "${_scb_joins:-0}" -eq 2 ]; then
+    pass "lib resolver loops join -r (both candidate loops; #1226 a S2)"
+else
+    fail "setup-container-backend resolver joins drifted (got=${_scb_joins:-0} want=2) (#1226 a S2)"
+fi
+
 # Log spot pin: the linger-failed row through the REAL log() (no stub —
 # stubs bypass the channel scrub and prove nothing, the _1076_log_out
 # shape). Hostile bytes ride the OPENCODE_USER seam; the double

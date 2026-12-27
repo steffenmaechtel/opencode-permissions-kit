@@ -507,7 +507,9 @@ LIBDIR="/usr/local/lib/opencode-permissions-kit"
 # Best-effort shared logger (/var/log/opencode-permissions-kit/). No-op if
 # the helper is missing — logging must never break the install.
 log() { :; }
-if [ -f "$SCRIPT_DIR/opencode-permissions-kit-lib/sh/log.sh" ]; then
+# -r joins -f (#946, the resolver class; #1226 a S4).
+if [ -f "$SCRIPT_DIR/opencode-permissions-kit-lib/sh/log.sh" ] &&
+    [ -r "$SCRIPT_DIR/opencode-permissions-kit-lib/sh/log.sh" ]; then
     . "$SCRIPT_DIR/opencode-permissions-kit-lib/sh/log.sh"
 fi
 
@@ -516,7 +518,10 @@ fi
 # (the failed test's exit status trips errexit) — a diagnostic beats a
 # mysterious early exit (review 0.0.39b C2).
 kit_source() {
-    if [ -f "$1" ]; then
+    # -r joins -f (#946, the resolver class; #1226 a S4): a found-but-
+    # unreadable shipped lib takes the named die below too (the row says
+    # "missing" for both causes — the path is shown, the outcome loud).
+    if [ -f "$1" ] && [ -r "$1" ]; then
         . "$1"
     else
         # Display twin (#1075 Tier A pr 2): $1 is the SCRIPT_DIR-derived lib

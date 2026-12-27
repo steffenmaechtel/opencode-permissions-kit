@@ -1619,7 +1619,14 @@ w4_run() {
     _w4_body="$1"
     shift
     printf '%s\n' "$_w4_body" >"$_W4_CONF"
-    env "$@" sh -c 'eval "$1"; printf "V=[%s] CB=[%s] MAJOR=[%s] CH=[%s]\n" \
+    # env -u OPK_INSTALL_CONF first (#1226 a Q1): the wave seamed the
+    # shipped block, and the rewritten block keeps the
+    # ${OPK_INSTALL_CONF:-…} spelling — an ambient export (GNU make
+    # exports command-line variables into every recipe's env, the #1186
+    # css_drive note) would steer every arm away from the scratch conf.
+    # The floor matches test-conf-source-seam.sh's env -i css_drive
+    # shape; the arms' own assignments still apply after the -u.
+    env -u OPK_INSTALL_CONF "$@" sh -c 'eval "$1"; printf "V=[%s] CB=[%s] MAJOR=[%s] CH=[%s]\n" \
         "${VERSION:-}" "${CONTAINER_BACKEND:-}" "${OPENCODE_MAJOR:-}" "${KIT_CHANNEL:-}"' sh "$_W4_BLOCK"
 }
 
@@ -1639,6 +1646,20 @@ result=$(w4_run 'DEFAULT_USER=dev
 ') || true
 assert_eq "no exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
     "V=[0.0.0] CB=[] MAJOR=[] CH=[]" "$result"
+
+# #1226 a Q1: the drive's hermeticity floor — an ambient OPK_INSTALL_CONF
+# must not steer the block away from the scratch conf (env -u in w4_run;
+# the make-exports-command-line-vars class, the #1186 css_drive note).
+# Mutation: drop the env -u and this leg reds — the leaked ambient value
+# rides the block's own backend shape gate to "" (not a valid vocabulary
+# value), so the row reads CB=[] where the scratch conf's valid value
+# must stand.
+_amb_conf="$TMPDIR/w4-ambient.conf"
+printf 'CONTAINER_BACKEND=ambient-marker\n' >"$_amb_conf"
+result=$(OPK_INSTALL_CONF="$_amb_conf" w4_run 'CONTAINER_BACKEND=podman-rootless
+') || true
+assert_eq "ambient OPK_INSTALL_CONF cannot steer the W4 block (#1226 a Q1)" \
+    "V=[0.0.0] CB=[podman-rootless] MAJOR=[] CH=[]" "$result"
 
 # --- #967 D9 / #973 A-arm pins for the extraction conversion ------------------
 # The block no longer sources the conf whole-file: conf bytes must stay

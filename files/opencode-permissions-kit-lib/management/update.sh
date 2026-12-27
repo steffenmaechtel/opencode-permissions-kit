@@ -1507,7 +1507,12 @@ confirm() {
 UPDATE_CORE="$SCRIPT_DIR/../sh/update-core.sh"
 # -r joins -f (#946, the resolver class; #1172 U4, the pr-01165 round-1
 # finding): a mode-000 copy used to pass the -f gate and kill dash raw
-# at the source (rc 2) before any named refusal.
+# at the source (rc 2) before any named refusal. The candidate switch
+# reassigns the variable BEFORE the diagnostics below — the elif/else
+# rows name the RESOLVED copy, so a found-but-unreadable checkout copy
+# with no readable LIBDIR copy reports through the else arm's "not
+# found" row (#1226 a W3, accepted: every outcome exits loud and
+# closed).
 [ -f "$UPDATE_CORE" ] && [ -r "$UPDATE_CORE" ] || UPDATE_CORE="$LIBDIR/sh/update-core.sh"
 # Two-message precision (#946, the status.sh block's shape): the elif
 # names found-but-unreadable, the raw dash death would otherwise leak
@@ -1516,10 +1521,13 @@ if [ -f "$UPDATE_CORE" ] && [ -r "$UPDATE_CORE" ]; then
     # shellcheck disable=SC1090
     . "$UPDATE_CORE"
 elif [ -f "$UPDATE_CORE" ]; then
-    # printf '%s\n' with the whole line as one argument (#953): the raw
-    # echo would have re-materialized backslash sequences in the operand.
+    # The operand renders through the A4 strip twin (#1076 display-twin
+    # family, the _lib_disp shape below; #1226 a W2): the path-shaped
+    # value cannot carry control bytes into the terminal row. printf
+    # '%s\n' with the whole line as one argument stays (#953).
+    _uc_disp="$(printf '%s' "$UPDATE_CORE" | tr -c 'A-Za-z0-9_./-' '?')"
     printf '%s\n' "error: update-core.sh exists but is not readable for this user (expected \
-$UPDATE_CORE) — a damaged or half-deployed kit (fix: sudo opk update)" >&2
+$_uc_disp) — a damaged or half-deployed kit (fix: sudo opk update)" >&2
     exit 1
 else
     # Display twin (#1076 pr 2 — the class comment at the _ksf_base

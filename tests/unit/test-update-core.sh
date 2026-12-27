@@ -113,6 +113,30 @@ if live_src "$UPDATE" | grep -qF 'error: update-core.sh not found'; then
 else
     fail "update.sh must error loud on a missing lib"
 fi
+
+# --- #1226 a S3/W1: update-core's internal loops + the finalize baseline ------
+# S3: the three internal candidate loops (wsl-browser-bridge, ddev-handover,
+# fs-baseline) join -r — counted over live_src (comment-strip; the loop
+# variables differ, the gate shape is shared).
+_uc3_loop_joins="$(live_src "$LIB" | grep -cE 'if \[ -f "\$(_fsbl_)?cand" \] && \[ -r "\$(_fsbl_)?cand" \]' || true)"
+if [ "${_uc3_loop_joins:-0}" -eq 3 ]; then
+    pass "internal candidate loops join -r (all three; #1226 a S3)"
+else
+    fail "update-core internal loop joins drifted (got=${_uc3_loop_joins:-0} want=3) (#1226 a S3)"
+fi
+# W1: the finalize rewrite baselines the file it REPLACES — the extracted
+# function body carries ZERO $INSTALL_CONF references (the keep-read, the
+# die display twin and every other line of the block ride $CONFDIR; the
+# two OPENCODE_MAJOR readers that legitimately ride the seamed resolver
+# live in OTHER functions).
+_fin_fn="$(sed -n '/^update_finalize_install_conf() {/,/^}/p' "$LIB")"
+_fin_refs=0
+[ -n "$_fin_fn" ] && _fin_refs="$(printf '%s\n' "$_fin_fn" | grep -cF '"$INSTALL_CONF"' || true)"
+if [ -n "$_fin_fn" ] && [ "$_fin_refs" -eq 0 ]; then
+    pass "finalize rewrite baselines the canonical conf (no seam reads inside; #1226 a W1)"
+else
+    fail "finalize rewrite must not read the seamed INSTALL_CONF (refs=$_fin_refs, extractable=$([ -n "$_fin_fn" ] && echo yes || echo no)) (#1226 a W1)"
+fi
 check "update.sh sequences the phases in run order" \
     sh -c '_tail=$(sed -n "/# --- phases, in run order/,\$p" "$1")
         _l1=$(printf "%s\n" "$_tail" | grep -nF "    update_redeploy_library" | head -1 | cut -d: -f1)

@@ -204,7 +204,8 @@ update_redeploy_wsl_bridge() {
     # left the stub standing and flipped the marker to 1 pre-fix).
     unset -f xdg_open_real_exists 2>/dev/null || true
     for cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh" "$LIBDIR/sh/wsl-browser-bridge.sh"; do
-        if [ -f "$cand" ]; then
+        # -r joins -f (#946, the sibling-loop shape; #1226 a S3).
+        if [ -f "$cand" ] && [ -r "$cand" ]; then
             . "$cand"
             break
         fi
@@ -833,7 +834,8 @@ update_redeploy_project_roots() {
         # wsl-browser-bridge site above — LIBDIR must never shadow a checkout
         # copy that is present.
         for cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/ddev-handover.sh" "$LIBDIR/sh/ddev-handover.sh"; do
-            if [ -f "$cand" ]; then
+            # -r joins -f (#946, the sibling-loop shape; #1226 a S3).
+            if [ -f "$cand" ] && [ -r "$cand" ]; then
                 . "$cand"
                 # Worker lib path (#479 a F12, the install.sh twin):
                 # the scan worker re-sources the copy THIS run
@@ -875,7 +877,8 @@ update_redeploy_project_roots() {
         # progress (issue #14 — large trees used to run minutes in
         # silence during --refresh).
         for _fsbl_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/fs-baseline.sh" "$LIBDIR/sh/fs-baseline.sh"; do
-            if [ -f "$_fsbl_cand" ]; then
+            # -r joins -f (#946, the sibling-loop shape; #1226 a S3).
+            if [ -f "$_fsbl_cand" ] && [ -r "$_fsbl_cand" ]; then
                 . "$_fsbl_cand"
                 break
             fi
@@ -2490,13 +2493,21 @@ update_finalize_install_conf() {
     # this contract must split rc 1 by a stderr side file
     # (management/config.sh projects_remove does).
     _ic_rc=0
+    # The rewrite baselines the file it REPLACES: this block stages and
+    # flips the canonical $CONFDIR/install.conf, so the keep-read reads
+    # that same production file — never the entry's OPK_INSTALL_CONF-
+    # seamed resolver (#1226 a W1: the hoisted seam spelling decoupled
+    # the two sides, and a seamed root update would have rebuilt the
+    # real conf from the seam file's key set). The writer side stays
+    # CONFDIR-bound like the OPENCODE_MAJOR re-stamp above; the seam
+    # covers reads (testability), never this rewrite's input.
     _ic_keep=$(grep -v -e '^VERSION=' -e '^OPENCODE_GROUP=' -e '^KIT_CHANNEL=' \
-        -e '^DDEV_VERSION=' "$INSTALL_CONF" 2>/dev/null) || _ic_rc=$?
+        -e '^DDEV_VERSION=' "$CONFDIR/install.conf" 2>/dev/null) || _ic_rc=$?
     [ "$_ic_rc" -le 1 ] || {
         # Display twin (#1076 pr 2 — the _lib_disp class comment; A4):
         # the die row names the conf path; the grep rc stays the
         # recorded numeric disposition.
-        _install_conf_disp="$(printf '%s' "$INSTALL_CONF" | tr -c 'A-Za-z0-9_./-' '?')"
+        _install_conf_disp="$(printf '%s' "$CONFDIR/install.conf" | tr -c 'A-Za-z0-9_./-' '?')"
         die "cannot read $_install_conf_disp (grep rc $_ic_rc) — install.conf left untouched"
     }
     {

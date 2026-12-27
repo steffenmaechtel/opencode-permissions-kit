@@ -3149,7 +3149,11 @@ status_section_root_equiv() {
 status_section_leak_scan() {
     log() { :; }
     # -r joins -f (#946, the resolver class): the noop stub above stays
-    # standing instead of a raw dash death at the source.
+    # standing instead of a raw dash death at the source. This one
+    # source stays deployed-only deliberately (the checkout-first
+    # family's documented exemption): log.sh is best-effort audit
+    # plumbing, the stub neutralizes a missing or outdated copy, and no
+    # verdict row derives from it (#1226 a S5).
     [ -f "$LIBDIR/sh/log.sh" ] && [ -r "$LIBDIR/sh/log.sh" ] && . "$LIBDIR/sh/log.sh"
     LEAK_DIRS="${LEAK_SCAN_DIRS:-/tmp /var/tmp /dev/shm}"
     PARSER="$LIBDIR/py/jsonc-parser.py"

@@ -2825,8 +2825,10 @@ fi
 # probe lines at the _st_gh_* sites, kept in the count so the
 # composition stays explicit; #936 adds the three checkout-first
 # candidate-switch joins -- advisories, ddev-migrate, ddev-hosts;
-# #1172 U2 adds the bridge's checkout-first candidate-switch join, the
-# second line of its pair), negated `[ ! -r "` = 3 (the update-check
+# #1172 U2 adds the bridge's checkout-first candidate-switch join --
+# the pair's FIRST line in file order (the resolver assignment; the
+# gate line below it pre-existed inside the old 14), negated
+# `[ ! -r "` = 3 (the update-check
 # and advisories fallback gates + the PRE-EXISTING leak-scan root
 # probe). LINE counting is the
 # explicit per-pin decision, with ONE disclosed composition caveat: the

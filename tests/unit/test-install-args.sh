@@ -909,6 +909,11 @@ if live_src "$INSTALL" |
 else
     fail "install.sh must kit_source ui.sh like every other lib (#456)"
 fi
+# --- #1226 a S4: install.sh's shipped-lib sources join -r ---------------------
+check_live "log.sh source joins -r (#1226 a S4)" "$INSTALL" \
+    -qF '[ -r "$SCRIPT_DIR/opencode-permissions-kit-lib/sh/log.sh" ]; then'
+check_live "kit_source gate joins -r (#1226 a S4)" "$INSTALL" \
+    -qF 'if [ -f "$1" ] && [ -r "$1" ]; then'
 # Absence pin in if-found-then-fail shape: the retired stub must be
 # GONE -- a commented-out forbidden line SHOULD keep counting
 # (conventions.md "Source-counting pins"), so the leg stays bare.

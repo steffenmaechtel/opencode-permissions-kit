@@ -368,9 +368,14 @@ wrapper_banner() {
 # or delayed start. OPK_UPDATE_CHECK=0 disables it (e2e, air-gapped).
 wrapper_update_note() {
     KIT_UPDATE_NOTE=""
-    if [ "$HEADLESS" != true ] && [ -f /usr/local/lib/opencode-permissions-kit/sh/update-check.sh ]; then
+    # -r joins -f (#946, the resolver class; #1226 a S1): a found-but-
+    # unreadable deployed lib skips the note like a missing one — the
+    # probe stays fail-open (no note, never a blocked or delayed start;
+    # the mode-000 source used to kill dash raw before the exec).
+    _uc_lib=/usr/local/lib/opencode-permissions-kit/sh/update-check.sh
+    if [ "$HEADLESS" != true ] && [ -f "$_uc_lib" ] && [ -r "$_uc_lib" ]; then
         # shellcheck disable=SC1091  # deployed lib, guarded above
-        . /usr/local/lib/opencode-permissions-kit/sh/update-check.sh
+        . "$_uc_lib"
         # The || true is deliberate defense-in-depth (review #365 a Q4):
         # kit_update_daily_note's contract returns 0 on every path today,
         # but the guard also suspends set -e INSIDE the substitution — a
