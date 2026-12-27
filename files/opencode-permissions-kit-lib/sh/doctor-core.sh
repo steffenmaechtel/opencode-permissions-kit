@@ -233,9 +233,12 @@ doctor_cli() {
 _doctor_all_cleanup() { rm -rf "$WORK_ALL"; }
 
 # doctor_roots_append <list-file> <dest>: appends the file's non-blank,
-# non-comment lines to <dest> (the doctor_all roots list). -a (round a A1):
-# a line carrying a raw C1 byte makes GNU grep deem the whole list BINARY —
-# it then prints "binary file matches" and delivers NO lines, so the
+# non-comment lines to <dest> (the doctor_all roots list). -a (round a A1;
+# C1 mechanism corrected per #1242 a/b, re-probed #1244): without --text,
+# a raw C1 byte makes GNU grep classify the list BINARY and swallow exactly
+# the poisoned line from the row output — every clean line still flows
+# (the line count still includes it; one "binary file matches" note fires
+# on stderr; whole-stream emptiness is the NUL-byte shape, not C1), so the
 # per-root gate below never sees the offending root; --text keeps the line
 # stream intact and the gate refuses it sanitized. '#'-lines are comments
 # (#660 M6, the deploy-lib reader idiom): an annotated projects.conf is not
