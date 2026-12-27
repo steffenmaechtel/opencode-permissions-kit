@@ -190,16 +190,19 @@ fi
 # exactly on the multibyte-heavy notes -- the wrap counts the same
 # unit the gate counts. Greedy word fill: line 1 carries the bullet
 # and the event keyword, continuations the 2-space indent, the
-# interval suffix travels as ONE unbreakable token (a split inside it
-# would break the suffix shape), and a single token longer than the
+# interval suffix travels as ONE token -- the greedy fill never
+# splits it, the suffix check below dies loud if a split ever landed,
+# and with the interval vocabulary the suffix stays far under the
+# budget -- while a single token longer than the
 # budget (a space-free URL, say) is hard-split at CHARACTER
 # boundaries -- byte-aware, so a multibyte character is never cut in
 # half. The budget is 118 content bytes: with the bullet on line 1
 # and the 2-space indent on continuations that is the ratchet's exact
 # 120-byte ceiling -- entries that already fit inside the ratchet
-# keep their single-line shape byte-identical (the short-entry corpus
-# carries one-liners up to 119 bytes), and only entries genuinely
-# over the ratchet re-flow.
+# keep their single-line shape, and a single-spaced note is
+# byte-identical (space runs and leading/trailing spaces normalize;
+# the short-entry corpus carries one-liners up to 119 bytes), and
+# only entries genuinely over the ratchet re-flow.
 WRAP_BUDGET=118
 WRAP=$(
     "$PY" - "$WRAP_BUDGET" "$BODY" "$SUF" <<'PYEOF'

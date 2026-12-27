@@ -21,11 +21,11 @@
 # Revisit pins: clean bumps the ladder and computes the next date
 # from the REVISIT date -- never from the stale due date;
 # 2y is the max; findings resets to 1m and requires a note; notes
-# stay single-line; long notes are auto-wrapped to the house entry
-# shape -- the appended entry is multi-line with the event keyword on
-# line 1 and the interval suffix intact, and a planted over-long note
-# leaves zero lines over the ratchet budget (#1235); unknown and
-# retired metas are refused; corrupt
+# stay single-line ON INPUT (embedded newlines refused); a long note
+# wraps on OUTPUT -- the appended entry is multi-line with the event
+# keyword on line 1 and the interval suffix intact, and a planted
+# over-long note leaves zero lines over the ratchet budget (#1235);
+# unknown and retired metas are refused; corrupt
 # frontmatter (bad or missing status, duplicated or missing fields)
 # dies loud with the meta untouched; an unparsable revisit date dies
 # loud inside the date math; month
@@ -1406,10 +1406,13 @@ case $(printf '%s\n' "$V29ENTRY" | head -n 1) in
     "- 2026-06-15 revisit clean —"*) ;;
     *) V29SHAPE=0 ;;
 esac
-# a line that is neither the bullet opener nor a 2-space continuation
-# breaks the house indent (printf pipes the entry -- an absence leg
-# over a multiline string goes through stdin, never a file operand)
-printf '%s\n' "$V29ENTRY" | grep -vE '^- |^  ' >/dev/null && V29SHAPE=0
+# a line that is neither the bullet opener (- space non-space) nor an
+# EXACT 2-space continuation (two spaces, then non-space content --
+# the wrapper's tokens never begin with a space) breaks the house
+# indent; 3+-space lines flag (printf pipes the entry -- an absence
+# leg over a multiline string goes through stdin, never a file
+# operand)
+printf '%s\n' "$V29ENTRY" | grep -vE '^- [^ ]|^  [^ ]' >/dev/null && V29SHAPE=0
 printf '%s\n' "$V29ENTRY" |
     grep -qF -- "(interval 1m -> 6m, next 2026-12-15)." || V29SHAPE=0
 if [ "$RC" -eq 0 ] && [ "$V29SHAPE" = 1 ] && [ "$V29LINES" -ge 2 ]; then
@@ -1421,11 +1424,13 @@ fi
 # V30. #1235 ratchet leg: a planted over-long note leaves ZERO lines
 #      over the ratchet budget after the script runs. The note is
 #      multibyte-dense on purpose: one unit ('—w ') is 5 bytes but
-#      3 characters, so a wrap counting COLUMNS instead of bytes
-#      pushes ~76-column lines past the 120-byte ratchet -- this pin
-#      discriminates the byte-vs-column trap -- and the trailing
-#      space-free token exercises the hard-split path (a single
-#      200-byte token cannot stay inside the budget as one word).
+#      3 characters, so a wrap counting CHARACTERS instead of bytes
+#      fills lines to the full 118-character budget -- with these
+#      units up to ~178 bytes per line, well past the 120-byte
+#      ratchet -- this pin discriminates the byte-vs-column trap --
+#      and the trailing space-free token exercises the hard-split
+#      path (a single 200-byte token cannot stay inside the budget as
+#      one word).
 one_scratch 1m 2026-06-01 v30
 SCRATCH=$VSCRATCH
 T=2026-06-15
@@ -1442,6 +1447,25 @@ if [ "$RC" -eq 0 ] && [ "$V30OVER" = 0 ] &&
     pass "V30 ratchet leg: zero over-budget lines after the wrap"
 else
     fail "V30 ratchet leg: rc=$RC over-budget lines=$V30OVER"
+fi
+
+# V31. pr-01236 a B2: a glob-metacharacter NOTE payload passes the
+#      first-line case gate as literal DATA -- the entry carries the
+#      payload verbatim (no glob expansion at the case word, the
+#      command substitution or the fixed-string assert;
+#      conventions.md shell-security rule 6: payload attempts are
+#      unit-tested). Single-spaced note -> byte-identical entry.
+one_scratch 1m 2026-06-01 v31
+SCRATCH=$VSCRATCH
+T=2026-06-15
+run_revisit RM-9001 clean '* [a-z]? -- $PATH `x` %s'
+M=$(meta_path "$VSCRATCH" RM-9001)
+if [ "$RC" -eq 0 ] &&
+    line_is "$M" \
+        '- 2026-06-15 revisit clean — * [a-z]? -- $PATH `x` %s (interval 1m -> 6m, next 2026-12-15).'; then
+    pass "V31 payload note: glob metacharacters stay literal through the wrap gate"
+else
+    fail "V31 payload note: expected rc=0 with the payload verbatim, got rc=$RC: $OUT"
 fi
 
 # ------------------------------------------------------------- summary
