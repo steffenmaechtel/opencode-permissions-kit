@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 2 review-pending · next due 2026-12-17**
+**252 metas · 247 active · 5 retired · 3 review-pending · next due 2026-12-17**
 
 ## Actionable
 
 - **Review pending:** RM-0241, RM-0242
-- **Amended — pending:** none
+- **Amended — pending:** RM-0155 (2026-12-27)
 
 ## AGENTS.md
 
@@ -148,7 +148,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0155](0/1/5/RM-0155.md) | A mktemp receiver in shipped | active | approved | 6m | 2027-06-27 |
+| [RM-0155](0/1/5/RM-0155.md) | A mktemp receiver in shipped | active | **amended — pending** | 6m | 2027-06-27 |
 
 ### Pin-cost budget (unit suites)
 
