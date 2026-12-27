@@ -142,6 +142,19 @@ if [ -n "$_fin_fn" ] && [ "$_fin_refs" -eq 0 ]; then
 else
     fail "finalize rewrite must not read the seamed INSTALL_CONF (refs=$_fin_refs, extractable=$([ -n "$_fin_fn" ] && echo yes || echo no)) (#1226 a W1)"
 fi
+# R8 (#1226 c R8): the DDEV fallback's preservation read got the same flip
+# (#1226 b R1b) — the twin extraction pin covers it, or a silent operand
+# revert re-opens the W1 leak class (a seamed conf's DDEV_VERSION landing
+# in the production conf; the behavioral drive cannot discriminate — it
+# sets CONFDIR and INSTALL_CONF to the same scratch file).
+_dvs_fn="$(sed -n '/^update_finalize_ddev_stamp() {/,/^}/p' "$LIB")"
+_dvs_refs=0
+[ -n "$_dvs_fn" ] && _dvs_refs="$(printf '%s\n' "$_dvs_fn" | grep -cF '"$INSTALL_CONF"' || true)"
+if [ -n "$_dvs_fn" ] && [ "$_dvs_refs" -eq 0 ]; then
+    pass "ddev stamp fallback baselines the canonical conf (no seam reads inside; #1226 c R8)"
+else
+    fail "ddev stamp fallback must not read the seamed INSTALL_CONF (refs=$_dvs_refs, extractable=$([ -n "$_dvs_fn" ] && echo yes || echo no)) (#1226 c R8)"
+fi
 check "update.sh sequences the phases in run order" \
     sh -c '_tail=$(sed -n "/# --- phases, in run order/,\$p" "$1")
         _l1=$(printf "%s\n" "$_tail" | grep -nF "    update_redeploy_library" | head -1 | cut -d: -f1)

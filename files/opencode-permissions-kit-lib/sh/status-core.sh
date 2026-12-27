@@ -3153,8 +3153,9 @@ status_section_leak_scan() {
     # source stays deployed-only deliberately (the checkout-first
     # family's exemption, documented in tests/unit/test-stdin-anchor.sh's
     # resolver note): log.sh is best-effort audit plumbing, the stub
-    # neutralizes a missing or outdated copy, and no verdict row derives
-    # from it (#1226 a S5, reference named #1226 b R3b).
+    # neutralizes a missing or unreadable copy, and no verdict row
+    # derives from it (#1226 a S5, reference named #1226 b R3b, token
+    # sharpened #1226 c R10).
     [ -f "$LIBDIR/sh/log.sh" ] && [ -r "$LIBDIR/sh/log.sh" ] && . "$LIBDIR/sh/log.sh"
     LEAK_DIRS="${LEAK_SCAN_DIRS:-/tmp /var/tmp /dev/shm}"
     PARSER="$LIBDIR/py/jsonc-parser.py"

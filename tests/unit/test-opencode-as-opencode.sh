@@ -1758,17 +1758,17 @@ assert_eq "disabled backend: caller DOCKER_HOST/XDG never reach the session (#93
     "DH=|
 XDG=|" "$result"
 
-# b R5: the floor is load-bearing on BOTH drives. The W4 ambient leg above
-# discriminates the w4_run side; this construct pin rides this suite's own
-# w5_run (a deleted -u reds here — the W5 arms' outputs cannot discriminate
-# the conf source: the scratch conf carries no backend, so leaked and
-# stripped ambient both render the disabled shape).
+# b R5: the floor is load-bearing on BOTH drives — the W4 ambient leg above
+# discriminates the w4_run side (the ambient-marker fixture fails the
+# shipped backend vocabulary gate → CB=[] → the assert reds), and this
+# construct pin extracts w5_run's body and asserts the -u there. The W5
+# arms' outputs cannot discriminate the conf source (the scratch conf
+# carries no backend, so leaked and stripped ambient both render the
+# disabled shape) — hence the extraction-scoped pin instead of a
+# behavioral leg. Extraction-scoped, not a whole-file needle: a
+# self-referential needle would match the pin's own source line and stay
+# green over its own mutation (the C8 cycle lesson, two rounds of it).
 THIS_SUITE="$SCRIPT_DIR/$(basename "$0")"
-# b R5: the floor is load-bearing on BOTH drives. The W4 ambient leg above
-# discriminates the w4_run side; this construct pin extracts w5_run's body
-# and asserts the -u there — an extraction-scoped grep, because a
-# self-referential whole-file needle matches the pin's own source line and
-# stays green over its own mutation (the C8 cycle lesson, two rounds of it).
 _w5_fn="$(sed -n '/^w5_run() {/,/^}/p' "$THIS_SUITE")"
 if [ -n "$_w5_fn" ] &&
     printf '%s\n' "$_w5_fn" | grep -qF 'env -u OPK_INSTALL_CONF "$@" CONTAINER_DOCKER_HOST'; then
