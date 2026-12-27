@@ -435,6 +435,18 @@ mkproj p934c 'omit_containers: [ddev-ssh-agent,
  db]'
 assert_eq "wrapped flow list with db in the continuation has NO db (#934)" "no" "$(has_db "$WORK/p934c")"
 
+# issue #1173: a flow list ENTIRELY on its own line under the
+# empty-value key is a VALID spelling ddev (yaml.v3) resolves — the
+# inlist block recognized only "- item" lines and silently skipped
+# it, so the db omission went unseen.
+mkproj p1173a 'omit_containers:
+  [db, ddev-ssh-agent]'
+assert_eq "own-line flow omit_containers has NO db (#1173)" "no" "$(has_db "$WORK/p1173a")"
+
+mkproj p1173b 'omit_containers:
+  [ddev-ssh-agent]'
+assert_eq "own-line flow list without db keeps the db (#1173)" "yes" "$(has_db "$WORK/p1173b")"
+
 printf 'omit_containers_global: [db]\n' >"$WORK/devhome/.ddev/global_config.yaml"
 assert_eq "global omit_containers_global [db] has NO db" "no" "$(has_db "$WORK/p1")"
 printf 'omit_containers_global:\n  - db\n' >"$WORK/devhome/.ddev/global_config.yaml"

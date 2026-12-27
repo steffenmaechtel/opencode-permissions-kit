@@ -405,9 +405,13 @@ _ddev_migrate_list_has_db() {
         # whose db ddev omits. Trailing-whitespace block scalars and
         # wrapped flow lists are further VALID spellings ddev
         # resolves (issue #934 D1) — trimmed / continuation-joined
-        # below, so the omission reads as ddev resolves it. The
-        # remaining admitted class beyond the valid shapes (degenerate
-        # quotes, glued `key :value`, and an UNCLOSED flow list — the
+        # below, so the omission reads as ddev resolves it. A flow
+        # list entirely on its own line under the empty-value key
+        # joins in the inlist block below too (issue #1173 — it used
+        # to be silently skipped while the inlist scan stayed
+        # armed). The remaining admitted class beyond the valid
+        # shapes (degenerate quotes, glued `key :value`, and an
+        # UNCLOSED flow list — the
         # join below runs to EOF or the next `]`, which can sit in a
         # later value, so a standalone `db` token there misreads as an
         # omit hit) lands only on configs ddev rejects outright. The
@@ -461,6 +465,29 @@ _ddev_migrate_list_has_db() {
                 # like the hosts flow arm first.
                 gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
                 if (line == "db") found = 1
+            } else if ($0 ~ /^[[:space:]]*\[/) {
+                # A flow list on its OWN line under the empty-value
+                # key (`omit_containers:` newline `  [db,
+                # ddev-ssh-agent]`) is a VALID spelling ddev resolves
+                # to both items (issue #1173): it matched neither the
+                # item arm above nor the terminator below and was
+                # silently skipped while inlist stayed armed. Same
+                # join as the key-line flow arm. getline records
+                # bypass the main-loop CRLF guard, so the strips
+                # below carry CR and comments for them per line.
+                line = $0
+                sub(/[[:space:]]+#.*$/, "", line)
+                sub(/^[[:space:]]*\[/, "", line)
+                while (line !~ /\]/ && (getline nxt > 0)) {
+                    gsub(/\r/, "", nxt)
+                    sub(/[[:space:]]+#.*$/, "", nxt)
+                    sub(/^#.*$/, "", nxt)
+                    line = line " " nxt
+                }
+                sub(/\].*$/, "", line)
+                gsub(/["'\'']/, "", line)
+                if (line ~ /(^|[^A-Za-z0-9_-])db([^A-Za-z0-9_-]|$)/) found = 1
+                done = 1; exit
             } else if ($0 ~ /^[^[:space:]]/) {
                 inlist = 0
             }
