@@ -8,7 +8,7 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 2 review-pending · next due 2026-12-06**
+**252 metas · 247 active · 5 retired · 2 review-pending · next due 2026-12-17**
 
 ## Actionable
 
@@ -135,10 +135,10 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0146](0/1/4/RM-0146.md) | The producer function dies loud | active | approved | 1m | 2026-12-15 |
-| [RM-0147](0/1/4/RM-0147.md) | Call sites consume the rc | active | approved | 1m | 2026-12-15 |
-| [RM-0148](0/1/4/RM-0148.md) | The death arm is EXECUTED | active | approved | 1m | 2026-12-15 |
-| [RM-0149](0/1/4/RM-0149.md) | The empty-scan-set leg fails | active | approved | 1m | 2026-12-15 |
+| [RM-0146](0/1/4/RM-0146.md) | The producer function dies loud | active | approved | 6m | 2027-06-27 |
+| [RM-0147](0/1/4/RM-0147.md) | Call sites consume the rc | active | approved | 6m | 2027-06-27 |
+| [RM-0148](0/1/4/RM-0148.md) | The death arm is EXECUTED | active | approved | 6m | 2027-06-27 |
+| [RM-0149](0/1/4/RM-0149.md) | The empty-scan-set leg fails | active | approved | 6m | 2027-06-27 |
 | [RM-0150](0/1/5/RM-0150.md) | Detector rc semantics are per-tool | active | approved | 1m | 2026-12-20 |
 | [RM-0181](0/1/8/RM-0181.md) | The channel is a property | active | approved | 1m | 2026-12-20 |
 | [RM-0187](0/1/8/RM-0187.md) | An absence assertion over captured | active | approved | 1m | 2026-12-20 |
@@ -148,7 +148,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0155](0/1/5/RM-0155.md) | A mktemp receiver in shipped | active | approved | 1m | 2026-12-15 |
+| [RM-0155](0/1/5/RM-0155.md) | A mktemp receiver in shipped | active | approved | 6m | 2027-06-27 |
 
 ### Pin-cost budget (unit suites)
 
@@ -197,7 +197,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0157](0/1/5/RM-0157.md) | enumerates them as history | active | approved | 1m | 2026-12-16 |
+| [RM-0157](0/1/5/RM-0157.md) | enumerates them as history | active | approved | 6m | 2027-06-27 |
 | [RM-0188](0/1/8/RM-0188.md) | A capability claim over | active | approved | 1m | 2026-12-20 |
 
 ### Wave-record claims: classes, not counts
@@ -217,7 +217,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0152](0/1/5/RM-0152.md) | Markdown structure inside rule bullets | active | approved | 1m | 2026-12-15 |
+| [RM-0152](0/1/5/RM-0152.md) | Markdown structure inside rule bullets | active | approved | 6m | 2027-06-27 |
 
 ### Legacy kit versions (pre-0.0.29)
 
@@ -246,10 +246,10 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0141](0/1/4/RM-0141.md) | New rule bullets in audit-scope | active | approved | 1m | 2026-12-20 |
-| [RM-0142](0/1/4/RM-0142.md) | Run the rules-meta suite while | active | approved | 1m | 2026-12-15 |
-| [RM-0143](0/1/4/RM-0143.md) | New text cites its source | active | approved | 1m | 2026-12-15 |
-| [RM-0144](0/1/4/RM-0144.md) | learnings.md additions carry era-marked | active | approved | 1m | 2026-12-15 |
-| [RM-0145](0/1/4/RM-0145.md) | Shipped content is English and | active | approved | 1m | 2026-12-15 |
+| [RM-0142](0/1/4/RM-0142.md) | Run the rules-meta suite while | active | approved | 6m | 2027-06-27 |
+| [RM-0143](0/1/4/RM-0143.md) | New text cites its source | active | approved | 6m | 2027-06-27 |
+| [RM-0144](0/1/4/RM-0144.md) | learnings.md additions carry era-marked | active | approved | 6m | 2027-06-27 |
+| [RM-0145](0/1/4/RM-0145.md) | Shipped content is English and | active | approved | 6m | 2027-06-27 |
 | [RM-0167](0/1/6/RM-0167.md) | A wave codifying a reflection | active | approved | 1m | 2026-12-17 |
 | [RM-0182](0/1/8/RM-0182.md) | The wave's own new prose | active | approved | 1m | 2026-12-20 |
 | [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | approved | 1m | 2027-01-27 |
@@ -315,7 +315,7 @@
 | [RM-0118](0/1/1/RM-0118.md) | Closure is a recorded step | active | approved | 6m | 2027-06-05 |
 | [RM-0134](0/1/3/RM-0134.md) | On the non-shipped track, a | active | approved | 6m | 2027-06-05 |
 | [RM-0136](0/1/3/RM-0136.md) | Deferred work orders collected during | active | approved | 1m | 2026-12-17 |
-| [RM-0140](0/1/4/RM-0140.md) | After the work-order gate settles | active | approved | 1m | 2026-12-15 |
+| [RM-0140](0/1/4/RM-0140.md) | After the work-order gate settles | active | approved | 6m | 2027-06-27 |
 | [RM-0161](0/1/6/RM-0161.md) | A FILED work order is self-contained at creation | active | approved | 1m | 2026-12-17 |
 | [RM-0185](0/1/8/RM-0185.md) | A deferred-findings COLLECTION issue states | active | approved | 1m | 2026-12-20 |
 | [RM-0235](0/2/3/RM-0235.md) | The prio label follows the | active | approved | 1m | 2027-01-27 |
@@ -366,7 +366,7 @@
 | [RM-0129](0/1/2/RM-0129.md) | Size guard: GitHub caps | active | approved | 6m | 2027-06-05 |
 | [RM-0153](0/1/5/RM-0153.md) | PR-body edits for wave-authored | active | approved | 1m | 2027-01-27 |
 | [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | approved | 1m | 2027-01-27 |
-| [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 1m | 2026-12-16 |
+| [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 6m | 2027-06-27 |
 | [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 1m | 2026-12-17 |
 | [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | approved | 1m | 2027-01-27 |
 
@@ -405,7 +405,7 @@
 | [RM-0074](0/0/7/RM-0074.md) | Every reviewer-agent finding is | active | approved | 6m | 2027-06-05 |
 | [RM-0075](0/0/7/RM-0075.md) | Retractions stay visible in | active | approved | 6m | 2027-05-20 |
 | [RM-0112](0/1/1/RM-0112.md) | A review round MAY run | active | approved | 1m | 2026-12-17 |
-| [RM-0139](0/1/3/RM-0139.md) | Sabotage spot-checks run only against | active | approved | 1m | 2026-12-10 |
+| [RM-0139](0/1/3/RM-0139.md) | Sabotage spot-checks run only against | active | approved | 6m | 2027-06-27 |
 | [RM-0162](0/1/6/RM-0162.md) | A finding whose mechanism rests on shell… | active | approved | 1m | 2026-12-17 |
 | [RM-0168](0/1/6/RM-0168.md) | A claim about what a | active | approved | 1m | 2026-12-17 |
 | [RM-0197](0/1/9/RM-0197.md) | A CONFIRMED verdict covers the | active | approved | 1m | 2026-12-21 |
@@ -541,7 +541,7 @@
 | [RM-0094](0/0/9/RM-0094.md) | The review log names the | active | approved | 6m | 2027-05-20 |
 | [RM-0135](0/1/3/RM-0135.md) | Post-approval changes set | active | approved | 1m | 2026-12-20 |
 | [RM-0156](0/1/5/RM-0156.md) | The quote: needle is the | active | approved | 1m | 2026-12-17 |
-| [RM-0159](0/1/5/RM-0159.md) | Quoted strings in meta bodies | active | approved | 1m | 2026-12-16 |
+| [RM-0159](0/1/5/RM-0159.md) | Quoted strings in meta bodies | active | approved | 6m | 2027-06-27 |
 
 ### Quality bar for rationales
 
@@ -591,8 +591,8 @@
 | [RM-0042](0/0/4/RM-0042.md) | Mutation check — a mutating verb | active | approved | 6m | 2027-05-20 |
 | [RM-0043](0/0/4/RM-0043.md) | Real-tree ratchet — any path-shaped | active | approved | 6m | 2027-05-20 |
 | [RM-0044](0/0/4/RM-0044.md) | rm suffix guard — any rm invocation | active | approved | 1m | 2027-01-27 |
-| [RM-0137](0/1/3/RM-0137.md) | Scratch receivers in harness-sourcing suites… | active | approved | 1m | 2026-12-06 |
-| [RM-0151](0/1/5/RM-0151.md) | The decision rule for writing NEW | active | approved | 1m | 2026-12-15 |
+| [RM-0137](0/1/3/RM-0137.md) | Scratch receivers in harness-sourcing suites… | active | approved | 6m | 2027-06-27 |
+| [RM-0151](0/1/5/RM-0151.md) | The decision rule for writing NEW | active | approved | 6m | 2027-06-27 |
 | [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 1m | 2026-12-17 |
 | [RM-0179](0/1/7/RM-0179.md) | The controlled PATH of an | active | approved | 1m | 2026-12-20 |
 | [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 1m | 2026-12-22 |
