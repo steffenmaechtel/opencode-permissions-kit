@@ -3770,7 +3770,7 @@ sleep 0.5
 # rejects it outright ("Illegal number: -", rc 2 — silently masked by the
 # redirect, found 2026-12-27), so the spelled-with--- form degenerated the
 # group TERM to the PID-only fallback, whose deferred trap then waited out
-# the stub's full sleep (~28s of green-path wall time, issue #1241).
+# the stub's remaining sleep (~28s of green-path wall time, issue #1241).
 kill -TERM "-$_1174_pid" 2>/dev/null ||
     kill -TERM "$_1174_pid" 2>/dev/null || true
 wait "$_1174_pid" || _1174_rc=$?

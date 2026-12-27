@@ -273,8 +273,10 @@ help:
 # 167s sequential vs 29s at -j8 over the same tree, identical PASS-row
 # counts (7334). The sequential sum had outgrown session turnaround
 # (median full run 76s W46 -> 171s W52, ~220 runs/week in the kit
-# worktrees); the parallel form pays only the slowest suites' growth
-# (test-rules-meta 24s, test-git-protection-core 17s), not the sum's. CI is
+# worktrees); the parallel form pays the slowest suites' growth —
+# test-rules-meta (24s) and test-git-protection-core (17s) set the floor,
+# the 29s -j8 wall adds scheduling overhead on top (per-suite figures
+# session-side via local/measure-suits.sh, not the db run history). CI is
 # unaffected: test-unit.yml
 # runs each suite as its own step and never invokes `make test`; the
 # sequential form stays canonical for the release gate
