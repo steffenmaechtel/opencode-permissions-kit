@@ -216,7 +216,9 @@ un_context_load() {
     # stamps — the gates below still shape-check the values. Idiom
     # mirror: sh/handover-core.sh _ho_getconf (last stamp wins, quotes
     # stripped — the #786 class gate).
-    INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
+    # OPK_INSTALL_CONF overrides the path for tests (the bin/opk /
+    # doctor.sh seam convention; #1172 U3, the pr-01165 round-1 seam gap).
+    INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
     OPENCODE_USER="opencode"
     DEFAULT_USER=""
     OPENCODE_GROUP=""

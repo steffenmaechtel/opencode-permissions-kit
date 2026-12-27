@@ -3268,6 +3268,22 @@ oc_eof_pin() { # <desc> <default> <expected result yes|no>
 }
 oc_eof_pin "opk fallback: EOF declines under a y default — never consent (#924 U3)" y no
 oc_eof_pin "opk fallback: EOF declines under an n default (control, #924 U3)" n no
+# #1172 U7: the EOF decline explains itself like the healthy twin —
+# ui.sh's ui_confirm prints "  (EOF — declining)" on stderr, and the
+# fallback block's own contract demands identical severities on
+# identical channels; the blank row left the decline unexplained exactly
+# when the library is damaged. Same pty leg as the pins above.
+_oc_eof_row="$(printf '\004' | OPK_UC_SRC="$WORK/opk-uc-fn.sh" \
+    script -qec "sh '$WORK/opk-uc-eof-driver.sh' y" /dev/null 2>/dev/null |
+    tr -d '\r' | grep -aF '(EOF — declining)' | tail -1)"
+case "$_oc_eof_row" in
+    *"  (EOF — declining)"*)
+        pass "opk fallback: EOF prints the declining row like the ui.sh twin (#1172 U7)"
+        ;;
+    *)
+        fail "opk fallback: EOF declining row missing (got: $_oc_eof_row)"
+        ;;
+esac
 oc_pin "opk fallback: empty input follows the caller's default (#370 a E3)" "" n no
 _ocline=$(opk_uc "" y)
 if printf '%s' "$_ocline" | grep -qF '  Remove them now? [Y/n] ' &&

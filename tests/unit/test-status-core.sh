@@ -2818,25 +2818,27 @@ fi
 # --- #946: the readability joins in the resolver guards ---------------------
 # Construct pins over the shipped lib (root-independent): the wave's
 # readability joins counted against the sanctioned sites -- positive
-# `[ -r "` = 14 LINES (round a joins: advisories, wsl-browser-bridge,
+# `[ -r "` = 15 LINES (round a joins: advisories, wsl-browser-bridge,
 # ddev-handover, ddev-migrate, ddev-hosts, log.sh; fix-wave joins: the
 # update-check and ddev-handover candidate-switch legs + the
 # ddev-terminal section gate; plus the two PRE-EXISTING git-config
 # probe lines at the _st_gh_* sites, kept in the count so the
 # composition stays explicit; #936 adds the three checkout-first
-# candidate-switch joins -- advisories, ddev-migrate, ddev-hosts),
-# negated `[ ! -r "` = 3 (the update-check and advisories fallback
-# gates + the PRE-EXISTING leak-scan root probe). LINE counting is the
+# candidate-switch joins -- advisories, ddev-migrate, ddev-hosts;
+# #1172 U2 adds the bridge's checkout-first candidate-switch join, the
+# second line of its pair), negated `[ ! -r "` = 3 (the update-check
+# and advisories fallback gates + the PRE-EXISTING leak-scan root
+# probe). LINE counting is the
 # explicit per-pin decision, with ONE disclosed composition caveat: the
 # _st_gh_gc||xgc probe line carries TWO joins on one line -- deleting
 # ONE clause of that pair keeps the line matching and the count green;
 # the pin reds on deleting the whole line or any single-join site.
 _scp_pos="$(live_src "$LIB" | grep -c '\[ -r "' || true)"
 _scp_neg="$(live_src "$LIB" | grep -c '\[ ! -r "' || true)"
-if [ "$_scp_pos" -eq 14 ] && [ "$_scp_neg" -eq 3 ]; then
-    pass "readability joins: all 17 status-core resolver sites present (#946)"
+if [ "$_scp_pos" -eq 15 ] && [ "$_scp_neg" -eq 3 ]; then
+    pass "readability joins: all 18 status-core resolver sites present (#946)"
 else
-    fail "readability joins: status-core site count drifted (pos=$_scp_pos want=14, neg=$_scp_neg want=3) (#946)"
+    fail "readability joins: status-core site count drifted (pos=$_scp_pos want=15, neg=$_scp_neg want=3) (#946)"
 fi
 
 # --- Round a fix wave (#1097 a M4): the status-core $LIBDIR rows -------------

@@ -1638,7 +1638,10 @@ current_opencode_major() {
     # quotes, tabs, CR and ESC bytes become '?' before any render. The
     # consumers all string-compare, so a charset-clean junk value cannot
     # steer anything; only the transcript was forgeable.
-    _com_maj=$(sed -n 's/^OPENCODE_MAJOR=//p' "$CONFDIR/install.conf" \
+    # The stamp rides the entry's OPK_INSTALL_CONF-covered resolver
+    # (#1172 U3, the raw-read sweep arm): update.sh defines INSTALL_CONF
+    # before sourcing this core, so both stamp readers resolve one path.
+    _com_maj=$(sed -n 's/^OPENCODE_MAJOR=//p' "$INSTALL_CONF" \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
     _com_maj="$(printf '%s' "$_com_maj" | tr -c 'A-Za-z0-9_.-' '?' 2>/dev/null || true)"
     echo "${_com_maj:-1}"
@@ -2668,7 +2671,9 @@ update_finalize_tui_files() {
     # #842 — the class sweep found this second extraction of the same
     # hand-editable stamp): control bytes become '?' before the value
     # reaches sync_tui_registration's transcript arms.
-    _oc_major=$(sed -n 's/^OPENCODE_MAJOR=//p' "$CONFDIR/install.conf" \
+    # Rides the entry's OPK_INSTALL_CONF-covered resolver (#1172 U3 —
+    # see current_opencode_major above).
+    _oc_major=$(sed -n 's/^OPENCODE_MAJOR=//p' "$INSTALL_CONF" \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
     _oc_major="$(printf '%s' "$_oc_major" | tr -c 'A-Za-z0-9_.-' '?' 2>/dev/null || true)"
     [ -n "$_oc_major" ] || _oc_major=1

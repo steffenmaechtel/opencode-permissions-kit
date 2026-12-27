@@ -102,7 +102,7 @@ fi
 # resolver block must not satisfy the pin.
 if live_src "$UPDATE" | grep -qF 'UPDATE_CORE="$SCRIPT_DIR/../sh/update-core.sh"' &&
     live_src "$UPDATE" |
-    grep -qF '[ -f "$UPDATE_CORE" ] || UPDATE_CORE="$LIBDIR/sh/update-core.sh"' &&
+    grep -qF '[ -f "$UPDATE_CORE" ] && [ -r "$UPDATE_CORE" ] || UPDATE_CORE="$LIBDIR/sh/update-core.sh"' &&
     live_src "$UPDATE" | grep -qF '. "$UPDATE_CORE"'; then
     pass "update.sh sources update-core.sh checkout-first"
 else
@@ -368,19 +368,21 @@ fi
 # the house tr idiom at all THREE sites. Behaviorally pinned here: the
 # REAL current_opencode_major (post-source opencode_version_line stub
 # answering unparseable junk, the #439 b B2 rule — sourcing re-defines
-# pre-source stubs; CONFDIR points at the scratch conf, the entry owns
-# the real one). The sync_tui_registration twin (its behavioral drive
-# needs the tui file staging) and the install-core site (the install
-# flow) carry live-source presence pins instead — test-update-core.sh
-# and test-install-core.sh pin the exact sanitize lines, comment-strip
-# ridden (#857 a F5: the first cut claimed twin coverage the fixtures
-# did not deliver).
+# pre-source stubs; CONFDIR/INSTALL_CONF point at the scratch conf, the
+# entry owns the real one — the major reader rides the seamed
+# INSTALL_CONF resolver since #1172 U3). The sync_tui_registration twin
+# (its behavioral drive needs the tui file staging) and the install-core
+# site (the install flow) carry live-source presence pins instead —
+# test-update-core.sh and test-install-core.sh pin the exact sanitize
+# lines, comment-strip ridden (#857 a F5: the first cut claimed twin
+# coverage the fixtures did not deliver).
 _major_conf="$WORK/major-conf"
 mkdir -p "$_major_conf"
 _major_run() { # <conf-line> -> the helper's echoed major
     printf '%s\n' "$1" >"$_major_conf/install.conf"
     sh -c '
         CONFDIR="$1"
+        INSTALL_CONF="$1/install.conf"
         . "$2"
         opencode_version_line() { echo "WARNING: unparseable junk"; }
         current_opencode_major

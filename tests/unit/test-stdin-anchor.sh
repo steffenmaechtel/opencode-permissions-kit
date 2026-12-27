@@ -159,15 +159,20 @@ check "status-core resolvers ride ST_CALL_DIR (review a A1/C1)" \
 
 # The #936 wave extends the resolver family: the db-dumps, hosts(win)
 # and advisories-database rows resolve checkout-first like the siblings
-# above (the wsl-browser-bridge and log.sh sources stay deployed-only
-# deliberately -- the bridge is an optional capability lib whose missing
-# arm is the designed red verdict, log.sh degrades to the noop logger;
-# neither renders a vintage verdict row). The behavioral vintage pins
+# above. The wsl-browser-bridge source joined them (#1172 U2, the
+# pr-01165 round-1 finding): the old "deployed-only, deliberately"
+# stamp premised on "neither renders a vintage verdict row" died with
+# #968 W12 -- the bridge lib feeds the carrier verdict since, so a
+# checkout run must read its own vintage like every other verdict
+# renderer. log.sh stays deployed-only deliberately: the noop stub
+# neutralizes it (a missing/unreadable log.sh degrades to the silent
+# best-effort logger, no verdict row). The behavioral vintage pins
 # live in test-status-core.sh (section 7c); this pins the wiring.
-check "status-core resolvers ride ST_CALL_DIR (#936: db-dumps, hosts-win, advisories)" \
+check "status-core resolvers ride ST_CALL_DIR (#936: db-dumps, hosts-win, advisories; #1172 U2: bridge)" \
     sh -c 'printf "%s" "$1" | grep -qF "_st_adv=\"\${ST_CALL_DIR:-" &&
         printf "%s" "$1" | grep -qF "_st_dml=\"\${ST_CALL_DIR:-" &&
-        printf "%s" "$1" | grep -qF "_st_dhs=\"\${ST_CALL_DIR:-"' \
+        printf "%s" "$1" | grep -qF "_st_dhs=\"\${ST_CALL_DIR:-" &&
+        printf "%s" "$1" | grep -qF "_st_bridge=\"\${ST_CALL_DIR:-"' \
     _ "$(live_src "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/status-core.sh")"
 
 # --- 1b. behavioral: a symlink to a checkout entry keeps the checkout (#434) -------

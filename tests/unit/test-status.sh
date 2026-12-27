@@ -143,20 +143,24 @@ else
     fail "status.sh never prompts and never repairs (#368 boundary)"
 fi
 
-# status.sh reads absolute paths (LIBDIR, /etc/...). The only seam we can
-# redirect without root is the opencode home it inspects — the interesting
-# branches here (backend case, install.conf sourcing) are exercised by
-# pointing the script at a controlled conf dir through a chroot-free
-# trick: run it with a shimmed environment and capture the output.
+# status.sh reads absolute paths (LIBDIR, /etc/...). Since #1172 U3 the
+# install.conf path honors the OPK_INSTALL_CONF seam (the bin/opk /
+# doctor.sh convention), so a drive can point the stamp reads at a
+# scratch conf without root — PROJECTS_CONF and the opencode home it
+# inspects stay host-bound. The interesting branches here (backend case,
+# install.conf reads) are exercised by pointing the script at a
+# controlled conf dir through the seam or a shimmed environment.
 
 # --- 1. unknown backend does not crash (B1 regression) --------------------------
-# Source the case block by running status.sh with a crafted install.conf
-# is impossible without root (/etc). Instead: run the script verbatim on
-# THIS host in the not-installed state (no opencode user) — it must exit
-# 0 with the install hint. Then, for the backend case, call the real
-# status_section_backend from the sourced section lib with controlled
-# variables (the #346 wave-1 replacement for the old sed extraction of
-# the case block — a sourcing pin, the log.sh pattern).
+# Run the script verbatim on THIS host in the not-installed state (no
+# opencode user) — it must exit 0 with the install hint. (Before #1172
+# U3 a crafted install.conf was unreachable without root (/etc); the
+# OPK_INSTALL_CONF seam makes the stamp reads pointable now, and the
+# behavioral seam drives live with the entry's own suite surfaces.)
+# Then, for the backend case, call the real status_section_backend from
+# the sourced section lib with controlled variables (the #346 wave-1
+# replacement for the old sed extraction of the case block — a sourcing
+# pin, the log.sh pattern).
 
 if sh -c '. "$1" && command -v status_section_backend >/dev/null' _ "$STATUS_CORE" 2>/dev/null; then
     pass "status_section_backend sourceable from sh/status-core.sh"

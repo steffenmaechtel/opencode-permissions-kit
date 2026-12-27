@@ -107,7 +107,9 @@ done
 # resolver-class raw death this -f-only whole-file arm carried (a
 # special builtin's failed redirection is fatal under dash).
 OPENCODE_USER="opencode"
-INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
+# OPK_INSTALL_CONF overrides the path for tests (the bin/opk / doctor.sh
+# seam convention; #1172 U3, the pr-01165 round-1 seam gap).
+INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 if [ -f "$INSTALL_CONF" ]; then
     _scb_v="$(sed -n "s/^OPENCODE_USER=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")"
     if [ -n "$_scb_v" ]; then
