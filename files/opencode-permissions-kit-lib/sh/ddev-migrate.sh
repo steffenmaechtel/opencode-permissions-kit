@@ -469,9 +469,11 @@ _ddev_migrate_list_has_db() {
                 # A flow list on its OWN line under the empty-value
                 # key (`omit_containers:` newline `  [db,
                 # ddev-ssh-agent]`) is a VALID spelling ddev resolves
-                # to both items (issue #1173): it matched neither the
-                # item arm above nor the terminator below and was
-                # silently skipped while inlist stayed armed. Same
+                # to both items (issue #1173): an indented line like
+                # this matched neither the item arm above nor the
+                # terminator below and was silently skipped while
+                # inlist stayed armed (a column-0 `[` instead hit the
+                # old terminator). Same
                 # join as the key-line flow arm. getline records
                 # bypass the main-loop CRLF guard, so the strips
                 # below carry CR and comments for them per line.

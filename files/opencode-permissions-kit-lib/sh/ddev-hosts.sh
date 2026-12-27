@@ -108,10 +108,12 @@ _ddev_hosts_yaml_list() {
                 # A flow list on its OWN line under the empty-value
                 # key (`additional_hostnames:` newline
                 # `  [extra1, extra2]`) is a VALID spelling ddev
-                # resolves to both hostnames (issue #1173): it
-                # matched neither the item arm above nor the
-                # terminator below and was silently dropped — the
-                # hosts hint under-reported. Same join as the
+                # resolves to both hostnames (issue #1173): an
+                # indented line like this matched neither the item
+                # arm above nor the terminator below and was
+                # silently dropped — the hosts hint under-reported
+                # (a column-0 `[` instead hit the old terminator).
+                # Same join as the
                 # key-line flow arm. getline records bypass the
                 # main-loop CRLF guard, so the strips below carry CR
                 # and comments for them per line.
