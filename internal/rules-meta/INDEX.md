@@ -8,7 +8,7 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 0 review-pending · next due 2026-12-17**
+**252 metas · 247 active · 5 retired · 0 review-pending · next due 2026-12-20**
 
 ## Actionable
 
@@ -85,7 +85,7 @@
 | [RM-0008](0/0/0/RM-0008.md) | Rows printed inside a pipeline | active | approved | 6m | 2027-05-17 |
 | [RM-0009](0/0/0/RM-0009.md) | UI_SILENT=1 mutes every non-interactive print… | active | approved | 6m | 2027-05-17 |
 | [RM-0037](0/0/3/RM-0037.md) | Severity rows are semantic, not | active | approved | 6m | 2027-05-20 |
-| [RM-0038](0/0/3/RM-0038.md) | Report commands carry their verdict in | active | approved | 1m | 2026-12-17 |
+| [RM-0038](0/0/3/RM-0038.md) | Report commands carry their verdict in | active | approved | 6m | 2027-06-27 |
 | [RM-0039](0/0/3/RM-0039.md) | File lists in code (fetch/deploy | active | approved | 6m | 2027-05-20 |
 | [RM-0225](0/2/2/RM-0225.md) | User-facing output strings | active | approved | 1m | 2027-01-05 |
 
@@ -118,7 +118,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0163](0/1/6/RM-0163.md) | A special builtin's failed redirection is FATAL | active | approved | 1m | 2026-12-17 |
+| [RM-0163](0/1/6/RM-0163.md) | A special builtin's failed redirection is FATAL | active | approved | 6m | 2027-06-27 |
 | [RM-0164](0/1/6/RM-0164.md) | Comment text inside a single-quoted shell string | active | approved | 1m | 2027-01-27 |
 | [RM-0203](0/2/0/RM-0203.md) | A case pattern list split | active | approved | 1m | 2026-12-22 |
 | [RM-0209](0/2/0/RM-0209.md) | A presence check on a | active | approved | 1m | 2026-12-22 |
@@ -210,8 +210,8 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0171](0/1/7/RM-0171.md) | A docs code block whose | active | approved | 1m | 2026-12-17 |
-| [RM-0174](0/1/7/RM-0174.md) | A load-bearing line shape | active | approved | 1m | 2026-12-17 |
+| [RM-0171](0/1/7/RM-0171.md) | A docs code block whose | active | approved | 6m | 2027-06-27 |
+| [RM-0174](0/1/7/RM-0174.md) | A load-bearing line shape | active | approved | 6m | 2027-06-27 |
 
 ### Rule-file markdown structure
 
@@ -250,7 +250,7 @@
 | [RM-0143](0/1/4/RM-0143.md) | New text cites its source | active | approved | 6m | 2027-06-27 |
 | [RM-0144](0/1/4/RM-0144.md) | learnings.md additions carry era-marked | active | approved | 6m | 2027-06-27 |
 | [RM-0145](0/1/4/RM-0145.md) | Shipped content is English and | active | approved | 6m | 2027-06-27 |
-| [RM-0167](0/1/6/RM-0167.md) | A wave codifying a reflection | active | approved | 1m | 2026-12-17 |
+| [RM-0167](0/1/6/RM-0167.md) | A wave codifying a reflection | active | approved | 6m | 2027-06-27 |
 | [RM-0182](0/1/8/RM-0182.md) | The wave's own new prose | active | approved | 1m | 2026-12-20 |
 | [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | approved | 1m | 2027-01-27 |
 | [RM-0215](0/2/1/RM-0215.md) | A landed topic's feedback issue | active | approved | 1m | 2027-01-05 |
@@ -305,8 +305,8 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0064](0/0/6/RM-0064.md) | Stop when a round leaves | active | approved | 6m | 2027-05-20 |
-| [RM-0065](0/0/6/RM-0065.md) | Review-relevant is everything that has | active | approved | 1m | 2026-12-17 |
-| [RM-0066](0/0/6/RM-0066.md) | A round whose fixes stay | active | approved | 1m | 2026-12-17 |
+| [RM-0065](0/0/6/RM-0065.md) | Review-relevant is everything that has | active | approved | 6m | 2027-06-27 |
+| [RM-0066](0/0/6/RM-0066.md) | A round whose fixes stay | active | approved | 6m | 2027-06-27 |
 | [RM-0067](0/0/6/RM-0067.md) | Any round whose fixes touch | active | approved | 1m | 2027-01-05 |
 | [RM-0068](0/0/6/RM-0068.md) | If a chain has not converged | retired | approved | 1m | 2026-11-19 |
 | [RM-0106](0/1/0/RM-0106.md) | A round's disposition covers ALL | active | approved | 6m | 2027-05-26 |
@@ -314,9 +314,9 @@
 | [RM-0115](0/1/1/RM-0115.md) | A round never declares the | active | approved | 1m | 2027-01-05 |
 | [RM-0118](0/1/1/RM-0118.md) | Closure is a recorded step | active | approved | 6m | 2027-06-05 |
 | [RM-0134](0/1/3/RM-0134.md) | On the non-shipped track, a | active | approved | 6m | 2027-06-05 |
-| [RM-0136](0/1/3/RM-0136.md) | Deferred work orders collected during | active | approved | 1m | 2026-12-17 |
+| [RM-0136](0/1/3/RM-0136.md) | Deferred work orders collected during | active | approved | 6m | 2027-06-27 |
 | [RM-0140](0/1/4/RM-0140.md) | After the work-order gate settles | active | approved | 6m | 2027-06-27 |
-| [RM-0161](0/1/6/RM-0161.md) | A FILED work order is self-contained at creation | active | approved | 1m | 2026-12-17 |
+| [RM-0161](0/1/6/RM-0161.md) | A FILED work order is self-contained at creation | active | approved | 6m | 2027-06-27 |
 | [RM-0185](0/1/8/RM-0185.md) | A deferred-findings COLLECTION issue states | active | approved | 1m | 2026-12-20 |
 | [RM-0235](0/2/3/RM-0235.md) | The prio label follows the | active | approved | 1m | 2027-01-27 |
 | [RM-0236](0/2/3/RM-0236.md) | A filed work order carries | active | approved | 1m | 2027-01-27 |
@@ -337,7 +337,7 @@
 | [RM-0131](0/1/3/RM-0131.md) | Non-shipped staffing: standard | active | approved | 6m | 2027-06-05 |
 | [RM-0132](0/1/3/RM-0132.md) | Fresh-session entry (the batch | active | approved | 6m | 2027-06-05 |
 | [RM-0133](0/1/3/RM-0133.md) | Disposition policy on the non-shipped | active | approved | 6m | 2027-06-05 |
-| [RM-0176](0/1/7/RM-0176.md) | The in-round exceptions above | active | approved | 1m | 2026-12-17 |
+| [RM-0176](0/1/7/RM-0176.md) | The in-round exceptions above | active | approved | 6m | 2027-06-27 |
 | [RM-0198](0/1/9/RM-0198.md) | The docs-only close is a | active | approved | 1m | 2026-12-21 |
 
 ### Curation and verification
@@ -352,11 +352,11 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0060](0/0/6/RM-0060.md) | The session that runs | active | approved | 1m | 2026-12-17 |
+| [RM-0060](0/0/6/RM-0060.md) | The session that runs | active | approved | 6m | 2027-06-27 |
 | [RM-0061](0/0/6/RM-0061.md) | Rounds chain inside Session | active | approved | 1m | 2027-01-05 |
-| [RM-0063](0/0/6/RM-0063.md) | The round comment's metadata records | active | approved | 1m | 2026-12-17 |
+| [RM-0063](0/0/6/RM-0063.md) | The round comment's metadata records | active | approved | 6m | 2027-06-27 |
 | [RM-0109](0/1/0/RM-0109.md) | Freshness is measured in | active | approved | 6m | 2027-06-05 |
-| [RM-0110](0/1/1/RM-0110.md) | A freshness violation anyway | active | approved | 1m | 2026-12-17 |
+| [RM-0110](0/1/1/RM-0110.md) | A freshness violation anyway | active | approved | 6m | 2027-06-27 |
 
 ### The round comment contract
 
@@ -367,7 +367,7 @@
 | [RM-0153](0/1/5/RM-0153.md) | PR-body edits for wave-authored | active | approved | 1m | 2027-01-27 |
 | [RM-0154](0/1/5/RM-0154.md) | The CI status fields assert | active | approved | 1m | 2027-01-27 |
 | [RM-0158](0/1/5/RM-0158.md) | names its observation scope | active | approved | 6m | 2027-06-27 |
-| [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 1m | 2026-12-17 |
+| [RM-0166](0/1/6/RM-0166.md) | The closing summary's marker carries | active | approved | 6m | 2027-06-27 |
 | [RM-0170](0/1/7/RM-0170.md) | Mechanical fields derive from the | active | approved | 1m | 2027-01-27 |
 
 ### Fixes close classes, not sites
@@ -375,7 +375,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0069](0/0/6/RM-0069.md) | A fix wave owes a class | active | approved | 6m | 2027-05-20 |
-| [RM-0070](0/0/7/RM-0070.md) | The sweep result is recorded | active | approved | 1m | 2026-12-17 |
+| [RM-0070](0/0/7/RM-0070.md) | The sweep result is recorded | active | approved | 6m | 2027-06-27 |
 
 ### Render-output findings (the convergence frontier)
 
@@ -404,10 +404,10 @@
 |---|---|---|---|---|---|
 | [RM-0074](0/0/7/RM-0074.md) | Every reviewer-agent finding is | active | approved | 6m | 2027-06-05 |
 | [RM-0075](0/0/7/RM-0075.md) | Retractions stay visible in | active | approved | 6m | 2027-05-20 |
-| [RM-0112](0/1/1/RM-0112.md) | A review round MAY run | active | approved | 1m | 2026-12-17 |
+| [RM-0112](0/1/1/RM-0112.md) | A review round MAY run | active | approved | 6m | 2027-06-27 |
 | [RM-0139](0/1/3/RM-0139.md) | Sabotage spot-checks run only against | active | approved | 6m | 2027-06-27 |
-| [RM-0162](0/1/6/RM-0162.md) | A finding whose mechanism rests on shell… | active | approved | 1m | 2026-12-17 |
-| [RM-0168](0/1/6/RM-0168.md) | A claim about what a | active | approved | 1m | 2026-12-17 |
+| [RM-0162](0/1/6/RM-0162.md) | A finding whose mechanism rests on shell… | active | approved | 6m | 2027-06-27 |
+| [RM-0168](0/1/6/RM-0168.md) | A claim about what a | active | approved | 6m | 2027-06-27 |
 | [RM-0197](0/1/9/RM-0197.md) | A CONFIRMED verdict covers the | active | approved | 1m | 2026-12-21 |
 | [RM-0199](0/1/9/RM-0199.md) | The empirical probe owed before | active | approved | 1m | 2026-12-22 |
 | [RM-0200](0/2/0/RM-0200.md) | A figure the session itself generates | active | approved | 1m | 2027-01-05 |
@@ -419,7 +419,7 @@
 |---|---|---|---|---|---|
 | [RM-0076](0/0/7/RM-0076.md) | Every finding class that can | active | approved | 6m | 2027-05-20 |
 | [RM-0077](0/0/7/RM-0077.md) | Root-script behavior changes owe | active | approved | 6m | 2027-05-20 |
-| [RM-0078](0/0/7/RM-0078.md) | Record the environment in | active | approved | 1m | 2026-12-17 |
+| [RM-0078](0/0/7/RM-0078.md) | Record the environment in | active | approved | 6m | 2027-06-27 |
 | [RM-0079](0/0/7/RM-0079.md) | A disposition claim | active | approved | 6m | 2027-06-27 |
 | [RM-0113](0/1/1/RM-0113.md) | The debt's due date splits | active | approved | 1m | 2026-12-20 |
 
@@ -435,9 +435,9 @@
 |---|---|---|---|---|---|
 | [RM-0080](0/0/8/RM-0080.md) | The main agent runs a | active | approved | 6m | 2027-06-27 |
 | [RM-0081](0/0/8/RM-0081.md) | Reviewer subagents get ad-hoc | active | approved | 6m | 2027-05-20 |
-| [RM-0082](0/0/8/RM-0082.md) | A coverage claim is NEVER | active | approved | 1m | 2026-12-17 |
-| [RM-0083](0/0/8/RM-0083.md) | For snapshot-scope reviews (the | active | approved | 1m | 2026-12-17 |
-| [RM-0084](0/0/8/RM-0084.md) | Invocation shape governs orchestration | active | approved | 1m | 2026-12-17 |
+| [RM-0082](0/0/8/RM-0082.md) | A coverage claim is NEVER | active | approved | 6m | 2027-06-27 |
+| [RM-0083](0/0/8/RM-0083.md) | For snapshot-scope reviews (the | active | approved | 1m | 2027-01-27 |
+| [RM-0084](0/0/8/RM-0084.md) | Invocation shape governs orchestration | active | approved | 6m | 2027-06-27 |
 | [RM-0085](0/0/8/RM-0085.md) | Reviewer prompts for recurring blind-spot | active | approved | 6m | 2027-05-20 |
 | [RM-0086](0/0/8/RM-0086.md) | Checkpoint discipline: each reviewer agent | active | approved | 6m | 2027-05-20 |
 | [RM-0087](0/0/8/RM-0087.md) | Med-tier diff-scope rounds: ~8 | active | approved | 6m | 2027-06-27 |
@@ -448,7 +448,7 @@
 | [RM-0108](0/1/0/RM-0108.md) | Fan-out is staged, never launched | active | approved | 6m | 2027-06-27 |
 | [RM-0111](0/1/1/RM-0111.md) | Sabotage spot-checks mutate the | active | approved | 6m | 2027-05-26 |
 | [RM-0114](0/1/1/RM-0114.md) | The main agent records one | active | approved | 6m | 2027-06-27 |
-| [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 1m | 2026-12-17 |
+| [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 6m | 2027-06-27 |
 | [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
 | [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | approved | 1m | 2027-01-27 |
 | [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | approved | 1m | 2027-01-27 |
@@ -494,7 +494,7 @@
 | [RM-0048](0/0/4/RM-0048.md) | Behavioral doubles + contract lock | active | approved | 6m | 2027-05-20 |
 | [RM-0049](0/0/4/RM-0049.md) | Real-binary tiers | active | approved | 6m | 2027-05-20 |
 | [RM-0050](0/0/5/RM-0050.md) | Environment matrix as a test | active | approved | 6m | 2027-05-20 |
-| [RM-0165](0/1/6/RM-0165.md) | No controlling tty in containers — split display | active | approved | 1m | 2026-12-17 |
+| [RM-0165](0/1/6/RM-0165.md) | No controlling tty in containers — split display | active | approved | 6m | 2027-06-27 |
 | [RM-0204](0/2/0/RM-0204.md) | Privileged-channel probes: who opens the | active | approved | 1m | 2026-12-22 |
 
 ### 6. Checklist for new kit code
@@ -523,9 +523,9 @@
 | [RM-0020](0/0/2/RM-0020.md) | every rule carries a rationale | active | approved | 6m | 2027-05-17 |
 | [RM-0021](0/0/2/RM-0021.md) | one bullet / list item | active | approved | 6m | 2027-05-17 |
 | [RM-0022](0/0/2/RM-0022.md) | 4 digits zero-padded | active | approved | 6m | 2027-05-17 |
-| [RM-0023](0/0/2/RM-0023.md) | at the bullet's end | active | approved | 1m | 2026-12-17 |
+| [RM-0023](0/0/2/RM-0023.md) | at the bullet's end | active | approved | 6m | 2027-06-27 |
 | [RM-0024](0/0/2/RM-0024.md) | three one-digit levels | active | approved | 6m | 2027-05-17 |
-| [RM-0025](0/0/2/RM-0025.md) | regenerated per audit run | active | approved | 1m | 2026-12-17 |
+| [RM-0025](0/0/2/RM-0025.md) | regenerated per audit run | active | approved | 6m | 2027-06-27 |
 | [RM-0026](0/0/2/RM-0026.md) | all content is English | active | approved | 6m | 2027-05-17 |
 | [RM-0045](0/0/4/RM-0045.md) | rule-bearing paragraphs are rewritten as | active | approved | 6m | 2027-05-20 |
 | [RM-0046](0/0/4/RM-0046.md) | out of meta scope: rationale = | active | approved | 6m | 2027-05-20 |
@@ -540,7 +540,7 @@
 | [RM-0093](0/0/9/RM-0093.md) | In meta bodies, cross-references | active | approved | 6m | 2027-05-20 |
 | [RM-0094](0/0/9/RM-0094.md) | The review log names the | active | approved | 6m | 2027-05-20 |
 | [RM-0135](0/1/3/RM-0135.md) | Post-approval changes set | active | approved | 1m | 2026-12-20 |
-| [RM-0156](0/1/5/RM-0156.md) | The quote: needle is the | active | approved | 1m | 2026-12-17 |
+| [RM-0156](0/1/5/RM-0156.md) | The quote: needle is the | active | approved | 6m | 2027-06-27 |
 | [RM-0159](0/1/5/RM-0159.md) | Quoted strings in meta bodies | active | approved | 6m | 2027-06-27 |
 
 ### Quality bar for rationales
@@ -562,7 +562,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0030](0/0/3/RM-0030.md) | an overdue meta is a maintenance signal | active | approved | 1m | 2026-12-17 |
+| [RM-0030](0/0/3/RM-0030.md) | an overdue meta is a maintenance signal | active | approved | 6m | 2027-06-27 |
 
 ### Retire
 
@@ -593,7 +593,7 @@
 | [RM-0044](0/0/4/RM-0044.md) | rm suffix guard — any rm invocation | active | approved | 1m | 2027-01-27 |
 | [RM-0137](0/1/3/RM-0137.md) | Scratch receivers in harness-sourcing suites… | active | approved | 6m | 2027-06-27 |
 | [RM-0151](0/1/5/RM-0151.md) | The decision rule for writing NEW | active | approved | 6m | 2027-06-27 |
-| [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 1m | 2026-12-17 |
+| [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 6m | 2027-06-27 |
 | [RM-0179](0/1/7/RM-0179.md) | The controlled PATH of an | active | approved | 1m | 2026-12-20 |
 | [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 1m | 2026-12-22 |
 | [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | approved | 1m | 2027-01-05 |
