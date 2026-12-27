@@ -210,6 +210,25 @@ kit's own test scripts. Style is not a review topic: the gate
   string-continuation join guard (`test-string-continuations.sh`,
   aware of both the classic and the shfmt splice wrap shape), and
   the one-file-per-line file-list rule earlier in this section.
+- The ratchet's 120 columns are CONTENT columns, counted as BYTES
+  under a pinned `LC_ALL=C` after the leading-whitespace strip: an
+  em-dash is 3 of them (a 119-character row carrying one measures
+  121), and the indentation the strip removes is structure, never
+  headroom (a 16-space row of 110 content bytes measures 126 raw).
+  A wrap decision taken from a quick raw `awk '{print length($0)}'`
+  or a character count judges the wrong unit in both directions —
+  over-long by the indent on deep-nested rows, short by 2 bytes per
+  em-dash on typographic rows — and a wrap it forces adds
+  continuation seams for nothing: the #1054 echo→printf conversion
+  wrapped rows that measured 115/117 content bytes unwrapped (the
+  raw-with-indent check had read 124 where the content was 108;
+  refuted by PR #1058's round-a re-measure with the real metric).
+  Measure with the ratchet's own shape before wrapping or claiming
+  the ratchet forced it:
+  `LC_ALL=C awk '{ sub(/^[[:space:]]+/, "") } length > 120'`
+  (probed 2026-12-28; opk-agent-feedback#291, three sessions: PR
+  #1058, PR #1139, PR #1229 — the last two the em-dash instances,
+  rows of 119 characters reddening at 121 bytes).
 
 ## Shell security (untrusted input)
 
@@ -438,6 +457,39 @@ pair over a registered source variable (rider-lint rule 2 reddens
 exactly that shape, #524 §2). The section's sanctioned raw shapes —
 markdown docs pins, absence pins, behavioral probes, captured-output
 pins — stay raw by design (below).
+
+A construct pin grepping the file it lives in can satisfy itself on
+its own argument line: the needle bytes sit in the pin's source, so
+deleting the pinned construct changes nothing, and an unrelated
+sibling carrying the same text satisfies a bare-text needle too (a
+`failbackup)` case arm beside the real `sudo` refusal stub — the
+naive -F pin over its own suite had three ways to stay green, PR
+#1124). The rider does not close this arm: live_src strips
+full-line comments, and the pin's own argument line is live code
+(pr-1209's tool-list pin matched itself through check_live while
+the sabotaged list stayed green). Write the needle so exactly one
+line of the file matches it — the construct, never the pin's own
+argument line or an unrelated sibling — and verify 1-hit with the
+construct present and 0-hit with it deleted. Three working
+shapes, all live in the tree: a line-anchored regex whose escapes
+break the self-match (`^    sudo\(\) \{ return 1; \}$` — the pin's
+own argument line carries the escaped spelling, which the regex's
+literals do not match, and the full-line anchor excludes sibling
+shapes; the stub pin in test-update-core.sh, the seam-export twin
+`^export OPK_HANDOVER_STAMP_DIR$` in test-staged-write.sh), a
+runtime-assembled needle (fragments split across an assignment and
+the call, so no line of the pin's own source carries the contiguous
+bytes — test-status-core.sh's `_s2_needle`), or an extraction-scoped grep
+(sed -n the guarded construct's span, grep the extracted body: the
+pin's own line sits outside the span — the w5_run extraction in
+test-opencode-as-opencode.sh, #1226 b R5). Indenting the needle
+does not help a -F match — it is a substring match, and the pin's
+own line is itself indented (pr-01226 paid that attempt). The
+absence-pin twin, a self-referential needle whose only hit is the
+pin's own line, reds forever instead — same family, split-needle
+workaround, detection-vs-deletion there, existence-vs-deletion here
+(opk-agent-feedback#101). (opk-agent-feedback#351, three sessions:
+PR #1124, PR #1209, PR #1226 round b.)
 
 Any unit-test pin that COUNTS a literal in a shipped or repo-internal
 source file to assert its PRESENCE or a count floor (`grep -c …
