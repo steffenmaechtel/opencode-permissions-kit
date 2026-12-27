@@ -163,6 +163,17 @@ sudoers_deploy() {
  the kit grant is NOT active at this name (user '$_sd_user')." >&2
         return 1
     fi
+    # Stale-stage sweep (#1232 a R1): a signal-stranded root-owned
+    # .sudoers.* stage in the conf dir is never cleaned by a later run
+    # whose own cleanup runs unprivileged — the direct `./config.sh`
+    # invocation runs this script as the invoking user (per-call sudo),
+    # so its trap's plain rm cannot reach the entry. Every deploy run
+    # therefore sweeps its conf dir's stale stages first, at the write's
+    # root authority. The glob must expand under ROOT (a non-root caller
+    # cannot list the root-only conf dir), so the rm runs inside a root
+    # shell with the conf dir as ONE quoted positional; rm -f on the
+    # no-match literal is the designed silent no-op.
+    _sd_sudo sh -c 'rm -f "$1"/.sudoers.* 2>/dev/null || true' sh "${_sd_conf:?}"
     # Atomic replace (0.0.44a V10): `cp` onto the live-referenced sudoers
     # content is O_TRUNC+write — a kill mid-window leaves a truncated
     # sudoers live (the file's own 0.0.38 S1 rationale: broken sudoers.d
@@ -175,11 +186,14 @@ sudoers_deploy() {
     fi
     # Twin of the render-temp registration above (#1013 a A1 shape,
     # issue #1174): the stage is root-owned (mktemp ran through
-    # _sd_sudo) inside the root-only conf dir, where no later run ever
-    # cleans a stranded stage — register with the sourcing context's
-    # temp registry when one exists (install.sh/update.sh run as root,
-    # so their trap's rm reaches it); a trap-less sourcing context
-    # stays a no-op.
+    # _sd_sudo) inside the root-only conf dir. The registration covers
+    # the ROOT-run contexts (install.sh/update.sh, and `opk config`
+    # which re-execs as root) — their trap's rm reaches the entry. The
+    # direct `./config.sh` invocation runs this script as the invoking
+    # user, whose trap's plain rm cannot reach a root-owned entry —
+    # that flow, and every other context, is covered by the stale-stage
+    # sweep at deploy start above (#1232 a R1), not by this registry;
+    # a trap-less sourcing context keeps both a no-op.
     if command -v _tmp_track >/dev/null 2>&1; then
         _tmp_track "$_sd_stage"
     fi

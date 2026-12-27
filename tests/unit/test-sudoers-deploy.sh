@@ -579,6 +579,30 @@ check_live "sudoers gate probes at the write's authority (#1037)" \
 check_live "#1174: the sudoers stage registers with the context registry (#1013 a A1 shape)" \
     "$LIB" -qF '_tmp_track "$_sd_stage"'
 
+# --- #1232 a R1: the deploy sweeps its conf dir's stale stages first --
+# The direct `./config.sh` flow runs the script unprivileged (per-call
+# sudo), so a stranded root-owned stage survives that flow's own trap
+# cleanup — every deploy run sweeps the conf dir's stale stages first,
+# at the write's root authority (the glob expands inside the root
+# shell). Static pin + behavioral twin: a stale stage planted in the
+# conf dir does not survive the next deploy, and the deploy stays rc 0.
+check_live "#1232 a R1: the deploy sweeps its conf dir's stale stages at root authority" \
+    "$LIB" -qF 'rm -f "$1"/.sudoers.*'
+rm -rf "$CONF"
+mkdir -p "$CONF"
+printf 'stale\n' >"$CONF/.sudoers.stale456"
+_sd_out=$(
+    sd_env
+    export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
+    # shellcheck disable=SC2030
+    . "$LIB"
+    sudoers_deploy "$TPL" alice
+    echo "rc=$?"
+)
+case "$_sd_out" in *rc=0*) pass "stale sweep: deploy rc=0" ;; *) fail "stale sweep: rc (got [$_sd_out])" ;; esac
+check "stale sweep: the stale stage is gone" test ! -e "$CONF/.sudoers.stale456"
+check "stale sweep: the fresh deploy still installed sudoers" test -f "$CONF/sudoers"
+
 # --- #1076 pr 3: the env-seam echo rows (construct + row pins) ---------------
 # The three seam twins are vacuous-today (kit defaults ship; operator-only
 # reachable) — construct pins on the assignments, row pins per converted

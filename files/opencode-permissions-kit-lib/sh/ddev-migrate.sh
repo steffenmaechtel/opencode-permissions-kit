@@ -724,6 +724,13 @@ ddev_migrate_export() {
  (name taken in the window — planted? parent unwritable?) — export aborted" >&2
         return 1
     }
+    # Register with the sourcing context's temp registry when one
+    # exists (#1232 a S2): an INT/TERM before the first manifest publish
+    # strands this dir in a dump dir no later run ever revisits (resume
+    # requires manifest.conf, the fresh-dir branch takes a new stamp) —
+    # the trap cleanup removes it. The CLI bin's cleanup is dir-capable
+    # (rm -rf); install.sh's registry loop carries the same capability.
+    command -v _tmp_track >/dev/null 2>&1 && _tmp_track "$DM_STAGE"
     # Seed (0.0.44b W2, hardened 0.0.44c C3, issue #934 D2 + #984 a D2):
     # trust only a REGULAR file owned by root or the dev — an agent-owned
     # entry (regular or link) is tampering: a forged OK|<project>| line
@@ -1166,17 +1173,20 @@ ddev_migrate_import() {
         /*) ;;
         *) dm_dir="$PWD/$dm_dir" ;;
     esac
-    # Stale-stage sweep (#1174, from pr-01165 round 1 D4, the export
-    # twin's abort arm at the stage site below): an INT/TERM between the
-    # republish staging's mktemp -d and its rm -rf strands a root-only
-    # .root-stage-import.* under the dump dir's parent — dot-prefixed
-    # (the list arm never matches it) and mktemp-random (no later run
-    # reuses the name), so the residue sat forever. The export side
-    # sweeps its own fixed-name .root-stage before mkdir; the import's
-    # random names need the glob. Residue hygiene only — a stale stage
-    # is never read by any run, root-owned 700 from birth;
-    # best-effort and silent like the twin (a no-match glob leaves rm
-    # the literal pattern, the swallowed error IS the designed no-op).
+    # Stale-stage sweep (#1174, from pr-01165 round 1 D4): an INT/TERM
+    # between the republish staging's mktemp -d and its rm -rf strands
+    # a root-only .root-stage-import.* under the dump dir's parent —
+    # dot-prefixed (the list arm never matches it) and mktemp-random
+    # (no later run reuses the name), so the residue sat forever. The
+    # mktemp-random names make this glob PARENT-scoped — wider than the
+    # export twin's abort arm (the .root-stage rm inside the per-run
+    # dump dir, #1232 a Q1): a concurrent import's LIVE stage under the
+    # same parent is deleted too, and that run degrades into its
+    # best-effort warn arms (a re-run re-imports it) — bounded, warned,
+    # never a wrong write; imports are operator-serialized in practice.
+    # Residue hygiene for every interrupted run; best-effort and silent
+    # (a no-match glob leaves rm the literal pattern, the swallowed
+    # error IS the designed no-op).
     dm_parent=$(dirname "${dm_dir:?}")
     rm -rf "${dm_parent:?}"/.root-stage-import.* 2>/dev/null || true
     # Display twin (pr-01066 a A6, issue #1067): the dump-dir operand is

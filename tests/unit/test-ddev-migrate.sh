@@ -1496,6 +1496,13 @@ if live_src "$BIN_MIG" | grep -qF '_tmp_track()' &&
 else
     fail "#1174: bin/ddev-migrate needs _tmp_track + EXIT/INT/TERM traps (guarded track calls stay no-ops)"
 fi
+# #1232 a S2 (round a): the export's .root-stage strands in a dump dir
+# no later run revisits when an INT/TERM lands before the first
+# manifest publish (resume requires manifest.conf) — the stage now
+# registers with the sourcing context's registry, whose cleanup is
+# dir-capable (the bin's rm -rf; install.sh's loop rm -rf).
+check_live "#1232 a S2: the export registers the root-only stage with the context registry" \
+    "$MIG" -qF '_tmp_track "$DM_STAGE"'
 # d W2 (maintainer steer, 2026-11-16): the two export guards share
 # their warn text byte-for-byte, so the statics above are union-shaped
 # — per-arm pins scope the grep to each function body, and reverting

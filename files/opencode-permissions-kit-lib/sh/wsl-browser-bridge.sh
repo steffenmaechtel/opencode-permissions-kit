@@ -119,6 +119,16 @@ _bb_install_conf() {
     fi
     _bb_stage="$(dirname "$_bb_conf")/.wsl.conf.opk.$$"
     _tmp_track "$_bb_stage"
+    # Documented residual (#1232 a S1): an INT/TERM between the cp/
+    # chmod/mv span below strands this root-owned fixed-name stage in
+    # /etc — the registration above is the no-op fallback (:70) when the
+    # lib runs under the trap-less bin/opk dispatcher (the
+    # `opk wsl-add-opencode-1-fix` path), and the pid suffix means no
+    # later run reuses the name. Mitigation: the window is the
+    # seconds-long span of a one-shot opt-in command, the residue is an
+    # inert 644 copy of wsl.conf in a root-only dir (removable by hand)
+    # — the same disposition family as the openchamber pid-suffix /etc
+    # residual (#211 b W8).
     if ${OPK_WSL_SUDO-sudo} cp "$1" "$_bb_stage" &&
         ${OPK_WSL_SUDO-sudo} chmod 644 "$_bb_stage" &&
         ${OPK_WSL_SUDO-sudo} mv -f "$_bb_stage" "$_bb_conf"; then
