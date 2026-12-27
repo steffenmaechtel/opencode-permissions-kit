@@ -43,7 +43,9 @@ LIBDIR="/usr/local/lib/opencode-permissions-kit"
 # twins' pattern — a truncated name would be the worse row). Raw $LIBDIR
 # stays every resolver operand.
 _libdir_show="$(printf '%s' "$LIBDIR" | tr -c 'A-Za-z0-9_./-' '?')" || _libdir_show="$LIBDIR"
-INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
+# OPK_INSTALL_CONF overrides the path for tests (the bin/opk / doctor.sh
+# seam convention; #1172 U3, the pr-01165 round-1 seam gap).
+INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 PROJECTS_CONF="/etc/opencode-permissions-kit/projects.conf"
 
 # Shared UI helpers (checkout-first, 0.0.46a F4 pattern like ddev-handover

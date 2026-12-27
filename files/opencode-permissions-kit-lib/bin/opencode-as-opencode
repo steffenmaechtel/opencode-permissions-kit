@@ -41,7 +41,9 @@ fi
 
 PROJECTS_CONF="/etc/opencode-permissions-kit/projects.conf"
 
-INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
+# OPK_INSTALL_CONF overrides the path for tests (the bin/opk / doctor.sh
+# seam convention; #1172 U3, the pr-01165 round-1 seam gap).
+INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 # Conf keys by single-key extraction, never a whole-file source (#967
 # D9, the #973 seam close — the conversion of the unset-block shape this
 # site shipped in the #935 wave): the conf is root-written but

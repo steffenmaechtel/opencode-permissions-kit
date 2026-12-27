@@ -243,6 +243,40 @@ else
     fail "floors: helper family collapsed (sites=${_nsites:-0})"
 fi
 
+# --- 2b. the OPK_INSTALL_CONF seam (#1172 U3, the pr-01165 round-1 gap) -------
+# Every entry-level conf reader honors the override (the bin/opk /
+# doctor.sh / ddev-as-opencode convention), and the raw stamp reads
+# route through $INSTALL_CONF so the seam covers them too. Construct
+# pins over the shipped bytes, the test-ddev-as-opencode seam-pin shape.
+STATUS_CORE="$LIB/sh/status-core.sh"
+check_live "status.sh honors the OPK_INSTALL_CONF seam" "$STATUS_SH" \
+    -qF 'INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"'
+check_live "config.sh honors the OPK_INSTALL_CONF seam" "$CONFIG_SH" \
+    -qF 'INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"'
+check_live "update.sh honors the OPK_INSTALL_CONF seam" "$UPDATE_SH" \
+    -qF 'INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"'
+check_live "uninstall-core.sh honors the OPK_INSTALL_CONF seam" "$UNINSTALL_CORE" \
+    -qF 'INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"'
+check_live "the wrapper honors the OPK_INSTALL_CONF seam" "$WRAPPER" \
+    -qF 'INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"'
+check_live "setup-container-backend honors the OPK_INSTALL_CONF seam" "$SCB" \
+    -qF 'INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"'
+check_live "update.sh's KIT_CHANNEL stamp read rides INSTALL_CONF" "$UPDATE_SH" \
+    -qF "s/^KIT_CHANNEL=//p' \"\$INSTALL_CONF\""
+check_live "update.sh's VERSION stamp read rides INSTALL_CONF" "$UPDATE_SH" \
+    -qF "s/^VERSION=//p' \"\$INSTALL_CONF\""
+check_live "status-core's DDEV_DEV_OWNED read rides INSTALL_CONF" "$STATUS_CORE" \
+    -qF "s/^DDEV_DEV_OWNED=//p' \"\$INSTALL_CONF\""
+UPDATE_CORE_LIB="$LIB/sh/update-core.sh"
+# Counted (a 2-site class: current_opencode_major + the sync_tui twin --
+# a reverted site must red, not ride its sibling's presence).
+_uc_maj="$(live_src "$UPDATE_CORE_LIB" | grep -cF "s/^OPENCODE_MAJOR=//p' \"\$INSTALL_CONF\"" || true)"
+if [ "${_uc_maj:-0}" -eq 2 ]; then
+    pass "update-core's major stamp reads ride INSTALL_CONF (both sites)"
+else
+    fail "update-core major stamp read seam drifted (sites=${_uc_maj:-0} want=2)"
+fi
+
 # --- 3. behavioral drives ------------------------------------------------------
 # The leak drive extracts each site's conf-read block (the #497 d N2
 # rewrite discipline: hermetic conf path, env-driven caller exports)

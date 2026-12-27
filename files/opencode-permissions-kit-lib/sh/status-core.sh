@@ -1534,9 +1534,20 @@ status_section_advisories() {
         # off the raw dash death — it lands on its honest rows (the
         # counted not-checked degradation or the version-proven green)
         # instead.
-        if [ -f "$LIBDIR/sh/wsl-browser-bridge.sh" ] && [ -r "$LIBDIR/sh/wsl-browser-bridge.sh" ]; then
+        # Checkout-first resolution (#1172 U2, the pr-01165 round-1
+        # finding -- the advisories resolver's discipline above): a
+        # checkout status.sh renders the bridge verdicts from its OWN
+        # vintage, never the deployed one -- since #968 W12 the lib
+        # feeds the carrier verdict, so the LIBDIR-only choice left a
+        # checkout run reading the deployed vintage, whose counted
+        # not-checked row's remedy ("sudo opk update") mispoints when
+        # the checkout copy is current. Deployed mode resolves to the
+        # identical file.
+        _st_bridge="${ST_CALL_DIR:-$(cd "$(dirname "$0")" 2>/dev/null && pwd)}/../sh/wsl-browser-bridge.sh"
+        [ -f "$_st_bridge" ] && [ -r "$_st_bridge" ] || _st_bridge="$LIBDIR/sh/wsl-browser-bridge.sh"
+        if [ -f "$_st_bridge" ] && [ -r "$_st_bridge" ]; then
             # shellcheck disable=SC1090
-            . "$LIBDIR/sh/wsl-browser-bridge.sh"
+            . "$_st_bridge"
         fi
         if ! command -v advisories_matching >/dev/null 2>&1 ||
             ! command -v advisories_ids >/dev/null 2>&1; then
@@ -2078,7 +2089,7 @@ _st_ddev_basic() {
     # writes disable_settings_management: true into projects' .ddev/config.yaml
     # and keeps settings dirs + project root developer-owned; off = ddev
     # manages settings (handover model). install.conf is world-readable.
-    _dv_stamp=$(sed -n 's/^DDEV_DEV_OWNED=//p' /etc/opencode-permissions-kit/install.conf \
+    _dv_stamp=$(sed -n 's/^DDEV_DEV_OWNED=//p' "$INSTALL_CONF" \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" | tr 'A-Z' 'a-z')
     # Case-normalized set mirrors ddev_devowned_enabled (issue #823 D2):
     # two readers of one stamp key must never disagree (the #790 a A1
@@ -3138,7 +3149,13 @@ status_section_root_equiv() {
 status_section_leak_scan() {
     log() { :; }
     # -r joins -f (#946, the resolver class): the noop stub above stays
-    # standing instead of a raw dash death at the source.
+    # standing instead of a raw dash death at the source. This one
+    # source stays deployed-only deliberately (the checkout-first
+    # family's exemption, documented in tests/unit/test-stdin-anchor.sh's
+    # resolver note): log.sh is best-effort audit plumbing, the stub
+    # neutralizes a missing or unreadable copy, and no verdict row
+    # derives from it (#1226 a S5, reference named #1226 b R3b, token
+    # sharpened #1226 c R10).
     [ -f "$LIBDIR/sh/log.sh" ] && [ -r "$LIBDIR/sh/log.sh" ] && . "$LIBDIR/sh/log.sh"
     LEAK_DIRS="${LEAK_SCAN_DIRS:-/tmp /var/tmp /dev/shm}"
     PARSER="$LIBDIR/py/jsonc-parser.py"

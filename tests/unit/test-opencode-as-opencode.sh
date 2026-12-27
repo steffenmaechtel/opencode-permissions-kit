@@ -1619,7 +1619,14 @@ w4_run() {
     _w4_body="$1"
     shift
     printf '%s\n' "$_w4_body" >"$_W4_CONF"
-    env "$@" sh -c 'eval "$1"; printf "V=[%s] CB=[%s] MAJOR=[%s] CH=[%s]\n" \
+    # env -u OPK_INSTALL_CONF first (#1226 a Q1): the wave seamed the
+    # shipped block, and the rewritten block keeps the
+    # ${OPK_INSTALL_CONF:-…} spelling — an ambient export (GNU make
+    # exports command-line variables into every recipe's env, the #1186
+    # css_drive note) would steer every arm away from the scratch conf.
+    # The floor matches test-conf-source-seam.sh's env -i css_drive
+    # shape; the arms' own assignments still apply after the -u.
+    env -u OPK_INSTALL_CONF "$@" sh -c 'eval "$1"; printf "V=[%s] CB=[%s] MAJOR=[%s] CH=[%s]\n" \
         "${VERSION:-}" "${CONTAINER_BACKEND:-}" "${OPENCODE_MAJOR:-}" "${KIT_CHANNEL:-}"' sh "$_W4_BLOCK"
 }
 
@@ -1639,6 +1646,20 @@ result=$(w4_run 'DEFAULT_USER=dev
 ') || true
 assert_eq "no exports + conf lacking the keys -> keys resolve empty (#935 W4)" \
     "V=[0.0.0] CB=[] MAJOR=[] CH=[]" "$result"
+
+# #1226 a Q1: the drive's hermeticity floor — an ambient OPK_INSTALL_CONF
+# must not steer the block away from the scratch conf (env -u in w4_run;
+# the make-exports-command-line-vars class, the #1186 css_drive note).
+# Mutation: drop the env -u and this leg reds — the leaked ambient value
+# rides the block's own backend shape gate to "" (not a valid vocabulary
+# value), so the row reads CB=[] where the scratch conf's valid value
+# must stand.
+_amb_conf="$TMPDIR/w4-ambient.conf"
+printf 'CONTAINER_BACKEND=ambient-marker\n' >"$_amb_conf"
+result=$(OPK_INSTALL_CONF="$_amb_conf" w4_run 'CONTAINER_BACKEND=podman-rootless
+') || true
+assert_eq "ambient OPK_INSTALL_CONF cannot steer the W4 block (#1226 a Q1)" \
+    "V=[0.0.0] CB=[podman-rootless] MAJOR=[] CH=[]" "$result"
 
 # --- #967 D9 / #973 A-arm pins for the extraction conversion ------------------
 # The block no longer sources the conf whole-file: conf bytes must stay
@@ -1717,12 +1738,18 @@ fi
 # W4 extraction carries both unsets + the conf-read block) then the rewritten
 # tail, the entry's real order, with the resolver's run-state values and
 # the caller's exports.
+# The W5 arms eval the SAME rewritten block (the seam spelling rides its
+# first line), so the hermeticity floor extends here too — #1226 b R5:
+# w4_run's -u alone left an ambient export steering these arms away from
+# the scratch conf (false FAIL rows under the make-exports class).
+# Pinned by the construct check below; the ambient-marker mutation reds
+# the W4 leg.
 w5_run() {
     _w5_dh="$1"
     _w5_xdg="$2"
     shift 2
     printf '%s\n' 'DEFAULT_USER=dev' >"$_W4_CONF"
-    env "$@" CONTAINER_DOCKER_HOST="$_w5_dh" CONTAINER_XDG="$_w5_xdg" \
+    env -u OPK_INSTALL_CONF "$@" CONTAINER_DOCKER_HOST="$_w5_dh" CONTAINER_XDG="$_w5_xdg" \
         _W5_REC="$_W5_REC" sh -c 'eval "$1"; . "$2"' sh "$_W4_BLOCK" "$_W5_TAILSCRIPT" 2>/dev/null
 }
 
@@ -1730,6 +1757,32 @@ result=$(w5_run '' '' DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/10
 assert_eq "disabled backend: caller DOCKER_HOST/XDG never reach the session (#935 W5)" \
     "DH=|
 XDG=|" "$result"
+
+# b R5: the floor is load-bearing on BOTH drives — the W4 ambient leg above
+# discriminates the w4_run side (the ambient-marker fixture fails the
+# shipped backend vocabulary gate → CB=[] → the assert reds), and this
+# construct pin extracts w5_run's body and asserts the -u there. The W5
+# arms' outputs cannot discriminate the conf source: the span READS and
+# even vocabulary-gates the conf's backend values itself (the _wbc_get
+# block + the CONTAINER_BACKEND case gate are in-span), but their consumer
+# (wrapper_container_resolve, which derives CONTAINER_DOCKER_HOST and
+# CONTAINER_XDG from them) sits in the un-extracted middle and never runs
+# in the drive — the tail gates on CONTAINER_DOCKER_HOST and
+# CONTAINER_XDG from w5_run's own assignments alone, so nothing
+# conf-derived reaches the recorder's rows and leaked vs stripped ambient
+# render the identical shape for any scratch-conf content — hence the
+# extraction-scoped pin instead of a behavioral leg.
+# Extraction-scoped, not a whole-file needle: a self-referential needle
+# would match the pin's own source line and stay green over its own
+# mutation (the C8 cycle lesson, two rounds of it).
+THIS_SUITE="$SCRIPT_DIR/$(basename "$0")"
+_w5_fn="$(sed -n '/^w5_run() {/,/^}/p' "$THIS_SUITE")"
+if [ -n "$_w5_fn" ] &&
+    printf '%s\n' "$_w5_fn" | grep -qF 'env -u OPK_INSTALL_CONF "$@" CONTAINER_DOCKER_HOST'; then
+    pass "w5_run carries the ambient-seam floor (env -u; #1226 b R5)"
+else
+    fail "w5_run lost the ambient-seam floor (#1226 b R5)"
+fi
 
 result=$(w5_run 'unix:///run/user/4711/docker.sock' /run/user/4711 \
     DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/1000) || true

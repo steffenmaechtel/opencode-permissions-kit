@@ -102,7 +102,7 @@ fi
 # resolver block must not satisfy the pin.
 if live_src "$UPDATE" | grep -qF 'UPDATE_CORE="$SCRIPT_DIR/../sh/update-core.sh"' &&
     live_src "$UPDATE" |
-    grep -qF '[ -f "$UPDATE_CORE" ] || UPDATE_CORE="$LIBDIR/sh/update-core.sh"' &&
+    grep -qF '[ -f "$UPDATE_CORE" ] && [ -r "$UPDATE_CORE" ] || UPDATE_CORE="$LIBDIR/sh/update-core.sh"' &&
     live_src "$UPDATE" | grep -qF '. "$UPDATE_CORE"'; then
     pass "update.sh sources update-core.sh checkout-first"
 else
@@ -112,6 +112,50 @@ if live_src "$UPDATE" | grep -qF 'error: update-core.sh not found'; then
     pass "update.sh errors loud on a missing lib (no silent phase drops)"
 else
     fail "update.sh must error loud on a missing lib"
+fi
+
+# --- #1226 a S3/W1: update-core's internal loops + the finalize baseline ------
+# S3: the three internal candidate loops (wsl-browser-bridge, ddev-handover,
+# fs-baseline) join -r — counted over live_src (comment-strip; the loop
+# variables differ, the ERE anchors both spellings: $cand and $_fsbl_cand).
+# LINE counting, same disclosed caveat as the sibling count pins: a future
+# loop under a THIRD variable name keeps this count green; any deleted or
+# reverted join reds (count drops).
+_uc3_loop_joins="$(live_src "$LIB" | grep -cE 'if \[ -f "\$(_fsbl_)?cand" \] && \[ -r "\$(_fsbl_)?cand" \]' || true)"
+if [ "${_uc3_loop_joins:-0}" -eq 3 ]; then
+    pass "internal candidate loops join -r (all three; #1226 a S3)"
+else
+    fail "update-core internal loop joins drifted (got=${_uc3_loop_joins:-0} want=3) (#1226 a S3)"
+fi
+# W1: the finalize rewrite baselines the file it REPLACES — the extracted
+# function body carries ZERO $INSTALL_CONF references (the keep-read, the
+# die display twin and every other line of the block ride $CONFDIR). The
+# remaining seamed riders in OTHER functions after #1226 b R1b (which
+# flipped the DDEV fallback): GITDIR_STORAGE (update_git_protection_consent)
+# and the two OPENCODE_MAJOR readers (current_opencode_major /
+# update_finalize_tui_files) — comparison reads, deliberately on the seam.
+_fin_fn="$(sed -n '/^update_finalize_install_conf() {/,/^}/p' "$LIB")"
+_fin_refs=0
+[ -n "$_fin_fn" ] && _fin_refs="$(printf '%s\n' "$_fin_fn" |
+    sed 's/^[[:space:]]*#.*$//' | grep -cF '"$INSTALL_CONF"' || true)"
+if [ -n "$_fin_fn" ] && [ "$_fin_refs" -eq 0 ]; then
+    pass "finalize rewrite baselines the canonical conf (no seam reads inside; #1226 a W1)"
+else
+    fail "finalize rewrite must not read the seamed INSTALL_CONF (refs=$_fin_refs, extractable=$([ -n "$_fin_fn" ] && echo yes || echo no)) (#1226 a W1)"
+fi
+# R8 (#1226 c R8): the DDEV fallback's preservation read got the same flip
+# (#1226 b R1b) — the twin extraction pin covers it, or a silent operand
+# revert re-opens the W1 leak class (a seamed conf's DDEV_VERSION landing
+# in the production conf; the behavioral drive cannot discriminate — it
+# sets CONFDIR and INSTALL_CONF to the same scratch file).
+_dvs_fn="$(sed -n '/^update_finalize_ddev_stamp() {/,/^}/p' "$LIB")"
+_dvs_refs=0
+[ -n "$_dvs_fn" ] && _dvs_refs="$(printf '%s\n' "$_dvs_fn" |
+    sed 's/^[[:space:]]*#.*$//' | grep -cF '"$INSTALL_CONF"' || true)"
+if [ -n "$_dvs_fn" ] && [ "$_dvs_refs" -eq 0 ]; then
+    pass "ddev stamp fallback baselines the canonical conf (no seam reads inside; #1226 c R8)"
+else
+    fail "ddev stamp fallback must not read the seamed INSTALL_CONF (refs=$_dvs_refs, extractable=$([ -n "$_dvs_fn" ] && echo yes || echo no)) (#1226 c R8)"
 fi
 check "update.sh sequences the phases in run order" \
     sh -c '_tail=$(sed -n "/# --- phases, in run order/,\$p" "$1")
@@ -368,19 +412,21 @@ fi
 # the house tr idiom at all THREE sites. Behaviorally pinned here: the
 # REAL current_opencode_major (post-source opencode_version_line stub
 # answering unparseable junk, the #439 b B2 rule — sourcing re-defines
-# pre-source stubs; CONFDIR points at the scratch conf, the entry owns
-# the real one). The sync_tui_registration twin (its behavioral drive
-# needs the tui file staging) and the install-core site (the install
-# flow) carry live-source presence pins instead — test-update-core.sh
-# and test-install-core.sh pin the exact sanitize lines, comment-strip
-# ridden (#857 a F5: the first cut claimed twin coverage the fixtures
-# did not deliver).
+# pre-source stubs; CONFDIR/INSTALL_CONF point at the scratch conf, the
+# entry owns the real one — the major reader rides the seamed
+# INSTALL_CONF resolver since #1172 U3). The sync_tui_registration twin
+# (its behavioral drive needs the tui file staging) and the install-core
+# site (the install flow) carry live-source presence pins instead —
+# test-update-core.sh and test-install-core.sh pin the exact sanitize
+# lines, comment-strip ridden (#857 a F5: the first cut claimed twin
+# coverage the fixtures did not deliver).
 _major_conf="$WORK/major-conf"
 mkdir -p "$_major_conf"
 _major_run() { # <conf-line> -> the helper's echoed major
     printf '%s\n' "$1" >"$_major_conf/install.conf"
     sh -c '
         CONFDIR="$1"
+        INSTALL_CONF="$1/install.conf"
         . "$2"
         opencode_version_line() { echo "WARNING: unparseable junk"; }
         current_opencode_major

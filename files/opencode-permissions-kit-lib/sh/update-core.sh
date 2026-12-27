@@ -204,7 +204,8 @@ update_redeploy_wsl_bridge() {
     # left the stub standing and flipped the marker to 1 pre-fix).
     unset -f xdg_open_real_exists 2>/dev/null || true
     for cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh" "$LIBDIR/sh/wsl-browser-bridge.sh"; do
-        if [ -f "$cand" ]; then
+        # -r joins -f (#946, the sibling-loop shape; #1226 a S3).
+        if [ -f "$cand" ] && [ -r "$cand" ]; then
             . "$cand"
             break
         fi
@@ -833,7 +834,8 @@ update_redeploy_project_roots() {
         # wsl-browser-bridge site above — LIBDIR must never shadow a checkout
         # copy that is present.
         for cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/ddev-handover.sh" "$LIBDIR/sh/ddev-handover.sh"; do
-            if [ -f "$cand" ]; then
+            # -r joins -f (#946, the sibling-loop shape; #1226 a S3).
+            if [ -f "$cand" ] && [ -r "$cand" ]; then
                 . "$cand"
                 # Worker lib path (#479 a F12, the install.sh twin):
                 # the scan worker re-sources the copy THIS run
@@ -875,7 +877,8 @@ update_redeploy_project_roots() {
         # progress (issue #14 — large trees used to run minutes in
         # silence during --refresh).
         for _fsbl_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/fs-baseline.sh" "$LIBDIR/sh/fs-baseline.sh"; do
-            if [ -f "$_fsbl_cand" ]; then
+            # -r joins -f (#946, the sibling-loop shape; #1226 a S3).
+            if [ -f "$_fsbl_cand" ] && [ -r "$_fsbl_cand" ]; then
                 . "$_fsbl_cand"
                 break
             fi
@@ -1638,7 +1641,10 @@ current_opencode_major() {
     # quotes, tabs, CR and ESC bytes become '?' before any render. The
     # consumers all string-compare, so a charset-clean junk value cannot
     # steer anything; only the transcript was forgeable.
-    _com_maj=$(sed -n 's/^OPENCODE_MAJOR=//p' "$CONFDIR/install.conf" \
+    # The stamp rides the entry's OPK_INSTALL_CONF-covered resolver
+    # (#1172 U3, the raw-read sweep arm): update.sh defines INSTALL_CONF
+    # before sourcing this core, so both stamp readers resolve one path.
+    _com_maj=$(sed -n 's/^OPENCODE_MAJOR=//p' "$INSTALL_CONF" \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
     _com_maj="$(printf '%s' "$_com_maj" | tr -c 'A-Za-z0-9_.-' '?' 2>/dev/null || true)"
     echo "${_com_maj:-1}"
@@ -2379,7 +2385,11 @@ update_finalize_ddev_stamp() {
     # does (as the opencode user, HOME/DOCKER_HOST re-set). The direct binary
     # (PATH, then the two standard locations) is the fallback; when neither
     # answers, the old stamp survives.
-    NEW_DDEV_VERSION="$(sed -n 's/^DDEV_VERSION=//p' "$INSTALL_CONF" \
+    # The fallback preserves the OLD stamp — it baselines the file the
+    # finalize rewrite will replace (#1226 b R1b, the W1 preservation
+    # semantics), never the entry's seamed resolver: a seamed conf's
+    # DDEV_VERSION must not land in the production conf via this path.
+    NEW_DDEV_VERSION="$(sed -n 's/^DDEV_VERSION=//p' "$CONFDIR/install.conf" \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)"
     _ddev_probe=""
     if [ -x "$LIBDIR/bin/ddev-as-opencode" ] && id "$OPENCODE_USER" >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1; then
@@ -2487,13 +2497,23 @@ update_finalize_install_conf() {
     # this contract must split rc 1 by a stderr side file
     # (management/config.sh projects_remove does).
     _ic_rc=0
+    # The rewrite baselines the file it REPLACES: this block stages and
+    # flips the canonical $CONFDIR/install.conf, so the keep-read reads
+    # that same production file — never the entry's OPK_INSTALL_CONF-
+    # seamed resolver (#1226 a W1: the hoisted seam spelling decoupled
+    # the two sides, and a seamed root update would have rebuilt the
+    # real conf from the seam file's key set). The preserved-input side
+    # stays CONFDIR-bound across both finalize functions (the DDEV
+    # fallback in update_finalize_ddev_stamp likewise, #1226 b R1b); the
+    # seam covers reads (testability), never the rewrite's preserved
+    # inputs.
     _ic_keep=$(grep -v -e '^VERSION=' -e '^OPENCODE_GROUP=' -e '^KIT_CHANNEL=' \
-        -e '^DDEV_VERSION=' "$INSTALL_CONF" 2>/dev/null) || _ic_rc=$?
+        -e '^DDEV_VERSION=' "$CONFDIR/install.conf" 2>/dev/null) || _ic_rc=$?
     [ "$_ic_rc" -le 1 ] || {
         # Display twin (#1076 pr 2 — the _lib_disp class comment; A4):
         # the die row names the conf path; the grep rc stays the
         # recorded numeric disposition.
-        _install_conf_disp="$(printf '%s' "$INSTALL_CONF" | tr -c 'A-Za-z0-9_./-' '?')"
+        _install_conf_disp="$(printf '%s' "$CONFDIR/install.conf" | tr -c 'A-Za-z0-9_./-' '?')"
         die "cannot read $_install_conf_disp (grep rc $_ic_rc) — install.conf left untouched"
     }
     {
@@ -2668,7 +2688,9 @@ update_finalize_tui_files() {
     # #842 — the class sweep found this second extraction of the same
     # hand-editable stamp): control bytes become '?' before the value
     # reaches sync_tui_registration's transcript arms.
-    _oc_major=$(sed -n 's/^OPENCODE_MAJOR=//p' "$CONFDIR/install.conf" \
+    # Rides the entry's OPK_INSTALL_CONF-covered resolver (#1172 U3 —
+    # see current_opencode_major above).
+    _oc_major=$(sed -n 's/^OPENCODE_MAJOR=//p' "$INSTALL_CONF" \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
     _oc_major="$(printf '%s' "$_oc_major" | tr -c 'A-Za-z0-9_.-' '?' 2>/dev/null || true)"
     [ -n "$_oc_major" ] || _oc_major=1

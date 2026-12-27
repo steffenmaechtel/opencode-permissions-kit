@@ -727,6 +727,7 @@ $_com_c"
         _com_run() {
             (
                 CONFDIR="$_com_dir"
+                INSTALL_CONF="$_com_dir/install.conf"
                 opencode_version_line() { printf '%s\n' "$_probe"; }
                 eval "$_com_fns"
                 current_opencode_major
@@ -1585,6 +1586,94 @@ else
 fi
 rm -rf "$F5"
 
+# --- #1172 U4: update.sh's sourced-lib resolvers join -r ---------------------
+# A found-but-unreadable (mode-000, interrupted-deploy) candidate used to
+# pass the -f-only candidate gates, get selected, and kill dash raw at
+# the source (rc 2, the special-builtin fatality) before any named
+# refusal — the input class #946 closed in the sibling entries. The
+# nine candidate loops carry the join as a count pin; the UPDATE_CORE
+# resolver additionally names the found-but-unreadable cause (the
+# status.sh two-message shape) and is pinned behaviorally over the
+# shipped block (extraction drive, the #211 a F5 shape).
+if [ "$(live_src "$UPDATE" | grep -c '\[ -r "' || true)" -eq 11 ]; then
+    pass "readability joins: all 11 update.sh resolver gates present (#1172 U4, #946 class)"
+else
+    fail "readability joins: update.sh gate count drifted (want 11) (#1172 U4, #946 class)"
+fi
+# LINE counting is the explicit per-pin decision, with the same disclosed
+# composition caveat the sibling #946 pin in test-status-core.sh carries:
+# a rogue `[ -r "` glued onto an already-counting line (or one clause of
+# a future two-joins-on-one-line edit) keeps this count green. The
+# behavioral backstops below narrow that window: leg B reds on
+# resolver-join deletion, leg A on the elif arm's row/exit.
+_uc_core="$(sed -n '/^UPDATE_CORE="\$SCRIPT_DIR/,/^fi$/p' "$UPDATE")"
+if [ -n "$_uc_core" ]; then
+    pass "#1172 U4: the UPDATE_CORE resolver block extractable (drive substrate)"
+else
+    fail "#1172 U4: the UPDATE_CORE resolver block not extractable (anchor drift?)"
+fi
+if [ "$(id -u)" -eq 0 ]; then
+    echo "  SKIP  #1172 U4 mode-000 legs (uid 0 reads through 000; needs non-root)"
+else
+    UCR="$(mktemp -d)"
+    # Layout mirrors the block's resolution shape: the checkout candidate
+    # sits at $SCRIPT_DIR/../sh/ (SCRIPT_DIR = the management dir), the
+    # deployed candidate at $LIBDIR/sh/ — a mode-000 checkout copy must
+    # be REACHABLE at the checkout path or the resolver join under test
+    # never fires (probed: the management-dir placement left the
+    # candidate absent and the legs vacuous).
+    mkdir -p "$UCR/management" "$UCR/sh" "$UCR/ldir/sh" "$UCR/bin"
+    # Controlled PATH (tests/AGENTS.md): the extracted block renders
+    # through printf (builtin) and tr (the else arm) — the closed stub
+    # carries the interpreter itself (tests/AGENTS.md, the closed-stub
+    # rule).
+    for _t in sh tr; do
+        command -v "$_t" >/dev/null 2>&1 && ln -s "$(command -v "$_t")" "$UCR/bin/$_t"
+    done
+    printf '#!/bin/sh\necho dead\n' >"$UCR/sh/update-core.sh"
+    cp "$UCR/sh/update-core.sh" "$UCR/ldir/sh/update-core.sh"
+    chmod 000 "$UCR/sh/update-core.sh" "$UCR/ldir/sh/update-core.sh"
+    _ucr_rc=0
+    _ucr_out="$(PATH="$UCR/bin" sh -c '
+        SCRIPT_DIR="$1"
+        LIBDIR="$2"
+        eval "$3"
+        echo "NO-REFUSAL"
+    ' _ "$UCR/management" "$UCR/ldir" "$_uc_core" 2>&1)" || _ucr_rc=$?
+    if [ "$_ucr_rc" -eq 1 ] &&
+        printf '%s' "$_ucr_out" | grep -qF 'exists but is not readable for this user' &&
+        ! printf '%s' "$_ucr_out" | grep -qF 'NO-REFUSAL'; then
+        pass "#1172 U4: a mode-000 core takes the named refusal row (rc 1, no raw dash death)"
+    else
+        fail "#1172 U4: mode-000 core must refuse named (rc=$_ucr_rc out=$_ucr_out)"
+    fi
+    # The join's mechanism: the readable LIBDIR copy wins when the
+    # checkout candidate is mode-000 (the fallback, not a refusal).
+    chmod 644 "$UCR/ldir/sh/update-core.sh"
+    printf 'uc_join_marker() { echo LIBDIR; }\n' >"$UCR/ldir/sh/update-core.sh"
+    # Rc capture on the assignment (the #1129 class): a sabotaged
+    # resolver makes the drive exit 1 — a bare assignment would abort
+    # the set -e suite before this leg's FAIL row renders.
+    _ucr_join_rc=0
+    _ucr_join="$(PATH="$UCR/bin" sh -c '
+        SCRIPT_DIR="$1"
+        LIBDIR="$2"
+        eval "$3"
+        uc_join_marker 2>/dev/null || echo MISSING
+    ' _ "$UCR/management" "$UCR/ldir" "$_uc_core" 2>&1)" || _ucr_join_rc=$?
+    if [ "$_ucr_join" = "LIBDIR" ]; then
+        pass "#1172 U4: the resolver falls through a mode-000 checkout copy to the readable LIBDIR copy"
+    else
+        fail "#1172 U4: mode-000 checkout copy must fall to the readable LIBDIR copy (got: $_ucr_join)"
+    fi
+    rm -rf "${UCR:?}"
+fi
+# W2: the refusal row's operand renders through the A4 strip twin (the
+# _lib_disp shape the else arm carries; #1226 a W2). The leg A assertion
+# above pins the message fragment; this pins the strip construct.
+check_live "update-core refusal row strips its operand (A4 twin, #1226 a W2)" \
+    "$UPDATE" -Fq '_uc_disp="$(printf'
+
 # --- umask skip is loud like its sudoers twin (#211 a F6) ---------------------------
 # A missing $FILES_ROOT/etc/umask.sh used to skip the umask re-deploy
 # with zero output while the sudoers twin above logs its identical
@@ -2235,7 +2324,7 @@ fi
 # (\" -> ", \\ -> \, \$ -> $) instead of nested quote splicing.
 _strip_frag="        2>/dev/null | tail -1 | sed \"s/^['\\\"]//;s/['\\\"]\\\$//\" || true)"
 if live_src "$UPDATE" |
-    grep -qF 'sed -n '"'"'s/^VERSION=//p'"'"' /etc/opencode-permissions-kit/install.conf' &&
+    grep -qF 'sed -n '"'"'s/^VERSION=//p'"'"' "$INSTALL_CONF"' &&
     live_src "$UPDATE" |
     grep -qF "$_strip_frag"; then
     pass "fallback read carries the pipefail || true guard (pr-00429 a B1, static arm)"

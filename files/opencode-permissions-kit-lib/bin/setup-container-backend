@@ -83,14 +83,18 @@ done
 # === Shared helpers (sh/ui.sh, sh/log.sh — bin/ sits next to sh/) ===
 LIBDIR="/usr/local/lib/opencode-permissions-kit"
 for cand in "$LIBDIR/sh/ui.sh" "$(dirname "$0")/../sh/ui.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1226 a S2). This entry
+    # runs as root (where -r is vacuously true) — the join is family
+    # consistency with the joined resolvers, not a live-risk fix.
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
 done
 log() { :; }
 for cand in "$LIBDIR/sh/log.sh" "$(dirname "$0")/../sh/log.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1226 a S2).
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
@@ -107,7 +111,9 @@ done
 # resolver-class raw death this -f-only whole-file arm carried (a
 # special builtin's failed redirection is fatal under dash).
 OPENCODE_USER="opencode"
-INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
+# OPK_INSTALL_CONF overrides the path for tests (the bin/opk / doctor.sh
+# seam convention; #1172 U3, the pr-01165 round-1 seam gap).
+INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 if [ -f "$INSTALL_CONF" ]; then
     _scb_v="$(sed -n "s/^OPENCODE_USER=//p" "$INSTALL_CONF" 2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//")"
     if [ -n "$_scb_v" ]; then

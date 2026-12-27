@@ -748,7 +748,7 @@ else
     fail "0.0.44b W16/V10: wsl.conf replace is stage+mv via _bb_install_conf"
 fi
 if live_src "$UPDATE_CORE" | grep -qF '_ic_keep=$(grep -v -e '"'"'^VERSION='"'"' -e '"'"'^OPENCODE_GROUP='"'"' -e '"'"'^KIT_CHANNEL='"'"'' &&
-    live_src "$UPDATE_CORE" | grep -qF '-e '"'"'^DDEV_VERSION='"'"' "$INSTALL_CONF" 2>/dev/null) || _ic_rc=$?' &&
+    live_src "$UPDATE_CORE" | grep -qF '-e '"'"'^DDEV_VERSION='"'"' "$CONFDIR/install.conf" 2>/dev/null) || _ic_rc=$?' &&
     live_src "$UPDATE_CORE" | grep -qF '_tmp_track "$_INSTALL_CONF_TMP"' &&
     live_src "$UPDATE_CORE" | grep -qF 'mv -f "$_INSTALL_CONF_TMP" "$CONFDIR/install.conf"'; then
     pass "0.0.39h F4/F6: update.sh install.conf rewrite is narrowed + atomic (temp + mv)"

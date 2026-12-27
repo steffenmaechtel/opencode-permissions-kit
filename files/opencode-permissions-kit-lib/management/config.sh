@@ -203,8 +203,10 @@ for cand in "$SCRIPT_DIR/../sh/log.sh" "$LIBDIR/sh/log.sh"; do
     fi
 done
 
-# install.conf (canonical path since 0.0.10)
-INSTALL_CONF="/etc/opencode-permissions-kit/install.conf"
+# install.conf (canonical path since 0.0.10). OPK_INSTALL_CONF overrides
+# the path for tests (the bin/opk / doctor.sh seam convention; #1172 U3,
+# the pr-01165 round-1 seam gap).
+INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
 
 # Conf keys by single-key extraction, never a whole-file source (#967
 # U7 + #973 A2, the seam close): the conf is root-written but

@@ -77,6 +77,13 @@ cleanup() {
 trap cleanup EXIT
 trap 'cleanup; exit 1' INT TERM
 
+# install.conf (canonical path since 0.0.10). OPK_INSTALL_CONF overrides
+# the path for tests (the bin/opk / doctor.sh seam convention) — the
+# entry-level stamp reads below (KIT_CHANNEL, VERSION) route through
+# this variable, so the definition precedes them (#1172 U3, the
+# pr-01165 round-1 seam gap).
+INSTALL_CONF="${OPK_INSTALL_CONF:-/etc/opencode-permissions-kit/install.conf}"
+
 # Ref the kit updates from. Resolution (issue #38, internal/process/
 # release-handling.md): --channel flag (pre-scanned below) > explicit
 # KIT_BRANCH env > KIT_CHANNEL stamp in install.conf (the channel this
@@ -104,7 +111,7 @@ for _arg in "$@"; do
 done
 # || true on the optional-file reads: with pipefail the sed failure on a
 # missing install.conf must not abort (the old tail-masking hid it).
-_kit_stamped_channel="$(sed -n 's/^KIT_CHANNEL=//p' /etc/opencode-permissions-kit/install.conf \
+_kit_stamped_channel="$(sed -n 's/^KIT_CHANNEL=//p' "$INSTALL_CONF" \
     2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)"
 KIT_BRANCH="${KIT_BRANCH:-${_kit_stamped_channel:-master}}"
 # The resolved ref is re-stamped as KIT_CHANNEL into install.conf, which
@@ -784,7 +791,7 @@ else
     # old chain's `|| echo "0.0.0"` protected exactly this arm, and the
     # preflight's named "Not installed yet" die (not a silent rc 1
     # before the banner) is the contract.
-    VERSION=$(sed -n 's/^VERSION=//p' /etc/opencode-permissions-kit/install.conf \
+    VERSION=$(sed -n 's/^VERSION=//p' "$INSTALL_CONF" \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)
     [ -n "$VERSION" ] || VERSION="0.0.0"
     # The stamp prints SANITIZED (the bin/opk F23 sibling, #870 b M1):
@@ -810,8 +817,12 @@ PROJECTS_CONF="$CONFDIR/projects.conf"
 # fallback path it passes vacuously (the stub set below is complete for
 # the list).
 UI_LIB=""
+# -r joins -f on every candidate gate below (#946, the sibling-loop
+# shape; #1172 U4, the pr-01165 round-1 finding): a found-but-unreadable
+# (mode-000, interrupted-deploy) copy used to pass and kill dash raw at
+# the source (rc 2) before any named refusal.
 for _cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/ui.sh" "$LIBDIR/sh/ui.sh"; do
-    if [ -f "$_cand" ]; then
+    if [ -f "$_cand" ] && [ -r "$_cand" ]; then
         UI_LIB="$_cand"
         break
     fi
@@ -900,14 +911,16 @@ update_ui_pairing_guard || exit 1
 # three run modes: repo checkout, streamed temp dir, installed library.
 log() { :; }
 for cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/log.sh" "$LIBDIR/sh/log.sh"; do
-    if [ -f "$cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1172 U4).
+    if [ -f "$cand" ] && [ -r "$cand" ]; then
         . "$cand"
         break
     fi
 done
 
-# install.conf (upgrade floor 0.0.29: the canonical path always exists)
-INSTALL_CONF="$CONFDIR/install.conf"
+# install.conf is resolved at the top, before the first stamp read (see
+# the OPK_INSTALL_CONF seam note there). (upgrade floor 0.0.29: the
+# canonical path always exists)
 
 # Shared symlink-safe privileged-write helper (review 0.0.39g S1) +
 # agent-home link gates (review 0.0.39h F1/F2): the tui.json refresh and
@@ -919,7 +932,8 @@ INSTALL_CONF="$CONFDIR/install.conf"
 # section above that old point. Same lookup order as ui.sh.
 _swl=""
 for _swl_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/staged-write.sh" "$LIBDIR/sh/staged-write.sh"; do
-    if [ -f "$_swl_cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1172 U4).
+    if [ -f "$_swl_cand" ] && [ -r "$_swl_cand" ]; then
         . "$_swl_cand"
         _swl="$_swl_cand"
         break
@@ -998,7 +1012,8 @@ command -v dev_home_sane >/dev/null 2>&1 || dev_home_sane() {
 # order as staged-write.sh.
 _sdl=""
 for _sdl_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/sudoers-deploy.sh" "$LIBDIR/sh/sudoers-deploy.sh"; do
-    if [ -f "$_sdl_cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1172 U4).
+    if [ -f "$_sdl_cand" ] && [ -r "$_sdl_cand" ]; then
         . "$_sdl_cand"
         _sdl="$_sdl_cand"
         break
@@ -1015,7 +1030,8 @@ done
 # install.sh and update.sh. Same lookup order as staged-write.sh.
 _sbl=""
 for _sbl_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/secure-binary.sh" "$LIBDIR/sh/secure-binary.sh"; do
-    if [ -f "$_sbl_cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1172 U4).
+    if [ -f "$_sbl_cand" ] && [ -r "$_sbl_cand" ]; then
         . "$_sbl_cand"
         _sbl="$_sbl_cand"
         break
@@ -1062,7 +1078,8 @@ command -v kit_link_owned >/dev/null 2>&1 || kit_link_owned() {
 # staged-write.sh.
 _dll=""
 for _dll_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/deploy-lib.sh" "$LIBDIR/sh/deploy-lib.sh"; do
-    if [ -f "$_dll_cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1172 U4).
+    if [ -f "$_dll_cand" ] && [ -r "$_dll_cand" ]; then
         . "$_dll_cand"
         _dll="$_dll_cand"
         break
@@ -1086,7 +1103,8 @@ command -v xdg_shim_needed_for >/dev/null 2>&1 || xdg_shim_needed_for() { return
 # Step 8c. Same lookup order as staged-write.sh.
 _tpl=""
 for _tpl_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/tui-plugin.sh" "$LIBDIR/sh/tui-plugin.sh"; do
-    if [ -f "$_tpl_cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1172 U4).
+    if [ -f "$_tpl_cand" ] && [ -r "$_tpl_cand" ]; then
         . "$_tpl_cand"
         _tpl="$_tpl_cand"
         break
@@ -1106,7 +1124,8 @@ done
 # staged-write.sh.
 _tgc=""
 for _tgc_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/git-check.sh" "$LIBDIR/sh/git-check.sh"; do
-    if [ -f "$_tgc_cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1172 U4).
+    if [ -f "$_tgc_cand" ] && [ -r "$_tgc_cand" ]; then
         . "$_tgc_cand"
         _tgc="$_tgc_cand"
         break
@@ -1124,7 +1143,8 @@ done
 GIT_PROTECTION_CORE=""
 for _gpc_cand in "$FILES_ROOT/opencode-permissions-kit-lib/sh/git-protection-core.sh" \
     "$LIBDIR/sh/git-protection-core.sh"; do
-    if [ -f "$_gpc_cand" ]; then
+    # -r joins -f (#946, the sibling-loop shape; #1172 U4).
+    if [ -f "$_gpc_cand" ] && [ -r "$_gpc_cand" ]; then
         GIT_PROTECTION_CORE="$_gpc_cand"
         break
     fi
@@ -1485,10 +1505,31 @@ confirm() {
 # resolves both candidates to the same path, so a missing lib is a
 # broken kit (issue #165 class): loud error, no silent phase drops.
 UPDATE_CORE="$SCRIPT_DIR/../sh/update-core.sh"
-[ -f "$UPDATE_CORE" ] || UPDATE_CORE="$LIBDIR/sh/update-core.sh"
-if [ -f "$UPDATE_CORE" ]; then
+# -r joins -f (#946, the resolver class; #1172 U4, the pr-01165 round-1
+# finding): a mode-000 copy used to pass the -f gate and kill dash raw
+# at the source (rc 2) before any named refusal. The candidate switch
+# reassigns the variable BEFORE the diagnostics below — the elif/else
+# rows name the RESOLVED copy (#1226 b R2b, both sub-cases): a
+# found-but-unreadable checkout copy with an ABSENT LIBDIR copy reports
+# through the else arm's "not found" row; with an unreadable LIBDIR copy
+# it reports through the elif arm's "exists but is not readable" row.
+# Every outcome exits loud and closed (#1226 a W3, accepted).
+[ -f "$UPDATE_CORE" ] && [ -r "$UPDATE_CORE" ] || UPDATE_CORE="$LIBDIR/sh/update-core.sh"
+# Two-message precision (#946, the status.sh block's shape): the elif
+# names found-but-unreadable, the raw dash death would otherwise leak
+# rc 2 into the update contract.
+if [ -f "$UPDATE_CORE" ] && [ -r "$UPDATE_CORE" ]; then
     # shellcheck disable=SC1090
     . "$UPDATE_CORE"
+elif [ -f "$UPDATE_CORE" ]; then
+    # The operand renders through the A4 strip twin (#1076 display-twin
+    # family, the _lib_disp shape below; #1226 a W2): the path-shaped
+    # value cannot carry control bytes into the terminal row. printf
+    # '%s\n' with the whole line as one argument stays (#953).
+    _uc_disp="$(printf '%s' "$UPDATE_CORE" | tr -c 'A-Za-z0-9_./-' '?')"
+    printf '%s\n' "error: update-core.sh exists but is not readable for this user (expected \
+$_uc_disp) — a damaged or half-deployed kit (fix: sudo opk update)" >&2
+    exit 1
 else
     # Display twin (#1076 pr 2 — the class comment at the _ksf_base
     # row; A4): $LIBDIR is the kit-computed library root; the row
