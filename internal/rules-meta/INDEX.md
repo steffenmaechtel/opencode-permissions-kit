@@ -8,7 +8,7 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 0 review-pending · next due 2026-12-20**
+**252 metas · 247 active · 5 retired · 0 review-pending · next due 2027-01-05**
 
 ## Actionable
 
@@ -120,16 +120,16 @@
 |---|---|---|---|---|---|
 | [RM-0163](0/1/6/RM-0163.md) | A special builtin's failed redirection is FATAL | active | approved | 6m | 2027-06-27 |
 | [RM-0164](0/1/6/RM-0164.md) | Comment text inside a single-quoted shell string | active | approved | 1m | 2027-01-27 |
-| [RM-0203](0/2/0/RM-0203.md) | A case pattern list split | active | approved | 1m | 2026-12-22 |
-| [RM-0209](0/2/0/RM-0209.md) | A presence check on a | active | approved | 1m | 2026-12-22 |
+| [RM-0203](0/2/0/RM-0203.md) | A case pattern list split | active | approved | 6m | 2027-06-27 |
+| [RM-0209](0/2/0/RM-0209.md) | A presence check on a | active | approved | 6m | 2027-06-27 |
 
 ### Python3 pipeline tees (health probe, fork cache, degrade)
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0194](0/1/9/RM-0194.md) | The python3 check is a HEALTH | active | approved | 1m | 2026-12-21 |
-| [RM-0195](0/1/9/RM-0195.md) | Probe once per run, from the | active | approved | 1m | 2026-12-21 |
-| [RM-0196](0/1/9/RM-0196.md) | On probe failure the path | active | approved | 1m | 2026-12-21 |
+| [RM-0194](0/1/9/RM-0194.md) | The python3 check is a HEALTH | active | approved | 6m | 2027-06-27 |
+| [RM-0195](0/1/9/RM-0195.md) | Probe once per run, from the | active | approved | 6m | 2027-06-27 |
+| [RM-0196](0/1/9/RM-0196.md) | On probe failure the path | active | approved | 6m | 2027-06-27 |
 
 ### Fail-loud detector sweeps
 
@@ -139,9 +139,9 @@
 | [RM-0147](0/1/4/RM-0147.md) | Call sites consume the rc | active | approved | 6m | 2027-06-27 |
 | [RM-0148](0/1/4/RM-0148.md) | The death arm is EXECUTED | active | approved | 6m | 2027-06-27 |
 | [RM-0149](0/1/4/RM-0149.md) | The empty-scan-set leg fails | active | approved | 6m | 2027-06-27 |
-| [RM-0150](0/1/5/RM-0150.md) | Detector rc semantics are per-tool | active | approved | 1m | 2026-12-20 |
-| [RM-0181](0/1/8/RM-0181.md) | The channel is a property | active | approved | 1m | 2026-12-20 |
-| [RM-0187](0/1/8/RM-0187.md) | An absence assertion over captured | active | approved | 1m | 2026-12-20 |
+| [RM-0150](0/1/5/RM-0150.md) | Detector rc semantics are per-tool | active | approved | 6m | 2027-06-27 |
+| [RM-0181](0/1/8/RM-0181.md) | The channel is a property | active | approved | 6m | 2027-06-27 |
+| [RM-0187](0/1/8/RM-0187.md) | An absence assertion over captured | active | approved | 6m | 2027-06-27 |
 | [RM-0246](0/2/4/RM-0246.md) | A check() call site carries | active | approved | 1m | 2027-01-27 |
 
 ### Named-cause failure guards (shipped runners)
@@ -160,17 +160,17 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0177](0/1/7/RM-0177.md) | A never-write pin asserts mtime, | active | approved | 1m | 2026-12-20 |
-| [RM-0178](0/1/7/RM-0178.md) | The pin's red path never | active | approved | 1m | 2026-12-20 |
+| [RM-0177](0/1/7/RM-0177.md) | A never-write pin asserts mtime, | active | approved | 6m | 2027-06-27 |
+| [RM-0178](0/1/7/RM-0178.md) | The pin's red path never | active | approved | 6m | 2027-06-27 |
 
 ### E2E arm authoring (git-writing arms)
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0190](0/1/9/RM-0190.md) | Any e2e arm whose git | active | approved | 1m | 2026-12-20 |
-| [RM-0191](0/1/9/RM-0191.md) | Never silence a git command | active | approved | 1m | 2026-12-20 |
-| [RM-0192](0/1/9/RM-0192.md) | Recreate pruned directories after every | active | approved | 1m | 2026-12-20 |
-| [RM-0193](0/1/9/RM-0193.md) | Fixture state constrains every later | active | approved | 1m | 2026-12-20 |
+| [RM-0190](0/1/9/RM-0190.md) | Any e2e arm whose git | active | approved | 6m | 2027-06-27 |
+| [RM-0191](0/1/9/RM-0191.md) | Never silence a git command | active | approved | 6m | 2027-06-27 |
+| [RM-0192](0/1/9/RM-0192.md) | Recreate pruned directories after every | active | approved | 6m | 2027-06-27 |
+| [RM-0193](0/1/9/RM-0193.md) | Fixture state constrains every later | active | approved | 6m | 2027-06-27 |
 
 ### Referencing review findings
 
@@ -184,7 +184,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0116](0/1/1/RM-0116.md) | Every RM key appears at exactly three sites | active | approved | 6m | 2027-06-27 |
-| [RM-0180](0/1/8/RM-0180.md) | Citation-FIXING waves are the prime | active | approved | 1m | 2026-12-20 |
+| [RM-0180](0/1/8/RM-0180.md) | Citation-FIXING waves are the prime | active | approved | 6m | 2027-06-27 |
 | [RM-0248](0/2/4/RM-0248.md) | The ID token is legal | active | approved | 1m | 2027-01-27 |
 
 ### Referencing reflection topics
@@ -198,13 +198,13 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0157](0/1/5/RM-0157.md) | enumerates them as history | active | approved | 6m | 2027-06-27 |
-| [RM-0188](0/1/8/RM-0188.md) | A capability claim over | active | approved | 1m | 2026-12-20 |
+| [RM-0188](0/1/8/RM-0188.md) | A capability claim over | active | approved | 6m | 2027-06-27 |
 
 ### Wave-record claims: classes, not counts
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0189](0/1/8/RM-0189.md) | An exhaustive claim in | active | approved | 1m | 2026-12-20 |
+| [RM-0189](0/1/8/RM-0189.md) | An exhaustive claim in | active | approved | 6m | 2027-06-27 |
 
 ### Docs code blocks (paste-safe commands)
 
@@ -233,25 +233,25 @@
 |---|---|---|---|---|---|
 | [RM-0211](0/2/1/RM-0211.md) | A topic is PROMOTED at | active | approved | 1m | 2027-01-05 |
 | [RM-0212](0/2/1/RM-0212.md) | Two overrides, both the maintainer's | active | approved | 1m | 2027-01-05 |
-| [RM-0213](0/2/1/RM-0213.md) | research-candidate issues are outside the | active | approved | 1m | 2026-12-23 |
+| [RM-0213](0/2/1/RM-0213.md) | research-candidate issues are outside the | active | approved | 6m | 2027-06-27 |
 
 ### When a docs wave runs
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0214](0/2/1/RM-0214.md) | The trigger counts PROMOTED issues | active | approved | 1m | 2026-12-23 |
+| [RM-0214](0/2/1/RM-0214.md) | The trigger counts PROMOTED issues | active | approved | 6m | 2027-06-27 |
 
 ### What doc waves owe beyond the ordinary loop
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0141](0/1/4/RM-0141.md) | New rule bullets in audit-scope | active | approved | 1m | 2026-12-20 |
+| [RM-0141](0/1/4/RM-0141.md) | New rule bullets in audit-scope | active | approved | 6m | 2027-06-27 |
 | [RM-0142](0/1/4/RM-0142.md) | Run the rules-meta suite while | active | approved | 6m | 2027-06-27 |
 | [RM-0143](0/1/4/RM-0143.md) | New text cites its source | active | approved | 6m | 2027-06-27 |
 | [RM-0144](0/1/4/RM-0144.md) | learnings.md additions carry era-marked | active | approved | 6m | 2027-06-27 |
 | [RM-0145](0/1/4/RM-0145.md) | Shipped content is English and | active | approved | 6m | 2027-06-27 |
 | [RM-0167](0/1/6/RM-0167.md) | A wave codifying a reflection | active | approved | 6m | 2027-06-27 |
-| [RM-0182](0/1/8/RM-0182.md) | The wave's own new prose | active | approved | 1m | 2026-12-20 |
+| [RM-0182](0/1/8/RM-0182.md) | The wave's own new prose | active | approved | 6m | 2027-06-27 |
 | [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | approved | 1m | 2027-01-27 |
 | [RM-0215](0/2/1/RM-0215.md) | A landed topic's feedback issue | active | approved | 1m | 2027-01-05 |
 | [RM-0249](0/2/4/RM-0249.md) | A docs wave's new prose | active | approved | 1m | 2027-01-27 |
@@ -284,7 +284,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0057](0/0/5/RM-0057.md) | A diff of ~2.5k lines | active | approved | 6m | 2027-05-20 |
-| [RM-0184](0/1/8/RM-0184.md) | The round diff range is | active | approved | 1m | 2026-12-20 |
+| [RM-0184](0/1/8/RM-0184.md) | The round diff range is | active | approved | 6m | 2027-06-27 |
 
 ### The PR-native loop
 
@@ -298,7 +298,7 @@
 | [RM-0122](0/1/2/RM-0122.md) | Scope brake (binding in | active | approved | 6m | 2027-06-05 |
 | [RM-0123](0/1/2/RM-0123.md) | Scope budget (autonomous commissions): the | active | approved | 6m | 2027-06-05 |
 | [RM-0138](0/1/3/RM-0138.md) | A fix-wave re-review is itself | active | approved | 1m | 2027-01-05 |
-| [RM-0175](0/1/7/RM-0175.md) | The posted.log entry is | active | approved | 1m | 2026-12-20 |
+| [RM-0175](0/1/7/RM-0175.md) | The posted.log entry is | active | approved | 6m | 2027-06-27 |
 
 ### The loop and the stop rule
 
@@ -317,7 +317,7 @@
 | [RM-0136](0/1/3/RM-0136.md) | Deferred work orders collected during | active | approved | 6m | 2027-06-27 |
 | [RM-0140](0/1/4/RM-0140.md) | After the work-order gate settles | active | approved | 6m | 2027-06-27 |
 | [RM-0161](0/1/6/RM-0161.md) | A FILED work order is self-contained at creation | active | approved | 6m | 2027-06-27 |
-| [RM-0185](0/1/8/RM-0185.md) | A deferred-findings COLLECTION issue states | active | approved | 1m | 2026-12-20 |
+| [RM-0185](0/1/8/RM-0185.md) | A deferred-findings COLLECTION issue states | active | approved | 6m | 2027-06-27 |
 | [RM-0235](0/2/3/RM-0235.md) | The prio label follows the | active | approved | 1m | 2027-01-27 |
 | [RM-0236](0/2/3/RM-0236.md) | A filed work order carries | active | approved | 1m | 2027-01-27 |
 | [RM-0250](0/2/5/RM-0250.md) | The gate's proposal and its | active | approved | 1m | 2027-01-27 |
@@ -338,7 +338,7 @@
 | [RM-0132](0/1/3/RM-0132.md) | Fresh-session entry (the batch | active | approved | 6m | 2027-06-05 |
 | [RM-0133](0/1/3/RM-0133.md) | Disposition policy on the non-shipped | active | approved | 6m | 2027-06-05 |
 | [RM-0176](0/1/7/RM-0176.md) | The in-round exceptions above | active | approved | 6m | 2027-06-27 |
-| [RM-0198](0/1/9/RM-0198.md) | The docs-only close is a | active | approved | 1m | 2026-12-21 |
+| [RM-0198](0/1/9/RM-0198.md) | The docs-only close is a | active | approved | 6m | 2027-06-27 |
 
 ### Curation and verification
 
@@ -346,7 +346,7 @@
 |---|---|---|---|---|---|
 | [RM-0126](0/1/2/RM-0126.md) | Curation: the MAIN | active | approved | 6m | 2027-06-05 |
 | [RM-0127](0/1/2/RM-0127.md) | Verification: every curated | active | approved | 1m | 2027-01-27 |
-| [RM-0210](0/2/1/RM-0210.md) | Severity anchors for process/bookkeeping | active | approved | 1m | 2026-12-22 |
+| [RM-0210](0/2/1/RM-0210.md) | Severity anchors for process/bookkeeping | active | approved | 6m | 2027-06-27 |
 
 ### Reviewer freshness
 
@@ -408,10 +408,10 @@
 | [RM-0139](0/1/3/RM-0139.md) | Sabotage spot-checks run only against | active | approved | 6m | 2027-06-27 |
 | [RM-0162](0/1/6/RM-0162.md) | A finding whose mechanism rests on shell… | active | approved | 6m | 2027-06-27 |
 | [RM-0168](0/1/6/RM-0168.md) | A claim about what a | active | approved | 6m | 2027-06-27 |
-| [RM-0197](0/1/9/RM-0197.md) | A CONFIRMED verdict covers the | active | approved | 1m | 2026-12-21 |
-| [RM-0199](0/1/9/RM-0199.md) | The empirical probe owed before | active | approved | 1m | 2026-12-22 |
+| [RM-0197](0/1/9/RM-0197.md) | A CONFIRMED verdict covers the | active | approved | 6m | 2027-06-27 |
+| [RM-0199](0/1/9/RM-0199.md) | The empirical probe owed before | active | approved | 6m | 2027-06-27 |
 | [RM-0200](0/2/0/RM-0200.md) | A figure the session itself generates | active | approved | 1m | 2027-01-05 |
-| [RM-0201](0/2/0/RM-0201.md) | A completeness claim in a commit | active | approved | 1m | 2026-12-22 |
+| [RM-0201](0/2/0/RM-0201.md) | A completeness claim in a commit | active | approved | 6m | 2027-06-27 |
 
 ### Suites are the standing review
 
@@ -421,7 +421,7 @@
 | [RM-0077](0/0/7/RM-0077.md) | Root-script behavior changes owe | active | approved | 6m | 2027-05-20 |
 | [RM-0078](0/0/7/RM-0078.md) | Record the environment in | active | approved | 6m | 2027-06-27 |
 | [RM-0079](0/0/7/RM-0079.md) | A disposition claim | active | approved | 6m | 2027-06-27 |
-| [RM-0113](0/1/1/RM-0113.md) | The debt's due date splits | active | approved | 1m | 2026-12-20 |
+| [RM-0113](0/1/1/RM-0113.md) | The debt's due date splits | active | approved | 6m | 2027-06-27 |
 
 ### Review focus: shipped code first, pins at a floor
 
@@ -449,7 +449,7 @@
 | [RM-0111](0/1/1/RM-0111.md) | Sabotage spot-checks mutate the | active | approved | 6m | 2027-05-26 |
 | [RM-0114](0/1/1/RM-0114.md) | The main agent records one | active | approved | 6m | 2027-06-27 |
 | [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 6m | 2027-06-27 |
-| [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
+| [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 6m | 2027-06-27 |
 | [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | approved | 1m | 2027-01-27 |
 | [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | approved | 1m | 2027-01-27 |
 | [RM-0239](0/2/3/RM-0239.md) | A verification tool that WRITES | active | approved | 1m | 2027-01-27 |
@@ -495,7 +495,7 @@
 | [RM-0049](0/0/4/RM-0049.md) | Real-binary tiers | active | approved | 6m | 2027-05-20 |
 | [RM-0050](0/0/5/RM-0050.md) | Environment matrix as a test | active | approved | 6m | 2027-05-20 |
 | [RM-0165](0/1/6/RM-0165.md) | No controlling tty in containers — split display | active | approved | 6m | 2027-06-27 |
-| [RM-0204](0/2/0/RM-0204.md) | Privileged-channel probes: who opens the | active | approved | 1m | 2026-12-22 |
+| [RM-0204](0/2/0/RM-0204.md) | Privileged-channel probes: who opens the | active | approved | 6m | 2027-06-27 |
 
 ### 6. Checklist for new kit code
 
@@ -506,7 +506,7 @@
 | [RM-0053](0/0/5/RM-0053.md) | New fake/shim → replicate the | active | approved | 6m | 2027-05-20 |
 | [RM-0054](0/0/5/RM-0054.md) | rc-installed behavior (functions, hooks, PATH) | active | approved | 6m | 2027-05-21 |
 | [RM-0055](0/0/5/RM-0055.md) | Interactive-only surfaces (browser launch,… | active | approved | 6m | 2027-05-20 |
-| [RM-0205](0/2/0/RM-0205.md) | A comment asserting an environment | active | approved | 1m | 2026-12-22 |
+| [RM-0205](0/2/0/RM-0205.md) | A comment asserting an environment | active | approved | 6m | 2027-06-27 |
 
 ## internal/records/rules-meta.md
 
@@ -539,7 +539,7 @@
 | [RM-0035](0/0/3/RM-0035.md) | Examples use the abstract token | active | approved | 6m | 2027-05-17 |
 | [RM-0093](0/0/9/RM-0093.md) | In meta bodies, cross-references | active | approved | 6m | 2027-05-20 |
 | [RM-0094](0/0/9/RM-0094.md) | The review log names the | active | approved | 6m | 2027-05-20 |
-| [RM-0135](0/1/3/RM-0135.md) | Post-approval changes set | active | approved | 1m | 2026-12-20 |
+| [RM-0135](0/1/3/RM-0135.md) | Post-approval changes set | active | approved | 6m | 2027-06-27 |
 | [RM-0156](0/1/5/RM-0156.md) | The quote: needle is the | active | approved | 6m | 2027-06-27 |
 | [RM-0159](0/1/5/RM-0159.md) | Quoted strings in meta bodies | active | approved | 6m | 2027-06-27 |
 
@@ -594,8 +594,8 @@
 | [RM-0137](0/1/3/RM-0137.md) | Scratch receivers in harness-sourcing suites… | active | approved | 6m | 2027-06-27 |
 | [RM-0151](0/1/5/RM-0151.md) | The decision rule for writing NEW | active | approved | 6m | 2027-06-27 |
 | [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 6m | 2027-06-27 |
-| [RM-0179](0/1/7/RM-0179.md) | The controlled PATH of an | active | approved | 1m | 2026-12-20 |
-| [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 1m | 2026-12-22 |
+| [RM-0179](0/1/7/RM-0179.md) | The controlled PATH of an | active | approved | 6m | 2027-06-27 |
+| [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 6m | 2027-06-27 |
 | [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | approved | 1m | 2027-01-05 |
 | [RM-0227](0/2/2/RM-0227.md) | A seam variable a shared | active | approved | 1m | 2027-01-05 |
 | [RM-0247](0/2/4/RM-0247.md) | A stub PATH that REPLACES | active | approved | 1m | 2027-01-27 |
