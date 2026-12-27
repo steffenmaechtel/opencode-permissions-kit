@@ -51,7 +51,10 @@ _ddev_hosts_yaml_list() {
         # entry from the hosts list. Trailing-whitespace block scalars
         # and wrapped flow lists are further VALID spellings ddev
         # resolves (issue #934 D1) — trimmed / continuation-joined
-        # below, so the list reads as ddev resolves it. The remaining
+        # below, so the list reads as ddev resolves it. A flow list
+        # entirely on its own line under the empty-value key joins
+        # in the inlist block below too (issue #1173 — it used to
+        # be silently dropped from the hosts hint). The remaining
         # admitted class beyond the valid shapes (degenerate quotes,
         # glued `key :value`, and an UNCLOSED flow list — the join
         # below runs to EOF or the next `]`, which can sit in a later
@@ -101,6 +104,36 @@ _ddev_hosts_yaml_list() {
                 # the flow arm above.
                 gsub(/^[[:space:]]+|[[:space:]]+$/, "", line)
                 if (line != "") print line
+            } else if ($0 ~ /^[[:space:]]*\[/) {
+                # A flow list on its OWN line under the empty-value
+                # key (`additional_hostnames:` newline
+                # `  [extra1, extra2]`) is a VALID spelling ddev
+                # resolves to both hostnames (issue #1173): an
+                # indented line like this matched neither the item
+                # arm above nor the terminator below and was
+                # silently dropped — the hosts hint under-reported
+                # (a column-0 `[` instead hit the old terminator).
+                # Same join as the
+                # key-line flow arm. getline records bypass the
+                # main-loop CRLF guard, so the strips below carry CR
+                # and comments for them per line.
+                line = $0
+                sub(/[[:space:]]+#.*$/, "", line)
+                sub(/^[[:space:]]*\[/, "", line)
+                while (line !~ /\]/ && (getline nxt > 0)) {
+                    gsub(/\r/, "", nxt)
+                    sub(/[[:space:]]+#.*$/, "", nxt)
+                    sub(/^#.*$/, "", nxt)
+                    line = line " " nxt
+                }
+                sub(/\].*$/, "", line)
+                n = split(line, a, ",")
+                for (i = 1; i <= n; i++) {
+                    gsub(/^[[:space:]]+|[[:space:]]+$/, "", a[i])
+                    gsub(/["'\'']/, "", a[i])
+                    if (a[i] != "") print a[i]
+                }
+                exit
             } else if ($0 ~ /^[^[:space:]]/) {
                 inlist = 0
             }

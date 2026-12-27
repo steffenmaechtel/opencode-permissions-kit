@@ -157,6 +157,17 @@ assert_eq "list: flow list closed on a continuation line keeps the item (#934)" 
 shop.ddev.site" \
     "$(sh -c '. "$1" && ddev_hosts_list "$2" | sort' _ "$HOSTS" "$WORK/proj934")"
 
+# issue #1173: a flow list ENTIRELY on its own line under the
+# empty-value key is a VALID spelling ddev (yaml.v3) resolves — the
+# inlist block recognized only "- item" lines and silently dropped
+# it from the hosts hint (this reader has no runtime backstop).
+mkdir -p "$WORK/proj1173/.ddev"
+printf 'name: eleven73\nadditional_hostnames:\n  [shop]\n' >"$WORK/proj1173/.ddev/config.yaml"
+assert_eq "list: flow list entirely on its own line keeps the item (#1173)" \
+    "eleven73.ddev.site
+shop.ddev.site" \
+    "$(sh -c '. "$1" && ddev_hosts_list "$2" | sort' _ "$HOSTS" "$WORK/proj1173")"
+
 # --- 2. missing check against the Windows hosts file --------------------------
 
 printf '127.0.0.1 localhost\n127.0.0.1 base-typo3-modulset.local other.local\n' >"$WORK/winhosts"
