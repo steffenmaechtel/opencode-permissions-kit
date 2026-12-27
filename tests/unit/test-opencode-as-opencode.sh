@@ -1762,12 +1762,15 @@ XDG=|" "$result"
 # discriminates the w4_run side (the ambient-marker fixture fails the
 # shipped backend vocabulary gate → CB=[] → the assert reds), and this
 # construct pin extracts w5_run's body and asserts the -u there. The W5
-# arms' outputs cannot discriminate the conf source (the scratch conf
-# carries no backend, so leaked and stripped ambient both render the
-# disabled shape) — hence the extraction-scoped pin instead of a
-# behavioral leg. Extraction-scoped, not a whole-file needle: a
-# self-referential needle would match the pin's own source line and stay
-# green over its own mutation (the C8 cycle lesson, two rounds of it).
+# arms' outputs cannot discriminate the conf source: the eval'd span never
+# CONSUMES the conf's backend values — their assigner
+# (wrapper_container_resolve) lives outside the span, which gates only on
+# CONTAINER_DOCKER_HOST from w5_run's own assignments — so leaked and
+# stripped ambient render the identical shape for any scratch-conf
+# content — hence the extraction-scoped pin instead of a behavioral leg.
+# Extraction-scoped, not a whole-file needle: a self-referential needle
+# would match the pin's own source line and stay green over its own
+# mutation (the C8 cycle lesson, two rounds of it).
 THIS_SUITE="$SCRIPT_DIR/$(basename "$0")"
 _w5_fn="$(sed -n '/^w5_run() {/,/^}/p' "$THIS_SUITE")"
 if [ -n "$_w5_fn" ] &&

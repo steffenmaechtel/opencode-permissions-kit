@@ -136,7 +136,8 @@ fi
 # update_finalize_tui_files) — comparison reads, deliberately on the seam.
 _fin_fn="$(sed -n '/^update_finalize_install_conf() {/,/^}/p' "$LIB")"
 _fin_refs=0
-[ -n "$_fin_fn" ] && _fin_refs="$(printf '%s\n' "$_fin_fn" | grep -cF '"$INSTALL_CONF"' || true)"
+[ -n "$_fin_fn" ] && _fin_refs="$(printf '%s\n' "$_fin_fn" |
+    sed 's/^[[:space:]]*#.*$//' | grep -cF '"$INSTALL_CONF"' || true)"
 if [ -n "$_fin_fn" ] && [ "$_fin_refs" -eq 0 ]; then
     pass "finalize rewrite baselines the canonical conf (no seam reads inside; #1226 a W1)"
 else
@@ -149,7 +150,8 @@ fi
 # sets CONFDIR and INSTALL_CONF to the same scratch file).
 _dvs_fn="$(sed -n '/^update_finalize_ddev_stamp() {/,/^}/p' "$LIB")"
 _dvs_refs=0
-[ -n "$_dvs_fn" ] && _dvs_refs="$(printf '%s\n' "$_dvs_fn" | grep -cF '"$INSTALL_CONF"' || true)"
+[ -n "$_dvs_fn" ] && _dvs_refs="$(printf '%s\n' "$_dvs_fn" |
+    sed 's/^[[:space:]]*#.*$//' | grep -cF '"$INSTALL_CONF"' || true)"
 if [ -n "$_dvs_fn" ] && [ "$_dvs_refs" -eq 0 ]; then
     pass "ddev stamp fallback baselines the canonical conf (no seam reads inside; #1226 c R8)"
 else
