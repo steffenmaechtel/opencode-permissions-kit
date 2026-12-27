@@ -442,6 +442,12 @@ else
     fail "install.sh traps EXIT + exiting INT/TERM and registers the fetch tree for cleanup"
 fi
 
+# #1232 a S2 (round a): the registry cleanup must be DIR-capable — the
+# ddev-migrate export registers its root-only .root-stage directory
+# (#1232 a S2), which a plain rm -f loop entry could not remove.
+check_live "#1232 a S2: install.sh's registry cleanup is dir-capable (the export stage registers)" \
+    "$INSTALL" -qF 'rm -rf "$_cl_e"'
+
 # --- scratch registry survives a spaced TMPDIR (#479 a F8) ------------------------
 # The registry used to space-append and cleanup ran an UNQUOTED
 # `rm -f $_TMP_REGISTRY` — a TMPDIR (hence every mktemp path) containing

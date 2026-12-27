@@ -75,7 +75,12 @@ cleanup() {
     if [ -n "${_FETCH_TREE:-}" ]; then rm -rf "$_FETCH_TREE"; fi
     if [ -n "${_TMP_REGISTRY:-}" ]; then
         printf '%s' "$_TMP_REGISTRY" | while IFS= read -r _cl_e; do
-            if [ -n "$_cl_e" ]; then rm -f "$_cl_e"; fi
+            # rm -rf, not rm -f: the registry also holds DIRECTORY
+            # entries — the ddev-migrate export's root-only .root-stage
+            # stage registers here (#1232 a S2), which rm -f could not
+            # remove. File entries clean identically; rm -rf never
+            # follows symlink operands.
+            if [ -n "$_cl_e" ]; then rm -rf "$_cl_e"; fi
         done
     fi
 }

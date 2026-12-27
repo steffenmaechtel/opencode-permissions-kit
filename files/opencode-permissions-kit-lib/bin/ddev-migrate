@@ -29,6 +29,29 @@ fi
 # shellcheck disable=SC1090
 . "$OPK_MIG_LIB/ddev-migrate.sh"
 
+# Temp registration for the lib's staging temps (issue #1174, from
+# pr-01165 round 1 D4, the #606 a S3/M2 class): ddev-migrate.sh guards
+# its _tmp_track calls with command -v — without a tracker in THIS
+# context an INT/TERM between the lib's mktemp and its cleanup strands
+# the temp (the root-run install/update scans get the registry from
+# config.sh/update.sh/install.sh; this entry sources none of them).
+# Minimal registry + traps, the bin/ddev-as-opencode shape. rm -rf
+# because the import path registers a staging DIRECTORY too (the
+# republish's .root-stage-import.* stage), which rm -f cannot remove.
+_opk_tmp_registry=""
+_tmp_track() {
+    _opk_tmp_registry="${_opk_tmp_registry}${1}
+"
+}
+_opk_tmp_cleanup() {
+    [ -n "$_opk_tmp_registry" ] || return 0
+    printf '%s' "$_opk_tmp_registry" | while IFS= read -r _opk_te; do
+        [ -n "$_opk_te" ] && rm -rf -- "$_opk_te"
+    done
+}
+trap _opk_tmp_cleanup EXIT
+trap '_opk_tmp_cleanup; exit 1' INT TERM
+
 case "${1:-}" in
     list)
         dm_found=0

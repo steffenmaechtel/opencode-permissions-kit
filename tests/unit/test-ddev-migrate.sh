@@ -1478,6 +1478,31 @@ check_live "W1: the capture re-read runs under LC_ALL=C too (#1036 e W1)" \
     "$MIG" -qF "LC_ALL=C stat -c '%d:%i|%F'"
 check_live "W1: the type gate arms the adoption only for canonical regular files (#1036 e W2)" \
     "$MIG" -qF '[ "${dm_ref_type:-}" = "regular file" ] &&'
+# #1174 (from pr-01165 round 1 D4): the CLI import path stranded its
+# root-only .root-stage-import.* staging on INT/TERM — bin/ddev-migrate
+# carried no trap registry (the lib's guarded _tmp_track calls were
+# no-ops there), and no later run ever swept the dot-prefixed residue
+# (the list arm never matches it). Fix pins: the entry carries the
+# minimal registry + traps (the bin/ddev-as-opencode #606 a S3/M2
+# shape) and the import start sweeps stale stages (the export twin's
+# abort-arm parity). Behavioral legs: the #1174 section near the tail.
+check_live "#1174: the import start sweeps stale root-only stages (the export twin's abort arm)" \
+    "$MIG" -qF 'rm -rf "${dm_parent:?}"/.root-stage-import.*'
+if live_src "$BIN_MIG" | grep -qF '_tmp_track()' &&
+    live_src "$BIN_MIG" | grep -qF 'trap _opk_tmp_cleanup EXIT' &&
+    live_src "$BIN_MIG" | grep -qF "trap '_opk_tmp_cleanup; exit 1' INT TERM" &&
+    live_src "$BIN_MIG" | grep -qF 'rm -rf -- "$_opk_te"'; then
+    pass "#1174: bin/ddev-migrate carries the minimal registry + EXIT/INT/TERM traps"
+else
+    fail "#1174: bin/ddev-migrate needs _tmp_track + EXIT/INT/TERM traps (guarded track calls stay no-ops)"
+fi
+# #1232 a S2 (round a): the export's .root-stage strands in a dump dir
+# no later run revisits when an INT/TERM lands before the first
+# manifest publish (resume requires manifest.conf) — the stage now
+# registers with the sourcing context's registry, whose cleanup is
+# dir-capable (the bin's rm -rf; install.sh's loop rm -rf).
+check_live "#1232 a S2: the export registers the root-only stage with the context registry" \
+    "$MIG" -qF '_tmp_track "$DM_STAGE"'
 # d W2 (maintainer steer, 2026-11-16): the two export guards share
 # their warn text byte-for-byte, so the statics above are union-shaped
 # — per-arm pins scope the grep to each function body, and reverting
@@ -3682,6 +3707,95 @@ fi
 # substitution swallow — an unresolvable home must not read as "no gap")
 check_live "the gap detector keeps the home capture outside the count substitution (#1047)" \
     "$MIG" -Fq 'dmg_home="$(ddev_migrate_home "$dmg_dev")" || return 1'
+
+# --- #1174 behavioral: INT/TERM strands nothing, a later run sweeps ----
+# (from pr-01165 round 1 D4) The fix is twofold — the entry's minimal
+# registry + traps make the lib's guarded _tmp_track calls live (an
+# INT/TERM between a staging mktemp and its cleanup now cleans every
+# registered temp and exits 1), and the import start sweeps stale
+# .root-stage-import.* stages under the dump dir's parent (the export
+# twin's abort-arm parity). Both legs drive the REAL bin/ddev-migrate
+# with a PATH stub: id/getent fake the root/dev identities, ddev
+# resolves to a stub hop binary, sudo (the hop runner) exits 0 fast,
+# and chown sleeps INSIDE the republish adoption while the gate marker
+# file exists — the interrupt window is then deterministic (the stage
+# dir is a live registry entry when the signal lands). setsid gives the
+# run its own process group, so the TERM reaches the group (the
+# sleeping stub dies, the shell processes its pending trap) and never
+# the suite. The appended stub spelling keeps every real tool
+# reachable; the stub shadows only id/getent/sudo/ddev/chown.
+_1174="$(work_new)"
+mkdir -p "$_1174/dumps" "$_1174/tmp" "$_1174/stub"
+printf 'OK|proj1174|127.0.0.1|p.sql.gz\n' >"$_1174/dumps/manifest.conf"
+printf 'P\n' >"$_1174/dumps/p.sql.gz"
+printf 'OPENCODE_USER=mg-opencode\n' >"$_1174/install.conf"
+cat >"$_1174/stub/id" <<'EOF'
+#!/bin/sh
+if [ "$1" = "-u" ]; then
+    if [ -n "$2" ]; then echo 4711; else echo 0; fi
+    exit 0
+fi
+exit 0
+EOF
+cat >"$_1174/stub/getent" <<'EOF'
+#!/bin/sh
+[ "$1" = passwd ] && printf 'mg-opencode:x:4711:4711:mg:/home/mg-fake-1174:/bin/sh\n'
+exit 0
+EOF
+printf '#!/bin/sh\nexit 0\n' >"$_1174/stub/sudo"
+printf '#!/bin/sh\nexit 0\n' >"$_1174/stub/ddev"
+cat >"$_1174/stub/chown" <<'EOF'
+#!/bin/sh
+if [ -f "${CHOWN_1174_GATE:-/nonexistent-opk-1174-gate}" ]; then
+    sleep 30
+fi
+exit 0
+EOF
+chmod 755 "$_1174/stub/id" "$_1174/stub/getent" "$_1174/stub/sudo" \
+    "$_1174/stub/ddev" "$_1174/stub/chown"
+: >"$_1174/gate"
+_1174_rc=0
+CHOWN_1174_GATE="$_1174/gate" OPK_INSTALL_CONF="$_1174/install.conf" \
+    TMPDIR="$_1174/tmp" PATH="$_1174/stub:$PATH" \
+    setsid sh "$BIN_MIG" import "$_1174/dumps" >"$_1174/run.log" 2>&1 &
+_1174_pid=$!
+_1174_i=0
+while [ "$_1174_i" -lt 100 ]; do
+    [ -n "$(find "$_1174" -maxdepth 1 -name '.root-stage-import.*' -print -quit 2>/dev/null)" ] && break
+    _1174_i=$((_1174_i + 1))
+    sleep 0.1
+done
+sleep 0.5
+kill -TERM -- "-$_1174_pid" 2>/dev/null ||
+    kill -TERM "$_1174_pid" 2>/dev/null || true
+wait "$_1174_pid" || _1174_rc=$?
+_1174_stage="$(find "$_1174" -maxdepth 1 -name '.root-stage-import.*' -print -quit 2>/dev/null)"
+_1174_tmp_left="$(find "$_1174/tmp" -mindepth 1 -print -quit 2>/dev/null)"
+if [ "$_1174_rc" -eq 1 ] && [ -z "$_1174_stage" ] && [ -z "$_1174_tmp_left" ]; then
+    pass "#1174: SIGTERM mid-republish exits 1 through the trap and strands nothing (stage + staging temps cleaned)"
+else
+    _1174_diag="$(head -3 "$_1174/run.log" | tr '\n' '|')"
+    fail "#1174: SIGTERM arm (rc=$_1174_rc stage=$_1174_stage tmpleft=$_1174_tmp_left out=$_1174_diag)"
+fi
+# The sweep twin (the export arm's stale-stage line): a planted stale
+# stage does not survive a completed import run — and the run's own
+# republish stage leaves nothing behind either.
+rm -f "${_1174:?}/gate"
+mkdir -p "$_1174/.root-stage-import.stale1"
+: >"$_1174/.root-stage-import.stale1/leftover"
+_1174_rc2=0
+OPK_INSTALL_CONF="$_1174/install.conf" TMPDIR="$_1174/tmp" \
+    PATH="$_1174/stub:$PATH" \
+    sh "$BIN_MIG" import "$_1174/dumps" >"$_1174/sweep.log" 2>&1 ||
+    _1174_rc2=$?
+_1174_sweep_left="$(find "$_1174" -maxdepth 1 -name '.root-stage-import.*' -print -quit 2>/dev/null)"
+_1174_tmp_left2="$(find "$_1174/tmp" -mindepth 1 -print -quit 2>/dev/null)"
+if [ "$_1174_rc2" -eq 0 ] && [ -z "$_1174_sweep_left" ] && [ -z "$_1174_tmp_left2" ]; then
+    pass "#1174: a completed import run sweeps the planted stale stage and leaves none of its own"
+else
+    _1174_diag2="$(head -3 "$_1174/sweep.log" | tr '\n' '|')"
+    fail "#1174: sweep arm (rc=$_1174_rc2 left=$_1174_sweep_left tmpleft=$_1174_tmp_left2 out=$_1174_diag2)"
+fi
 
 rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
 suite_done "ddev-migrate tests"

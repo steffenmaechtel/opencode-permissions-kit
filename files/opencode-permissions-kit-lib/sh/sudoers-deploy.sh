@@ -163,6 +163,30 @@ sudoers_deploy() {
  the kit grant is NOT active at this name (user '$_sd_user')." >&2
         return 1
     fi
+    # Stale-stage sweep (#1232 a R1): a signal-stranded root-owned
+    # .sudoers.* stage in the conf dir is never cleaned by a later run
+    # whose own cleanup runs unprivileged — the direct `./config.sh`
+    # invocation runs this script as the invoking user (per-call sudo),
+    # so its trap's plain rm cannot reach the entry. Every deploy run
+    # therefore sweeps its conf dir's stale stages first, at the write's
+    # root authority: UNLINK inside the root-owned dir needs that
+    # authority (listing the 0755-typical dir alone would not do,
+    # #1232 b S2), and the glob must expand where the unlink can act —
+    # the rm runs inside a root shell with the conf dir as ONE quoted
+    # positional. rm -rf, not rm -f: a planted .sudoers.* DIRECTORY
+    # would otherwise defeat the sweep silently (rm -f on a dir operand
+    # fails and the swallow hides it, #1232 b R2); symlink operands
+    # still unlink as links. No-match leaves rm the literal pattern,
+    # the designed silent no-op. Concurrency (#1232 b R1): the sweep
+    # can delete a concurrent deploy's in-flight stage (the mktemp→mv
+    # window below) — the victim's cp fails into its loud rc-1 arm and
+    # the live sudoers name never matches the glob; deploys are
+    # operator-serialized in practice. The statement carries || true
+    # (#1232 b C4): a sudo-level failure degrades to the skipped sweep
+    # — hygiene by design, never an unnamed abort under the callers'
+    # set -eu (sudo's own diagnostic still prints on that path; the
+    # sweep itself stays silent, #1232 d D3).
+    _sd_sudo sh -c 'rm -rf "$1"/.sudoers.* 2>/dev/null || true' sh "${_sd_conf:?}" || true
     # Atomic replace (0.0.44a V10): `cp` onto the live-referenced sudoers
     # content is O_TRUNC+write — a kill mid-window leaves a truncated
     # sudoers live (the file's own 0.0.38 S1 rationale: broken sudoers.d
@@ -173,10 +197,28 @@ sudoers_deploy() {
         echo "error: cannot stage sudoers in $_sd_conf_show (user '$_sd_user')." >&2
         return 1
     fi
+    # Twin of the render-temp registration above (#1013 a A1 shape,
+    # issue #1174): the stage is root-owned (mktemp ran through
+    # _sd_sudo) inside the root-owned conf dir. The registration covers
+    # the ROOT-run contexts (install.sh/update.sh, and `opk config`
+    # which re-execs as root) — their trap's rm reaches the entry. The
+    # direct `./config.sh` invocation runs this script as the invoking
+    # user, whose trap's plain rm cannot reach a root-owned entry —
+    # that flow, and every other context, is covered by the stale-stage
+    # sweep at deploy start above (#1232 a R1), not by this registry;
+    # a trap-less sourcing context keeps both a no-op.
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_sd_stage"
+    fi
     if ! _sd_sudo cp "$_sd_tmp" "$_sd_stage" ||
         ! _sd_sudo chmod 440 "$_sd_stage" ||
         ! _sd_sudo mv -f "$_sd_stage" "$_sd_conf/sudoers"; then
         rm -f "$_sd_tmp"
+        # Best-effort cleanup, completed with || true (#1232 d D2): the
+        # named refusal row below carries the failure; a sudo-level
+        # failure of the cleanup itself degrades to the skipped rm
+        # (the strand is the #1232 a R1 class the deploy-start sweep
+        # heals on the next run), never an unnamed abort.
         _sd_sudo rm -f "$_sd_stage" 2>/dev/null || true
         echo "error: cannot install sudoers to $_sd_conf_show (user '$_sd_user')." >&2
         return 1

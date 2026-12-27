@@ -5742,6 +5742,16 @@ else
     fail "#1023 recheck order (module first=${_gpsu_first:-} last=${_gpsu_last:-} mv=${_gpsu_mv:-} / project first=${_gpm_first:-} last=${_gpm_last:-} mv=${_gpm_mv:-}) (Q4)"
 fi
 
+# --- #1174: both pointer stagings register with the context registry --
+# (from pr-01165 round 1 D4) Without the call an INT/TERM between the
+# staging mktemp and the rename strands the .git.opkXXXXXX temp in the
+# dev's project dir, where no later run sweeps it; the guard keeps a
+# trap-less sourcing context a no-op (#1013 a A1 shape).
+check_live "#1174: the module-pointer staging registers with the context registry (#1013 a A1 shape)" \
+    "$CORE" -qF '_tmp_track "$_gpsu_tmp"'
+check_live "#1174: the project-pointer staging registers with the context registry (#1013 a A1 shape)" \
+    "$CORE" -qF '_tmp_track "$_gpm_tmp"'
+
 # --- 9. render-strip twins (#931) --------------------------------------------------
 # The third batch's sweep arms a display twin at every conf/fs-derived
 # render the census folded into the issue: failure/skip rows render the
