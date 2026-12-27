@@ -199,10 +199,10 @@ fi
 # half. The budget is 118 content bytes: with the bullet on line 1
 # and the 2-space indent on continuations that is the ratchet's exact
 # 120-byte ceiling -- entries that already fit inside the ratchet
-# keep their single-line shape, and a single-spaced note is
-# byte-identical (space runs and leading/trailing spaces normalize;
-# the short-entry corpus carries one-liners up to 119 bytes), and
-# only entries genuinely over the ratchet re-flow.
+# keep their single-line shape, byte-identical for a single-spaced
+# note (space runs and leading/trailing spaces normalize; the
+# short-entry corpus carries one-liners up to 119 bytes); entries
+# genuinely over the ratchet re-flow.
 WRAP_BUDGET=118
 WRAP=$(
     "$PY" - "$WRAP_BUDGET" "$BODY" "$SUF" <<'PYEOF'
