@@ -264,9 +264,12 @@ help:
 #
 # SESSION-SIDE PARALLEL FORM (measured 2026-12-27 on the 16-core dev
 # host, run history from opencode.db): `make -j8 test` runs the same
-# suites concurrently -- the suites are disjoint sandboxed processes
-# (per-suite mktemp scratch, tests/AGENTS.md; CI executes every suite
-# standalone), so the wall time is the slowest suite, not the sum:
+# suites concurrently -- the suites are sandboxed processes (per-suite
+# mktemp scratch via the work registry, tests/AGENTS.md; CI executes
+# every suite standalone; one exception: ddev-migrate pins a sanctioned
+# fixed /var/tmp fixture root, so CONCURRENT full-gate runs on one
+# host serialize on it, #1239), so the wall time is the slowest
+# suite, not the sum:
 # 193s sequential vs 36s at -j8 over the same tree, identical PASS-row
 # counts (7333). The sequential sum had outgrown session turnaround
 # (median full run 76s W46 -> 171s W52, ~220 runs/week in the kit

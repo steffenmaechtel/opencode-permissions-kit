@@ -28,22 +28,31 @@ tail echoed AFTER the chain (diagnostics, not gate members):
 ```sh
 mkdir -p /tmp/opencode/<case> &&
 make sums >/tmp/opencode/<case>/sums.log 2>&1 &&
-make lint >/tmp/opencode/<case>/lint.log 2>&1 &&
 make -j8 test >/tmp/opencode/<case>/test.log 2>&1 &&
 git add <paths> && git commit -m "…" && echo "GATE-OK"
 rc=$?; tail -3 /tmp/opencode/<case>/test.log; echo "RC=$rc"
 ```
 
 The `-j8` is the session-side form (measured 2026-12-27 on the
-16-core dev host): the suites are disjoint sandboxed processes
-(per-suite mktemp scratch, tests/AGENTS.md; CI executes every suite
-standalone), so make may run them concurrently — the wall time is the
+16-core dev host): the suites are sandboxed processes (per-suite
+mktemp scratch via the work registry, tests/AGENTS.md; CI executes
+every suite standalone — one exception: ddev-migrate pins a
+sanctioned fixed /var/tmp fixture root whose mid-suite rm -rf makes
+CONCURRENT gate runs on one host collide in that suite, #1239), so
+one invocation may run them concurrently — the wall time is the
 slowest suite, not the sum: 193s sequential vs 36s at -j8 over the same
 tree, identical PASS-row counts, and the sequential sum had outgrown
 session turnaround (median full run 76s W46 → 171s W52, ~220 runs per
-week across the kit worktrees). The one-log output is INTERLEAVED but
-line-atomic — nothing is lost — and the tail-3 echo still reads green
-state (the recipe's final line runs after every prerequisite).
+week — opencode.db session history). A single -j8 run is safe per
+construction (every suite runs once); concurrent full-gate runs on
+one host serialize on the #1239 precondition. The one-log output is
+INTERLEAVED but line-atomic — nothing is lost — and the tail-3 echo
+still reads green state (the recipe's final line runs after every
+prerequisite). The separate `make lint` member is gone from the
+chain above on purpose: lint is `test:`'s first prerequisite, so the
+member paid it twice (~9s per chain; maintainer steering 2026-12-27,
+round-a conversation) — a lint red now surfaces inside the parallel
+run and re-runs alone for its clean log, like every other suite.
 Diagnosis on red changes shape: `grep -n '\*\*\*' test.log` names the
 failed suite — re-run that suite alone
 (`make <suite> >/tmp/opencode/<case>/<suite>.log 2>&1`) for a clean
