@@ -277,7 +277,7 @@ For each issue in the batch:
      the ~150–900 comfort band (up to ~1250 justified).
    - **D** — already fixed / obsolete / routed elsewhere. Cite the
      evidence; recommend closing; the maintainer closes. Exception:
-     raw-interpolation render findings (the #1056 ledger class, the
+     raw-interpolation render findings (the display-twin class, the
      render-output convergence frontier) are never re-inventoried —
      verdict D with the pointer.
    - **E** — an implementer cannot start from the issue as-is.

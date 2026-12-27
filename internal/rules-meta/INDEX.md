@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 2 review-pending · next due 2026-12-17**
+**252 metas · 247 active · 5 retired · 0 review-pending · next due 2026-12-17**
 
 ## Actionable
 
-- **Review pending:** RM-0241, RM-0242
+- **Review pending:** none
 - **Amended — pending:** none
 
 ## AGENTS.md
@@ -381,8 +381,8 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0241](0/2/4/RM-0241.md) | Render-output findings of the raw-interpolation… | active | **pending** | 1m | 2027-01-14 |
-| [RM-0242](0/2/4/RM-0242.md) | The class's only drain is the convergence… | active | **pending** | 1m | 2027-01-14 |
+| [RM-0241](0/2/4/RM-0241.md) | Render-output findings of the raw-interpolation… | active | approved | 1m | 2027-01-27 |
+| [RM-0242](0/2/4/RM-0242.md) | The class's drain was the convergence sequence | active | approved | 1m | 2027-01-27 |
 
 ### Who records what
 

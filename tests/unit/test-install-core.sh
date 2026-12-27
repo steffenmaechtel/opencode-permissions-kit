@@ -4464,10 +4464,10 @@ check_live "b-arm copied row carries the backup note (#1073)" "$LIB" \
 # over the whole capture; the unresolvable DEFAULT_USER is the same
 # fail-closed comparison arm the #965 fixture models (no second account
 # needed). The planted-symlink arm asserts the scrubbed rows positively;
-# its capture additionally carries dev_home_sane's own raw WARNING row
-# (staged-write.sh renders the walk base unscrubbed — a #1056 population
-# row beyond this issue's file scope), so no whole-capture no-ESC assert
-# runs there.
+# dev_home_sane's own walk WARNING rows render through display twins
+# since #1076 pr 3 (staged-write.sh — scrubbed _dhs_base_show/
+# _dhs_path_show, C0+DEL; formerly a raw #1056 population row), so a
+# whole-capture no-ESC assert would hold by construction and none runs.
 _1073_home="$WORK/pss1073/ho$(printf '\033')me"
 mkdir -p "${_1073_home:?}/.opencode/bin"
 cp "$_pss_w/home/real/opencode" "${_1073_home:?}/.opencode/bin/opencode"

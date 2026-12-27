@@ -803,29 +803,31 @@ fold list, the tiered pin process — is the record
 
 - Render-output findings of the raw-interpolation class never become
   their own issue, wherever they surface — review rounds, hygiene
-  sweeps and maintainer triage alike: until the convergence batch
-  merges (#1076's final PR), every such finding is ONE ledger line
-  into #1056 (the population ledger, format: file:line, value
-  source, one sentence) — the finding collects in the round
-  comment's dispositions or the sweep's findings list like any work
-  order, and the ledger line rides the work-order gate's fold arm
-  (collecting is the round's job, filing the gate's — the stop-rule
-  section's gate rules); after the batch merges, a recorded residual
-  in the round comment's dispositions. The finding still reports and
-  verifies like any finding — only the issue-filing and a follow-on
-  per-row fix wave are gone. The exception is a finding that
-  surfaces a NEW channel with real forgery potential (MED+): it
-  stays its own issue. Render-mechanics findings (wrong cause
-  rendered, wrong channel, wrong vintage, false-green gates) are not
-  this class — they disposition normally. (RM-0241)
-- The class's only drain is the convergence sequence — #943
+  sweeps and maintainer triage alike: the default disposition is a
+  recorded residual in the round comment's dispositions (or the
+  sweep's findings list) — reported and verified like any finding,
+  but no issue, no in-round fix, no follow-on per-row fix wave. The
+  campaign's interim mechanics are spent: while the batch ran
+  (frontier freeze 2026-12-14 → close 2026-12-17, #1076's final PR),
+  every such finding was ONE ledger line into #1056 (the population
+  ledger, format: file:line, value source, one sentence) riding the
+  work-order gate's fold arm — collecting was the round's job,
+  filing the gate's — and since the close that arm has no live
+  target. A raw row the current case's own changes built is that
+  case's in-scope defect (the scope brake, "The PR-native loop") and
+  fixes in its own wave, not a recorded residual. The exception is a
+  finding that surfaces a NEW channel with real forgery potential
+  (MED+): it stays its own issue. Render-mechanics findings (wrong
+  cause rendered, wrong channel, wrong vintage, false-green gates)
+  are not this class — they disposition normally. (RM-0241)
+- The class's drain was the convergence sequence — #943
   (scrub-idiom fix) first, then the MED waves #1071 and #1073, then
   #1075 (Tier A: census, triage ledger, twin conversion), then #1076
-  (Tier B: log rows, kit-internal rows, shared drive pattern); no
-  NEW cluster-per-issue render case is commissioned beyond the
-  program's own waves — the retirement completes at Phase 4 (the
-  record's sequence) — and a round that finds render rows routes
-  them per the frontier rule above. (RM-0242)
+  (Tier B: log rows, kit-internal rows, shared drive pattern) —
+  which drained the mapped population once and closed with the
+  ledger #1056 on 2026-12-17; no NEW cluster-per-issue render case
+  is commissioned, and a round that finds render rows routes them
+  per the frontier rule above. (RM-0242)
 
 ## Who records what
 
@@ -1330,7 +1332,7 @@ maintainer's recipe lives in
 
 The render frontier is a filing-routing rule, not an in-round fix
 exception, so it applies to a pre-release round unchanged:
-raw-interpolation render findings fold to the #1056 ledger per the
+raw-interpolation render findings are recorded residuals per the
 convergence frontier (the "Render-output findings" section) — never
 issues, except that rule's new-channel MED+ arm.
 - The maintainer commissions round N+1 when the cycle's post-tag
