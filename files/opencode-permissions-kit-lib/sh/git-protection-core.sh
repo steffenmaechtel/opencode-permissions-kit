@@ -835,6 +835,14 @@ for path in paths:
             _gpsu_failed=1
             continue
         }
+        # A stranded staging file in the dev's project dir is never
+        # cleaned by a later run — register with the sourcing context's
+        # temp registry when one exists (install.sh/update.sh's
+        # EXIT/INT/TERM traps clean it); the guard keeps a trap-less
+        # sourcing context a no-op (#1013 a A1 shape, issue #1174).
+        if command -v _tmp_track >/dev/null 2>&1; then
+            _tmp_track "$_gpsu_tmp"
+        fi
         # #1023 round a S1: EVERY dereferencing act of the staging span
         # pairs with its immediately-preceding identity recheck — a
         # swap landing anywhere in the span (rename needs only
@@ -2111,6 +2119,12 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
+    # Twin of the module-pointer registration above (#1013 a A1 shape,
+    # issue #1174): register with the sourcing context's temp registry
+    # when one exists; a trap-less sourcing context stays a no-op.
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_gpm_tmp"
+    fi
     # #1023 round a S1: twin of the module-pointer per-act pairing —
     # EVERY dereferencing act of the span re-checks the temp's
     # identity immediately before acting; a swap in the span would

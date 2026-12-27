@@ -173,6 +173,16 @@ sudoers_deploy() {
         echo "error: cannot stage sudoers in $_sd_conf_show (user '$_sd_user')." >&2
         return 1
     fi
+    # Twin of the render-temp registration above (#1013 a A1 shape,
+    # issue #1174): the stage is root-owned (mktemp ran through
+    # _sd_sudo) inside the root-only conf dir, where no later run ever
+    # cleans a stranded stage — register with the sourcing context's
+    # temp registry when one exists (install.sh/update.sh run as root,
+    # so their trap's rm reaches it); a trap-less sourcing context
+    # stays a no-op.
+    if command -v _tmp_track >/dev/null 2>&1; then
+        _tmp_track "$_sd_stage"
+    fi
     if ! _sd_sudo cp "$_sd_tmp" "$_sd_stage" ||
         ! _sd_sudo chmod 440 "$_sd_stage" ||
         ! _sd_sudo mv -f "$_sd_stage" "$_sd_conf/sudoers"; then

@@ -570,6 +570,15 @@ check "planted dir: no sudoers.d link flipped" test ! -e "$WORK/plant-sdd/openco
 check_live "sudoers gate probes at the write's authority (#1037)" \
     "$LIB" -qF 'if _sd_sudo test -d "$_sd_conf/sudoers"; then'
 
+# --- #1174: the sudoers stage registers with the context registry ----
+# (from pr-01165 round 1 D4) The render temp already registered
+# (0.0.39e C3); the stage inside the root-only conf dir is the
+# no-later-run-cleans class — an INT/TERM between the stage mktemp and
+# the mv strands it there (#1013 a A1 shape; the sourcing
+# install.sh/update.sh contexts carry the trap).
+check_live "#1174: the sudoers stage registers with the context registry (#1013 a A1 shape)" \
+    "$LIB" -qF '_tmp_track "$_sd_stage"'
+
 # --- #1076 pr 3: the env-seam echo rows (construct + row pins) ---------------
 # The three seam twins are vacuous-today (kit defaults ship; operator-only
 # reachable) — construct pins on the assignments, row pins per converted

@@ -1166,6 +1166,19 @@ ddev_migrate_import() {
         /*) ;;
         *) dm_dir="$PWD/$dm_dir" ;;
     esac
+    # Stale-stage sweep (#1174, from pr-01165 round 1 D4, the export
+    # twin's abort arm at the stage site below): an INT/TERM between the
+    # republish staging's mktemp -d and its rm -rf strands a root-only
+    # .root-stage-import.* under the dump dir's parent — dot-prefixed
+    # (the list arm never matches it) and mktemp-random (no later run
+    # reuses the name), so the residue sat forever. The export side
+    # sweeps its own fixed-name .root-stage before mkdir; the import's
+    # random names need the glob. Residue hygiene only — a stale stage
+    # is never read by any run, root-owned 700 from birth;
+    # best-effort and silent like the twin (a no-match glob leaves rm
+    # the literal pattern, the swallowed error IS the designed no-op).
+    dm_parent=$(dirname "${dm_dir:?}")
+    rm -rf "${dm_parent:?}"/.root-stage-import.* 2>/dev/null || true
     # Display twin (pr-01066 a A6, issue #1067): the dump-dir operand is
     # the operator's import argv — every row renders the scrubbed form,
     # the raw value stays the gate/argv operand (manifest find, the
