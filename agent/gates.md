@@ -287,13 +287,15 @@ The cycle's own assertions are DERIVED at cycle-build time, never
 drafted from memory of the wave's prose: the red-discriminator
 string comes from the pin's FAIL branch — the suite source's own
 `fail()` call, in the shape the harness actually renders (the unit
-harness prints `FAIL  msg` — two spaces, no colon, ANSI-colored —
-while mini-suite echoes print `FAIL: msg`; the tree carries both
-idioms, and a prefix drafted from the wrong one matches nothing
-exactly when the sabotage works) — and the expected construct count
-comes from grepping the COMMITTED state (a sibling arm can share the
-construct text; a remembered count fails against a correctly
-restored tree). A PASS-side phrase as the red assertion is the
+harness prints `FAIL  msg` — two spaces, no colon, ANSI-colored,
+with the SGR wrapper sitting between FAIL and the message, so no
+pattern spanning that boundary matches and the discriminator is
+the message tail; mini-suite echoes print `FAIL: msg`; the tree
+carries both idioms, and a prefix drafted from the wrong one
+matches nothing exactly when the sabotage works) — and the expected
+construct count comes from grepping the COMMITTED state (a sibling
+arm can share the construct text; a remembered count fails against
+a correctly restored tree). A PASS-side phrase as the red assertion is the
 silence trap: the PASS row never renders on a red run, so the
 assertion fails exactly when the sabotage succeeds. Three waves
 broke cycles mid-run on these legs — a PASS-side grep, a remembered
@@ -302,6 +304,66 @@ harness row — each leaving the tree mutated past the break for the
 interrupted-cycle recovery; the corrected cycles, strings taken from
 the suite source, completed first try (opk-agent-feedback#252, three
 sessions: PR #1017, pr-01143, pr-01187 round a cycle S3).
+
+The MUTATION's target bytes get the same derivation — from the
+file's on-disk bytes, never from memory of the edit: `make fmt`
+runs between edit and first suite run (conventions.md, "Formatting
+(shfmt)"), and shfmt reshapes anchors after they were written (a
+single-line
+`"$(pwd -P; printf x)"` becomes the multi-line `$(` + indented
+commands + `)` form — probed under the pinned shfmt 2026-12-27; the
+pin-side twin of the derivation is the canonical-spelling rule in
+the same section). The pre-mutation check
+matches the MUTATION PATTERN itself, never a looser
+construct-substring grep: substring presence proves the construct
+exists in some spelling; only pattern presence proves the sed will
+land — a substring-blessed cycle over reshaped bytes mutates
+nothing and reads the real code's green as a passed sabotage (the
+vacuous arm), an intent-built pattern over the reshaped form aborts
+at its own count check (the loud arm — or, forced past the miss,
+produces a parse-broken tree that breaks the chain before the
+restore). Both arms close the same way: read the old bytes FROM the
+file — a `sed -n` span, a `cat -A` byte view, `git show
+HEAD:<file>` — and build the mutation from that extraction
+(opk-agent-feedback#348, three sessions: pr-01119 fix wave a,
+pr-01219 round c cycle G1, pr-01223 round a).
+
+Reading the cycle's OUTPUT greps the LOG, not the pin source — the
+expected-red check over the run log, a post-hoc scanner classifying
+each cycle, an observation pipeline over captured rows — and the
+log's bytes carry their own traps (probed 2026-12-27 at the harness
+source, tests/unit/lib/harness.sh, and in scratch). The harness FAIL
+row is two spaces, SGR red, FAIL, SGR reset, two spaces, message:
+`^FAIL` matches nothing (the row opens with spaces and escape
+bytes), a `FAIL  <message>` pattern matches nothing (the reset code
+sits between FAIL and the message) — the discriminator is the
+expected-red message tail, grepped excluding PASS rows (the word
+FAIL can sit inside a PASS row's own message text, so a bare-FAIL
+count overcounts green rows: `grep FAIL log | grep -vc PASS`). A
+log that captured raw control bytes — NUL from tool output, raw C1
+bytes in the grepped rows — goes BINARY-classified by grep: row
+output and every pipe consumer read empty while `grep -q` and `grep
+-c` keep working, so a row-shaped probe that reads empty over a log
+whose `-q` is green re-runs with `grep -a` before any vacuity
+verdict (the tree already runs that idiom on its logs:
+doctor_roots_append in sh/doctor-core.sh, the heal log pins in
+tests/unit/test-git-heal-core.sh). An OBSERVATION pipeline never
+reads a counted 0 as absence before its selector proves it
+selected: a visibility leg — the selected row echoed, a
+selector-hit count asserted ≥ 1 — precedes the absence leg (the
+observation-side twin of the capture-side empty-capture tell,
+conventions.md "Fail-loud detector sweeps"). A post-hoc scanner
+keys on the FAIL rows' own phrasing, never the pins' pass-side
+descriptions — the fail row carries the caller-written fail
+message, a different phrase, so a pass-side classifier reads every
+genuinely-red cycle as failed (ten discriminating cycles read as
+ten problems, PR #1080 round a); and the chain-member variant of a
+blind selector aborts the cycle mid-run instead, the tree staying
+sabotaged past the break (the opk-agent-feedback#86 rule above;
+pr-01230 round a cycle 1). (opk-agent-feedback#208, three sessions:
+pr-00977 round a/b, PR #1080 round a, pr-01226 round b;
+opk-agent-feedback#309, three sessions: PR #1069 fix wave a cycle
+A, PR #1213 round b cycle B, pr-01230 round a.)
 
 ### Sabotage windows (readers of the shared tree)
 
