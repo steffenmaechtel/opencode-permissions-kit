@@ -351,11 +351,12 @@ verdict; a raw C1 byte in a grepped row swallows exactly that row —
 every clean row flows, `grep -c` stays true, and the poisoned
 expected-red row vanishes WITHOUT the emptiness tell: the tell is
 the stderr "binary file matches" note (row-output mode fires it
-whenever a matching row is suppressed; `-c` mode fires nothing) or
+once when a matching row is suppressed, never once per row; `-c`
+mode fires nothing) or
 the rows-delivered versus `grep -c` reconciliation (probed: 2000
 rows delivered, the count 2001). The tree already runs the `-a`
 idiom on its logs: doctor_roots_append in sh/doctor-core.sh, the
-heal log pins in tests/unit/test-git-heal-core.sh). An OBSERVATION
+heal log pins in tests/unit/test-git-heal-core.sh. An OBSERVATION
 pipeline never reads a counted 0 as absence before its selector
 proves it selected: a visibility leg — the selected row echoed, a
 selector-hit count asserted ≥ 1 — precedes the absence leg (the
