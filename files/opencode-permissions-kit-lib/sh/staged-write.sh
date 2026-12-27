@@ -63,6 +63,19 @@ staged_write() {
     # B-able) — converted by #1076 pr 3 with the same wave's sweep (the
     # seam twin above; the row below renders the strip).
     _sw_dst_show="$(printf '%s' "$_sw_dst" | tr -c 'A-Za-z0-9_./-' '?')"
+    # Stale-stage sweep (#1232 b S1): a signal-stranded root-owned
+    # .opk-stage.* stage in the root-owned conf dir is never cleaned by
+    # a later run whose own cleanup runs unprivileged — the direct
+    # `./config.sh` invocation runs this script as the invoking user
+    # (per-call sudo), and its trap's plain rm cannot unlink inside the
+    # root-owned dir. Every staged write sweeps the stage dir's stale
+    # entries first, at the write's root authority: UNLINK inside the
+    # root-owned dir needs that authority (listing the 0755-typical dir
+    # alone would not do, #1232 b S2), and the glob must expand where
+    # the unlink can act — the rm runs inside a root shell with the
+    # stage dir as ONE quoted positional. rm -f on the no-match literal
+    # is the designed silent no-op.
+    _sw_sudo sh -c 'rm -f "$1"/.opk-stage.* 2>/dev/null || true' sh "${_sw_stage:?}"
     _sw_tmp=$(_sw_sudo mktemp "$_sw_stage/.opk-stage.XXXXXX") || {
         # Named-cause mktemp guard (#479 a F18 sweep, the config.sh
         # #431 family): callers run set -eu — a raw rc 1 aborted with

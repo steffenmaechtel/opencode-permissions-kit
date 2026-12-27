@@ -95,6 +95,23 @@ assert_eq "fresh write: content" "KIT-CONTENT-A" "$(cat "$WORK/dst/conf.json" 2>
 assert_eq "fresh write: mode 664 applied" "664" "$(stat -c %a "$WORK/dst/conf.json" 2>/dev/null)"
 assert_eq "fresh write: no staging leftovers" "" "$(ls -A "$WORK/stage" 2>/dev/null)"
 
+# --- #1232 b S1: the staged write sweeps its stage dir's stale entries --
+# A signal-stranded root-owned .opk-stage.* in the root-owned stage dir
+# is never cleaned by an unprivileged trap cleanup (the direct
+# ./config.sh flow) — every staged_write sweeps the stage dir first at
+# the write's authority (SW_SUDO="" here drives the same wrapper the
+# production contexts run under).
+printf 'stale\n' >"$SW_STAGE_DIR/.opk-stage.stale789"
+if staged_write 664 "$OWNER" "$WORK/src/b" "$WORK/dst/swept.json"; then
+    pass "stale sweep: staged_write succeeds"
+else
+    fail "stale sweep: staged_write succeeds"
+fi
+check "stale sweep: the stale stage is gone" test ! -e "$SW_STAGE_DIR/.opk-stage.stale789"
+assert_eq "stale sweep: no staging leftovers" "" "$(ls -A "$SW_STAGE_DIR" 2>/dev/null)"
+check_live "#1232 b S1: the staged write sweeps its stage dir's stale entries at root authority" \
+    "$STAGEDWRITE" -qF 'rm -f "$1"/.opk-stage.*'
+
 # 1b. destination is a symlink to an existing VICTIM file — the overwrite
 # variant of S1: cp/chown would follow the link and clobber the victim.
 printf 'VICTIM-SECRET\n' >"$WORK/victim"

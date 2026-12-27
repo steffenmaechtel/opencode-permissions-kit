@@ -169,11 +169,20 @@ sudoers_deploy() {
     # invocation runs this script as the invoking user (per-call sudo),
     # so its trap's plain rm cannot reach the entry. Every deploy run
     # therefore sweeps its conf dir's stale stages first, at the write's
-    # root authority. The glob must expand under ROOT (a non-root caller
-    # cannot list the root-only conf dir), so the rm runs inside a root
-    # shell with the conf dir as ONE quoted positional; rm -f on the
-    # no-match literal is the designed silent no-op.
-    _sd_sudo sh -c 'rm -f "$1"/.sudoers.* 2>/dev/null || true' sh "${_sd_conf:?}"
+    # root authority: UNLINK inside the root-owned dir needs that
+    # authority (listing the 0755-typical dir alone would not do,
+    # #1232 b S2), and the glob must expand where the unlink can act —
+    # the rm runs inside a root shell with the conf dir as ONE quoted
+    # positional. rm -rf, not rm -f: a planted .sudoers.* DIRECTORY
+    # would otherwise defeat the sweep silently (rm -f on a dir operand
+    # fails and the swallow hides it, #1232 b R2); symlink operands
+    # still unlink as links. No-match leaves rm the literal pattern,
+    # the designed silent no-op. Concurrency (#1232 b R1): the sweep
+    # can delete a concurrent deploy's in-flight stage (the mktemp→mv
+    # window below) — the victim's cp fails into its loud rc-1 arm and
+    # the live sudoers name never matches the glob; deploys are
+    # operator-serialized in practice.
+    _sd_sudo sh -c 'rm -rf "$1"/.sudoers.* 2>/dev/null || true' sh "${_sd_conf:?}"
     # Atomic replace (0.0.44a V10): `cp` onto the live-referenced sudoers
     # content is O_TRUNC+write — a kill mid-window leaves a truncated
     # sudoers live (the file's own 0.0.38 S1 rationale: broken sudoers.d
@@ -186,7 +195,7 @@ sudoers_deploy() {
     fi
     # Twin of the render-temp registration above (#1013 a A1 shape,
     # issue #1174): the stage is root-owned (mktemp ran through
-    # _sd_sudo) inside the root-only conf dir. The registration covers
+    # _sd_sudo) inside the root-owned conf dir. The registration covers
     # the ROOT-run contexts (install.sh/update.sh, and `opk config`
     # which re-execs as root) — their trap's rm reaches the entry. The
     # direct `./config.sh` invocation runs this script as the invoking

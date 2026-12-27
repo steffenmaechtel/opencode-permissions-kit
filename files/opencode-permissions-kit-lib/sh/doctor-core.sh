@@ -2116,10 +2116,11 @@ doctor_detect() {
         # publish mv strands opk.json.opk.XXXXXX under DOCTOR_ROOT —
         # the caller bin/opk carries no traps, by decision: in the
         # default flow the temp lands in the user's own project dir,
-        # immediately visible via git status and user-cleanable (a
-        # --root override moves it to the operator's chosen root,
-        # #1232 a Q2), so the dispatcher-trap question stays closed
-        # (the #1013 a A1 / #211 b W8 residual siblings).
+        # immediately visible via git status and user-cleanable (the
+        # positional root argument moves it to the operator's chosen
+        # root — the flag parser accepts only --dry-run, #1232 b S3),
+        # so the dispatcher-trap question stays closed (the #1013 a A1 /
+        # #211 b W8 residual siblings).
         _dt_tmp=$(mktemp "$DOCTOR_ROOT/opk.json.opk.XXXXXX") || {
             ui_error "detect: cannot create a temp file in $DOCTOR_ROOT (not writable?)"
             ui_detail "the candidates above stay valid — paste the snippets, or re-run with permissions fixed"

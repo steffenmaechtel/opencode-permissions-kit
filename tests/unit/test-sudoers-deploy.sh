@@ -587,7 +587,7 @@ check_live "#1174: the sudoers stage registers with the context registry (#1013 
 # shell). Static pin + behavioral twin: a stale stage planted in the
 # conf dir does not survive the next deploy, and the deploy stays rc 0.
 check_live "#1232 a R1: the deploy sweeps its conf dir's stale stages at root authority" \
-    "$LIB" -qF 'rm -f "$1"/.sudoers.*'
+    "$LIB" -qF 'rm -rf "$1"/.sudoers.*'
 rm -rf "$CONF"
 mkdir -p "$CONF"
 printf 'stale\n' >"$CONF/.sudoers.stale456"
