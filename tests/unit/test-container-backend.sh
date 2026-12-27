@@ -961,7 +961,10 @@ check_live "socket-recorded row renders the twin (row pin, #1076 pr 3)" \
 # --- #1226 a S2: the setup-container-backend lib loops join -r ----------------
 # Counted (a 2-site class: the ui.sh and log.sh candidate loops) over
 # live_src — a commented-out join must not count (conventions
-# "Source-counting pins").
+# "Source-counting pins"). LINE counting, same disclosed caveat as the
+# sibling count pins: the pattern enumerates the KNOWN variable spelling
+# ($cand) — a future loop under a third name keeps this count green; any
+# deleted or reverted join reds (count drops).
 _scb_joins="$(live_src "$SETUP" | grep -c 'if \[ -f "\$cand" \] && \[ -r "\$cand" \]' || true)"
 if [ "${_scb_joins:-0}" -eq 2 ]; then
     pass "lib resolver loops join -r (both candidate loops; #1226 a S2)"

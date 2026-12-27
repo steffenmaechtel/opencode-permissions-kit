@@ -2385,7 +2385,11 @@ update_finalize_ddev_stamp() {
     # does (as the opencode user, HOME/DOCKER_HOST re-set). The direct binary
     # (PATH, then the two standard locations) is the fallback; when neither
     # answers, the old stamp survives.
-    NEW_DDEV_VERSION="$(sed -n 's/^DDEV_VERSION=//p' "$INSTALL_CONF" \
+    # The fallback preserves the OLD stamp — it baselines the file the
+    # finalize rewrite will replace (#1226 b R1b, the W1 preservation
+    # semantics), never the entry's seamed resolver: a seamed conf's
+    # DDEV_VERSION must not land in the production conf via this path.
+    NEW_DDEV_VERSION="$(sed -n 's/^DDEV_VERSION=//p' "$CONFDIR/install.conf" \
         2>/dev/null | tail -1 | sed "s/^['\"]//;s/['\"]\$//" || true)"
     _ddev_probe=""
     if [ -x "$LIBDIR/bin/ddev-as-opencode" ] && id "$OPENCODE_USER" >/dev/null 2>&1 && command -v sudo >/dev/null 2>&1; then
@@ -2498,9 +2502,11 @@ update_finalize_install_conf() {
     # that same production file — never the entry's OPK_INSTALL_CONF-
     # seamed resolver (#1226 a W1: the hoisted seam spelling decoupled
     # the two sides, and a seamed root update would have rebuilt the
-    # real conf from the seam file's key set). The writer side stays
-    # CONFDIR-bound like the OPENCODE_MAJOR re-stamp above; the seam
-    # covers reads (testability), never this rewrite's input.
+    # real conf from the seam file's key set). The preserved-input side
+    # stays CONFDIR-bound across both finalize functions (the DDEV
+    # fallback in update_finalize_ddev_stamp likewise, #1226 b R1b); the
+    # seam covers reads (testability), never the rewrite's preserved
+    # inputs.
     _ic_keep=$(grep -v -e '^VERSION=' -e '^OPENCODE_GROUP=' -e '^KIT_CHANNEL=' \
         -e '^DDEV_VERSION=' "$CONFDIR/install.conf" 2>/dev/null) || _ic_rc=$?
     [ "$_ic_rc" -le 1 ] || {

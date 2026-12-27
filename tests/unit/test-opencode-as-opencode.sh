@@ -1738,12 +1738,18 @@ fi
 # W4 extraction carries both unsets + the conf-read block) then the rewritten
 # tail, the entry's real order, with the resolver's run-state values and
 # the caller's exports.
+# The W5 arms eval the SAME rewritten block (the seam spelling rides its
+# first line), so the hermeticity floor extends here too — #1226 b R5:
+# w4_run's -u alone left an ambient export steering these arms away from
+# the scratch conf (false FAIL rows under the make-exports class).
+# Pinned by the construct check below; the ambient-marker mutation reds
+# the W4 leg.
 w5_run() {
     _w5_dh="$1"
     _w5_xdg="$2"
     shift 2
     printf '%s\n' 'DEFAULT_USER=dev' >"$_W4_CONF"
-    env "$@" CONTAINER_DOCKER_HOST="$_w5_dh" CONTAINER_XDG="$_w5_xdg" \
+    env -u OPK_INSTALL_CONF "$@" CONTAINER_DOCKER_HOST="$_w5_dh" CONTAINER_XDG="$_w5_xdg" \
         _W5_REC="$_W5_REC" sh -c 'eval "$1"; . "$2"' sh "$_W4_BLOCK" "$_W5_TAILSCRIPT" 2>/dev/null
 }
 
@@ -1751,6 +1757,25 @@ result=$(w5_run '' '' DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/10
 assert_eq "disabled backend: caller DOCKER_HOST/XDG never reach the session (#935 W5)" \
     "DH=|
 XDG=|" "$result"
+
+# b R5: the floor is load-bearing on BOTH drives. The W4 ambient leg above
+# discriminates the w4_run side; this construct pin rides this suite's own
+# w5_run (a deleted -u reds here — the W5 arms' outputs cannot discriminate
+# the conf source: the scratch conf carries no backend, so leaked and
+# stripped ambient both render the disabled shape).
+THIS_SUITE="$SCRIPT_DIR/$(basename "$0")"
+# b R5: the floor is load-bearing on BOTH drives. The W4 ambient leg above
+# discriminates the w4_run side; this construct pin extracts w5_run's body
+# and asserts the -u there — an extraction-scoped grep, because a
+# self-referential whole-file needle matches the pin's own source line and
+# stays green over its own mutation (the C8 cycle lesson, two rounds of it).
+_w5_fn="$(sed -n '/^w5_run() {/,/^}/p' "$THIS_SUITE")"
+if [ -n "$_w5_fn" ] &&
+    printf '%s\n' "$_w5_fn" | grep -qF 'env -u OPK_INSTALL_CONF "$@" CONTAINER_DOCKER_HOST'; then
+    pass "w5_run carries the ambient-seam floor (env -u; #1226 b R5)"
+else
+    fail "w5_run lost the ambient-seam floor (#1226 b R5)"
+fi
 
 result=$(w5_run 'unix:///run/user/4711/docker.sock' /run/user/4711 \
     DOCKER_HOST=tcp://remote:2375 XDG_RUNTIME_DIR=/run/user/1000) || true

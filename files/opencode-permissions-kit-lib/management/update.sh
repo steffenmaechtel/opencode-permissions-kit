@@ -1509,10 +1509,11 @@ UPDATE_CORE="$SCRIPT_DIR/../sh/update-core.sh"
 # finding): a mode-000 copy used to pass the -f gate and kill dash raw
 # at the source (rc 2) before any named refusal. The candidate switch
 # reassigns the variable BEFORE the diagnostics below — the elif/else
-# rows name the RESOLVED copy, so a found-but-unreadable checkout copy
-# with no readable LIBDIR copy reports through the else arm's "not
-# found" row (#1226 a W3, accepted: every outcome exits loud and
-# closed).
+# rows name the RESOLVED copy (#1226 b R2b, both sub-cases): a
+# found-but-unreadable checkout copy with an ABSENT LIBDIR copy reports
+# through the else arm's "not found" row; with an unreadable LIBDIR copy
+# it reports through the elif arm's "exists but is not readable" row.
+# Every outcome exits loud and closed (#1226 a W3, accepted).
 [ -f "$UPDATE_CORE" ] && [ -r "$UPDATE_CORE" ] || UPDATE_CORE="$LIBDIR/sh/update-core.sh"
 # Two-message precision (#946, the status.sh block's shape): the elif
 # names found-but-unreadable, the raw dash death would otherwise leak

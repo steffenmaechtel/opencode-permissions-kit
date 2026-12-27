@@ -117,7 +117,10 @@ fi
 # --- #1226 a S3/W1: update-core's internal loops + the finalize baseline ------
 # S3: the three internal candidate loops (wsl-browser-bridge, ddev-handover,
 # fs-baseline) join -r — counted over live_src (comment-strip; the loop
-# variables differ, the gate shape is shared).
+# variables differ, the ERE anchors both spellings: $cand and $_fsbl_cand).
+# LINE counting, same disclosed caveat as the sibling count pins: a future
+# loop under a THIRD variable name keeps this count green; any deleted or
+# reverted join reds (count drops).
 _uc3_loop_joins="$(live_src "$LIB" | grep -cE 'if \[ -f "\$(_fsbl_)?cand" \] && \[ -r "\$(_fsbl_)?cand" \]' || true)"
 if [ "${_uc3_loop_joins:-0}" -eq 3 ]; then
     pass "internal candidate loops join -r (all three; #1226 a S3)"
@@ -126,9 +129,11 @@ else
 fi
 # W1: the finalize rewrite baselines the file it REPLACES — the extracted
 # function body carries ZERO $INSTALL_CONF references (the keep-read, the
-# die display twin and every other line of the block ride $CONFDIR; the
-# two OPENCODE_MAJOR readers that legitimately ride the seamed resolver
-# live in OTHER functions).
+# die display twin and every other line of the block ride $CONFDIR). The
+# remaining seamed riders in OTHER functions after #1226 b R1b (which
+# flipped the DDEV fallback): GITDIR_STORAGE (update_git_protection_consent)
+# and the two OPENCODE_MAJOR readers (current_opencode_major /
+# update_finalize_tui_files) — comparison reads, deliberately on the seam.
 _fin_fn="$(sed -n '/^update_finalize_install_conf() {/,/^}/p' "$LIB")"
 _fin_refs=0
 [ -n "$_fin_fn" ] && _fin_refs="$(printf '%s\n' "$_fin_fn" | grep -cF '"$INSTALL_CONF"' || true)"
