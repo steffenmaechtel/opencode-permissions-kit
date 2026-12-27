@@ -1474,10 +1474,16 @@ fi
 # V32. the character cap of the dual budget (maintainer call
 #      2026-12-27): an ASCII evidence-scale note wraps so that NO
 #      line exceeds the 80-column house mark -- a wrap honoring only
-#      the 118-byte cap would render this note as a single 160-char
-#      line, and this pin reds on exactly that arm. Unwrap identity:
-#      joining the entry's lines (bullet and indent stripped) must
-#      reproduce the note-plus-suffix string byte-identically.
+#      the 118-byte cap would render this note's 265-byte entry as
+#      lines of 120 and 111 columns, both past the mark, and this
+#      pin reds on exactly that arm. The guard counts LC_ALL=C BYTES
+#      on an ASCII-only note (chars equal bytes there; the marker's
+#      em-dash adds 2 bytes to line 1, which is why the green line 1
+#      sits at exactly 80 bytes = 78 chars) -- the byte count is the
+#      column count for this fixture, and the bytes metric keeps the
+#      count locale-stable. Unwrap identity: joining the entry's
+#      lines (bullet and indent stripped) must reproduce the
+#      note-plus-suffix string byte-identically.
 one_scratch 1m 2026-06-01 v32
 SCRATCH=$VSCRATCH
 T=2026-06-15
@@ -1488,13 +1494,13 @@ V32OVER=$(LC_ALL=C awk '
     length > 80 { c++ }
     END { print c + 0 }
 ' "$M")
-V32UNWRAP=$(sed -n '/^- 2026-06-15 revisit clean/,/^\$/p' "$M" |
+V32UNWRAP=$(sed -n '/^- 2026-06-15 revisit clean/,$p' "$M" |
     sed 's/^- //; s/^  //' | tr '\n' ' ' | sed 's/ $//')
 V32WANT="2026-06-15 revisit clean — $V32NOTE (interval 1m -> 6m, next 2026-12-15)."
 if [ "$RC" -eq 0 ] && [ "$V32OVER" = 0 ] && [ "$V32UNWRAP" = "$V32WANT" ]; then
-    pass "V32 char cap: zero lines over 80 columns, unwrap identity holds"
+    pass "V32 char cap: zero lines over the 80-mark, unwrap identity holds"
 else
-    fail "V32 char cap: rc=$RC over-80-columns lines=$V32OVER unwrap-mismatch"
+    fail "V32 char cap: rc=$RC over-80-mark lines=$V32OVER unwrap-mismatch"
 fi
 
 # ------------------------------------------------------------- summary

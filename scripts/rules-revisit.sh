@@ -25,8 +25,9 @@
 # The meta's review log gains exactly one entry ("- DATE revisit
 # clean/findings -- ..."), auto-wrapped to the house log shape so the
 # ratchet-scoped meta files stay green by construction (#1235): the
-# budget counts BYTES (the ratchet measures LC_ALL=C byte lengths --
-# an em-dash costs 3), the event keyword stays on line 1,
+# budget is DUAL -- 78 content characters at the house width and 118
+# content bytes under the ratchet (an em-dash costs 3), the event
+# keyword stays on line 1,
 # continuations carry the 2-space indent, the interval suffix stays
 # unbroken, and a short entry stays one line. A revisit log line is
 # NOT an approval:
@@ -184,11 +185,15 @@ fi
 # wrap the entry to the house log shape (#1235): a ratchet-scoped
 # meta file must stay green BY CONSTRUCTION, not by hand-wrapping --
 # every bulk revisit wave used to pay one red test-line-length cycle
-# for its hand-wrapped entries. The budget is BYTE width on the line
-# content: the ratchet measures LC_ALL=C byte lengths (the em-dash
-# alone costs 3), so a column-based budget would redden the gate
-# exactly on the multibyte-heavy notes -- the wrap counts the same
-# unit the gate counts. Greedy word fill: line 1 carries the bullet
+# for its hand-wrapped entries. The budget is DUAL on the line
+# content: 78 content CHARACTERS -- the wrap width the hand-wrapped
+# revisit entries already use -- AND 118 content BYTES -- the
+# ratchet's unit, whose 120-byte ceiling a characters-only budget
+# would break on multibyte-heavy notes (an em-dash costs 3: 78
+# dash-heavy characters are 234 bytes). Every fill step respects
+# BOTH caps, so ASCII notes wrap at the house width and
+# multibyte-heavy notes wrap at the byte cap first. Greedy word
+# fill: line 1 carries the bullet
 # and the event keyword, continuations the 2-space indent, the
 # interval suffix travels as ONE token -- the greedy fill never
 # splits it, the suffix check below dies loud if a split ever landed,
@@ -197,9 +202,10 @@ fi
 # budget (a space-free URL, say) is hard-split at CHARACTER
 # boundaries -- never cutting a multibyte character in half.
 # The budget is DUAL (maintainer call 2026-12-27, the #1235 wrap's
-# consistency follow-up): 78 content CHARACTERS -- the house wrap
-# width the meta bodies themselves use, continuations landing at the
-# 80-column mark -- AND 118 content BYTES -- the ratchet's unit, whose
+# consistency follow-up): 78 content CHARACTERS -- the wrap width
+# the hand-wrapped revisit entries already use, continuations
+# landing at the 80-column mark -- AND 118 content BYTES -- the
+# ratchet's unit, whose
 # 120-byte ceiling a characters-only budget would break on
 # multibyte-dense lines (an em-dash costs 3 bytes: 78 dash-heavy
 # characters are 234 bytes, far past the ratchet the meta files sit
@@ -260,6 +266,8 @@ for ln in lines[1:]:
     out.append("  " + ln)
 for ln in out:
     if clen(ln) > budget + 2 or blen(ln) > byte_budget + 2:
+        sys.stderr.write(
+            f"line over cap: {clen(ln)} chars / {blen(ln)} bytes: {ln}\n")
         sys.exit(3)
 print("\n".join(out))
 PYEOF
@@ -279,8 +287,8 @@ case $WFIRST in
     "- $TODAY revisit $VERDICT —"*) ;;
     *) die "$ID: wrapped log entry lost its first-line shape" ;;
 esac
-printf '%s\n' "$WRAP" | LC_ALL=C awk '
-    length > 120 { bad = 1 }
+printf '%s\n' "$WRAP" | LC_ALL=C awk -v lim=$((WRAP_BYTE_BUDGET + 2)) '
+    length > lim { bad = 1 }
     END { exit bad }
 ' || die "$ID: wrapped log entry exceeds the ratchet byte ceiling"
 printf '%s\n' "$WRAP" | grep -qF -- "$SUF" ||
