@@ -591,6 +591,7 @@ check_live "#1232 a R1: the deploy sweeps its conf dir's stale stages at root au
 rm -rf "$CONF"
 mkdir -p "$CONF"
 printf 'stale\n' >"$CONF/.sudoers.stale456"
+mkdir "$CONF/.sudoers.staledir789"
 _sd_out=$(
     sd_env
     export SD_SUDO SD_VISUDO SD_CONF_DIR SD_SUDOERS_D
@@ -601,6 +602,8 @@ _sd_out=$(
 )
 case "$_sd_out" in *rc=0*) pass "stale sweep: deploy rc=0" ;; *) fail "stale sweep: rc (got [$_sd_out])" ;; esac
 check "stale sweep: the stale stage is gone" test ! -e "$CONF/.sudoers.stale456"
+check "stale sweep: the planted stale directory is gone too (rm -rf widening, #1232 c C3)" \
+    test ! -e "$CONF/.sudoers.staledir789"
 check "stale sweep: the fresh deploy still installed sudoers" test -f "$CONF/sudoers"
 
 # --- #1076 pr 3: the env-seam echo rows (construct + row pins) ---------------

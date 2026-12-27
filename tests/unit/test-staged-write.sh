@@ -102,15 +102,18 @@ assert_eq "fresh write: no staging leftovers" "" "$(ls -A "$WORK/stage" 2>/dev/n
 # the write's authority (SW_SUDO="" here drives the same wrapper the
 # production contexts run under).
 printf 'stale\n' >"$SW_STAGE_DIR/.opk-stage.stale789"
+mkdir "$SW_STAGE_DIR/.opk-stage.staledir654"
 if staged_write 664 "$OWNER" "$WORK/src/b" "$WORK/dst/swept.json"; then
     pass "stale sweep: staged_write succeeds"
 else
     fail "stale sweep: staged_write succeeds"
 fi
 check "stale sweep: the stale stage is gone" test ! -e "$SW_STAGE_DIR/.opk-stage.stale789"
+check "stale sweep: the planted stale directory is gone too (rm -rf widening, #1232 c C3)" \
+    test ! -e "$SW_STAGE_DIR/.opk-stage.staledir654"
 assert_eq "stale sweep: no staging leftovers" "" "$(ls -A "$SW_STAGE_DIR" 2>/dev/null)"
 check_live "#1232 b S1: the staged write sweeps its stage dir's stale entries at root authority" \
-    "$STAGEDWRITE" -qF 'rm -f "$1"/.opk-stage.*'
+    "$STAGEDWRITE" -qF 'rm -rf "$1"/.opk-stage.*'
 
 # 1b. destination is a symlink to an existing VICTIM file — the overwrite
 # variant of S1: cp/chown would follow the link and clobber the victim.

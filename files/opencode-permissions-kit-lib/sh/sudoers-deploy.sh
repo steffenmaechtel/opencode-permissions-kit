@@ -181,8 +181,11 @@ sudoers_deploy() {
     # can delete a concurrent deploy's in-flight stage (the mktemp→mv
     # window below) — the victim's cp fails into its loud rc-1 arm and
     # the live sudoers name never matches the glob; deploys are
-    # operator-serialized in practice.
-    _sd_sudo sh -c 'rm -rf "$1"/.sudoers.* 2>/dev/null || true' sh "${_sd_conf:?}"
+    # operator-serialized in practice. The statement carries || true
+    # (#1232 b C4): a sudo-level failure degrades to the skipped sweep
+    # — silent hygiene by design, never an unnamed abort under the
+    # callers' set -eu.
+    _sd_sudo sh -c 'rm -rf "$1"/.sudoers.* 2>/dev/null || true' sh "${_sd_conf:?}" || true
     # Atomic replace (0.0.44a V10): `cp` onto the live-referenced sudoers
     # content is O_TRUNC+write — a kill mid-window leaves a truncated
     # sudoers live (the file's own 0.0.38 S1 rationale: broken sudoers.d
