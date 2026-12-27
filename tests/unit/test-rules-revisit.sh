@@ -1474,14 +1474,14 @@ fi
 # V32. the character cap of the dual budget (maintainer call
 #      2026-12-27): an ASCII evidence-scale note wraps so that NO
 #      line exceeds the 80-column house mark -- a wrap honoring only
-#      the 118-byte cap would render this note's 265-byte entry as
-#      lines of 120 and 111 columns, both past the mark, and this
-#      pin reds on exactly that arm. The guard counts LC_ALL=C BYTES
-#      on an ASCII-only note (chars equal bytes there; the marker's
-#      em-dash adds 2 bytes to line 1, which is why the green line 1
-#      sits at exactly 80 bytes = 78 chars) -- the byte count is the
-#      column count for this fixture, and the bytes metric keeps the
-#      count locale-stable. Unwrap identity: joining the entry's
+#      the 118-byte cap renders this note's 266-byte entry (268 with
+#      the marker) with two lines past the mark, and this pin reds
+#      on exactly that arm. The guard counts LC_ALL=C BYTES: bytes
+#      never fall below characters, and the marker's em-dash lifts
+#      line 1 by 2 bytes -- so a line over 80 bytes is over 80
+#      characters (the byte guard never misses a column overflow),
+#      and the green line 1 sits at exactly 80 bytes = 78
+#      characters. Unwrap identity: joining the entry's
 #      lines (bullet and indent stripped) must reproduce the
 #      note-plus-suffix string byte-identically.
 one_scratch 1m 2026-06-01 v32

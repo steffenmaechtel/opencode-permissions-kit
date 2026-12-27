@@ -201,19 +201,12 @@ fi
 # budget -- while a single token longer than the
 # budget (a space-free URL, say) is hard-split at CHARACTER
 # boundaries -- never cutting a multibyte character in half.
-# The budget is DUAL (maintainer call 2026-12-27, the #1235 wrap's
-# consistency follow-up): 78 content CHARACTERS -- the wrap width
-# the hand-wrapped revisit entries already use, continuations
-# landing at the 80-column mark -- AND 118 content BYTES -- the
-# ratchet's unit, whose
-# 120-byte ceiling a characters-only budget would break on
-# multibyte-dense lines (an em-dash costs 3 bytes: 78 dash-heavy
-# characters are 234 bytes, far past the ratchet the meta files sit
-# under). Every fill step respects BOTH caps, so ASCII notes wrap at
-# the house width and multibyte-heavy notes wrap at the byte cap
-# first; entries that already fit inside both caps keep their
-# single-line shape (space runs and leading/trailing spaces
-# normalize; a single-spaced short note is byte-identical).
+# The dual budget is the maintainer's 2026-12-27 consistency call on
+# the #1235 wrap: its byte-only first cut filled lines to the
+# ratchet's 120-byte ceiling, past the house width. Entries that
+# already fit inside both caps keep their single-line shape (space
+# runs and leading/trailing spaces normalize; a single-spaced short
+# note is byte-identical).
 WRAP_BUDGET=78
 WRAP_BYTE_BUDGET=118
 WRAP=$(
