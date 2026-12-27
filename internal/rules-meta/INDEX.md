@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 40 review-pending · next due 2026-12-06**
+**252 metas · 247 active · 5 retired · 25 review-pending · next due 2026-12-06**
 
 ## Actionable
 
-- **Review pending:** RM-0235, RM-0236, RM-0237, RM-0239, RM-0240, RM-0241, RM-0242, RM-0243, RM-0244, RM-0245, RM-0246, RM-0247, RM-0248, RM-0249, RM-0250, RM-0251, RM-0252
+- **Review pending:** RM-0241, RM-0242
 - **Amended — pending:** RM-0080 (2026-12-07), RM-0091 (2026-12-07), RM-0127 (2026-12-07), RM-0206 (2026-12-07), RM-0207 (2026-12-07), RM-0222 (2026-12-07), RM-0232 (2026-12-07), RM-0233 (2026-12-07), RM-0044 (2026-12-08), RM-0154 (2026-12-11), RM-0097 (2026-12-24), RM-0102 (2026-12-24), RM-0103 (2026-12-24), RM-0104 (2026-12-24), RM-0108 (2026-12-24), RM-0153 (2026-12-24), RM-0164 (2026-12-24), RM-0183 (2026-12-24), RM-0087 (2026-12-25), RM-0092 (2026-12-25), RM-0114 (2026-12-25), RM-0116 (2026-12-25), RM-0202 (2026-12-26)
 
 ## AGENTS.md
@@ -93,7 +93,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0240](0/2/4/RM-0240.md) | The byte-oriented render strip range is C0+DEL | active | **pending** | 1m | 2027-01-13 |
+| [RM-0240](0/2/4/RM-0240.md) | The byte-oriented render strip range is C0+DEL | active | approved | 1m | 2027-01-27 |
 
 ### Shell security (untrusted input)
 
@@ -142,7 +142,7 @@
 | [RM-0150](0/1/5/RM-0150.md) | Detector rc semantics are per-tool | active | approved | 1m | 2026-12-20 |
 | [RM-0181](0/1/8/RM-0181.md) | The channel is a property | active | approved | 1m | 2026-12-20 |
 | [RM-0187](0/1/8/RM-0187.md) | An absence assertion over captured | active | approved | 1m | 2026-12-20 |
-| [RM-0246](0/2/4/RM-0246.md) | A check() call site carries | active | **pending** | 1m | 2027-01-20 |
+| [RM-0246](0/2/4/RM-0246.md) | A check() call site carries | active | approved | 1m | 2027-01-27 |
 
 ### Named-cause failure guards (shipped runners)
 
@@ -154,7 +154,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0243](0/2/4/RM-0243.md) | The convergence record's Tier-B process… | active | **pending** | 1m | 2027-01-14 |
+| [RM-0243](0/2/4/RM-0243.md) | The convergence record's Tier-B process… | active | approved | 1m | 2027-01-27 |
 
 ### Never-write pins (unit suites)
 
@@ -185,7 +185,7 @@
 |---|---|---|---|---|---|
 | [RM-0116](0/1/1/RM-0116.md) | Every RM key appears at exactly three sites | active | **amended — pending** | 6m | 2027-06-05 |
 | [RM-0180](0/1/8/RM-0180.md) | Citation-FIXING waves are the prime | active | approved | 1m | 2026-12-20 |
-| [RM-0248](0/2/4/RM-0248.md) | The ID token is legal | active | **pending** | 1m | 2027-01-25 |
+| [RM-0248](0/2/4/RM-0248.md) | The ID token is legal | active | approved | 1m | 2027-01-27 |
 
 ### Referencing reflection topics
 
@@ -254,7 +254,7 @@
 | [RM-0182](0/1/8/RM-0182.md) | The wave's own new prose | active | approved | 1m | 2026-12-20 |
 | [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | **amended — pending** | 1m | 2027-01-05 |
 | [RM-0215](0/2/1/RM-0215.md) | A landed topic's feedback issue | active | approved | 1m | 2027-01-05 |
-| [RM-0249](0/2/4/RM-0249.md) | A docs wave's new prose | active | **pending** | 1m | 2027-01-25 |
+| [RM-0249](0/2/4/RM-0249.md) | A docs wave's new prose | active | approved | 1m | 2027-01-27 |
 
 ### Hygiene — the monthly sweep
 
@@ -268,14 +268,14 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0252](0/2/5/RM-0252.md) | Agent sessions run each suite | active | **pending** | 1m | 2027-01-27 |
+| [RM-0252](0/2/5/RM-0252.md) | Agent sessions run each suite | active | approved | 1m | 2027-01-27 |
 
 ### The wave tail: PR, CI watch
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0160](0/1/6/RM-0160.md) | The PR body's closing keyword | active | approved | 1m | 2027-01-27 |
-| [RM-0251](0/2/5/RM-0251.md) | A worktree branch created from | active | **pending** | 1m | 2027-01-26 |
+| [RM-0251](0/2/5/RM-0251.md) | A worktree branch created from | active | approved | 1m | 2027-01-27 |
 
 ## agent/review-concept.md
 
@@ -318,9 +318,9 @@
 | [RM-0140](0/1/4/RM-0140.md) | After the work-order gate settles | active | approved | 1m | 2026-12-15 |
 | [RM-0161](0/1/6/RM-0161.md) | A FILED work order is self-contained at creation | active | approved | 1m | 2026-12-17 |
 | [RM-0185](0/1/8/RM-0185.md) | A deferred-findings COLLECTION issue states | active | approved | 1m | 2026-12-20 |
-| [RM-0235](0/2/3/RM-0235.md) | The prio label follows the | active | **pending** | 1m | 2027-01-08 |
-| [RM-0236](0/2/3/RM-0236.md) | A filed work order carries | active | **pending** | 1m | 2027-01-08 |
-| [RM-0250](0/2/5/RM-0250.md) | The gate's proposal and its | active | **pending** | 1m | 2027-01-25 |
+| [RM-0235](0/2/3/RM-0235.md) | The prio label follows the | active | approved | 1m | 2027-01-27 |
+| [RM-0236](0/2/3/RM-0236.md) | A filed work order carries | active | approved | 1m | 2027-01-27 |
+| [RM-0250](0/2/5/RM-0250.md) | The gate's proposal and its | active | approved | 1m | 2027-01-27 |
 
 ### Round typing and tiering
 
@@ -451,10 +451,10 @@
 | [RM-0172](0/1/7/RM-0172.md) | A shipped code block is | active | approved | 1m | 2026-12-17 |
 | [RM-0186](0/1/8/RM-0186.md) | A session close (window, terminal, host) | active | approved | 1m | 2026-12-20 |
 | [RM-0202](0/2/0/RM-0202.md) | Every phase boundary the run | active | **amended — pending** | 1m | 2027-01-05 |
-| [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | **pending** | 1m | 2027-01-08 |
-| [RM-0239](0/2/3/RM-0239.md) | A verification tool that WRITES | active | **pending** | 1m | 2027-01-11 |
-| [RM-0244](0/2/4/RM-0244.md) | The async return boundary is stamped | active | **pending** | 1m | 2027-01-20 |
-| [RM-0245](0/2/4/RM-0245.md) | When checkpoint stamps and the host's | active | **pending** | 1m | 2027-01-20 |
+| [RM-0237](0/2/3/RM-0237.md) | The read-only discipline a reviewer | active | approved | 1m | 2027-01-27 |
+| [RM-0239](0/2/3/RM-0239.md) | A verification tool that WRITES | active | approved | 1m | 2027-01-27 |
+| [RM-0244](0/2/4/RM-0244.md) | The async return boundary is stamped | active | approved | 1m | 2027-01-27 |
+| [RM-0245](0/2/4/RM-0245.md) | When checkpoint stamps and the host's | active | approved | 1m | 2027-01-27 |
 
 ### The pre-release review cycle
 
@@ -598,4 +598,4 @@
 | [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 1m | 2026-12-22 |
 | [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | approved | 1m | 2027-01-05 |
 | [RM-0227](0/2/2/RM-0227.md) | A seam variable a shared | active | approved | 1m | 2027-01-05 |
-| [RM-0247](0/2/4/RM-0247.md) | A stub PATH that REPLACES | active | **pending** | 1m | 2027-01-24 |
+| [RM-0247](0/2/4/RM-0247.md) | A stub PATH that REPLACES | active | approved | 1m | 2027-01-27 |
