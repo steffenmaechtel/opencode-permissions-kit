@@ -82,9 +82,11 @@ staged_write() {
     # below) — the victim's cp fails into its loud named arm; writes to
     # the shared stage dir are operator-serialized in practice. The
     # statement carries || true (#1232 b C4): a sudo-level failure
-    # degrades to the skipped sweep — this line is silent hygiene by
-    # design, never an unnamed abort under the callers' set -eu. No
-    # match leaves rm the literal pattern, the designed silent no-op.
+    # degrades to the skipped sweep — hygiene by design, never an
+    # unnamed abort under the callers' set -eu (sudo's own diagnostic
+    # still prints on that path; the sweep itself stays silent, #1232
+    # d D3). No match leaves rm the literal pattern, the designed
+    # silent no-op.
     _sw_sudo sh -c 'rm -rf "$1"/.opk-stage.* 2>/dev/null || true' sh "${_sw_stage:?}" || true
     _sw_tmp=$(_sw_sudo mktemp "$_sw_stage/.opk-stage.XXXXXX") || {
         # Named-cause mktemp guard (#479 a F18 sweep, the config.sh

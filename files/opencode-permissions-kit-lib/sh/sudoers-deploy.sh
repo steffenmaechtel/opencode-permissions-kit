@@ -183,8 +183,9 @@ sudoers_deploy() {
     # the live sudoers name never matches the glob; deploys are
     # operator-serialized in practice. The statement carries || true
     # (#1232 b C4): a sudo-level failure degrades to the skipped sweep
-    # — silent hygiene by design, never an unnamed abort under the
-    # callers' set -eu.
+    # — hygiene by design, never an unnamed abort under the callers'
+    # set -eu (sudo's own diagnostic still prints on that path; the
+    # sweep itself stays silent, #1232 d D3).
     _sd_sudo sh -c 'rm -rf "$1"/.sudoers.* 2>/dev/null || true' sh "${_sd_conf:?}" || true
     # Atomic replace (0.0.44a V10): `cp` onto the live-referenced sudoers
     # content is O_TRUNC+write — a kill mid-window leaves a truncated
@@ -213,6 +214,11 @@ sudoers_deploy() {
         ! _sd_sudo chmod 440 "$_sd_stage" ||
         ! _sd_sudo mv -f "$_sd_stage" "$_sd_conf/sudoers"; then
         rm -f "$_sd_tmp"
+        # Best-effort cleanup, completed with || true (#1232 d D2): the
+        # named refusal row below carries the failure; a sudo-level
+        # failure of the cleanup itself degrades to the skipped rm
+        # (the strand is the #1232 a R1 class the deploy-start sweep
+        # heals on the next run), never an unnamed abort.
         _sd_sudo rm -f "$_sd_stage" 2>/dev/null || true
         echo "error: cannot install sudoers to $_sd_conf_show (user '$_sd_user')." >&2
         return 1
