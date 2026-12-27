@@ -3766,7 +3766,12 @@ while [ "$_1174_i" -lt 100 ]; do
     sleep 0.1
 done
 sleep 0.5
-kill -TERM -- "-$_1174_pid" 2>/dev/null ||
+# The group form spells WITHOUT the `--` separator: dash's kill builtin
+# rejects it outright ("Illegal number: -", rc 2 — silently masked by the
+# redirect, found 2026-12-27), so the spelled-with--- form degenerated the
+# group TERM to the PID-only fallback, whose deferred trap then waited out
+# the stub's remaining sleep (~28s of green-path wall time, issue #1241).
+kill -TERM "-$_1174_pid" 2>/dev/null ||
     kill -TERM "$_1174_pid" 2>/dev/null || true
 wait "$_1174_pid" || _1174_rc=$?
 _1174_stage="$(find "$_1174" -maxdepth 1 -name '.root-stage-import.*' -print -quit 2>/dev/null)"
@@ -3795,6 +3800,19 @@ if [ "$_1174_rc2" -eq 0 ] && [ -z "$_1174_sweep_left" ] && [ -z "$_1174_tmp_left
 else
     _1174_diag2="$(head -3 "$_1174/sweep.log" | tr '\n' '|')"
     fail "#1174: sweep arm (rc=$_1174_rc2 left=$_1174_sweep_left tmpleft=$_1174_tmp_left2 out=$_1174_diag2)"
+fi
+
+# The spelling is LOAD-BEARING under dash (issue #1241): the `--` form
+# makes dash's kill refuse the whole invocation, the PID-only fallback
+# leaves the stub's sleep standing and the deferred trap pays it — a
+# regression mode that is pure latency, invisible to the pins above.
+# Needle assembled at runtime so this pin's own lines cannot self-match.
+_1241_n1='kill -TERM '
+_1241_n2=--
+if grep -qF "$_1241_n1$_1241_n2" "$0"; then
+    fail "#1241: the SIGTERM leg spells the dash-incompatible -- separator (group TERM degenerates to PID-only)"
+else
+    pass "#1241: the SIGTERM leg's group kill spells the dash-compatible form"
 fi
 
 rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
