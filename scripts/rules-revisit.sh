@@ -25,8 +25,9 @@
 # The meta's review log gains exactly one entry ("- DATE revisit
 # clean/findings -- ..."), auto-wrapped to the house log shape so the
 # ratchet-scoped meta files stay green by construction (#1235): the
-# budget counts BYTES (the ratchet measures LC_ALL=C byte lengths --
-# an em-dash costs 3), the event keyword stays on line 1,
+# budget is DUAL -- 78 content characters at the house width and 118
+# content bytes under the ratchet (an em-dash costs 3), the event
+# keyword stays on line 1,
 # continuations carry the 2-space indent, the interval suffix stays
 # unbroken, and a short entry stays one line. A revisit log line is
 # NOT an approval:
@@ -184,33 +185,42 @@ fi
 # wrap the entry to the house log shape (#1235): a ratchet-scoped
 # meta file must stay green BY CONSTRUCTION, not by hand-wrapping --
 # every bulk revisit wave used to pay one red test-line-length cycle
-# for its hand-wrapped entries. The budget is BYTE width on the line
-# content: the ratchet measures LC_ALL=C byte lengths (the em-dash
-# alone costs 3), so a column-based budget would redden the gate
-# exactly on the multibyte-heavy notes -- the wrap counts the same
-# unit the gate counts. Greedy word fill: line 1 carries the bullet
+# for its hand-wrapped entries. The budget is DUAL on the line
+# content: 78 content CHARACTERS -- the wrap width the hand-wrapped
+# revisit entries already use -- AND 118 content BYTES -- the
+# ratchet's unit, whose 120-byte ceiling a characters-only budget
+# would break on multibyte-heavy notes (an em-dash costs 3: 78
+# dash-heavy characters are 234 bytes). Every fill step respects
+# BOTH caps, so ASCII notes wrap at the house width and
+# multibyte-heavy notes wrap at the byte cap first. Greedy word
+# fill: line 1 carries the bullet
 # and the event keyword, continuations the 2-space indent, the
 # interval suffix travels as ONE token -- the greedy fill never
 # splits it, the suffix check below dies loud if a split ever landed,
 # and with the interval vocabulary the suffix stays far under the
 # budget -- while a single token longer than the
 # budget (a space-free URL, say) is hard-split at CHARACTER
-# boundaries -- byte-aware, so a multibyte character is never cut in
-# half. The budget is 118 content bytes: with the bullet on line 1
-# and the 2-space indent on continuations that is the ratchet's exact
-# 120-byte ceiling -- entries that already fit inside the ratchet
-# keep their single-line shape, byte-identical for a single-spaced
-# note (space runs and leading/trailing spaces normalize; the
-# short-entry corpus carries one-liners up to 119 bytes); entries
-# genuinely over the ratchet re-flow.
-WRAP_BUDGET=118
+# boundaries -- never cutting a multibyte character in half.
+# The dual budget is the maintainer's 2026-12-27 consistency call on
+# the #1235 wrap: its byte-only first cut filled lines to the
+# ratchet's 120-byte ceiling, past the house width. Entries that
+# already fit inside both caps keep their single-line shape (space
+# runs and leading/trailing spaces normalize; a single-spaced short
+# note is byte-identical).
+WRAP_BUDGET=78
+WRAP_BYTE_BUDGET=118
 WRAP=$(
-    "$PY" - "$WRAP_BUDGET" "$BODY" "$SUF" <<'PYEOF'
+    "$PY" - "$WRAP_BUDGET" "$WRAP_BYTE_BUDGET" "$BODY" "$SUF" <<'PYEOF'
 import sys
 
 budget = int(sys.argv[1])
-body = sys.argv[2]
-suffix = sys.argv[3]
+byte_budget = int(sys.argv[2])
+body = sys.argv[3]
+suffix = sys.argv[4]
+
+
+def clen(s):
+    return len(s)
 
 
 def blen(s):
@@ -221,12 +231,12 @@ pieces = []
 for tok in body.split(" ") + [suffix]:
     if not tok:
         continue
-    if blen(tok) <= budget:
+    if clen(tok) <= budget and blen(tok) <= byte_budget:
         pieces.append(tok)
         continue
     cur = ""
     for ch in tok:
-        if blen(cur + ch) > budget:
+        if clen(cur + ch) > budget or blen(cur + ch) > byte_budget:
             pieces.append(cur)
             cur = ch
         else:
@@ -238,7 +248,7 @@ cur = ""
 for p in pieces:
     if not cur:
         cur = p
-    elif blen(cur) + 1 + blen(p) <= budget:
+    elif clen(cur) + 1 + clen(p) <= budget and blen(cur) + 1 + blen(p) <= byte_budget:
         cur = cur + " " + p
     else:
         lines.append(cur)
@@ -247,6 +257,11 @@ lines.append(cur)
 out = ["- " + lines[0]]
 for ln in lines[1:]:
     out.append("  " + ln)
+for ln in out:
+    if clen(ln) > budget + 2 or blen(ln) > byte_budget + 2:
+        sys.stderr.write(
+            f"line over cap: {clen(ln)} chars / {blen(ln)} bytes: {ln}\n")
+        sys.exit(3)
 print("\n".join(out))
 PYEOF
 ) || die "$ID: log entry wrap failed"
@@ -255,18 +270,20 @@ PYEOF
 # loud): the first line must open with the bullet, the revisit date
 # and the event keyword -- which also rules out the doubled marker
 # ("- - DATE") a hand-wrap helper once produced --, every line must
-# stay inside the byte budget (bullet/indent included, budget + 2),
-# and the interval suffix must survive whole on one line.
+# stay inside the byte ceiling the ratchet counts (bullet/indent
+# included; the python wrap asserts the dual cap itself and dies on
+# a violation, this awk leg is the byte belt in the gate's own
+# unit), and the interval suffix must survive whole on one line.
 WFIRST=${WRAP%%"$NL"*}
 WLAST=${WRAP##*"$NL"}
 case $WFIRST in
     "- $TODAY revisit $VERDICT —"*) ;;
     *) die "$ID: wrapped log entry lost its first-line shape" ;;
 esac
-printf '%s\n' "$WRAP" | LC_ALL=C awk -v lim=$((WRAP_BUDGET + 2)) '
+printf '%s\n' "$WRAP" | LC_ALL=C awk -v lim=$((WRAP_BYTE_BUDGET + 2)) '
     length > lim { bad = 1 }
     END { exit bad }
-' || die "$ID: wrapped log entry exceeds the byte budget"
+' || die "$ID: wrapped log entry exceeds the ratchet byte ceiling"
 printf '%s\n' "$WRAP" | grep -qF -- "$SUF" ||
     die "$ID: wrapped log entry split the interval suffix"
 
