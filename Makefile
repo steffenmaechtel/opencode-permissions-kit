@@ -262,19 +262,20 @@ help:
 # expensive suites last. make -j does not guarantee this order -- the
 # fail-fast benefit applies to the documented sequential invocation.
 #
-# SESSION-SIDE PARALLEL FORM (measured 2026-12-27 on the 16-core dev
-# host, run history from opencode.db): `make -j8 test` runs the same
+# SESSION-SIDE PARALLEL FORM (measured 2026-12-28 on the 16-core dev
+# host, post-#1241; run history from opencode.db): `make -j8 test` runs the same
 # suites concurrently -- the suites are sandboxed processes (per-suite
 # mktemp scratch via the work registry, tests/AGENTS.md; CI executes
 # every suite standalone; one exception: ddev-migrate pins a sanctioned
 # fixed /var/tmp fixture root, so CONCURRENT full-gate runs on one
 # host serialize on it, #1239), so the wall time is the slowest
 # suite, not the sum:
-# 193s sequential vs 36s at -j8 over the same tree, identical PASS-row
-# counts (7333). The sequential sum had outgrown session turnaround
+# 167s sequential vs 29s at -j8 over the same tree, identical PASS-row
+# counts (7334). The sequential sum had outgrown session turnaround
 # (median full run 76s W46 -> 171s W52, ~220 runs/week in the kit
-# worktrees); the parallel form pays only the slowest suite's growth
-# (test-ddev-migrate), not the sum's. CI is unaffected: test-unit.yml
+# worktrees); the parallel form pays only the slowest suites' growth
+# (test-rules-meta 24s, test-git-protection-core 17s), not the sum's. CI is
+# unaffected: test-unit.yml
 # runs each suite as its own step and never invokes `make test`; the
 # sequential form stays canonical for the release gate
 # (internal/process/release-handling.md) and for any diagnosis that

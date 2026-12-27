@@ -117,8 +117,8 @@ make e2e-rootless      # docker-rootless daemon suite (needs systemd-in-containe
   executes the same suites concurrently — every suite is a sandboxed
   process (per-suite `mktemp` scratch via the work registry; CI runs
   each suite standalone), so the wall time is the slowest suite, not
-  the sum (measured 2026-12-27 on the 16-core dev host: 193s
-  sequential vs 36s at -j8 over the same tree, identical PASS-row
+  the sum (measured 2026-12-28 on the 16-core dev host, post-#1241: 167s
+  sequential vs 29s at -j8 over the same tree, identical PASS-row
   counts). One sanctioned exception: ddev-migrate pins a fixed
   `/var/tmp` fixture root — a single `-j8` invocation is always safe
   (every suite runs once), but concurrent full-gate runs on one host

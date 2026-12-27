@@ -33,15 +33,15 @@ git add <paths> && git commit -m "…" && echo "GATE-OK"
 rc=$?; tail -3 /tmp/opencode/<case>/test.log; echo "RC=$rc"
 ```
 
-The `-j8` is the session-side form (measured 2026-12-27 on the
-16-core dev host): the suites are sandboxed processes (per-suite
+The `-j8` is the session-side form (measured 2026-12-28 on the
+16-core dev host, post-#1241): the suites are sandboxed processes (per-suite
 mktemp scratch via the work registry, tests/AGENTS.md; CI executes
 every suite standalone — one exception: ddev-migrate pins a
 sanctioned fixed /var/tmp fixture root whose mid-suite rm -rf makes
 CONCURRENT gate runs on one host collide in that suite, #1239), so
 one invocation may run them concurrently — the wall time is the
-slowest suite, not the sum: 193s sequential vs 36s at -j8 over the same
-tree, identical PASS-row counts, and the sequential sum had outgrown
+slowest suite, not the sum: 167s sequential vs 29s at -j8 over the same
+tree, identical PASS-row counts (7334), and the sequential sum had outgrown
 session turnaround (median full run 76s W46 → 171s W52, ~220 runs per
 week — opencode.db session history). A single -j8 run is safe per
 construction (every suite runs once); concurrent full-gate runs on
