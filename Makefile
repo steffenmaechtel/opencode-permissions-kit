@@ -169,7 +169,7 @@ help:
 	@echo "opencode permissions kit — dev makefile"
 	@echo ""
 	@echo "  make help         Print this help (every .PHONY target, issues #476/#477)"
-	@echo "  make test          Run all self-contained tests (shell) + lint"
+	@echo "  make test          Run all self-contained tests (shell) + lint (sessions: make -j8 test — parallel, same suites)"
 	@echo "  make check-host    Verify the host has all tools needed to contribute"
 	@echo "  make check-py      Run python3 -m py_compile over the shipped py/ scripts"
 	@echo "  make test-check-host  Run check-host.sh warning pins (issue #335)"
@@ -261,6 +261,24 @@ help:
 # one runtime measurement per suite; the data table lives in the PR), the
 # expensive suites last. make -j does not guarantee this order -- the
 # fail-fast benefit applies to the documented sequential invocation.
+#
+# SESSION-SIDE PARALLEL FORM (measured 2026-12-27 on the 16-core dev
+# host, run history from opencode.db): `make -j8 test` runs the same
+# suites concurrently -- the suites are sandboxed processes (per-suite
+# mktemp scratch via the work registry, tests/AGENTS.md; CI executes
+# every suite standalone; one exception: ddev-migrate pins a sanctioned
+# fixed /var/tmp fixture root, so CONCURRENT full-gate runs on one
+# host serialize on it, #1239), so the wall time is the slowest
+# suite, not the sum:
+# 193s sequential vs 36s at -j8 over the same tree, identical PASS-row
+# counts (7333). The sequential sum had outgrown session turnaround
+# (median full run 76s W46 -> 171s W52, ~220 runs/week in the kit
+# worktrees); the parallel form pays only the slowest suite's growth
+# (test-ddev-migrate), not the sum's. CI is unaffected: test-unit.yml
+# runs each suite as its own step and never invokes `make test`; the
+# sequential form stays canonical for the release gate
+# (internal/process/release-handling.md) and for any diagnosis that
+# needs a clean per-suite log.
 test: lint \
       test-line-length \
       test-docs \
