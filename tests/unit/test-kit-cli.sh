@@ -714,10 +714,14 @@ _ocb_def="$(live_src "$KIT" | grep -c 'oc_bypass_bin' || true)"
 check "openchamber-secure's probe helper stays dispatcher-level (#447)" [ "$_ocb_def" -ge 1 ]
 _ocb_n="$(live_src "$OCCORE" | grep -c 'oc_bypass_bin' || true)"
 check "openchamber-secure exempts kit-owned symlinks (F3)" [ "$_ocb_n" -ge 3 ]
-# 0.0.47c C2: every completing path of openchamber-secure ends with the
+# 0.0.47c C2: the four HINT paths of openchamber-secure end with the
 # restart hint (getent-skip, nothing-found, decline, full run — the
 # oc_bypass_bin count precedent; behavioral pinning of the decline path
-# would need an interactive ui_confirm, static count is the proxy)
+# would need an interactive ui_confirm, static count is the proxy). The
+# two failure arms exit 1 with ui_error rows and NO hint by design (the
+# settings-edit arm and the bin-survivor arm, #1251 a B2): the >= 4
+# count is the proxy for the hint paths only and cannot see a hint
+# dropped from a failure arm — static, disclosed.
 _rh_n="$(live_src "$OCCORE" | grep -c 'restart OpenChamber if it is running' || true)"
 check "openchamber-secure prints the restart hint on every completing path (0.0.47c C2)" [ "$_rh_n" -ge 4 ]
 
@@ -868,6 +872,26 @@ if [ "$_ocs_rc" -eq 1 ] &&
     pass "openchamber: a surviving plant fails the run, no success row overclaim (#1175 W7)"
 else
     fail "openchamber survivor arm (rc=$_ocs_rc got: $_ocs_out) (#1175 W7)"
+fi
+# Bin-FIFO arm (#1251 a B1): a non-regular plant at the bin name is not
+# a bypass binary, but the old flow dropped it silently — the none-found
+# row rendered over the surviving plant. The scan names it now (the
+# settings-side loud-skip idiom) and the none-found arm carries the
+# not-checked parenthetical instead of the bare row.
+OCSBF="$OCS/binfifo"
+mkdir -p "$OCSBF/.opencode/bin"
+mkfifo "$OCSBF/.opencode/bin/opencode"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSBF" yes nobypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'warn: bin path not checked' &&
+    printf '%s' "$_ocs_out" | grep -qF 'is not a regular file' &&
+    printf '%s' "$_ocs_out" | grep -qF 'no leftover bypass binaries found (non-regular bin paths not checked above)' &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'no leftover bypass files found' &&
+    printf '%s' "$_ocs_out" | grep -qF 'restart OpenChamber if it is running'; then
+    pass "openchamber: a non-regular bin plant skips loud, no bare none-found row overclaim (#1251 a B1)"
+else
+    fail "openchamber bin-FIFO arm (rc=$_ocs_rc got: $_ocs_out) (#1251 a B1)"
 fi
 
 # unknown flag for openchamber-secure aborts before elevation (runs as

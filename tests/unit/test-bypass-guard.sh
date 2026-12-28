@@ -187,18 +187,20 @@ check_live "status census accepts the kit-tree suffix (#968 W10)" \
     "$REPO/files/opencode-permissions-kit-lib/sh/status-core.sh" -Fq '*/opencode-permissions-kit/bin/opencode-as-opencode'
 
 # --- oc_bypass_bin requires a regular file (#1175 W7) -------------------------
-# Behavioral pin over the REAL dispatcher helper (extract_func; the block
-# has no command -v probe, so the ambient-PATH readlink of the F16 extract
-# model applies). A planted DIRECTORY named opencode used to classify as a
-# bypass binary ([ -e ]) — rm -f failed rc 1 ("Is a directory") while the
-# removal reported success over the surviving plant. A directory (or any
-# non-regular path) is not a bypass binary: it cannot shadow the wrapper.
-# The kit-tail symlink arm drives the #968 W10 suffix pattern against a
-# scratch checkout tail (the #972 a C1 stand-in shape). Budget note: the
-# five-arm fixture exceeds the ~30-line LOW pin cap — the issue's fix
-# shape prescribes the classification pin with the directory-plant
-# discriminator, the override arm applies (conventions.md, "Pin-cost
-# budget"), disclosed here per rule.
+# Behavioral pin over the REAL dispatcher helper (extract_func). The drive
+# runs under the suite's BG_UTILS controlled PATH (tests/AGENTS.md
+# "Test sandbox" — extracted shipped code never inherits the host
+# PATH; the block's readlink resolves through the scratch bin like the
+# functional arms' probes; #1251 a C1). A planted DIRECTORY named opencode
+# used to classify as a bypass binary ([ -e ]) — rm -f failed rc 1 ("Is a
+# directory") while the removal reported success over the surviving plant.
+# A directory (or any non-regular path) is not a bypass binary: it cannot
+# shadow the wrapper. The kit-tail symlink arm drives the #968 W10 suffix
+# pattern against a scratch checkout tail (the #972 a C1 stand-in shape).
+# Budget note: LOW severity, the five-arm fixture exceeds the ~30-line LOW
+# pin cap — the issue's fix shape prescribes the classification pin with
+# the directory-plant discriminator, the override arm applies
+# (conventions.md, "Pin-cost budget"), disclosed here per rule.
 _OBW="$(work_new)"
 mkdir -p "$_OBW/dir-plant" "$_OBW/checkout/opencode-permissions-kit/bin"
 printf '#!/bin/sh\nexit 0\n' >"$_OBW/checkout/opencode-permissions-kit/bin/opencode-as-opencode"
@@ -208,7 +210,8 @@ ln -s "$_OBW/checkout/opencode-permissions-kit/bin/opencode-as-opencode" "$_OBW/
 ln -s "$_OBW/foreign" "$_OBW/link-foreign"
 _obw_fn="$(extract_func "$OPK_BIN" oc_bypass_bin)"
 _obw_run() { # <path> -> rc = the real oc_bypass_bin verdict
-    sh -c 'eval "$1"; oc_bypass_bin "$2" >/dev/null 2>&1' sh "$_obw_fn" "$1"
+    PATH="$BG_UTILS" sh -c 'eval "$1"; oc_bypass_bin "$2" >/dev/null 2>&1' \
+        sh "$_obw_fn" "$1"
 }
 if [ -n "$_obw_fn" ]; then
     check "oc_bypass_bin extractable (#1175 W7)" true

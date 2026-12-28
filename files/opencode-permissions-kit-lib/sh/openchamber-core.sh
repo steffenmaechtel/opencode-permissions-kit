@@ -192,9 +192,18 @@ openchamber_core() {
         exit 0
     fi
     _oc_found=""
+    _oc_bin_skip=""
     for _ocn in opencode opencode2; do
         if oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn"; then
             _oc_found="x"
+        elif [ -e "$_oc_home/.opencode/bin/$_ocn" ]; then
+            # Not a bypass binary and not a regular file (#1251 a B1,
+            # the settings-side idiom at the pin check below): the
+            # regular-file probe dropped FIFO/socket/symlink->dir
+            # plants from every consumer site silently — name them
+            # here instead of the none-found row rendering over them.
+            ui_warn "bin path not checked: $_oc_home/.opencode/bin/$_ocn is not a regular file"
+            _oc_bin_skip=1
         fi
     done
     _oc_settings="$_oc_home/.config/openchamber/settings.json"
@@ -219,7 +228,9 @@ openchamber_core() {
         _oc_found="x$_oc_found"
     fi
     if [ -z "$_oc_found" ]; then
-        if [ -n "$_oc_st_skip" ]; then
+        if [ -n "$_oc_bin_skip" ]; then
+            ui_detail "no leftover bypass binaries found (non-regular bin paths not checked above)"
+        elif [ -n "$_oc_st_skip" ]; then
             ui_detail "no leftover bypass binaries found (settings pin not checked above)"
         else
             ui_detail "no leftover bypass files found"

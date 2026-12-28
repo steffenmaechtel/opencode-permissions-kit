@@ -673,6 +673,11 @@ fi
 # near-name entry — the dot user must get its own range appended. The
 # exact-entry control must keep its line WITHOUT a duplicate (an
 # over-escape regression would allocate a second range).
+# Budget note: LOW severity, the two-arm fixture exceeds the ~30-line LOW
+# pin cap — the issue's triage prescribes the fixture class (the #211 a
+# F16 extract harness, "the model for a new dot-user pin"), the override
+# arm applies (conventions.md, "Pin-cost budget"), disclosed here per
+# rule (#1251 a C2).
 _w6_fn="$(extract_func "$SETUP" allocate_range)"
 if [ -n "$_w6_fn" ]; then
     check "allocate_range extractable (#1175 W6)" true
