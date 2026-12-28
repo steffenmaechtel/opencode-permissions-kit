@@ -2173,20 +2173,23 @@ os.execv(sys.argv[1], [sys.argv[1], "-c",
     else
         fail "#244 ctrl-c: tee never armed — inspect $W23KI/err"
     fi
-    # The builtin legs carry the bare negative pid, no "--": dash's kill
-    # builtin rejects the separator (rc 2, usage) while bash accepts it —
-    # the suite runs under dash, and the group kill silently never
-    # happened until this was caught live (bash-vs-dash trap: the debug
-    # session ran bash and looked green). The /bin/kill leg is the
-    # opposite case (#1247): procps kill reports rc 0 for a bare
-    # negative-pid operand even on "No such process" (probed 2026-12-27/28
-    # on the host procps, procps-ng 4.0.4 — bare rc 0 silent, with "--"
-    # the named rc 1 error), so the || chain read the middle leg as
-    # success and the PID-only third leg sat unreachable behind it — the
-    # same silent-masked-kill family as the dash side, via a rc-0 mask
-    # instead of a rc-2 refusal. The leg carries "--" so procps parses
-    # the operand: a live group gets the group INT, a gone group fails
-    # (rc 1) into the third leg instead of masking as success.
+    # The builtin legs carry no "--": dash's kill builtin rejects the
+    # separator (rc 2, "Illegal number: -" — a parse error, no usage
+    # dump) while bash accepts it — the suite runs under dash, and the
+    # group kill silently never happened until this was caught live
+    # (bash-vs-dash trap: the debug session ran bash and looked green).
+    # Leg 3 is the deliberate bare positive-pid fallback, not an
+    # inconsistency. The /bin/kill leg is the opposite case (#1247):
+    # procps kill reads a bare negative-pid operand as rc 0 and never
+    # delivers through it — group alive or gone (probed 2026-12-27/28
+    # and live-group re-probed 2026-12-28, host procps-ng 4.0.4; with
+    # "--" the named rc 1 error, delivery confirmed on a live group) —
+    # so the || chain read the middle leg as success and the PID-only
+    # third leg sat unreachable behind it — the same silent-masked-kill
+    # family as the dash side, via a rc-0 mask instead of a rc-2
+    # refusal. The leg carries "--" so procps parses the operand: a
+    # live group gets the group INT, a gone group fails (rc 1) into the
+    # third leg instead of masking as success.
     kill -INT "-$W23KITEE" 2>/dev/null ||
         /bin/kill -INT -- "-$W23KITEE" 2>/dev/null ||
         kill -INT "$W23KITEE" 2>/dev/null ||
@@ -2207,6 +2210,22 @@ os.execv(sys.argv[1], [sys.argv[1], "-c",
     rm -rf "$W23KI"
 else
     echo "  note: setsid absent — ctrl-c pins skipped (#244 b W2)"
+fi
+
+# The '--' on the W23 /bin/kill leg above is LOAD-BEARING (#1249 a A1):
+# procps kill reads a bare negative-pid operand as rc 0 and never
+# delivers through it — group alive or gone (probed 2026-12-28,
+# procps-ng 4.0.4, live-group and ESRCH arms) — so a stripped separator
+# silently restores the #1247 mask: the chain reads the middle leg as
+# success and the PID-only leg 3 sits unreachable again, green under
+# every assert above. Needle assembled at runtime so this pin's own
+# lines cannot self-match.
+_1247_n1='/bin/kill -INT '
+_1247_n2=--
+if grep -qF "$_1247_n1$_1247_n2" "$0"; then
+    pass "#1247: the W23 /bin/kill leg spells the procps -- separator"
+else
+    fail "#1247: the W23 /bin/kill leg lost its -- separator (the rc-0 bare-negative mask returns)"
 fi
 
 # --- 11f. a broken python3 names its problem above the warn (#244 c S3) ---------------
