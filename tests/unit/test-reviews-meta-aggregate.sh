@@ -1,6 +1,6 @@
 #!/bin/sh
 # Unit tests for scripts/reviews-meta-aggregate.py: the aggregator behind
-# the reviews-meta runs. Seven pins: (1) COMPAT — regenerating the frozen
+# the reviews-meta runs. Nine pins: (1) COMPAT — regenerating the frozen
 # 2026-10-10 extraction data must reproduce its committed stats.json
 # byte-for-byte (a schema/ordering drift in the aggregator would corrupt
 # every future run's comparability); (2) PR-STEM ERA — the 2026-10-22
@@ -19,7 +19,10 @@
 # coerce into the same named exit (#850 a C1), and the vgroup twin is
 # defensive depth (#850 a C2); (8) STAGING — the stats.json write is
 # staged (#997 B3): mode preservation, temp consumption, and a
-# named-cause abort that leaves the previous stats.json intact.
+# named-cause abort that leaves the previous stats.json intact;
+# (9) STAGING FAILURE — the mid-dump death: with the temp already on
+# disk, a dying dump must consume the temp (no leftover) and leave the
+# previous stats.json byte-identical (#1191).
 # Run: sh tests/unit/test-reviews-meta-aggregate.sh
 set -u
 
@@ -459,6 +462,63 @@ else
     check "#997 B3 no-artifact arm: nothing is written into the dead folder" \
         [ ! -e "$WORK/stage2/stats.json" ]
 fi
+
+# --- mid-dump staging failure (#1191) -------------------------------------------
+# The #997 B3 arms above pin failure at temp CREATION (the 555-dir
+# shapes -- mkstemp fails, the unlink never runs). The failure path the
+# staging EXISTS for is the mid-dump death: the temp is already on disk
+# and the dump dies (the ENOSPC class) -- the except arm must consume
+# the temp via its os.unlink and leave the previous stats.json
+# byte-identical (#1191). Fault injection cannot ride a fixture (the
+# batch data comes from json.load, so no corpus value can make the dump
+# raise) and the mkstemp file is suite-user-owned (fchmod cannot be
+# made to fail as owner): the realistic shape is the exec wrapper --
+# runpy.run_path with json.dump patched to raise OSError(ENOSPC) on its
+# first call (the staged dump is the script's only json.dump call).
+# Nothing here rides a permission bit: no root skip, unlike the 555
+# arms above.
+cat >"$WORK/dumpfail.py" <<'PY'
+import runpy, sys, json
+_calls = {"n": 0}
+_real = json.dump
+def _enospc_dump(*a, **k):
+    _calls["n"] += 1
+    if _calls["n"] == 1:
+        raise OSError(28, "No space left on device")
+    return _real(*a, **k)
+json.dump = _enospc_dump
+sys.argv = [sys.argv[1], sys.argv[2]]
+runpy.run_path(sys.argv[0], run_name="__main__")
+PY
+mkdir -p "$WORK/stage3"
+cp "$OLD_DATA"/b*.json "$WORK/stage3/"
+if python3 "$SCRIPT" "$WORK/stage3" >/dev/null 2>&1; then
+    pass "#1191 control: first generation into a writable scratch succeeds"
+else
+    fail "#1191 control: first generation into a writable scratch must succeed"
+fi
+cp "$WORK/stage3/stats.json" "$WORK/stage3.keep"
+_MW_RC=0
+_MW_ERR="$(python3 "$WORK/dumpfail.py" "$SCRIPT" "$WORK/stage3" 2>&1 >/dev/null)" || _MW_RC=$?
+check "#1191 mid-dump failure aborts rc 1" [ "$_MW_RC" -eq 1 ]
+if printf '%s' "$_MW_ERR" | grep -qF 'cannot write the staged stats.json'; then
+    pass "#1191 the mid-dump abort names its cause"
+else
+    fail "#1191 the mid-dump abort names its cause (err=$_MW_ERR)"
+fi
+if printf '%s' "$_MW_ERR" | grep -q Traceback; then
+    fail "#1191 the mid-dump abort carries no bare traceback"
+else
+    pass "#1191 the mid-dump abort carries no bare traceback"
+fi
+_MW_LEFT=0
+for _f in "$WORK/stage3"/.stats.staged.*; do
+    [ -e "$_f" ] && _MW_LEFT=$((_MW_LEFT + 1))
+done
+check "#1191 the mid-dump failure consumes the staging temp (no leftover)" \
+    [ "$_MW_LEFT" -eq 0 ]
+check "#1191 the mid-dump failure leaves the previous stats.json byte-identical" \
+    cmp -s "$WORK/stage3/stats.json" "$WORK/stage3.keep"
 
 # --- summary gate --------------------------------------------------------------
 echo

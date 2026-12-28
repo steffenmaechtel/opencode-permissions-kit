@@ -980,6 +980,64 @@ else
         [ ! -e "$SCRATCH/internal/rules-meta/INDEX.md" ]
 fi
 
+# 1191 (scripts part): the staged bare write's FAILURE path consumes
+#     the temp. The #997 B5 arms above pin failure at temp CREATION
+#     (the unwritable-root shapes -- mkstemp fails, the unlink never
+#     runs). The failure path the staging EXISTS for is the mid-write
+#     death: the temp is already on disk and the write dies (the ENOSPC
+#     class) -- the except arm must consume the temp via its os.unlink
+#     and leave the previous INDEX byte-identical (#1191). Fault
+#     injection cannot ride a fixture, and the mkstemp file is
+#     suite-user-owned (fchmod cannot be made to fail as owner): the
+#     realistic shape is the exec wrapper -- runpy.run_path with
+#     os.fchmod patched to raise OSError(ENOSPC) on its first call (the
+#     staged write's fchmod is the script's only one). The scratch copy
+#     keeps the real tree out of it: new_scratch seeds
+#     $SCRATCH/scripts/ from the live script and bare ROOT derives from
+#     __file__, so the run stages into the scratch rules-meta root.
+#     Nothing here rides a permission bit: no root skip, unlike the 555
+#     arms above.
+cat >"$WORK/genfchmodfail.py" <<'PY'
+import runpy, sys, os
+_calls = {"n": 0}
+_real = os.fchmod
+def _enospc_fchmod(*a, **k):
+    _calls["n"] += 1
+    if _calls["n"] == 1:
+        raise OSError(28, "No space left on device")
+    return _real(*a, **k)
+os.fchmod = _enospc_fchmod
+sys.argv = [sys.argv[1]]
+runpy.run_path(sys.argv[0], run_name="__main__")
+PY
+new_scratch n1191
+if (cd "$SCRATCH" && python3 scripts/gen-rules-index.py) >/dev/null 2>&1; then
+    pass "#1191 control: bare regen into a writable scratch succeeds"
+else
+    fail "#1191 control: bare regen into a writable scratch must succeed"
+fi
+cp "$SCRATCH/internal/rules-meta/INDEX.md" "$WORK/index1191.keep"
+_MW_RC=0
+_MW_ERR="$(cd "$SCRATCH" && python3 "$WORK/genfchmodfail.py" scripts/gen-rules-index.py 2>&1 >/dev/null)" || _MW_RC=$?
+check "#1191 mid-write failure aborts rc 1" [ "$_MW_RC" -eq 1 ]
+case "$_MW_ERR" in
+    *'cannot write the staged INDEX'*) pass "#1191 the mid-write abort names its cause" ;;
+    *) fail "#1191 the mid-write abort names its cause (err=$_MW_ERR)" ;;
+esac
+if printf '%s' "$_MW_ERR" | grep -q Traceback; then
+    fail "#1191 the mid-write abort carries no bare traceback"
+else
+    pass "#1191 the mid-write abort carries no bare traceback"
+fi
+_MW_LEFT=0
+for _f in "$SCRATCH/internal/rules-meta"/.INDEX.staged.*; do
+    [ -e "$_f" ] && _MW_LEFT=$((_MW_LEFT + 1))
+done
+check "#1191 the mid-write failure consumes the staging temp (no leftover)" \
+    [ "$_MW_LEFT" -eq 0 ]
+check "#1191 the mid-write failure leaves the previous INDEX byte-identical" \
+    cmp -s "$SCRATCH/internal/rules-meta/INDEX.md" "$WORK/index1191.keep"
+
 # 6c. inv 6 -- duplicate frontmatter keys block (#321): a malformed
 #     hand edit (the #233 slip class) used to split the three
 #     extractors (shell first-wins, gen last-wins). Both orders block;
