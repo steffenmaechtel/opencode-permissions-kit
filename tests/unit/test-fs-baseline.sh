@@ -2173,12 +2173,22 @@ os.execv(sys.argv[1], [sys.argv[1], "-c",
     else
         fail "#244 ctrl-c: tee never armed — inspect $W23KI/err"
     fi
-    # No "--" before the negative pid: dash's kill builtin rejects it
-    # (rc 2, usage) while bash accepts it — the suite runs under dash, and
-    # the group kill silently never happened until this was caught live
-    # (bash-vs-dash trap: the debug session ran bash and looked green).
+    # The builtin legs carry the bare negative pid, no "--": dash's kill
+    # builtin rejects the separator (rc 2, usage) while bash accepts it —
+    # the suite runs under dash, and the group kill silently never
+    # happened until this was caught live (bash-vs-dash trap: the debug
+    # session ran bash and looked green). The /bin/kill leg is the
+    # opposite case (#1247): procps kill reports rc 0 for a bare
+    # negative-pid operand even on "No such process" (probed 2026-12-27/28
+    # on the host procps, procps-ng 4.0.4 — bare rc 0 silent, with "--"
+    # the named rc 1 error), so the || chain read the middle leg as
+    # success and the PID-only third leg sat unreachable behind it — the
+    # same silent-masked-kill family as the dash side, via a rc-0 mask
+    # instead of a rc-2 refusal. The leg carries "--" so procps parses
+    # the operand: a live group gets the group INT, a gone group fails
+    # (rc 1) into the third leg instead of masking as success.
     kill -INT "-$W23KITEE" 2>/dev/null ||
-        /bin/kill -INT "-$W23KITEE" 2>/dev/null ||
+        /bin/kill -INT -- "-$W23KITEE" 2>/dev/null ||
         kill -INT "$W23KITEE" 2>/dev/null ||
         true
     wait "$W23KITEE" 2>/dev/null || true
