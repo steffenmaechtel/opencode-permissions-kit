@@ -60,6 +60,21 @@ check_fail() {
 }
 
 WORK=$(work_new)
+# The suite-wide fixture root (sections 2/3 tree asserts, the export
+# block, the maxmustermann region) is a registered work_new receiver
+# (issue #1239): per-run scratch replaces the former shared fixed
+# /var/tmp root whose mid-suite rm -rf made concurrent full-gate runs
+# collide. Registered with the work registry — the central EXIT INT
+# TERM trap in lib/harness.sh collects it.
+ROOTS=$(work_new)
+# Source-level absence pin over the suite's own bytes (RAW grep — even
+# a commented-out fixed-root ref still counts: the inert-literal class
+# of the tests/AGENTS.md "sandboxed at the source" rule). The needle
+# is assembled at runtime so this pin's own lines cannot self-match
+# (#1241 tail-pin idiom).
+_mig1239_tok='opencode-ddev-mig-'"roots"
+check_absent "fixture root is per-run scratch — no fixed-root token (#1239)" \
+    "$SCRIPT_DIR/test-ddev-migrate.sh" -qF "$_mig1239_tok"
 
 echo ""
 echo "ddev database migration Tests (issue #15)"
@@ -89,23 +104,23 @@ SHOW3=$(sh -c '. "$1" && _ddev_migrate_show "$2"' _ "$MIG" "$(printf 'a\nb')")
 assert_eq "scrub collapses the planted LF into one line (#943)" 'a?b' "$SHOW3"
 
 mkdir -p "$WORK/devhome/.ddev"
-cat >"$WORK/devhome/.ddev/global_config.yaml" <<'YML'
+cat >"$WORK/devhome/.ddev/global_config.yaml" <<YML
 last_used_version: v1.24.1
 project_info:
   alpha:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha
+    approot: $ROOTS/vhosts/alpha
   beta:
-    approot: "/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta"
+    approot: "$ROOTS/vhosts/client/beta"
   outside:
-    approot: /var/tmp/opencode-ddev-mig-roots/srv/other/outside
+    approot: $ROOTS/elsewhere/outside
 webimage: ddev/ddev-webserver
 YML
 
 RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/devhome/.ddev") || true
 assert_eq "registry parser reads name|approot pairs (quoted + unquoted)" \
-    "alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha
-beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta
-outside|/var/tmp/opencode-ddev-mig-roots/srv/other/outside" "$RESULT"
+    "alpha|$ROOTS/vhosts/alpha
+beta|$ROOTS/vhosts/client/beta
+outside|$ROOTS/elsewhere/outside" "$RESULT"
 
 # pr-01163 c E1: the registry scanner's awk (and its list_has_db twin)
 # reads ddev conf yaml behind only a -f gate — the family stderr guard
@@ -213,12 +228,12 @@ fi
 # Fixtures are written sandboxed at the source (maintainer directive
 # 2026-10-04, 0.0.42f C3): unit suites never carry real-tree literals —
 # not even inert ones an earlier sed would have rewritten.
-mkdir -p /var/tmp/opencode-ddev-mig-roots/vhosts/alpha /var/tmp/opencode-ddev-mig-roots/vhosts/client/beta /var/tmp/opencode-ddev-mig-roots/srv/other/outside 2>/dev/null || true
+mkdir -p $ROOTS/vhosts/alpha $ROOTS/vhosts/client/beta $ROOTS/elsewhere/outside 2>/dev/null || true
 
-RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$WORK/devhome/.ddev" "/var/tmp/opencode-ddev-mig-roots/vhosts") || true
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$WORK/devhome/.ddev" "$ROOTS/vhosts") || true
 assert_eq "root filter keeps only projects under the registered roots" \
-    "alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha
-beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta" "$RESULT"
+    "alpha|$ROOTS/vhosts/alpha
+beta|$ROOTS/vhosts/client/beta" "$RESULT"
 
 # Nonexistent approots are dropped (stale registry entries).
 RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$WORK/devhome/.ddev" "/does/not/exist") || true
@@ -236,10 +251,10 @@ assert_eq "root filter with no matching dirs yields nothing" "" "$RESULT"
 RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$WORK/devhome/.ddev" "/") || true
 assert_eq "root filter skips a / root — never a membership root (#728 M2)" "" "$RESULT"
 
-RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\" \"\$4\"" _ "$MIG" "$WORK/devhome/.ddev" "/" "/var/tmp/opencode-ddev-mig-roots/vhosts") || true
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\" \"\$4\"" _ "$MIG" "$WORK/devhome/.ddev" "/" "$ROOTS/vhosts") || true
 assert_eq "root filter keeps the real root behind a skipped / element (#728 M2)" \
-    "alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha
-beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta" "$RESULT"
+    "alpha|$ROOTS/vhosts/alpha
+beta|$ROOTS/vhosts/client/beta" "$RESULT"
 
 # The outside twin: with / skipped every registry project reports
 # outside — the warning the silent whole-registry take-over suppressed.
@@ -284,27 +299,27 @@ assert_eq "missing filter empties via the dir-exists leg (R-a7)" "" "$RESULT"
 # ddev's yaml.Marshal — and clears the legacy project_info: block in
 # global_config.yaml on first run. The parser must read BOTH layouts.
 mkdir -p "$WORK/devhome123/.ddev"
-cat >"$WORK/devhome123/.ddev/project_list.yaml" <<'YML'
+cat >"$WORK/devhome123/.ddev/project_list.yaml" <<YML
 client07-test-260605:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha
+    approot: $ROOTS/vhosts/alpha
     used_host_ports: []
 beta:
-    approot: "/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta"
+    approot: "$ROOTS/vhosts/client/beta"
 outside:
-    approot: /var/tmp/opencode-ddev-mig-roots/srv/other/outside
+    approot: $ROOTS/elsewhere/outside
 YML
 printf 'last_started_version: v1.25.2\nwebimage: ddev/ddev-webserver\n' >"$WORK/devhome123/.ddev/global_config.yaml"
 
 RESULT=$(sh -c ". \"\$1\" && ddev_migrate_registry \"\$2\"" _ "$MIG" "$WORK/devhome123/.ddev") || true
 assert_eq "registry parser reads the ddev >= 1.23 project_list.yaml (quoted + unquoted)" \
-    "client07-test-260605|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha
-beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta
-outside|/var/tmp/opencode-ddev-mig-roots/srv/other/outside" "$RESULT"
+    "client07-test-260605|$ROOTS/vhosts/alpha
+beta|$ROOTS/vhosts/client/beta
+outside|$ROOTS/elsewhere/outside" "$RESULT"
 
-RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$WORK/devhome123/.ddev" "/var/tmp/opencode-ddev-mig-roots/vhosts") || true
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$WORK/devhome123/.ddev" "$ROOTS/vhosts") || true
 assert_eq "root filter applies to project_list.yaml projects too" \
-    "client07-test-260605|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha
-beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta" "$RESULT"
+    "client07-test-260605|$ROOTS/vhosts/alpha
+beta|$ROOTS/vhosts/client/beta" "$RESULT"
 
 # (R-b5) the missing leg on the MODERN layout: a project_list.yaml
 # registry with one gone under-roots entry and one existing one names
@@ -323,17 +338,17 @@ assert_eq "missing filter names the gone entry on the project_list.yaml layout (
 # Both layouts side by side (mid-migration home): entries from both
 # files are emitted — duplicates are tolerated downstream (the export
 # resume logic skips projects already in the manifest).
-mkdir -p /var/tmp/opencode-ddev-mig-roots/vhosts/gamma
-cat >"$WORK/devhome123/.ddev/global_config.yaml" <<'YML'
+mkdir -p $ROOTS/vhosts/gamma
+cat >"$WORK/devhome123/.ddev/global_config.yaml" <<YML
 project_info:
   legacy-only:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gamma
+    approot: $ROOTS/vhosts/gamma
 YML
-RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$WORK/devhome123/.ddev" "/var/tmp/opencode-ddev-mig-roots/vhosts") || true
+RESULT=$(sh -c ". \"\$1\" && ddev_migrate_projects \"\$2\" \"\$3\"" _ "$MIG" "$WORK/devhome123/.ddev" "$ROOTS/vhosts") || true
 assert_eq "legacy and modern registry files are BOTH scanned" \
-    "client07-test-260605|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha
-beta|/var/tmp/opencode-ddev-mig-roots/vhosts/client/beta
-legacy-only|/var/tmp/opencode-ddev-mig-roots/vhosts/gamma" "$RESULT"
+    "client07-test-260605|$ROOTS/vhosts/alpha
+beta|$ROOTS/vhosts/client/beta
+legacy-only|$ROOTS/vhosts/gamma" "$RESULT"
 
 # ddev creates an EMPTY project_list.yaml on fresh homes — no projects.
 printf 'last_started_version: v1.25.2\n' >"$WORK/devhome123/.ddev/global_config.yaml"
@@ -517,31 +532,31 @@ chmod +x "$WORK/bin/ddev"
 # (start fails — the loop must continue with the others) + one project
 # whose db service does not exist at runtime (export-db fails with
 # ddev's "service db does not exist" — classified SKIP, not FAIL).
-rm -rf /var/tmp/opencode-ddev-mig-roots
+rm -rf "${ROOTS:?}"
 for _p in alpha gamma nodb broken nodbrt; do
-    mkdir -p "/var/tmp/opencode-ddev-mig-roots/vhosts/$_p/.ddev"
+    mkdir -p "$ROOTS/vhosts/$_p/.ddev"
 done
 mkdir -p "$WORK/devhome/.ddev"
-cat >"$WORK/devhome/.ddev/global_config.yaml" <<'YML'
+cat >"$WORK/devhome/.ddev/global_config.yaml" <<YML
 project_info:
   alpha:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha
+    approot: $ROOTS/vhosts/alpha
   gamma:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gamma
+    approot: $ROOTS/vhosts/gamma
   nodb:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/nodb
+    approot: $ROOTS/vhosts/nodb
   broken:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/broken
+    approot: $ROOTS/vhosts/broken
   nodbrt:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/nodbrt
+    approot: $ROOTS/vhosts/nodbrt
   gone:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone
+    approot: $ROOTS/vhosts/gone
 YML
-printf 'name: alpha\ntype: typo3\n' >/var/tmp/opencode-ddev-mig-roots/vhosts/alpha/.ddev/config.yaml
-printf 'name: gamma\ntype: php\n' >/var/tmp/opencode-ddev-mig-roots/vhosts/gamma/.ddev/config.yaml
-printf 'omit_containers: [db]\n' >/var/tmp/opencode-ddev-mig-roots/vhosts/nodb/.ddev/config.yaml
-printf 'name: broken\ntype: typo3\n' >/var/tmp/opencode-ddev-mig-roots/vhosts/broken/.ddev/config.yaml
-printf 'name: nodbrt\ntype: typo3\n' >/var/tmp/opencode-ddev-mig-roots/vhosts/nodbrt/.ddev/config.yaml
+printf 'name: alpha\ntype: typo3\n' >$ROOTS/vhosts/alpha/.ddev/config.yaml
+printf 'name: gamma\ntype: php\n' >$ROOTS/vhosts/gamma/.ddev/config.yaml
+printf 'omit_containers: [db]\n' >$ROOTS/vhosts/nodb/.ddev/config.yaml
+printf 'name: broken\ntype: typo3\n' >$ROOTS/vhosts/broken/.ddev/config.yaml
+printf 'name: nodbrt\ntype: typo3\n' >$ROOTS/vhosts/nodbrt/.ddev/config.yaml
 
 # Run the library export directly with a controlled backup root; the sudo
 # detour is shimmed (CI runs unprivileged) by overriding the run-as helper
@@ -562,7 +577,7 @@ WRAP
 OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" DDEV_FAKE_BROKEN=1 DDEV_EAT_STDIN=1 \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null) || true
 DUMP_DIR=$(ls -1d "$WORK/backups"/ddev-migration-* 2>/dev/null | tail -1)
 
 check "export produced a dump directory" test -n "$DUMP_DIR"
@@ -574,7 +589,7 @@ check_fail "no dump for the db-less project nodb" test -e "$DUMP_DIR/nodb.sql.gz
 # summary (neither dumped nor dumpable — the operator still gets the
 # name and the vanished path, scrubbed render: name — approot).
 if printf '%s' "$OUT" | grep -q 'have a MISSING approot' &&
-    printf '%s' "$OUT" | grep -qF 'gone — /var/tmp/opencode-ddev-mig-roots/vhosts/gone'; then
+    printf '%s' "$OUT" | grep -qF "gone — $ROOTS/vhosts/gone"; then
     pass "export names registry projects with a missing approot (#824 D9)"
 else
     fail "export must name registry projects with a missing approot (#824 D9, out=$(printf '%s' "$OUT" | grep -A1 'MISSING approot'))"
@@ -586,20 +601,20 @@ fi
 # fire BEFORE it and name the entries (the round-a placement bug said
 # "no ddev projects" and never named them).
 mkdir -p "$WORK/allgone/.ddev"
-cat >"$WORK/allgone/.ddev/global_config.yaml" <<'YML'
+cat >"$WORK/allgone/.ddev/global_config.yaml" <<YML
 project_info:
   vanished1:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone1
+    approot: $ROOTS/vhosts/gone1
   vanished2:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone2
+    approot: $ROOTS/vhosts/gone2
 YML
 _agrc=0
 AG_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-ag" DDEV_LOG="$WORK/ag-ddev.log" \
     DDEV_MIG_DEV_HOME="$WORK/allgone" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _agrc=$?
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null) || _agrc=$?
 _ag_first=$(printf '%s' "$AG_OUT" | grep -n 'have a MISSING approot\|no ddev projects' | head -1)
-if printf '%s' "$AG_OUT" | grep -qF 'vanished1 — /var/tmp/opencode-ddev-mig-roots/vhosts/gone1' &&
+if printf '%s' "$AG_OUT" | grep -qF "vanished1 — $ROOTS/vhosts/gone1" &&
     printf '%s' "$AG_OUT" | grep -q 'no ddev projects under the registered roots' &&
     case "$_ag_first" in *MISSING\ approot*) true ;; *) false ;; esac then
     pass "export warns FIRST when every under-roots entry is gone (R-a1)"
@@ -624,7 +639,7 @@ _aorc=0
 AO_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-ao" DDEV_LOG="$WORK/ao-ddev.log" \
     DDEV_MIG_DEV_HOME="$WORK/alloutside" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _aorc=$?
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null) || _aorc=$?
 _ao_first=$(printf '%s' "$AO_OUT" | grep -n 'are OUTSIDE the given roots\|no ddev projects' | head -1)
 if printf '%s' "$AO_OUT" | grep -qF 'outside1' &&
     printf '%s' "$AO_OUT" | grep -qF 'outside2' &&
@@ -641,7 +656,7 @@ mkdir -p "$WORK/mixedwo/.ddev" "$WORK/elsewhere/three"
 cat >"$WORK/mixedwo/.ddev/global_config.yaml" <<YML
 project_info:
   goneproj:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/gone3
+    approot: $ROOTS/vhosts/gone3
   farproj:
     approot: $WORK/elsewhere/three
 YML
@@ -649,7 +664,7 @@ _mwrc=0
 MW_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups-mw" DDEV_LOG="$WORK/mw-ddev.log" \
     DDEV_MIG_DEV_HOME="$WORK/mixedwo" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || _mwrc=$?
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null) || _mwrc=$?
 _mw_missing=$(printf '%s' "$MW_OUT" | grep -n 'have a MISSING approot' | head -1 | cut -d: -f1)
 _mw_outside=$(printf '%s' "$MW_OUT" | grep -n 'are OUTSIDE the given roots' | head -1 | cut -d: -f1)
 _mw_return=$(printf '%s' "$MW_OUT" | grep -n 'no ddev projects' | head -1 | cut -d: -f1)
@@ -693,7 +708,7 @@ mv "$WORK/ddev.log" "$WORK/ddev-run1.log"
 OUT2=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts) || true
 
 assert_eq "resume reuses the SAME dump directory (no second wave)" \
     "1" "$(ls -1d "$WORK/backups"/ddev-migration-* 2>/dev/null | wc -l | tr -d ' ')"
@@ -732,7 +747,7 @@ ln -s "$WORK/victim-dump.conf" "$DUMP_DIR/evil.sql.gz"
 OUT3=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null) || true
 check "planted .export-*.err link is never touched (captures live in .root-stage)" \
     sh -c "test \"\$(cat \"\$1\")\" = VICTIM-ERR-CONTENT" _ "$WORK/victim-err.conf"
 check "chmod pass skips symlink operands (victim keeps its mode)" \
@@ -775,7 +790,7 @@ rm -f "${DUMP_DIR:?}/gamma.sql.gz"
 OUTG=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || true
 case "$OUTG" in
     *"REFUSED: $DUMP_DIR/alpha.sql.gz is a symlink"*)
         pass "planted dump operand refused loudly, before the resume probe (#264)"
@@ -807,7 +822,7 @@ rm -f "${DUMP_DIR:?}/alpha.sql.gz"
 OUTG2=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run-g2.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || true
 check "after link removal the refused project exports again" \
     sh -c "grep -q 'ddev:export-db alpha' \"\$1\"" _ "$WORK/ddev-run-g2.log"
 check "manifest back to one OK line for the project, FAIL gone" \
@@ -827,7 +842,7 @@ if command -v mkfifo >/dev/null 2>&1; then
     OUTGF=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev.log" \
         DDEV_MIG_DEV_HOME="$WORK/devhome" \
         PATH="$WORK/bin:$PATH" \
-        sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || true
+        sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || true
     case "$OUTGF" in
         *"REFUSED: $DUMP_DIR/alpha.sql.gz is not a regular file"*)
             pass "FIFO dump operand refused loudly as not-regular (#420 a A6)"
@@ -875,7 +890,7 @@ _MKD_RC=0
 _MKD_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/bk-mkdump" DDEV_LOG="$WORK/ddev-mkdump.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/mkdump-bin:$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || _MKD_RC=$?
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || _MKD_RC=$?
 if [ "$_MKD_RC" != 0 ] &&
     printf '%s' "$_MKD_OUT" | grep -qF 'cannot create the dump directory' &&
     ! ls -1d "$WORK/bk-mkdump"/ddev-migration-* >/dev/null 2>&1; then
@@ -904,7 +919,7 @@ _MKS_RC=0
 _MKS_OUT=$(DDEV_MIG_BACKUP_ROOT="$WORK/bk-mkstage" DDEV_LOG="$WORK/ddev-mkstage.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/mkstage-bin:$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || _MKS_RC=$?
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || _MKS_RC=$?
 _MKS_DUMP=$(ls -1d "$WORK/bk-mkstage"/ddev-migration-* 2>/dev/null | tail -1)
 if [ "$_MKS_RC" != 0 ] &&
     printf '%s' "$_MKS_OUT" | grep -qF 'cannot create the root-only stage' &&
@@ -927,7 +942,7 @@ printf 'VICTIM-SWAP-CONTENT\n' >"$WORK/victim-swap.conf"
 OUTGS=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run-gs.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" DDEV_FAKE_SWAP="alpha:$WORK/victim-swap.conf" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || true
 check "swapped operand: the export counts as FAILED, never OK" \
     sh -c "grep -q '^FAIL|alpha|' \"\$1\" && ! grep -q '^OK|alpha|' \"\$1\"" _ "$DUMP_DIR/manifest.conf"
 check "swapped operand: the failure arm unlinks the planted link" \
@@ -950,7 +965,7 @@ esac
 OUTG3=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run-g3.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || true
 check "after the failed swap export the project exports cleanly" \
     sh -c "grep -q 'ddev:export-db alpha' \"\$1\" && grep -q '^OK|alpha|' \"\$2\"" \
     _ "$WORK/ddev-run-g3.log" "$DUMP_DIR/manifest.conf"
@@ -965,7 +980,7 @@ ln -s "$WORK/victim-manifest.conf" "$DUMP_DIR/manifest.conf"
 OUT4=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run4.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1 || true)
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1 || true)
 check "export refuses a symlinked manifest.conf at start (tamper, W2)" \
     sh -c "printf '%s' \"\$1\" | grep -q REFUSED" _ "$OUT4"
 check "manifest link target was never opened (content intact, W2)" \
@@ -974,7 +989,7 @@ check_fail "the refused run leaves no staging dir behind" \
     test -e "$DUMP_DIR/.root-stage"
 # restore a regular manifest for the suites below
 rm -f "${DUMP_DIR:?}/manifest.conf"
-printf 'OK|alpha|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha|alpha.sql.gz\n' >"$DUMP_DIR/manifest.conf"
+printf "OK|alpha|$ROOTS/vhosts/alpha|alpha.sql.gz\n" >"$DUMP_DIR/manifest.conf"
 
 # --- 4d2. a DANGLING manifest link takes the refusal arm (#934 a D2) ------------------
 # Two gates abandoned the dangling spelling silently: the resume probe
@@ -1002,7 +1017,7 @@ ln -s "$WORK/victim-dangling-target.conf" \
 OUTD=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-rund.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1 || true)
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1 || true)
 check "export refuses a DANGLING manifest.conf link at start (tamper, #934 a D2)" \
     sh -c "printf '%s' \"\$1\" | grep -q REFUSED" _ "$OUTD"
 check "dangling refusal: the link stays in place (evidence, nothing republished over it)" \
@@ -1079,7 +1094,7 @@ _4d4rc=0
 OUTF4=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-runf4.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    timeout 20 sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || _4d4rc=$?
+    timeout 20 sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || _4d4rc=$?
 if [ "${_4d4rc:-0}" -eq 0 ]; then
     pass "FIFO manifest: the classified seed read does not hang, the run completes (#1128 a S-1)"
 else
@@ -1103,17 +1118,17 @@ rm -rf "${WORK:?}/backups/ddev-migration-20991231-235959"
 # line for shop must NOT satisfy sh.p's resume check.
 cat >>"$WORK/devhome/.ddev/project_list.yaml" <<YML
   shop:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha
+    approot: $ROOTS/vhosts/alpha
   sh.p:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha
+    approot: $ROOTS/vhosts/alpha
 YML
 printf 'dump\n' >"$DUMP_DIR/shop.sql.gz"
 printf 'dump\n' >"$DUMP_DIR/sh.p.sql.gz"
-printf 'OK|shop|/var/tmp/opencode-ddev-mig-roots/vhosts/alpha|shop.sql.gz\n' >>"$DUMP_DIR/manifest.conf"
+printf "OK|shop|$ROOTS/vhosts/alpha|shop.sql.gz\n" >>"$DUMP_DIR/manifest.conf"
 OUT5=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run5.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1 || true)
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1 || true)
 check "dot-name project sh.p is NOT skipped via shop's OK line (W13)" \
     sh -c "grep -q 'ddev:start sh.p' \"\$1\"" _ "$WORK/ddev-run5.log"
 check "shop itself IS skipped (its own OK line matches, both engines)" \
@@ -1132,17 +1147,17 @@ check "the published manifest keeps exactly one OK line per project (W13)" \
 # discriminator: without the gate the fake ddev's export-db writes
 # FAKEDUMP through $DUMP_DIR/../evil.sql.gz (= $WORK/backups/evil.sql.gz,
 # inside the suite's own scratch) and OKs the project.
-cat >>"$WORK/devhome/.ddev/project_list.yaml" <<'YML'
+cat >>"$WORK/devhome/.ddev/project_list.yaml" <<YML
   ../evil:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha
+    approot: $ROOTS/vhosts/alpha
   ..:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha
+    approot: $ROOTS/vhosts/alpha
 YML
 printf 'VICTIM-ESCAPE\n' >"$WORK/backups/evil.sql.gz"
 OUTE=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run-e.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || true
 case "$OUTE" in
     *"REFUSED — project name escapes the dump dir (../evil)"*)
         pass "slashed registry name refused loudly, before any acting arm (#612)"
@@ -1178,14 +1193,14 @@ check "refused names: the wave still finishes (poweroff ran, no abort)" \
 # the gate must not rely on ddev rejecting it). The in-dir operand
 # `--all.sql.gz` stays untouched: refusal happens at the loop top,
 # before any acting arm.
-cat >>"$WORK/devhome/.ddev/project_list.yaml" <<'YML'
+cat >>"$WORK/devhome/.ddev/project_list.yaml" <<YML
   --all:
-    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha
+    approot: $ROOTS/vhosts/alpha
 YML
 OUTD=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run-d.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || true
 case "$OUTD" in
     *"REFUSED — option-shaped project name (--all)"*)
         pass "dash-leading registry name refused loudly, before any acting arm (#635)"
@@ -1214,12 +1229,12 @@ check "refused dash name: the wave still finishes (poweroff ran, no abort)" \
 # forge transcript lines — the uninstall-core pr-00263 a F9 class),
 # while the manifest FAIL line keeps the RAW name (data currency:
 # grep -F operands, repair guidance).
-printf -- '  -%s[2Kevil:\n    approot: /var/tmp/opencode-ddev-mig-roots/vhosts/alpha\n' \
+printf -- "  -%s[2Kevil:\n    approot: $ROOTS/vhosts/alpha\n" \
     "$(printf '\033')" >>"$WORK/devhome/.ddev/project_list.yaml"
 OUTESCR=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run-esc.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
-    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1) || true
+    sh "$WORK/run-export.sh" "$MIG" "$(id -un)" root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1) || true
 case "$OUTESCR" in
     *"$(printf '\033')"*)
         fail "raw escape byte reached the operator output (#642 a S1)"
@@ -1250,7 +1265,7 @@ else
     OUT6=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run6.log" \
         DDEV_MIG_DEV_HOME="$WORK/devhome" \
         PATH="$WORK/bin:$PATH" \
-        sh "$WORK/run-export.sh" "$MIG" nobody root "$(id -gn)" /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>&1 || true)
+        sh "$WORK/run-export.sh" "$MIG" nobody root "$(id -gn)" $ROOTS/vhosts </dev/null 2>&1 || true)
     check "seed refuses a manifest owned by neither root nor the dev (C3 owner arm, F4)" \
         sh -c "printf '%s' \"\$1\" | grep -q 'not root/dev-owned'" _ "$OUT6"
 fi
@@ -1297,7 +1312,7 @@ if [ "$(id -u)" != 0 ]; then
         DDEV_MIG_DEV_HOME="$WORK/devhome" \
         PATH="$WORK/bin:$PATH" \
         sh "$WORK/run-export-state.sh" "$MIG" nobody root "$(id -gn)" \
-        /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>/dev/null || true)
+        $ROOTS/vhosts </dev/null 2>/dev/null || true)
     check "a REFUSED export leaves DD_MIG_OK/FAIL empty (E1)" \
         sh -c "printf '%s' \"\$1\" | grep -q 'OK=\[\] FAIL=\[\]' && printf '%s' \"\$1\" | grep -q 'DUMP=\[.'" _ "$_st_ref"
 else
@@ -1309,7 +1324,7 @@ _st_ok=$(DDEV_MIG_BACKUP_ROOT="$WORK/backups" DDEV_LOG="$WORK/ddev-run8.log" \
     DDEV_MIG_DEV_HOME="$WORK/devhome" \
     PATH="$WORK/bin:$PATH" \
     sh "$WORK/run-export-state.sh" "$MIG" "$(id -un)" root "$(id -gn)" \
-    /var/tmp/opencode-ddev-mig-roots/vhosts </dev/null 2>/dev/null || true)
+    $ROOTS/vhosts </dev/null 2>/dev/null || true)
 # OK is anchored to >=1 (0.0.44f F2): the fixture exports at least one
 # project, so an honest completed run never prints OK=[0] — a zero here
 # can only mean the fill never ran (entry zeroing restored + dead
@@ -2447,43 +2462,43 @@ check_live "config.sh wires the bind-mounts switch on backend changes" \
 # all approots under one root) with fully synthetic names — no real
 # client identifiers in the repo (maintainer directive 2026-10-04).
 mkdir -p "$WORK/maxmustermann/.ddev"
-cat >"$WORK/maxmustermann/.ddev/project_list.yaml" <<'YML'
+cat >"$WORK/maxmustermann/.ddev/project_list.yaml" <<YML
 shopone:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/shopone
+    approot: $ROOTS/home/maxmustermann/www/vhosts/shopone
 client24-SW6:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client24-SW6
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client24-SW6
 client03-shopware-sw6:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client03-shopware-sw6
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client03-shopware-sw6
 client04-sap:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client04-sap
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client04-sap
 client05-multi-store:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client05-multi-store
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client05-multi-store
 client06-advent-calendar:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client06-advent-calendar
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client06-advent-calendar
 client07-test-260605:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client07-test-260605
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client07-test-260605
 client08-6-7-0-1:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client08_6_7_0_1
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client08_6_7_0_1
 client09-hub:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client09-hub
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client09-hub
 client10-vinum:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client10-vinum
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client10-vinum
 client11-xmas:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/client11-xmas
+    approot: $ROOTS/home/maxmustermann/www/vhosts/client11-xmas
 www.client12-example.test:
-    approot: /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/www.client12-example.test
+    approot: $ROOTS/home/maxmustermann/www/vhosts/www.client12-example.test
 YML
 assert_eq "real-world registry: all 12 projects parsed (case + dots)" "12" \
     "$(sh -c '. "$1" && ddev_migrate_registry "$2"' _ "$MIG" "$WORK/maxmustermann/.ddev" | grep -c .)"
 assert_eq "real-world registry: nothing outside the root" "" \
-    "$(sh -c '. "$1" && ddev_migrate_outside "$2" /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts' _ "$MIG" "$WORK/maxmustermann/.ddev")"
+    "$(sh -c '. "$1" && ddev_migrate_outside "$2" "$3"' _ "$MIG" "$WORK/maxmustermann/.ddev" "$ROOTS/home/maxmustermann/www/vhosts")"
 assert_eq "narrow root: the other 11 are reported outside" "11" \
-    "$(sh -c '. "$1" && ddev_migrate_outside "$2" /var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts/shopone' _ "$MIG" "$WORK/maxmustermann/.ddev" | grep -c .)"
+    "$(sh -c '. "$1" && ddev_migrate_outside "$2" "$3"' _ "$MIG" "$WORK/maxmustermann/.ddev" "$ROOTS/home/maxmustermann/www/vhosts/shopone" | grep -c .)"
 
 # The gap detector needs the approots to EXIST (ddev_migrate_projects
 # drops stale entries) — mirror the registry into the fixture tree.
 mkdir -p "$WORK/maxmustermann2/.ddev"
-sed "s|/var/tmp/opencode-ddev-mig-roots/home/maxmustermann/www/vhosts|$WORK/maxmustermann-vhosts|g" "$WORK/maxmustermann/.ddev/project_list.yaml" \
+sed "s|$ROOTS/home/maxmustermann/www/vhosts|$WORK/maxmustermann-vhosts|g" "$WORK/maxmustermann/.ddev/project_list.yaml" \
     >"$WORK/maxmustermann2/.ddev/project_list.yaml"
 sh -c '. "$1" && ddev_migrate_registry "$2"' _ "$MIG" "$WORK/maxmustermann2/.ddev" |
     while IFS='|' read -r _gn _ga; do mkdir -p "$_ga"; done
@@ -3815,5 +3830,7 @@ else
     pass "#1241: the SIGTERM leg's group kill spells the dash-compatible form"
 fi
 
-rm -rf /var/tmp/opencode-ddev-mig-roots 2>/dev/null || true
+# $WORK and $ROOTS are registered work_new receivers — the central
+# EXIT INT TERM trap in lib/harness.sh collects them on the way out
+# (issue #1239); no teardown rm of its own.
 suite_done "ddev-migrate tests"

@@ -119,11 +119,10 @@ make e2e-rootless      # docker-rootless daemon suite (needs systemd-in-containe
   each suite standalone), so the wall time is the slowest suite, not
   the sum (measured 2026-12-28 on the 16-core dev host, post-#1241: 167s
   sequential vs 29s at -j8 over the same tree, identical PASS-row
-  counts (7334)). One sanctioned exception: ddev-migrate pins a fixed
-  `/var/tmp` fixture root — a single `-j8` invocation is always safe
-  (every suite runs once), but concurrent full-gate runs on one host
-  must serialize, or that suite can red nondeterministically (#1239).
-  The redirected log is interleaved but line-atomic; on red,
+  counts (7334)). Concurrent full-gate runs on one host stay
+  independent too (#1239 converted ddev-migrate's fixed `/var/tmp`
+  fixture root into a registered work_new receiver). The redirected
+  log is interleaved but line-atomic; on red,
   `grep -n '\*\*\*' <log>` names the failed suite — re-run that one
   suite alone for a clean diagnosis log. The sequential `make test`
   stays canonical (fail-fast prerequisite order, release gate); CI is

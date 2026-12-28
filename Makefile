@@ -266,9 +266,7 @@ help:
 # host, post-#1241; run history from opencode.db): `make -j8 test` runs the same
 # suites concurrently -- the suites are sandboxed processes (per-suite
 # mktemp scratch via the work registry, tests/AGENTS.md; CI executes
-# every suite standalone; one exception: ddev-migrate pins a sanctioned
-# fixed /var/tmp fixture root, so CONCURRENT full-gate runs on one
-# host serialize on it, #1239), so the wall time is the slowest
+# every suite standalone), so the wall time is the slowest
 # suite, not the sum:
 # 167s sequential vs 29s at -j8 over the same tree, identical PASS-row
 # counts (7334). The sequential sum had outgrown session turnaround

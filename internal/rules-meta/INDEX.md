@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 0 review-pending · next due 2027-01-05**
+**252 metas · 247 active · 5 retired · 1 review-pending · next due 2027-01-05**
 
 ## Actionable
 
 - **Review pending:** none
-- **Amended — pending:** none
+- **Amended — pending:** RM-0016 (2026-12-28)
 
 ## AGENTS.md
 
@@ -586,7 +586,7 @@
 | [RM-0003](0/0/0/RM-0003.md) | An rm — any flag form, on a variable with a… | active | approved | 6m | 2027-05-17 |
 | [RM-0014](0/0/1/RM-0014.md) | Operate only on the suite's scratch | active | approved | 6m | 2027-05-17 |
 | [RM-0015](0/0/1/RM-0015.md) | Never touch real project or system trees | active | approved | 6m | 2027-05-17 |
-| [RM-0016](0/0/1/RM-0016.md) | Fixture data is written sandboxed at the source | active | approved | 6m | 2027-05-17 |
+| [RM-0016](0/0/1/RM-0016.md) | Fixture data is written sandboxed at the source | active | **amended — pending** | 6m | 2027-05-17 |
 | [RM-0017](0/0/1/RM-0017.md) | Code extracted from shipped scripts and eval'd… | active | approved | 6m | 2027-05-17 |
 | [RM-0042](0/0/4/RM-0042.md) | Mutation check — a mutating verb | active | approved | 6m | 2027-05-20 |
 | [RM-0043](0/0/4/RM-0043.md) | Real-tree ratchet — any path-shaped | active | approved | 6m | 2027-05-20 |
