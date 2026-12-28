@@ -358,7 +358,7 @@ _AHN_FLAGA='sys.dont'
 _AHN_FLAGB='_write_bytecode = True'
 _AHN_SELF="$SCRIPT_DIR/test-agents-host-notes.sh"
 _AHN_FLAGGED="$(live_src "$_AHN_SELF" | grep -cF "${_AHN_FLAGA}${_AHN_FLAGB}")" || _AHN_FLAGGED=0
-check "#1261 a A1: the parser spec-import driver pins dont_write_bytecode before exec_module" \
+check "#1261 a A1: the parser spec-import driver carries the dont_write_bytecode flag" \
     [ "$_AHN_FLAGGED" -eq 1 ]
 
 suite_done "agent host notes tests"

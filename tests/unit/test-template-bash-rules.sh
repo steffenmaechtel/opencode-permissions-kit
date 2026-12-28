@@ -288,7 +288,7 @@ _TBR_FLAGA='sys.dont'
 _TBR_FLAGB='_write_bytecode = True'
 _TBR_SELF="$SCRIPT_DIR/test-template-bash-rules.sh"
 _TBR_FLAGGED="$(live_src "$_TBR_SELF" | grep -cF "${_TBR_FLAGA}${_TBR_FLAGB}")" || _TBR_FLAGGED=0
-check "#1261 a A1: both parser spec-import drivers pin dont_write_bytecode before exec_module" \
+check "#1261 a A1: both parser spec-import drivers carry the dont_write_bytecode flag" \
     [ "$_TBR_FLAGGED" -eq 2 ]
 
 suite_done "template bash rule pins"

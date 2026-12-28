@@ -530,7 +530,7 @@ _TMW_FLAGA='sys.dont'
 _TMW_FLAGB='_write_bytecode = True'
 _TMW_SELF="$REPO/tests/unit/test-tui-mode.sh"
 _TMW_FLAGGED="$(live_src "$_TMW_SELF" | grep -cF "${_TMW_FLAGA}${_TMW_FLAGB}")" || _TMW_FLAGGED=0
-check "#1261 a A1: both spec-import drivers pin dont_write_bytecode before exec_module" \
+check "#1261 a A1: both spec-import drivers carry the dont_write_bytecode flag" \
     [ "$_TMW_FLAGGED" -eq 2 ]
 
 # #485 F23: locale-hardened read — a 7-bit-locale host (LC_ALL=C with
