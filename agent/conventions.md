@@ -226,9 +226,12 @@ kit's own test scripts. Style is not a review topic: the gate
   Measure with the ratchet's own shape before wrapping or claiming
   the ratchet forced it:
   `LC_ALL=C awk '{ sub(/^[[:space:]]+/, "") } length > 120'`
-  (probed 2026-12-28; opk-agent-feedback#291, three sessions: PR
-  #1058, PR #1139, PR #1229 — the last two the em-dash instances,
-  rows of 119 characters reddening at 121 bytes).
+  (markdown scope additionally strips the YAML frontmatter block —
+  the suite header's rule: frontmatter is data, not prose; probed
+  2026-12-28; opk-agent-feedback#291, three sessions — the wrap
+  refutation in PR #1058's round a, the two em-dash reports in the
+  issue's confirming comments: rows of 119 characters reddening at
+  121 bytes).
 
 ## Shell security (untrusted input)
 
@@ -463,10 +466,12 @@ its own argument line: the needle bytes sit in the pin's source, so
 deleting the pinned construct changes nothing, and an unrelated
 sibling carrying the same text satisfies a bare-text needle too (a
 `failbackup)` case arm beside the real `sudo` refusal stub — the
-naive -F pin over its own suite had three ways to stay green, PR
-#1124). The rider does not close this arm: live_src strips
+naive -F pin over its own suite matched three lines, and the
+deletion cycle still left two of them satisfying it, PR #1124).
+The rider does not close this arm: live_src strips
 full-line comments, and the pin's own argument line is live code
-(pr-1209's tool-list pin matched itself through check_live while
+(the pr-1209 tool-list pin's check_live form — quoted in
+opk-agent-feedback#351's confirming comment — matched itself while
 the sabotaged list stayed green). Write the needle so exactly one
 line of the file matches it — the construct, never the pin's own
 argument line or an unrelated sibling — and verify 1-hit with the
@@ -484,7 +489,8 @@ bytes — test-status-core.sh's `_s2_needle`), or an extraction-scoped grep
 pin's own line sits outside the span — the w5_run extraction in
 test-opencode-as-opencode.sh, #1226 b R5). Indenting the needle
 does not help a -F match — it is a substring match, and the pin's
-own line is itself indented (pr-01226 paid that attempt). The
+own line is itself indented (pr-01226's indent attempt, reported in
+the issue's confirming comment, failed identically). The
 absence-pin twin, a self-referential needle whose only hit is the
 pin's own line, reds forever instead — same family, split-needle
 workaround, detection-vs-deletion there, existence-vs-deletion here
