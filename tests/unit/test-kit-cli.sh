@@ -714,10 +714,16 @@ _ocb_def="$(live_src "$KIT" | grep -c 'oc_bypass_bin' || true)"
 check "openchamber-secure's probe helper stays dispatcher-level (#447)" [ "$_ocb_def" -ge 1 ]
 _ocb_n="$(live_src "$OCCORE" | grep -c 'oc_bypass_bin' || true)"
 check "openchamber-secure exempts kit-owned symlinks (F3)" [ "$_ocb_n" -ge 3 ]
-# 0.0.47c C2: every completing path of openchamber-secure ends with the
+# 0.0.47c C2: the four HINT paths of openchamber-secure end with the
 # restart hint (getent-skip, nothing-found, decline, full run — the
 # oc_bypass_bin count precedent; behavioral pinning of the decline path
-# would need an interactive ui_confirm, static count is the proxy)
+# would need an interactive ui_confirm, static count is the proxy). The
+# two late failure arms of the completing flow exit 1 with ui_error rows
+# and NO hint by design (the settings-edit arm and the bin-survivor arm,
+# #1251 a B2; the early usage/elevation/conf/staging refusals exit 1
+# hint-less too, #1251 b B1 + c B2): the >= 4 count is the proxy for the
+# hint paths only and cannot see a hint dropped from any failure arm —
+# static, disclosed.
 _rh_n="$(live_src "$OCCORE" | grep -c 'restart OpenChamber if it is running' || true)"
 check "openchamber-secure prints the restart hint on every completing path (0.0.47c C2)" [ "$_rh_n" -ge 4 ]
 
@@ -735,14 +741,15 @@ check "openchamber-secure prints the restart hint on every completing path (0.0.
 # home resolves to scratch via the getent stub, and each arm drives the
 # tail in a child sh under timeout — a regression back to the ungated
 # grep dies rc 124, the discriminator. Budget note: LOW severity, the
-# five-leg fixture exceeds the ~30-line pin-cost cap — the issue's fix
-# shape prescribes the classify-before-root-grep model with the
+# fixture (eight arms as of #1251 b/c: the original five plus survivor,
+# bin-FIFO and kit-link) exceeds the ~30-line pin-cost cap — the issue's
+# fix shape prescribes the classify-before-root-grep model with the
 # FIFO-probe verifier, the override arm applies (conventions.md,
 # "Pin-cost budget"), disclosed here per rule.
 OCS="$WORK/oc-s2"
 mkdir -p "$OCS"
 _ocs_tail="$(sed -n '/^    _oc_home=\$(getent passwd/,/^}/p' "$OCCORE" | sed '$d')"
-_ocs_drv() { # <home> <yes|ask> <bypass|nobypass>
+_ocs_drv() { # <home> <yes|ask> <bypass|nobypass> [rmfail]
     timeout 10 sh -c '
         OCS_HOME="$1"
         ui_error() { echo "error: $*" >&2; }
@@ -755,14 +762,20 @@ _ocs_drv() { # <home> <yes|ask> <bypass|nobypass>
             [ "$1" = passwd ] && [ "$2" = ocsdev ] &&
                 printf "x:x:1000:100::%s:/bin/sh\n" "$OCS_HOME"
         }
-        oc_bypass_bin() { [ "$OCS_BYPASS" = 1 ]; }
+        # Regular-file requirement modeled (#1175 W7): the stub asks the
+        # same [-f] the real helper does, so absent paths classify rc 1
+        # and the removal legs exercise real planted files.
+        oc_bypass_bin() { [ -f "$1" ] && [ "$OCS_BYPASS" = 1 ]; }
         OCS_BYPASS=0
         [ "$3" = bypass ] && OCS_BYPASS=1
         OC_YES=false
         [ "$2" = yes ] && OC_YES=true
         _oc_duser=ocsdev
-        eval "$4"
-    ' sh "$1" "$2" "$3" "$_ocs_tail" 2>&1
+        if [ "$4" = rmfail ]; then
+            rm() { return 1; }
+        fi
+        eval "$5"
+    ' sh "$1" "$2" "$3" "${4:-}" "$_ocs_tail" 2>&1
 }
 # FIFO arm — the planted standing file, no bypass binaries: the root
 # run completes (rc 0, never 124) and the skip is loud down to the
@@ -827,11 +840,14 @@ else
 fi
 # Recheck arm — the issue's second grep site: binaries present, the
 # consent answered --yes, the FIFO sits at the settings path. The
-# binaries are removed, the post-consent recheck skips instead of
-# hanging (pre-fix this leg blocked forever at the recheck grep).
+# binaries are removed (real regular files now, #1175 W7), the
+# post-consent recheck skips instead of hanging (pre-fix this leg
+# blocked forever at the recheck grep).
 OCSW="$OCS/recheck"
-mkdir -p "$OCSW/.config/openchamber"
+mkdir -p "$OCSW/.config/openchamber" "$OCSW/.opencode/bin"
 mkfifo "$OCSW/.config/openchamber/settings.json"
+printf 'bypass\n' >"$OCSW/.opencode/bin/opencode"
+printf 'bypass\n' >"$OCSW/.opencode/bin/opencode2"
 _ocs_rc=0
 _ocs_out="$(_ocs_drv "$OCSW" yes bypass)" || _ocs_rc=$?
 if [ "$_ocs_rc" -eq 0 ] &&
@@ -841,6 +857,65 @@ if [ "$_ocs_rc" -eq 0 ] &&
     pass "openchamber: the post-consent recheck skips a planted FIFO instead of hanging (#1000 S2)"
 else
     fail "openchamber recheck arm (rc=$_ocs_rc got: $_ocs_out) (#1000 S2)"
+fi
+# Survivor arm (#1175 W7): a failing rm (stubbed rc 1 — any real cause:
+# the old directory plant, permissions) must not print the success row
+# over the surviving plant. The post-removal recheck re-asks the
+# classification, the survivor names itself in the error row and the
+# run exits 1 (the settings failure arm's rc shape).
+OCSX="$OCS/survivor"
+mkdir -p "$OCSX/.opencode/bin"
+printf 'plant\n' >"$OCSX/.opencode/bin/opencode"
+printf 'plant\n' >"$OCSX/.opencode/bin/opencode2"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSX" yes bypass rmfail)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 1 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'error: bypass binaries survived removal' &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'success: bypass binaries removed'; then
+    pass "openchamber: a surviving plant fails the run, no success row overclaim (#1175 W7)"
+else
+    fail "openchamber survivor arm (rc=$_ocs_rc got: $_ocs_out) (#1175 W7)"
+fi
+# Bin-FIFO arm (#1251 a B1): a non-regular plant at the bin name is not
+# a bypass binary, but the old flow dropped it silently — the none-found
+# row rendered over the surviving plant. The scan names it now (the
+# settings-side loud-skip idiom) and the none-found arm carries the
+# not-checked parenthetical instead of the bare row.
+OCSBF="$OCS/binfifo"
+mkdir -p "$OCSBF/.opencode/bin"
+mkfifo "$OCSBF/.opencode/bin/opencode"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSBF" yes nobypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'warn: bin path not checked' &&
+    printf '%s' "$_ocs_out" | grep -qF 'is not a regular file' &&
+    printf '%s' "$_ocs_out" | grep -qF 'no leftover bypass binaries found (non-regular bin paths not checked above)' &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'no leftover bypass files found' &&
+    printf '%s' "$_ocs_out" | grep -qF 'restart OpenChamber if it is running'; then
+    pass "openchamber: a non-regular bin plant skips loud, no bare none-found row overclaim (#1251 a B1)"
+else
+    fail "openchamber bin-FIFO arm (rc=$_ocs_rc got: $_ocs_out) (#1251 a B1)"
+fi
+# Kit-tail symlink arm (#1251 b A1): the classifier rejects the F3-exempt
+# kit-wrapper symlink for a SECOND, disjoint cause (the suffix case), and
+# that shape IS a regular file — the scan arm must test non-regularity
+# itself, never infer it from the classifier's verdict. The drive plants
+# a checkout-tail symlink (the #968 W10/#972 a C1 stand-in shape) and
+# expects silence: no warn row, the bare none-found row, the hint.
+OCSK="$OCS/kitlink"
+mkdir -p "$OCSK/.opencode/bin" "$OCSK/checkout/opencode-permissions-kit/bin"
+printf '#!/bin/sh\nexit 0\n' >"$OCSK/checkout/opencode-permissions-kit/bin/opencode-as-opencode"
+ln -s "$OCSK/checkout/opencode-permissions-kit/bin/opencode-as-opencode" \
+    "$OCSK/.opencode/bin/opencode"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSK" yes nobypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'warn: bin path not checked' &&
+    printf '%s' "$_ocs_out" | grep -qF 'no leftover bypass files found' &&
+    printf '%s' "$_ocs_out" | grep -qF 'restart OpenChamber if it is running'; then
+    pass "openchamber: an F3-exempt kit symlink at the bin name stays silent (#1251 b A1)"
+else
+    fail "openchamber kit-link arm (rc=$_ocs_rc got: $_ocs_out) (#1251 b A1)"
 fi
 
 # unknown flag for openchamber-secure aborts before elevation (runs as

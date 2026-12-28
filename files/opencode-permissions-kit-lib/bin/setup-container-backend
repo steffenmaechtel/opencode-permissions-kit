@@ -188,9 +188,16 @@ allocate_range() {
     # If the user already has an entry, keep it. Three-way probe (#902
     # a A4): grep rc >= 2 (unreadable subuid/subgid file) must not route
     # like a clean no-match into a fresh allocation — a duplicate line
-    # beside the existing entry would result.
+    # beside the existing entry would result. The dot is escaped
+    # (#1175 W6): the shape gate admits interior dots (A-Za-z0-9_.-),
+    # and the raw value compiled as a REGEX — `opencode.test` matched
+    # a foreign `opencode-test:` line, the allocation was skipped as
+    # "already has an entry" and the rootless daemon failed far from
+    # the cause. The hyphen needs no escape outside a bracket
+    # expression, so the dot is the only metachar the charset admits.
+    _ar_pat=$(printf '%s' "$user" | sed 's/\./\\./g')
     _ar_probe_rc=0
-    grep -q "^${user}:" "$file" 2>/dev/null || _ar_probe_rc=$?
+    grep -q "^${_ar_pat}:" "$file" 2>/dev/null || _ar_probe_rc=$?
     if [ "$_ar_probe_rc" -eq 0 ]; then
         return 0
     elif [ "$_ar_probe_rc" -ge 2 ]; then
@@ -484,8 +491,9 @@ setup_docker_rootless() {
     # possible); C0+DEL for family uniformity, echo-side (the
     # commissioned conversion, vacuous even — the update-core :1316
     # numeric form). The raw-degrade fallback keeps a tr-missing host
-    # from aborting the socket rows un-named under set -e. Raw $SOCK
-    # stays the wrapper's recorded value.
+    # from aborting the socket rows un-named under set -e. The wrapper
+    # contract records the SCRUBBED twin (the OPENCODE_DOCKER_HOST
+    # echo below); raw $SOCK reaches only the kit log rows.
     _sock_show="$(printf '%s' "$SOCK" | tr -d '\000-\037\177')" || _sock_show="$SOCK"
     # pr-00263 a F13: the start's rc decides the message (the linger
     # sibling got this shape in #211 a F13) — a failed start must not

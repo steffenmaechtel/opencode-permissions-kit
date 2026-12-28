@@ -6,8 +6,8 @@ cc0600ce9007dd07229d2c9d0a2538ae17d7777f4586025169679a2410190f33  files/opencode
 f3765392af6311cb9ec34498f5a77d58f9d67f65ac93b9056070165aee37baac  files/opencode-permissions-kit-lib/bin/ddev-as-opencode
 79fe96f42570642900e2805a905e9ab9ba7b7ffe704cb3b6d192cb9de592b239  files/opencode-permissions-kit-lib/bin/ddev-migrate
 8d37a83f6dccfea1ab206ce8b97a3f6e4c1f8bd99781cdef1d647682cd964a23  files/opencode-permissions-kit-lib/bin/opencode-as-opencode
-3286922c8e5be5e32e5ad85e24f708cea570e492cb70984a805825707a25fb77  files/opencode-permissions-kit-lib/bin/opk
-95f5a0bd701b685f4ed5db9c505200eb504d40494d616e3bbc46ec5f6b09c2cc  files/opencode-permissions-kit-lib/bin/setup-container-backend
+05dc337ec37e93d9615ea2729f95e1bcdce32dbedfc0e171ca5ff1c03b626da5  files/opencode-permissions-kit-lib/bin/opk
+c972a1683444ad8b931120ff4f1e7b76ee8a69f64f2e88c7acd588c61b4eec64  files/opencode-permissions-kit-lib/bin/setup-container-backend
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
 560c20fb7b4b66b229c174b080b91a94d3940e182e0895c268d6c74a83039276  files/opencode-permissions-kit-lib/git-heal/heal-index-head
@@ -38,7 +38,7 @@ fd9c392b4bf291f04779ae1c58c1974d8d7ba70930da772b71b85ff97acae536  files/opencode
 1ecdde16d259dd7f34a5a087b48f66408cdf0a106920517566077a2af2440b47  files/opencode-permissions-kit-lib/sh/handover-core.sh
 b432f76ce8abdd91a77d97352bb8ea431b8796c7c9b92e0ad378657cd1e4397a  files/opencode-permissions-kit-lib/sh/install-core.sh
 0498233537ec6527365bfdc99424fc345489fd8fe4b47dfb0784a0aa7ed5b7b3  files/opencode-permissions-kit-lib/sh/log.sh
-31f848dea7c7595dd218c33529516e6e12448584402d68720f0639162f8158e6  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
+84f1b7887b23c07b967c4d85512bd93bc8a901438a922696c5309bafb6b0f64c  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
 c1f1bdaf24bf935554fefc63ca38916e31836b29a68fc240f4a8c8608a8f1cd8  files/opencode-permissions-kit-lib/sh/path-sane.sh
 86c4966bfcc0832dd57c4f6f7a171b117f23fae5275d0328c9ee69000181868a  files/opencode-permissions-kit-lib/sh/render-agent-config.sh
 258639e06510062df441730528b011bb7cb5c7533ac5fad4a718a9db9ce9b7b6  files/opencode-permissions-kit-lib/sh/secure-binary.sh

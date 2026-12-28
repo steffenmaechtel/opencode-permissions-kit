@@ -192,9 +192,24 @@ openchamber_core() {
         exit 0
     fi
     _oc_found=""
+    _oc_bin_skip=""
     for _ocn in opencode opencode2; do
         if oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn"; then
             _oc_found="x"
+        elif [ -e "$_oc_home/.opencode/bin/$_ocn" ] &&
+            [ ! -f "$_oc_home/.opencode/bin/$_ocn" ]; then
+            # Not a bypass binary AND not a regular file (#1251 a B1,
+            # the settings-side idiom at the pin check below): the
+            # regular-file probe dropped FIFO/socket/symlink->dir
+            # plants from every consumer site silently — name them
+            # here instead of the none-found row rendering over them.
+            # The arm tests non-regularity ITSELF, never inferring it
+            # from the classifier's verdict (#1251 b A1): rc 1 has the
+            # second disjoint cause of the F3 kit-symlink exemption,
+            # and that shape is a regular file the shell itself calls
+            # regular — silent is its correct disposition.
+            ui_warn "bin path not checked: $_oc_home/.opencode/bin/$_ocn is not a regular file"
+            _oc_bin_skip=1
         fi
     done
     _oc_settings="$_oc_home/.config/openchamber/settings.json"
@@ -219,7 +234,9 @@ openchamber_core() {
         _oc_found="x$_oc_found"
     fi
     if [ -z "$_oc_found" ]; then
-        if [ -n "$_oc_st_skip" ]; then
+        if [ -n "$_oc_bin_skip" ]; then
+            ui_detail "no leftover bypass binaries found (non-regular bin paths not checked above)"
+        elif [ -n "$_oc_st_skip" ]; then
             ui_detail "no leftover bypass binaries found (settings pin not checked above)"
         else
             ui_detail "no leftover bypass files found"
@@ -257,6 +274,21 @@ openchamber_core() {
         oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn" &&
             rm -f "$_oc_home/.opencode/bin/$_ocn"
     done
+    # Post-removal recheck (#1175 W7, the settings-side idiom below):
+    # the old success row was unconditional — a surviving plant (a
+    # failed rm: permissions, a race under the prompt) printed over
+    # it. The same classification re-asks the paths; a survivor names
+    # itself and fails the run (the settings failure arm's shape).
+    _oc_bins_left=""
+    for _ocn in opencode opencode2; do
+        oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn" &&
+            _oc_bins_left="$_oc_bins_left $_oc_home/.opencode/bin/$_ocn"
+    done
+    if [ -n "$_oc_bins_left" ]; then
+        ui_error "bypass binaries survived removal:${_oc_bins_left}"
+        ui_error "remove them by hand, then re-run: sudo opk openchamber-secure"
+        exit 1
+    fi
     ui_success "bypass binaries removed (if present)"
     # Reclassified at the recheck (#1000 S2): the consent prompt sat
     # between the first scan and here — the path's state can have
