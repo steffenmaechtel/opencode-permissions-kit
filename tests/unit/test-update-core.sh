@@ -3328,7 +3328,7 @@ chmod 755 "$_ubs_w" "$_ubs_w/home" "$_ubs_w/home/.opencode" "$_ubs_w/home/.openc
 : >"$_ubs_w/home/real/opencode"
 chmod 755 "$_ubs_w/home/real/opencode"
 _ubs_run() { # <default-home> <default-user> <loc> [staged-write-lib]
-    sh -c '
+    timeout 10 sh -c '
         [ -z "$4" ] || . "$4"
         . "$5"
         ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }

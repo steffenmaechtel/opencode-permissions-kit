@@ -451,10 +451,31 @@ do_plan_phase() {
         echo "  warn     backup copy failed: $_bkf_disp — the recovery material is incomplete" >&2
         log "backup copy FAILED: $1"
     }
-    # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
-    # -C /: same unreadable-CWD class as issue #116 (git >= 2.55).
-    sudo -u "$DEFAULT_USER" git -C / config --global --list \
-        >"$BACKUP_DIR/gitconfig-$DEFAULT_USER.txt" 2>/dev/null || _bk_fail "gitconfig-$DEFAULT_USER"
+    # #1180 disposition: default-user gitconfig backup read — the entry
+    # [ -f ] gate refuses a standing FIFO; the swap race hangs the root
+    # run through an agent-principal read (hang-only, the developer's
+    # own home, one spawn window). Accepted residual, the rc loops'
+    # rationale. The agent-user twin's marker rode wave a (#1259 b M2:
+    # this DEFAULT_USER twin had neither gate nor marker).
+    _du_gcfg_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+    if [ -n "$_du_gcfg_home" ] &&
+        { [ -f "$_du_gcfg_home/.gitconfig" ] ||
+            [ -f "$_du_gcfg_home/.config/git/config" ]; }; then
+        # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
+        # -C /: same unreadable-CWD class as issue #116 (git >= 2.55).
+        sudo -u "$DEFAULT_USER" git -C / config --global --list \
+            >"$BACKUP_DIR/gitconfig-$DEFAULT_USER.txt" 2>/dev/null || _bk_fail "gitconfig-$DEFAULT_USER"
+    else
+        # Per-scenario wording (the agent-user twin's #424 shape): a
+        # fresh install carries no developer gitconfig yet — the old
+        # unconditional read produced an empty backup file for it.
+        if [ -n "$_du_gcfg_home" ]; then
+            ui_detail "no developer gitconfig yet ($_du_gcfg_home/.gitconfig or .config/git/config) — nothing to back up"
+        else
+            ui_detail "developer user unresolved — developer gitconfig backup skipped"
+        fi
+        log "developer gitconfig backup skipped: no global-scope config file"
+    fi
     # The agent user's gitconfig only exists on a RE-install: this phase
     # runs before Step 1 creates the user, and `sudo -u` on a missing
     # user fails unconditionally — the a-F6 recorder fired on every
@@ -2592,8 +2613,8 @@ do_deploy_phase() {
                     # #1180 disposition: b-arm binary backup — standing
                     # FIFOs never reach this arm (the pre-prompt gate
                     # refuses the candidate); the residual menu-latency
-                    # swap hang is accepted (agent-principal cp, hang-
-                    # only, chain dirs content-gated).
+                    # swap hang is accepted (a root cp blocks on the
+                    # pipe — hang-only, chain dirs content-gated).
                     if cp "$loc" "$BACKUP_DIR/opencode-binary" 2>/dev/null; then
                         _ocb_bk="Backup saved."
                     else

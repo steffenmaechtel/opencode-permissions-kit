@@ -1902,7 +1902,7 @@ sync_tui_registration() {
 update_binary_source_sane() {
     _ubs_loc="$1"
     # Render strip (#1075 Tier A, the pr-01079 ledger line): --binary-path
-    # is operator argv — the three skip rows below show the sanitized
+    # is operator argv — the skip rows below show the sanitized
     # copy; the raw path stays every operand (the walk, the stat, the
     # log rows — the log arm is the log() channel scrub's, #1076 pr 1).
     _ubs_show="$(printf '%s' "$_ubs_loc" | tr -c 'A-Za-z0-9_./-' '?')"

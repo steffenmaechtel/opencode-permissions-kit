@@ -1402,26 +1402,33 @@ else
     fail "install rc-hook loop belt wiring incomplete (#986, #1016 a T2)"
 fi
 # --- #1180 disposition markers: the accepted FIFO-swap hangs are documented -------
-# Four accepted residuals carry their rationale AT the site (the #428
+# Five accepted residuals carry their rationale AT the site (the #428
 # disposition idiom): the rc-hook loop (install side), the jsonc
-# re-install backup, the gitconfig backup read and the b-arm binary
-# backup — each names the window shape and the no-steering/no-
-# escalation impact; the rc-loop disposition cites the path-sane
-# whole-home refusal, the jsonc and gitconfig dispositions cite the
-# agent's own home (no registration narrows it). The greps below are
-# deliberately UN-RIDDEN (conventions.md "Source-counting pins"): they
-# pin COMMENT literals — the full-line strip rider would delete the
-# very bytes the pin requires and make it unmatchable. Here the
-# comment IS the pinned construct, so the discrimination is inverted
-# by design: deleting a disposition comment reddens.
+# re-install backup, the gitconfig backup reads (agent-user twin and
+# default-user twin) and the b-arm binary backup — each names the
+# window shape and the no-steering/no-escalation impact; the rc-loop
+# disposition cites the path-sane whole-home refusal, the jsonc and
+# gitconfig dispositions cite the agent's/developer's own home. The
+# greps below are deliberately UN-RIDDEN (conventions.md
+# "Source-counting pins"): they pin COMMENT literals — the full-line
+# strip rider would delete the very bytes the pin requires and make it
+# unmatchable. Here the comment IS the pinned construct, so the
+# discrimination is inverted by design: deleting a disposition comment
+# reddens.
 if grep -qF '#1180 disposition: rc-hook loop (install side)' "$LIB" &&
     grep -qF '#1180 disposition: jsonc re-install backup' "$LIB" &&
     grep -qF '#1180 disposition: gitconfig backup read' "$LIB" &&
+    grep -qF '#1180 disposition: default-user gitconfig backup read' "$LIB" &&
     grep -qF '#1180 disposition: b-arm binary backup' "$LIB"; then
-    pass "install dispositions documented at all four sites (#1180, #1259 a F7 F8)"
+    pass "install dispositions documented at all five sites (#1180, #1259 a F7 F8, #1259 b M2)"
 else
-    fail "install disposition comments missing or reworded (four sites) (#1180, #1259 a F7 F8)"
+    fail "install disposition comments missing or reworded (five sites) (#1180, #1259 a F7 F8, #1259 b M2)"
 fi
+# The default-user gate itself: a presence pin (the M2 marker's claim
+# "the entry [ -f ] refuses a standing FIFO" is delivered by THESE
+# bytes — deleting the gate must red; #1259 b M2).
+check_live "default-user gitconfig entry gate present (#1259 b M2)" "$LIB" \
+    -qF '[ -f "$_du_gcfg_home/.gitconfig" ] ||'
 # #1016 a T1: the gate's ORDER is load-bearing (a gate below the backup cp
 # reads through a planted link) and invisible to presence greps — pinned by
 # line position in the comment-stripped stream (stripping preserves relative
@@ -2478,7 +2485,7 @@ if printf '%s\n' "$_MKC_R_OUT" | grep -qF 'warn: mkcert: the chain to the develo
     printf '%s\n' "$_MKC_R_OUT" | grep -qF 'is a symlink inside the developer home' &&
     printf '%s\n' "$_MKC_R_OUT" | grep -qF 'SRC=[]' &&
     ! printf '%s\n' "$_MKC_R_OUT" | grep -qF 'not a regular file'; then
-    pass "exec-time source recheck trips after a post-selection link swap: source cleared, loud skip, ONE row pair (#1167; #1259 a F1)"
+    pass "exec-time source recheck trips after a post-selection link swap: source cleared, loud skip, no second (regularity) row pair — single-ness rides the single-pass drive (#1167; #1259 a F1, #1259 b Q1)"
 else
     fail "exec-time recheck arm (out=$_MKC_R_OUT) (#1167)"
 fi
@@ -3982,7 +3989,7 @@ fi
 _pss_src="$(sed -n '/^# Pickup-source gate/,/^}$/p' "$LIB")"
 [ -n "$_pss_src" ] || fail "pickup_source_sane extractable by span (#965 S2; the span opens at the gate's comment block so the coverage-boundary comment rides the capture)"
 _pss_run() { # <dev-home> <default-user> <loc> [staged-write-lib]
-    sh -c '
+    timeout 10 sh -c '
         [ -z "$5" ] || . "$5"
         eval "$1"
         DEV_HOME="$2"
