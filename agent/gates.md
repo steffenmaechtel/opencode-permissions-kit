@@ -56,11 +56,29 @@ run and re-runs alone for its clean log, like every other suite.
 Diagnosis on red changes shape: `grep -n '\*\*\*' test.log` names the
 failed suite — re-run that suite alone
 (`make <suite> >/tmp/opencode/<case>/<suite>.log 2>&1`) for a clean
-per-suite log, then `tail -40` it. The orderings below spell the
-generic target name (`make sums && make test && …`); the flag rides
-the invocation, not the order. Sequential `make test` stays canonical
-for the release gate and any fail-fast-order need; CI lanes never
-invoke `make test` — each suite is its own step in test-unit.yml.
+per-suite log, then `tail -40` it. The red's own wall-time shape is
+a bounded drain: make detects the red at the reddening member's own
+runtime, the queue freezes (no new member starts), and make waits
+for the in-flight members to finish — under -j8 the cheap early
+members return their slots within tenths of a second, so the
+heavyweight suites are already in flight when an early red lands,
+and the red's cost is ≈ the slowest in-flight member's remaining
+runtime, not the reddening member's (probed in scratch, 2026-12-28:
+14 members dispatched in 0.2 s, a 1 s member reddened at +1.2 s,
+the 6 s member drained to +6.2 s and make exited there — 5 s past
+the red, zero members started after it, make's own row "Waiting
+for unfinished jobs"; a green run of the same shape costs the same
+wall, an early red buys no shortening). The fail-fast-order demand
+stays meaningful under -j — it governs dispatch order and detection
+time, never the paid prefix — and reordering heavyweights-last is
+net negative on arithmetic (it buys only on early-red chains and
+costs every order-sensitive green chain, the majority); the lever
+that improves both directions is critical-path suite slimming. The orderings
+below spell the generic target name (`make sums && make test
+&& …`); the flag rides the invocation, not the order. Sequential
+`make test` stays canonical for the release gate and any
+fail-fast-order need; CI lanes never invoke `make test` — each
+suite is its own step in test-unit.yml.
 
 Check-then-commit is only protection if the check can fail the chain.
 
