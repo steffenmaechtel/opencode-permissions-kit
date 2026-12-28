@@ -2067,10 +2067,19 @@ if [ "$(id -u)" = "0" ]; then
 else
     BS1=$(mktemp -d)
     mkdir -p "$BS1/tmp/locked" "$BS1/bin"
-    ln -s /etc/passwd "$BS1/tmp/locked/planted-link"
-    ln -s /etc/passwd "$BS1/tmp/top-link"
+    # Link targets are suite scratch (#1252, was /etc/passwd): the strip
+    # deletes links by type (find -type l -delete), never by target — a
+    # foreign target was fixture noise, a real-tree reference for free.
+    printf 'x\n' >"$BS1/tmp/link-target"
+    ln -s "$BS1/tmp/link-target" "$BS1/tmp/locked/planted-link"
+    ln -s "$BS1/tmp/link-target" "$BS1/tmp/top-link"
     printf 'x\n' >"$BS1/tmp/file.txt"
     chmod 000 "$BS1/tmp/locked"
+    # The find/echo stub-bin links are the controlled-PATH sanctioned
+    # idiom (tests/AGENTS.md: a scratch bin with symlinks to the block's
+    # few externals — the real probe keeps executing; #1252 disposition:
+    # spelling kept, the drive executes through the links and never
+    # asserts through them).
     ln -s /usr/bin/find "$BS1/bin/find"
     ln -s /usr/bin/echo "$BS1/bin/echo"
     BS1_OUT=$(extract_func "$E2ELIB" _e2e_dump_strip >"$BS1/fn.sh" && cd "$BS1" && PATH="$BS1/bin:$PATH" sh -c '. ./fn.sh 2>/dev/null; _e2e_dump_strip "$1"' sh "$BS1/tmp" 2>/dev/null)

@@ -240,6 +240,11 @@ check "legacy: foreign file announced as not kit-owned (#748)" \
     grep -qF "$SDD/opencode is not kit-owned — left untouched." "$WORK/legacy-foreign.err"
 
 # The kit-owned shape: a legacy symlink INTO the legacy conf dir goes.
+# The /etc/opencode/sudoers target literal is a BOUND row (referenced-path
+# rule's subject carve-out, #1252): sudoers_deploy classifies the link
+# against the hard-coded /etc/opencode/ prefix in shipped bytes
+# (sudoers-deploy.sh), so a scratch-owned target would flip the leg into
+# the foreign arm.
 rm -f "${SDD:?}/opencode"
 ln -s /etc/opencode/sudoers "$SDD/opencode"
 _sd_out=$(
@@ -250,7 +255,10 @@ _sd_out=$(
     sudoers_deploy "$TPL" alice
     echo "rc=$?"
 )
-check "legacy: kit symlink to /etc/opencode removed (#748)" test ! -e "$SDD/opencode"
+# lstat, not -e (#1252): -e follows the link, and the target dangles on
+# hosts without the legacy conf — a SURVIVING link passed vacuously
+# there; ! -L reds it on every host.
+check "legacy: kit symlink to /etc/opencode removed (#748)" test ! -L "$SDD/opencode"
 
 # A foreign symlink target is left untouched with the note. The target
 # is the suite's OWN scratch file (#746 b D5): a host path (the first
