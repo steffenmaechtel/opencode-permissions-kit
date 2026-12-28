@@ -29,7 +29,8 @@
 # would fail on the spot, so this is a RATCHET:
 #
 #   - the baseline file next to this test records, per file, the SUM of
-#     characters beyond the limit and the COUNT of offending lines,
+#     bytes beyond the limit (LC_ALL=C -- see the metric note below) and
+#     the COUNT of offending lines,
 #   - any GROWTH fails: a new long line, a new offending file, or an
 #     existing long line getting longer (the sum is monotone -- counting
 #     lines alone would let a monster line grow freely),
@@ -359,6 +360,43 @@ else
 fi
 rm -rf "${T1M:?}"
 
+# The growth-check FAIL row names the metric's unit and recipe — a
+# "chars" wording sends the reader re-measuring with characters and
+# missing their em-dash rows (opk-agent-feedback#291, two em-dash
+# instances: rows of 119 characters reddening at 121 bytes). Executes
+# the red path in a minimal mirror: a planted over-limit file, an
+# EMPTY baseline (no stale rows to mask the growth red), the growth
+# row's own bytes asserted. The pin greps the OUTPUT, never the
+# suite's own source — a source pin for this wording would match its
+# own argument line (the construct-pin self-match trap,
+# agent/conventions.md "Source-counting pins"). The mirror run sets
+# LL_SKIP_GROWTH_LEG=1: this leg runs the suite PLAIN (the T1M legs
+# above run --regen, which exits before them), so an unguarded mirror
+# would recurse into itself — the env seam is the depth bound, and it
+# carries a non-empty value (the :- consumption rule).
+if [ -z "${LL_SKIP_GROWTH_LEG:-}" ]; then
+    T1G="$(work_new)" || {
+        echo "line length ratchet: FAILED (scratch creation failed, TMPDIR=${TMPDIR:-unset})" >&2
+        exit 1
+    }
+    mkdir -p "$T1G/tests/unit/lib" "$T1G/files/x"
+    cp "$_t1_dir/test-line-length.sh" "$T1G/tests/unit/"
+    cp "$_t1_dir/lib/harness.sh" "$T1G/tests/unit/lib/"
+    : >"$T1G/tests/unit/line-length-baseline.txt"
+    chmod 664 "$T1G/tests/unit/line-length-baseline.txt"
+    printf 'printf "%%s" "%s"\n' "$_longline" >"$T1G/files/x/over.sh"
+    _g_rc=0
+    _g_out=$(cd "$T1G" && LL_SKIP_GROWTH_LEG=1 sh tests/unit/test-line-length.sh 2>&1) || _g_rc=$?
+    if [ "$_g_rc" -eq 1 ] &&
+        printf '%s' "$_g_out" | grep -qF '1 new line(s) over 120 bytes' &&
+        printf '%s' "$_g_out" | grep -qF 'the leading-whitespace strip; not in the baseline'; then
+        echo "  probe ok: growth FAIL row names the unit and the recipe (opk-agent-feedback#291)"
+    else
+        echo "  PROBE BROKEN: growth-row wording rc=$_g_rc tail='$(printf '%s' "$_g_out" | tail -8 | tr '\n' '|')' (opk-agent-feedback#291)" >>"$TMP_PROBE"
+    fi
+    rm -rf "${T1G:?}"
+fi
+
 # Current state: "path sum count" for every scope file with excess > 0.
 # Paths in this repo contain no spaces (word-splitting over find is safe).
 # #818 a T1: an unreadable scope file aborts the walk loud (the rc of
@@ -383,7 +421,8 @@ hints=""
 while read -r path cur_sum cur_cnt; do
     base_sum=$(awk -v p="$path" '$1 == p { print $2 }' "$BASELINE")
     if [ -z "$base_sum" ]; then
-        echo "FAIL $path: $cur_cnt new line(s) over $LIMIT chars (not in the baseline)"
+        echo "FAIL $path: $cur_cnt new line(s) over $LIMIT bytes (LC_ALL=C, after"
+        echo "    the leading-whitespace strip; not in the baseline)"
         rc=1
     elif [ "$cur_sum" -gt "$base_sum" ]; then
         echo "FAIL $path: long lines grew (excess $cur_sum > baseline $base_sum)"
