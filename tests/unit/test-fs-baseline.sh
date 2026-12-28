@@ -2218,15 +2218,13 @@ fi
 # procps-ng 4.0.4, live-group and ESRCH arms) — so a stripped separator
 # silently restores the #1247 mask: the chain reads the middle leg as
 # success and the PID-only leg 3 sits unreachable again, green under
-# every assert above. Needle assembled at runtime so this pin's own
-# lines cannot self-match.
+# every assert above. check_live strips comments before the grep
+# (#460): a commented-out leg stops matching — the survivor trap a
+# raw "$0" grep kept open (#1249 b B1). Needle assembled at runtime so
+# this pin's own lines cannot self-match.
 _1247_n1='/bin/kill -INT '
 _1247_n2=--
-if grep -qF "$_1247_n1$_1247_n2" "$0"; then
-    pass "#1247: the W23 /bin/kill leg spells the procps -- separator"
-else
-    fail "#1247: the W23 /bin/kill leg lost its -- separator (the rc-0 bare-negative mask returns)"
-fi
+check_live "#1247: the W23 /bin/kill leg spells the procps -- separator" "$0" -qF "$_1247_n1$_1247_n2"
 
 # --- 11f. a broken python3 names its problem above the warn (#244 c S3) ---------------
 # The probe's rerun (the installer gate's #244 b-S2 shape): a
