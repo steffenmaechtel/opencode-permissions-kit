@@ -1412,9 +1412,12 @@ fi
 # the rc-loop disposition cites the path-sane whole-home refusal, the
 # jsonc and gitconfig dispositions cite the agent's/developer's own
 # home. The class extends BEYOND this file — the gitconfig-carrier
-# reads in uninstall-core/doctor-core/git-heal-core carry neither gate
-# nor marker and are collected in the round c ledger (#1259 c M3), not
-# counted here. The greps below are deliberately UN-RIDDEN
+# reads in uninstall-core/doctor-core/git-heal-core carry no
+# non-regular-refusal gate nor marker (doctor-core and git-heal-core
+# gate on [ -r ], which passes a standing FIFO — the same mixed-combo
+# leak; only uninstall-core is fully ungated) and are collected in the
+# round c ledger (#1259 c M3, refined #1259 d G3), not counted here.
+# The greps below are deliberately UN-RIDDEN
 # (conventions.md "Source-counting pins"): they pin COMMENT literals —
 # the full-line strip rider would delete the very bytes the pin
 # requires and make it unmatchable. Here the comment IS the pinned
@@ -1429,13 +1432,13 @@ if grep -qF '#1180 disposition: rc-hook loop (install side)' "$LIB" &&
 else
     fail "install disposition comments missing or reworded (five sites) (#1180, #1259 a F7 F8, #1259 b M2)"
 fi
-# The default-user read arm's precondition: a presence pin (the M2
-# marker's claim "the arms refuse a standing FIFO at either location"
-# is delivered by THESE bytes — every existing path must be a regular
-# file; deleting the precondition must red; #1259 b M2, reshaped
-# #1259 c Q1).
-check_live "default-user gitconfig read arm both-regular precondition present (#1259 b M2)" "$LIB" \
-    -qF '[ -f "$_du_gcfg_home/.gitconfig" ] ||'
+# The default-user refusal arm's anchor: a presence pin (the M2
+# marker's refusal claim is delivered by THESE bytes — arm 2's
+# conjunction refuses every existing non-regular global-scope path,
+# including the mixed combo the OR shape leaked; deleting arm 2 must
+# red; #1259 b M2, reshaped #1259 c Q1, re-anchored #1259 d G1).
+check_live "default-user gitconfig refusal arm present (#1259 b M2, re-anchored #1259 d G1)" "$LIB" \
+    -qF '{ [ -e "$_du_gcfg_home/.gitconfig" ] && [ ! -f "$_du_gcfg_home/.gitconfig" ]; } ||'
 check_live "default-user gitconfig non-regular skip row renders the home twin (#1259 c Q2)" "$LIB" \
     -qF 'a developer gitconfig location is not a regular file ($_du_gcfg_home_disp)'
 check_live "default-user gitconfig not-yet row renders the home twin (#1259 c Q4)" "$LIB" \

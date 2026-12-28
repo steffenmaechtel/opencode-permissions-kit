@@ -453,16 +453,17 @@ do_plan_phase() {
     }
     # #1180 disposition: default-user gitconfig backup read — the arms
     # refuse a standing FIFO at EITHER global-scope location (every
-    # existing path must be a regular file; a symlink to a FIFO refuses
-    # too). The OR-shaped alternative leaks the mixed combo — fifo
-    # .gitconfig + regular XDG config passes the OR and git opens the
-    # fifo (probed rc 124, #1259 c Q1); the agent-user twin's OR-shaped
-    # gate carries that leak pre-existing, collected in the round c
-    # ledger. The swap race hangs the root run through an
-    # agent-principal read (hang-only, the developer's own home, one
-    # spawn window). Accepted residual, the rc loops' rationale. The
-    # agent-user twin's marker rode wave a (#1259 b M2: this
-    # DEFAULT_USER twin had neither gate nor marker).
+    # existing path must resolve to a regular file — a symlink to a
+    # regular file passes and is read through, the accepted pre-existing
+    # shape; a symlink to a FIFO refuses). The OR-shaped alternative
+    # leaks the mixed combo — fifo .gitconfig + regular XDG config
+    # passes the OR and git opens the fifo (probed rc 124, #1259 c Q1);
+    # the agent-user twin's OR-shaped gate carries that leak
+    # pre-existing, collected in the round c ledger. The swap race hangs
+    # the root run through an agent-principal read (hang-only, the
+    # developer's own home, one spawn window). Accepted residual, the rc
+    # loops' rationale. The agent-user twin's marker rode wave a
+    # (#1259 b M2: this DEFAULT_USER twin had neither gate nor marker).
     _du_gcfg_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
     _du_gcfg_home_disp="$(printf '%s' "$_du_gcfg_home" | tr -c 'A-Za-z0-9_./-' '?')"
     if [ -z "$_du_gcfg_home" ]; then
@@ -472,7 +473,7 @@ do_plan_phase() {
         { [ -e "$_du_gcfg_home/.config/git/config" ] &&
             [ ! -f "$_du_gcfg_home/.config/git/config" ]; }; then
         ui_detail "a developer gitconfig location is not a regular file ($_du_gcfg_home_disp)""\
- — skipped (planted FIFO class)"
+ — skipped"
         log "developer gitconfig backup skipped: non-regular global-scope file"
     elif [ -f "$_du_gcfg_home/.gitconfig" ] || [ -f "$_du_gcfg_home/.config/git/config" ]; then
         # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
