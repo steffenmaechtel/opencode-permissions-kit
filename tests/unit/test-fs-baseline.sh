@@ -79,6 +79,13 @@ ln -s /etc/hostname "$WORK/proj/link-out"
 chmod 700 "$WORK/proj" "$WORK/proj/sub" "$WORK/proj/.git"
 chmod 600 "$WORK/proj/file.txt" "$WORK/proj/.git/config"
 
+# The foreign target's group is captured BEFORE the run (#1178 T2): the
+# assert below compares the target against its own pre-run value — never
+# against the suite group — so the leg stays host-independent (a target
+# that already carries the suite group, e.g. root-run containers, must
+# not red it).
+LINK_OUT_GRP_BEFORE="$(stat -L -c %G "$WORK/proj/link-out" 2>/dev/null || true)"
+
 OUT="$(FS_SUDO="" sh -c '. "$1" && fs_baseline_root "$2" "$3"' _ "$LIB" "$WORK/proj" "$GRP" 2>&1)"
 
 # --- 1. final state -------------------------------------------------------------
@@ -1084,13 +1091,15 @@ fi
 rm -rf "$HG" "$HGS" "$HGF" "$HGFSTUB" "$HGF2" "$HGF2STUB" "$HGF3" "$HGF3STUB"
 
 # A bare `chgrp <link>` follows the TARGET; chgrp -R (the old code) did
-# not. The pass must skip symlinks entirely — the link's TARGET (here a
-# root-owned system file) keeps its group. NB: plain stat(1) lstats a
-# symlink, -L dereferences.
-if [ "$(stat -L -c %G "$WORK/proj/link-out" 2>/dev/null)" != "$GRP" ]; then
+# not. The pass must skip symlinks entirely — the link's TARGET (a real
+# system file outside the tree, whatever group the host carries) keeps
+# its group. NB: plain stat(1) lstats a symlink, -L dereferences. The
+# comparison is capture-before/compare-after against the pre-run value
+# (#1178 T2), never against the suite group.
+if [ "$(stat -L -c %G "$WORK/proj/link-out" 2>/dev/null)" = "$LINK_OUT_GRP_BEFORE" ]; then
     pass "symlink target untouched (outside the tree, group kept)"
 else
-    fail "symlink target untouched (target group became $GRP)"
+    fail "symlink target untouched (target group changed from ${LINK_OUT_GRP_BEFORE:-<uncaptured>})"
 fi
 
 # --- 3. progress output (issue #14) ----------------------------------------------

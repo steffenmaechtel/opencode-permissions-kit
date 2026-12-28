@@ -1650,7 +1650,8 @@ _d5_run() { # $1 = extra driver prelude (optional); sets _d5_out / _d5_rc
         SYSTEM_BIN="$2/candidate"
         log() { echo "log: $*"; }
         ui_warn() { echo "warn: $*"; }
-        ui_success() { :; }
+        # channel open (#1178 T4): a silenced channel would hide a false stamp claim
+        ui_success() { echo "success: $*"; }
         ui_detail() { :; }
         sudo() { [ "${1:-}" = pkill ] && return 0; "$@"; }
         '"$1"'
@@ -1695,8 +1696,9 @@ _d5_stamp="$(grep -cF 'OPENCODE_MAJOR=' "$_d5conf/install.conf" || true)"
 if [ "$_d5_rc" -eq 2 ] &&
     printf '%s\n' "$_d5_out" | grep -qF 'error: OPENCODE_MAJOR stamp write failed' &&
     [ "$_d5_stamp" = 0 ] &&
-    ! printf '%s\n' "$_d5_out" | grep -qF 'install.conf stamped'; then
-    pass "binary stamp: a failing append returns 2 named, no false stamp claim (#902 D5)"
+    ! printf '%s\n' "$_d5_out" | grep -qF 'install.conf stamped' &&
+    ! printf '%s\n' "$_d5_out" | grep -qF 'success:'; then
+    pass "binary stamp: a failing append returns 2 named, no false stamp claim (#902 D5, #1178 T4)"
 else
     fail "stamp append failure must return 2 named (rc=$_d5_rc stamp=$_d5_stamp out=$_d5_out) (#902 D5)"
 fi
