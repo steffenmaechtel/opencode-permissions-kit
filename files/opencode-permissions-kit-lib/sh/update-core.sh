@@ -575,6 +575,17 @@ update_redeploy_shell_hooks() {
             ui_detail "reinstall from your normal user: opk update cannot fix this"
             log "shell-startup hooks skipped: DEFAULT_USER=$DEFAULT_USER is uid 0"
         elif [ -d "$DEFAULT_HOME" ]; then
+            # #1180 disposition: rc-hook loop (update side) — the gate→read
+            # windows below (each spans one sudo spawn) accept a regular→FIFO
+            # swap hang: a root grep or cp on the pipe blocks, the run hangs
+            # visibly, Ctrl-C recovers — no steering, no escalation, no code
+            # exec. Accepted residual because the operands are home children:
+            # only a whole-home row covers them, and that is refused for new
+            # registrations since #1210 (path-sane.sh refuses the whole home
+            # naming exactly these startup files), so a current-registration
+            # agent cannot reach them; the exposure left is pre-#1210 persisted
+            # whole-home baselines. The #986 gates below stay the answer to the
+            # steering class; the hang class is accepted here, not fixed.
             for cf in "$DEFAULT_HOME/.bashrc" "$DEFAULT_HOME/.zshrc" "$DEFAULT_HOME/.profile"; do
                 [ -f "$cf" ] || continue
                 # Dev-side link gate (issue #986 — the install-loop twin,

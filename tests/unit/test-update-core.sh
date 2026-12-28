@@ -1375,6 +1375,19 @@ else
     fail "chain-gate refusal must skip the rc write loud (out=$_rcq_out) (#986)"
 fi
 
+# --- #1180 disposition: the update rc loop's accepted FIFO-swap hang is documented
+# The rationale rides the loop at the site (the #428 disposition
+# idiom): window shape, reachability (the whole-home refusal names
+# exactly these startup files), impact. Deliberately UN-RIDDEN
+# (conventions.md "Source-counting pins"): the pinned bytes are a
+# COMMENT — the strip rider would delete exactly them; the comment IS
+# the pinned construct, inverted by design.
+if grep -qF '#1180 disposition: rc-hook loop (update side)' "$LIB"; then
+    pass "update rc-loop disposition documented at the site (#1180)"
+else
+    fail "update rc-loop disposition comment missing or reworded (#1180)"
+fi
+
 # --- #895 a A2: the coexisting-spellings dedupe converges to ONE line ---------
 # The #881 WO-1 claim on the reflowed arms: a rc carrying BOTH spellings
 # (reachable via the pre-0.0.29 re-install shape) rewrites into two identical

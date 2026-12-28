@@ -1670,6 +1670,22 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
  home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
                     src=""
                 fi
+                # Issue #1180 regularity arm (the link arm's twin): the
+                # chain walk is file-type-blind — a regular→FIFO swap
+                # landing in the selection→copy window passes it and the
+                # staged_write cp blocks on the pipe forever (root read,
+                # no writer; the .local registration class makes the CA
+                # path agent-reachable under current discipline). The
+                # leaf type is re-read in the same moment as the link
+                # leg, immediately before the copy arm: both CA files
+                # must be regular files NOW.
+                if [ ! -f "$src/rootCA.pem" ] || [ ! -f "$src/rootCA-key.pem" ]; then
+                    ui_warn "mkcert: a developer CA file is not a regular file before the copy""\
+ (a planted FIFO passes the chain walk and the copy would block on it)""\
+ — the developer CA is not reused"
+                    log "mkcert CA reuse skipped: exec-time regularity recheck tripped for $src"
+                    src=""
+                fi
             fi
             if [ -n "$src" ]; then
                 # No && chain: a mid-chain failure silently skipped the chmod 600
@@ -2175,6 +2191,24 @@ pickup_source_sane() {
  home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update);""\
  not picking up an agent-replaceable binary source"
         log "binary pickup skipped (link in the chain or gate unavailable): $_pss_loc_disp"
+        return 1
+    fi
+    # Issue #1180: a non-regular leaf is not a binary. A planted FIFO
+    # passes the [ -x ] candidate gate and every stat arm below (mode
+    # and uid are file-type-blind) and the privileged copy then blocks
+    # on the pipe forever — a standing plant needs no race timing at
+    # all. Classify the leaf type in the same breath as the walk's
+    # verdict, before any later arm dereferences the path: a FIFO is
+    # refused whatever owns it. Leaf LINKS need no leg here — the walk
+    # above refuses every in-home link, and an out-of-home leaf link
+    # (distro/alternatives spellings of the system candidates) is
+    # root-managed: the walker passes it unwalked by contract and its
+    # target is not agent-replaceable either way.
+    if ! [ -f "$_pss_loc" ]; then
+        ui_warn "skip $_pss_loc_disp — the source is not a regular file (a planted FIFO or""\
+ other special file passes [ -x ] and the stat arms, and the copy would block on it)""\
+ — the official installer fetch is the trusted source"
+        log "binary pickup skipped (non-regular leaf): $_pss_loc_disp"
         return 1
     fi
     case "$_pss_loc" in
@@ -2763,6 +2797,17 @@ do_deploy_phase() {
     _rc_cleaned=0
     _rc_files=0
     _rc_skipped=0
+    # #1180 disposition: rc-hook loop (install side) — the gate→read
+    # windows below (each spans one sudo spawn) accept a regular→FIFO
+    # swap hang: a root grep or cp on the pipe blocks, the run hangs
+    # visibly, Ctrl-C recovers — no steering, no escalation, no code
+    # exec. Accepted residual because the operands are home children:
+    # only a whole-home row covers them, and that is refused for new
+    # registrations since #1210 (path-sane.sh refuses the whole home
+    # naming exactly these startup files), so a current-registration
+    # agent cannot reach them; the exposure left is pre-#1210 persisted
+    # whole-home baselines. The #986 gates below stay the answer to the
+    # steering class; the hang class is accepted here, not fixed.
     for cf in "$DEV_HOME/.bashrc" "$DEV_HOME/.zshrc" "$DEV_HOME/.profile"; do
         if [ -f "$cf" ]; then
             # Dev-side link gate (issue #986 — the #960 wave's policy
@@ -3770,6 +3815,14 @@ do_deploy_phase() {
         # be silently ignored: re-render from the template with the
         # chosen SECURE_GIT state — same semantics as `config.sh
         # git-config on|off` — with a backup of the previous file.
+        # #1180 disposition: jsonc re-install backup — the elif chain's
+        # grep above opens the classification window: a regular→FIFO
+        # swap landing before the backup cp makes the root cp block on
+        # the pipe (visible hang, Ctrl-C recovers). Accepted residual:
+        # a standing FIFO never reaches this arm (the fresh-install arm
+        # above matches first and its staged write replaces the pipe),
+        # the operand is the agent's own home, and the window is one
+        # spawn wide.
         if sudo cp /home/opencode/.config/opencode/opencode.jsonc "$BACKUP_DIR/opencode.jsonc-existing" 2>/dev/null; then
             _occ_bk="backup saved"
         else
