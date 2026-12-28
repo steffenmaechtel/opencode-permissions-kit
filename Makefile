@@ -516,8 +516,13 @@ release-sums:
 # no root). CI uses this too -- the Makefile is the one source of the
 # version pin. Fail-loud + atomic (review a B1/B2, #301): every failure
 # edge exits 1 explicitly (the trailing PATH-note case must never zero a
-# failed run), and the download lands on a temp name -- a broken
-# transfer never truncates an existing install in place. The artifact
+# failed run), and the download lands on an atomic temp -- a broken
+# transfer never truncates an existing install in place. The temp name
+# is mktemp-random (#1176): a PID-predictable name in the agent-owned
+# bin dir is a symlink-plant target (curl -o writes through a planted
+# link, clobbering the victim), so the chmod/exec/mv acts carry
+# [ -L ] rechecks pairing their windows -- the sums recipe /
+# rules-audit #969 B4 shape; rm removes the link only. The artifact
 # digest is verified against the SHFMT_SHA256_* pins BEFORE the binary
 # is ever executed (#485 F28): --version alone is a probe a compromised
 # release can satisfy. SHFMT_BIN_DIR
@@ -526,7 +531,9 @@ release-sums:
 # keeps the empty value, mkdir errors -- review b D6) and a stale-temp
 # sweep at the start clears orphans from interrupted runs, age-guarded
 # (review b D7 + c F3): only temps older than 30 minutes match, so a
-# concurrent run's in-flight temp (seconds old) is never swept.
+# concurrent run's in-flight temp (seconds old) is never swept. Belt
+# after #1176: the mktemp failure arms remove their temps, but a temp
+# stranded by SIGKILL has no failure arm to remove it.
 #
 # Verify-and-noop (#867): an existing binary whose sha256 matches the
 # platform pin skips the download entirely -- CI caches the installed
@@ -562,7 +569,10 @@ install-shfmt:
 		fi; \
 	fi; \
 	find "$$bin" -name '.shfmt.tmp.*' -mmin +30 -delete 2>/dev/null || true; \
-	tmp="$$bin/.shfmt.tmp.$$"; \
+	if ! tmp="$$(mktemp "$$bin/.shfmt.tmp.XXXXXX")"; then \
+		echo "error:  mktemp failed for the shfmt download temp (is $$bin writable?) -- cannot install"; \
+		exit 1; \
+	fi; \
 	echo "downloading shfmt v$(SHFMT_VERSION) ($$plat) -> $$bin/shfmt"; \
 	curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors -o "$$tmp" \
 		"https://github.com/mvdan/sh/releases/download/v$(SHFMT_VERSION)/shfmt_v$(SHFMT_VERSION)_$$plat" \
@@ -586,8 +596,18 @@ install-shfmt:
 		echo "        update the SHFMT_SHA256_* pins if the release legitimately changed."; \
 		exit 1; \
 	fi; \
+	if [ -L "$$tmp" ]; then \
+		rm -f "$$tmp"; \
+		echo "error:  the shfmt download temp turned into a symlink mid-fetch -- not installing"; \
+		exit 1; \
+	fi; \
 	chmod +x "$$tmp" || { rm -f "$$tmp"; exit 1; }; \
 	"$$tmp" --version >/dev/null || { rm -f "$$tmp"; echo "error: downloaded shfmt failed its --version probe"; exit 1; }; \
+	if [ -L "$$tmp" ]; then \
+		rm -f "$$tmp"; \
+		echo "error:  the shfmt download temp turned into a symlink mid-install -- not installing"; \
+		exit 1; \
+	fi; \
 	mv -f "$$tmp" "$$bin/shfmt" || { rm -f "$$tmp"; exit 1; }; \
 	"$$bin/shfmt" --version
 # No trailing PATH-note case (round d H1): the resolver export above
