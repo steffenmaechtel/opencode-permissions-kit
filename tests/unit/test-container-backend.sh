@@ -663,6 +663,51 @@ else
     check "allocate_range extractable (#211 a F16)" false
 fi
 
+# --- dot-bearing user must not false-match a near-name entry (#1175 W6) ------
+# allocate_range grepped `^${user}:` with the conf value as the REGEX: the
+# shape gate admits interior dots (A-Za-z0-9_.-), so user `opencode.test`
+# compiled a wildcard and matched a foreign `opencode-test:` line — the
+# false "already has an entry" skipped the allocation and the rootless
+# daemon failed far from the cause. Pin: the REAL function (the F16
+# extract model above) against a scratch file holding the foreign
+# near-name entry — the dot user must get its own range appended. The
+# exact-entry control must keep its line WITHOUT a duplicate (an
+# over-escape regression would allocate a second range).
+_w6_fn="$(extract_func "$SETUP" allocate_range)"
+if [ -n "$_w6_fn" ]; then
+    check "allocate_range extractable (#1175 W6)" true
+    W6="$(work_new)"
+    printf 'opencode-test:100000:65536\n' >"$W6/subuid"
+    _w6_rc=0
+    W6FILE="$W6/subuid" sh -c '
+        log() { :; }
+        eval "$1"
+        allocate_range "$W6FILE" opencode.test
+    ' sh "$_w6_fn" >/dev/null 2>&1 || _w6_rc=$?
+    _w6_alloc=$(grep -c '^opencode\.test:165536:65536$' "$W6/subuid" 2>/dev/null || true)
+    if [ "$_w6_rc" -eq 0 ] && [ "$_w6_alloc" = "1" ]; then
+        check "dot user allocates past a near-name entry (#1175 W6)" true
+    else
+        check "dot user allocates past a near-name entry (rc=$_w6_rc alloc=$_w6_alloc) (#1175 W6)" false
+    fi
+    printf 'opencode.test:100000:65536\n' >"$W6/subuid"
+    _w6_rc=0
+    W6FILE="$W6/subuid" sh -c '
+        log() { :; }
+        eval "$1"
+        allocate_range "$W6FILE" opencode.test
+    ' sh "$_w6_fn" >/dev/null 2>&1 || _w6_rc=$?
+    _w6_keep=$(grep -c 'opencode\.test' "$W6/subuid" 2>/dev/null || true)
+    if [ "$_w6_rc" -eq 0 ] && [ "$_w6_keep" = "1" ]; then
+        check "dot user's exact entry is kept without a duplicate (#1175 W6 control)" true
+    else
+        check "dot user's exact entry is kept without a duplicate (rc=$_w6_rc lines=$_w6_keep) (#1175 W6 control)" false
+    fi
+    rm -rf "$W6"
+else
+    check "allocate_range extractable (#1175 W6)" false
+fi
+
 # pr-00263 a F13 + d W4: the daemon-start rc decides the ready message
 # — a failed start must WARN, not read as ready; the socket var still
 # prints for the caller (the wrapper re-probes every session start).

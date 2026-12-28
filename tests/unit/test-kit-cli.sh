@@ -742,7 +742,7 @@ check "openchamber-secure prints the restart hint on every completing path (0.0.
 OCS="$WORK/oc-s2"
 mkdir -p "$OCS"
 _ocs_tail="$(sed -n '/^    _oc_home=\$(getent passwd/,/^}/p' "$OCCORE" | sed '$d')"
-_ocs_drv() { # <home> <yes|ask> <bypass|nobypass>
+_ocs_drv() { # <home> <yes|ask> <bypass|nobypass> [rmfail]
     timeout 10 sh -c '
         OCS_HOME="$1"
         ui_error() { echo "error: $*" >&2; }
@@ -755,14 +755,20 @@ _ocs_drv() { # <home> <yes|ask> <bypass|nobypass>
             [ "$1" = passwd ] && [ "$2" = ocsdev ] &&
                 printf "x:x:1000:100::%s:/bin/sh\n" "$OCS_HOME"
         }
-        oc_bypass_bin() { [ "$OCS_BYPASS" = 1 ]; }
+        # Regular-file requirement modeled (#1175 W7): the stub asks the
+        # same [-f] the real helper does, so absent paths classify rc 1
+        # and the removal legs exercise real planted files.
+        oc_bypass_bin() { [ -f "$1" ] && [ "$OCS_BYPASS" = 1 ]; }
         OCS_BYPASS=0
         [ "$3" = bypass ] && OCS_BYPASS=1
         OC_YES=false
         [ "$2" = yes ] && OC_YES=true
         _oc_duser=ocsdev
-        eval "$4"
-    ' sh "$1" "$2" "$3" "$_ocs_tail" 2>&1
+        if [ "$4" = rmfail ]; then
+            rm() { return 1; }
+        fi
+        eval "$5"
+    ' sh "$1" "$2" "$3" "${4:-}" "$_ocs_tail" 2>&1
 }
 # FIFO arm — the planted standing file, no bypass binaries: the root
 # run completes (rc 0, never 124) and the skip is loud down to the
@@ -827,11 +833,14 @@ else
 fi
 # Recheck arm — the issue's second grep site: binaries present, the
 # consent answered --yes, the FIFO sits at the settings path. The
-# binaries are removed, the post-consent recheck skips instead of
-# hanging (pre-fix this leg blocked forever at the recheck grep).
+# binaries are removed (real regular files now, #1175 W7), the
+# post-consent recheck skips instead of hanging (pre-fix this leg
+# blocked forever at the recheck grep).
 OCSW="$OCS/recheck"
-mkdir -p "$OCSW/.config/openchamber"
+mkdir -p "$OCSW/.config/openchamber" "$OCSW/.opencode/bin"
 mkfifo "$OCSW/.config/openchamber/settings.json"
+printf 'bypass\n' >"$OCSW/.opencode/bin/opencode"
+printf 'bypass\n' >"$OCSW/.opencode/bin/opencode2"
 _ocs_rc=0
 _ocs_out="$(_ocs_drv "$OCSW" yes bypass)" || _ocs_rc=$?
 if [ "$_ocs_rc" -eq 0 ] &&
@@ -841,6 +850,24 @@ if [ "$_ocs_rc" -eq 0 ] &&
     pass "openchamber: the post-consent recheck skips a planted FIFO instead of hanging (#1000 S2)"
 else
     fail "openchamber recheck arm (rc=$_ocs_rc got: $_ocs_out) (#1000 S2)"
+fi
+# Survivor arm (#1175 W7): a failing rm (stubbed rc 1 — any real cause:
+# the old directory plant, permissions) must not print the success row
+# over the surviving plant. The post-removal recheck re-asks the
+# classification, the survivor names itself in the error row and the
+# run exits 1 (the settings failure arm's rc shape).
+OCSX="$OCS/survivor"
+mkdir -p "$OCSX/.opencode/bin"
+printf 'plant\n' >"$OCSX/.opencode/bin/opencode"
+printf 'plant\n' >"$OCSX/.opencode/bin/opencode2"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSX" yes bypass rmfail)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 1 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'error: bypass binaries survived removal' &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'success: bypass binaries removed'; then
+    pass "openchamber: a surviving plant fails the run, no success row overclaim (#1175 W7)"
+else
+    fail "openchamber survivor arm (rc=$_ocs_rc got: $_ocs_out) (#1175 W7)"
 fi
 
 # unknown flag for openchamber-secure aborts before elevation (runs as

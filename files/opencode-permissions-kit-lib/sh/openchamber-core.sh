@@ -257,6 +257,21 @@ openchamber_core() {
         oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn" &&
             rm -f "$_oc_home/.opencode/bin/$_ocn"
     done
+    # Post-removal recheck (#1175 W7, the settings-side idiom below):
+    # the old success row was unconditional — a surviving plant (a
+    # failed rm: permissions, a race under the prompt) printed over
+    # it. The same classification re-asks the paths; a survivor names
+    # itself and fails the run (the settings failure arm's shape).
+    _oc_bins_left=""
+    for _ocn in opencode opencode2; do
+        oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn" &&
+            _oc_bins_left="$_oc_bins_left $_oc_home/.opencode/bin/$_ocn"
+    done
+    if [ -n "$_oc_bins_left" ]; then
+        ui_error "bypass binaries survived removal:${_oc_bins_left}"
+        ui_error "remove them by hand, then re-run: sudo opk openchamber-secure"
+        exit 1
+    fi
     ui_success "bypass binaries removed (if present)"
     # Reclassified at the recheck (#1000 S2): the consent prompt sat
     # between the first scan and here — the path's state can have

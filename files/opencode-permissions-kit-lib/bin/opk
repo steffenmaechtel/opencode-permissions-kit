@@ -157,8 +157,12 @@ fi
 # doctrine); a name-shaped plant classifies kit too (name-only
 # classification, accepted deliberately — the removal is consent-gated
 # with default n; the listing itself renders unconditionally).
+# Regular files only (#1175 W7): a directory named opencode cannot
+# shadow the wrapper, and rm -f on one fails rc 1 ("Is a directory") —
+# the old existence-only probe classified it anyway and the removal
+# reported success over the surviving plant.
 oc_bypass_bin() { # <path> -> rc 0 when the path is a bypass binary
-    [ -e "$1" ] || return 1
+    [ -f "$1" ] || return 1
     if [ -L "$1" ]; then
         case "$(readlink -f "$1" 2>/dev/null || echo "$1")" in
             */opencode-permissions-kit/bin/opencode-as-opencode) return 1 ;;
