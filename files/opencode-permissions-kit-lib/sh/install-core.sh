@@ -2813,7 +2813,7 @@ do_deploy_phase() {
     _rc_skipped=0
     # #1180 disposition: rc-hook loop (install side) — the gate→read
     # windows below (each spans one sudo spawn) accept a regular→FIFO
-    # swap hang: a root grep, cp or tee -a on the pipe blocks, the run
+    # swap hang: a root grep, sed, cp or tee -a on the pipe blocks, the run
     # hangs visibly, Ctrl-C recovers — no steering, no escalation, no
     # code exec. Accepted residual because the operands are home
     # children: only a whole-home row covers them, and that is refused
