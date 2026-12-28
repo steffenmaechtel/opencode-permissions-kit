@@ -226,12 +226,12 @@ kit's own test scripts. Style is not a review topic: the gate
   Measure with the ratchet's own shape before wrapping or claiming
   the ratchet forced it:
   `LC_ALL=C awk '{ sub(/^[[:space:]]+/, "") } length > 120'`
-  (markdown scope additionally strips the YAML frontmatter block —
-  the suite header's rule: frontmatter is data, not prose; probed
-  2026-12-28; opk-agent-feedback#291, three sessions — the wrap
-  refutation in PR #1058's round a, the two em-dash reports in the
-  issue's confirming comments: rows of 119 characters reddening at
-  121 bytes).
+  (markdown scope additionally strips the YAML frontmatter block
+  when the block closes — the suite header's rule: frontmatter is
+  data, not prose; probed 2026-12-28; opk-agent-feedback#291,
+  three sessions — the wrap refutation in PR #1058's round a, the
+  two em-dash reports in the issue's confirming comments: rows of
+  119 characters reddening at 121 bytes).
 
 ## Shell security (untrusted input)
 
@@ -490,7 +490,7 @@ pin's own line sits outside the span — the w5_run extraction in
 test-opencode-as-opencode.sh, #1226 b R5). Indenting the needle
 does not help a -F match — it is a substring match, and the pin's
 own line is itself indented (pr-01226's indent attempt, reported in
-the issue's confirming comment, failed identically). The
+opk-agent-feedback#351's confirming comment, failed identically). The
 absence-pin twin, a self-referential needle whose only hit is the
 pin's own line, reds forever instead — same family, split-needle
 workaround, detection-vs-deletion there, existence-vs-deletion here

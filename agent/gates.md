@@ -73,8 +73,7 @@ stays meaningful under -j — it governs dispatch order and detection
 time, never the paid prefix — and reordering heavyweights-last is
 net negative on arithmetic (it buys only on early-red chains and
 costs every order-sensitive green chain, the majority); the lever
-that improves
-both directions is critical-path suite slimming. The orderings
+that improves both directions is critical-path suite slimming. The orderings
 below spell the generic target name (`make sums && make test
 && …`); the flag rides the invocation, not the order. Sequential
 `make test` stays canonical for the release gate and any
