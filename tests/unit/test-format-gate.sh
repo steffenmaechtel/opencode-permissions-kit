@@ -386,7 +386,7 @@ OKSTUB
         Makefile -qF 'mktemp "$$bin/.shfmt.tmp.XXXXXX"'
     _n_recheck="$(live_src Makefile | grep -cF '[ -L "$$tmp" ]')"
     if [ "$_n_recheck" = 2 ]; then
-        pass "install-shfmt carries both [ -L ] rechecks guarding the chmod and mv acts (#1176)"
+        pass "install-shfmt [ -L ] recheck count holds at 2 (#1176)"
     else
         fail "install-shfmt [ -L ] recheck count drifted: $_n_recheck of 2 (#1176)"
     fi
