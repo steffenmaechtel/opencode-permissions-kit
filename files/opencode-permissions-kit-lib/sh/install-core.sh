@@ -466,6 +466,10 @@ do_plan_phase() {
     # install), and a userdel-without-`-r` leaves the home behind.
     # Both of git's global-scope locations count; the skip log names
     # what was actually checked.
+    # #1180 disposition: gitconfig backup read — the entry [ -f ]
+    # refuses a standing FIFO; the swap race hangs the root run through
+    # an agent-principal read (hang-only, the agent's own home, one
+    # spawn window). Accepted residual, the rc loops' rationale.
     _oc_gcfg_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
     if [ -n "$_oc_gcfg_home" ] &&
         { [ -f "$_oc_gcfg_home/.gitconfig" ] || [ -f "$_oc_gcfg_home/.config/git/config" ]; }; then
@@ -1678,8 +1682,13 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
                 # path agent-reachable under current discipline). The
                 # leaf type is re-read in the same moment as the link
                 # leg, immediately before the copy arm: both CA files
-                # must be regular files NOW.
-                if [ ! -f "$src/rootCA.pem" ] || [ ! -f "$src/rootCA-key.pem" ]; then
+                # must be regular files NOW. The own [ -n "$src" ] guard
+                # keeps the arm silent after a link-arm trip (#1259 a F1):
+                # a cleared source must never re-classify — the arm would
+                # otherwise stat /rootCA.pem and render a false FIFO claim
+                # beside the link row.
+                if [ -n "$src" ] &&
+                    { [ ! -f "$src/rootCA.pem" ] || [ ! -f "$src/rootCA-key.pem" ]; }; then
                     ui_warn "mkcert: a developer CA file is not a regular file before the copy""\
  (a planted FIFO passes the chain walk and the copy would block on it)""\
  — the developer CA is not reused"
@@ -2580,6 +2589,11 @@ do_deploy_phase() {
                     # pr-00263 d W1 (the a F6 class sweep): the branch-b
                     # backup observes the copy — a failed cp degrades the
                     # announce and feeds the summary row, no false claim.
+                    # #1180 disposition: b-arm binary backup — standing
+                    # FIFOs never reach this arm (the pre-prompt gate
+                    # refuses the candidate); the residual menu-latency
+                    # swap hang is accepted (agent-principal cp, hang-
+                    # only, chain dirs content-gated).
                     if cp "$loc" "$BACKUP_DIR/opencode-binary" 2>/dev/null; then
                         _ocb_bk="Backup saved."
                     else
@@ -2799,15 +2813,16 @@ do_deploy_phase() {
     _rc_skipped=0
     # #1180 disposition: rc-hook loop (install side) — the gate→read
     # windows below (each spans one sudo spawn) accept a regular→FIFO
-    # swap hang: a root grep or cp on the pipe blocks, the run hangs
-    # visibly, Ctrl-C recovers — no steering, no escalation, no code
-    # exec. Accepted residual because the operands are home children:
-    # only a whole-home row covers them, and that is refused for new
-    # registrations since #1210 (path-sane.sh refuses the whole home
-    # naming exactly these startup files), so a current-registration
-    # agent cannot reach them; the exposure left is pre-#1210 persisted
-    # whole-home baselines. The #986 gates below stay the answer to the
-    # steering class; the hang class is accepted here, not fixed.
+    # swap hang: a root grep, cp or tee -a on the pipe blocks, the run
+    # hangs visibly, Ctrl-C recovers — no steering, no escalation, no
+    # code exec. Accepted residual because the operands are home
+    # children: only a whole-home row covers them, and that is refused
+    # for new registrations since #1210 (path-sane.sh refuses the whole
+    # home; its refusal row names .bashrc as the example and covers
+    # every home child), so a current-registration agent cannot reach
+    # them; the exposure left is pre-#1210 persisted whole-home
+    # baselines. The #986 gates below stay the answer to the steering
+    # class; the hang class is accepted here, not fixed.
     for cf in "$DEV_HOME/.bashrc" "$DEV_HOME/.zshrc" "$DEV_HOME/.profile"; do
         if [ -f "$cf" ]; then
             # Dev-side link gate (issue #986 — the #960 wave's policy

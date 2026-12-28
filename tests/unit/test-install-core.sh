@@ -1402,21 +1402,25 @@ else
     fail "install rc-hook loop belt wiring incomplete (#986, #1016 a T2)"
 fi
 # --- #1180 disposition markers: the accepted FIFO-swap hangs are documented -------
-# Two accepted residuals carry their rationale AT the site (the #428
-# disposition idiom): the rc-hook loop (install side) and the jsonc
-# re-install backup — each names the window shape, the reachability
-# facts (path-sane.sh's whole-home refusal) and the no-steering/no-
-# escalation impact. The greps below are deliberately UN-RIDDEN
-# (conventions.md "Source-counting pins"): they pin COMMENT literals —
-# the full-line strip rider would delete the very bytes the pin
-# requires and make it unmatchable. Here the comment IS the pinned
-# construct, so the discrimination is inverted by design: deleting a
-# disposition comment reddens.
+# Four accepted residuals carry their rationale AT the site (the #428
+# disposition idiom): the rc-hook loop (install side), the jsonc
+# re-install backup, the gitconfig backup read and the b-arm binary
+# backup — each names the window shape and the no-steering/no-
+# escalation impact; the rc-loop disposition cites the path-sane
+# whole-home refusal, the jsonc and gitconfig dispositions cite the
+# agent's own home (no registration narrows it). The greps below are
+# deliberately UN-RIDDEN (conventions.md "Source-counting pins"): they
+# pin COMMENT literals — the full-line strip rider would delete the
+# very bytes the pin requires and make it unmatchable. Here the
+# comment IS the pinned construct, so the discrimination is inverted
+# by design: deleting a disposition comment reddens.
 if grep -qF '#1180 disposition: rc-hook loop (install side)' "$LIB" &&
-    grep -qF '#1180 disposition: jsonc re-install backup' "$LIB"; then
-    pass "install dispositions documented at both sites (rc-hook loop, jsonc backup) (#1180)"
+    grep -qF '#1180 disposition: jsonc re-install backup' "$LIB" &&
+    grep -qF '#1180 disposition: gitconfig backup read' "$LIB" &&
+    grep -qF '#1180 disposition: b-arm binary backup' "$LIB"; then
+    pass "install dispositions documented at all four sites (#1180, #1259 a F7 F8)"
 else
-    fail "install disposition comments missing or reworded (rc-hook loop, jsonc backup) (#1180)"
+    fail "install disposition comments missing or reworded (four sites) (#1180, #1259 a F7 F8)"
 fi
 # #1016 a T1: the gate's ORDER is load-bearing (a gate below the backup cp
 # reads through a planted link) and invisible to presence greps — pinned by
@@ -2472,8 +2476,9 @@ _MKC_R_OUT=$(
 if printf '%s\n' "$_MKC_R_OUT" | grep -qF 'warn: mkcert: the chain to the developer CA turned into a symlink before the copy' &&
     printf '%s\n' "$_MKC_R_OUT" | grep -qF 'log: mkcert CA reuse skipped: exec-time source recheck tripped' &&
     printf '%s\n' "$_MKC_R_OUT" | grep -qF 'is a symlink inside the developer home' &&
-    printf '%s\n' "$_MKC_R_OUT" | grep -qF 'SRC=[]'; then
-    pass "exec-time source recheck trips after a post-selection link swap: source cleared, loud skip (#1167)"
+    printf '%s\n' "$_MKC_R_OUT" | grep -qF 'SRC=[]' &&
+    ! printf '%s\n' "$_MKC_R_OUT" | grep -qF 'not a regular file'; then
+    pass "exec-time source recheck trips after a post-selection link swap: source cleared, loud skip, ONE row pair (#1167; #1259 a F1)"
 else
     fail "exec-time recheck arm (out=$_MKC_R_OUT) (#1167)"
 fi
@@ -2503,8 +2508,9 @@ fi
 # selection and the copy — the chain walk passes it (file-type-blind),
 # the regularity leg clears the source loud. The drive stats only (the
 # walk and the [ ! -f ] legs never open the path — nothing here can
-# block); the hang point is the staged_write cp, e2e-covered. The rc
-# capture rides the capture-before-branch idiom (rc into a variable
+# block); the hang point is the staged_write cp — the copy path is
+# e2e-covered, the FIFO hang itself has no e2e arm (#1259 a F9). The
+# rc capture rides the capture-before-branch idiom (rc into a variable
 # before the if — never $? inside an if, the fail-loud sweeps' rule).
 rm -f "${_MKC_W:?}/dev3/.local/share/mkcert/rootCA-key.pem"
 mkfifo "${_MKC_W:?}/dev3/.local/share/mkcert/rootCA-key.pem"
@@ -4065,11 +4071,14 @@ fi
 # #1180: a standing mode-700 FIFO at the candidate path passes the
 # [ -x ] gate and every stat arm below (mode and uid are file-type-
 # blind) — the regularity leg refuses it in the same breath as the
-# walk's verdict, BEFORE the ownership arm (the fixture's FIFO is
-# runner-owned, the uid comparison would pass; the leg order is
-# load-bearing for this pin). The gate drive never opens the path —
+# walk's verdict, before the ownership arm. The fixture's FIFO is
+# runner-owned and the ownership arm would pass it under any leg
+# placement — the pin discriminates leg DELETION, not leg order; the
+# fixture's ownership is what isolates the regularity row from the
+# ownership row (#1259 a F6). The gate drive never opens the path —
 # the stat family and the [ ! -f ] leg cannot block — the hang point
-# is the downstream privileged cp (secure-binary.sh), e2e-covered.
+# is the downstream privileged cp (secure-binary.sh): the copy path
+# is e2e-covered, the FIFO hang itself has no e2e arm (#1259 a F9).
 rm -f "${_pss_w:?}/home/.opencode/bin/opencode"
 mkfifo "${_pss_w:?}/home/.opencode/bin/opencode"
 chmod 700 "${_pss_w:?}/home/.opencode/bin/opencode"

@@ -3345,6 +3345,27 @@ if printf '%s' "$_ubs_out" | grep -q '^GATE-ALLOW$'; then
 else
     fail "update binary gate must allow the clean dev-owned source (out=$_ubs_out) (#1007 a A1)"
 fi
+# #1180: a standing mode-700 FIFO at the candidate path passes [ -x ]
+# (the caller's gate) and every stat arm below — the regularity leg
+# refuses it in the same breath as the walk's verdict. The fixture's
+# FIFO is runner-owned and this gate's ownership arm accepts dev OR
+# root, so ownership would pass under any leg placement: the pin
+# discriminates leg DELETION, not leg order (the honest attribution,
+# #1259 a F6's install twin corrected here from the start). The gate
+# drive never opens the path (stat family and [ ! -f ] only — nothing
+# here can block); the hang point is the downstream privileged cp
+# (secure-binary.sh) — the copy path is e2e-covered, the FIFO hang
+# itself has no e2e arm.
+rm -f "${_ubs_w:?}/home/.opencode/bin/opencode"
+mkfifo "${_ubs_w:?}/home/.opencode/bin/opencode"
+chmod 700 "${_ubs_w:?}/home/.opencode/bin/opencode"
+_ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF 'not a regular file'; then
+    pass "update binary gate: a standing mode-700 FIFO refuses loud (#1180, #1259 a F2)"
+else
+    fail "update binary gate must refuse a non-regular (FIFO) leaf (out=$_ubs_out) (#1180, #1259 a F2)"
+fi
 ln -sf "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode/bin/opencode"
 _ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
 if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
