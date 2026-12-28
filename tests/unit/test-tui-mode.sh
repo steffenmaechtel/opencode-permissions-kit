@@ -379,6 +379,7 @@ import importlib.util
 import os
 import sys
 
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("tui_register", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
@@ -465,8 +466,10 @@ check "first-run cli.json parses and carries the plugin entry" \
 # byte-identical. Fault injection cannot ride a fixture (no cli.json
 # content can make json.dump raise) and the mkstemp file is
 # suite-user-owned (fchmod cannot fail as owner), so the deterministic
-# probe imports the module the w5 way (spec import; the module pins
-# dont_write_bytecode, so the files tree stays clean) and patches
+# probe imports the module the w5 way (spec import — the DRIVER pins
+# dont_write_bytecode BEFORE exec_module: get_code's bytecode-cache
+# write precedes the module body, the module's own pin covers only its
+# later parser import (#1261 a A1)) and patches
 # json.dump to raise OSError(ENOSPC) on its first call — the staged
 # rewrite holds the script's only json.dump call. The failing run
 # registers the OTHER plugin literal, so the change detector routes it
@@ -477,6 +480,7 @@ import importlib.util
 import json
 import sys
 
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("tui_register", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
@@ -513,6 +517,21 @@ if [ "$_mw_rc" -eq 1 ] &&
 else
     fail "mid-write temp consumption broken (rc=$_mw_rc out=$_mw_out)"
 fi
+
+# #1261 a A1: both spec-import drivers (w5 + mid-write) pin
+# dont_write_bytecode BEFORE exec_module — get_code's bytecode-cache
+# write precedes the module body, so the module's own body-level flag
+# cannot cover its own import; without the driver-side flag a
+# __pycache__ lands beside the shipped module on every suite run.
+# Split needle: no contiguous needle bytes in the pin's own lines
+# (the self-match trap, conventions "Source-counting pins"); the file
+# carries exactly 2 drivers, so the green count is 2.
+_TMW_FLAGA='sys.dont'
+_TMW_FLAGB='_write_bytecode = True'
+_TMW_SELF="$REPO/tests/unit/test-tui-mode.sh"
+_TMW_FLAGGED="$(live_src "$_TMW_SELF" | grep -cF "${_TMW_FLAGA}${_TMW_FLAGB}")" || _TMW_FLAGGED=0
+check "#1261 a A1: both spec-import drivers pin dont_write_bytecode before exec_module" \
+    [ "$_TMW_FLAGGED" -eq 2 ]
 
 # #485 F23: locale-hardened read — a 7-bit-locale host (LC_ALL=C with
 # PYTHONUTF8=0 AND PYTHONCOERCECLOCALE=0, the finding's measured
