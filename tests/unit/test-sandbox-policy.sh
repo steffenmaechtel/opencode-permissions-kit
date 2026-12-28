@@ -1415,6 +1415,26 @@ else
     fail "signal window: trap-gone control must leak within the kill window (got $_bh_term_gone; elapsed must be <10)"
 fi
 
+# #1261 b B1: the trap_detect driver carries the dont_write_bytecode
+# flag BEFORE its rider_detect import — the import's bytecode-cache
+# write precedes the imported module's body (the #1261 a A1 class),
+# so without this flag a __pycache__ lands beside the lib module on
+# every suite run. This suite predates the shared harness (no
+# live_src), so the count implements the comment-strip rider inline:
+# full-line comments are stripped before counting, so commenting the
+# flag out reds instead of surviving.
+_SP_FLAGGED="$(python3 -c '
+import sys
+src = open(sys.argv[1], encoding="utf-8").read()
+live = [l for l in src.splitlines() if not l.lstrip().startswith("#")]
+print("\n".join(live).count("sys.dont_write_bytecode = True"))
+' "$REPO_ROOT/tests/unit/lib/trap_detect.py")"
+if [ "$_SP_FLAGGED" = "1" ]; then
+    pass "#1261 b B1: trap_detect carries the dont_write_bytecode flag"
+else
+    fail "#1261 b B1: trap_detect carries no dont_write_bytecode flag (found ${_SP_FLAGGED:-ERR})"
+fi
+
 echo ""
 echo "========================================"
 if [ "$failed" -gt 0 ]; then

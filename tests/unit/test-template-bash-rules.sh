@@ -96,6 +96,7 @@ def selftest():
 
 
 def load_bash_rules(parser_path, template_path):
+    sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location("jsonc_parser", parser_path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -218,6 +219,7 @@ python3 - "$PARSER" "$TEMPLATE" >"$STRIPPED" <<'PYEOF'
 import importlib.util
 import sys
 
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("jsonc_parser", sys.argv[1])
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
@@ -274,5 +276,19 @@ check "diff-driver evasion names the config-planting arm (#483)" \
     grep -qF '[diff "secret"] command = cat driver in .git/config' "$TEMPLATE"
 check "diff-driver evasion names the global-gitconfig arm (#506 a B2)" \
     grep -qF 'global gitconfig for ONE ask' "$TEMPLATE"
+
+# #1261 a A1: both spec-import drivers (the strip probe and the
+# matcher replica) pin dont_write_bytecode BEFORE exec_module —
+# get_code's bytecode-cache write precedes the module body, so no
+# __pycache__ lands beside the shipped jsonc-parser.py. Split needle
+# (no contiguous needle bytes in the pin's own lines — the self-match
+# trap, conventions "Source-counting pins"); the file carries exactly
+# 2 drivers, so the green count is 2.
+_TBR_FLAGA='sys.dont'
+_TBR_FLAGB='_write_bytecode = True'
+_TBR_SELF="$SCRIPT_DIR/test-template-bash-rules.sh"
+_TBR_FLAGGED="$(live_src "$_TBR_SELF" | grep -cF "${_TBR_FLAGA}${_TBR_FLAGB}")" || _TBR_FLAGGED=0
+check "#1261 a A1: both parser spec-import drivers carry the dont_write_bytecode flag" \
+    [ "$_TBR_FLAGGED" -eq 2 ]
 
 suite_done "template bash rule pins"

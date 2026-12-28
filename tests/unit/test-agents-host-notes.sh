@@ -154,6 +154,7 @@ def main():
         sys.exit(selftest())
     if len(sys.argv) != 4:
         sys.exit("usage: read_effect.py selftest | <jsonc-parser.py> <opencode.jsonc> <path>")
+    sys.dont_write_bytecode = True
     spec = importlib.util.spec_from_file_location("jsonc_parser", sys.argv[1])
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -346,5 +347,18 @@ fi
 # the installer and decides on its own (#770 a C1).
 check "agent template keeps external_directory at ask (the how-to's approval note)" \
     grep -qF -- '"external_directory": "ask"' "$TEMPLATE"
+
+# #1261 a A1: the read_effect driver pins dont_write_bytecode BEFORE
+# exec_module — get_code's bytecode-cache write precedes the module
+# body, so no __pycache__ lands beside the shipped jsonc-parser.py.
+# Split needle (no contiguous needle bytes in the pin's own lines —
+# the self-match trap, conventions "Source-counting pins"); the file
+# carries exactly 1 driver, so the green count is 1.
+_AHN_FLAGA='sys.dont'
+_AHN_FLAGB='_write_bytecode = True'
+_AHN_SELF="$SCRIPT_DIR/test-agents-host-notes.sh"
+_AHN_FLAGGED="$(live_src "$_AHN_SELF" | grep -cF "${_AHN_FLAGA}${_AHN_FLAGB}")" || _AHN_FLAGGED=0
+check "#1261 a A1: the parser spec-import driver carries the dont_write_bytecode flag" \
+    [ "$_AHN_FLAGGED" -eq 1 ]
 
 suite_done "agent host notes tests"

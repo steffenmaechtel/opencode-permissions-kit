@@ -129,6 +129,15 @@ _census_n="$(printf '%s\n' "$_census_out" | grep -c '^MEMBER' || true)"
 check "tree-wide census: zero blind check-family && legs (standing gate, opk-agent-feedback#433)" \
     [ "$_census_n" = 0 ]
 
+# #1261 b B1: the leg_census driver carries the dont_write_bytecode
+# flag BEFORE its rider_detect import — the import's bytecode-cache
+# write precedes the imported module's body (the #1261 a A1 class),
+# so without this flag a __pycache__ lands beside the lib module on
+# every suite run.
+_LC_FLAGGED="$(live_src "$SCRIPT_DIR/lib/leg_census.py" | grep -cF 'sys.dont_write_bytecode = True')" || _LC_FLAGGED=0
+check "#1261 b B1: leg_census carries the dont_write_bytecode flag" \
+    [ "$_LC_FLAGGED" -eq 1 ]
+
 # --- summary -----------------------------------------------------------------------
 if [ "$failures" -gt 0 ]; then
     printf '%s\n' "leg-census tests FAILED ($failures) — census output tail:" >&2

@@ -379,6 +379,7 @@ import importlib.util
 import os
 import sys
 
+sys.dont_write_bytecode = True
 spec = importlib.util.spec_from_file_location("tui_register", sys.argv[1])
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
@@ -455,6 +456,82 @@ check "first-run cli.json has mode 0644" \
     sh -c '[ "$(stat -c %a "$1")" = "644" ]' _ "$T2X/fresh/cli.json"
 check "first-run cli.json parses and carries the plugin entry" \
     sh -c 'python3 -c "import json,sys; d=json.load(open(sys.argv[1])); assert any(e.get(\"package\",\"\").endswith(\"kit-mode-2x.tsx\") for e in d[\"plugins\"])" "$1"' _ "$T2X/fresh/cli.json"
+
+# #1191: the staged rewrite's FAILURE path consumes the temp. The w5/D6
+# arms above pin the refusal and pass-through legs of the write block;
+# the atomicity machinery (mkstemp + fsync + os.replace, the entry-time
+# stale sweep) only helps if a mid-write death — the temp already on
+# disk, json.dump dying (the ENOSPC class) — consumes the temp via the
+# except arm's os.unlink and leaves the previous cli.json
+# byte-identical. Fault injection cannot ride a fixture (no cli.json
+# content can make json.dump raise) and the mkstemp file is
+# suite-user-owned (fchmod cannot fail as owner), so the deterministic
+# probe imports the module the w5 way (spec import — the DRIVER pins
+# dont_write_bytecode BEFORE exec_module: get_code's bytecode-cache
+# write precedes the module body, the module's own pin covers only its
+# later parser import (#1261 a A1)) and patches
+# json.dump to raise OSError(ENOSPC) on its first call — the staged
+# rewrite holds the script's only json.dump call. The failing run
+# registers the OTHER plugin literal, so the change detector routes it
+# into the write path (a same-plugin run is a no-op and never writes).
+# Runs on every uid: nothing here rides a permission bit.
+cat >"$T2X/midfail.py" <<'PY'
+import importlib.util
+import json
+import sys
+
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location("tui_register", sys.argv[1])
+mod = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(mod)
+real_dump = json.dump
+state = {"n": 0}
+
+
+def enospc_dump(*a, **kw):
+    state["n"] += 1
+    if state["n"] == 1:
+        raise OSError(28, "No space left on device")
+    return real_dump(*a, **kw)
+
+
+json.dump = enospc_dump
+rc = mod.main([
+    "tui-register.py", sys.argv[2], "register",
+    "/usr/local/lib/opencode-permissions-kit/tui/kit-mode.tsx",
+])
+sys.exit(rc)
+PY
+mkdir -p "$T2X/midhome"
+check "#1191 control: a normal register into the scratch succeeds" \
+    python3 "$REGISTER" "$T2X/midhome/cli.json" register /usr/local/lib/opencode-permissions-kit/tui/kit-mode-2x.tsx
+cp "$T2X/midhome/cli.json" "$T2X/midhome/cli.json.keep"
+_mw_rc=0
+_mw_out="$(python3 "$T2X/midfail.py" "$REGISTER" "$T2X/midhome/cli.json" 2>&1)" || _mw_rc=$?
+if [ "$_mw_rc" -eq 1 ] &&
+    printf '%s' "$_mw_out" | grep -qF 'cannot write' &&
+    ! printf '%s' "$_mw_out" | grep -q Traceback &&
+    [ -z "$(find "$T2X/midhome" -name 'cli.json.opk.*' -print -quit)" ] &&
+    cmp -s "$T2X/midhome/cli.json" "$T2X/midhome/cli.json.keep"; then
+    pass "register: a mid-write dump death consumes the temp and leaves the previous cli.json byte-identical (#1191)"
+else
+    fail "mid-write temp consumption broken (rc=$_mw_rc out=$_mw_out)"
+fi
+
+# #1261 a A1: both spec-import drivers (w5 + mid-write) pin
+# dont_write_bytecode BEFORE exec_module — get_code's bytecode-cache
+# write precedes the module body, so the module's own body-level flag
+# cannot cover its own import; without the driver-side flag a
+# __pycache__ lands beside the shipped module on every suite run.
+# Split needle: no contiguous needle bytes in the pin's own lines
+# (the self-match trap, conventions "Source-counting pins"); the file
+# carries exactly 2 drivers, so the green count is 2.
+_TMW_FLAGA='sys.dont'
+_TMW_FLAGB='_write_bytecode = True'
+_TMW_SELF="$REPO/tests/unit/test-tui-mode.sh"
+_TMW_FLAGGED="$(live_src "$_TMW_SELF" | grep -cF "${_TMW_FLAGA}${_TMW_FLAGB}")" || _TMW_FLAGGED=0
+check "#1261 a A1: both spec-import drivers carry the dont_write_bytecode flag" \
+    [ "$_TMW_FLAGGED" -eq 2 ]
 
 # #485 F23: locale-hardened read — a 7-bit-locale host (LC_ALL=C with
 # PYTHONUTF8=0 AND PYTHONCOERCECLOCALE=0, the finding's measured
