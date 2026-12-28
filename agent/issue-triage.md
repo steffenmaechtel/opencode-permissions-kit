@@ -381,6 +381,18 @@ comment body, outside any details block. Counting convention:
 included); `siblings` counts only rows the issue body did NOT name.
 No timestamps in the marker — GitHub stamps the comment itself.
 
+Table-cell markdown: a raw `|` inside a table cell splits the cell —
+GitHub parses table rows at block level BEFORE inline code spans, so
+a code span does not shield a pipe, and cells beyond the header's
+column count are dropped from the rendered view entirely (the raw
+comment source stays intact; the render truncates mid-row, typically
+at a stranded opening backtick). Write every `|` inside a table cell
+as `\|`, code spans included — GFM consumes the backslash at table
+level and renders the pipe (`[ -f "$x" ] \|\| {` renders as
+`[ -f "$x" ] || {`). Live incident: #1211's inventory rows 18 and 35
+(2026-12-29) — the `|| {` handler shape lost its tail cells in the
+render; the correction landed as an append-only follow-up comment.
+
 ## Hard rules
 
 - **Implement nothing** — not even trivial in-passing fixes; the
