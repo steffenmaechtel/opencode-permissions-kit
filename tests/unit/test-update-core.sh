@@ -1050,6 +1050,19 @@ else
     fail "planted lib-failed dir must refuse the move-aside (out=$_lrp_out) (issue #1038)"
 fi
 
+# Docs twin of 18c (issue #1179 T1, LOW): update.md names the generated
+# rollback-refusal name with its pid suffix — the pre-gate above refuses
+# a directory at lib-failed.$$ (update-core.sh), never the bare literal
+# the old doc spelled, which a reader would plant without hitting the
+# gate. check_live, not the raw docs-pin shape: the var name's prefix
+# walk (UPDATE_MD -> UPDATE, the registered update.sh source) trips
+# rule 2's fail-loud direction, so the site converts on sight (lint
+# suggestion, maintainer steering 2026-12-28). The needle sits on a
+# prose line, never a heading, so the strip cannot mask it; count 1.
+UPDATE_MD="$SCRIPT_DIR/../../docs/how-to/update.md"
+check_live "update.md: the rollback-refusal name carries the pid suffix (#1179 T1)" \
+    "$UPDATE_MD" -Fq 'lib-failed.<pid>'
+
 # --- 18b. old-layout prune failure + dangling-symlink arms (pr-891 a F1) ---------
 # The install twin's executed drive (test-install-core.sh) covers the same
 # fix there; this drive covers the update side: an rm that FAILS must warn
