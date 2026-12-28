@@ -451,29 +451,42 @@ do_plan_phase() {
         echo "  warn     backup copy failed: $_bkf_disp — the recovery material is incomplete" >&2
         log "backup copy FAILED: $1"
     }
-    # #1180 disposition: default-user gitconfig backup read — the entry
-    # [ -f ] gate refuses a standing FIFO; the swap race hangs the root
-    # run through an agent-principal read (hang-only, the developer's
-    # own home, one spawn window). Accepted residual, the rc loops'
-    # rationale. The agent-user twin's marker rode wave a (#1259 b M2:
-    # this DEFAULT_USER twin had neither gate nor marker).
+    # #1180 disposition: default-user gitconfig backup read — the arms
+    # refuse a standing FIFO at EITHER global-scope location (every
+    # existing path must be a regular file; a symlink to a FIFO refuses
+    # too). The OR-shaped alternative leaks the mixed combo — fifo
+    # .gitconfig + regular XDG config passes the OR and git opens the
+    # fifo (probed rc 124, #1259 c Q1); the agent-user twin's OR-shaped
+    # gate carries that leak pre-existing, collected in the round c
+    # ledger. The swap race hangs the root run through an
+    # agent-principal read (hang-only, the developer's own home, one
+    # spawn window). Accepted residual, the rc loops' rationale. The
+    # agent-user twin's marker rode wave a (#1259 b M2: this
+    # DEFAULT_USER twin had neither gate nor marker).
     _du_gcfg_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
-    if [ -n "$_du_gcfg_home" ] &&
-        { [ -f "$_du_gcfg_home/.gitconfig" ] ||
-            [ -f "$_du_gcfg_home/.config/git/config" ]; }; then
+    _du_gcfg_home_disp="$(printf '%s' "$_du_gcfg_home" | tr -c 'A-Za-z0-9_./-' '?')"
+    if [ -z "$_du_gcfg_home" ]; then
+        ui_detail "developer user unresolved — developer gitconfig backup skipped"
+        log "developer gitconfig backup skipped: DEFAULT_USER unresolvable"
+    elif { [ -e "$_du_gcfg_home/.gitconfig" ] && [ ! -f "$_du_gcfg_home/.gitconfig" ]; } ||
+        { [ -e "$_du_gcfg_home/.config/git/config" ] &&
+            [ ! -f "$_du_gcfg_home/.config/git/config" ]; }; then
+        ui_detail "a developer gitconfig location is not a regular file ($_du_gcfg_home_disp)""\
+ — skipped (planted FIFO class)"
+        log "developer gitconfig backup skipped: non-regular global-scope file"
+    elif [ -f "$_du_gcfg_home/.gitconfig" ] || [ -f "$_du_gcfg_home/.config/git/config" ]; then
         # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
         # -C /: same unreadable-CWD class as issue #116 (git >= 2.55).
         sudo -u "$DEFAULT_USER" git -C / config --global --list \
             >"$BACKUP_DIR/gitconfig-$DEFAULT_USER.txt" 2>/dev/null || _bk_fail "gitconfig-$DEFAULT_USER"
     else
-        # Per-scenario wording (the agent-user twin's #424 shape): a
-        # fresh install carries no developer gitconfig yet — the old
-        # unconditional read produced an empty backup file for it.
-        if [ -n "$_du_gcfg_home" ]; then
-            ui_detail "no developer gitconfig yet ($_du_gcfg_home/.gitconfig or .config/git/config) — nothing to back up"
-        else
-            ui_detail "developer user unresolved — developer gitconfig backup skipped"
-        fi
+        # Per-scenario wording (the agent-user twin's #424 shape): the
+        # row names what was checked. The replaced unconditional read did
+        # not merely write an empty file — git exits rc 128 on a missing
+        # global config, so it fired a spurious _bk_fail + an INCOMPLETE
+        # Backup summary on every configless fresh install (the twin's
+        # #371 A1/#424 class, #1259 c Q3).
+        ui_detail "no developer gitconfig yet ($_du_gcfg_home_disp/.gitconfig or .config/git/config) — nothing to back up"
         log "developer gitconfig backup skipped: no global-scope config file"
     fi
     # The agent user's gitconfig only exists on a RE-install: this phase

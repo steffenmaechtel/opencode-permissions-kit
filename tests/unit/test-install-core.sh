@@ -319,6 +319,7 @@ _a1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a1-dev OPENCODE_USER=a1-agent \
         sudo() { :; }
         mkdir() { :; }
         log() { printf "log: %s\n" "$*"; }
+        ui_detail() { printf "detail: %s\n" "$*"; }
         path_sane_tilde_home() { :; }
         ui_section() { :; }
         _py3_health_probe() { :; }
@@ -330,8 +331,9 @@ _a1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a1-dev OPENCODE_USER=a1-agent \
 _A1_SCRUB="$WORK/a1home/agentx?y"
 if printf '%s' "$_a1_out" | grep -qF "backup skipped: no global gitconfig for 'a1-agent' (checked" &&
     printf '%s' "$_a1_out" | grep -qF "$_A1_SCRUB/.gitconfig and $_A1_SCRUB/.config/git/config — neither exists" &&
+    printf '%s' "$_a1_out" | grep -qF "no developer gitconfig yet ($_A1_SCRUB/.gitconfig or .config/git/config)" &&
     ! printf '%s' "$_a1_out" | grep -q "$(printf '\033')"; then
-    pass "backup: control-byte probe home renders the scrubbed twin in the skip log (#1068 a A1)"
+    pass "backup: control-byte probe home renders the scrubbed twin in both skip rows (#1068 a A1, #1259 c M2)"
 else
     fail "backup: skip-row scrub leg failed (rc=$_a1_rc out=$_a1_out)"
 fi
@@ -1402,19 +1404,22 @@ else
     fail "install rc-hook loop belt wiring incomplete (#986, #1016 a T2)"
 fi
 # --- #1180 disposition markers: the accepted FIFO-swap hangs are documented -------
-# Five accepted residuals carry their rationale AT the site (the #428
-# disposition idiom): the rc-hook loop (install side), the jsonc
-# re-install backup, the gitconfig backup reads (agent-user twin and
-# default-user twin) and the b-arm binary backup — each names the
-# window shape and the no-steering/no-escalation impact; the rc-loop
-# disposition cites the path-sane whole-home refusal, the jsonc and
-# gitconfig dispositions cite the agent's/developer's own home. The
-# greps below are deliberately UN-RIDDEN (conventions.md
-# "Source-counting pins"): they pin COMMENT literals — the full-line
-# strip rider would delete the very bytes the pin requires and make it
-# unmatchable. Here the comment IS the pinned construct, so the
-# discrimination is inverted by design: deleting a disposition comment
-# reddens.
+# Five accepted residuals in install-core.sh carry their rationale at
+# the site (the #428 disposition idiom): the rc-hook loop (install
+# side), the jsonc re-install backup, the gitconfig backup reads
+# (agent-user twin and default-user twin) and the b-arm binary backup —
+# each names the window shape and the no-steering/no-escalation impact;
+# the rc-loop disposition cites the path-sane whole-home refusal, the
+# jsonc and gitconfig dispositions cite the agent's/developer's own
+# home. The class extends BEYOND this file — the gitconfig-carrier
+# reads in uninstall-core/doctor-core/git-heal-core carry neither gate
+# nor marker and are collected in the round c ledger (#1259 c M3), not
+# counted here. The greps below are deliberately UN-RIDDEN
+# (conventions.md "Source-counting pins"): they pin COMMENT literals —
+# the full-line strip rider would delete the very bytes the pin
+# requires and make it unmatchable. Here the comment IS the pinned
+# construct, so the discrimination is inverted by design: deleting a
+# disposition comment reddens.
 if grep -qF '#1180 disposition: rc-hook loop (install side)' "$LIB" &&
     grep -qF '#1180 disposition: jsonc re-install backup' "$LIB" &&
     grep -qF '#1180 disposition: gitconfig backup read' "$LIB" &&
@@ -1424,11 +1429,19 @@ if grep -qF '#1180 disposition: rc-hook loop (install side)' "$LIB" &&
 else
     fail "install disposition comments missing or reworded (five sites) (#1180, #1259 a F7 F8, #1259 b M2)"
 fi
-# The default-user gate itself: a presence pin (the M2 marker's claim
-# "the entry [ -f ] refuses a standing FIFO" is delivered by THESE
-# bytes — deleting the gate must red; #1259 b M2).
-check_live "default-user gitconfig entry gate present (#1259 b M2)" "$LIB" \
+# The default-user read arm's precondition: a presence pin (the M2
+# marker's claim "the arms refuse a standing FIFO at either location"
+# is delivered by THESE bytes — every existing path must be a regular
+# file; deleting the precondition must red; #1259 b M2, reshaped
+# #1259 c Q1).
+check_live "default-user gitconfig read arm both-regular precondition present (#1259 b M2)" "$LIB" \
     -qF '[ -f "$_du_gcfg_home/.gitconfig" ] ||'
+check_live "default-user gitconfig non-regular skip row renders the home twin (#1259 c Q2)" "$LIB" \
+    -qF 'a developer gitconfig location is not a regular file ($_du_gcfg_home_disp)'
+check_live "default-user gitconfig not-yet row renders the home twin (#1259 c Q4)" "$LIB" \
+    -qF 'no developer gitconfig yet ($_du_gcfg_home_disp/.gitconfig or .config/git/config)'
+check_live "default-user gitconfig unresolved row (#1259 c Q4)" "$LIB" \
+    -qF 'developer user unresolved — developer gitconfig backup skipped'
 # #1016 a T1: the gate's ORDER is load-bearing (a gate below the backup cp
 # reads through a planted link) and invisible to presence greps — pinned by
 # line position in the comment-stripped stream (stripping preserves relative
