@@ -29,7 +29,8 @@
 # would fail on the spot, so this is a RATCHET:
 #
 #   - the baseline file next to this test records, per file, the SUM of
-#     characters beyond the limit and the COUNT of offending lines,
+#     bytes beyond the limit (LC_ALL=C -- see the metric note below) and
+#     the COUNT of offending lines,
 #   - any GROWTH fails: a new long line, a new offending file, or an
 #     existing long line getting longer (the sum is monotone -- counting
 #     lines alone would let a monster line grow freely),
