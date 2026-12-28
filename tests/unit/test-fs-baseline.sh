@@ -70,21 +70,32 @@ echo "================================================="
 echo ""
 
 # Fixture: a tree with subdir, .git, files (tight modes), a symlink
-# pointing OUT of the tree, and a foreign group on the root.
+# pointing OUT of the tree, and a foreign group on the root. The link's
+# target is the suite's OWN scratch file outside the processed tree
+# (#1252): a foreign target (the pre-conversion /etc/hostname) would be
+# re-permissioned for real on a chgrp-follow regression under a root-run
+# suite, and the leg passed vacuously on hosts without the file.
 GRP="$(id -gn)"
 mkdir -p "$WORK/proj/sub" "$WORK/proj/.git"
 printf 'a\n' >"$WORK/proj/file.txt"
 printf 'g\n' >"$WORK/proj/.git/config"
-ln -s /etc/hostname "$WORK/proj/link-out"
+printf 'host\n' >"$WORK/hostname"
+chmod 600 "$WORK/hostname"
+ln -s "$WORK/hostname" "$WORK/proj/link-out"
 chmod 700 "$WORK/proj" "$WORK/proj/sub" "$WORK/proj/.git"
 chmod 600 "$WORK/proj/file.txt" "$WORK/proj/.git/config"
 
-# The foreign target's group is captured BEFORE the run (#1178 T2): the
-# assert below compares the target against its own pre-run value — never
+# The target's group AND mode are captured BEFORE the run (#1178 T2): the
+# assert below compares the target against its own pre-run values — never
 # against the suite group — so the leg stays host-independent (a target
 # that already carries the suite group, e.g. root-run containers, must
-# not red it).
-LINK_OUT_GRP_BEFORE="$(stat -L -c %G "$WORK/proj/link-out" 2>/dev/null || true)"
+# not red it). The mode is the discriminator (#1252): the scratch target
+# is suite-owned, so its group is already $GRP and a chgrp-through
+# regression would be a no-op — a g+rw-through regression lands 660 on
+# the 600 target and reds the leg on EVERY host, root-run included (the
+# pre-conversion /etc/hostname target only discriminated under a
+# root-run suite, where its EPERM was the only other signal).
+LINK_OUT_BEFORE="$(stat -L -c '%G %a' "$WORK/proj/link-out" 2>/dev/null || true)"
 
 OUT="$(FS_SUDO="" sh -c '. "$1" && fs_baseline_root "$2" "$3"' _ "$LIB" "$WORK/proj" "$GRP" 2>&1)"
 
@@ -1091,15 +1102,18 @@ fi
 rm -rf "$HG" "$HGS" "$HGF" "$HGFSTUB" "$HGF2" "$HGF2STUB" "$HGF3" "$HGF3STUB"
 
 # A bare `chgrp <link>` follows the TARGET; chgrp -R (the old code) did
-# not. The pass must skip symlinks entirely — the link's TARGET (a real
-# system file outside the tree, whatever group the host carries) keeps
-# its group. NB: plain stat(1) lstats a symlink, -L dereferences. The
-# comparison is capture-before/compare-after against the pre-run value
-# (#1178 T2), never against the suite group.
-if [ "$(stat -L -c %G "$WORK/proj/link-out" 2>/dev/null)" = "$LINK_OUT_GRP_BEFORE" ]; then
-    pass "symlink target untouched (outside the tree, group kept)"
+# not. The pass must skip symlinks entirely — the link's TARGET (the
+# suite's own scratch file outside the processed tree, #1252) keeps its
+# group AND its 600 mode. NB: plain stat(1) lstats a symlink, -L
+# dereferences. The comparison is capture-before/compare-after against
+# the pre-run values (#1178 T2), never against the suite group; the mode
+# half is what makes the leg regression-sensitive on every host — a
+# through-link g+rw lands 660, even non-root (the target is the suite
+# user's own file).
+if [ "$(stat -L -c '%G %a' "$WORK/proj/link-out" 2>/dev/null)" = "$LINK_OUT_BEFORE" ]; then
+    pass "symlink target untouched (outside the tree, group + mode kept)"
 else
-    fail "symlink target untouched (target group changed from ${LINK_OUT_GRP_BEFORE:-<uncaptured>})"
+    fail "symlink target untouched (target changed from ${LINK_OUT_BEFORE:-<uncaptured>})"
 fi
 
 # --- 3. progress output (issue #14) ----------------------------------------------
@@ -1332,7 +1346,10 @@ EOS
     _brc=0
     sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root /nonexistent-opk-root "$_bstub/failmid" ok1 ok2 || _brc=$?
     assert_eq "all-healthy batch stays green (W11)" "0" "$_brc"
-    ln -sf /etc/hostname "$_bstub/lnk"
+    # Scratch-owned link target (#1252, was /etc/hostname): the drive
+    # asserts the batch's skip semantics — the operand meets only the
+    # loop's [ -L ] gate, the target is never dereferenced.
+    ln -sf "$_bstub/failmid" "$_bstub/lnk"
     _brc=0
     sh -c "$_batch_body" xargs-sh 1 /nonexistent-opk-root /nonexistent-opk-root "$_bstub/failmid" ok1 "$_bstub/lnk" || _brc=$?
     assert_eq "symlink-last batch stays green (skip is not a failure)" "0" "$_brc"

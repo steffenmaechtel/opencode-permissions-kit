@@ -4063,18 +4063,25 @@ fi
 
 # --- #662 S3: kit-ownership gate on the fixed /usr/local/bin names ---------------
 # un_link_owned is the discriminator (functional, real symlinks in the
-# scratch — the /usr/local/bin literals themselves are outside the unit
-# sandbox by policy): every era pointed INSIDE the kit library tree
+# scratch): every era pointed INSIDE the kit library tree
 # ($LIBDIR/wrapper, $LIBDIR/kit, $LIBDIR/bin/*), dangling included
 # (readlink reads the link, not the target); a foreign target, a
 # regular file and an absent path must all refuse.
+# The kit-prefix target literals are BOUND rows (referenced-path rule's
+# subject carve-out, #1252): un_link_owned classifies against the
+# hard-coded /usr/local/lib/opencode-permissions-kit/ prefix in shipped
+# bytes (uninstall-core.sh), so a scratch-owned target would vacuate the
+# owned and sibling-boundary arms. Only the foreign arm's target is
+# free — any non-kit prefix refuses — and is suite scratch (#1252,
+# was /usr/local/bin/other).
 mkdir -p "$WORK/s3link"
 ln -s /usr/local/lib/opencode-permissions-kit/bin/opk "$WORK/s3link/cur"
 ln -s /usr/local/lib/opencode-permissions-kit/kit "$WORK/s3link/legacy"
 ln -s /usr/local/lib/opencode-permissions-kit/bin/gone "$WORK/s3link/dangling"
 ln -s /usr/local/lib/opencode-permissions-kit-evil/x "$WORK/s3link/evilwin"
 ln -s /usr/local/lib/opencode-permissions-kit/../evil "$WORK/s3link/dotdot"
-ln -s /usr/local/bin/other "$WORK/s3link/foreign"
+: >"$WORK/s3link/foreign-target"
+ln -s "$WORK/s3link/foreign-target" "$WORK/s3link/foreign"
 : >"$WORK/s3link/regfile"
 _s3_owned=0
 for _s3_p in cur legacy dangling dotdot; do
