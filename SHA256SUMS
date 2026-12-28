@@ -38,7 +38,7 @@ fd9c392b4bf291f04779ae1c58c1974d8d7ba70930da772b71b85ff97acae536  files/opencode
 1ecdde16d259dd7f34a5a087b48f66408cdf0a106920517566077a2af2440b47  files/opencode-permissions-kit-lib/sh/handover-core.sh
 b432f76ce8abdd91a77d97352bb8ea431b8796c7c9b92e0ad378657cd1e4397a  files/opencode-permissions-kit-lib/sh/install-core.sh
 0498233537ec6527365bfdc99424fc345489fd8fe4b47dfb0784a0aa7ed5b7b3  files/opencode-permissions-kit-lib/sh/log.sh
-e78d2a80996431c8f2b6858b6117ad57a03802a07bf4ec74355814c9526dc463  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
+84f1b7887b23c07b967c4d85512bd93bc8a901438a922696c5309bafb6b0f64c  files/opencode-permissions-kit-lib/sh/openchamber-core.sh
 c1f1bdaf24bf935554fefc63ca38916e31836b29a68fc240f4a8c8608a8f1cd8  files/opencode-permissions-kit-lib/sh/path-sane.sh
 86c4966bfcc0832dd57c4f6f7a171b117f23fae5275d0328c9ee69000181868a  files/opencode-permissions-kit-lib/sh/render-agent-config.sh
 258639e06510062df441730528b011bb7cb5c7533ac5fad4a718a9db9ce9b7b6  files/opencode-permissions-kit-lib/sh/secure-binary.sh

@@ -718,10 +718,11 @@ check "openchamber-secure exempts kit-owned symlinks (F3)" [ "$_ocb_n" -ge 3 ]
 # restart hint (getent-skip, nothing-found, decline, full run — the
 # oc_bypass_bin count precedent; behavioral pinning of the decline path
 # would need an interactive ui_confirm, static count is the proxy). The
-# two failure arms exit 1 with ui_error rows and NO hint by design (the
-# settings-edit arm and the bin-survivor arm, #1251 a B2): the >= 4
-# count is the proxy for the hint paths only and cannot see a hint
-# dropped from a failure arm — static, disclosed.
+# two late failure arms of the completing flow exit 1 with ui_error rows
+# and NO hint by design (the settings-edit arm and the bin-survivor arm,
+# #1251 a B2; the early usage/conf/staging refusals exit 1 hint-less too,
+# #1251 b B1): the >= 4 count is the proxy for the hint paths only and
+# cannot see a hint dropped from any failure arm — static, disclosed.
 _rh_n="$(live_src "$OCCORE" | grep -c 'restart OpenChamber if it is running' || true)"
 check "openchamber-secure prints the restart hint on every completing path (0.0.47c C2)" [ "$_rh_n" -ge 4 ]
 
@@ -892,6 +893,27 @@ if [ "$_ocs_rc" -eq 0 ] &&
     pass "openchamber: a non-regular bin plant skips loud, no bare none-found row overclaim (#1251 a B1)"
 else
     fail "openchamber bin-FIFO arm (rc=$_ocs_rc got: $_ocs_out) (#1251 a B1)"
+fi
+# Kit-tail symlink arm (#1251 b A1): the classifier rejects the F3-exempt
+# kit-wrapper symlink for a SECOND, disjoint cause (the suffix case), and
+# that shape IS a regular file — the scan arm must test non-regularity
+# itself, never infer it from the classifier's verdict. The drive plants
+# a checkout-tail symlink (the #968 W10/#972 a C1 stand-in shape) and
+# expects silence: no warn row, the bare none-found row, the hint.
+OCSK="$OCS/kitlink"
+mkdir -p "$OCSK/.opencode/bin" "$OCSK/checkout/opencode-permissions-kit/bin"
+printf '#!/bin/sh\nexit 0\n' >"$OCSK/checkout/opencode-permissions-kit/bin/opencode-as-opencode"
+ln -s "$OCSK/checkout/opencode-permissions-kit/bin/opencode-as-opencode" \
+    "$OCSK/.opencode/bin/opencode"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSK" yes nobypass)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    ! printf '%s' "$_ocs_out" | grep -qF 'warn: bin path not checked' &&
+    printf '%s' "$_ocs_out" | grep -qF 'no leftover bypass files found' &&
+    printf '%s' "$_ocs_out" | grep -qF 'restart OpenChamber if it is running'; then
+    pass "openchamber: an F3-exempt kit symlink at the bin name stays silent (#1251 b A1)"
+else
+    fail "openchamber kit-link arm (rc=$_ocs_rc got: $_ocs_out) (#1251 b A1)"
 fi
 
 # unknown flag for openchamber-secure aborts before elevation (runs as

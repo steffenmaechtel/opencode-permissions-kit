@@ -196,12 +196,18 @@ openchamber_core() {
     for _ocn in opencode opencode2; do
         if oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn"; then
             _oc_found="x"
-        elif [ -e "$_oc_home/.opencode/bin/$_ocn" ]; then
-            # Not a bypass binary and not a regular file (#1251 a B1,
+        elif [ -e "$_oc_home/.opencode/bin/$_ocn" ] &&
+            [ ! -f "$_oc_home/.opencode/bin/$_ocn" ]; then
+            # Not a bypass binary AND not a regular file (#1251 a B1,
             # the settings-side idiom at the pin check below): the
             # regular-file probe dropped FIFO/socket/symlink->dir
             # plants from every consumer site silently — name them
             # here instead of the none-found row rendering over them.
+            # The arm tests non-regularity ITSELF, never inferring it
+            # from the classifier's verdict (#1251 b A1): rc 1 has the
+            # second disjoint cause of the F3 kit-symlink exemption,
+            # and that shape is a regular file the shell itself calls
+            # regular — silent is its correct disposition.
             ui_warn "bin path not checked: $_oc_home/.opencode/bin/$_ocn is not a regular file"
             _oc_bin_skip=1
         fi
