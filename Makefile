@@ -518,11 +518,15 @@ release-sums:
 # edge exits 1 explicitly (the trailing PATH-note case must never zero a
 # failed run), and the download lands on an atomic temp -- a broken
 # transfer never truncates an existing install in place. The temp name
-# is mktemp-random (#1176): a PID-predictable name in the agent-owned
-# bin dir is a symlink-plant target (curl -o writes through a planted
-# link, clobbering the victim), so the chmod/exec/mv acts carry
-# [ -L ] rechecks pairing their windows -- the sums recipe /
-# rules-audit #969 B4 shape; rm removes the link only. The artifact
+# is mktemp-random (#1176): the old name was predictable -- a CONSTANT
+# at runtime (make collapses $$ to $ before the shell sees it; the
+# shellmetrics twin was a live PID) -- in the agent-owned bin dir, a
+# symlink-plant target (curl -o writes through a planted link,
+# clobbering the victim). The chmod and mv acts carry [ -L ] rechecks
+# pairing their windows (the sums recipe / rules-audit #969 B4 shape;
+# rm removes the link only); the --version exec between them reads the
+# temp under the same recheck-1 gate -- its act-to-act window is the
+# disclosed house residual (#1256 a S1). The artifact
 # digest is verified against the SHFMT_SHA256_* pins BEFORE the binary
 # is ever executed (#485 F28): --version alone is a probe a compromised
 # release can satisfy. SHFMT_BIN_DIR
@@ -532,7 +536,7 @@ release-sums:
 # sweep at the start clears orphans from interrupted runs, age-guarded
 # (review b D7 + c F3): only temps older than 30 minutes match, so a
 # concurrent run's in-flight temp (seconds old) is never swept. Belt
-# after #1176: the mktemp failure arms remove their temps, but a temp
+# after #1176: the fetch's failure arms remove their temps, but a temp
 # stranded by SIGKILL has no failure arm to remove it.
 #
 # Verify-and-noop (#867): an existing binary whose sha256 matches the

@@ -376,25 +376,24 @@ OKSTUB
         fail "install-shfmt curl invocation shape changed -- retry backoff or -o target drifted (#867/F1)"
     fi
     # #1176 structural: the download temp is mktemp-created in the bin
-    # dir (no PID spelling left), and the chmod/exec/mv acts carry the
-    # two [ -L ] rechecks pairing their windows -- the sums-recipe /
-    # rules-audit #969 B4 shape. Raw greps over the Makefile (literal
-    # operand, the F1/F28 shape-pin precedent).
-    if grep -qF 'mktemp "$$bin/.shfmt.tmp.XXXXXX"' Makefile; then
-        pass "install-shfmt download temp is mktemp-random (#1176)"
-    else
-        fail "install-shfmt download temp is not mktemp-shaped (#1176)"
-    fi
-    _n_recheck="$(grep -cF '[ -L "$$tmp" ]' Makefile || true)"
+    # dir (the old $$ spelling gone), and the chmod and mv acts carry
+    # the two [ -L ] rechecks guarding them (the exec between them is
+    # the disclosed house residual, #1256 a S1) -- the sums-recipe /
+    # rules-audit #969 B4 shape. check_live / live_src shapes over the
+    # Makefile (the survivor-trap canonical for repo-internal sources);
+    # the absence pin below stays raw (sanctioned absence semantics).
+    check_live "install-shfmt download temp is mktemp-random (#1176)" \
+        Makefile -qF 'mktemp "$$bin/.shfmt.tmp.XXXXXX"'
+    _n_recheck="$(live_src Makefile | grep -cF '[ -L "$$tmp" ]')"
     if [ "$_n_recheck" = 2 ]; then
-        pass "install-shfmt carries both [ -L ] rechecks pairing the chmod/exec and mv windows (#1176)"
+        pass "install-shfmt carries both [ -L ] rechecks guarding the chmod and mv acts (#1176)"
     else
         fail "install-shfmt [ -L ] recheck count drifted: $_n_recheck of 2 (#1176)"
     fi
     if grep -qF 'shfmt.tmp.$$' Makefile; then
-        fail "install-shfmt PID-predictable temp spelling is back (#1176 regression)"
+        fail "install-shfmt old predictable temp spelling is back (#1176 regression)"
     else
-        pass "install-shfmt PID-predictable temp spelling absent (#1176)"
+        pass "install-shfmt old predictable temp spelling absent (#1176)"
     fi
     # #867 verify-and-noop: an existing binary whose digest matches the
     # platform pin skips the download -- the CI cache-hit path. The skip
