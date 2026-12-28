@@ -4070,10 +4070,12 @@ fi
 # The kit-prefix target literals are BOUND rows (referenced-path rule's
 # subject carve-out, #1252): un_link_owned classifies against the
 # hard-coded /usr/local/lib/opencode-permissions-kit/ prefix in shipped
-# bytes (uninstall-core.sh), so a scratch-owned target would vacuate the
-# owned and sibling-boundary arms. Only the foreign arm's target is
-# free — any non-kit prefix refuses — and is suite scratch (#1252,
-# was /usr/local/bin/other).
+# bytes (uninstall-core.sh): a scratch-owned target would false-red the
+# owned loop loud (every owned fixture refused, rc 1) and vacuate the
+# sibling-boundary arm (a scratch target is refused by the generic arm,
+# so the prefix-plus-slash boundary is never exercised). Only the
+# foreign arm's target is free — any non-kit prefix refuses — and is
+# suite scratch (#1252, was /usr/local/bin/other).
 mkdir -p "$WORK/s3link"
 ln -s /usr/local/lib/opencode-permissions-kit/bin/opk "$WORK/s3link/cur"
 ln -s /usr/local/lib/opencode-permissions-kit/kit "$WORK/s3link/legacy"

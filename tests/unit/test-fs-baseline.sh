@@ -72,9 +72,11 @@ echo ""
 # Fixture: a tree with subdir, .git, files (tight modes), a symlink
 # pointing OUT of the tree, and a foreign group on the root. The link's
 # target is the suite's OWN scratch file outside the processed tree
-# (#1252): a foreign target (the pre-conversion /etc/hostname) would be
-# re-permissioned for real on a chgrp-follow regression under a root-run
-# suite, and the leg passed vacuously on hosts without the file.
+# (#1252): with the pre-conversion foreign target (/etc/hostname), a
+# through-link regression took real host damage under a root-run suite —
+# the files pass' chmod g+rw lands 644 -> 664 on the root-owned file,
+# while its chgrp arm no-ops (the target already carries root's group) —
+# and the leg passed vacuously on hosts without the file.
 GRP="$(id -gn)"
 mkdir -p "$WORK/proj/sub" "$WORK/proj/.git"
 printf 'a\n' >"$WORK/proj/file.txt"
@@ -93,8 +95,10 @@ chmod 600 "$WORK/proj/file.txt" "$WORK/proj/.git/config"
 # is suite-owned, so its group is already $GRP and a chgrp-through
 # regression would be a no-op — a g+rw-through regression lands 660 on
 # the 600 target and reds the leg on EVERY host, root-run included (the
-# pre-conversion /etc/hostname target only discriminated under a
-# root-run suite, where its EPERM was the only other signal).
+# pre-conversion group-only capture could not red a regression in
+# either authority: non-root EPERM kept the target group unchanged —
+# the chgrp pass' error row in OUT was the only signal — and root-run
+# chgrp no-oped with the mode uncaptured).
 LINK_OUT_BEFORE="$(stat -L -c '%G %a' "$WORK/proj/link-out" 2>/dev/null || true)"
 
 OUT="$(FS_SUDO="" sh -c '. "$1" && fs_baseline_root "$2" "$3"' _ "$LIB" "$WORK/proj" "$GRP" 2>&1)"
