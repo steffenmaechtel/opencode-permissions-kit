@@ -720,9 +720,10 @@ check "openchamber-secure exempts kit-owned symlinks (F3)" [ "$_ocb_n" -ge 3 ]
 # would need an interactive ui_confirm, static count is the proxy). The
 # two late failure arms of the completing flow exit 1 with ui_error rows
 # and NO hint by design (the settings-edit arm and the bin-survivor arm,
-# #1251 a B2; the early usage/conf/staging refusals exit 1 hint-less too,
-# #1251 b B1): the >= 4 count is the proxy for the hint paths only and
-# cannot see a hint dropped from any failure arm — static, disclosed.
+# #1251 a B2; the early usage/elevation/conf/staging refusals exit 1
+# hint-less too, #1251 b B1 + c B2): the >= 4 count is the proxy for the
+# hint paths only and cannot see a hint dropped from any failure arm —
+# static, disclosed.
 _rh_n="$(live_src "$OCCORE" | grep -c 'restart OpenChamber if it is running' || true)"
 check "openchamber-secure prints the restart hint on every completing path (0.0.47c C2)" [ "$_rh_n" -ge 4 ]
 
@@ -740,8 +741,9 @@ check "openchamber-secure prints the restart hint on every completing path (0.0.
 # home resolves to scratch via the getent stub, and each arm drives the
 # tail in a child sh under timeout — a regression back to the ungated
 # grep dies rc 124, the discriminator. Budget note: LOW severity, the
-# five-leg fixture exceeds the ~30-line pin-cost cap — the issue's fix
-# shape prescribes the classify-before-root-grep model with the
+# fixture (eight arms as of #1251 b/c: the original five plus survivor,
+# bin-FIFO and kit-link) exceeds the ~30-line pin-cost cap — the issue's
+# fix shape prescribes the classify-before-root-grep model with the
 # FIFO-probe verifier, the override arm applies (conventions.md,
 # "Pin-cost budget"), disclosed here per rule.
 OCS="$WORK/oc-s2"
