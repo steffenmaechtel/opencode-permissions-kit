@@ -226,6 +226,14 @@ check_live "uninstall-core.sh carries the extraction helper" "$UNINSTALL_CORE" -
 check_live "the wrapper carries the extraction helper" "$WRAPPER" -qF '_wbc_get'
 check_live "ddev-as-opencode carries the extraction helper" "$DAU" -qF '_dau_conf_get'
 check_live "setup-container-backend extracts OPENCODE_USER inline" "$SCB" -qF 's/^OPENCODE_USER=//p'
+# The four extraction-origin files carry per-file pins too (#1178 T6):
+# the union floor below is blind to a compensating swap between them
+# (one site lost, another gained keeps the count at 10), so each origin
+# pins its own construct — the floor stays as the collapse guard.
+check_live "handover-core carries its extraction origin" "$LIB/sh/handover-core.sh" -qF 's/^$1=//p'
+check_live "git-heal-core carries its extraction origin" "$LIB/sh/git-heal-core.sh" -qF 's/^$1=//p'
+check_live "ddev-migrate carries its extraction origin" "$LIB/sh/ddev-migrate.sh" -qF 's/^$1=//p'
+check_live "git-protection-core carries its extraction origin" "$LIB/sh/git-protection-core.sh" -qF 's/^$1=//p'
 
 # Site floor over the helper family (a count, so it rides live_src):
 # the repo reorg that empties the class must redden here, not pass
