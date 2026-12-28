@@ -30,13 +30,18 @@
 #      -- stale orphan gone, fresh temp kept), the recipe's curl
 #      invocation shape is pinned (fail-stub argv model), and
 #      set-but-empty SHFMT_BIN_DIR fails at the mkdir edge (marker
-#      absent). Scratch joins the trap.
+#      absent). #1176: the temp is mktemp-random with two [ -L ]
+#      rechecks (structural), and a stub-planted mid-fetch symlink at
+#      the temp name is refused with the victim intact (behavioral).
+#      Scratch joins the trap.
 #   6. shellmetrics download integrity (#572 B3): the marker-extracted
 #      fetch+verify block from scripts/shellmetrics.sh runs under a
 #      controlled PATH (curl stub + real externals) -- a well-formed
 #      but wrong artifact is refused before execution, a matching
 #      digest installs atomically, a poisoned cache dies loud and is
 #      removed, and the SM_SHA256 pin literal is well-formed.
+#      #1176: mktemp-random temp + [ -L ] rechecks pinned structurally,
+#      with the same stub-planted symlink refusal arm as section 5.
 #
 # Run: sh tests/unit/test-format-gate.sh
 
@@ -370,6 +375,26 @@ OKSTUB
     else
         fail "install-shfmt curl invocation shape changed -- retry backoff or -o target drifted (#867/F1)"
     fi
+    # #1176 structural: the download temp is mktemp-created in the bin
+    # dir (the old $$ spelling gone), and the chmod and mv acts carry
+    # the two [ -L ] rechecks guarding them (the exec between them is
+    # the disclosed house residual, #1256 a S1) -- the sums-recipe /
+    # rules-audit #969 B4 shape. check_live / live_src shapes over the
+    # Makefile (the survivor-trap canonical for repo-internal sources);
+    # the absence pin below stays raw (sanctioned absence semantics).
+    check_live "install-shfmt download temp is mktemp-random (#1176)" \
+        Makefile -qF 'mktemp "$$bin/.shfmt.tmp.XXXXXX"'
+    _n_recheck="$(live_src Makefile | grep -cF '[ -L "$$tmp" ]')"
+    if [ "$_n_recheck" = 2 ]; then
+        pass "install-shfmt [ -L ] recheck count holds at 2 (#1176)"
+    else
+        fail "install-shfmt [ -L ] recheck count drifted: $_n_recheck of 2 (#1176)"
+    fi
+    if grep -qF 'shfmt.tmp.$$' Makefile; then
+        fail "install-shfmt old predictable temp spelling is back (#1176 regression)"
+    else
+        pass "install-shfmt old predictable temp spelling absent (#1176)"
+    fi
     # #867 verify-and-noop: an existing binary whose digest matches the
     # platform pin skips the download -- the CI cache-hit path. The skip
     # is DIGEST-based, never --version-based: the noop must not execute
@@ -409,6 +434,60 @@ OKSTUB
             _noop_state="$_noop_state bytes=CHANGED"
         fi
         fail "install-shfmt verify-and-noop broken ($_noop_state)"
+    fi
+    # #1176 plant arm: the stub serves the payload, then swaps the -o
+    # target for a symlink to a victim carrying the same bytes -- the
+    # digest reads through the link and PASSES, so only a [ -L ]
+    # recheck can refuse. The recipe must refuse loud BEFORE the
+    # chmod/exec/mv acts dereference the link: victim intact, nothing
+    # installed, no temp left. The victim carries the exec bit on
+    # purpose: a recipe WITHOUT the rechecks sails through the --version
+    # probe (executing the victim) and lands the LINK at the destination
+    # with rc 0 -- the red must come from the recheck arm, never from an
+    # earlier accident (the arm-discrimination duty).
+    mkdir -p "$_isf/plantstub" "$_isf/plantbin"
+    printf '#!/bin/sh\necho v9.9.9-plant\n' >"$_isf/plant-payload"
+    cp "$_isf/plant-payload" "$_isf/plantbin/victim"
+    chmod +x "$_isf/plantbin/victim"
+    cat >"$_isf/plantstub/curl" <<ISFCURL
+#!/bin/sh
+_out=""
+while [ \$# -gt 0 ]; do
+    if [ "\$1" = "-o" ]; then
+        _out="\$2"
+        shift 2
+        continue
+    fi
+    shift
+done
+[ -n "\$_out" ] || exit 1
+cat "$_isf/plant-payload" >"\$_out" || exit 1
+rm -f "\$_out"
+ln -s "$_isf/plantbin/victim" "\$_out"
+exit 0
+ISFCURL
+    chmod +x "$_isf/plantstub/curl"
+    if command -v sha256sum >/dev/null 2>&1; then
+        _plant_sha="$(sha256sum "$_isf/plant-payload" | awk '{print $1}')"
+    else
+        _plant_sha="$(shasum -a 256 "$_isf/plant-payload" | awk '{print $1}')"
+    fi
+    _plant_override=""
+    [ -n "$_isf_plat" ] && _plant_override="SHFMT_SHA256_${_isf_plat}=$_plant_sha"
+    # shellcheck disable=SC2086  # _plant_override is one KEY=VALUE word (or empty)
+    PATH="$_isf/plantstub:$PATH" SHFMT_BIN_DIR="$_isf/plantbin" make install-shfmt $_plant_override >"$_isf/plant.log" 2>&1
+    _plant_rc=$?
+    if [ "$_plant_rc" -ne 0 ] &&
+        grep -q 'symlink' "$_isf/plant.log" &&
+        cmp -s "$_isf/plantbin/victim" "$_isf/plant-payload" &&
+        [ ! -e "$_isf/plantbin/shfmt" ] &&
+        [ -z "$(find "$_isf/plantbin" -name '.shfmt.tmp.*' 2>/dev/null || true)" ]; then
+        pass "install-shfmt refuses a mid-fetch symlink plant: victim intact, nothing installed (#1176)"
+    else
+        _plant_state="rc=$_plant_rc"
+        _plant_state="$_plant_state victim=$([ -e "$_isf/plantbin/victim" ] && echo present || echo GONE)"
+        _plant_state="$_plant_state installed=$([ -e "$_isf/plantbin/shfmt" ] && echo yes || echo no)"
+        fail "install-shfmt symlink-plant refusal broken ($_plant_state)"
     fi
     # Decline arm: the B2 rider above now doubles as the noop-decline
     # pin -- its fixture binary PRINTS v3.14.1 (version matches the pin)
@@ -451,8 +530,10 @@ if [ -d "$_smf" ]; then
     mkdir -p "$_smf/bin"
     # enumerate fallback arms too (#616 S1 residue): the block's
     # sha256sum->shasum fallback needs shasum in the controlled PATH or
-    # macOS-class hosts (shasum-but-no-sha256sum) false-red every arm
-    for _sm_t in sha256sum shasum awk rm mkdir chmod mv bash cat; do
+    # macOS-class hosts (shasum-but-no-sha256sum) false-red every arm;
+    # mktemp rode in with #1176 (the mktemp-random temp name), ln with
+    # the #1176 plant arm's stub
+    for _sm_t in sha256sum shasum awk rm mkdir chmod mv bash cat mktemp ln; do
         _sm_w="$(command -v "$_sm_t" 2>/dev/null || true)"
         [ -n "$_sm_w" ] && ln -s "$_sm_w" "$_smf/bin/$_sm_t"
     done
@@ -546,6 +627,59 @@ SMCURL
         pass "shellmetrics poisoned cache dies loud and is removed (B3)"
     else
         fail "shellmetrics cached-copy gate broken (rc=$_sm_rc out=$_sm_out)"
+    fi
+    # #1176 structural: the download temp is mktemp-created in the cache
+    # dir (no PID spelling left), and the chmod/mv acts carry the two
+    # [ -L ] rechecks -- the block's first pin surface for the temp
+    # shape. Canonical shapes: check_live (single-file presence),
+    # live_src pipe (count), check_absent (raw absence semantics).
+    check_live "shellmetrics download temp is mktemp-random (#1176)" \
+        scripts/shellmetrics.sh -qF 'mktemp "$SM_DIR/.shellmetrics.tmp.XXXXXX"'
+    _sm_n_recheck="$(live_src scripts/shellmetrics.sh | grep -cF '[ -L "$_sm_tmp" ]')"
+    if [ "$_sm_n_recheck" = 2 ]; then
+        pass "shellmetrics carries both [ -L ] rechecks pairing the chmod and mv windows (#1176)"
+    else
+        fail "shellmetrics [ -L ] recheck count drifted: $_sm_n_recheck of 2 (#1176)"
+    fi
+    check_absent "shellmetrics PID-predictable temp spelling absent (#1176)" \
+        scripts/shellmetrics.sh -F 'shellmetrics.tmp.$$'
+    # #1176 plant arm: the stub serves the payload, then swaps the -o
+    # target for a symlink to a victim carrying the same bytes -- the
+    # digest reads through the link and PASSES, so only a [ -L ]
+    # recheck can refuse. Victim must stay intact and UN-exec-bit
+    # (chmod never dereferenced), nothing installed, no temp left; the
+    # victim rides the SM_VICTIM env seam, the stub's own scratch-path
+    # idiom.
+    cp "$_smf/payload" "$_smf/plant-victim"
+    mkdir -p "$_smf/plant"
+    cat >"$_smf/bin/curl" <<'SMCURLPLANT'
+#!/bin/sh
+_out=""
+while [ $# -gt 0 ]; do
+    if [ "$1" = "-o" ]; then
+        _out="$2"
+        shift 2
+        continue
+    fi
+    shift
+done
+[ -n "$_out" ] || exit 1
+cat "$SM_PAYLOAD" >"$_out" || exit 1
+rm -f "$_out"
+ln -s "$SM_VICTIM" "$_out"
+SMCURLPLANT
+    chmod +x "$_smf/bin/curl"
+    _sm_out="$(SM_VICTIM="$_smf/plant-victim" _sm_run "$_smf/plant" "$_sm_sha" 2>&1)"
+    _sm_rc=$?
+    if [ "$_sm_rc" -ne 0 ] &&
+        printf '%s\n' "$_sm_out" | grep -q 'symlink' &&
+        cmp -s "$_smf/plant-victim" "$_smf/payload" &&
+        [ ! -x "$_smf/plant-victim" ] &&
+        [ ! -e "$_smf/plant/shellmetrics" ] &&
+        [ -z "$(find "$_smf/plant" -name '.shellmetrics.tmp.*' 2>/dev/null)" ]; then
+        pass "shellmetrics refuses a mid-fetch symlink plant: victim intact, nothing installed (#1176)"
+    else
+        fail "shellmetrics symlink-plant refusal broken (rc=$_sm_rc out=$_sm_out)"
     fi
 else
     fail "scratch setup failed (work_new) -- shellmetrics pins not run (D4 guard)"

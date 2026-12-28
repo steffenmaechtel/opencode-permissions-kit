@@ -52,8 +52,15 @@ if [ ! -x "$SM_DIR/shellmetrics" ]; then
         die "curl not found — the pinned shellmetrics script is fetched once into ~/.cache/opk-shellmetrics"
     mkdir -p "$SM_DIR" || die "cannot create $SM_DIR"
     # temp + verified + mv (atomic, the install-shfmt shape): a broken
-    # transfer never truncates an existing cached copy in place
-    _sm_tmp="$SM_DIR/.shellmetrics.tmp.$$"
+    # transfer never truncates an existing cached copy in place. The
+    # temp name is mktemp-random (#1176): a PID-predictable name in
+    # this user-writable cache dir is a symlink-plant target (curl -o
+    # writes through a planted link, clobbering the victim), so the
+    # chmod/mv acts below carry [ -L ] rechecks pairing their windows
+    # -- the Makefile sums recipe / rules-audit #969 B4 shape; rm
+    # removes the link only, never the victim.
+    _sm_tmp="$(mktemp "$SM_DIR/.shellmetrics.tmp.XXXXXX")" ||
+        die "mktemp failed for the shellmetrics download temp in $SM_DIR (cache dir unwritable?)"
     curl -fsSL "$SM_URL" -o "$_sm_tmp" ||
         {
             rm -f "$_sm_tmp"
@@ -71,10 +78,24 @@ if [ ! -x "$SM_DIR/shellmetrics" ]; then
 download corrupted or compromised, NOT installed; re-run, and update the \
 SM_SHA256 pin only if the pinned commit legitimately changed"
     fi
+    if [ -L "$_sm_tmp" ]; then
+        # #1176 recheck 1: pairs the fetch->chmod window -- a link
+        # planted at the temp name during the fetch must never be
+        # dereferenced by chmod (it would relabel the victim).
+        rm -f "$_sm_tmp"
+        die "the shellmetrics download temp turned into a symlink mid-fetch -- NOT installing"
+    fi
     chmod +x "$_sm_tmp" || {
         rm -f "$_sm_tmp"
         die "cannot chmod the downloaded shellmetrics"
     }
+    if [ -L "$_sm_tmp" ]; then
+        # #1176 recheck 2: pairs the chmod->mv window (the check->act
+        # micro-windows stay the house residual); rm removes the LINK
+        # only, never the swap's victim.
+        rm -f "$_sm_tmp"
+        die "the shellmetrics download temp changed shape mid-install -- NOT installing"
+    fi
     mv -f "$_sm_tmp" "$SM_DIR/shellmetrics" || {
         rm -f "$_sm_tmp"
         die "cannot install the downloaded shellmetrics"
