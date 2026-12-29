@@ -241,6 +241,7 @@ jobs:
               ./tests/unit/test-wsl-exposure.sh
               ./tests/unit/test-rider-lint.sh
               ./tests/unit/test-leg-census.sh
+              ./tests/unit/test-rm-census.sh
               ;;
             g6)
               ./tests/unit/test-status.sh

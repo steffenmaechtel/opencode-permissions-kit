@@ -181,7 +181,7 @@ scan_id_clean() {
 
 # --- diff + one issue per unknown advisory --------------------------------------
 BODY=$(mktemp)
-trap 'rm -f "$BODY"' EXIT INT TERM
+trap 'rm -f "$BODY" || true' EXIT INT TERM
 NEW=0
 SKIPPED=0
 while IFS='|' read -r ID SEVERITY RANGES PATCHED SUMMARY URL; do

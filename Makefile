@@ -70,6 +70,7 @@
     test-docs-loop \
     test-rider-lint \
     test-leg-census \
+    test-rm-census \
     test-stdin-anchor \
     test-harness \
     rules-report \
@@ -257,6 +258,7 @@ help:
 	@echo "  make test-rules-index-parity  Run rules INDEX parity tests"
 	@echo "  make test-rider-lint  Run rider lint tests (issue #460)"
 	@echo "  make test-leg-census  Run blind check() && leg census gate (opk-agent-feedback#433)"
+	@echo "  make test-rm-census  Run bare-rm census gate (#1284)"
 	@echo "  make test-stdin-anchor  Run stdin-run caller-dir anchor tests (issue #405)"
 	@echo "  make test-harness   Run test-harness meta tests (issue #394)"
 	@echo "  make test-rules-meta    Run rule-meta audit pins (invariants 1-10)"
@@ -342,6 +344,7 @@ test: lint \
       test-browser-bridge \
       test-rider-lint \
       test-leg-census \
+      test-rm-census \
       test-stdin-anchor \
       test-ddev-as-opencode \
       test-ddev-migrate \
@@ -1035,6 +1038,10 @@ test-rider-lint:
 test-leg-census:
 	@echo "=== Blind-Leg Census Gate (opk-agent-feedback#433) ==="
 	@./tests/unit/test-leg-census.sh
+
+test-rm-census:
+	@echo "=== rm-Guard Census Gate (#1284) ==="
+	@./tests/unit/test-rm-census.sh
 
 test-stdin-anchor:
 	@echo "=== Stdin-Run Caller-Dir Anchor Tests (issue #405) ==="

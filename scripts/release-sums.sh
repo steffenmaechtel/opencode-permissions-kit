@@ -52,9 +52,9 @@ fi
 # tree (release.sh arms the same traps, #493 a B4). mktemp makes the
 # name unguessable; the traps clean up on every exit path.
 _rs_tmp=""
-trap 'rm -f "${_rs_tmp:-}"' EXIT
-trap 'rm -f "${_rs_tmp:-}"; exit 130' INT
-trap 'rm -f "${_rs_tmp:-}"; exit 143' TERM
+trap 'rm -f "${_rs_tmp:-}" || true' EXIT
+trap 'rm -f "${_rs_tmp:-}" || true; exit 130' INT
+trap 'rm -f "${_rs_tmp:-}" || true; exit 143' TERM
 
 rc=0
 for f in $BLOCK_FILES; do
@@ -115,7 +115,7 @@ for f in $BLOCK_FILES; do
             { print }
         ' "$path" >"$_rs_tmp"; then
             echo "release-sums: rewriting $f failed" >&2
-            rm -f "$_rs_tmp"
+            rm -f "$_rs_tmp" || true
             exit 1
         fi
         # chmod resolves the NAME and follows a swapped symlink, and
@@ -126,12 +126,12 @@ for f in $BLOCK_FILES; do
         # shape).
         if [ -L "$_rs_tmp" ]; then
             echo "release-sums: the $f temp turned into a symlink mid-write -- not writing" >&2
-            rm -f "$_rs_tmp"
+            rm -f "$_rs_tmp" || true
             exit 1
         fi
         chmod "$_rs_mode" "$_rs_tmp" || {
             echo "release-sums: cannot set mode $_rs_mode on the $f temp -- not writing" >&2
-            rm -f "$_rs_tmp"
+            rm -f "$_rs_tmp" || true
             exit 1
         }
         mv "$_rs_tmp" "$path"

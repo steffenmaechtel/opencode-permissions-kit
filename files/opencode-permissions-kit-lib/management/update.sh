@@ -64,11 +64,11 @@ _tmp_track() {
 "
 }
 cleanup() {
-    if [ -n "${_FETCH_TREE:-}" ]; then rm -rf "$_FETCH_TREE"; fi
-    if [ -n "${_BIN_TMP:-}" ]; then rm -rf "$_BIN_TMP"; fi
+    if [ -n "${_FETCH_TREE:-}" ]; then rm -rf "$_FETCH_TREE" || true; fi
+    if [ -n "${_BIN_TMP:-}" ]; then rm -rf "$_BIN_TMP" || true; fi
     if [ -n "${_TMP_REGISTRY:-}" ]; then
         printf '%s' "$_TMP_REGISTRY" | while IFS= read -r _cl_e; do
-            if [ -n "$_cl_e" ]; then rm -f "$_cl_e"; fi
+            if [ -n "$_cl_e" ]; then rm -f "$_cl_e" || true; fi
         done
     fi
 }

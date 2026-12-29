@@ -373,6 +373,28 @@ are the distilled incidents:
   marker precondition was satisfied by the very rc-0 stub it existed
   to prevent (PR #746 round b D1 over round a's B1 marker, fix
   53364ca9; probed in dash). (RM-0209)
+- A cleanup `rm` (self-created temp, staged file) in a set-e-reachable
+  position carries `|| true` (pr-1209 b C2, the house idiom): a
+  failing bare rm ends the run with rm's rc while the designed
+  behavior after it never fires. The same kill shape sits inside
+  EXIT/INT/TERM trap bodies — a failing rm there cuts the remaining
+  cleanup AND overrides the script's exit rc (probed 2026-12-29, dash
+  and bash: designed rc 7 becomes 1, a trailing `exit 130` never runs;
+  the #1211 split's "exit already in flight, rc determined" non-member
+  cause was falsified — without `set -e` the same body is harmless, so
+  liveness is the CALLER's errexit state, the #534 class). Guard the
+  trap bodies and the inline trap action strings (`trap 'rm … || true'
+  EXIT`). NON-members a guard must not touch: every `||` handler
+  (`|| true`, `|| {`, `|| _x_rmok=1`), an rm non-final in an `&&`
+  list or negated (`! rm`), rms inside if/elif/while/until conditions
+  (rc consumed), helper-wrapped designed acts (`un_rc_q … sudo rm …`),
+  and outcome-asserted rows behind the rm (a guard would let the row
+  lie — re-phrase the row to attempt wording in the same wave); an rm
+  followed by `|` counts as a kill (pipefail, the L7 skeleton). The
+  standing tree-wide census is tests/unit/test-rm-census.sh (the #1284
+  walker, files/ + scripts/): a new bare rm in any corpus file reddens
+  the suite, and the census allowlist carries the designed non-members
+  with named causes. (RM-0255)
 
 ## Python3 pipeline tees (health probe, fork cache, degrade)
 
@@ -667,6 +689,18 @@ between the anchor and the construct: `^Defaults[^!]*` cannot cross
 a `!`, so the merged-negation shape `Defaults !setenv,env_keep += …`
 escaped the pin (PR #733 round a B2+C1). Issues #738 and #739 land
 this paragraph together — one principle, two incident arms.
+
+A class-sweep wave pins the ABSENCE over the swept shape (zero bare
+sites of the class in the whole file or tree) alongside the presence
+count — and derives both from the file's OWN lines, never from sweep
+notes: per-site spellings of multi-target lines are invisible to any
+notes-derived pattern list (the #1211 PR2 miss, opk-agent-feedback#535),
+while the absence pin reds on any leftover regardless of spelling. The
+absence pin is the completeness proof; the tree-wide generalization is
+the census walker (test-rm-census.sh, #1284), whose allowlist holds the
+classified non-members with named causes — a drifted line or a new
+finding reddens, and every red forces a hand re-classification.
+(RM-0256)
 
 ## Quoting-aware test machinery (detectors and byte-exact fixtures)
 

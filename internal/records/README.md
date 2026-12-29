@@ -40,6 +40,7 @@ archive).
 | [agent-identity-canonical.md](agent-identity-canonical.md) | canonical agent identity; keys are stamps | CURRENT |
 | [render-output-convergence.md](render-output-convergence.md) | render class converges | CURRENT |
 | [issue-triage-pilot.md](issue-triage-pilot.md) | Issue Triage pilot: runs, calibration, follow-ups | CURRENT |
+| [rm-guard-census.md](rm-guard-census.md) | #1284: trap errexit matrix + the tree-wide rm census walker | CURRENT |
 
 Superseded and purely historical records live in
 [_archive/](_archive/) — `design/` (pre-streamline records),

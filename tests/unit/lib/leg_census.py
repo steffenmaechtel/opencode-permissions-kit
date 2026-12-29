@@ -76,7 +76,13 @@ def strip_heredoc_bodies(text):
     line numbers. The operator only counts in code context -- detected
     at an unquoted position on a line whose walk reaches it; quote
     parity carries across physical lines (the sandbox floor's model).
-    The delimiter line itself is the body's last data line."""
+    The delimiter line itself is the body's last data line. Comment
+    text ends the walk at an unquoted word-start '#' (#1284): an
+    apostrophe in comment prose (`the helper's`) opened the single-
+    quote state, the parity leaked across lines and the NEXT heredoc
+    operator on a later line went undetected -- its body stayed
+    visible as code (shell-warn.sh:78's dry-text rm, a live false
+    member for the rm census)."""
     out = []
     hd_delim = None
     hd_dash = False
@@ -113,6 +119,8 @@ def strip_heredoc_bodies(text):
                         indq = True
                     j += 1
                     continue
+                if ch == '#' and (j == 0 or line[j - 1] in ' \t'):
+                    break   # comment: rest of the line is not code
                 m = RE_HEREDOC_OP.match(line, j)
                 if m:
                     hd_delim = m.group(2)
