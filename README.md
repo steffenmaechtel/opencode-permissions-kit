@@ -72,17 +72,20 @@ The full walkthrough (including verification) lives in
 
 The kit changes a few git behaviors on purpose — an AI agent working on
 an installed kit does not know that. Point it at the notes the kit
-ships for exactly this case. Optional, and a one-time step: the pointer
-stays valid across updates. Copy the block into the agent's global
+ships for exactly this case. Optional, and one copy stays valid across
+updates: the path is the stable part, a release may sharpen the block's
+trigger sentence, and copying the block again picks that up. Copy the
+block into the agent's global
 `AGENTS.md` (`/home/opencode/.config/opencode/AGENTS.md`):
 
 <!-- opk-agents-snippet:start -->
 
 ```text
 This host runs the opencode permissions kit. Before your first git
-command or file-permission change in a project, read the host notes
-and follow them — some git failures are expected here and must not
-be "fixed":
+command, file-permission change or opencode CLI call, and whenever
+a git or opencode command fails, read the host notes and follow
+them: several such failures are expected here, each with a
+documented workaround, and none is a defect to "fix":
 
 /usr/local/lib/opencode-permissions-kit/templates/AGENTS-HOST.md
 ```
