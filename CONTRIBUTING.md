@@ -126,8 +126,8 @@ make e2e-rootless      # docker-rootless daemon suite (needs systemd-in-containe
   `grep -n '\*\*\*' <log>` names the failed suite — re-run that one
   suite alone for a clean diagnosis log. The sequential `make test`
   stays canonical (fail-fast prerequisite order, release gate); CI is
-  unaffected — its unit lane runs per-suite steps and never invokes
-  `make test`.
+  unaffected — its unit lane runs the suites as matrix-leg groups
+  and never invokes `make test`.
 - After changes to `install.sh`, `update.sh`, the wrapper, or backend
   provisioning, **both** e2e suites are part of the definition of done — a
   green `make e2e` alone is not sufficient. The same duty covers
