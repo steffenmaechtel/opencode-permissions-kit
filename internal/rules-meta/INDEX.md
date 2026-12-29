@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**253 metas · 248 active · 5 retired · 2 review-pending · next due 2027-01-05**
+**254 metas · 249 active · 5 retired · 3 review-pending · next due 2027-01-05**
 
 ## Actionable
 
-- **Review pending:** RM-0253
+- **Review pending:** RM-0253, RM-0254
 - **Amended — pending:** RM-0016 (2026-12-28)
 
 ## AGENTS.md
@@ -322,6 +322,7 @@
 | [RM-0235](0/2/3/RM-0235.md) | The prio label follows the | active | approved | 1m | 2027-01-27 |
 | [RM-0236](0/2/3/RM-0236.md) | A filed work order carries | active | approved | 1m | 2027-01-27 |
 | [RM-0250](0/2/5/RM-0250.md) | The gate's proposal and its | active | approved | 1m | 2027-01-27 |
+| [RM-0254](0/2/5/RM-0254.md) | Every work order filed at the | active | **pending** | 1m | 2027-01-30 |
 
 ### Round typing and tiering
 

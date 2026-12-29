@@ -13,10 +13,13 @@ six runs, 2026-12-19 to 2026-12-21, 30 issues.
 
 A triage session PREPARES deferred-work issues so a later implementer
 session starts working without a discovery phase. It implements
-nothing: its outputs are exactly two things per issue — one comment
-and one label. Implementation order and priorities stay with the
-maintainer; `triaged` is a preparation statement, never a scheduling
-or priority one.
+nothing: its outputs per issue are exactly one comment, the
+`triaged` label, and — where the verdict carries a cost estimate —
+one `size:*` label derived from it. Implementation order and
+priorities stay with the maintainer; `triaged` is a preparation
+statement, never a scheduling or priority one — and the size label
+is the same kind of statement: a triage-time estimate of the
+implementing wave's diff, never a commitment over it.
 
 ## Load before starting
 
@@ -32,14 +35,23 @@ or priority one.
 1. `gh auth status` — if it fails, report and stop.
 2. Run `sh tests/check-host.sh` (the AGENTS.md session-start duty; it
    is cheap, and one pilot run skipped it).
-3. Ensure the label exists (create only if missing; the description
-   must stay under GitHub's 100-character cap — a longer one dies
-   with HTTP 422):
+3. Ensure the labels exist (create only if missing; every
+   description must stay under GitHub's 100-character cap — a longer
+   one dies with HTTP 422):
 
    ```sh
    gh label list --json name --jq '.[].name' | grep -qx triaged ||
        gh label create triaged --color 1d76db \
            --description "Issue Triage: verified, sibling-swept, verdict posted (priorities stay in prio:* labels)"
+   gh label list --json name --jq '.[].name' | grep -qx size:S ||
+       gh label create size:S --color c5def5 \
+           --description "Triage estimate ≤ 150 diff lines"
+   gh label list --json name --jq '.[].name' | grep -qx size:M ||
+       gh label create size:M --color fef2c0 \
+           --description "Triage estimate > 150, one PR per the sizing rule"
+   gh label list --json name --jq '.[].name' | grep -qx size:L ||
+       gh label create size:L --color e99695 \
+           --description "Triage estimate: 2+ PRs (verdict C split plan)"
    ```
 
 4. `git fetch origin --prune`; compare `git rev-parse HEAD` with
@@ -291,10 +303,30 @@ For each issue in the batch:
      sits in the E comment.
 
 8. **Post the verdict comment** (template below, via `--body-file`),
-   then `gh issue edit <N> --add-label triaged` — comment first,
-   label second. A crash between the two leaves the issue unlabeled;
-   the next session completes the half-finished comment instead of
-   duplicating.
+   then `gh issue edit <N> --add-label triaged --add-label size:<X>`
+   — comment first, labels second. A crash between the two leaves
+   the issue unlabeled; the next session completes the half-finished
+   comment instead of duplicating. The size label derives from THIS
+   verdict's cost estimate — never re-estimated later: A/B →
+   `size:S` for estimates ≤ ~150 diff lines, `size:M` above (one PR
+   per the sizing rule; the same ~150 the C verdict's non-shipped
+   trigger and the med-tier opening use — no new constant); C →
+   `size:L` (the split plan is the size signal; #1211's 3-PR split
+   is the reference shape); D and E add `triaged` only — D suggests
+   closing, E cannot start (E: no size until resolved; a later
+   triage over the resolved issue adds it then). A borderline
+   estimate straddling the ~150 line is a maintainer question, not
+   a coin flip: ask in the session chat and post the answer's size.
+   The one size-label CHANGE a session may make is that steering
+   while it is live — a maintainer-agreed swap (`gh issue edit
+   --remove-label … --add-label …`), recorded in the verdict
+   comment's Notes line. Otherwise an issue that already carries a
+   size label keeps it (the session never stacks a second); a
+   disagreement with the fresh estimate rides the Notes line too.
+   Once the session has ended, no relabeling case exists: the label
+   is the triage-time estimate — a wave landing smaller or larger
+   than estimated does not correct it — the maintainer may swap it
+   while the issue is open, and a closed issue stays as filed.
 
 ## The verdict comment contract
 
@@ -371,6 +403,9 @@ wave defers only findings BEYOND its slice's rows.
   recommendation only, the label stays untouched>
 - <track label mismatch — only when verified or sibling sites cross
   the issue's track labels>
+- <size label mismatch — only when the verdict's fresh estimate
+  disagrees with an existing size label; recommendation only, a swap
+  needs the maintainer's agreement (step 8)>
 
 <!-- opk-triage {"issue":<N>,"verdict":"<A-E>","siblings":<n>,"sites":<total>,"head":"<short sha>"} -->
 ```
@@ -401,7 +436,9 @@ render; the correction landed as an append-only follow-up comment.
   is three lines from where I stand"). The comment IS the work
   product.
 - **Close nothing, reopen nothing, edit no issue body, change no
-  label other than adding `triaged`.** Priorities travel in the
+  label other than adding `triaged` and the verdict's `size:*` label
+  (the one exception: a size swap the maintainer agreed to while
+  your session is live, step 8).** Priorities travel in the
   maintainer's `prio:*` labels; you only recommend.
 - **No cross-issue ordering analysis** — resolve only the references
   an issue names; never read or rank issues outside your batch;
