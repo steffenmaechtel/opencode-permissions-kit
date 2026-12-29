@@ -3284,13 +3284,20 @@ fi
 
 # Review a A1 (#875): _ghc_pt_target's blocking sed carries the
 # regular-file re-check — race-window gates are unreachable
-# behaviorally without racing the pass, so the pin is a counted
-# presence pin over live source (first gate + re-check = 2; deleting
-# either drops the count and reds).
-if [ "$(live_src "$CORE" | grep -cF '[ -f "$_ghc_pt_file" ] || return 1')" -ne 2 ]; then
-    fail "#875 a A1: the heal nomination re-checks the pointer regular-file before the blocking sed (first gate + re-check)"
+# behaviorally without racing the pass, so the pin is an NR-compare
+# order pin over live source (the #1023 shape, issue #1195): first
+# gate + re-check both sit ahead of the sed, a missing anchor reds
+# loud, and the count leg keeps the = 2 dimension.
+_ohp_lines="$(live_src "$CORE" | grep -nF -e '[ -f "$_ghc_pt_file" ] || return 1' -e '_ghc_pt_t=$(sed -n' || true)"
+_ohp_n="$(printf '%s\n' "${_ohp_lines:-}" | grep -cF '[ -f "$_ghc_pt_file" ] || return 1' || true)"
+_ohp_first="$(printf '%s\n' "${_ohp_lines:-}" | grep -F '[ -f "$_ghc_pt_file" ]' | head -1 | cut -d: -f1)"
+_ohp_last="$(printf '%s\n' "${_ohp_lines:-}" | grep -F '[ -f "$_ghc_pt_file" ]' | tail -1 | cut -d: -f1)"
+_ohp_sd="$(printf '%s\n' "${_ohp_lines:-}" | grep -F '_ghc_pt_t=$(sed' | cut -d: -f1)"
+if [ "${_ohp_n:-0}" -eq 2 ] && [ "${_ohp_first:-0}" -lt "${_ohp_sd:-0}" ] &&
+    [ "${_ohp_last:-0}" -lt "${_ohp_sd:-0}" ]; then
+    pass "#875 a A1: the heal nomination re-checks the pointer regular-file before the blocking sed (order pin)"
 else
-    pass "#875 a A1: the heal nomination re-checks the pointer regular-file before the blocking sed"
+    fail "#875 a A1: re-check order (n=${_ohp_n:-0} first=${_ohp_first:-} last=${_ohp_last:-} sed=${_ohp_sd:-})"
 fi
 
 suite_done "git heal hooks (heal script + hook matrix + core)"
