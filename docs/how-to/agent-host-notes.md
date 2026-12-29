@@ -23,7 +23,8 @@ The kit ships a short notes file for agents, the **host notes**:
 
 It lists the expected git failures the kit documents for an agent's
 main checkout, what to do instead, and a few environment notes for
-the session's own user — no script, nothing that executes. It is not
+the session's own user (the `opencode` wrapper and its version probe
+among them) — no script, nothing that executes. It is not
 the full cost list of the `.git` heal — that lives in the
 [security model](../concepts/security-model.md). Read it yourself with
 `cat` (a short read). `sudo opk update` keeps it current; on an
@@ -32,8 +33,8 @@ it.
 
 ## Add the pointer
 
-The kit never writes an `AGENTS.md` — placing the pointer is your step,
-and a one-time one. opencode loads a global `AGENTS.md` from the agent's
+The kit never writes an `AGENTS.md` — placing the pointer is your
+step. opencode loads a global `AGENTS.md` from the agent's
 config directory: `/home/opencode/.config/opencode/AGENTS.md` (create it
 if it does not exist; you keep write access through the `opencode`
 group). Copy the block verbatim:
@@ -42,21 +43,26 @@ group). Copy the block verbatim:
 
 ```text
 This host runs the opencode permissions kit. Before your first git
-command or file-permission change in a project, read the host notes
-and follow them — some git failures are expected here and must not
-be "fixed":
+command, file-permission change or opencode CLI call, and whenever
+a git or opencode command fails, read the host notes and follow
+them: several such failures are expected here, each with a
+documented workaround, and none is a defect to "fix":
 
 /usr/local/lib/opencode-permissions-kit/templates/AGENTS-HOST.md
 ```
 
 <!-- opk-agents-snippet:end -->
 
-The block carries the absolute path and nothing else, by design: a
-copied block is yours, so the kit can never update it — it has to stay
-valid for the life of the install. Everything that changes lives in
-the notes file behind the path. **The path is a stability contract:**
-the kit will not rename the file, and if it ever must, it leaves a
-pointer behind at the old path.
+The block carries one absolute path and one trigger sentence, by
+design: a copied block is yours, so the kit can never update it — it
+has to stay valid for the life of the install. **The path is the
+stability contract:** the kit will not rename the file, and if it
+ever must, it leaves a pointer behind at the old path — an old copy
+keeps working, whatever its trigger sentence says. Everything else
+that changes lives in the notes file behind the path; the trigger
+sentence is the one exception a release may sharpen, and copying the
+block again picks that up (optional — the old copy still points
+correctly).
 
 A project's own `AGENTS.md` works the same way, but it is committed
 with the project and travels to machines without a kit — keep the
@@ -64,8 +70,9 @@ pointer in the global file.
 
 ## What to expect
 
-- The agent reads the notes before its first git command or
-  file-permission change in a project — one small file per session.
+- The agent reads the notes before its first git command,
+  file-permission change or opencode CLI call, and whenever such a
+  command fails — one small file per session.
 - The notes file lies outside the project. With the kit's default agent
   config, opencode asks before any access outside the project
   (`external_directory` in the agent's `opencode.jsonc`): approve that

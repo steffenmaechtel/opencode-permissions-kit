@@ -44,8 +44,11 @@ streamed updates and version pins in
 
 ## Tell your agent about the kit
 
-The kit changes a few git behaviors on purpose. Optional, and a
-one-time step: copy this block into the agent's global `AGENTS.md`
+The kit changes a few git behaviors on purpose. Optional, and one
+copy stays valid across updates: the path is the stable part, a
+release may sharpen the block's trigger sentence, and copying the
+block again picks that up. Copy this block into the agent's global
+`AGENTS.md`
 (`/home/opencode/.config/opencode/AGENTS.md`) so the agent reads the
 notes the kit ships:
 
@@ -53,9 +56,10 @@ notes the kit ships:
 
 ```text
 This host runs the opencode permissions kit. Before your first git
-command or file-permission change in a project, read the host notes
-and follow them — some git failures are expected here and must not
-be "fixed":
+command, file-permission change or opencode CLI call, and whenever
+a git or opencode command fails, read the host notes and follow
+them: several such failures are expected here, each with a
+documented workaround, and none is a defect to "fix":
 
 /usr/local/lib/opencode-permissions-kit/templates/AGENTS-HOST.md
 ```

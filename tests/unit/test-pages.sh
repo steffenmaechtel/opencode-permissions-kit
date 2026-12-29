@@ -293,6 +293,19 @@ else
     fail "README.md snippet block is empty or lacks the path line $SNIP_PATH"
 fi
 
+# The block's trigger must carry BOTH arms: the predictive one (git,
+# file-permission, opencode CLI call) and the reactive one (whenever
+# a git or opencode command fails) -- the sudoers-refusal case a
+# session hits outside any git work. Fragments sit on single lines of
+# the block (chosen against its wrap); copy identity above covers the
+# other two rendered copies.
+if printf '%s\n' "$_ref" | grep -qF 'file-permission change or opencode CLI call' &&
+    printf '%s\n' "$_ref" | grep -qF 'a git or opencode command fails'; then
+    pass "snippet block carries the predictive and reactive trigger arms"
+else
+    fail "snippet block lacks a trigger arm (predictive: opencode CLI call; reactive: command fails)"
+fi
+
 for _f in "$REPO/README.md" "$INDEX" "$HOWTO"; do
     [ -f "$_f" ] || {
         fail "${_f#"$REPO"/} missing — snippet pin cannot run"
