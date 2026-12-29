@@ -717,13 +717,24 @@ if [ -d "$_isc" ]; then
         Darwin/arm64) _isc_plat=darwin_arm64 ;;
     esac
     if [ -n "$_isc_plat" ] && [ "$_isc_plat" != darwin_arm64 ]; then
+        # the pin's version, derived from the Makefile: the stub tarball
+        # models the REAL upstream layout (a versioned member dir
+        # shellcheck-v<ver>/ carrying the binary) and the recipe resolves
+        # that member by the pin -- a version drift breaks the arm loudly,
+        # and every real CI run re-verifies the layout against the actual
+        # release artifact (the gate job IS the layout oracle: PR #1271's
+        # first run reddened in 8s on exactly this class).
+        _isc_ver="$(sed -n 's/^SHELLCHECK_VERSION *= *//p' Makefile | head -1)"
+        if [ -z "$_isc_ver" ]; then
+            fail "install-shellcheck: SHELLCHECK_VERSION derivation from the Makefile is empty"
+        fi
         # the payload and a REAL tarball around it: the stub serves this
         # file verbatim, so the digest the test passes as the platform
         # override is the digest of exactly what curl delivers.
-        mkdir -p "$_isc/payload"
-        printf '#!/bin/sh\necho v9.9.9-stub\n' >"$_isc/payload/shellcheck"
-        chmod +x "$_isc/payload/shellcheck"
-        tar -cJf "$_isc/okstub/curl.tarball" -C "$_isc/payload" shellcheck
+        mkdir -p "$_isc/payload/shellcheck-v$_isc_ver"
+        printf '#!/bin/sh\necho v9.9.9-stub\n' >"$_isc/payload/shellcheck-v$_isc_ver/shellcheck"
+        chmod +x "$_isc/payload/shellcheck-v$_isc_ver/shellcheck"
+        tar -cJf "$_isc/okstub/curl.tarball" -C "$_isc/payload" "shellcheck-v$_isc_ver"
         if command -v sha256sum >/dev/null 2>&1; then
             _isc_sha="$(sha256sum "$_isc/okstub/curl.tarball" | awk '{print $1}')"
         else
@@ -798,7 +809,7 @@ ISCFAILCURL
         _isc_okrc=$?
         if [ "$_isc_okrc" -eq 0 ] &&
             [ "$("$_isc/okbin/shellcheck" 2>/dev/null)" = "v9.9.9-stub" ] &&
-            [ -f "$_isc/popcache/shellcheck-v0.9.0.$_isc_plat.tar.xz" ] &&
+            [ -f "$_isc/popcache/shellcheck-v$_isc_ver.$_isc_plat.tar.xz" ] &&
             [ ! -e "$_isc/okbin/.shellcheck.tmp.99999" ] &&
             [ -e "$_isc/okbin/.shellcheck.tmp.$$" ]; then
             pass "install-shellcheck: lands in SHELLCHECK_BIN_DIR, tarball cached, orphan swept, fresh temp kept (F3/F28)"
@@ -828,7 +839,7 @@ ISCFAILCURL
         # NO network call -- the stub's invocation marker must stay
         # absent (the #867 verify-and-noop model, tarball form).
         rm -f "${_isc:?}/okstub/curl.ran"
-        cp "$_isc/okstub/curl.tarball" "$_isc/warmcache/shellcheck-v0.9.0.$_isc_plat.tar.xz"
+        cp "$_isc/okstub/curl.tarball" "$_isc/warmcache/shellcheck-v$_isc_ver.$_isc_plat.tar.xz"
         # shellcheck disable=SC2086  # _isc_override is one KEY=VALUE word
         PATH="$_isc/okstub:$PATH" SHELLCHECK_BIN_DIR="$_isc/warmbin" \
             SHELLCHECK_CACHE_DIR="$_isc/warmcache" make install-shellcheck \

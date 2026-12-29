@@ -731,20 +731,21 @@ install-shellcheck:
 		echo "error: cannot extract the shellcheck tarball (xz available?)"; \
 		exit 1; \
 	fi; \
-	if [ ! -f "$$tmpd/shellcheck" ] || [ -L "$$tmpd/shellcheck" ]; then \
+	if [ ! -f "$$tmpd/shellcheck-v$(SHELLCHECK_VERSION)/shellcheck" ] || \
+		[ -L "$$tmpd/shellcheck-v$(SHELLCHECK_VERSION)/shellcheck" ]; then \
 		rm -rf "$$tmpd"; \
-		echo "error: tarball layout changed (no regular ./shellcheck member) -- NOT installing"; \
+		echo "error: tarball layout changed (no regular shellcheck-v$(SHELLCHECK_VERSION)/shellcheck member) -- NOT installing"; \
 		exit 1; \
 	fi; \
-	chmod +x "$$tmpd/shellcheck" || { rm -rf "$$tmpd"; exit 1; }; \
-	"$$tmpd/shellcheck" --version >/dev/null || { rm -rf "$$tmpd"; \
+	chmod +x "$$tmpd/shellcheck-v$(SHELLCHECK_VERSION)/shellcheck" || { rm -rf "$$tmpd"; exit 1; }; \
+	"$$tmpd/shellcheck-v$(SHELLCHECK_VERSION)/shellcheck" --version >/dev/null || { rm -rf "$$tmpd"; \
 		echo "error: extracted shellcheck failed its --version probe"; exit 1; }; \
-	if [ -L "$$tmpd/shellcheck" ]; then \
+	if [ -L "$$tmpd/shellcheck-v$(SHELLCHECK_VERSION)/shellcheck" ]; then \
 		rm -rf "$$tmpd"; \
 		echo "error: the extraction temp turned into a symlink mid-run -- not installing"; \
 		exit 1; \
 	fi; \
-	if mv -f "$$tmpd/shellcheck" "$$bin/shellcheck"; then \
+	if mv -f "$$tmpd/shellcheck-v$(SHELLCHECK_VERSION)/shellcheck" "$$bin/shellcheck"; then \
 		rm -rf "$$tmpd"; \
 	else \
 		rm -rf "$$tmpd"; \
