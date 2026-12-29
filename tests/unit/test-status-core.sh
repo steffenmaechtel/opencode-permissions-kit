@@ -1844,8 +1844,31 @@ fi
 # every pair (the empty _avc_hi falls to the lt branch — every range
 # "holds", 9.9.9 reads AFFECTED). The U9 record-count gate, which calls
 # advisories_ids on every run, surfaced the flaw.
+# The resolver runs through its DIRECT arm (#1212): ST_CALL_DIR points
+# at the scratch call/ layout — call/management beside call/sh, whose
+# advisories.sh is the shipped database plus a source-time resolve
+# marker — so every leg with a readable scratch copy resolves that
+# copy directly, never the LIBDIR fallback (the one deliberate
+# exception is the mode-000 leg below: both copies dark, the
+# resolver's fallback assignment fires, and the unreadable-source
+# gate skips the source). The pre-fix drive carried no ST_CALL_DIR
+# and its closed stub PATH had no dirname, so the $0 fallback
+# resolution failed and every leg silently rode the fallback copy —
+# the direct leg never ran, masked because both copies were the same
+# file. The marker is
+# the resolve pin's discriminator below: a re-route sources the
+# marker-less LIBDIR copy and the needle goes dark, while the row
+# content alone stays green either way. No dirname in the stub list —
+# ST_CALL_DIR short-circuits the resolver's dirname arm — and the
+# section's wsl-browser-bridge resolver stays missing under both arms
+# by design (no bridge file in either scratch layout).
 ADV="$WORK/adv"
-mkdir -p "$ADV/sh" "$ADV/bin" "$WORK/advbin"
+mkdir -p "$ADV/sh" "$ADV/bin" "$ADV/call/management" "$ADV/call/sh" "$WORK/advbin"
+# The direct-arm copy's resolve marker (#1212): appended after every
+# rewrite of the call/ copy, never to the LIBDIR copy.
+_adv_mark() {
+    printf 'printf "ADV-RESOLVE=direct-arm\\n"\n' >>"${ADV:?}/call/sh/advisories.sh"
+}
 # The #955 guard (#970 T5): a listed tool missing from the host shrinks
 # the stub — never an empty ln source under set -e, never a silent
 # shrink; the ghs/nogfacl loop's comment names the class.
@@ -1853,6 +1876,8 @@ for _t in stat grep sed head cut sort tail tr; do
     command -v "$_t" >/dev/null 2>&1 || continue
     ln -s "$(command -v "$_t")" "$WORK/advbin/$_t"
 done
+cp "$REPO_FILES/sh/advisories.sh" "${ADV:?}/call/sh/advisories.sh"
+_adv_mark
 cp "$REPO_FILES/sh/advisories.sh" "$ADV/sh/"
 printf '#!/bin/sh\necho "opencode version 9.9.9"\n' >"$ADV/bin/opencode"
 chmod 755 "$ADV/bin/opencode"
@@ -1862,6 +1887,7 @@ _adv_run() {
         export PATH NO_COLOR=1
         . "$UI_LIB"
         . "$LIB"
+        ST_CALL_DIR="$ADV/call/management" # the hermetic direct arm (#1212)
         LIBDIR="$ADV"
         VERSION=0.0.0
         OPENCODE_USER=opencode-no-such-user-424242
@@ -1878,6 +1904,16 @@ if printf '%s' "$_out" | grep -q 'opencode 9.9.9' &&
 else
     fail "advisories: healthy-binary leg broken (out=$(printf '%s' "$_out" | head -5))"
 fi
+# The resolve discriminator (#1212): the marker rides ONLY the direct
+# arm's copy — the LIBDIR fallback copy never emits it, so this pin
+# reddens on exactly the re-route the drive carried silently before
+# (ST_CALL_DIR dropped, the call/ copy gone) while every row-content
+# needle above stays green through both arms.
+if printf '%s' "$_out" | grep -qF 'ADV-RESOLVE=direct-arm'; then
+    pass "advisories: the drive resolves through the ST_CALL_DIR direct arm, never the LIBDIR fallback (#1212)"
+else
+    fail "advisories: fallback re-route — no resolve marker (out=$(printf '%s' "$_out" | head -3)) (#1212)"
+fi
 # U9 (#1000): a present lib that lost its RECORDS while keeping the
 # probe functions (damaged merge / partial write) passes the
 # function-presence gate, ADV_HITS comes back empty over the empty
@@ -1886,8 +1922,12 @@ fi
 # inflated the upstream-new warn over nothing. The record-count gate
 # routes the shape to its counted warn row instead. Fixture: the real
 # lib with every record commented out — the parsers skip '#'-lines, so
-# the functions stay real and the database reads empty.
-sed 's/^opencode|/#opencode|/' "$REPO_FILES/sh/advisories.sh" >"${ADV:?}/sh/advisories.sh"
+# the functions stay real and the database reads empty. The damage
+# moves to the RESOLVED copy (#1212): since the direct arm, the call/
+# copy is the file the section sources, the LIBDIR copy is only the
+# fallback leg's real database.
+sed 's/^opencode|/#opencode|/' "$REPO_FILES/sh/advisories.sh" >"${ADV:?}/call/sh/advisories.sh"
+_adv_mark
 _out=$(_adv_run || true)
 if printf '%s' "$_out" | grep -q 'no usable opencode records' &&
     printf '%s' "$_out" | grep -q 'COUNTS warn=1' &&
@@ -1897,8 +1937,9 @@ else
     fail "advisories: records-empty lib must warn counted, not render the ok row (out=$(printf '%s' "$_out" | head -5)) (#1000 U9)"
 fi
 # control: the real database restores the ok row (the legs below need
-# the healthy shape back).
-cp "$REPO_FILES/sh/advisories.sh" "${ADV:?}/sh/advisories.sh"
+# the healthy shape back) — the direct-arm copy, marker re-applied.
+cp "$REPO_FILES/sh/advisories.sh" "${ADV:?}/call/sh/advisories.sh"
+_adv_mark
 _out=$(_adv_run || true)
 if printf '%s' "$_out" | grep -q 'no known advisory affects this install' &&
     printf '%s' "$_out" | grep -q 'COUNTS warn=0'; then
@@ -1922,11 +1963,15 @@ fi
 # gate below the source renders its counted warn row instead and the
 # section completes. Root reads any mode bits, so the leg skips as root
 # (environment-dependent, learnings L4). The "Permission denied"
-# absence leg is the raw-death discriminator.
+# absence leg is the raw-death discriminator. Both copies go dark
+# (#1212): the resolver falls back when the direct arm fails -r, so an
+# unreadable call/ copy alone would silently source the readable
+# LIBDIR copy — the deployed-mode shape (both arms one file) is
+# reproduced by darkening the fallback leg too.
 if [ "$(id -u)" != 0 ]; then
-    chmod 000 "${ADV:?}/sh/advisories.sh"
+    chmod 000 "${ADV:?}/call/sh/advisories.sh" "${ADV:?}/sh/advisories.sh"
     _out=$(_adv_run || true)
-    chmod 644 "${ADV:?}/sh/advisories.sh"
+    chmod 644 "${ADV:?}/call/sh/advisories.sh" "${ADV:?}/sh/advisories.sh"
     if printf '%s' "$_out" | grep -q 'missing or unreadable — security checks skipped' &&
         printf '%s' "$_out" | grep -q 'COUNTS warn=1' &&
         ! printf '%s' "$_out" | grep -qF 'Permission denied'; then
@@ -1979,13 +2024,19 @@ _out=$(
     export PATH NO_COLOR=1
     . "$UI_LIB"
     . "$LIB"
+    ST_CALL_DIR="$ADV/call/management" # the hermetic direct arm (#1212)
     LIBDIR="$ADV"
     VERSION=0.0.0
     OPENCODE_USER=opencode-no-such-user-424242
     status_section_advisories
 ) 2>&1 || _adv_nb_rc=$?
+# The third needle is the drive's own resolve pin (pr-1275 a A1): the
+# ST_CALL_DIR assignment above is pinned by the same marker the
+# section-6 resolve pin greps — a dropped assignment re-routes to the
+# marker-less LIBDIR copy and this leg reds with its rows unchanged.
 if printf '%s' "$_out" | grep -qF 'new advisory(ies) upstream, not yet in this kit: GHSA-9999-9999-9999' &&
-    ! printf '%s' "$_out" | grep -qF 'live check unavailable'; then
+    ! printf '%s' "$_out" | grep -qF 'live check unavailable' &&
+    printf '%s' "$_out" | grep -qF 'ADV-RESOLVE=direct-arm'; then
     pass "advisories: non-ASCII feed parses under the 7-bit locale, freshness row renders (#510 M4)"
 else
     fail "advisories feed parse must survive a non-ASCII summary under LC_ALL=C (rc=$_adv_nb_rc out=$(printf '%s' "$_out" | head -5)) (#510 M4)"
