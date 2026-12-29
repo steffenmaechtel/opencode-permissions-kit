@@ -340,6 +340,26 @@ nothing to review.
   cycle's tracking without re-filing — the duplicate-match rule
   (recorded, never re-filed) stays true. (opk-agent-feedback#197)
   (RM-0235)
+- Every work order filed at the gate carries exactly one AREA label,
+  applied by the filing session in the same `gh issue create` that
+  carries `from-review` and the `prio:` label — derived mechanically
+  from the work order's own diff surface, mutually exclusive,
+  evaluated in precedence order: any `files/**` change → `shipped
+  code` (docs/tests riders included by definition — a mixed diff is
+  shipped-track); else end-user docs only — `docs/` plus the root
+  README.md and CONTRIBUTING.md → `documentation` (docs-ONLY: any
+  non-docs rider beside them routes the issue internal); else →
+  `internal workflow/tests` (tests/, scripts/, agent/, `.agents/`,
+  `.github/`, Makefile, internal/ — every other non-shipped surface,
+  AGENTS.md and CHANGELOG included). One label per issue: the
+  both-labels shapes are the recorded failure mode (#483
+  `documentation` + `shipped code`, #1150 `documentation` +
+  `internal workflow/tests`), and a work order with no area label at
+  all is a live gap (#1254 was the first). A `size:*` label is never
+  set at the gate — Issue Triage derives it from its verdict later
+  ([issue-triage.md](issue-triage.md)); a fold keeps the target
+  issue's existing area label, and re-derives neither label.
+  (RM-0254)
 - A filed work order carries no milestone of its own — milestone
   assignment stays with the maintainer: a session that wants its
   filings under a milestone agrees it at the work-order gate's
