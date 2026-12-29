@@ -64,9 +64,12 @@
 #     report rows (#764: fix command per storage state, unreferenced
 #     storage entries, the pointer-reference list), the #798
 #     diagnostic arms (declined-cause split per storage consumer,
-#     the sanity-message class enumeration), and
-#     the CLI surface (usage rc 64, pre-hop path validation, the
-#     loop-guarded sudo re-exec shape).
+#     the sanity-message class enumeration), the
+#     CLI surface (usage rc 64, pre-hop path validation, the
+#     loop-guarded sudo re-exec shape), and the #1211 rm-guard class
+#     (every cleanup rm in a set-e-reachable arm carries || true —
+#     the count pins over the live source plus one discriminating
+#     drive through a forced failing cleanup rm).
 #
 # Root code runs UNPRIVILEGED here (the heal-index-head pattern): the
 # core's root gate is relaxed via its documented GP_ALLOW_NONROOT
@@ -1025,6 +1028,59 @@ if [ "$_rc" = 1 ] &&
     pass "drop: a failing mktemp refuses with its named cause (#1013 a A3)"
 else
     fail "drop: mktemp-fail arm (rc=$_rc out=$_out leftovers=$(_leftovers))"
+fi
+
+# --- the set-e-reachable cleanup-rm guard class (#1211, pr-1209 a B1) --------
+# A bare cleanup rm inside a failure arm collapses the arm's designed
+# render+rc contract into rm's rc: a failing simple command kills the run
+# under set -eu (the pr-1209 a B1 probe, dash + bash), and a `|| handled`
+# call site would suppress errexit for the whole body — which is why this
+# drive calls the function BARE. The forced failure: the NUL-reader arm's
+# cleanup rm cannot unlink, because the python3 stub chmod 000s the scoped
+# TMPDIR (the staging temps' parent — unlink needs the directory's write
+# bit) and exits 1, so the arm renders its refusal row, then rm fails.
+# The DISCRIMINATOR is the rc: the designed contract returns 2 (refused,
+# stdout stays empty); an unguarded rm kills at the rm with rc 1 and the
+# designed rc never surfaces.
+mkdir -p "$WORK/gp1211-bin" "$WORK/gp1211-tmp"
+cat >"$WORK/gp1211-bin/python3" <<EOF
+#!/bin/sh
+# test stub: the NUL reader "fails" (exit 1) after making the scoped
+# TMPDIR undeletable — the reader arm's cleanup rm must not kill the
+# run (#1211, the pr-1209 b C2 discipline).
+chmod 000 "$WORK/gp1211-tmp"
+exit 1
+EOF
+chmod 755 "$WORK/gp1211-bin/python3"
+: >"$CONF"
+_gp1211_rc=0
+_gp1211_out=$(_core_run 'export TMPDIR="$WORK/gp1211-tmp"; PATH="'"$WORK"'/gp1211-bin:$PATH"; _gp_projects >"$WORK/gp1211.out"') || _gp1211_rc=$?
+chmod 755 "$WORK/gp1211-tmp"
+if [ "$_gp1211_rc" = 2 ] &&
+    printf '%s' "$_gp1211_out" | grep -qF 'the NUL reader failed — cannot enumerate .git entries safely (nothing authorized)' &&
+    [ ! -s "$WORK/gp1211.out" ]; then
+    pass "projects: the reader-refusal arm keeps its designed rc 2 through a failing cleanup rm (#1211)"
+else
+    fail "projects: reader-refusal arm died on the cleanup rm -- set -e guard missing (rc=$_gp1211_rc out=$(printf '%s' "$_gp1211_out" | head -2)) (#1211)"
+fi
+
+# The class count pins (#1211): the sweep's evidence. Presence — all 65
+# member cleanups carry the || true guard (the pr-1209 b C2 product);
+# absence — every live rm-led line carries SOME handler (the 64 guards or
+# a designed act: the || { recovery handlers and the rc-captured
+# rmok arms stay bare-by-design). live_src strips comments, so a
+# commented-out guard stops counting (the survivor trap).
+_gp1211_g="$(live_src "$CORE" | grep -cE '^[[:space:]]*rm .* \|\| true$' || true)"
+if [ "${_gp1211_g:-0}" -eq 65 ]; then
+    pass "protection: all 65 set-e-reachable cleanup rms carry the || true guard (#1211)"
+else
+    fail "protection: rm-guard count drifted: found ${_gp1211_g:-0} of 65 (#1211)"
+fi
+_gp1211_b="$(live_src "$CORE" | grep -E '^[[:space:]]*rm ' | grep -cvE '\|\|' || true)"
+if [ "${_gp1211_b:-0}" -eq 0 ]; then
+    pass "protection: no bare rm-led line without a handler remains (#1211)"
+else
+    fail "protection: bare rm-led lines remain: ${_gp1211_b:-0} (#1211)"
 fi
 
 # Production channel contract (round a S1 fix): the stub-driven row pins

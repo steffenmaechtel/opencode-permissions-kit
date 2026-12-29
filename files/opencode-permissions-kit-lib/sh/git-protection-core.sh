@@ -486,7 +486,7 @@ _gp_storage_init() {
         ui_warn "storage parent $_gpsi_parent_show: group-write check skipped""\
  (stat failed: $_gpsi_cause)"
         ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
-        rm -f "$_gpsi_err"
+        rm -f "$_gpsi_err" || true
         return 0
     fi
     if [ "$_gpsi_grp" = "$(_gp_group)" ]; then
@@ -502,7 +502,7 @@ _gp_storage_init() {
             ui_detail "an unreadable parent must not read as tight — verify the parent mode by hand"
         fi
     fi
-    rm -f "$_gpsi_err"
+    rm -f "$_gpsi_err" || true
     return 0
 }
 
@@ -556,7 +556,7 @@ _gp_persist_storage() {
         END { if (!seen) print "GITDIR_STORAGE=" ENVIRON["GPPS_VAL"] }
     ' "$_gpps_ic" >"$_gpps_tmp" || {
         ui_error "awk staging failed (conf unreadable? planted dir? disk full?) — cannot persist the storage path"
-        rm -f "$_gpps_tmp"
+        rm -f "$_gpps_tmp" || true
         return 1
     }
     # Adopt the original's mode/ownership onto the staged file BEFORE
@@ -568,12 +568,12 @@ _gp_persist_storage() {
     # untouched; the flip is a single rename, the one atomic step.
     chown --reference="$_gpps_ic" "$_gpps_tmp" || {
         ui_error "ownership adopt failed (chown) — cannot persist the storage path"
-        rm -f "$_gpps_tmp"
+        rm -f "$_gpps_tmp" || true
         return 1
     }
     chmod --reference="$_gpps_ic" "$_gpps_tmp" || {
         ui_error "mode adopt failed (chmod) — cannot persist the storage path"
-        rm -f "$_gpps_tmp"
+        rm -f "$_gpps_tmp" || true
         return 1
     }
     # Planted-directory gate (#1037, the #1035 W2 class, staged_write's
@@ -592,12 +592,12 @@ _gp_persist_storage() {
     # check above refuses it).
     if [ -d "$_gpps_ic" ]; then
         ui_error "$_gpps_ic is a directory — cannot persist the storage path"
-        rm -f "$_gpps_tmp"
+        rm -f "$_gpps_tmp" || true
         return 1
     fi
     mv -f "$_gpps_tmp" "$_gpps_ic" || {
         ui_error "install.conf flip failed — cannot persist the storage path"
-        rm -f "$_gpps_tmp"
+        rm -f "$_gpps_tmp" || true
         return 1
     }
     return 0
@@ -623,17 +623,17 @@ _gp_drop_storage() {
     fi
     awk '!/^GITDIR_STORAGE=/' "$_gpds_ic" >"$_gpds_tmp" || {
         ui_error "awk staging failed (conf unreadable? planted dir? disk full?) — cannot drop the storage key"
-        rm -f "$_gpds_tmp"
+        rm -f "$_gpds_tmp" || true
         return 1
     }
     chown --reference="$_gpds_ic" "$_gpds_tmp" || {
         ui_error "ownership adopt failed (chown) — cannot drop the storage key"
-        rm -f "$_gpds_tmp"
+        rm -f "$_gpds_tmp" || true
         return 1
     }
     chmod --reference="$_gpds_ic" "$_gpds_tmp" || {
         ui_error "mode adopt failed (chmod) — cannot drop the storage key"
-        rm -f "$_gpds_tmp"
+        rm -f "$_gpds_tmp" || true
         return 1
     }
     # Planted-directory gate (#1037, the _gp_persist_storage twin's
@@ -646,12 +646,12 @@ _gp_drop_storage() {
     # flip's mv -f (the staged_write S1 contract).
     if [ -d "$_gpds_ic" ]; then
         ui_error "$_gpds_ic is a directory — cannot drop the storage key"
-        rm -f "$_gpds_tmp"
+        rm -f "$_gpds_tmp" || true
         return 1
     fi
     mv -f "$_gpds_tmp" "$_gpds_ic" || {
         ui_error "install.conf flip failed — cannot drop the storage key"
-        rm -f "$_gpds_tmp"
+        rm -f "$_gpds_tmp" || true
         return 1
     }
     return 0
@@ -746,7 +746,7 @@ _gp_submodules() {
     }
     _gpsu_txt=$(mktemp) || {
         ui_error "mktemp failed — cannot check $_gpsu_p_show for module pointers"
-        rm -f "${_gpsu_nul:?}"
+        rm -f "${_gpsu_nul:?}" || true
         return 1
     }
     # prune classic .git dirs (nested repos are not ours to follow);
@@ -757,7 +757,7 @@ _gp_submodules() {
     if ! find -H "$_gpsu_p" \( -type d -name .git -prune \) \
         -o \( -type f -name .git -print0 \) >"$_gpsu_nul" 2>/dev/null; then
         ui_error "find failed under $_gpsu_p_show — module pointers cannot be checked"
-        rm -f "${_gpsu_nul:?}" "${_gpsu_txt:?}"
+        rm -f "${_gpsu_nul:?}" "${_gpsu_txt:?}" || true
         return 1
     fi
     if ! python3 -I -c '
@@ -781,10 +781,10 @@ for path in paths:
     sys.stdout.buffer.write(path + b"\n")
 ' "$_gpsu_nul" >"$_gpsu_txt"; then
         ui_error "the NUL reader failed — module pointers cannot be checked"
-        rm -f "${_gpsu_nul:?}" "${_gpsu_txt:?}"
+        rm -f "${_gpsu_nul:?}" "${_gpsu_txt:?}" || true
         return 1
     fi
-    rm -f "${_gpsu_nul:?}"
+    rm -f "${_gpsu_nul:?}" || true
     _gpsu_failed=0
     while IFS= read -r _gpsu_g; do
         [ -n "$_gpsu_g" ] || continue
@@ -854,31 +854,31 @@ for path in paths:
         # window stays the house residual.
         if [ -L "$_gpsu_tmp" ]; then
             ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
-            rm -f "${_gpsu_tmp:?}"
+            rm -f "${_gpsu_tmp:?}" || true
             _gpsu_failed=1
             continue
         fi
         printf 'gitdir: %s\n' "$_gpsu_mod" >"$_gpsu_tmp" || {
             ui_error "module pointer write failed: $(printf '%s' "$_gpsu_tmp" | tr -d '\000-\037\177')"
-            rm -f "${_gpsu_tmp:?}"
+            rm -f "${_gpsu_tmp:?}" || true
             _gpsu_failed=1
             continue
         }
         if [ -L "$_gpsu_tmp" ]; then
             ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
-            rm -f "${_gpsu_tmp:?}"
+            rm -f "${_gpsu_tmp:?}" || true
             _gpsu_failed=1
             continue
         fi
         chown "$(_gp_devuser):$(_gp_group)" "$_gpsu_tmp" || {
             ui_error "cannot chown the staged module pointer: $_gpsu_g_show"
-            rm -f "${_gpsu_tmp:?}"
+            rm -f "${_gpsu_tmp:?}" || true
             _gpsu_failed=1
             continue
         }
         if [ -L "$_gpsu_tmp" ]; then
             ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
-            rm -f "${_gpsu_tmp:?}"
+            rm -f "${_gpsu_tmp:?}" || true
             _gpsu_failed=1
             continue
         fi
@@ -890,7 +890,7 @@ for path in paths:
         chmod 664 "$_gpsu_tmp"
         if [ -L "$_gpsu_tmp" ]; then
             ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
-            rm -f "${_gpsu_tmp:?}"
+            rm -f "${_gpsu_tmp:?}" || true
             _gpsu_failed=1
             continue
         fi
@@ -901,13 +901,13 @@ for path in paths:
         # final-state conjunct below is link-aware for it.
         if [ -L "$_gpsu_tmp" ]; then
             ui_error "the staged module pointer temp turned into a symlink mid-stage -- not renaming: $_gpsu_g_show"
-            rm -f "${_gpsu_tmp:?}"
+            rm -f "${_gpsu_tmp:?}" || true
             _gpsu_failed=1
             continue
         fi
         mv -f "$_gpsu_tmp" "$_gpsu_g" || {
             ui_error "module pointer rename failed: $_gpsu_g_show"
-            rm -f "${_gpsu_tmp:?}"
+            rm -f "${_gpsu_tmp:?}" || true
             _gpsu_failed=1
             continue
         }
@@ -922,7 +922,7 @@ for path in paths:
         if [ ! -f "$_gpsu_g" ] || [ -L "$_gpsu_g" ]; then
             ui_error "the .git name is not a regular file after the module pointer rename: $_gpsu_g_show"
             if [ -L "$_gpsu_g" ]; then
-                rm -f "${_gpsu_g:?}"
+                rm -f "${_gpsu_g:?}" || true
             fi
             _gpsu_failed=1
             continue
@@ -956,7 +956,7 @@ for path in paths:
                 ;;
         esac
     done <"$_gpsu_txt"
-    rm -f "${_gpsu_txt:?}"
+    rm -f "${_gpsu_txt:?}" || true
     [ "$_gpsu_failed" -eq 0 ]
 }
 
@@ -1136,27 +1136,27 @@ _gp_heal_modules() {
     }
     _gphm_mls=$(mktemp) || {
         ui_error "mktemp failed (is \$TMPDIR writable?) — cannot scan the modules containers"
-        rm -f "$_gphm_ml"
+        rm -f "$_gphm_ml" || true
         return 1
     }
     _gphm_d=$(mktemp) || {
         ui_error "mktemp failed (is \$TMPDIR writable?) — cannot scan the module gitdirs"
-        rm -f "$_gphm_ml" "$_gphm_mls"
+        rm -f "$_gphm_ml" "$_gphm_mls" || true
         return 1
     }
     _gphm_f=$(mktemp) || {
         ui_error "mktemp failed (is \$TMPDIR writable?) — cannot scan the module gitdirs"
-        rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d"
+        rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d" || true
         return 1
     }
     _gphm_h=$(mktemp) || {
         ui_error "mktemp failed (is \$TMPDIR writable?) — cannot scan the module gitdirs"
-        rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d" "$_gphm_f"
+        rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d" "$_gphm_f" || true
         return 1
     }
     _gphm_l=$(mktemp) || {
         ui_error "mktemp failed (is \$TMPDIR writable?) — cannot scan the module gitdirs"
-        rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d" "$_gphm_f" "$_gphm_h"
+        rm -f "$_gphm_ml" "$_gphm_mls" "$_gphm_d" "$_gphm_f" "$_gphm_h" || true
         return 1
     }
     find "$_gphm_gd" -path "$_gphm_gd/worktrees" -prune -o -type d -name modules -print >"$_gphm_ml" ||
@@ -1170,7 +1170,7 @@ _gp_heal_modules() {
         _gphm_free "$_gphm_sl" && continue
         ui_warn "modules heal: symlinked modules dir not followed — $(_gp_rowkey "$_gphm_sl")"
     done <"$_gphm_mls"
-    rm -f "$_gphm_mls"
+    rm -f "$_gphm_mls" || true
     while IFS= read -r _gphm_m; do
         [ -n "$_gphm_m" ] || continue
         # The #779 free ground first (silent — deliberately out of
@@ -1204,7 +1204,7 @@ _gp_heal_modules() {
             _gphm_free "$_gphm_sl" && continue
             ui_warn "modules heal: symlinked module entry not followed — $(_gp_rowkey "$_gphm_sl")"
         done <"$_gphm_l"
-        rm -f "$_gphm_l"
+        rm -f "$_gphm_l" || true
         while IFS= read -r _gphm_c; do
             [ -n "$_gphm_c" ] || continue
             _gphm_free "$_gphm_c" && continue
@@ -1246,7 +1246,7 @@ _gp_heal_modules() {
             fi
         done <"$_gphm_h"
     done <"$_gphm_ml"
-    rm -f "$_gphm_ml" "$_gphm_d" "$_gphm_f" "$_gphm_h" "$_gphm_l"
+    rm -f "$_gphm_ml" "$_gphm_d" "$_gphm_f" "$_gphm_h" "$_gphm_l" || true
     [ "$_gphm_fail" -eq 0 ] || return 1
     return 0
 }
@@ -1340,7 +1340,7 @@ _gp_heal_gitdir() {
         return 1
     }
     if ! find "$_gph_gd" -type f ! -links 1 >"$_gph_hl" 2>/dev/null; then
-        rm -f "$_gph_hl"
+        rm -f "$_gph_hl" || true
         ui_error "hardlink census failed on $_gph_gd_show — refusing to re-own an unproven tree"
         return 1
     fi
@@ -1349,10 +1349,10 @@ _gp_heal_gitdir() {
         while IFS= read -r _gph_hl_p; do
             ui_error "  mate: $(printf '%s' "$_gph_hl_p" | tr -d '\000-\037\177')"
         done <"$_gph_hl"
-        rm -f "$_gph_hl"
+        rm -f "$_gph_hl" || true
         return 1
     fi
-    rm -f "$_gph_hl"
+    rm -f "$_gph_hl" || true
     chown -R "$(_gp_devuser):$(_gp_group)" "$_gph_gd" || {
         ui_error "chown -R failed on $_gph_gd_show (group '$(_gp_group)' missing?)"
         return 1
@@ -1436,7 +1436,7 @@ _gp_heal_gitdir() {
             return 1
         }
     fi
-    rm -f "$_gph_gd/FETCH_HEAD"
+    rm -f "$_gph_gd/FETCH_HEAD" || true
     return 0
 }
 
@@ -1645,7 +1645,7 @@ _gp_rollback() {
             return 1
         }
     fi
-    rm -f "$_gpb_p/.git"
+    rm -f "$_gpb_p/.git" || true
     mv "$_gpb_gd" "$_gpb_p/.git" 2>/dev/null || {
         # #820 G8 sibling, re-keyed by #833 b E1+E2: the SOURCE
         # ($_gpb_gd) decides — intact means the destination name holds
@@ -1798,7 +1798,7 @@ _gp_unnest() {
             return 1
         }
     fi
-    rm -f "$_gpun_p/.git"
+    rm -f "$_gpun_p/.git" || true
     mv "$_gpun_t/.git" "$_gpun_p/.git" || {
         # #820 G8 sibling (the fourth family member), re-keyed by
         # #833 b E1+E3: the SOURCE ($_gpun_t/.git) decides — intact
@@ -2134,31 +2134,31 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
     # check->act window stays the house residual.
     if [ -L "$_gpm_tmp" ]; then
         ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
-        rm -f "$_gpm_tmp"
+        rm -f "$_gpm_tmp" || true
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     fi
     printf 'gitdir: %s\n' "$_gpm_tgt" >"$_gpm_tmp" || {
         ui_error "pointer write failed -- rolling back"
-        rm -f "$_gpm_tmp"
+        rm -f "$_gpm_tmp" || true
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
     if [ -L "$_gpm_tmp" ]; then
         ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
-        rm -f "$_gpm_tmp"
+        rm -f "$_gpm_tmp" || true
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     fi
     chown "$(_gp_devuser):$(_gp_group)" "$_gpm_tmp" || {
         ui_error "cannot chown the staged pointer -- rolling back"
-        rm -f "$_gpm_tmp"
+        rm -f "$_gpm_tmp" || true
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
     if [ -L "$_gpm_tmp" ]; then
         ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
-        rm -f "$_gpm_tmp"
+        rm -f "$_gpm_tmp" || true
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     fi
@@ -2168,7 +2168,7 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
     chmod 664 "$_gpm_tmp"
     if [ -L "$_gpm_tmp" ]; then
         ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
-        rm -f "$_gpm_tmp"
+        rm -f "$_gpm_tmp" || true
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     fi
@@ -2179,13 +2179,13 @@ $(printf '%s' "$_gpm_stor" | tr -d '\000-\037\177')"
     # conjunct below is link-aware for it.
     if [ -L "$_gpm_tmp" ]; then
         ui_error "the staged pointer temp turned into a symlink mid-stage -- rolling back"
-        rm -f "$_gpm_tmp"
+        rm -f "$_gpm_tmp" || true
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     fi
     mv -f "$_gpm_tmp" "$_gpm_p/.git" || {
         ui_error "pointer rename failed -- rolling back"
-        rm -f "$_gpm_tmp"
+        rm -f "$_gpm_tmp" || true
         _gp_rollback "$_gpm_p" "$_gpm_tgt"
         return 1
     }
@@ -2505,7 +2505,7 @@ $(printf '%s' "$_gpr_stor" | tr -d '\000-\037\177')"
             return 1
         }
     fi
-    rm -f "$_gpr_p/.git"
+    rm -f "$_gpr_p/.git" || true
     mv "$_gpr_tgt" "$_gpr_p/.git" || {
         # #820 G8 sibling, re-keyed by #833 b E1+E2: the SOURCE
         # ($_gpr_tgt) decides — intact means the destination name
@@ -2676,7 +2676,7 @@ _gp_projects() {
     }
     _gpp_txt=$(mktemp) || {
         printf 'git-protection: mktemp failed (is $TMPDIR writable?) — no enumeration, nothing authorized\n' >&2
-        rm -f "$_gpp_nul"
+        rm -f "$_gpp_nul" || true
         return 2
     }
     while IFS= read -r _gpp_root; do
@@ -2722,10 +2722,10 @@ for path in paths:
     sys.stdout.buffer.write(path + b"\n")
 ' "$_gpp_nul" >"$_gpp_txt"; then
         printf 'git-protection: the NUL reader failed — cannot enumerate .git entries safely (nothing authorized)\n' >&2
-        rm -f "$_gpp_nul" "$_gpp_txt"
+        rm -f "$_gpp_nul" "$_gpp_txt" || true
         return 2
     fi
-    rm -f "$_gpp_nul"
+    rm -f "$_gpp_nul" || true
     while IFS= read -r _gpp_g; do
         _gpp_proj=$(dirname "$_gpp_g")
         if [ -f "$_gpp_g" ]; then
@@ -2824,7 +2824,7 @@ for path in paths:
             printf 'worktree-reg %s\n' "$_gpp_proj"
         fi
     done <"$_gpp_txt"
-    rm -f "$_gpp_txt"
+    rm -f "$_gpp_txt" || true
 }
 
 # _gp_q <word>: the word as a PASTE-SAFE shell word for a command the
@@ -3092,7 +3092,7 @@ _git_protection_status() {
     }
     _gpst_ref=$(mktemp) || {
         ui_error "mktemp failed — cannot collect pointer targets"
-        rm -f "$_gpst_list"
+        rm -f "$_gpst_list" || true
         exit 1
     }
     # || true: an absent projects.conf (rc 1) means "nothing to
@@ -3101,13 +3101,13 @@ _git_protection_status() {
     _gp_projects "$_gpst_ref" >"$_gpst_list" || _gpst_prc=$?
     if [ "$_gpst_prc" -ge 2 ]; then
         ui_error "the project enumeration refused — no rows, no health claim (see the note above)"
-        rm -f "$_gpst_ref" "$_gpst_list"
+        rm -f "$_gpst_ref" "$_gpst_list" || true
         exit 1
     fi
     _gp_rows "$_gpst_list" all "$_gpst_fix"
     _gpst_actionable=$_gp_rows_actionable
     [ "$_gpst_stor_rc" -eq 0 ] && _gp_orphan_rows "$_gpst_stor" "$_gpst_ref"
-    rm -f "$_gpst_ref" "$_gpst_list"
+    rm -f "$_gpst_ref" "$_gpst_list" || true
     ui_detail "nail check: lsattr is unprivileged -- this row is cheap to re-run"
     [ "$_gpst_actionable" -eq 0 ]
 }
@@ -3162,7 +3162,7 @@ _git_protection_on() {
     _gp_projects >"$_gpon_list" || _gpon_prc=$?
     if [ "$_gpon_prc" -ge 2 ]; then
         ui_error "the project enumeration refused — nothing migrated (see the note above)"
-        rm -f "$_gpon_list"
+        rm -f "$_gpon_list" || true
         exit 1
     fi
     _gpon_failed=0
@@ -3179,7 +3179,7 @@ _git_protection_on() {
         [ "$_gpon_state" = classic ] || continue
         _gp_migrate_one "$_gpon_proj" yes || _gpon_failed=1
     done <"$_gpon_list"
-    rm -f "$_gpon_list"
+    rm -f "$_gpon_list" || true
     # pending pointers from earlier partial runs get their nail now
     _git_protection_nail
     # Banner honesty (#996 G6): the success wording below is
@@ -3302,7 +3302,7 @@ _git_protection_nail() {
     _gp_projects >"$_gpnl_list" || _gpnl_prc=$?
     if [ "$_gpnl_prc" -ge 2 ]; then
         ui_error "the project enumeration refused — nothing nailed (see the note above)"
-        rm -f "$_gpnl_list"
+        rm -f "$_gpnl_list" || true
         exit 1
     fi
     while IFS=' ' read -r _gpnl_state _gpnl_proj; do
@@ -3324,7 +3324,7 @@ _git_protection_nail() {
             ui_detail "left unnailed: $(_gp_rowkey "$_gpnl_proj") (see warnings above)"
         fi
     done <"$_gpnl_list"
-    rm -f "$_gpnl_list"
+    rm -f "$_gpnl_list" || true
     return 0
 }
 
@@ -3344,7 +3344,7 @@ _gp_revert_all() {
     _gp_projects >"$_gpra_list" || _gpra_prc=$?
     if [ "$_gpra_prc" -ge 2 ]; then
         ui_error "the project enumeration refused — nothing reverted (see the note above)"
-        rm -f "$_gpra_list"
+        rm -f "$_gpra_list" || true
         return 1
     fi
     _gpra_failed=0
@@ -3363,7 +3363,7 @@ _gp_revert_all() {
                 ;;
         esac
     done <"$_gpra_list"
-    rm -f "$_gpra_list"
+    rm -f "$_gpra_list" || true
     [ "$_gpra_failed" -eq 0 ]
 }
 
@@ -3416,7 +3416,7 @@ _git_protection_off() {
     _gp_projects >"$_gpof_list" || _gpof_prc=$?
     if [ "$_gpof_prc" -ge 2 ]; then
         ui_error "the project enumeration refused — config NOT dropped, nothing reverted (see the note above)"
-        rm -f "$_gpof_list"
+        rm -f "$_gpof_list" || true
         exit 1
     fi
     # #853: submodule registrations count as pointer projects — a
@@ -3431,10 +3431,10 @@ _git_protection_off() {
     if [ "$_gpof_stor_rc" -ne 0 ] && [ "${_gpof_ptr:-0}" -gt 0 ]; then
         ui_error "pointer projects exist ($_gpof_ptr) but the storage is not resolvable —"
         ui_error "the config is their only locator and is NOT dropped; fix GITDIR_STORAGE, then re-run"
-        rm -f "$_gpof_list"
+        rm -f "$_gpof_list" || true
         exit 1
     fi
-    rm -f "$_gpof_list"
+    rm -f "$_gpof_list" || true
     # Revert FIRST, drop config only on a clean, non-skipping success:
     # revert needs the storage config to recognize kit-owned pointers.
     if _gp_revert_all; then
