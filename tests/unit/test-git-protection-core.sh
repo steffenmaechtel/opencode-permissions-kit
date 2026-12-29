@@ -67,9 +67,9 @@
 #     the sanity-message class enumeration), the
 #     CLI surface (usage rc 64, pre-hop path validation, the
 #     loop-guarded sudo re-exec shape), and the #1211 rm-guard class
-#     (every cleanup rm in a set-e-reachable arm carries || true —
-#     the count pins over the live source plus one discriminating
-#     drive through a forced failing cleanup rm).
+#     (every cleanup rm in a set-e-reachable arm without its own handler
+#     carries || true — the count pins over the live source plus one
+#     discriminating drive through a forced failing cleanup rm).
 #
 # Root code runs UNPRIVILEGED here (the heal-index-head pattern): the
 # core's root gate is relaxed via its documented GP_ALLOW_NONROOT
@@ -1034,11 +1034,17 @@ fi
 # A bare cleanup rm inside a failure arm collapses the arm's designed
 # render+rc contract into rm's rc: a failing simple command kills the run
 # under set -eu (the pr-1209 a B1 probe, dash + bash), and a `|| handled`
-# call site would suppress errexit for the whole body — which is why this
-# drive calls the function BARE. The forced failure: the NUL-reader arm's
-# cleanup rm cannot unlink, because the python3 stub chmod 000s the scoped
-# TMPDIR (the staging temps' parent — unlink needs the directory's write
-# bit) and exits 1, so the arm renders its refusal row, then rm fails.
+# call site would suppress errexit for the whole body — which is why the
+# drive calls the function BARE, inside an EXPLICIT `sh -c 'set -eu'`
+# child whose own errexit does not depend on the driving shell's
+# substitution semantics (a bash-as-sh suite unsets errexit inside the
+# $() capture and neuters the kill form; #1281 a F1, probed both ways).
+# The forced failure: the NUL-reader arm's cleanup rm cannot unlink,
+# because the python3 stub chmod 000s the scoped TMPDIR (the staging
+# temps' parent — unlink needs the directory's write bit) and exits 1,
+# so the arm renders its refusal row, then rm fails. Named accepted
+# residual: a ROOT-run suite deletes through a 000 dir — the suite is
+# unprivileged by design (GP_ALLOW_NONROOT, the CI lanes non-root).
 # The DISCRIMINATOR is the rc: the designed contract returns 2 (refused,
 # stdout stays empty); an unguarded rm kills at the rm with rc 1 and the
 # designed rc never surfaces.
@@ -1054,7 +1060,11 @@ EOF
 chmod 755 "$WORK/gp1211-bin/python3"
 : >"$CONF"
 _gp1211_rc=0
-_gp1211_out=$(_core_run 'export TMPDIR="$WORK/gp1211-tmp"; PATH="'"$WORK"'/gp1211-bin:$PATH"; _gp_projects >"$WORK/gp1211.out"') || _gp1211_rc=$?
+_gp1211_out=$(PATH="$WORK/gp1211-bin:$PATH" TMPDIR="$WORK/gp1211-tmp" \
+    GP_STORAGE="$WORK/storage" GP_CONF="$CONF" GP_INSTALL_CONF="$IC" \
+    GP_ALLOW_NONROOT=1 GP_CONF_RELAX=1 \
+    sh -c 'set -eu; . "$1"; _gp_projects >"$2"' \
+    _ "$CORE" "$WORK/gp1211.out" 2>&1) || _gp1211_rc=$?
 chmod 755 "$WORK/gp1211-tmp"
 if [ "$_gp1211_rc" = 2 ] &&
     printf '%s' "$_gp1211_out" | grep -qF 'the NUL reader failed — cannot enumerate .git entries safely (nothing authorized)' &&
@@ -1066,7 +1076,7 @@ fi
 
 # The class count pins (#1211): the sweep's evidence. Presence — all 65
 # member cleanups carry the || true guard (the pr-1209 b C2 product);
-# absence — every live rm-led line carries SOME handler (the 64 guards or
+# absence — every live rm-led line carries SOME handler (the 65 guards or
 # a designed act: the || { recovery handlers and the rc-captured
 # rmok arms stay bare-by-design). live_src strips comments, so a
 # commented-out guard stops counting (the survivor trap).
