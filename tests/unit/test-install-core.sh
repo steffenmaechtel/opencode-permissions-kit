@@ -1432,11 +1432,14 @@ if grep -qF '#1180 disposition: rc-hook loop (install side)' "$LIB" &&
 else
     fail "install disposition comments missing or reworded (five sites) (#1180, #1259 a F7 F8, #1259 b M2)"
 fi
-# The default-user refusal arm's anchor: a presence pin (the M2
-# marker's refusal claim is delivered by THESE bytes — arm 2's
-# conjunction refuses every existing non-regular global-scope path,
+# The default-user refusal arm's anchor: a presence pin (the marker's
+# refusal claim is delivered by THESE bytes for the .gitconfig
+# location — arm 2's first group refuses a standing FIFO there,
 # including the mixed combo the OR shape leaked; deleting arm 2 must
-# red; #1259 b M2, reshaped #1259 c Q1, re-anchored #1259 d G1).
+# red. The XDG-location half rides the continuation lines below —
+# unpinned, single-line granularity per the round b/c pins;
+# #1259 b M2, reshaped #1259 c Q1, re-anchored #1259 d G1, scoped
+# #1259 e Q1).
 check_live "default-user gitconfig refusal arm present (#1259 b M2, re-anchored #1259 d G1)" "$LIB" \
     -qF '{ [ -e "$_du_gcfg_home/.gitconfig" ] && [ ! -f "$_du_gcfg_home/.gitconfig" ]; } ||'
 check_live "default-user gitconfig non-regular skip row renders the home twin (#1259 c Q2)" "$LIB" \
