@@ -809,11 +809,29 @@ status_section_git_heal() {
         # class) trips it too. Catches the quiet variant after the
         # fact; the dev runs opk status regularly.
         _st_gh_pr=$(dirname "$_st_gh_gd")
-        _st_gh_gown=$(stat -c %U "$_st_gh_gd" 2>/dev/null) || _st_gh_gown=""
+        # Dead-stat arms (#1202, the storage-parent probe's silent-clean
+        # sibling class): a probe that cannot run (the vanish race between
+        # the listing and this stat, an ancestor losing search permission)
+        # renders the counted unknown row — the wholesale-swap check must
+        # not drop its drift row and read clean. Merged 2>&1 capture: on
+        # rc 0 the value is the owner, on death the cause; the rows strip
+        # it (the agent-influenced path rides inside).
+        _st_gh_orc=0
+        _st_gh_gown="$(stat -c %U "$_st_gh_gd" 2>&1)" || _st_gh_orc=$?
         _st_gh_pown=""
-        [ -n "$_st_gh_gown" ] && { _st_gh_pown=$(stat -c %U "$_st_gh_pr" 2>/dev/null) || _st_gh_pown=""; }
-        if [ -n "$_st_gh_gown" ] && [ -n "$_st_gh_pown" ] &&
-            [ "$_st_gh_gown" != "$_st_gh_pown" ]; then
+        _st_gh_prc=0
+        if [ "$_st_gh_orc" -eq 0 ]; then
+            _st_gh_pown="$(stat -c %U "$_st_gh_pr" 2>&1)" || _st_gh_prc=$?
+        fi
+        if [ "$_st_gh_orc" -ne 0 ]; then
+            _st_gh_ocause="$(printf '%s' "$_st_gh_gown" | head -1 | tr -d '\000-\037\177')"
+            ui_kv_warn ".git owner" "$_st_gh_gkey — owner unknown — stat failed: $_st_gh_ocause"
+            ui_detail "(the wholesale-swap check could not run — compare the owners by hand)"
+        elif [ "$_st_gh_prc" -ne 0 ]; then
+            _st_gh_ocause="$(printf '%s' "$_st_gh_pown" | head -1 | tr -d '\000-\037\177')"
+            ui_kv_warn ".git owner" "$_st_gh_gkey — project-dir owner unknown — stat failed: $_st_gh_ocause"
+            ui_detail "(the wholesale-swap check could not run — compare the owners by hand)"
+        elif [ "$_st_gh_gown" != "$_st_gh_pown" ]; then
             ui_kv_warn ".git owner" "$_st_gh_gkey is $_st_gh_gown-owned while the project dir"
             ui_detail "is $_st_gh_pown-owned — wholesale .git swap suspected (or an agent-"
             ui_detail "cloned repo); inspect before trusting git output"
@@ -861,7 +879,21 @@ status_section_git_heal() {
         # Sticky: %A's last position, 't' OR 'T' — the shared-tree model's
         # gitdirs carry o=0 (mode 3770 renders "drwxrws--T"), so the
         # no-other-execute spelling is the live one, not an exotic one.
-        _st_gh_perm=$(stat -c %A "$_st_gh_gd" 2>/dev/null) || continue
+        # Dead-stat arm (#1202): the old `|| continue` folded a dead probe
+        # (the vanish race, an ancestor losing search permission) into a
+        # silent skip of BOTH verdict legs — the drift section read clean.
+        # The counted unknown row names the death; the child probes below
+        # stay skipped (they share the death — the census's
+        # existence-gated designed-skip shape).
+        _st_gh_grc=0
+        _st_gh_perm="$(stat -c %A "$_st_gh_gd" 2>&1)" || _st_gh_grc=$?
+        if [ "$_st_gh_grc" -ne 0 ]; then
+            _st_gh_gcause="$(printf '%s' "$_st_gh_perm" | head -1 | tr -d '\000-\037\177')"
+            ui_kv_warn "heal drift" "$_st_gh_gkey — gitdir mode unknown — stat failed: $_st_gh_gcause"
+            ui_detail "(the sticky and group verdicts could not run — verify the"
+            ui_detail "gitdir mode by hand)"
+            continue
+        fi
         case "$_st_gh_perm" in
             ?????????[tT]) ;;
             *)
@@ -1113,17 +1145,27 @@ status_section_git_heal() {
                 _st_gh_wh1="(the heal pins them developer-owned 644 under a sticky"
                 _st_gh_wh2="collection; a fresh agent worktree or tampering — re-apply:"
                 _st_gh_wh3="'sudo opk update --refresh' / 'opk config refresh')"
-                _st_gh_wperm=$(stat -c %A "$_st_gh_wt" 2>/dev/null) || _st_gh_wperm=""
-                case "$_st_gh_wperm" in
-                    ?????????[tT]) ;;
-                    "") ;;
-                    *)
-                        ui_kv_warn "worktree" "${_st_gh_gkey}/worktrees — sticky bit missing on the collection"
-                        ui_detail "(the heal pins it sticky so a developer-owned"
-                        ui_detail "registration stays un-replaceable; re-apply: 'sudo"
-                        ui_detail "opk update --refresh' / 'opk config refresh')"
-                        ;;
-                esac
+                # Dead-stat arm (#1202): the "" case arm rendered NOTHING on
+                # a dead probe — the sticky-drift warn silently skipped and
+                # the section read clean. The counted unknown row names the
+                # death; the verdict below runs only on a live probe.
+                _st_gh_wrc=0
+                _st_gh_wperm="$(stat -c %A "$_st_gh_wt" 2>&1)" || _st_gh_wrc=$?
+                if [ "$_st_gh_wrc" -ne 0 ]; then
+                    _st_gh_wcause="$(printf '%s' "$_st_gh_wperm" | head -1 | tr -d '\000-\037\177')"
+                    ui_kv_warn "worktree" "${_st_gh_gkey}/worktrees — sticky state unknown — stat failed: $_st_gh_wcause"
+                    ui_detail "(the drift check could not run — verify the collection mode by hand)"
+                else
+                    case "$_st_gh_wperm" in
+                        ?????????[tT]) ;;
+                        *)
+                            ui_kv_warn "worktree" "${_st_gh_gkey}/worktrees — sticky bit missing on the collection"
+                            ui_detail "(the heal pins it sticky so a developer-owned"
+                            ui_detail "registration stays un-replaceable; re-apply: 'sudo"
+                            ui_detail "opk update --refresh' / 'opk config refresh')"
+                            ;;
+                    esac
+                fi
             else
                 _st_gh_wh1="(the storage re-heal pins them developer-owned; a fresh"
                 _st_gh_wh2="agent worktree since the last 'sudo opk update' — the next"

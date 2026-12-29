@@ -30,7 +30,7 @@ a0d738520521bd621096fc01da298857f9219592354782b01cf0fcc97f455d95  files/opencode
 06b1bcc7bdba5eecc3dbf6cec1e64259b898ecb68e8625279ab9be34208657e5  files/opencode-permissions-kit-lib/sh/ddev-migrate.sh
 f86eb6b5b1ba1fa5b77561cd5eb89163963584c3b152b98050d33cd4361d2d02  files/opencode-permissions-kit-lib/sh/ddev-terminal.sh
 3d8f3086df3706419a0e7867d667be81cde6ac88c016c2a0ea077bbe58753b3f  files/opencode-permissions-kit-lib/sh/deploy-lib.sh
-4cfdbc343727d2cc649b4d3f8ad9cf35f88ad1e3c81646b50c5f44876a09430f  files/opencode-permissions-kit-lib/sh/doctor-core.sh
+b57acff5470d83742c98051e144e85713cf14ae07df092eb7418086df0a6372d  files/opencode-permissions-kit-lib/sh/doctor-core.sh
 6a24da6d9f1e33ace09569e55adb3c9ea6c869e78f6582f8afe4cb700bdeb2d7  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
 3e1cb51bc6a59059bb6670f3cf7d203b11f010087bb4ca508affbf5594daa634  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
@@ -44,7 +44,7 @@ c1f1bdaf24bf935554fefc63ca38916e31836b29a68fc240f4a8c8608a8f1cd8  files/opencode
 258639e06510062df441730528b011bb7cb5c7533ac5fad4a718a9db9ce9b7b6  files/opencode-permissions-kit-lib/sh/secure-binary.sh
 60936aaf33e619cc534c67113f1bf3121ae79be070bea6193fcb97d6b67de84c  files/opencode-permissions-kit-lib/sh/shell-warn.sh
 a28df3da4e530e65a88f98a911161bdfbe3715435a9be233064874ae3d5d3880  files/opencode-permissions-kit-lib/sh/staged-write.sh
-5f247e9292c31fedb3428d99db8bbcc701f77ed930e565bc2f18416605142cbb  files/opencode-permissions-kit-lib/sh/status-core.sh
+05a84cd274209f478f4575f582c4666617065c7fcdb46ecc1d0e30d2d03ff09a  files/opencode-permissions-kit-lib/sh/status-core.sh
 8665316ee852aee6ebdf36873f436dd9d53734aea9fa38b5941ba4f81f2f0238  files/opencode-permissions-kit-lib/sh/sudoers-deploy.sh
 3010e13c18e0aac29b4cea1b9faed4bcd9e1edd8e10966d492a4667ab267cd02  files/opencode-permissions-kit-lib/sh/tui-plugin.sh
 9e40055c44014a2044516bcc352d5bf3639c9a60909d8b6d6a551c32837529e0  files/opencode-permissions-kit-lib/sh/ui.sh

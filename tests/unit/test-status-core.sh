@@ -22,8 +22,10 @@
 #     the worktree registration collapse — top-level and the
 #     module-level arm #907 c M1 — and their dedup), the drift rows
 #     (sticky, group-access, birth-net, config/hooks write legs,
-#     symlinked entries), the planted repo-config keys, and the
-#     worktree arms (layout split, swapped pointer)
+#     symlinked entries), the planted repo-config keys, the
+#     worktree arms (layout split, swapped pointer), and the #1202
+#     dead-stat arms (the counted unknown rows, via the operand-keyed
+#     stat stub)
 #   - the Git protection section (#764): the cross-lib call-site
 #     guard (missing and partially skewed core), the not-enabled
 #     counted warning, the enabled rows (state, deviations with their
@@ -1247,6 +1249,123 @@ if printf '%s' "$_out" | grep -qF "$WORK/ghs/wt2/repo/.git/worktrees — sticky 
     pass "git-heal section: a non-sticky worktrees collection renders its row (#653 W2)"
 else
     fail "git-heal section: collection sticky arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#653 W2)"
+fi
+# --- #1202: the dead-stat arms render counted unknown rows --------------------
+# The four status conversions (gitdir verdict legs, the worktrees
+# collection, both .git owner legs) each render their own unknown row
+# when the probe cannot run — the pre-fix shape folded the death into a
+# silent clean. The arms drive the OPERAND-KEYED PATH STUB (the
+# pr-01099 drive class: real binary baked absolute, unquoted delimiter,
+# every runtime $ escaped): only the marked operand dies, every other
+# stat call delegates — deterministic and root-hermetic. The cause line
+# carries the (stub) marker so the pin discriminates the intended arm.
+_ghs_stat_real="$(command -v stat)"
+mkdir -p "$WORK/ghs/dstbin"
+cat >"$WORK/ghs/dstbin/stat" <<EOF
+#!/bin/sh
+if [ "\${GHS_STAT_DEAD:-}" = "1" ] &&
+    [ "\$2" = "\${GHS_STAT_DEAD_FMT:-}" ] &&
+    [ "\$3" = "\${GHS_STAT_DEAD_PATH:-}" ]; then
+    echo "stat: cannot statx '\$3': Permission denied (stub)" >&2
+    exit 1
+fi
+exec "$_ghs_stat_real" "\$@"
+EOF
+chmod 755 "$WORK/ghs/dstbin/stat"
+# The dead-stat drive: the stub in front, the section run in the same
+# subshell shape _ghs_run uses (the wtstub drive's bespoke pattern —
+# _ghs_run hardcodes PATH and cannot take a prefix).
+_ghs_dst_run() {
+    (
+        PATH="$WORK/ghs/dstbin:$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/ghs/devhome/.gitconfig"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$GH_CORE"
+        export GH_STORAGE="$WORK/ghs/ptstor" GH_CONF_RELAX=1
+        DEFAULT_USER="$(id -un)"
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs/lib"
+        INSTALL_CONF="$WORK/ghs/install.conf"
+        PROJECTS_CONF="$WORK/ghs/projects.conf"
+        status_section_git_heal
+    ) 2>&1
+}
+# Gitdir verdict legs: %A dies on the standing root fixture — the
+# unknown row names the death and the sticky verdict stays silent (the
+# fixture is drifted: a live probe would render the sticky row, so the
+# absence leg proves the death was observed). The conf names the root
+# fixture here and is restored to the W2 block's standing value after
+# the root-fixture arms — the pins below read the region's conf state.
+printf '%s\n' "$WORK/ghs/root" >"$WORK/ghs/projects.conf"
+_ghs_rc=0
+_out="$(GHS_STAT_DEAD=1 GHS_STAT_DEAD_FMT=%A \
+    GHS_STAT_DEAD_PATH="$WORK/ghs/root/.git" _ghs_dst_run)" || _ghs_rc=$?
+if [ "$_ghs_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "gitdir mode unknown — stat failed" &&
+    printf '%s' "$_out" | grep -qF '(stub)' &&
+    ! printf '%s' "$_out" | grep -qF 'sticky bit missing'; then
+    pass "git-heal section: a dead gitdir stat renders the unknown row, verdicts stay silent (#1202)"
+else
+    fail "git-heal section: gitdir dead-stat arm (out=$(printf '%s' "$_out" | grep -F 'heal drift' | head -2)) (#1202)"
+fi
+# .git owner gitdir leg: %U dies on the gitdir — the unknown row fires,
+# the wholesale-swap row never reads a compared owner pair.
+_ghs_rc=0
+_out="$(GHS_STAT_DEAD=1 GHS_STAT_DEAD_FMT=%U \
+    GHS_STAT_DEAD_PATH="$WORK/ghs/root/.git" _ghs_dst_run)" || _ghs_rc=$?
+if [ "$_ghs_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "$WORK/ghs/root/.git — owner unknown — stat failed" &&
+    printf '%s' "$_out" | grep -qF '(stub)' &&
+    ! printf '%s' "$_out" | grep -qF 'wholesale .git swap suspected'; then
+    pass "git-heal section: a dead gitdir owner stat renders the unknown row (#1202)"
+else
+    fail "git-heal section: owner gitdir dead-stat arm (out=$(printf '%s' "$_out" | grep -F '.git owner' | head -2)) (#1202)"
+fi
+# .git owner project-dir leg: %U dies on the project dir (the gitdir
+# probe stays alive) — the project-leg wording fires.
+_ghs_rc=0
+_out="$(GHS_STAT_DEAD=1 GHS_STAT_DEAD_FMT=%U \
+    GHS_STAT_DEAD_PATH="$WORK/ghs/root" _ghs_dst_run)" || _ghs_rc=$?
+if [ "$_ghs_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "$WORK/ghs/root/.git — project-dir owner unknown — stat failed" &&
+    printf '%s' "$_out" | grep -qF '(stub)'; then
+    pass "git-heal section: a dead project-dir owner stat renders its unknown row (#1202)"
+else
+    fail "git-heal section: owner project dead-stat arm (out=$(printf '%s' "$_out" | grep -F '.git owner' | head -2)) (#1202)"
+fi
+# Worktrees collection: %A dies on the non-sticky collection — the
+# unknown row fires and the collection verdict stays silent. The conf
+# is back on the W2 block's standing value (the fixture parent — the
+# walk finds the repo under it), the state the following pins read.
+printf '%s\n' "$WORK/ghs/wt2" >"$WORK/ghs/projects.conf"
+_wt2_reset
+chmod -t "$WORK/ghs/wt2/repo/.git/worktrees"
+_ghs_rc=0
+_out="$(GHS_STAT_DEAD=1 GHS_STAT_DEAD_FMT=%A \
+    GHS_STAT_DEAD_PATH="$WORK/ghs/wt2/repo/.git/worktrees" _ghs_dst_run)" || _ghs_rc=$?
+if [ "$_ghs_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "worktrees — sticky state unknown — stat failed" &&
+    printf '%s' "$_out" | grep -qF '(stub)' &&
+    ! printf '%s' "$_out" | grep -qF 'sticky bit missing on the collection'; then
+    pass "git-heal section: a dead collection stat renders the unknown row, verdict stays silent (#1202)"
+else
+    fail "git-heal section: collection dead-stat arm (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#1202)"
+fi
+# Disarmed control: the stub sits in PATH with no arm env — every
+# probe delegates, and the drifted collection renders its verdict as
+# before (the stub is neutral; the verdict path survives it).
+_wt2_reset
+chmod -t "$WORK/ghs/wt2/repo/.git/worktrees"
+_ghs_rc=0
+_out="$(_ghs_dst_run)" || _ghs_rc=$?
+if [ "$_ghs_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF "sticky bit missing on the collection" &&
+    ! printf '%s' "$_out" | grep -qE 'state unknown|mode unknown|owner unknown'; then
+    pass "git-heal section: the disarmed stub delegates; verdicts as before (#1202 control)"
+else
+    fail "git-heal section: dead-stub control (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#1202 control)"
 fi
 # Owner arm (FORMAT-AWARE stat stub, the driftstub discipline): %U on
 # a registration gitdir file answers rogue, everything else the real
