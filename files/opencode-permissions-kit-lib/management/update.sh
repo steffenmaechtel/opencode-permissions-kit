@@ -1338,6 +1338,20 @@ while [ "$#" -gt 0 ]; do
                 echo "error: --binary-path requires a file path" >&2
                 exit 1
             }
+            # Shape gate: a slashless operand PATH-resolves for the
+            # --version probe while the source gate and the copy see the
+            # cwd-relative file — the verification signal would come from
+            # different bytes than the gated and deployed ones. Refuse the
+            # bare-name shape at parse; ./name and absolute paths pass.
+            case "$2" in
+                */*) ;;
+                *)
+                    echo "error: --binary-path requires a path containing a '/' — a bare""\
+ name resolves through PATH for the probe but not for the gate and the copy;""\
+ use ./name or an absolute path" >&2
+                    exit 1
+                    ;;
+            esac
             BINARY_UPDATE=true
             BINARY_PATH="$2"
             shift

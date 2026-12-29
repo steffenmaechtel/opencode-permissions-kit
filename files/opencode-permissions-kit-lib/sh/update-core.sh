@@ -1450,8 +1450,9 @@ install_binary() {
         return 1
     fi
     # Probe legs (#1166): a local (--binary-path) candidate probes as
-    # the opencode user — argv content, not a root probe (the suid
-    # residual is recorded at the disclosure row below); a fetched
+    # the opencode user — argv content, not a root probe (the source
+    # gate refuses suid/sgid sources, so sudo -u's bits-survive execve
+    # semantics cannot turn the probe into a root run); a fetched
     # candidate
     # keeps the root probe (TLS anchor, #662 S2 above). Both classes
     # keep the #248 two-class shape: a broken-but-findable timeout
@@ -1954,13 +1955,40 @@ update_binary_source_sane() {
     # developer user or root (a root-owned scratch file is out of the
     # agent's reach); anything else refuses.
     _ubs_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
+    if [ -z "$_ubs_dev_uid" ]; then
+        # The unresolvable-identity edge fires BEFORE the comparison arm
+        # so the not-owned row never asserts a comparison that did not
+        # run (the #1007 b B2 precise-row idiom, one edge later: the
+        # shape gate empties a shape-invalid DEFAULT_USER; a SET but
+        # nonexistent one lands here).
+        ui_warn "skip $_ubs_show — the developer user ($DEFAULT_USER) could not be resolved,""\
+ so the ownership checks cannot run — fetch through --binary, the release channels"
+        log "binary upgrade skipped (developer identity unresolvable: $DEFAULT_USER): $_ubs_loc"
+        return 1
+    fi
     _ubs_src_uid="$(stat -c %u "$_ubs_loc" 2>/dev/null || true)"
-    if [ -z "$_ubs_dev_uid" ] || [ -z "$_ubs_src_uid" ] ||
+    if [ -z "$_ubs_src_uid" ] ||
         { [ "$_ubs_src_uid" != "$_ubs_dev_uid" ] && [ "$_ubs_src_uid" != "0" ]; }; then
         ui_warn "skip $_ubs_show — not owned by the developer user ($DEFAULT_USER) or root:""\
  an agent-owned binary source is a plant; fetch the binary through the""\
  update channels instead (--binary, no --binary-path)"
         log "binary upgrade skipped (foreign owner $_ubs_src_uid, expected $_ubs_dev_uid or 0): $_ubs_loc"
+        return 1
+    fi
+    # Suid/sgid refusal: the probe-principal claim is ENFORCED here, not
+    # only stated — sudo -u execve's the operand without stripping
+    # setuid/setgid bits, so a 4755 source passes the ownership arm
+    # above (root allowed) and the write-bits walk below (no g/w bits)
+    # and the --version probe would then run it euid 0 instead of as
+    # the opencode user the disclosure row names. The gate refuses the
+    # bits before any probe exists to run (a stat failure here falls
+    # through to the walk's fail-closed stat arm).
+    _ubs_mode="$(stat -c %a "$_ubs_loc" 2>/dev/null || true)"
+    if [ -n "$_ubs_mode" ] && [ $((0$_ubs_mode & 06000)) -ne 0 ]; then
+        ui_warn "skip $_ubs_show — the source carries a setuid or setgid bit: the""\
+ unprivileged --version probe would run it under the bit's identity, not the""\
+ opencode user's — fetch through --binary, the release channels"
+        log "binary upgrade skipped (suid/sgid source, mode $_ubs_mode): $_ubs_loc"
         return 1
     fi
     # Content arm (#1166; round b E1/E2 generalization): the arms above
@@ -2073,9 +2101,10 @@ update_binary_upgrade() {
                 # hidden execution; the row states the semantics at
                 # the moment of use. Principal caveat (round a A3):
                 # sudo -u execve's the operand without stripping
-                # setuid bits — a root-owned suid operand would run
-                # the probe euid 0 (root-authored bytes, no
-                # escalation; recorded residual, not enforced here).
+                # setuid bits — a suid operand would run the probe
+                # euid 0 (root-authored bytes, no escalation), so the
+                # source gate refuses suid/sgid sources before the
+                # probe and the claim above holds by construction.
                 ui_detail "verifying the candidate: it runs as $OPENCODE_USER for the --version probe"
             else
                 ui_warn "binary upgrade skipped: --binary-path refused by the source gate""\

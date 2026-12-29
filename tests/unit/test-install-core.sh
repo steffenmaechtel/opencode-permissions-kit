@@ -4062,17 +4062,18 @@ else
     fail "pickup gate must refuse the planted parent link (out=$_pss_out) (#965 S2)"
 fi
 rm -rf "${_pss_w:?}/home/.opencode"
-# foreign ownership: DEFAULT_USER resolves to a never-in-passwd name, the
-# expected uid is unresolvable — the same comparison arm that a planted
-# (foreign-owned) file takes, refusing fail-closed.
+# unresolvable identity, in-home candidate (SET but nonexistent
+# DEFAULT_USER): the identity edge fires BEFORE the comparison arm —
+# the precise row names the unresolvable developer user, never the
+# not-owned claim over a comparison that did not run (#1184 cI6).
 mkdir -p "$_pss_w/home/.opencode/bin"
 cp "$_pss_w/home/real/opencode" "$_pss_w/home/.opencode/bin/opencode"
 _pss_out="$(_pss_run "$_pss_w/home" "untest-dev965" "$_pss_w/home/.opencode/bin/opencode" "$STAGEDWRITE")"
 if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
-    printf '%s' "$_pss_out" | grep -qF "not owned by the developer user"; then
-    pass "pickup gate: unresolvable/foreign ownership refuses loud (#965 S2)"
+    printf '%s' "$_pss_out" | grep -qF "could not be resolved"; then
+    pass "pickup gate: unresolvable identity refuses with the precise row (#965 S2, #1184 cI6)"
 else
-    fail "pickup gate must refuse foreign ownership (out=$_pss_out) (#965 S2)"
+    fail "pickup gate must refuse the unresolvable identity (out=$_pss_out) (#965 S2, #1184 cI6)"
 fi
 # gate unavailable: without staged-write.sh the dev_home_sane walk is
 # absent — fail CLOSED (the theme-arm shape), never allow.
@@ -4114,6 +4115,21 @@ if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
     pass "pickup gate: a standing mode-700 FIFO refuses loud (#1180)"
 else
     fail "pickup gate must refuse a non-regular (FIFO) leaf (out=$_pss_out) (#1180)"
+fi
+# unresolvable identity at the CHAIN arm (#1184 cI6): an out-of-home
+# candidate skips the in-home ownership arm entirely, so the lazy
+# id -u in the chain arm is the FIRST identity read — the identity
+# row fires, never the not-owned row asserting a comparison that did
+# not run. The chain dirs here are runner-owned (dev), so with the
+# identity resolved this same fixture PASSES the ownership arm (the
+# out-of-base ALLOW leg above) — the pin discriminates the identity
+# split, not the owner rule.
+_pss_out="$(_pss_run "$_pss_w/home" "untest-dev965" "$_pss_w/outside/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_pss_out" | grep -qF "could not be resolved"; then
+    pass "pickup gate: unresolvable identity at the chain arm refuses with the precise row (#1184 cI6)"
+else
+    fail "pickup gate must refuse the unresolvable identity at the chain arm (out=$_pss_out) (#1184 cI6)"
 fi
 # --- #1166: the pickup content arm (the update twin's sweep) ---------------------
 # A whole-home row's persisted baseline keeps the developer home itself
@@ -4201,6 +4217,10 @@ check_live "pickup chain-dir owner refusal row present (round b E1/E2, the updat
     -qF 'a directory in its chain is not'
 check_live "pickup chain-dir owner log row names the dir uid (round b E1/E2)" "$LIB" \
     -qF 'chain dir owner uid'
+check_live "pickup gate arms the unresolvable-identity row, fragment 1 (#1184 cI6)" "$LIB" \
+    -qF 'developer user ($DEFAULT_USER) could not'
+check_live "pickup gate arms the unresolvable-identity row, fragment 2 (#1184 cI6)" "$LIB" \
+    -qF 'be resolved, so the ownership checks cannot run'
 # call sites: the gate runs BEFORE the menu in the pickup loop and before
 # the copy in the official-installer dev-home arm. The loop re-checks
 # (#1007 a B2) share the $loc fragment with the pre-prompt gate — count
@@ -4484,8 +4504,10 @@ if [ "$_oc_flag_n" -eq 3 ]; then
 else
     fail "refusal flag arm count drifted ($_oc_flag_n/3: pre-prompt, y re-check, b re-check) (#1007 b A1)"
 fi
-check_live "refused prompt names the refusal causes (#1007 b A3, #1166, round c I5/d K1)" "$LIB" \
-    -qF 'an agent-writable source, a chain directory'
+check_live "refused prompt names the refusal causes (#1007 b A3, #1166, round c I5/d K1, #1184 cI6)" "$LIB" \
+    -qF 'an unresolvable developer identity'
+check_live "refused prompt names the refusal causes, wrap fragment 2" "$LIB" \
+    -qF 'agent-writable source, a chain directory'
 
 # --- issue #1073: the pickup render family — candidate display twins ----------
 # Every transcript render of the binary-pickup candidate ($loc /
@@ -4554,12 +4576,13 @@ check_live "b-arm copied row carries the backup note (#1073)" "$LIB" \
     -qF 'binary copied: $_oc_loc_disp -> $SYSTEM_BIN ($_ocb_bk)'
 
 # ESC drive 1 — the gate refusal rows over a hostile candidate (the
-# #1007 refusal-arm fixtures are the in-file model). The foreign-owner
+# #1007 refusal-arm fixtures are the in-file model). The identity
 # arm's capture holds ONLY the gate's refusal rows (the walk passed
-# silently before the ownership refusal), so the no-raw-byte assert runs
-# over the whole capture; the unresolvable DEFAULT_USER is the same
-# fail-closed comparison arm the #965 fixture models (no second account
-# needed). The planted-symlink arm asserts the scrubbed rows positively;
+# silently before the identity refusal), so the no-raw-byte assert runs
+# over the whole capture; the unresolvable DEFAULT_USER drives the
+# #1184 cI6 identity row (the precise edge split — the not-owned
+# comparison never asserts on this shape; no second account needed).
+# The planted-symlink arm asserts the scrubbed rows positively;
 # dev_home_sane's own walk WARNING rows render through display twins
 # since #1076 pr 3 (staged-write.sh — scrubbed _dhs_base_show/
 # _dhs_path_show, C0+DEL; formerly a raw #1056 population row), so a
@@ -4569,14 +4592,15 @@ mkdir -p "${_1073_home:?}/.opencode/bin"
 cp "$_pss_w/home/real/opencode" "${_1073_home:?}/.opencode/bin/opencode"
 _1073_loc="${_1073_home}/.opencode/bin/opencode"
 _1073_disp="$(printf '%s' "$_1073_loc" | tr -c 'A-Za-z0-9_./-' '?')"
+_1073_idrow="skip $_1073_disp — the developer user (untest-dev1073) could not be resolved"
 _1073_out="$(_pss_run "$_1073_home" "untest-dev1073" "$_1073_loc" "$STAGEDWRITE")"
 if printf '%s' "$_1073_out" | grep -q '^GATE-REFUSE' &&
-    printf '%s' "$_1073_out" | grep -qF "skip $_1073_disp — not owned by the developer user" &&
-    printf '%s' "$_1073_out" | grep -qF "expected ): $_1073_disp" &&
+    printf '%s' "$_1073_out" | grep -qF "$_1073_idrow" &&
+    printf '%s' "$_1073_out" | grep -qF "developer identity unresolvable: untest-dev1073): $_1073_disp" &&
     ! printf '%s' "$_1073_out" | grep -q "$(printf '\033')"; then
-    pass "pickup gate: ESC-byte candidate renders the scrubbed twin on the foreign-owner refusal (#1073)"
+    pass "pickup gate: ESC-byte candidate renders the scrubbed twin on the identity refusal (#1073, #1184 cI6)"
 else
-    fail "pickup gate foreign-owner ESC drive broken (out=$(printf '%s' "$_1073_out" | tr -d '\000-\037\177')) (#1073)"
+    fail "pickup gate identity-refusal ESC drive broken (out=$(printf '%s' "$_1073_out" | tr -d '\000-\037\177')) (#1073, #1184 cI6)"
 fi
 rm -f "${_1073_home:?}/.opencode/bin/opencode"
 cp "$_pss_w/home/real/opencode" "${_1073_home:?}/.opencode/real-opencode"

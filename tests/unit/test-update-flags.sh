@@ -437,6 +437,25 @@ check_live "gating: confirm prompt reflects binary-only mode" "$UPDATE" -q 'Only
 check_live "summary: binary-only mode reports Mode instead of Kit/Configs" \
     "$UPDATE" \
     -q 'binary-only (kit files untouched)'
+
+# --- 4b. --binary-path shape gate (bare-name operands PATH-resolve for
+# the --version probe while the source gate and the copy see the
+# cwd-relative file — the verification signal would come from different
+# bytes than the gated and deployed ones) ----------------------------------
+if live_src "$UPDATE" | grep -A12 -- '--binary-path)' | grep -qF '*/*) ;;'; then
+    pass "flag: --binary-path shape gate allows dotted/absolute operands (case arm)"
+else
+    fail "flag: --binary-path shape gate allow-arm missing (bare-name rejection)"
+fi
+_bpn_rc=0
+_bpn_out="$(sh "$UPDATE" --binary-path bare-opencode 2>&1)" || _bpn_rc=$?
+if [ "$_bpn_rc" -ne 0 ] &&
+    printf '%s' "$_bpn_out" | grep -qF "requires a path containing a '/'"; then
+    pass "flag: a slashless --binary-path operand refuses at parse (rc $_bpn_rc)"
+else
+    fail "flag: slashless --binary-path operand must refuse at parse (rc=$_bpn_rc,""\
+ out=$(printf '%s' "$_bpn_out" | tr -d '\000-\037\177'))"
+fi
 check_live "kit CLI usage documents --only-binary" "$KIT" -q -- '--only-binary'
 if live_src "$KIT" | grep -q 'upgrade-opencode)' &&
     live_src "$KIT" | grep -q -- '--yes --only-binary'; then

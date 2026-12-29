@@ -3379,6 +3379,22 @@ if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
 else
     fail "update binary gate must refuse a non-regular (FIFO) leaf (out=$_ubs_out) (#1180, #1259 a F2)"
 fi
+# suid/sgid refusal (the probe-principal claim enforced, #1184 aA3):
+# a 4755 own-file source passes the ownership arm (dev allowed) and
+# the write-bits walk (no g/w bits) — the bits arm refuses it before
+# the probe exists to run (sudo -u execve survives the bits; the
+# probe would execute euid 0). The ln -sf leg below replaces this
+# fixture, so the later legs start from their known state.
+rm -f "${_ubs_w:?}/home/.opencode/bin/opencode"
+cp "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode/bin/opencode"
+chmod 4755 "$_ubs_w/home/.opencode/bin/opencode"
+_ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF 'setuid or setgid bit'; then
+    pass "update binary gate: a suid/sgid source refuses before the probe (#1184 aA3)"
+else
+    fail "update binary gate must refuse suid/sgid sources (out=$_ubs_out) (#1184 aA3)"
+fi
 ln -sf "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode/bin/opencode"
 _ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
 if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
@@ -3401,12 +3417,17 @@ fi
 rm -rf "${_ubs_w:?}/home/.opencode"
 mkdir -p "$_ubs_w/home/.opencode/bin"
 cp "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode/bin/opencode"
+# unresolvable identity (SET but nonexistent DEFAULT_USER): the
+# identity edge fires BEFORE the comparison arm — the precise row
+# names the unresolvable developer user, never the not-owned claim
+# over a comparison that did not run (#1184 cI6; the #1007 b B2
+# precise-row idiom one edge later).
 _ubs_out="$(_ubs_run "$_ubs_w/home" "untest-dev1007" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
 if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
-    printf '%s' "$_ubs_out" | grep -qF "not owned by the developer user"; then
-    pass "update binary gate: unresolvable/foreign ownership refuses loud (#1007 a A1)"
+    printf '%s' "$_ubs_out" | grep -qF "could not be resolved"; then
+    pass "update binary gate: unresolvable identity refuses with the precise row (#1007 a A1, #1184 cI6)"
 else
-    fail "update binary gate must refuse foreign ownership (out=$_ubs_out) (#1007 a A1)"
+    fail "update binary gate must refuse the unresolvable identity (out=$_ubs_out) (#1007 a A1, #1184 cI6)"
 fi
 _ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode")"
 if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
@@ -3448,6 +3469,12 @@ check_live "the degenerate-base arm names the unscoped state (#1007 b B2)" "$LIB
     -qF 'source gate cannot scope its checks'
 check_live "--binary-path arm wires the source gate (#1007 a A1)" "$LIB" \
     -qF 'if update_binary_source_sane "$BINARY_PATH"; then'
+check_live "update binary gate arms the unresolvable-identity row, fragment 1 (#1184 cI6)" "$LIB" \
+    -qF 'could not be resolved,"'
+check_live "update binary gate arms the unresolvable-identity row, fragment 2 (#1184 cI6)" "$LIB" \
+    -qF 'so the ownership checks cannot run'
+check_live "update binary gate arms the suid/sgid refusal row (#1184 aA3)" "$LIB" \
+    -qF 'carries a setuid or setgid bit'
 # The skip row's two source fragments (the house dq-splice wraps the
 # message source; the rendered output is one line — grep the WRAP).
 check_live "gate refusal skip row fragment 1 (#1007 a A1)" "$LIB" \
@@ -3476,7 +3503,8 @@ _ubs_esc="$_ubs_w/ho$(printf '\033')me2/opencode"
 mkdir -p "$_ubs_w/ho$(printf '\033')me2"
 : >"$_ubs_esc"
 _ubs_skiprow="$(_ubs_run "$_ubs_w/home" "untest-dev1075" "$_ubs_esc" "$_ubs_sw" | grep 'ui_warn: skip')"
-if printf '%s' "$_ubs_skiprow" | grep -qF "skip $_ubs_w/ho?me2/opencode — not owned by the developer user" &&
+_ubs_esc_row="skip $_ubs_w/ho?me2/opencode — the developer user (untest-dev1075) could not be resolved"
+if printf '%s' "$_ubs_skiprow" | grep -qF "$_ubs_esc_row" &&
     ! printf '%s' "$_ubs_skiprow" | grep -q "$(printf '\033')"; then
     pass "update binary gate: ESC argv renders the scrubbed skip row (#1075 Tier A)"
 else
