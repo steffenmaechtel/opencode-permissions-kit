@@ -48,8 +48,21 @@ concurrency:
     || 'manual' }}
   cancel-in-progress: true
 
+# EXPERIMENT (Option A probe from the CI-parallelization analysis):
+# the sequential `unit` job is split into a fixed preflight job
+# (`unit-gate`, unchanged steps: version, host tools, lint, python,
+# tsx) and a matrix job (`unit-suites`) whose 8 legs run balanced
+# suite groups in parallel — group weights are the CI step timings
+# from run #2205 (~22s per leg; g1 carries the 27s single-suite floor,
+# test-rules-meta). fail-fast stays OFF so every leg reports. Each
+# leg pays its own checkout + warm shfmt cache (~10s fixed). Expected
+# red: the g8 leg — its group ends in tests/unit/test-workflows.sh,
+# whose per-suite run-step pin is deliberately not adapted for this
+# probe; every other leg must be green. Pins and workflow polish
+# follow in a real wave once the approach is validated.
+
 jobs:
-  unit:
+  unit-gate:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -112,129 +125,118 @@ jobs:
         # wiring (run step + pin/lockfile sync) is guarded
         # by tests/unit/test-workflows.sh.
         run: sh tests/tsx-syntax-gate.sh
-      - name: Run wrapper validation tests
-        run: ./tests/unit/test-opencode-as-opencode.sh
-      - name: Run wrapper core lib tests
-        run: ./tests/unit/test-as-opencode-core.sh
-      - name: Run JSONC parser edge-case tests
-        run: ./tests/unit/test-jsonc-parser.sh
-      - name: Run template bash rule tests
-        run: ./tests/unit/test-template-bash-rules.sh
-      - name: Run git-config toggle tests
-        run: ./tests/unit/test-git-config.sh
-      - name: Run container backend tests
-        run: ./tests/unit/test-container-backend.sh
-      - name: Run wrapper-bypass guard tests
-        run: ./tests/unit/test-bypass-guard.sh
-      - name: Run ddev-as-opencode tests
-        run: ./tests/unit/test-ddev-as-opencode.sh
-      - name: Run ddev database migration tests
-        run: ./tests/unit/test-ddev-migrate.sh
-      - name: Run Windows hosts bridge tests
-        run: ./tests/unit/test-ddev-hosts.sh
-      - name: Run mkcert CA reuse tests
-        run: ./tests/unit/test-mkcert-reuse.sh
-      - name: Run WSL2 /mnt/c exposure tests
-        run: ./tests/unit/test-wsl-exposure.sh
-      - name: Run UI helper tests
-        run: ./tests/unit/test-ui.sh
-      - name: Run docs link check
-        run: ./tests/unit/test-docs.sh
-      - name: Run docs-loop pins (AGENTS.md byte cap + metrics script, issue #755)
-        run: ./tests/unit/test-docs-loop.sh
-      - name: Run pages entry tests (short one-liner URLs)
-        run: ./tests/unit/test-pages.sh
-      - name: Run agent host notes tests (shipped notes + pointer block)
-        run: ./tests/unit/test-agents-host-notes.sh
-      - name: Run agent skills lint (issue #178)
-        run: ./tests/unit/test-skills-lint.sh
-      - name: Run reviews-meta aggregator pins (meta run 2026-10-22)
-        run: ./tests/unit/test-reviews-meta-aggregate.sh
-      - name: Run rules-meta index parity (rule-meta pilot 2026-10)
-        run: ./tests/unit/test-rules-index-parity.sh
-      - name: Run rules-meta audit pins (invariants 1-10, phase 2)
-        run: ./tests/unit/test-rules-meta.sh
-      - name: Run rules-meta revisit workflow pins (phase 4)
-        run: ./tests/unit/test-rules-revisit.sh
-      - name: Run CLI dispatcher tests
-        run: ./tests/unit/test-kit-cli.sh
-      - name: Run project path policy tests
-        run: ./tests/unit/test-project-paths.sh
-      - name: Run workflow consistency tests
-        run: ./tests/unit/test-workflows.sh
-      - name: Run install.sh arg-parsing tests
-        run: ./tests/unit/test-install-args.sh
-      - name: Run kit file list tests
-        run: ./tests/unit/test-kit-files.sh
-      - name: Run conf reader quote-strip gate (issue #786)
-        run: ./tests/unit/test-conf-reader-strip.sh
-      - name: Run conf source seam gate (issues #973/#967)
-        run: ./tests/unit/test-conf-source-seam.sh
-      - name: Run charset-gate idiom census (#670 a M2 class)
-        run: ./tests/unit/test-charset-gate-idiom.sh
-      - name: Run TUI mode display tests
-        run: ./tests/unit/test-tui-mode.sh
-      - name: Run uninstall tests
-        run: ./tests/unit/test-uninstall.sh
-      - name: Run uninstall section-lib tests (issue #346)
-        run: ./tests/unit/test-uninstall-core.sh
-      - name: Run status tests
-        run: ./tests/unit/test-status.sh
-      - name: Run status section-lib tests (issue #346)
-        run: ./tests/unit/test-status-core.sh
-      - name: Run doctor tests (issue #313)
-        run: ./tests/unit/test-doctor.sh
-      - name: Run doctor section-lib tests (issue #346, #448)
-        run: ./tests/unit/test-doctor-core.sh
-      - name: Run update flags tests
-        run: ./tests/unit/test-update-flags.sh
-      - name: Run update phase-lib tests (issue #346)
-        run: ./tests/unit/test-update-core.sh
-      - name: Run install phase-lib tests (issue #346)
-        run: ./tests/unit/test-install-core.sh
-      - name: Run release script tests
-        run: ./tests/unit/test-release.sh
-      - name: Run fetch integrity tests (issue #478)
-        run: ./tests/unit/test-fetch-integrity.sh
-      - name: Run fs-baseline progress tests
-        run: ./tests/unit/test-fs-baseline.sh
-      - name: Run git heal hooks tests
-        run: ./tests/unit/test-git-heal-core.sh
-      - name: Run git-protection (O4 pointer layout) tests
-        run: ./tests/unit/test-git-protection-core.sh
-      - name: Run staged-write / handover gate tests
-        run: ./tests/unit/test-staged-write.sh
-      - name: Run sudoers pipeline tests
-        run: ./tests/unit/test-sudoers-deploy.sh
-      - name: Run secure binary tests
-        run: ./tests/unit/test-secure-binary.sh
-      - name: Run lib deploy manifest tests
-        run: ./tests/unit/test-deploy-lib.sh
-      - name: Run kit update check tests (issue #358)
-        run: ./tests/unit/test-update-check.sh
-      - name: Run e2e binary source tests
-        run: ./tests/unit/test-e2e-sources.sh
-      - name: Run security advisory tests
-        run: ./tests/unit/test-security-advisories.sh
-      - name: Run audit log tests
-        run: ./tests/unit/test-log.sh
-      - name: Run test harness meta tests
-        run: ./tests/unit/test-harness.sh
-      - name: Run rider lint tests (issue #460)
-        run: ./tests/unit/test-rider-lint.sh
-      - name: Run blind-leg census gate (opk-agent-feedback#433)
-        run: ./tests/unit/test-leg-census.sh
-      - name: Run stdin-run caller-dir anchor tests (issue #405)
-        run: ./tests/unit/test-stdin-anchor.sh
-      - name: Run browser bridge tests
-        run: ./tests/unit/test-browser-bridge.sh
-      - name: Run line-length ratchet
-        run: ./tests/unit/test-line-length.sh
-      - name: Run string-continuation guard
-        run: ./tests/unit/test-string-continuations.sh
-      - name: Run shfmt format-gate pins (issue #255 stage 0a)
-        run: ./tests/unit/test-format-gate.sh
-      - name: Run unit-suite sandbox policy guard
-        run: ./tests/unit/test-sandbox-policy.sh
-      - name: Run host pre-flight gh-version warning pins (issue #335)
-        run: ./tests/unit/test-check-host.sh
+
+  unit-suites:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [g1, g2, g3, g4, g5, g6, g7, g8]
+    steps:
+      - uses: actions/checkout@v7
+      - name: Resolve the shfmt pin for the cache key
+        id: shfmt-pin
+        run: |
+          V="$(sed -n 's/^SHFMT_VERSION *= *//p' Makefile | head -1)"
+          if printf '%s' "$V" | grep -qE '^[0-9]+(\.[0-9]+)*$'; then
+            echo "SHFMT_VERSION=$V" >> "$GITHUB_OUTPUT"
+          else
+            echo "::error::SHFMT_VERSION extraction from the Makefile got '${V:-empty}' \
+                (cache-key sed and SHFMT_VERSION shape drifted, #867)" && exit 1
+          fi
+      - name: Cache the pinned shfmt binary
+        uses: actions/cache@v6
+        with:
+          path: ~/.local/bin/shfmt
+          key: shfmt-ci-v${{ steps.shfmt-pin.outputs.SHFMT_VERSION }}
+      - name: Install shfmt (pinned, format gate)
+        run: make install-shfmt && echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Run suite group (experiment)
+        # EXPERIMENT: the case arms carry the balanced suite groups;
+        # a leg aborts on its first failing suite (set -e), and
+        # test-workflows.sh sits LAST in g8 so its expected red never
+        # truncates the other suites' runs in that leg.
+        run: |
+          set -e
+          case "${{ matrix.group }}" in
+            g1)
+              ./tests/unit/test-rules-meta.sh
+              ;;
+            g2)
+              ./tests/unit/test-git-protection-core.sh
+              ./tests/unit/test-git-config.sh
+              ./tests/unit/test-container-backend.sh
+              ./tests/unit/test-bypass-guard.sh
+              ./tests/unit/test-charset-gate-idiom.sh
+              ;;
+            g3)
+              ./tests/unit/test-kit-cli.sh
+              ./tests/unit/test-tui-mode.sh
+              ./tests/unit/test-stdin-anchor.sh
+              ./tests/unit/test-browser-bridge.sh
+              ./tests/unit/test-log.sh
+              ./tests/unit/test-secure-binary.sh
+              ;;
+            g4)
+              ./tests/unit/test-release.sh
+              ./tests/unit/test-doctor.sh
+              ./tests/unit/test-doctor-core.sh
+              ./tests/unit/test-pages.sh
+              ./tests/unit/test-skills-lint.sh
+              ./tests/unit/test-agents-host-notes.sh
+              ;;
+            g5)
+              ./tests/unit/test-git-heal-core.sh
+              ./tests/unit/test-rules-revisit.sh
+              ./tests/unit/test-rules-index-parity.sh
+              ./tests/unit/test-reviews-meta-aggregate.sh
+              ./tests/unit/test-docs.sh
+              ./tests/unit/test-docs-loop.sh
+              ./tests/unit/test-mkcert-reuse.sh
+              ./tests/unit/test-wsl-exposure.sh
+              ./tests/unit/test-rider-lint.sh
+              ./tests/unit/test-leg-census.sh
+              ;;
+            g6)
+              ./tests/unit/test-status.sh
+              ./tests/unit/test-status-core.sh
+              ./tests/unit/test-uninstall.sh
+              ./tests/unit/test-uninstall-core.sh
+              ./tests/unit/test-fs-baseline.sh
+              ./tests/unit/test-check-host.sh
+              ;;
+            g7)
+              ./tests/unit/test-update-flags.sh
+              ./tests/unit/test-update-core.sh
+              ./tests/unit/test-install-args.sh
+              ./tests/unit/test-install-core.sh
+              ./tests/unit/test-fetch-integrity.sh
+              ./tests/unit/test-update-check.sh
+              ./tests/unit/test-kit-files.sh
+              ./tests/unit/test-conf-reader-strip.sh
+              ./tests/unit/test-deploy-lib.sh
+              ./tests/unit/test-sudoers-deploy.sh
+              ./tests/unit/test-sandbox-policy.sh
+              ;;
+            g8)
+              ./tests/unit/test-ddev-as-opencode.sh
+              ./tests/unit/test-ddev-migrate.sh
+              ./tests/unit/test-ddev-hosts.sh
+              ./tests/unit/test-ui.sh
+              ./tests/unit/test-e2e-sources.sh
+              ./tests/unit/test-security-advisories.sh
+              ./tests/unit/test-harness.sh
+              ./tests/unit/test-opencode-as-opencode.sh
+              ./tests/unit/test-as-opencode-core.sh
+              ./tests/unit/test-jsonc-parser.sh
+              ./tests/unit/test-template-bash-rules.sh
+              ./tests/unit/test-project-paths.sh
+              ./tests/unit/test-staged-write.sh
+              ./tests/unit/test-conf-source-seam.sh
+              ./tests/unit/test-line-length.sh
+              ./tests/unit/test-string-continuations.sh
+              ./tests/unit/test-format-gate.sh
+              ./tests/unit/test-workflows.sh
+              ;;
+          esac
