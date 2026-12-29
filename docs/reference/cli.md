@@ -773,7 +773,12 @@ group-writable by design) or for a worktree's `.git` pointer that no
 longer points back at its registration (a swapped pointer; a stale
 registration renders a prunable hint instead) (all display-only —
 inspect before trusting git output; see
-[the security model](../concepts/security-model.md)). The
+[the security model](../concepts/security-model.md)). A mode or owner
+probe that cannot run — the gitdir, the worktrees collection or a
+swap-check operand vanished between the listing and the probe, or an
+ancestor lost search permission — renders a counted
+`unknown — stat failed` row naming the cause instead of a silent
+clean (the drift rows and the `.git owner` pair). The
 `Git protection` section reports the
 [nailed pointer layout](../how-to/git-protection.md) — its rows and
 their commands are described with the command.

@@ -813,14 +813,33 @@ doctor_git_heal() {
         # can keep the owners equal and stay quiet; display-only). An
         # agent-cloned repo under a dev-owned tree (#655 a S3 class)
         # trips the row too — no verdict, inspect.
-        _dgh_gown=$(stat -c %U "$_dgh_gd" 2>/dev/null) || _dgh_gown=""
+        # Dead-stat arms (#1202, the status-core twin's silent-clean
+        # sibling class): a probe that cannot run (the gated vanish
+        # window — the [ ! -d ] skip gate above passed, then the gitdir
+        # vanished; an ancestor losing search permission) renders the
+        # counted unknown row instead of silently dropping the check.
+        # Merged 2>&1 capture: on rc 0 the value is the owner, on death
+        # the cause; the rows strip it (the agent-influenced path rides
+        # inside).
+        _dgh_orc=0
+        _dgh_gown="$(stat -c %U "$_dgh_gd" 2>&1)" || _dgh_orc=$?
         _dgh_pown=""
-        [ -n "$_dgh_gown" ] && { _dgh_pown=$(stat -c %U "$DOCTOR_ROOT" 2>/dev/null) || _dgh_pown=""; }
-        if [ -n "$_dgh_gown" ] && [ -n "$_dgh_pown" ] &&
-            [ "$_dgh_gown" != "$_dgh_pown" ]; then
-            # Render strip (#846 sweep, the status-core twin's idiom):
-            # the row prints the tr-stripped path, stat keeps the raw one.
-            _dgh_gkey=$(printf '%s\n' "$_dgh_gd" | tr -d '\000-\037\177')
+        _dgh_prc=0
+        if [ "$_dgh_orc" -eq 0 ]; then
+            _dgh_pown="$(stat -c %U "$DOCTOR_ROOT" 2>&1)" || _dgh_prc=$?
+        fi
+        # Render strip (#846 sweep, the status-core twin's idiom):
+        # the row prints the tr-stripped path, stat keeps the raw one.
+        _dgh_gkey=$(printf '%s\n' "$_dgh_gd" | tr -d '\000-\037\177')
+        if [ "$_dgh_orc" -ne 0 ]; then
+            _dgh_ocause="$(printf '%s' "$_dgh_gown" | head -1 | tr -d '\000-\037\177')"
+            ui_kv_warn ".git owner" "$_dgh_gkey — owner unknown — stat failed: $_dgh_ocause"
+            ui_detail "(the wholesale-swap check could not run — compare the owners by hand)"
+        elif [ "$_dgh_prc" -ne 0 ]; then
+            _dgh_ocause="$(printf '%s' "$_dgh_pown" | head -1 | tr -d '\000-\037\177')"
+            ui_kv_warn ".git owner" "$_dgh_gkey — project-dir owner unknown — stat failed: $_dgh_ocause"
+            ui_detail "(the wholesale-swap check could not run — compare the owners by hand)"
+        elif [ "$_dgh_gown" != "$_dgh_pown" ]; then
             ui_kv_warn ".git owner" "$_dgh_gkey is $_dgh_gown-owned while the project dir"
             ui_detail "is $_dgh_pown-owned — wholesale .git swap suspected (or an agent-"
             ui_detail "cloned repo); inspect before trusting git output"
@@ -881,7 +900,16 @@ doctor_git_heal() {
             ui_kv_warn "git-heal" "heal drift ACLs not checked — getfacl unavailable"
         # Sticky: %A's last position, 't' OR 'T' -- the shared-tree
         # model's gitdirs carry o=0 (mode 3770 renders "drwxrws--T").
-        _dgh_perm=$(stat -c %A "$_dgh_gd" 2>/dev/null) || _dgh_perm=""
+        # Dead-stat arm (#1202): the "" case arms rendered NOTHING on a
+        # dead probe (the gated vanish window, an ancestor losing
+        # search permission) -- both verdict legs silently skipped and
+        # the drift section read clean. The counted unknown row names
+        # the death; the verdicts below run only on a live probe. The
+        # gitdir-level probes after the verdicts (traversability,
+        # birth net, entry rows) keep their own per-probe behavior --
+        # unchanged here.
+        _dgh_grc=0
+        _dgh_perm="$(stat -c %A "$_dgh_gd" 2>&1)" || _dgh_grc=$?
         # Render strip (#846 sweep, the status-core twin's idiom): every
         # row of the drift section, the repo-keys/planted/worktree arms
         # and the lockout rows below print the tr-stripped gitdir path —
@@ -890,37 +918,40 @@ doctor_git_heal() {
         # forge or clear report rows. The raw path stays every
         # stat/getfacl/find operand.
         _dgh_gkey=$(printf '%s\n' "$_dgh_gd" | tr -d '\000-\037\177')
-        case "$_dgh_perm" in
-            "")
-                ;;
-            ?????????[tT]) ;;
-            *)
-                ui_kv_warn "heal drift" "$_dgh_gkey — sticky bit missing on the gitdir"
-                ui_detail "(a fresh clone or a partial heal; the baseline heal re-applies"
-                ui_detail "it — 'sudo opk update --refresh' / 'opk config refresh')"
-                ;;
-        esac
-        # Group-access/setgid leg (the #653 wave-2 fold, PR #785
-        # round-a B2; the status-core twin's comment in full, measured
-        # shapes included): wave 1 checked only the sticky position --
-        # a 1700 tamper stayed quiet on every surface. Keys on the
-        # GROUP-EXECUTE slot: 'x' OR 's' (3770 renders rws) is live,
-        # 'S' and '---' (the two no-traverse shapes) fire, the
-        # setgid-only drop (g-s -> 1770, group-x kept) stays quiet by
-        # design. Works in agent runs too: stat on the gitdir path
-        # itself succeeds while its children go EACCES (the #785
-        # round-a probe).
-        case "$_dgh_perm" in
-            "")
-                ;;
-            ??????[xs]???) ;;
-            *)
-                ui_kv_warn "heal drift" "$_dgh_gkey — group access/setgid missing on the gitdir"
-                ui_detail "(the healed gitdir is group-shared 3770; a dropped group leg"
-                ui_detail "locks the agent out of .git — re-apply: 'sudo opk"
-                ui_detail "update --refresh' / 'opk config refresh')"
-                ;;
-        esac
+        if [ "$_dgh_grc" -ne 0 ]; then
+            _dgh_gcause="$(printf '%s' "$_dgh_perm" | head -1 | tr -d '\000-\037\177')"
+            ui_kv_warn "heal drift" "$_dgh_gkey — gitdir mode unknown — stat failed: $_dgh_gcause"
+            ui_detail "(the sticky and group verdicts could not run — verify the"
+            ui_detail "gitdir mode by hand)"
+        else
+            case "$_dgh_perm" in
+                ?????????[tT]) ;;
+                *)
+                    ui_kv_warn "heal drift" "$_dgh_gkey — sticky bit missing on the gitdir"
+                    ui_detail "(a fresh clone or a partial heal; the baseline heal re-applies"
+                    ui_detail "it — 'sudo opk update --refresh' / 'opk config refresh')"
+                    ;;
+            esac
+            # Group-access/setgid leg (the #653 wave-2 fold, PR #785
+            # round-a B2; the status-core twin's comment in full, measured
+            # shapes included): wave 1 checked only the sticky position --
+            # a 1700 tamper stayed quiet on every surface. Keys on the
+            # GROUP-EXECUTE slot: 'x' OR 's' (3770 renders rws) is live,
+            # 'S' and '---' (the two no-traverse shapes) fire, the
+            # setgid-only drop (g-s -> 1770, group-x kept) stays quiet by
+            # design. Works in agent runs too: stat on the gitdir path
+            # itself succeeds while its children go EACCES (the #785
+            # round-a probe).
+            case "$_dgh_perm" in
+                ??????[xs]???) ;;
+                *)
+                    ui_kv_warn "heal drift" "$_dgh_gkey — group access/setgid missing on the gitdir"
+                    ui_detail "(the healed gitdir is group-shared 3770; a dropped group leg"
+                    ui_detail "locks the agent out of .git — re-apply: 'sudo opk"
+                    ui_detail "update --refresh' / 'opk config refresh')"
+                    ;;
+            esac
+        fi
         # Traversability notice (#787 a B4): on a non-traversable gitdir
         # (the 1700 tamper class) every CHILD-entry row below goes
         # stat-EACCES-silent; the gitdir-level rows above still fired,
@@ -1126,17 +1157,27 @@ doctor_git_heal() {
                 _dgh_wh1="(the heal pins them developer-owned 644 under a sticky"
                 _dgh_wh2="collection; a fresh agent worktree or tampering — re-apply:"
                 _dgh_wh3="'sudo opk update --refresh' / 'opk config refresh')"
-                _dgh_wperm=$(stat -c %A "$_dgh_wt" 2>/dev/null) || _dgh_wperm=""
-                case "$_dgh_wperm" in
-                    ?????????[tT]) ;;
-                    "") ;;
-                    *)
-                        ui_kv_warn "worktree" "${_dgh_gkey}/worktrees — sticky bit missing on the collection"
-                        ui_detail "(the heal pins it sticky so a developer-owned"
-                        ui_detail "registration stays un-replaceable; re-apply: 'sudo"
-                        ui_detail "opk update --refresh' / 'opk config refresh')"
-                        ;;
-                esac
+                # Dead-stat arm (#1202, the status-core twin's shape): the
+                # "" case arm rendered NOTHING on a dead probe — the
+                # sticky-drift warn silently skipped. The counted unknown
+                # row names the death; the verdict runs only on a live probe.
+                _dgh_wrc=0
+                _dgh_wperm="$(stat -c %A "$_dgh_wt" 2>&1)" || _dgh_wrc=$?
+                if [ "$_dgh_wrc" -ne 0 ]; then
+                    _dgh_wcause="$(printf '%s' "$_dgh_wperm" | head -1 | tr -d '\000-\037\177')"
+                    ui_kv_warn "worktree" "${_dgh_gkey}/worktrees — sticky state unknown — stat failed: $_dgh_wcause"
+                    ui_detail "(the drift check could not run — verify the collection mode by hand)"
+                else
+                    case "$_dgh_wperm" in
+                        ?????????[tT]) ;;
+                        *)
+                            ui_kv_warn "worktree" "${_dgh_gkey}/worktrees — sticky bit missing on the collection"
+                            ui_detail "(the heal pins it sticky so a developer-owned"
+                            ui_detail "registration stays un-replaceable; re-apply: 'sudo"
+                            ui_detail "opk update --refresh' / 'opk config refresh')"
+                            ;;
+                    esac
+                fi
             else
                 _dgh_wh1="(the storage re-heal pins them developer-owned; a fresh"
                 _dgh_wh2="agent worktree since the last 'sudo opk update' — the next"
