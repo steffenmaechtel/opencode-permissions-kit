@@ -597,5 +597,25 @@ else
     echo "  pin skipped: the sweep jq expression was not exercised -- jq is not installed here (host-dependent)"
 fi
 
+# --- the version-line contract (opk-agent-feedback#525) ------------------------
+# The two skill templates (issue body + confirming comment) carry
+# the opencode: line; docs-loop names it beside Model: as
+# informational and pins the historical boundary of the sweep
+# signal. Docs-pin shape: raw un-ridden greps over markdown
+# (conventions.md, "Source-counting pins" -- markdown sources stay
+# exempt from live_src).
+SKILL_MD="$REPO_ROOT/.agents/skills/opk-improve-docs/SKILL.md"
+DOCS_LOOP_MD="$REPO_ROOT/agent/docs-loop.md"
+_tpl_hits="$(grep -cF -- "opencode: <the session's own opencode version, e.g. 2.6.7>" "$SKILL_MD")" || true
+if [ "$_tpl_hits" -eq 2 ]; then
+    pass "skill templates: the body and the confirming comment carry the opencode: line"
+else
+    fail "skill templates must carry the opencode: line twice (body + confirming comment), got $_tpl_hits"
+fi
+check "docs-loop: the informational lines name opencode: beside Model:" \
+    grep -qF -- 'and `opencode:` lines' "$DOCS_LOOP_MD"
+check "docs-loop: the sweep bullet names the introduction boundary" \
+    grep -qF -- 'opk-agent-feedback#526' "$DOCS_LOOP_MD"
+
 # --- summary gate --------------------------------------------------------------
 suite_done "docs-loop tests"

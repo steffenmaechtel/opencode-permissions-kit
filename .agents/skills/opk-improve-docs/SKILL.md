@@ -93,6 +93,7 @@ be able to re-derive the case without guessing (#620)>
 
 Session: <the value of $OPENCODE_SESSION_ID>
 Model: <the session's own model, e.g. GLM-5.4>
+opencode: <the session's own opencode version, e.g. 2.6.7>
 Ref: <PR, branch or round, if any>
 ```
 
@@ -104,6 +105,7 @@ Confirmed — same mechanism.
 
 Session: <the value of $OPENCODE_SESSION_ID>
 Model: <the session's own model, e.g. GLM-5.4>
+opencode: <the session's own opencode version, e.g. 2.6.7>
 Ref: <PR, branch or round, if any>
 ```
 
@@ -120,6 +122,17 @@ confirms, taken from the session's own context (the system prompt's
 session that cannot determine its own model asks the maintainer, who
 can see it, instead of guessing. The line is informational — triage
 reads it now and later metrics may; the count never does.
+
+The `opencode:` line names the opencode version the session runs
+on. Resolve it the way the host notes prescribe when they apply —
+on a kit-managed host the wrapper answers a bare
+`opencode --version` with a sudoers refusal, and the real binary
+answers
+(`/usr/local/lib/opencode-permissions-kit/bin/opencode --version`)
+— otherwise `opencode --version` itself. A probe that stays empty
+records `unknown`, never a guess. The line is informational like
+`Model:`: the sweep reads it as a topic's last-seen version, the
+count never does.
 
 ## Labels
 

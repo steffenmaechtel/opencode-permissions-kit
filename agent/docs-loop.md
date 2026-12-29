@@ -100,9 +100,11 @@ fi
 Both failure paths say so instead of printing a result: a list that
 cannot be read, an issue that cannot be fetched. The count includes the
 filer (the body's own `Session:` line), so 1 means no other session has
-hit the topic. A `Model:` line a body or comment may carry beside its
-`Session:` line (the session's own model, per the skill's template) is
-informational — triage and later metrics read it, the count never does.
+hit the topic. `Model:` and `opencode:` lines a body or comment may
+carry beside its `Session:` line (the session's own model and
+opencode version, per the skill's template) are informational —
+triage and later metrics read them, the sweep reads the `opencode:`
+ones, the count never does.
 Promote what reaches three, and every `prio:high` issue
 whatever its count; `research-candidate` issues are not listed — they
 never count toward a wave. A promotion is the label, not a comment:
@@ -418,6 +420,17 @@ gh issue list -R steffenmaechtel/opk-agent-feedback --state open --limit 300 \
   added, separating it from a stale-close for every later reader. The
   sweep's summary lists every issue it promoted or closed. Promoted
   issues are never stale-closed — they wait for a wave. (RM-0216)
+- The `opencode:` lines the candidates carry (per the skill's
+  templates) give the sweep a second reading beside the date:
+  last-seen version against the version the host runs now — quiet
+  since an old version leans fixed upstream (close citing the
+  version span), a manifestation on the current version leans live
+  (keep, or an upstream report). The line begins with the issues
+  filed from the updated skill: the boundary is the wave's merge,
+  never a number — at this wave's writing opk-agent-feedback#526 is
+  the last issue filed without it, and a post-merge straggler
+  without it comes from a checkout that had not updated; its
+  version reads off the opencode log's serve lines. (RM-0253)
 
 ## Metrics — measured, not assumed
 
