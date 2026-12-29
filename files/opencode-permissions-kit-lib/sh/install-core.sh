@@ -2258,9 +2258,19 @@ pickup_source_sane() {
     case "$_pss_loc" in
         "$DEV_HOME"/*)
             _pss_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
+            if [ -z "$_pss_dev_uid" ]; then
+                # The unresolvable-identity edge fires BEFORE the
+                # comparison arm (the update twin's split): the
+                # not-owned row must not assert a comparison that did
+                # not run.
+                ui_warn "skip $_pss_loc_disp — the developer user ($DEFAULT_USER) could not""\
+ be resolved, so the ownership checks cannot run — the official installer""\
+ fetch is the trusted source"
+                log "binary pickup skipped (developer identity unresolvable: $DEFAULT_USER): $_pss_loc_disp"
+                return 1
+            fi
             _pss_src_uid="$(stat -c %u "$_pss_loc" 2>/dev/null || true)"
-            if [ -z "$_pss_dev_uid" ] || [ -z "$_pss_src_uid" ] ||
-                [ "$_pss_src_uid" != "$_pss_dev_uid" ]; then
+            if [ -z "$_pss_src_uid" ] || [ "$_pss_src_uid" != "$_pss_dev_uid" ]; then
                 ui_warn "skip $_pss_loc_disp — not owned by the developer user ($DEFAULT_USER):""\
  a foreign-owned binary in the developer home is a plant; install opencode manually""\
  as $DEFAULT_USER and re-run"
@@ -2328,8 +2338,20 @@ pickup_source_sane() {
             # resolves.
             _pss_cuid="${_pss_mu##* }"
             _pss_devuid2="${_pss_dev_uid:-$(id -u "$DEFAULT_USER" 2>/dev/null || true)}"
-            if [ -z "$_pss_devuid2" ] ||
-                { [ "$_pss_cuid" != "0" ] && [ "$_pss_cuid" != "$_pss_devuid2" ]; }; then
+            if [ -z "$_pss_devuid2" ]; then
+                # Out-of-home candidates skip the in-home ownership arm,
+                # so the lazy resolution above is the FIRST identity
+                # read here (the update twin refuses at its leaf arm
+                # before the walk): the identity edge fires before the
+                # comparison so the not-owned row never asserts a
+                # comparison that did not run (fail-closed unchanged).
+                ui_warn "skip $_pss_loc_disp — the developer user ($DEFAULT_USER) could not""\
+ be resolved, so the ownership checks cannot run — the official installer""\
+ fetch is the trusted source"
+                log "binary pickup skipped (developer identity unresolvable: $DEFAULT_USER): $_pss_loc_disp"
+                return 1
+            fi
+            if [ "$_pss_cuid" != "0" ] && [ "$_pss_cuid" != "$_pss_devuid2" ]; then
                 ui_warn "skip $_pss_loc_disp — a directory in its chain is not""\
  owned by you or root: its owner can replace entries in it, whatever the mode bits""\
  — the official installer fetch is the trusted source"
@@ -2676,8 +2698,9 @@ do_deploy_phase() {
         # claim a source was never there when the gate skipped one loud.
         if [ "$_oc_pickup_refused" = true ]; then
             _oc_nf="opencode binary found but refused (see the skip rows above —""\
- link in the chain, foreign owner, an agent-writable source, a chain directory""\
- not owned by you or root, or the gate unavailable). Run official installer"
+ link in the chain, a non-regular source, foreign owner, an unresolvable""\
+ developer identity, an agent-writable source, a chain directory not owned""\
+ by you or root, or the gate unavailable). Run official installer"
         else
             _oc_nf="opencode not found. Run official installer"
         fi

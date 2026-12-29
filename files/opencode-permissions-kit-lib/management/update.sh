@@ -586,6 +586,27 @@ for _opk_a in "$@"; do
             ;;
     esac
 done
+# --binary-path pre-scan: a slashless operand is refused BEFORE the
+# fetch block below, so the deployed layout (no local checkout — the
+# self-fetch would run first) rejects the shape without its full
+# self-update side effect. The parse loop's shape gate stays as the
+# second belt: the arg-count check lives there, and checkout-shaped
+# runs reject at parse either way.
+_opk_prev_bp=""
+for _opk_a in "$@"; do
+    if [ "$_opk_prev_bp" = "--binary-path" ]; then
+        case "$_opk_a" in
+            */*) ;;
+            *)
+                echo "error: --binary-path requires a path containing a '/' — a bare""\
+ name resolves through PATH for the probe but not for the gate and the copy;""\
+ use ./name or an absolute path" >&2
+                exit 1
+                ;;
+        esac
+    fi
+    _opk_prev_bp="$_opk_a"
+done
 # Stdin runs never trust the cwd-derived checkout test below (#405): a
 # kit checkout adjacent to the invoking cwd would pass it spuriously
 # and run an unpinned local vintage. The fetch re-pins the vintage
@@ -1338,6 +1359,20 @@ while [ "$#" -gt 0 ]; do
                 echo "error: --binary-path requires a file path" >&2
                 exit 1
             }
+            # Shape gate: a slashless operand PATH-resolves for the
+            # --version probe while the source gate and the copy see the
+            # cwd-relative file — the verification signal would come from
+            # different bytes than the gated and deployed ones. Refuse the
+            # bare-name shape at parse; ./name and absolute paths pass.
+            case "$2" in
+                */*) ;;
+                *)
+                    echo "error: --binary-path requires a path containing a '/' — a bare""\
+ name resolves through PATH for the probe but not for the gate and the copy;""\
+ use ./name or an absolute path" >&2
+                    exit 1
+                    ;;
+            esac
             BINARY_UPDATE=true
             BINARY_PATH="$2"
             shift
@@ -1392,8 +1427,9 @@ Usage: ./update.sh [--yes] [--refresh] [--binary] [--only-binary] [--binary-path
                    of the CURRENT major (never crosses majors)
   --only-binary    skip every kit step, ONLY upgrade the opencode binary
   --binary-path    install the given binary file instead of downloading
-                   (executed at most once — as the opencode user — to
-                   verify it runs; refused sources never run)
+                   (a path containing a '/' is required — a bare name is
+                   refused; executed at most once — as the opencode user —
+                   to verify it runs; refused sources never run)
   --channel        switch the tracking ref for this and every future update
                    (stable, master, a feature branch, or a pinned tag)
   --major          switch the opencode major: 1 or 2 (default: stay on the
