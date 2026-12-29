@@ -451,10 +451,45 @@ do_plan_phase() {
         echo "  warn     backup copy failed: $_bkf_disp — the recovery material is incomplete" >&2
         log "backup copy FAILED: $1"
     }
-    # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
-    # -C /: same unreadable-CWD class as issue #116 (git >= 2.55).
-    sudo -u "$DEFAULT_USER" git -C / config --global --list \
-        >"$BACKUP_DIR/gitconfig-$DEFAULT_USER.txt" 2>/dev/null || _bk_fail "gitconfig-$DEFAULT_USER"
+    # #1180 disposition: default-user gitconfig backup read — the arms
+    # refuse a standing FIFO at EITHER global-scope location (every
+    # existing path must resolve to a regular file — a symlink to a
+    # regular file passes and is read through, the accepted pre-existing
+    # shape; a symlink to a FIFO refuses). The OR-shaped alternative
+    # leaks the mixed combo — fifo .gitconfig + regular XDG config
+    # passes the OR and git opens the fifo (probed rc 124, #1259 c Q1);
+    # the agent-user twin's OR-shaped gate carries that leak
+    # pre-existing, collected in the round c ledger. The swap race hangs
+    # the root run through an agent-principal read (hang-only, the
+    # developer's own home, one spawn window). Accepted residual, the rc
+    # loops' rationale. The agent-user twin's marker rode wave a
+    # (#1259 b M2: this DEFAULT_USER twin had neither gate nor marker).
+    _du_gcfg_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+    _du_gcfg_home_disp="$(printf '%s' "$_du_gcfg_home" | tr -c 'A-Za-z0-9_./-' '?')"
+    if [ -z "$_du_gcfg_home" ]; then
+        ui_detail "developer user unresolved — developer gitconfig backup skipped"
+        log "developer gitconfig backup skipped: DEFAULT_USER unresolvable"
+    elif { [ -e "$_du_gcfg_home/.gitconfig" ] && [ ! -f "$_du_gcfg_home/.gitconfig" ]; } ||
+        { [ -e "$_du_gcfg_home/.config/git/config" ] &&
+            [ ! -f "$_du_gcfg_home/.config/git/config" ]; }; then
+        ui_detail "a developer gitconfig location is not a regular file ($_du_gcfg_home_disp)""\
+ — skipped"
+        log "developer gitconfig backup skipped: non-regular global-scope file"
+    elif [ -f "$_du_gcfg_home/.gitconfig" ] || [ -f "$_du_gcfg_home/.config/git/config" ]; then
+        # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
+        # -C /: same unreadable-CWD class as issue #116 (git >= 2.55).
+        sudo -u "$DEFAULT_USER" git -C / config --global --list \
+            >"$BACKUP_DIR/gitconfig-$DEFAULT_USER.txt" 2>/dev/null || _bk_fail "gitconfig-$DEFAULT_USER"
+    else
+        # Per-scenario wording (the agent-user twin's #424 shape): the
+        # row names what was checked. The replaced unconditional read did
+        # not merely write an empty file — git exits rc 128 on a missing
+        # global config, so it fired a spurious _bk_fail + an INCOMPLETE
+        # Backup summary on every configless fresh install (the twin's
+        # #371 A1/#424 class, #1259 c Q3).
+        ui_detail "no developer gitconfig yet ($_du_gcfg_home_disp/.gitconfig or .config/git/config) — nothing to back up"
+        log "developer gitconfig backup skipped: no global-scope config file"
+    fi
     # The agent user's gitconfig only exists on a RE-install: this phase
     # runs before Step 1 creates the user, and `sudo -u` on a missing
     # user fails unconditionally — the a-F6 recorder fired on every
@@ -466,6 +501,10 @@ do_plan_phase() {
     # install), and a userdel-without-`-r` leaves the home behind.
     # Both of git's global-scope locations count; the skip log names
     # what was actually checked.
+    # #1180 disposition: gitconfig backup read — the entry [ -f ]
+    # refuses a standing FIFO; the swap race hangs the root run through
+    # an agent-principal read (hang-only, the agent's own home, one
+    # spawn window). Accepted residual, the rc loops' rationale.
     _oc_gcfg_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
     if [ -n "$_oc_gcfg_home" ] &&
         { [ -f "$_oc_gcfg_home/.gitconfig" ] || [ -f "$_oc_gcfg_home/.config/git/config" ]; }; then
@@ -1670,6 +1709,27 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
  home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
                     src=""
                 fi
+                # Issue #1180 regularity arm (the link arm's twin): the
+                # chain walk is file-type-blind — a regular→FIFO swap
+                # landing in the selection→copy window passes it and the
+                # staged_write cp blocks on the pipe forever (root read,
+                # no writer; the .local registration class makes the CA
+                # path agent-reachable under current discipline). The
+                # leaf type is re-read in the same moment as the link
+                # leg, immediately before the copy arm: both CA files
+                # must be regular files NOW. The own [ -n "$src" ] guard
+                # keeps the arm silent after a link-arm trip (#1259 a F1):
+                # a cleared source must never re-classify — the arm would
+                # otherwise stat /rootCA.pem and render a false FIFO claim
+                # beside the link row.
+                if [ -n "$src" ] &&
+                    { [ ! -f "$src/rootCA.pem" ] || [ ! -f "$src/rootCA-key.pem" ]; }; then
+                    ui_warn "mkcert: a developer CA file is not a regular file before the copy""\
+ (a planted FIFO passes the chain walk and the copy would block on it)""\
+ — the developer CA is not reused"
+                    log "mkcert CA reuse skipped: exec-time regularity recheck tripped for $src"
+                    src=""
+                fi
             fi
             if [ -n "$src" ]; then
                 # No && chain: a mid-chain failure silently skipped the chmod 600
@@ -2177,6 +2237,24 @@ pickup_source_sane() {
         log "binary pickup skipped (link in the chain or gate unavailable): $_pss_loc_disp"
         return 1
     fi
+    # Issue #1180: a non-regular leaf is not a binary. A planted FIFO
+    # passes the [ -x ] candidate gate and every stat arm below (mode
+    # and uid are file-type-blind) and the privileged copy then blocks
+    # on the pipe forever — a standing plant needs no race timing at
+    # all. Classify the leaf type in the same breath as the walk's
+    # verdict, before any later arm dereferences the path: a FIFO is
+    # refused whatever owns it. Leaf LINKS need no leg here — the walk
+    # above refuses every in-home link, and an out-of-home leaf link
+    # (distro/alternatives spellings of the system candidates) is
+    # root-managed: the walker passes it unwalked by contract and its
+    # target is not agent-replaceable either way.
+    if ! [ -f "$_pss_loc" ]; then
+        ui_warn "skip $_pss_loc_disp — the source is not a regular file (a planted FIFO or""\
+ other special file passes [ -x ] and the stat arms, and the copy would block on it)""\
+ — the official installer fetch is the trusted source"
+        log "binary pickup skipped (non-regular leaf): $_pss_loc_disp"
+        return 1
+    fi
     case "$_pss_loc" in
         "$DEV_HOME"/*)
             _pss_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || true)"
@@ -2546,6 +2624,11 @@ do_deploy_phase() {
                     # pr-00263 d W1 (the a F6 class sweep): the branch-b
                     # backup observes the copy — a failed cp degrades the
                     # announce and feeds the summary row, no false claim.
+                    # #1180 disposition: b-arm binary backup — standing
+                    # FIFOs never reach this arm (the pre-prompt gate
+                    # refuses the candidate); the residual menu-latency
+                    # swap hang is accepted (a root cp blocks on the
+                    # pipe — hang-only, chain dirs content-gated).
                     if cp "$loc" "$BACKUP_DIR/opencode-binary" 2>/dev/null; then
                         _ocb_bk="Backup saved."
                     else
@@ -2763,6 +2846,18 @@ do_deploy_phase() {
     _rc_cleaned=0
     _rc_files=0
     _rc_skipped=0
+    # #1180 disposition: rc-hook loop (install side) — the gate→read
+    # windows below (each spans one sudo spawn) accept a regular→FIFO
+    # swap hang: a root grep, sed, cp or tee -a on the pipe blocks, the run
+    # hangs visibly, Ctrl-C recovers — no steering, no escalation, no
+    # code exec. Accepted residual because the operands are home
+    # children: only a whole-home row covers them, and that is refused
+    # for new registrations since #1210 (path-sane.sh refuses the whole
+    # home; its refusal row names .bashrc as the example and covers
+    # every home child), so a current-registration agent cannot reach
+    # them; the exposure left is pre-#1210 persisted whole-home
+    # baselines. The #986 gates below stay the answer to the steering
+    # class; the hang class is accepted here, not fixed.
     for cf in "$DEV_HOME/.bashrc" "$DEV_HOME/.zshrc" "$DEV_HOME/.profile"; do
         if [ -f "$cf" ]; then
             # Dev-side link gate (issue #986 — the #960 wave's policy
@@ -3770,6 +3865,14 @@ do_deploy_phase() {
         # be silently ignored: re-render from the template with the
         # chosen SECURE_GIT state — same semantics as `config.sh
         # git-config on|off` — with a backup of the previous file.
+        # #1180 disposition: jsonc re-install backup — the elif chain's
+        # grep above opens the classification window: a regular→FIFO
+        # swap landing before the backup cp makes the root cp block on
+        # the pipe (visible hang, Ctrl-C recovers). Accepted residual:
+        # a standing FIFO never reaches this arm (the fresh-install arm
+        # above matches first and its staged write replaces the pipe),
+        # the operand is the agent's own home, and the window is one
+        # spawn wide.
         if sudo cp /home/opencode/.config/opencode/opencode.jsonc "$BACKUP_DIR/opencode.jsonc-existing" 2>/dev/null; then
             _occ_bk="backup saved"
         else

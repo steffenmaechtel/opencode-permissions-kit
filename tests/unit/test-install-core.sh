@@ -319,6 +319,7 @@ _a1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a1-dev OPENCODE_USER=a1-agent \
         sudo() { :; }
         mkdir() { :; }
         log() { printf "log: %s\n" "$*"; }
+        ui_detail() { printf "detail: %s\n" "$*"; }
         path_sane_tilde_home() { :; }
         ui_section() { :; }
         _py3_health_probe() { :; }
@@ -330,8 +331,9 @@ _a1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a1-dev OPENCODE_USER=a1-agent \
 _A1_SCRUB="$WORK/a1home/agentx?y"
 if printf '%s' "$_a1_out" | grep -qF "backup skipped: no global gitconfig for 'a1-agent' (checked" &&
     printf '%s' "$_a1_out" | grep -qF "$_A1_SCRUB/.gitconfig and $_A1_SCRUB/.config/git/config — neither exists" &&
+    printf '%s' "$_a1_out" | grep -qF "no developer gitconfig yet ($_A1_SCRUB/.gitconfig or .config/git/config)" &&
     ! printf '%s' "$_a1_out" | grep -q "$(printf '\033')"; then
-    pass "backup: control-byte probe home renders the scrubbed twin in the skip log (#1068 a A1)"
+    pass "backup: control-byte probe home renders the scrubbed twin in both skip rows (#1068 a A1, #1259 c M2)"
 else
     fail "backup: skip-row scrub leg failed (rc=$_a1_rc out=$_a1_out)"
 fi
@@ -1401,6 +1403,51 @@ if live_src "$LIB" | grep -qF '[ -L "$cf" ]; then' &&
 else
     fail "install rc-hook loop belt wiring incomplete (#986, #1016 a T2)"
 fi
+# --- #1180 disposition markers: the accepted FIFO-swap hangs are documented -------
+# Five accepted residuals in install-core.sh carry their rationale at
+# the site (the #428 disposition idiom): the rc-hook loop (install
+# side), the jsonc re-install backup, the gitconfig backup reads
+# (agent-user twin and default-user twin) and the b-arm binary backup —
+# each names the window shape and the no-steering/no-escalation impact;
+# the rc-loop disposition cites the path-sane whole-home refusal, the
+# jsonc and gitconfig dispositions cite the agent's/developer's own
+# home. The class extends BEYOND this file — the gitconfig-carrier
+# reads in uninstall-core/doctor-core/git-heal-core carry no
+# non-regular-refusal gate nor marker (doctor-core and git-heal-core
+# gate on [ -r ], which passes a standing FIFO — the same mixed-combo
+# leak; only uninstall-core is fully ungated) and are collected in the
+# round c ledger (#1259 c M3, refined #1259 d G3), not counted here.
+# The greps below are deliberately UN-RIDDEN
+# (conventions.md "Source-counting pins"): they pin COMMENT literals —
+# the full-line strip rider would delete the very bytes the pin
+# requires and make it unmatchable. Here the comment IS the pinned
+# construct, so the discrimination is inverted by design: deleting a
+# disposition comment reddens.
+if grep -qF '#1180 disposition: rc-hook loop (install side)' "$LIB" &&
+    grep -qF '#1180 disposition: jsonc re-install backup' "$LIB" &&
+    grep -qF '#1180 disposition: gitconfig backup read' "$LIB" &&
+    grep -qF '#1180 disposition: default-user gitconfig backup read' "$LIB" &&
+    grep -qF '#1180 disposition: b-arm binary backup' "$LIB"; then
+    pass "install dispositions documented at all five sites (#1180, #1259 a F7 F8, #1259 b M2)"
+else
+    fail "install disposition comments missing or reworded (five sites) (#1180, #1259 a F7 F8, #1259 b M2)"
+fi
+# The default-user refusal arm's anchor: a presence pin (the marker's
+# refusal claim is delivered by THESE bytes for the .gitconfig
+# location — arm 2's first group refuses a standing FIFO there,
+# including the mixed combo the OR shape leaked; deleting arm 2 must
+# red. The XDG-location half rides the continuation lines below —
+# unpinned, single-line granularity per the round b/c pins;
+# #1259 b M2, reshaped #1259 c Q1, re-anchored #1259 d G1, scoped
+# #1259 e Q1).
+check_live "default-user gitconfig refusal arm present (#1259 b M2, re-anchored #1259 d G1)" "$LIB" \
+    -qF '{ [ -e "$_du_gcfg_home/.gitconfig" ] && [ ! -f "$_du_gcfg_home/.gitconfig" ]; } ||'
+check_live "default-user gitconfig non-regular skip row renders the home twin (#1259 c Q2)" "$LIB" \
+    -qF 'a developer gitconfig location is not a regular file ($_du_gcfg_home_disp)'
+check_live "default-user gitconfig not-yet row renders the home twin (#1259 c Q4)" "$LIB" \
+    -qF 'no developer gitconfig yet ($_du_gcfg_home_disp/.gitconfig or .config/git/config)'
+check_live "default-user gitconfig unresolved row (#1259 c Q4)" "$LIB" \
+    -qF 'developer user unresolved — developer gitconfig backup skipped'
 # #1016 a T1: the gate's ORDER is load-bearing (a gate below the backup cp
 # reads through a planted link) and invisible to presence greps — pinned by
 # line position in the comment-stripped stream (stripping preserves relative
@@ -2455,8 +2502,9 @@ _MKC_R_OUT=$(
 if printf '%s\n' "$_MKC_R_OUT" | grep -qF 'warn: mkcert: the chain to the developer CA turned into a symlink before the copy' &&
     printf '%s\n' "$_MKC_R_OUT" | grep -qF 'log: mkcert CA reuse skipped: exec-time source recheck tripped' &&
     printf '%s\n' "$_MKC_R_OUT" | grep -qF 'is a symlink inside the developer home' &&
-    printf '%s\n' "$_MKC_R_OUT" | grep -qF 'SRC=[]'; then
-    pass "exec-time source recheck trips after a post-selection link swap: source cleared, loud skip (#1167)"
+    printf '%s\n' "$_MKC_R_OUT" | grep -qF 'SRC=[]' &&
+    ! printf '%s\n' "$_MKC_R_OUT" | grep -qF 'not a regular file'; then
+    pass "exec-time source recheck trips after a post-selection link swap: source cleared, loud skip, no second (regularity) row pair — single-ness rides the single-pass drive (#1167; #1259 a F1, #1259 b Q1)"
 else
     fail "exec-time recheck arm (out=$_MKC_R_OUT) (#1167)"
 fi
@@ -2481,6 +2529,33 @@ if [ "$_mkc_rc" = "$_MKC_W/dev3/.local/share/mkcert" ] &&
     pass "recheck control: a clean chain survives the exec-time recheck (#1167)"
 else
     fail "exec-time recheck control (out=$_MKC_RC_OUT) (#1167)"
+fi
+# #1180 regularity arm: a regular→FIFO swap on a CA file between the
+# selection and the copy — the chain walk passes it (file-type-blind),
+# the regularity leg clears the source loud. The drive stats only (the
+# walk and the [ ! -f ] legs never open the path — nothing here can
+# block); the hang point is the staged_write cp — the copy path is
+# e2e-covered, the FIFO hang itself has no e2e arm (#1259 a F9). The
+# rc capture rides the capture-before-branch idiom (rc into a variable
+# before the if — never $? inside an if, the fail-loud sweeps' rule).
+rm -f "${_MKC_W:?}/dev3/.local/share/mkcert/rootCA-key.pem"
+mkfifo "${_MKC_W:?}/dev3/.local/share/mkcert/rootCA-key.pem"
+_mkc_fifo_rc=0
+_MKC_FIFO_OUT="$(DEV_HOME="$_MKC_W/dev3" MKC_CA="$_MKC_W/dev3/.local/share/mkcert" timeout 10 sh -c '
+    . "$2"
+    ui_warn() { echo "warn: $*"; }
+    log() { echo "log: $*"; }
+    src="$MKC_CA"
+    . "$1"
+    printf "SRC=[%s]\n" "$src"
+' _ "$_MKC_W/recheck.sh" "$_MKC_SW" 2>&1)" || _mkc_fifo_rc=$?
+if [ "$_mkc_fifo_rc" -eq 0 ] &&
+    printf '%s\n' "$_MKC_FIFO_OUT" | grep -qF 'warn: mkcert: a developer CA file is not a regular file before the copy' &&
+    printf '%s\n' "$_MKC_FIFO_OUT" | grep -qF 'log: mkcert CA reuse skipped: exec-time regularity recheck tripped' &&
+    printf '%s\n' "$_MKC_FIFO_OUT" | grep -qF 'SRC=[]'; then
+    pass "exec-time regularity recheck trips after a FIFO swap: source cleared, loud skip (#1180)"
+else
+    fail "exec-time regularity recheck arm (rc=$_mkc_fifo_rc out=$_MKC_FIFO_OUT) (#1180)"
 fi
 
 # --- #257: install gates the xdg shim on the deployed binary's version ------------
@@ -3933,7 +4008,7 @@ fi
 _pss_src="$(sed -n '/^# Pickup-source gate/,/^}$/p' "$LIB")"
 [ -n "$_pss_src" ] || fail "pickup_source_sane extractable by span (#965 S2; the span opens at the gate's comment block so the coverage-boundary comment rides the capture)"
 _pss_run() { # <dev-home> <default-user> <loc> [staged-write-lib]
-    sh -c '
+    timeout 10 sh -c '
         [ -z "$5" ] || . "$5"
         eval "$1"
         DEV_HOME="$2"
@@ -4018,6 +4093,27 @@ if printf '%s' "$_pss_out" | grep -q '^GATE-ALLOW$'; then
     pass "pickup gate: source outside the dev home passes unwalked (#965 S2)"
 else
     fail "pickup gate must pass out-of-base sources (out=$_pss_out) (#965 S2)"
+fi
+# #1180: a standing mode-700 FIFO at the candidate path passes the
+# [ -x ] gate and every stat arm below (mode and uid are file-type-
+# blind) — the regularity leg refuses it in the same breath as the
+# walk's verdict, before the ownership arm. The fixture's FIFO is
+# runner-owned and the ownership arm would pass it under any leg
+# placement — the pin discriminates leg DELETION, not leg order; the
+# fixture's ownership is what isolates the regularity row from the
+# ownership row (#1259 a F6). The gate drive never opens the path —
+# the stat family and the [ ! -f ] leg cannot block — the hang point
+# is the downstream privileged cp (secure-binary.sh): the copy path
+# is e2e-covered, the FIFO hang itself has no e2e arm (#1259 a F9).
+rm -f "${_pss_w:?}/home/.opencode/bin/opencode"
+mkfifo "${_pss_w:?}/home/.opencode/bin/opencode"
+chmod 700 "${_pss_w:?}/home/.opencode/bin/opencode"
+_pss_out="$(_pss_run "$_pss_w/home" "$(id -un)" "$_pss_w/home/.opencode/bin/opencode" "$STAGEDWRITE")"
+if printf '%s' "$_pss_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_pss_out" | grep -qF 'not a regular file'; then
+    pass "pickup gate: a standing mode-700 FIFO refuses loud (#1180)"
+else
+    fail "pickup gate must refuse a non-regular (FIFO) leaf (out=$_pss_out) (#1180)"
 fi
 # --- #1166: the pickup content arm (the update twin's sweep) ---------------------
 # A whole-home row's persisted baseline keeps the developer home itself

@@ -575,6 +575,19 @@ update_redeploy_shell_hooks() {
             ui_detail "reinstall from your normal user: opk update cannot fix this"
             log "shell-startup hooks skipped: DEFAULT_USER=$DEFAULT_USER is uid 0"
         elif [ -d "$DEFAULT_HOME" ]; then
+            # #1180 disposition: rc-hook loop (update side) — the gate→read
+            # windows below (each spans one sudo spawn) accept a regular→FIFO
+            # swap hang: a root grep, sed, cp or tee -a on the pipe blocks, the
+            # run hangs visibly, Ctrl-C recovers — no steering, no
+            # escalation, no code exec. Accepted residual because the
+            # operands are home children: only a whole-home row covers
+            # them, and that is refused for new registrations since #1210
+            # (path-sane.sh refuses the whole home; its refusal row names
+            # .bashrc as the example and covers every home child), so a
+            # current-registration agent cannot reach them; the exposure
+            # left is pre-#1210 persisted whole-home baselines. The #986
+            # gates below stay the answer to the steering class; the hang
+            # class is accepted here, not fixed.
             for cf in "$DEFAULT_HOME/.bashrc" "$DEFAULT_HOME/.zshrc" "$DEFAULT_HOME/.profile"; do
                 [ -f "$cf" ] || continue
                 # Dev-side link gate (issue #986 — the install-loop twin,
@@ -1889,7 +1902,7 @@ sync_tui_registration() {
 update_binary_source_sane() {
     _ubs_loc="$1"
     # Render strip (#1075 Tier A, the pr-01079 ledger line): --binary-path
-    # is operator argv — the three skip rows below show the sanitized
+    # is operator argv — the skip rows below show the sanitized
     # copy; the raw path stays every operand (the walk, the stat, the
     # log rows — the log arm is the log() channel scrub's, #1076 pr 1).
     _ubs_show="$(printf '%s' "$_ubs_loc" | tr -c 'A-Za-z0-9_./-' '?')"
@@ -1916,6 +1929,21 @@ update_binary_source_sane() {
  home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update);""\
  not installing an agent-replaceable binary source"
         log "binary upgrade skipped (link in the chain or gate unavailable): $_ubs_loc"
+        return 1
+    fi
+    # Issue #1180 (the install twin's leg, #1259 a F2): a non-regular
+    # leaf is not a binary — a standing mode-700 FIFO passes [ -x ],
+    # the walk and every stat arm below (mode and uid are file-type-
+    # blind) and the privileged copy then blocks on the pipe forever.
+    # The leaf type is read in the same breath as the walk's verdict,
+    # before any later arm dereferences the path: a FIFO is refused
+    # whatever owns it — this gate accepts dev OR root ownership, so
+    # the ownership arm cannot catch a dev-owned FIFO on its own.
+    if ! [ -f "$_ubs_loc" ]; then
+        ui_warn "skip $_ubs_show — the source is not a regular file (a planted FIFO or""\
+ other special file passes [ -x ] and the stat arms, and the copy would block on it)""\
+ — fetch the binary through the update channels instead (--binary, no --binary-path)"
+        log "binary upgrade skipped (non-regular leaf): $_ubs_loc"
         return 1
     fi
     # Ownership check for EVERY source (#1007 b A2): --binary-path is

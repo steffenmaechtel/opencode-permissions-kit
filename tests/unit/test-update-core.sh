@@ -1388,6 +1388,19 @@ else
     fail "chain-gate refusal must skip the rc write loud (out=$_rcq_out) (#986)"
 fi
 
+# --- #1180 disposition: the update rc loop's accepted FIFO-swap hang is documented
+# The rationale rides the loop at the site (the #428 disposition
+# idiom): window shape, reachability (the whole-home refusal names
+# exactly these startup files), impact. Deliberately UN-RIDDEN
+# (conventions.md "Source-counting pins"): the pinned bytes are a
+# COMMENT — the strip rider would delete exactly them; the comment IS
+# the pinned construct, inverted by design.
+if grep -qF '#1180 disposition: rc-hook loop (update side)' "$LIB"; then
+    pass "update rc-loop disposition documented at the site (#1180)"
+else
+    fail "update rc-loop disposition comment missing or reworded (#1180)"
+fi
+
 # --- #895 a A2: the coexisting-spellings dedupe converges to ONE line ---------
 # The #881 WO-1 claim on the reflowed arms: a rc carrying BOTH spellings
 # (reachable via the pre-0.0.29 re-install shape) rewrites into two identical
@@ -3328,7 +3341,7 @@ chmod 755 "$_ubs_w" "$_ubs_w/home" "$_ubs_w/home/.opencode" "$_ubs_w/home/.openc
 : >"$_ubs_w/home/real/opencode"
 chmod 755 "$_ubs_w/home/real/opencode"
 _ubs_run() { # <default-home> <default-user> <loc> [staged-write-lib]
-    sh -c '
+    timeout 10 sh -c '
         [ -z "$4" ] || . "$4"
         . "$5"
         ui_warn() { printf "ui_warn: %s\n" "$*" >&2; }
@@ -3344,6 +3357,27 @@ if printf '%s' "$_ubs_out" | grep -q '^GATE-ALLOW$'; then
     pass "update binary gate: clean dev-owned source passes (#1007 a A1)"
 else
     fail "update binary gate must allow the clean dev-owned source (out=$_ubs_out) (#1007 a A1)"
+fi
+# #1180: a standing mode-700 FIFO at the candidate path passes [ -x ]
+# (the caller's gate) and every stat arm below — the regularity leg
+# refuses it in the same breath as the walk's verdict. The fixture's
+# FIFO is runner-owned and this gate's ownership arm accepts dev OR
+# root, so ownership would pass under any leg placement: the pin
+# discriminates leg DELETION, not leg order (the honest attribution,
+# #1259 a F6's install twin corrected here from the start). The gate
+# drive never opens the path (stat family and [ ! -f ] only — nothing
+# here can block); the hang point is the downstream privileged cp
+# (secure-binary.sh) — the copy path is e2e-covered, the FIFO hang
+# itself has no e2e arm.
+rm -f "${_ubs_w:?}/home/.opencode/bin/opencode"
+mkfifo "${_ubs_w:?}/home/.opencode/bin/opencode"
+chmod 700 "${_ubs_w:?}/home/.opencode/bin/opencode"
+_ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
+if printf '%s' "$_ubs_out" | grep -q '^GATE-REFUSE' &&
+    printf '%s' "$_ubs_out" | grep -qF 'not a regular file'; then
+    pass "update binary gate: a standing mode-700 FIFO refuses loud (#1180, #1259 a F2)"
+else
+    fail "update binary gate must refuse a non-regular (FIFO) leaf (out=$_ubs_out) (#1180, #1259 a F2)"
 fi
 ln -sf "$_ubs_w/home/real/opencode" "$_ubs_w/home/.opencode/bin/opencode"
 _ubs_out="$(_ubs_run "$_ubs_w/home" "$(id -un)" "$_ubs_w/home/.opencode/bin/opencode" "$_ubs_sw")"
