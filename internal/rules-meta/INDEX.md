@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**252 metas · 247 active · 5 retired · 1 review-pending · next due 2027-01-05**
+**253 metas · 248 active · 5 retired · 2 review-pending · next due 2027-01-05**
 
 ## Actionable
 
-- **Review pending:** none
+- **Review pending:** RM-0253
 - **Amended — pending:** RM-0016 (2026-12-28)
 
 ## AGENTS.md
@@ -261,6 +261,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0216](0/2/1/RM-0216.md) | Stale-close is a recorded disposition | active | approved | 1m | 2027-01-05 |
+| [RM-0253](0/2/5/RM-0253.md) | The opencode: lines the candidates carry | active | **pending** | 1m | 2027-01-27 |
 
 ## agent/gates.md
 
