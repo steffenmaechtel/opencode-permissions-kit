@@ -1847,11 +1847,15 @@ fi
 # The resolver runs through its DIRECT arm (#1212): ST_CALL_DIR points
 # at the scratch call/ layout — call/management beside call/sh, whose
 # advisories.sh is the shipped database plus a source-time resolve
-# marker — so the section resolves the scratch copy, never the LIBDIR
-# fallback (the pre-fix drive carried no ST_CALL_DIR and its closed
-# stub PATH had no dirname, so the $0 fallback resolution failed and
-# every leg silently rode the fallback copy — the direct leg never
-# ran, masked because both copies were the same file). The marker is
+# marker — so every leg with a readable scratch copy resolves that
+# copy directly, never the LIBDIR fallback (the one deliberate
+# exception is the mode-000 leg below: both copies dark, the
+# resolver's fallback assignment fires, and the unreadable-source
+# gate skips the source). The pre-fix drive carried no ST_CALL_DIR
+# and its closed stub PATH had no dirname, so the $0 fallback
+# resolution failed and every leg silently rode the fallback copy —
+# the direct leg never ran, masked because both copies were the same
+# file. The marker is
 # the resolve pin's discriminator below: a re-route sources the
 # marker-less LIBDIR copy and the needle goes dark, while the row
 # content alone stays green either way. No dirname in the stub list —
@@ -2026,8 +2030,13 @@ _out=$(
     OPENCODE_USER=opencode-no-such-user-424242
     status_section_advisories
 ) 2>&1 || _adv_nb_rc=$?
+# The third needle is the drive's own resolve pin (pr-1275 a A1): the
+# ST_CALL_DIR assignment above is pinned by the same marker the
+# section-6 resolve pin greps — a dropped assignment re-routes to the
+# marker-less LIBDIR copy and this leg reds with its rows unchanged.
 if printf '%s' "$_out" | grep -qF 'new advisory(ies) upstream, not yet in this kit: GHSA-9999-9999-9999' &&
-    ! printf '%s' "$_out" | grep -qF 'live check unavailable'; then
+    ! printf '%s' "$_out" | grep -qF 'live check unavailable' &&
+    printf '%s' "$_out" | grep -qF 'ADV-RESOLVE=direct-arm'; then
     pass "advisories: non-ASCII feed parses under the 7-bit locale, freshness row renders (#510 M4)"
 else
     fail "advisories feed parse must survive a non-ASCII summary under LC_ALL=C (rc=$_adv_nb_rc out=$(printf '%s' "$_out" | head -5)) (#510 M4)"
