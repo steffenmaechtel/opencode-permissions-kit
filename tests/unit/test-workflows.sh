@@ -9,7 +9,9 @@
 #      without that workaround was broken).
 #   2. no workflow carries chmod lines anymore (regression guard)
 #   3. every unit suite on disk runs in exactly one unit-suites matrix
-#      arm of test-unit.yml (0.0.39a D20; matrix form since #1269)
+#      arm or gate step of test-unit.yml (0.0.39a D20; matrix form
+#      since #1269; the matrix value list and the case arms are pinned
+#      to the same label set)
 #   4. tsx syntax gate wiring (issue #114)
 #   5. opencode 2.x pin jobs (issue #80)
 #   6. YAML structure guards (one env block per step; run: block literals)
@@ -169,7 +171,10 @@ fi
 # covered, the D20 silent-skip class), and a matrix value without an
 # arm greens an empty leg (the runtime default arm catches that one
 # late; this pin reds both at review time). The workflow's growth
-# comment invites g9, g10... -- the half-edit must redden HERE.
+# comment invites g9, g10... -- a list/arm label mismatch must redden
+# HERE; a NEW arm added to both list and case before any suite moves
+# in stays green (a wasted empty leg, not a silent skip -- carry the
+# first suite line in with the arm, #1271 b C2).
 matrix_group_values() {
     # $1 = workflow file; the matrix group values on stdout, sorted.
     live_src "$1" | sed -n 's/^[[:space:]]*group: \[\(.*\)\][[:space:]]*$/\1/p' |
