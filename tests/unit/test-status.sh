@@ -2573,8 +2573,8 @@ fi
 # /dev/null fallback silently killed the tally and its cleanup rm -f'd
 # the device node when root ran it). A control run with a working mktemp
 # proves the harness exercises the real block (find flows, cleanup runs).
-W2_BLOCK_SHARE="$(sed -n '/_st_share_list=\$(mktemp)/,/^ *rm -f "\$_st_share_list"$/p' "$STATUS_CORE")"
-W2_BLOCK_HOSTS="$(sed -n '/_st_hosts_list=\$(mktemp)/,/^ *rm -f "\$_st_hosts_list"$/p' "$STATUS_CORE")"
+W2_BLOCK_SHARE="$(sed -n '/_st_share_list=\$(mktemp)/,/^ *rm -f "\$_st_share_list" || true$/p' "$STATUS_CORE")"
+W2_BLOCK_HOSTS="$(sed -n '/_st_hosts_list=\$(mktemp)/,/^ *rm -f "\$_st_hosts_list" || true$/p' "$STATUS_CORE")"
 W2_BLOCK_GAP="$(sed -n '/_st_gap_roots=\$(mktemp)/,/^ *fi$/p' "$STATUS_CORE")"
 if [ -n "$W2_BLOCK_SHARE" ] && [ -n "$W2_BLOCK_HOSTS" ] && [ -n "$W2_BLOCK_GAP" ]; then
     pass "W2 scan blocks extractable from status.sh"

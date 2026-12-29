@@ -674,12 +674,12 @@ status_section_git_heal() {
     }
     _st_gh_raw=$(mktemp) || {
         ui_kv_warn "git-heal" "lockout rows unavailable (mktemp failed)"
-        rm -f "$_st_gh_list"
+        rm -f "$_st_gh_list" || true
         return 0
     }
     _st_gh_det=$(mktemp) || {
         ui_kv_warn "git-heal" "lockout rows unavailable (mktemp failed)"
-        rm -f "$_st_gh_list" "$_st_gh_raw"
+        rm -f "$_st_gh_list" "$_st_gh_raw" || true
         return 0
     }
     # Pointer-file resolution (#777, the `opk git-heal` sweeps' twin):
@@ -785,7 +785,7 @@ status_section_git_heal() {
  kit file sh/git-heal-core.sh missing, outdated or unreadable (fix: sudo opk update)"
         fi
     done <"$_st_gh_raw"
-    rm -f "$_st_gh_raw"
+    rm -f "$_st_gh_raw" || true
     LC_ALL=C sort -u -o "$_st_gh_list" "$_st_gh_list" 2>/dev/null ||
         ui_kv_warn "git-heal" "lockout rows may render duplicated (dedup sort failed)"
     LC_ALL=C sort -u -o "$_st_gh_det" "$_st_gh_det" 2>/dev/null ||
@@ -837,7 +837,7 @@ status_section_git_heal() {
             ui_detail "cloned repo); inspect before trusting git output"
         fi
     done <"$_st_gh_det"
-    rm -f "$_st_gh_det"
+    rm -f "$_st_gh_det" || true
     # Heal-drift and planted-content rows (#653 wave 1, checks 1+2): the
     # healed state is the norm — fs-baseline.sh's contract for classic
     # trees and git-protection's storage-gitdir heal for resolved
@@ -1084,7 +1084,7 @@ status_section_git_heal() {
             _st_gh_err=$(mktemp) || _st_gh_err=""
             if [ -z "$_st_gh_out" ] || [ -z "$_st_gh_err" ]; then
                 ui_kv_warn "planted" "hooks not scanned in ${_st_gh_gkey}/hooks — mktemp failed (is \$TMPDIR writable?)"
-                rm -f "${_st_gh_out:-}" "${_st_gh_err:-}"
+                rm -f "${_st_gh_out:-}" "${_st_gh_err:-}" || true
             else
                 command -v _tmp_track >/dev/null 2>&1 &&
                     _tmp_track "$_st_gh_out" &&
@@ -1105,7 +1105,7 @@ status_section_git_heal() {
                     ui_detail "entry is executable and that git call uses .git/hooks;"
                     ui_detail "inspect and remove manually)"
                 fi
-                rm -f "$_st_gh_out" "$_st_gh_err"
+                rm -f "$_st_gh_out" "$_st_gh_err" || true
             fi
         fi
         # Worktree registration arms (#653 check 4, the wave-2 close):
@@ -1380,7 +1380,7 @@ status_section_git_heal() {
             fi
         done
     done <"$_st_gh_list"
-    rm -f "$_st_gh_list"
+    rm -f "$_st_gh_list" || true
 }
 
 # === Git protection (issue #704 layout, #764 topic 2) =============================
@@ -1497,7 +1497,7 @@ status_section_git_protection() {
         _st_gp_note=${_st_gp_note#git-protection: }
         ui_detail "git-protection: $_st_gp_note"
     done <"$_st_gp_td/err"
-    rm -rf "${_st_gp_td:?}"
+    rm -rf "${_st_gp_td:?}" || true
 }
 
 # === Security advisories (issue #107) ============================================
@@ -2247,7 +2247,7 @@ _st_ddev_share_scan() {
                             ;;
                     esac
                 done <"$_st_share_list"
-                rm -f "$_st_share_list"
+                rm -f "$_st_share_list" || true
             done <"$PROJECTS_CONF"
         fi
     elif [ "$(id -u)" != "$(id -u "$OPENCODE_USER" 2>/dev/null || echo 1)" ]; then
@@ -2507,7 +2507,7 @@ _st_ddev_db_dumps() {
                     # a comment is not an operand
                     grep -v -e '^[[:space:]]*$' -e '^#' "$PROJECTS_CONF" 2>/dev/null >"$_st_gap_roots" || true
                     _st_dbdump_gap "$DEFAULT_USER" <"$_st_gap_roots" || true
-                    rm -f "$_st_gap_roots"
+                    rm -f "$_st_gap_roots" || true
                 fi
             fi
         else
@@ -2667,7 +2667,7 @@ _st_ddev_win_hosts() {
                         ui_detail "add: opk ddev-hosts-add $_st_hshow"
                     done
                 done <"$_st_hosts_list"
-                rm -f "$_st_hosts_list"
+                rm -f "$_st_hosts_list" || true
             done <"$PROJECTS_CONF"
         fi
     elif [ "$_st_hosts_ready" = true ]; then
@@ -3051,7 +3051,7 @@ status_section_root_equiv() {
         # loop iterated zero-to-partial rows — the clean negative rendered
         # over a skipped scan. rm -f "$sra_sock_file" first: a partial
         # staging must not survive as a readable file.
-        rm -f "$sra_sock_file"
+        rm -f "$sra_sock_file" || true
         sra_unknown=$((sra_unknown + 1))
         ui_kv "socket" "unknown — socket list staging failed (tr or \$TMPDIR) — socket scan skipped"
     else
@@ -3106,7 +3106,7 @@ status_section_root_equiv() {
                 ui_kv_ok "socket" "$sra_s — present, not agent-reachable"
             fi
         done <"$sra_sock_file"
-        rm -f "$sra_sock_file"
+        rm -f "$sra_sock_file" || true
     fi
 
     # Windows interop: with a world-executable /mnt/c the agent can run Windows

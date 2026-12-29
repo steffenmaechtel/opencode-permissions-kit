@@ -1040,7 +1040,7 @@ git_config_apply() {
     _gca_tmp=$(mktemp) || die "mktemp failed (is \$TMPDIR writable?) — git-config $enable NOT applied"
     _tmp_track "$_gca_tmp"
     if ! agent_config_render "$template" "$_gca_tmp" "$enable"; then
-        rm -f "$_gca_tmp"
+        rm -f "$_gca_tmp" || true
         die "cannot render the agent config template (git-config $enable)"
     fi
     # Explicit rc propagation (#371 A4R, the install-core
@@ -1050,10 +1050,10 @@ git_config_apply() {
     # abort under set -e either way, but the temp is cleaned on the
     # failure leg now too. Success falls through to the toggle's rows.
     if staged_write 664 "$OPENCODE_USER:$OPENCODE_GROUP" "$_gca_tmp" "$target"; then
-        rm -f "$_gca_tmp"
+        rm -f "$_gca_tmp" || true
     else
         _gca_rc=$?
-        rm -f "$_gca_tmp"
+        rm -f "$_gca_tmp" || true
         return "$_gca_rc"
     fi
 

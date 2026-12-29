@@ -116,12 +116,17 @@ lib_deploy() {
         _dl_tmp="$_dl_dst.tmp.$$"
         if ! _dl_sudo cp "$_dl_src" "$_dl_tmp"; then
             echo "error: lib_deploy: staging failed (cp) — entry $_dl_dst_show NOT applied" >&2
-            _dl_sudo rm -f "$_dl_tmp"
+            # The failure arms' cleanup rms carry || true (#1234, the
+            # #1232 d D2 form): the arm's named error row carries the
+            # failure; a sudo-level failure of the cleanup itself
+            # degrades to the skipped rm, never an unnamed abort under
+            # the callers' set -eu.
+            _dl_sudo rm -f "$_dl_tmp" || true
             return 1
         fi
         if [ "$_dl_mode" != "-" ] && ! _dl_sudo chmod "$_dl_mode" "$_dl_tmp"; then
             echo "error: lib_deploy: mode apply failed (chmod) — entry $_dl_dst_show NOT applied" >&2
-            _dl_sudo rm -f "$_dl_tmp"
+            _dl_sudo rm -f "$_dl_tmp" || true
             return 1
         fi
         # [ -d ] refuse (the staged_write gate shape, issue #1038 sweep
@@ -134,12 +139,12 @@ lib_deploy() {
         if _dl_sudo [ -d "$_dl_dst" ]; then
             echo "error: lib_deploy: destination '$_dl_dst_show' is a directory""\
  — refusing (mv would move the staged entry inside it)" >&2
-            _dl_sudo rm -f "$_dl_tmp"
+            _dl_sudo rm -f "$_dl_tmp" || true
             return 1
         fi
         if ! _dl_sudo mv -f "$_dl_tmp" "$_dl_dst"; then
             echo "error: lib_deploy: flip failed (mv) — entry $_dl_dst_show NOT applied" >&2
-            _dl_sudo rm -f "$_dl_tmp"
+            _dl_sudo rm -f "$_dl_tmp" || true
             return 1
         fi
     done <<'DL_MANIFEST'

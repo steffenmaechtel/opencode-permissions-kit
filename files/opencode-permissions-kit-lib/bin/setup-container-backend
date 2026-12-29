@@ -448,7 +448,7 @@ setup_docker_rootless() {
                 # Offline / no network: last-ditch attempt.
                 apt_install docker-ce-rootless-extras 2>/dev/null || true
             fi
-            rm -f "$GET_DOCKER_TMP"
+            rm -f "$GET_DOCKER_TMP" || true
         fi
     fi
     if ! command -v dockerd-rootless-setuptool.sh >/dev/null 2>&1; then

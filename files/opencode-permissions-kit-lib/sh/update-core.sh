@@ -1766,14 +1766,14 @@ fetch_opencode_version() {
             tar -xzf "$_fov_dst/opencode.tar.gz" -C "$_fov_dst/npmx" || return 1
             [ -x "$_fov_dst/npmx/package/bin/opencode" ] || return 1
             mv "$_fov_dst/npmx/package/bin/opencode" "$_fov_dst/opencode" || return 1
-            rm -rf "${_fov_dst:?}/npmx" "${_fov_dst:?}/opencode.tar.gz"
+            rm -rf "${_fov_dst:?}/npmx" "${_fov_dst:?}/opencode.tar.gz" || true
             ;;
         *)
             curl -fsSL --max-time 240 \
                 "https://github.com/anomalyco/opencode/releases/download/v$_fov_ver/opencode-$_fov_target.tar.gz" \
                 -o "$_fov_dst/opencode.tar.gz" || return 1
             tar -xzf "$_fov_dst/opencode.tar.gz" -C "$_fov_dst" || return 1
-            rm -f "${_fov_dst:?}/opencode.tar.gz"
+            rm -f "${_fov_dst:?}/opencode.tar.gz" || true
             ;;
     esac
     [ -x "$_fov_dst/opencode" ] || return 1

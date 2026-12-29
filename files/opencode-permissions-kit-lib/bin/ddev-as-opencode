@@ -148,7 +148,7 @@ if [ "${1:-}" = "--opk-ensure-shared" ]; then
                     "$(tail -1 "$_opk_es_err" | tr -d '\000-\037\177')" >&2
                 printf '  some entries may be unrepaired — fix the cause and re-run\n' >&2
             fi
-            rm -f "$_opk_es_err"
+            rm -f "$_opk_es_err" || true
         else
             printf 'ddev-as-opencode: ensure-shared: %s healed without walk check\n' \
                 "$_opk_dir_show" >&2

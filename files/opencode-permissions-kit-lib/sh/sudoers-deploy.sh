@@ -101,17 +101,17 @@ sudoers_deploy() {
         _tmp_track "$_sd_tmp"
     fi
     if ! sed -e "s/DEFAULT_USER/$_sd_user/g" "$_sd_template" >"$_sd_tmp"; then
-        rm -f "$_sd_tmp"
+        rm -f "$_sd_tmp" || true
         echo "error: cannot render sudoers template: $_sd_template_show" >&2
         return 1
     fi
     if ! ${SD_VISUDO-/usr/sbin/visudo} -c -f "$_sd_tmp" >/dev/null 2>&1; then
-        rm -f "$_sd_tmp"
+        rm -f "$_sd_tmp" || true
         echo "error: sudoers template failed validation — nothing was deployed (user '$_sd_user')." >&2
         return 1
     fi
     if ! _sd_sudo mkdir -p "$_sd_conf"; then
-        rm -f "$_sd_tmp"
+        rm -f "$_sd_tmp" || true
         echo "error: cannot create $_sd_conf_show (user '$_sd_user')." >&2
         return 1
     fi
@@ -125,7 +125,7 @@ sudoers_deploy() {
     # refuses too); a link to a FILE is replaced by the flip's mv -f
     # (the staged_write S1 contract).
     if _sd_sudo test -d "$_sd_conf/sudoers"; then
-        rm -f "$_sd_tmp"
+        rm -f "$_sd_tmp" || true
         echo "error: $_sd_conf_show/sudoers is a directory — cannot install sudoers there (user '$_sd_user')." >&2
         return 1
     fi
@@ -158,7 +158,7 @@ sudoers_deploy() {
         _sd_link_owned=1
     fi
     if [ "$_sd_link_owned" -ne 1 ]; then
-        rm -f "$_sd_tmp"
+        rm -f "$_sd_tmp" || true
         echo "error: $_sd_d_show/opencode-permissions-kit is not kit-owned — left untouched;""\
  the kit grant is NOT active at this name (user '$_sd_user')." >&2
         return 1
@@ -193,7 +193,7 @@ sudoers_deploy() {
     # makes sudo refuse for everyone). Stage INSIDE $_sd_conf (same
     # filesystem, rename(2) is atomic), then mv -f.
     if ! _sd_stage=$(_sd_sudo mktemp "$_sd_conf/.sudoers.XXXXXXXX"); then
-        rm -f "$_sd_tmp"
+        rm -f "$_sd_tmp" || true
         echo "error: cannot stage sudoers in $_sd_conf_show (user '$_sd_user')." >&2
         return 1
     fi
@@ -213,7 +213,7 @@ sudoers_deploy() {
     if ! _sd_sudo cp "$_sd_tmp" "$_sd_stage" ||
         ! _sd_sudo chmod 440 "$_sd_stage" ||
         ! _sd_sudo mv -f "$_sd_stage" "$_sd_conf/sudoers"; then
-        rm -f "$_sd_tmp"
+        rm -f "$_sd_tmp" || true
         # Best-effort cleanup, completed with || true (#1232 d D2): the
         # named refusal row below carries the failure; a sudo-level
         # failure of the cleanup itself degrades to the skipped rm
@@ -223,7 +223,7 @@ sudoers_deploy() {
         echo "error: cannot install sudoers to $_sd_conf_show (user '$_sd_user')." >&2
         return 1
     fi
-    rm -f "$_sd_tmp"
+    rm -f "$_sd_tmp" || true
     if ! _sd_sudo ln -sf "$_sd_conf/sudoers" "$_sd_d/opencode-permissions-kit"; then
         echo "error: cannot link sudoers into $_sd_d_show (user '$_sd_user')." >&2
         return 1

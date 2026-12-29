@@ -1747,7 +1747,7 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
     if ! sudo find "$_unr_root" ! -type l \( -uid "$UN_OC_UID" -o -gid "$UN_OC_GID" \) \
         -print0 >"$_unr_nul"; then
         echo "  WARN: cannot scan the revert operands (find failed) — chown pass refused" >&2
-        rm -f "$_unr_nul"
+        rm -f "$_unr_nul" || true
         return 1
     fi
     _unr_rc=0
@@ -1822,7 +1822,7 @@ _un_revert_chown() { # <root>; UN_OC_UID/UN_OC_GID select, DEFAULT_USER/
         [ "$_fail" -eq 0 ]
       ' un-revert-chown "$_unr_root" "$DEFAULT_USER:$UN_DEV_GROUP" "$_unr_show" <"$_unr_nul" ||
         _unr_rc=$?
-    rm -f "$_unr_nul"
+    rm -f "$_unr_nul" || true
     [ "$_unr_rc" -eq 0 ]
 }
 
