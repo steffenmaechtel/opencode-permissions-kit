@@ -451,9 +451,9 @@ _bpn_rc=0
 _bpn_out="$(sh "$UPDATE" --binary-path bare-opencode 2>&1)" || _bpn_rc=$?
 if [ "$_bpn_rc" -ne 0 ] &&
     printf '%s' "$_bpn_out" | grep -qF "requires a path containing a '/'"; then
-    pass "flag: a slashless --binary-path operand refuses at parse (rc $_bpn_rc)"
+    pass "flag: a slashless --binary-path operand refuses (rc $_bpn_rc)"
 else
-    fail "flag: slashless --binary-path operand must refuse at parse (rc=$_bpn_rc,""\
+    fail "flag: slashless --binary-path operand must refuse (rc=$_bpn_rc,""\
  out=$(printf '%s' "$_bpn_out" | tr -d '\000-\037\177'))"
 fi
 check_live "flag: --binary-path pre-scan rejects the shape pre-fetch in every layout (1265 a A1)" "$UPDATE" \

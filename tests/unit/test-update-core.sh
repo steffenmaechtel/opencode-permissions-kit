@@ -3446,8 +3446,9 @@ fi
 # degenerate-base arm (#1007 b B2): an emptied DEFAULT_USER (the shape
 # gate's designed empty arm) must REFUSE — the probed glob makes the WALK
 # classify everything outside-base, and the arm gives the precise
-# fail-closed row before the walk fires (the unscoped ownership arm would
-# refuse too, with an imprecise message — #1007 c A1 wording).
+# fail-closed row before the walk fires (the leaf identity arm would
+# refuse too, with an imprecise message — an empty user name; #1007 c A1
+# wording).
 check_live "update binary gate arms the skip rows with a display twin (#1075 Tier A, the pr-01079 ledger line)" "$LIB" \
     -Fq '_ubs_show="$(printf'
 check_live "update binary gate skip row (degenerate base) renders the display twin (#1075 Tier A)" "$LIB" \
@@ -3491,7 +3492,7 @@ check_live "update live-group warn re-resolves id -gn (#1100 a Q5)" "$UPDATE_ENT
 
 # ESC drive (#1075 Tier A, the pr-01079 ledger line): --binary-path is
 # operator argv — an ESC-named source must render the skip row from the
-# display twin, never raw. The ownership-arm fixture (unresolvable
+# display twin, never raw. The identity-arm fixture (unresolvable
 # DEFAULT_USER, ESC-named out-of-base source): dev_home_sane passes an
 # out-of-base path unwalked (no raw-row noise before the skip row), and
 # the ESC-absence leg scopes to the TERMINAL rows (ui_warn) — the log
