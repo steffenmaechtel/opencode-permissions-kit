@@ -202,7 +202,13 @@ warn for suspicious repo-scope config
 keys, a `planted` warn for non-`.sample` hook content (an unreadable or
 vanished `hooks` dir renders a `planted` skip note naming the cause
 instead of a silent zero), and `worktree`
-warns for the registration pointer arms (display-only either way). A marker is an
+warns for the registration pointer arms (display-only either way). A
+mode or owner probe that cannot run — the gitdir, the worktrees
+collection or a swap-check operand vanished after the checkout gate
+(the pointer layout's window runs from the pointer resolution to the
+probe), or an ancestor lost search permission — renders a counted
+`unknown — stat failed` row naming the cause instead of a silent
+clean. A marker is an
 existing regular file (a
 symlink to one counts; a dangling symlink or a directory named
 `opk.json` does not — discovery continues to the next ancestor, and
@@ -778,7 +784,8 @@ probe that cannot run — the gitdir, the worktrees collection or a
 swap-check operand vanished between the listing and the probe, or an
 ancestor lost search permission — renders a counted
 `unknown — stat failed` row naming the cause instead of a silent
-clean (the drift rows and the `.git owner` pair). The
+clean (the gitdir-level `heal drift` rows, the `.git owner` pair and
+the `worktree` collection row). The
 `Git protection` section reports the
 [nailed pointer layout](../how-to/git-protection.md) — its rows and
 their commands are described with the command.

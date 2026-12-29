@@ -385,9 +385,10 @@ Operational notes:
   (a missing `getfacl` degrades the ACL leg to one warn row; removal
   stays a human decision). A mode or owner probe that cannot run —
   the gitdir, the worktrees collection or a swap-check operand
-  vanished between the listing and the probe, or an ancestor lost
-  search permission — renders a counted `unknown — stat failed` row
-  naming the cause instead of a silent clean.
+  vanished between the listing (status) or the checkout gate (doctor)
+  and the probe, or an ancestor lost search permission — renders a
+  counted `unknown — stat failed` row naming the cause instead of a
+  silent clean.
 - **Wholesale swap of `.git` or a whole project dir (W1/W2 — the
   #703 trade):** with the top-folder sticky bits removed (decision
   [#702](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/702)),

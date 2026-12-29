@@ -816,7 +816,9 @@ doctor_git_heal() {
         # Dead-stat arms (#1202, the status-core twin's silent-clean
         # sibling class): a probe that cannot run (the gated vanish
         # window — the [ ! -d ] skip gate above passed, then the gitdir
-        # vanished; an ancestor losing search permission) renders the
+        # vanished; the pointer layout's window runs from the pointer
+        # resolution to the probe, no fresh -d gate; an ancestor losing
+        # search permission) renders the
         # counted unknown row instead of silently dropping the check.
         # Merged 2>&1 capture: on rc 0 the value is the owner, on death
         # the cause; the rows strip it (the agent-influenced path rides

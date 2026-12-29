@@ -22,8 +22,10 @@
 #     the worktree registration collapse — top-level and the
 #     module-level arm #907 c M1 — and their dedup), the drift rows
 #     (sticky, group-access, birth-net, config/hooks write legs,
-#     symlinked entries), the planted repo-config keys, and the
-#     worktree arms (layout split, swapped pointer)
+#     symlinked entries), the planted repo-config keys, the
+#     worktree arms (layout split, swapped pointer), and the #1202
+#     dead-stat arms (the counted unknown rows, via the operand-keyed
+#     stat stub)
 #   - the Git protection section (#764): the cross-lib call-site
 #     guard (missing and partially skewed core), the not-enabled
 #     counted warning, the enabled rows (state, deviations with their
@@ -1360,7 +1362,7 @@ _ghs_rc=0
 _out="$(_ghs_dst_run)" || _ghs_rc=$?
 if [ "$_ghs_rc" = 0 ] &&
     printf '%s' "$_out" | grep -qF "sticky bit missing on the collection" &&
-    ! printf '%s' "$_out" | grep -qF 'state unknown'; then
+    ! printf '%s' "$_out" | grep -qE 'state unknown|mode unknown|owner unknown'; then
     pass "git-heal section: the disarmed stub delegates; verdicts as before (#1202 control)"
 else
     fail "git-heal section: dead-stub control (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#1202 control)"

@@ -1439,7 +1439,7 @@ _dgh_rc=0
 _out="$(_dgh_dst_run "$WORK/dgh/wt2/repo")" || _dgh_rc=$?
 if [ "$_dgh_rc" = 0 ] &&
     printf '%s' "$_out" | grep -qF "sticky bit missing on the collection" &&
-    ! printf '%s' "$_out" | grep -qF 'state unknown'; then
+    ! printf '%s' "$_out" | grep -qE 'state unknown|mode unknown|owner unknown'; then
     pass "doctor git-heal: the disarmed stub delegates; verdicts as before (#1202 control)"
 else
     fail "doctor git-heal: dead-stub control (out=$(printf '%s' "$_out" | grep -F 'worktree' | head -2)) (#1202 control)"
