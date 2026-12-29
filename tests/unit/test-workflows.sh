@@ -8,7 +8,8 @@
 #      file with a chmod entry looked healthy while every fresh checkout
 #      without that workaround was broken).
 #   2. no workflow carries chmod lines anymore (regression guard)
-#   3. every unit suite on disk has a run: step in test-unit.yml (0.0.39a D20)
+#   3. every unit suite on disk runs in exactly one unit-suites matrix
+#      arm of test-unit.yml (0.0.39a D20; matrix form since #1269)
 #   4. tsx syntax gate wiring (issue #114)
 #   5. opencode 2.x pin jobs (issue #80)
 #   6. YAML structure guards (one env block per step; run: block literals)
@@ -39,7 +40,11 @@ TMP_755="$(work_new_file)" || {
     echo "workflows tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
     exit 1
 }
-TMP_RUNS="$(work_new_file)" || {
+TMP_ARMS="$(work_new_file)" || {
+    echo "workflows tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+TMP_DISK="$(work_new_file)" || {
     echo "workflows tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
     exit 1
 }
@@ -117,37 +122,44 @@ fi
 # --- 3. every unit suite on disk is actually RUN (0.0.39a D20) -------------------
 
 # test-update-flags.sh and test-release.sh once sat on a chmod line with
-# no run: step — invisible to every check. Every unit suite must appear
-# in one of test-unit.yml's run: lines (local `make test` runs them all;
-# CI must not silently skip any).
-#
-# Command-position only (0.0.42e C2): a .sh path that is an ARGUMENT on
-# a run: line (test-kit-files.sh once carried test-tui-mode.sh that way)
-# does not execute — the extraction below takes the first token of each
-# command segment, so argument tokens never count as coverage.
-run_tokens() {
-    grep -E '^[[:space:]]+run: ' "$1" | sed 's/^[[:space:]]*run: *//' | awk '
-        {
-            gsub(/&&/, "\n"); gsub(/\|\|/, "\n"); gsub(/;/, "\n"); gsub(/\|/, "\n")
-            n = split($0, seg, /\n/)
-            for (i = 1; i <= n; i++) {
-                m = split(seg[i], w, /[ \t]+/)
-                for (j = 1; j <= m; j++) if (w[j] != "") { print w[j]; break }
-            }
-        }
-    ' | grep -E '^\./[A-Za-z0-9_./-]+\.sh$' | sort -u
+# no run: step — invisible to every check. Since #1269 the CI shape is
+# the unit-suites matrix: the suites run as bare whole-line paths inside
+# the case arms of one `run: |` block, plus whole-line single-suite
+# `run:` invocations in the gate job (test-format-gate.sh runs there —
+# the one suite that executes the shfmt binary). matrix_suite_lines
+# extracts exactly those lines — comment-stripped first (#481 F5: a
+# #-disabled arm line must not count as coverage), whole-line only, so
+# prose mentions and argument-position paths never count (the 0.0.42e C2
+# class; the fake-workflow pin below holds it). The checks below pin
+# BOTH directions plus the one-place invariant: a suite missing from
+# the arms never runs in CI, an arm path with no suite on disk (a typo)
+# runs nothing and starves its group, and a suite in two places doubles
+# its CI load while unbalancing the legs.
+matrix_suite_lines() {
+    # $1 = workflow file; the arm + gate-step suite paths on stdout,
+    # sorted (both forms whole-line: case-arm lines and single-suite
+    # run: commands -- argument-position and chained forms match
+    # neither).
+    live_src "$1" |
+        sed -n -e 's/^[[:space:]]*\(\.\/tests\/unit\/test-[A-Za-z0-9_.-]*\.sh\)[[:space:]]*$/\1/p' \
+            -e 's/^[[:space:]]*run:[[:space:]]*\(\.\/tests\/unit\/test-[A-Za-z0-9_.-]*\.sh\)$/\1/p' |
+        sort
 }
 
-run_tokens "$WF_TEST" >"$TMP_RUNS"
-_orphans=""
+matrix_suite_lines "$WF_TEST" >"$TMP_ARMS"
 for _t in "$REPO"/tests/unit/test-*.sh; do
-    _rel="./${_t#"$REPO"/}"
-    grep -qxF "$_rel" "$TMP_RUNS" || _orphans="$_orphans $_rel"
-done
-if [ -z "$_orphans" ]; then
-    pass "test-unit.yml: every unit suite on disk has a run step"
+    printf './%s\n' "${_t#"$REPO"/}"
+done | sort >"$TMP_DISK"
+_orphans="$(comm -23 "$TMP_DISK" "$TMP_ARMS")"
+_typos="$(comm -13 "$TMP_DISK" "$TMP_ARMS")"
+_dups="$(uniq -d <"$TMP_ARMS")"
+if [ -z "$_orphans" ] && [ -z "$_typos" ] && [ -z "$_dups" ]; then
+    pass "test-unit.yml: every unit suite on disk runs in exactly one arm or gate step"
 else
-    fail "test-unit.yml: unit suite(s) without a run step:$_orphans"
+    fail "test-unit.yml: matrix arm coverage broken (0.0.39a D20 / #1269):"
+    [ -n "$_orphans" ] && printf '         no arm: %s\n' "$(printf '%s ' $_orphans)"
+    [ -n "$_typos" ] && printf '         no suite on disk: %s\n' "$(printf '%s ' $_typos)"
+    [ -n "$_dups" ] && printf '         duplicated across arms: %s\n' "$(printf '%s ' $_dups)"
 fi
 
 # Makefile test: chain parity (review #398 a F8): the CI side is pinned
@@ -291,8 +303,10 @@ else
     fail "check-py: derived scope misses:$_cpy_missing (recipe empty: $([ -z "$_cpy_recipe" ] && echo yes))"
 fi
 
-# Behavioral pin of the command-position rule itself (0.0.42e C2): an
-# argument-position .sh on a run: line must NOT count as executed.
+# Behavioral pin of the extraction rule itself (0.0.42e C2 for the
+# matrix form): a #-disabled arm line, a prose mention, and an
+# argument-position path must NOT count as coverage; a real arm line
+# must (and nothing else may).
 _FAKEWF="$(work_new_file)" || {
     echo "workflows tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
     exit 1
@@ -302,17 +316,28 @@ TMP_FAKE="$(work_new_file)" || {
     exit 1
 }
 printf '%s\n' \
-    '      - name: one' \
-    '        run: ./tests/unit/test-a.sh ./tests/unit/test-arg-only.sh' \
-    '      - name: two' \
-    '        run: cd x && ./tests/unit/test-b.sh' >"$_FAKEWF"
-run_tokens "$_FAKEWF" >"$TMP_FAKE"
+    '      - name: gate step' \
+    '        run: ./tests/unit/test-gate-ok.sh' \
+    '      - name: gate step with args (must not count)' \
+    '        run: ./tests/unit/test-arg-run.sh ./tests/unit/test-arg-other.sh' \
+    '      - name: Run suite group' \
+    '        run: |' \
+    '          set -e' \
+    '          case "g1" in' \
+    '            g1)' \
+    '              ./tests/unit/test-a.sh' \
+    '              # ./tests/unit/test-commented-out.sh' \
+    '              echo ./tests/unit/test-prose-mention.sh' \
+    '              ./tests/unit/test-arg.sh ./tests/unit/test-other-arg.sh' \
+    '              ;;' \
+    '          esac' >"$_FAKEWF"
+matrix_suite_lines "$_FAKEWF" >"$TMP_FAKE"
 if grep -qxF './tests/unit/test-a.sh' "$TMP_FAKE" &&
-    grep -qxF './tests/unit/test-b.sh' "$TMP_FAKE" &&
-    ! grep -qxF './tests/unit/test-arg-only.sh' "$TMP_FAKE"; then
-    pass "run_tokens: argument-position .sh paths do not count as executed"
+    grep -qxF './tests/unit/test-gate-ok.sh' "$TMP_FAKE" &&
+    [ "$(wc -l <"$TMP_FAKE")" -eq 2 ]; then
+    pass "matrix extraction: only live whole-line arm and gate paths count (#481 F5 + C2)"
 else
-    fail "run_tokens: command-position extraction is broken (argument counted or command missed)"
+    fail "matrix extraction: commented/prose/argument lines counted as coverage"
 fi
 rm -f "$_FAKEWF" "$TMP_FAKE"
 
@@ -683,6 +708,33 @@ if [ -n "$_ext_ln" ] && [ -n "$_cache_ln" ] && [ -n "$_inst_ln" ] &&
     pass "test-unit.yml: pin resolution -> cache restore -> install, in that order (#867)"
 else
     fail "test-unit.yml: shfmt cache wiring order broken (ext=$_ext_ln cache=$_cache_ln inst=$_inst_ln, #867)"
+fi
+
+# --- shellcheck toolchain cache (#1269) ------------------------------------------
+# The gate job installs shellcheck as a pinned, digest-verified tarball
+# (make install-shellcheck, the install-shfmt pattern) instead of the
+# old apt step: the pinned ubuntu-24.04 runner image already carried
+# 0.9.0, so the apt-get update was pure overhead (9-18s per run). Pins,
+# comment-stripped, the #867 shape: the key + path literals, the
+# anchored validation, the order resolution -> cache -> install, and
+# the apt line GONE (a regression back to apt must redden, not pass as
+# a second install path).
+check_live "test-unit.yml: shellcheck cache key derives from the Makefile pin (#1269)" "$WF_TEST" \
+    -qF 'key: shellcheck-ci-v${{ steps.shellcheck-pin.outputs.SHELLCHECK_VERSION }}'
+check_live "test-unit.yml: shellcheck cache holds the verified tarball dir (#1269)" "$WF_TEST" \
+    -qF 'path: ~/.local/cache/shellcheck'
+check_live "test-unit.yml: shellcheck pin extraction anchored-validated (#1269)" "$WF_TEST" \
+    -qF '::error::SHELLCHECK_VERSION extraction'
+check_absent "test-unit.yml: no apt shellcheck anymore (pinned binary, #1269)" "$WF_TEST" \
+    -Fq 'apt-get install -y shellcheck'
+_scext_ln="$(live_src "$WF_TEST" | grep -nF 'Resolve the shellcheck pin' | cut -d: -f1 | head -1)"
+_sccache_ln="$(live_src "$WF_TEST" | grep -nF 'Cache the pinned shellcheck' | cut -d: -f1 | head -1)"
+_scinst_ln="$(live_src "$WF_TEST" | grep -nF 'make install-shellcheck && echo' | cut -d: -f1 | head -1)"
+if [ -n "$_scext_ln" ] && [ -n "$_sccache_ln" ] && [ -n "$_scinst_ln" ] &&
+    [ "$_scext_ln" -lt "$_sccache_ln" ] && [ "$_sccache_ln" -lt "$_scinst_ln" ]; then
+    pass "test-unit.yml: shellcheck pin resolution -> cache restore -> install, in that order (#1269)"
+else
+    fail "test-unit.yml: shellcheck cache wiring order broken (ext=$_scext_ln cache=$_sccache_ln inst=$_scinst_ln, #1269)"
 fi
 
 # --- 7. e2e path-filter = e2e inputs --------------------------------------------

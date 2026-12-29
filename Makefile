@@ -6,6 +6,7 @@
     sums \
     release-sums \
     install-shfmt \
+    install-shellcheck \
     check-host \
     check-py \
     test-opencode-as-opencode \
@@ -138,6 +139,25 @@ SHFMT_SHA256_linux_amd64 = 76e77641faa025814b77f153b29796b8e6fa2fca03e0c76a69160
 SHFMT_SHA256_linux_arm64 = 5f2db09dae91fca848f7adbdd014632e921a383863a2ad7e0450ad3aba0c6489
 SHFMT_SHA256_darwin_amd64 = d33eee0da0f92835b3562e9767a05cee7e4eaeef47daa03bfd09da17b4b590a6
 SHFMT_SHA256_darwin_arm64 = b7c872db63553ccffc7253aba3ed7d4885a27d83f1ba567b1138c6315a5847e5
+# shellcheck -- pinned EXACTLY (#1269): parity with the apt binary the
+# pinned ubuntu-24.04 runner image already carries (the old CI apt step
+# cost 9-18s of apt-get update for a package the image ships at the same
+# version; the pinned download is seconds and version-stable across
+# runner image rolls). NOT the newest release on purpose: a newer
+# shellcheck can introduce new warnings and redden the lint gate over
+# code this pin never saw. The digests are of the release TARBALLS (the
+# downloaded artifact, verified before any extraction or execution,
+# #485 F28); the asset names carry platform dots (linux.x86_64) while
+# these variables follow the SHFMT_SHA256_* underscore convention.
+# Verified against the v0.9.0 GitHub release assets (independent
+# re-verification by the maintainer welcome). Plain make variables, so
+# a stub-driven unit test can override the host platform's pin on the
+# command line. darwin/arm64 has NO v0.9.0 upstream asset -- Apple
+# Silicon installs via brew (the target's error arm says so).
+SHELLCHECK_VERSION = 0.9.0
+SHELLCHECK_SHA256_linux_amd64 = 700324c6dd0ebea0117591c6cc9d7350d9c7c5c287acbad7630fa17b1d4d9e2f
+SHELLCHECK_SHA256_linux_arm64 = 179c579ef3481317d130adebede74a34dbbc2df961a70916dd4039ebf0735fae
+SHELLCHECK_SHA256_darwin_amd64 = 7d3730694707605d6e60cec4efcb79a0632d61babc035aa16cda1b897536acf5
 # Tests' own scripts: every TRACKED .sh under tests/. Tracked-only on
 # purpose: warm checkouts carry untracked foreign shell (e2e camino
 # share-providers, cache dumps -- bash, not ours to format). Asymmetry,
@@ -182,6 +202,7 @@ help:
 	@echo "  make sums          Regenerate SHA256SUMS (issue #478; commit it when files/ changed)"
 	@echo "  make release-sums  Rewrite the entry-checksum blocks in README/getting-started (release PR ONLY, issue #492; NOT the SHA256SUMS manifest)"
 	@echo "  make install-shfmt Install the pinned shfmt to ~/.local/bin (no root; download only on a digest mismatch)"
+	@echo "  make install-shellcheck  Install the pinned shellcheck (0.9.0, apt parity) via a digest-verified tarball cache"
 	@echo "  make test-opencode-as-opencode  Run wrapper (opencode-as-opencode) validation tests"
 	@echo "  make test-as-opencode-core      Run wrapper core lib (as-opencode-core.sh) tests"
 	@echo "  make test-fs-baseline  Run group-baseline progress tests (issue #14)"
@@ -274,9 +295,10 @@ help:
 # worktrees); the parallel form pays the slowest suites' growth —
 # test-rules-meta (24s) and test-git-protection-core (17s) set the floor,
 # the 29s -j8 wall adds scheduling overhead on top (per-suite figures
-# session-side via local/measure-suits.sh, not the db run history). CI is
-# unaffected: test-unit.yml
-# runs each suite as its own step and never invokes `make test`; the
+# session-side via local/measure-suits.sh, not the db run history). CI runs
+# the suites as matrix-leg groups since #1269 (test-unit.yml: a preflight
+# unit-gate job plus a fail-fast-disabled unit-suites matrix over balanced
+# groups) and still never invokes `make test`; the
 # sequential form stays canonical for the release gate
 # (internal/process/release-handling.md) and for any diagnosis that
 # needs a clean per-suite log.
@@ -355,6 +377,7 @@ lint:
 		echo "        Debian/Ubuntu:  sudo apt install shellcheck"; \
 		echo "        macOS:          brew install shellcheck"; \
 		echo "        other:          https://github.com/koalaman/shellcheck#installing"; \
+		echo "        or run:         make install-shellcheck (pinned 0.9.0, no root, #1269)"; \
 		echo "        or run:         sh tests/check-host.sh  (checks all contributor tools)"; \
 		exit 1; \
 	fi
@@ -618,6 +641,117 @@ install-shfmt:
 # --version print is now the recipe's rc-relevant last command (a
 # failed probe reddens the target directly; every download edge still
 # exits 1 explicitly above).
+
+# Download/verify/install the pinned shellcheck (#1269). The DIGEST
+# gates the release TARBALL -- the downloaded artifact -- BEFORE any
+# extraction or execution (#485 F28, the install-shfmt discipline); a
+# verified tarball persists in SHELLCHECK_CACHE_DIR (default
+# ~/.local/cache/shellcheck -- CI caches that dir, a warm
+# digest-matching tarball skips the network entirely, a corrupted one
+# falls through to a fresh verified download), and the binary extracts
+# atomically (mktemp -d + mv) into SHELLCHECK_BIN_DIR (default
+# ~/.local/bin, overridable for the unit suite's stub runs). The
+# stale-temp sweep is age-guarded (the shfmt review-c F3 shape): only
+# temps older than 30 minutes match, so a concurrent run's in-flight
+# temp is never swept. Symlink rechecks pair the fetch/mv windows (the
+# #1176/#976 discipline). CI runs it every gate job; contributor hosts
+# may keep their distro shellcheck -- make lint pins no shellcheck
+# version (only shfmt's), the 0.9.0 pin buys the CI lane behavior
+# parity.
+install-shellcheck:
+	@case "$$(uname -s)/$$(uname -m)" in \
+		Linux/x86_64) plat=linux_amd64; asset=linux.x86_64; want='$(SHELLCHECK_SHA256_linux_amd64)' ;; \
+		Linux/aarch64) plat=linux_arm64; asset=linux.aarch64; want='$(SHELLCHECK_SHA256_linux_arm64)' ;; \
+		Darwin/x86_64) plat=darwin_amd64; asset=darwin.x86_64; want='$(SHELLCHECK_SHA256_darwin_amd64)' ;; \
+		Darwin/arm64) echo "error: shellcheck v$(SHELLCHECK_VERSION) ships no darwin/arm64 release asset"; \
+			echo "        install with:  brew install shellcheck"; \
+			exit 1 ;; \
+		*) echo "error: unsupported platform for the shellcheck download -- install v$(SHELLCHECK_VERSION) manually"; exit 1 ;; \
+	esac; \
+	bin="$${SHELLCHECK_BIN_DIR-$${HOME}/.local/bin}"; \
+	cache="$${SHELLCHECK_CACHE_DIR-$${HOME}/.local/cache/shellcheck}"; \
+	mkdir -p "$$bin" "$$cache" || exit 1; \
+	tarball="$$cache/shellcheck-v$(SHELLCHECK_VERSION).$$plat.tar.xz"; \
+	have=""; \
+	if [ -f "$$tarball" ]; then \
+		if command -v sha256sum >/dev/null 2>&1; then \
+			have="$$(sha256sum "$$tarball" | awk '{print $$1}')"; \
+		else \
+			have="$$(shasum -a 256 "$$tarball" | awk '{print $$1}')"; \
+		fi; \
+	fi; \
+	if [ "$$have" != "$$want" ]; then \
+		if ! curl -fsSL --retry 5 --retry-delay 10 --retry-all-errors \
+			-o "$$tarball.tmp" \
+			"https://github.com/koalaman/shellcheck/releases/download/v$(SHELLCHECK_VERSION)/shellcheck-v$(SHELLCHECK_VERSION).$$asset.tar.xz"; then \
+			rm -f "$${tarball:?}.tmp"; \
+			echo "error: shellcheck v$(SHELLCHECK_VERSION) download failed (retries exhausted)"; \
+			exit 1; \
+		fi; \
+		if command -v sha256sum >/dev/null 2>&1; then \
+			got="$$(sha256sum "$$tarball.tmp" | awk '{print $$1}')"; \
+		else \
+			got="$$(shasum -a 256 "$$tarball.tmp" | awk '{print $$1}')"; \
+		fi; \
+		if [ -z "$$got" ]; then \
+			rm -f "$${tarball:?}.tmp"; \
+			echo "error: no sha256 tool found (sha256sum or shasum) -- cannot verify, NOT installing"; \
+			exit 1; \
+		fi; \
+		if [ "$$got" != "$$want" ]; then \
+			rm -f "$${tarball:?}.tmp"; \
+			echo "error: shellcheck checksum mismatch for $$plat"; \
+			echo "        want $$want"; \
+			echo "        got  $$got"; \
+			echo "        download corrupted or compromised -- NOT installed; verify the release assets and"; \
+			echo "        update the SHELLCHECK_SHA256_* pins if the release legitimately changed."; \
+			exit 1; \
+		fi; \
+		if [ -L "$$tarball.tmp" ]; then \
+			rm -f "$${tarball:?}.tmp"; \
+			echo "error: the shellcheck download temp turned into a symlink mid-fetch -- not installing"; \
+			exit 1; \
+		fi; \
+		if mv -f "$$tarball.tmp" "$$tarball"; then \
+			echo "fetched shellcheck v$(SHELLCHECK_VERSION) ($$plat) -> $$tarball"; \
+		else \
+			rm -f "$${tarball:?}.tmp"; \
+			exit 1; \
+		fi; \
+	else \
+		echo "shellcheck v$(SHELLCHECK_VERSION) tarball already cached (digest verified) at $$tarball"; \
+	fi; \
+	find "$$bin" -maxdepth 1 -name '.shellcheck.tmp.*' -mmin +30 -exec rm -rf -- {} + 2>/dev/null || true; \
+	if ! tmpd="$$(mktemp -d "$$bin/.shellcheck.tmp.XXXXXX")"; then \
+		echo "error: mktemp failed for the shellcheck extraction temp (is $$bin writable?)"; \
+		exit 1; \
+	fi; \
+	if ! tar -xJf "$$tarball" -C "$$tmpd"; then \
+		rm -rf "$$tmpd"; \
+		echo "error: cannot extract the shellcheck tarball (xz available?)"; \
+		exit 1; \
+	fi; \
+	if [ ! -f "$$tmpd/shellcheck" ] || [ -L "$$tmpd/shellcheck" ]; then \
+		rm -rf "$$tmpd"; \
+		echo "error: tarball layout changed (no regular ./shellcheck member) -- NOT installing"; \
+		exit 1; \
+	fi; \
+	chmod +x "$$tmpd/shellcheck" || { rm -rf "$$tmpd"; exit 1; }; \
+	"$$tmpd/shellcheck" --version >/dev/null || { rm -rf "$$tmpd"; \
+		echo "error: extracted shellcheck failed its --version probe"; exit 1; }; \
+	if [ -L "$$tmpd/shellcheck" ]; then \
+		rm -rf "$$tmpd"; \
+		echo "error: the extraction temp turned into a symlink mid-run -- not installing"; \
+		exit 1; \
+	fi; \
+	if mv -f "$$tmpd/shellcheck" "$$bin/shellcheck"; then \
+		rm -rf "$$tmpd"; \
+	else \
+		rm -rf "$$tmpd"; \
+		echo "error: installing the extracted shellcheck failed"; \
+		exit 1; \
+	fi; \
+	"$$bin/shellcheck" --version
 
 check-host:
 	@echo "=== Contributor host check ==="

@@ -75,8 +75,9 @@ that improves both directions is critical-path suite slimming. The orderings
 below spell the generic target name (`make sums && make test
 && …`); the flag rides the invocation, not the order. Sequential
 `make test` stays canonical for the release gate and any
-fail-fast-order need; CI lanes never invoke `make test` — each
-suite is its own step in test-unit.yml.
+fail-fast-order need; CI lanes never invoke `make test` — the
+unit-suites matrix runs the suites as leg-group arms (test-unit.yml,
+#1269) and the gate job runs the preflight steps.
 
 Check-then-commit is only protection if the check can fail the chain.
 

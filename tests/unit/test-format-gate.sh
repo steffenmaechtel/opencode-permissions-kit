@@ -42,6 +42,14 @@
 #      removed, and the SM_SHA256 pin literal is well-formed.
 #      #1176: mktemp-random temp + [ -L ] rechecks pinned structurally,
 #      with the same stub-planted symlink refusal arm as section 5.
+#   7. install-shellcheck (#1269): the pinned 0.9.0 tarball toolchain
+#      of the CI gate job -- fail-loud on a broken transfer, the digest
+#      gate fires before any extraction (F28), a digest-matching cached
+#      tarball installs with NO network call (the #867 warm-cache
+#      model), the binary lands in SHELLCHECK_BIN_DIR through a real
+#      tar extraction + probe + age-guarded sweep (the section 5 arms,
+#      tarball shape), and the platform/URL/brew-refusal shape pins
+#      cover every host including darwin/arm64.
 #
 # Run: sh tests/unit/test-format-gate.sh
 
@@ -683,6 +691,173 @@ SMCURLPLANT
     fi
 else
     fail "scratch setup failed (work_new) -- shellmetrics pins not run (D4 guard)"
+fi
+
+# --- 7. install-shellcheck: pinned tarball, digest-gated, atomic (#1269) ---------
+# The gate job's shellcheck toolchain: a pinned release TARBALL gates on
+# its digest BEFORE any extraction or execution (#485 F28), a verified
+# tarball persists in SHELLCHECK_CACHE_DIR (warm cache = no network),
+# and the binary lands atomically in SHELLCHECK_BIN_DIR. The section 5
+# arms, adapted to the tarball shape: the ok-stub serves a REAL tarball
+# (one 'shellcheck' member -- a stub script), so the tar extraction,
+# the member checks, the --version probe and the mv all run for real.
+# No network anywhere.
+_isc="$(work_new)" || {
+    echo "format gate: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+if [ -d "$_isc" ]; then
+    mkdir -p "$_isc/failstub" "$_isc/okstub" "$_isc/okbin" "$_isc/evilbin" \
+        "$_isc/warmbin" "$_isc/coldcache" "$_isc/popcache" "$_isc/evilcache" "$_isc/warmcache"
+    _isc_plat=""
+    case "$(uname -s)/$(uname -m)" in
+        Linux/x86_64) _isc_plat=linux_amd64 ;;
+        Linux/aarch64) _isc_plat=linux_arm64 ;;
+        Darwin/x86_64) _isc_plat=darwin_amd64 ;;
+        Darwin/arm64) _isc_plat=darwin_arm64 ;;
+    esac
+    if [ -n "$_isc_plat" ] && [ "$_isc_plat" != darwin_arm64 ]; then
+        # the payload and a REAL tarball around it: the stub serves this
+        # file verbatim, so the digest the test passes as the platform
+        # override is the digest of exactly what curl delivers.
+        mkdir -p "$_isc/payload"
+        printf '#!/bin/sh\necho v9.9.9-stub\n' >"$_isc/payload/shellcheck"
+        chmod +x "$_isc/payload/shellcheck"
+        tar -cJf "$_isc/okstub/curl.tarball" -C "$_isc/payload" shellcheck
+        if command -v sha256sum >/dev/null 2>&1; then
+            _isc_sha="$(sha256sum "$_isc/okstub/curl.tarball" | awk '{print $1}')"
+        else
+            _isc_sha="$(shasum -a 256 "$_isc/okstub/curl.tarball" | awk '{print $1}')"
+        fi
+        _isc_override="SHELLCHECK_SHA256_${_isc_plat}=$_isc_sha"
+        # ok-stub: order-independent -o resolution (the section 5 F2
+        # model); serves the tarball and records its own invocation.
+        cat >"$_isc/okstub/curl" <<'ISCOKCURL'
+#!/bin/sh
+_out=""
+while [ $# -gt 0 ]; do
+    if [ "$1" = "-o" ]; then
+        _out="$2"
+        shift 2
+        continue
+    fi
+    shift
+done
+[ -n "$_out" ] || exit 1
+cat "$0.tarball" >"$_out" || exit 1
+touch "$0.ran"
+exit 0
+ISCOKCURL
+        chmod +x "$_isc/okstub/curl"
+        # fail stub: garbage to the -o target, then rc 22 (the section 5
+        # D1 model -- a non-atomic recipe writing the destination
+        # directly must break the survival rider).
+        cat >"$_isc/failstub/curl" <<'ISCFAILCURL'
+#!/bin/sh
+_out=""
+while [ $# -gt 0 ]; do
+    if [ "$1" = "-o" ]; then
+        _out="$2"
+        shift 2
+        continue
+    fi
+    shift
+done
+[ -n "$_out" ] || exit 1
+printf garbage >"$_out"
+touch "$0.ran"
+exit 22
+ISCFAILCURL
+        chmod +x "$_isc/failstub/curl"
+        printf '#!/bin/sh\necho v0.9.0-existing\n' >"$_isc/okbin/shellcheck"
+        chmod +x "$_isc/okbin/shellcheck"
+        PATH="$_isc/failstub:$PATH" SHELLCHECK_BIN_DIR="$_isc/okbin" \
+            SHELLCHECK_CACHE_DIR="$_isc/coldcache" make install-shellcheck \
+            >"$_isc/fail.log" 2>&1
+        _isc_rc=$?
+        _isc_tmp="$({
+            find "$_isc/coldcache" -name '*.tmp'
+            find "$_isc/okbin" -name '.shellcheck.tmp.*'
+        } 2>/dev/null || true)"
+        if [ "$_isc_rc" -ne 0 ] &&
+            [ "$("$_isc/okbin/shellcheck" 2>/dev/null)" = "v0.9.0-existing" ] &&
+            [ -z "$_isc_tmp" ]; then
+            pass "install-shellcheck: broken transfer fails loud, no temp left, install intact (B1/B2)"
+        else
+            fail "install-shellcheck: fail-loud/atomicity broken (rc=$_isc_rc tmp=$_isc_tmp)"
+        fi
+        # positive arm: digest override, redirect, cached tarball, probe,
+        # age-guarded sweep -- stale orphan gone, fresh temp kept.
+        printf 'orphan\n' >"$_isc/okbin/.shellcheck.tmp.99999"
+        touch -t 197001010000 "$_isc/okbin/.shellcheck.tmp.99999"
+        printf 'in-flight\n' >"$_isc/okbin/.shellcheck.tmp.$$"
+        # shellcheck disable=SC2086  # _isc_override is one KEY=VALUE word
+        PATH="$_isc/okstub:$PATH" SHELLCHECK_BIN_DIR="$_isc/okbin" \
+            SHELLCHECK_CACHE_DIR="$_isc/popcache" make install-shellcheck \
+            $_isc_override >"$_isc/ok.log" 2>&1
+        _isc_okrc=$?
+        if [ "$_isc_okrc" -eq 0 ] &&
+            [ "$("$_isc/okbin/shellcheck" 2>/dev/null)" = "v9.9.9-stub" ] &&
+            [ -f "$_isc/popcache/shellcheck-v0.9.0.$_isc_plat.tar.xz" ] &&
+            [ ! -e "$_isc/okbin/.shellcheck.tmp.99999" ] &&
+            [ -e "$_isc/okbin/.shellcheck.tmp.$$" ]; then
+            pass "install-shellcheck: lands in SHELLCHECK_BIN_DIR, tarball cached, orphan swept, fresh temp kept (F3/F28)"
+        else
+            fail "install-shellcheck: success arm broken (rc=$_isc_okrc bin=$("$_isc/okbin/shellcheck" 2>/dev/null))"
+        fi
+        rm -rf "${_isc:?}/okbin/.shellcheck.tmp.$$"
+        # F28 (#485): a well-formed but wrong digest -- no override -- must
+        # be refused before anything is extracted or installed.
+        PATH="$_isc/okstub:$PATH" SHELLCHECK_BIN_DIR="$_isc/evilbin" \
+            SHELLCHECK_CACHE_DIR="$_isc/evilcache" make install-shellcheck \
+            >"$_isc/evil.log" 2>&1
+        _isc_evrc=$?
+        _isc_evtmp="$({
+            find "$_isc/evilcache" -name '*.tmp'
+            find "$_isc/evilbin" -name '.shellcheck.tmp.*'
+        } 2>/dev/null || true)"
+        if [ "$_isc_evrc" -ne 0 ] &&
+            grep -q 'checksum mismatch' "$_isc/evil.log" &&
+            [ ! -e "$_isc/evilbin/shellcheck" ] &&
+            [ -z "$_isc_evtmp" ]; then
+            pass "install-shellcheck: refuses a digest mismatch loudly, installs nothing (F28)"
+        else
+            fail "install-shellcheck: digest gate broken (rc=$_isc_evrc installed=$([ -e "$_isc/evilbin/shellcheck" ] && echo yes) tmp=$_isc_evtmp)"
+        fi
+        # warm-cache arm: a digest-matching cached tarball installs with
+        # NO network call -- the stub's invocation marker must stay
+        # absent (the #867 verify-and-noop model, tarball form).
+        rm -f "${_isc:?}/okstub/curl.ran"
+        cp "$_isc/okstub/curl.tarball" "$_isc/warmcache/shellcheck-v0.9.0.$_isc_plat.tar.xz"
+        # shellcheck disable=SC2086  # _isc_override is one KEY=VALUE word
+        PATH="$_isc/okstub:$PATH" SHELLCHECK_BIN_DIR="$_isc/warmbin" \
+            SHELLCHECK_CACHE_DIR="$_isc/warmcache" make install-shellcheck \
+            $_isc_override >"$_isc/warm.log" 2>&1
+        _isc_wrc=$?
+        if [ "$_isc_wrc" -eq 0 ] &&
+            [ "$("$_isc/warmbin/shellcheck" 2>/dev/null)" = "v9.9.9-stub" ] &&
+            [ ! -e "$_isc/okstub/curl.ran" ]; then
+            pass "install-shellcheck: warm cache installs without a network call (#867 model)"
+        else
+            fail "install-shellcheck: warm-cache skip broken (rc=$_isc_wrc curl-ran=$([ -e "$_isc/okstub/curl.ran" ] && echo yes))"
+        fi
+    fi
+    # darwin/arm64 hosts skip the behavioral arms above (the recipe
+    # refuses the platform before any fetch -- pinned below); shape pins
+    # run on every host: the platform digests, the upstream URL, the
+    # mktemp-random extraction temp, and the brew refusal.
+    _isc_nsha="$(grep -cE '^SHELLCHECK_SHA256_(linux|darwin)_(amd64|arm64) = [0-9a-f]{64}$' Makefile || true)"
+    if [ "$_isc_nsha" = 3 ]; then
+        pass "all three SHELLCHECK_SHA256_* platform pins present and well-formed (F28)"
+    else
+        fail "SHELLCHECK_SHA256_* platform pins: $_isc_nsha of 3 present/well-formed"
+    fi
+    check_live "install-shellcheck fetches the pinned upstream release" Makefile \
+        -qF 'koalaman/shellcheck/releases/download/v$(SHELLCHECK_VERSION)'
+    check_live "install-shellcheck extraction temp is mktemp-random (#1176 model)" Makefile \
+        -qF 'mktemp -d "$$bin/.shellcheck.tmp.XXXXXX"'
+    check_live "install-shellcheck darwin/arm64 refuses with the brew hint (#1269)" Makefile \
+        -qF 'brew install shellcheck'
 fi
 
 echo ""

@@ -322,7 +322,7 @@ check "status.sh has no migration-stamp section (legacy cleanup)" \
 echo ""
 echo "-- CI wiring (issue #123: exec bits live in the git index) --"
 git_mode() { git -C "$REPO" ls-files -s -- "$1" | cut -d' ' -f1; }
-check_live "test-unit.yml runs this test" "$TEST_YML" -Fq 'Run container backend tests'
+check_live "test-unit.yml runs this test (matrix group arm, #1269)" "$TEST_YML" -Fq './tests/unit/test-container-backend.sh'
 check "setup-container-backend is executed by path (git 100755)" \
     [ "$(git_mode files/opencode-permissions-kit-lib/bin/setup-container-backend)" = "100755" ]
 check "socket-check is executed by path (git 100755)" \
