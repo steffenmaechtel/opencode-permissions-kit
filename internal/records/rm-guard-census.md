@@ -98,12 +98,14 @@ recursion (`trap 'rm -f …' EXIT` is live command text, not prose).
 
 Corpus enumeration lives in the SUITE (59 files: .sh suffix or
 `#!/bin/sh` first line), never the tool. Discrimination: 26 member arms
-+ 21 non-member arms (the round-a B1/B2/B3/B5 additions: trap-head
-with a trailing rm leg, elif-condition behind an earlier `then`,
++ 21 non-member arms (the round-a additions, all eight: trap-head with
+a trailing rm leg, elif-condition behind an earlier `then`,
 pipeline consumed at its end, ||-consumed capture, while-condition,
-double-quoted trap action) + heredoc arms on scratch fixtures; guards
-rc 1 (no files) / rc 2 (unreadable — a shrunken corpus must fail
-loud). Round a B4's discrimination-power note: the comment-CUT rules
+double-quoted trap action, plus the two over-exemption CONTROLS —
+rmc24 then-body-with-elif-behind and rmc25 bare pipeline, the arms
+that pin the B2/B3 fixes' tightness) + heredoc arms on scratch
+fixtures; guards rc 1 (no files) / rc 2 (unreadable — a shrunken
+corpus must fail loud). Round a B4's discrimination-power note: the comment-CUT rules
 are pinned by the quoted-# and ${V#x} arms only — the apostrophe-
 comment and commented-handler arms are multi-masked coverage rows.
 Two latent residuals recorded (round a B6/B7, deliberately not done):
@@ -113,7 +115,12 @@ silently escape the corpus (zero live instances today; widen the rule
 when such a file lands), and the shebang probe reads the WORKTREE
 while the file list comes from the index — a tracked file deleted
 from the worktree drops from the corpus silently (the fail-loud fires
-only on a fully empty list).
+only on a fully empty list). Round b D2 (pre-existing, recorded): an
+rm in a MULTI-LINE compound condition (keyword on its own physical
+line) flags BARE although the compound consumes the rc — the joiner
+folds continuations, never compound keywords; zero live instances,
+loud-red failure mode only (docstring Skipped-shapes carries the same
+note).
 
 ## 6. The wave's numbers
 
@@ -127,7 +134,7 @@ only on a fully empty list).
   → "removal attempted" (the LEARNINGS-FOR-PR3 §2 audit — the die row
   behind the guarded rm must not assert the rm's outcome); round a A1
   tightened the trailing clause further ("the next run re-fetches" →
-  "a surviving file re-fails this pin on the next run" — the re-fetch
+  "a surviving file re-fails the pin on the next run" — the re-fetch
   claim was conditional on the removal).
 - 9 allowlist rows (the designed non-members, causes named in the
   suite): install-core.sh:2560/:3210/:3759, openchamber-core.sh:274,

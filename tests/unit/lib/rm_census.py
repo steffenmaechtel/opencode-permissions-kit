@@ -81,9 +81,17 @@ them): rm inside backticks (tokenizer sees a word token; the corpus
 carries backtick-rm only in comment prose), `eval`-string content,
 unparseable statements (tokenize returns None -- both passes failed),
 a case-arm PATTERN `rm)` (next token `)`) and a function DEFINITION
-named rm (next token `(`) -- neither is a command call site.
+named rm (next token `(`) -- neither is a command call site, and an rm
+in a MULTI-LINE compound condition (the keyword on its own physical
+line: `if\\n  rm -f x\\nthen`) flags BARE although the compound
+consumes the rc -- join_statements folds continuations, never compound
+keywords, so the rm arrives as a standalone statement and the keyword
+exemption never sees it; round b D2, pre-existing, zero live corpus
+instances, loud-red failure mode only).
 
-Output: one row per member,
+Output: one row per member STATEMENT (a statement with several
+members -- e.g. a trap action and a trailing leg -- yields one row;
+statement granularity, round b D1):
     BARE\\t<path>:<start-line>\\t<statement prefix>
 plus a stderr summary. rc 0 when every file was scanned (the census
 verdict is the ROW COUNT, read by the caller); rc 1 no files given (the
