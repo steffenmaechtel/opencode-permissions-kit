@@ -172,7 +172,7 @@ _kit_sums_fetch() {
     }
     _tmp_track "$_ksf_tmp"
     if ! curl -fsSL "$_ksf_url" -o "$_ksf_tmp" || [ ! -s "$_ksf_tmp" ]; then
-        rm -f "$_ksf_tmp"
+        rm -f "$_ksf_tmp" || true
         echo "error: could not fetch the integrity manifest from $_ksf_url (failed or empty) — aborting" >&2
         echo "       the ref may predate integrity manifests or the origin is broken;" >&2
         echo "       KIT_SHA_VERIFY=0 disables verification (pre-manifest pins)" >&2
@@ -180,7 +180,7 @@ _kit_sums_fetch() {
     fi
     # -v inverts: a rc 0 line selection means a NON-matching line exists.
     if grep -vEq '^[0-9a-f]{64}  (files/[A-Za-z0-9._/-]+|VERSION)$' "$_ksf_tmp"; then
-        rm -f "$_ksf_tmp"
+        rm -f "$_ksf_tmp" || true
         echo "error: integrity manifest from $_ksf_url is malformed (expected sha256sum lines) — aborting" >&2
         return 1
     fi
@@ -193,7 +193,7 @@ _kit_sums_fetch() {
     # reclaimed by the EXIT trap in every shipped flow — in a trap-less
     # context it would leak, which is what the arm's rm -f covers.
     if ! mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"; then
-        rm -f "$_ksf_tmp"
+        rm -f "$_ksf_tmp" || true
         # Display twin (#1076 pr 2, the Tier-B echo family — this file's
         # class comment): the values below are kit-internal on terminal
         # rows. Read-backs the operator must see faithfully (mktemp
@@ -385,7 +385,7 @@ fetch_kit() {
         }
         _tmp_track "$_fk_tmp"
         if ! curl -fsSL "$_fk_url" -o "$_fk_tmp" || [ ! -s "$_fk_tmp" ]; then
-            rm -f "$_fk_tmp"
+            rm -f "$_fk_tmp" || true
             # Display twin (#1076 pr 2 — the class comment at the _ksf_base
             # row): the mixed census row (sweep find, the ledger's boundary
             # decision 2) — the $f operand joins the twin set; $_fk_url
@@ -398,12 +398,12 @@ fetch_kit() {
         # Integrity gate (issue #478): the staged temp must match the
         # manifest before it is moved into the fetch tree.
         if [ -n "${_fk_sums:-}" ] && ! _kit_sums_check "$_fk_tmp" "$f" "$_fk_sums"; then
-            rm -f "$_fk_tmp"
+            rm -f "$_fk_tmp" || true
             return 1
         fi
         chmod 644 "$_fk_tmp"
         if ! mv "$_fk_tmp" "$_fk_dst"; then
-            rm -f "$_fk_tmp"
+            rm -f "$_fk_tmp" || true
             # Display twin (#1076 pr 2 — the fetching-row twin above; A4).
             _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
             echo "error: could not stage $_f_disp into the fetch tree — aborting" >&2
