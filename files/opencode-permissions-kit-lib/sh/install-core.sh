@@ -1777,7 +1777,7 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
                 else
                     ui_warn "mkcert CA reuse from $_src_label_disp FAILED — removing the partial copy, falling back to a new CA."
                     sudo rm -f "${caroot:?}/rootCA.pem" "${caroot:?}/rootCA-key.pem" || true
-                    log "mkcert CA reuse FAILED (source: $src_label) — partial copy removed"
+                    log "mkcert CA reuse FAILED (source: $src_label) — partial copy cleanup attempted"
                     # The elif below no longer applies once this branch ran — do
                     # the new-CA fallback here, and VERIFY it: a failed step above
                     # may have left $caroot root-owned (mkcert -install as the
@@ -1794,6 +1794,10 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
                         ui_warn "no mkcert CA exists at $_caroot_disp after the fallback""\
  — ddev HTTPS will use an untrusted or no certificate. Install mkcert or copy your CA to $_caroot_disp and re-run."
                         log "mkcert CA fallback produced no CA at $caroot"
+                    elif [ ! -f "$caroot/rootCA-key.pem" ]; then
+                        ui_warn "the mkcert CA at $_caroot_disp is missing its key (rootCA-key.pem)""\
+ — a partial pair survived the cleanup; ddev HTTPS may fail — remove the pair or copy a complete CA and re-run."
+                        log "mkcert CA fallback left a keyless cert at $caroot"
                     fi
                 fi
             elif command -v mkcert >/dev/null 2>&1; then
@@ -3858,7 +3862,9 @@ do_deploy_phase() {
         fi
         # Explicit rc propagation (issue #371 A4R): the trailing rm must
         # not mask staged_write's exit status for a future tested-context
-        # caller — today's bare calls abort under set -e either way.
+        # caller — the calls are #1211-guarded cleanups (a failing rm
+        # never ends the phase with rm's rc); the returns below carry
+        # staged_write's rc alone.
         if staged_write 664 "$OPENCODE_USER:$OPENCODE_GROUP" "$_oic_tmp" \
             /home/opencode/.config/opencode/opencode.jsonc; then
             rm -f "$_oic_tmp" || true

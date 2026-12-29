@@ -782,21 +782,28 @@ fi
 # The mktemp-failure arm's cleanup rm is guarded (#1211, the pr-1209 a B1
 # class): inside a failure arm under set -eu a failing simple command kills
 # the run — an unguarded rm collapses the arm's designed render+rc contract
-# (warn + return 0) into rm's rc. This drive FORCES the rm to fail: the
-# mktemp stub succeeds once (staging the survivor temp under a dir it then
-# chmod 000s) and fails the second call — the _fshw_err arm — so the arm's
-# rm cannot unlink (rm needs the directory's write bit). Without the guard
-# the sh -c dies at the rm and the warn needle never prints.
+# (warn + return 0) into rm's rc. This drive FORCES the rm to fail without
+# any DAC games (root-proof by construction): the mktemp stub succeeds once
+# by planting the survivor temp as a DIRECTORY — `rm -f` refuses a
+# directory operand (rc 1, "Is a directory") whatever the uid — and fails
+# every later call through its designed exit 1, driving the _fshw_err arm.
+# Without the guard the sh -c dies at the rm and the warn needle never
+# prints. The needle text is shared with the scan-failed arm's render; the
+# leg discrimination lives in the stub sequencing — the first mktemp call
+# always succeeds on the fresh marker, so the first arm is unreachable in
+# this drive, and only the guarded arm can render.
 HG13B1BIN="$WORK/healsudochatter-b1-bin"
 mkdir -p "$HG13B1BIN/stage"
 cat >"$HG13B1BIN/mktemp" <<EOF
 #!/bin/sh
-# test stub: mktemp succeeds exactly once (the survivor temp under the
-# stage dir, which goes 000 after creation — unlink needs the dir's
-# write bit) and fails every later call, driving the _fshw_err arm.
+# test stub: mktemp succeeds exactly once (the survivor planted as a
+# DIRECTORY — rm -f refuses a directory operand whatever the uid) and
+# fails every later call through the designed exit 1, driving the
+# _fshw_err arm. The marker lives in the stage dir, whose mode stays
+# normal — the [ -e ] probe sees it on every call, and the suite's own
+# EXIT trap cleans the tree without a mode dance.
 if [ ! -e "$HG13B1BIN/stage/out" ]; then
-    : >"$HG13B1BIN/stage/out"
-    chmod 000 "$HG13B1BIN/stage"
+    mkdir "$HG13B1BIN/stage/out"
     printf '%s\n' "$HG13B1BIN/stage/out"
 else
     exit 1
@@ -806,7 +813,6 @@ chmod 755 "$HG13B1BIN/mktemp"
 HG13B1OUT="$(FS_SUDO="" PATH="$HG13B1BIN:$PATH" \
     sh -c 'set -eu; . "$1" && _fsb_heal_hookwarn "$2/.git"' \
     _ "$LIB" "$HG13/proj" 2>&1 || true)"
-chmod 755 "$HG13B1BIN/stage"
 _b1_head="$(printf '%s\n' "$HG13B1OUT" | head -2)"
 if printf '%s\n' "$HG13B1OUT" | grep -qF 'hooks not scanned in'; then
     pass "heal: the mktemp arm renders its warn through a failing cleanup rm (#1211)"
