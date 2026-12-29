@@ -49,24 +49,29 @@ concurrency:
   cancel-in-progress: true
 
 # Job split (#1269, measured 2026-12-29): the single sequential `unit`
-# job (3m43s over ~70 per-suite steps) is split into `unit-gate` — the
+# job (3m43s over 63 per-suite steps) is split into `unit-gate` — the
 # fixed preflight: version, host tools, lint, python, tsx, and the
 # format-gate pins (the one suite that executes the shfmt binary, so
 # the toolchain lives where the gates run it) — and `unit-suites`, a
 # matrix whose 8 legs run balanced suite groups in parallel (group
 # weights = the per-suite CI timings of run #2205; g1 carries the 27s
 # single-suite floor, test-rules-meta). Every job gets a fresh 4-vCPU
-# VM, so the legs remove the single-job CPU contention: 50s measured
-# run wall (experiment run 52563572549) vs 3m43s sequential. fail-fast
+# VM, so the legs remove the single-job CPU contention: 50s experiment
+# run wall (run 52563572549 — its pin legs ran red, so that wall is a
+# lower bound) and 54s on this branch's first green run (52570303352)
+# vs 3m43s sequential. fail-fast
 # stays OFF: one red leg never hides the others (the sequential form
 # stopped at the first failing step). Group membership is pinned by
 # tests/unit/test-workflows.sh — every suite on disk must appear in
-# exactly one arm. shellcheck installs as a pinned, digest-verified
-# tarball (make install-shellcheck, the install-shfmt pattern, #867/
-# #485 F28): the old apt step cost 9-18s of apt-get update for a
-# binary the runner image already carried at the same version (0.9.0 —
-# parity pin, deliberate; a newer shellcheck can redden the lint gate
-# over code this pin never saw).
+# exactly one arm or gate step, and the matrix value list and the case
+# arm labels are pinned to carry the same set (a drift reds either the
+# parity pin or, at runtime, the default arm below). shellcheck
+# installs as a pinned, digest-verified tarball (make
+# install-shellcheck, the install-shfmt pattern, #867/#485 F28): the
+# old apt step cost 9-18s of apt-get update for a binary the runner
+# image already carried at the same version (0.9.0 — parity pin,
+# deliberate; a newer shellcheck can redden the lint gate over code
+# this pin never saw).
 
 jobs:
   unit-gate:
@@ -276,5 +281,10 @@ jobs:
               ./tests/unit/test-line-length.sh
               ./tests/unit/test-string-continuations.sh
               ./tests/unit/test-workflows.sh
+              ;;
+            *)
+              echo "error: no case arm for matrix group '${{ matrix.group }}' --" >&2
+              echo "        the matrix value list and the case arms drifted (#1271 a A1)" >&2
+              exit 1
               ;;
           esac

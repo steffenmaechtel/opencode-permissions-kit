@@ -162,6 +162,46 @@ else
     [ -n "$_dups" ] && printf '         duplicated across arms: %s\n' "$(printf '%s ' $_dups)"
 fi
 
+# Parity pin (#1271 a A1): the matrix VALUE list and the case arm
+# LABELS must carry the same set, both directions -- the coverage
+# checks above read the file's arm lines and cannot see the value
+# list: an arm without a matrix entry never runs (its suites count as
+# covered, the D20 silent-skip class), and a matrix value without an
+# arm greens an empty leg (the runtime default arm catches that one
+# late; this pin reds both at review time). The workflow's growth
+# comment invites g9, g10... -- the half-edit must redden HERE.
+matrix_group_values() {
+    # $1 = workflow file; the matrix group values on stdout, sorted.
+    live_src "$1" | sed -n 's/^[[:space:]]*group: \[\(.*\)\][[:space:]]*$/\1/p' |
+        tr ',' '\n' | sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' | sort
+}
+matrix_arm_labels() {
+    # $1 = workflow file; the case arm labels on stdout, sorted.
+    live_src "$1" | sed -n 's/^[[:space:]]*\(g[0-9][0-9]*\))[[:space:]]*$/\1/p' | sort
+}
+TMP_VALS="$(work_new_file)" || {
+    echo "workflows tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+TMP_LBL="$(work_new_file)" || {
+    echo "workflows tests: scratch creation failed (TMPDIR=${TMPDIR:-unset})" >&2
+    exit 1
+}
+matrix_group_values "$WF_TEST" >"$TMP_VALS"
+matrix_arm_labels "$WF_TEST" >"$TMP_LBL"
+_novalue="$(comm -23 "$TMP_VALS" "$TMP_LBL")"
+_nolabel="$(comm -13 "$TMP_VALS" "$TMP_LBL")"
+_lbldups="$(uniq -d <"$TMP_LBL")"
+if [ -z "$_novalue" ] && [ -z "$_nolabel" ] && [ -z "$_lbldups" ] && [ -s "$TMP_VALS" ]; then
+    pass "test-unit.yml: matrix values and case arm labels carry the same set (#1271 a A1)"
+else
+    fail "test-unit.yml: matrix/arm label parity broken (#1271 a A1):"
+    [ -n "$_novalue" ] && printf '         value without arm: %s\n' "$(printf '%s ' $_novalue)"
+    [ -n "$_nolabel" ] && printf '         arm without value: %s\n' "$(printf '%s ' $_nolabel)"
+    [ -n "$_lbldups" ] && printf '         duplicated arm label: %s\n' "$(printf '%s ' $_lbldups)"
+    [ ! -s "$TMP_VALS" ] && printf '         matrix group list not found (shape drift)\n'
+fi
+
 # Makefile test: chain parity (review #398 a F8): the CI side is pinned
 # above; this is the LOCAL make-test side -- a suite wired into the
 # workflow but missing from the test: chain runs in CI yet never under a

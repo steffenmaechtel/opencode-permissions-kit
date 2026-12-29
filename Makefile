@@ -654,7 +654,13 @@ install-shfmt:
 # stale-temp sweep is age-guarded (the shfmt review-c F3 shape): only
 # temps older than 30 minutes match, so a concurrent run's in-flight
 # temp is never swept. Symlink rechecks pair the fetch/mv windows (the
-# #1176/#976 discipline). CI runs it every gate job; contributor hosts
+# #1176/#976 discipline); the --version exec between the chmod and
+# the pre-mv recheck reads the temp under the same recheck-1 gate --
+# its act-to-act window is the disclosed house residual (#1256 a S1,
+# the install-shfmt shape), and the tar extraction reads the tarball
+# after its digest -- the verify-then-use gap the twins carry as the
+# house-accepted digest-then-exec shape, disclosed here for shellcheck
+# too (#1271 a B6/B7). CI runs it every gate job; contributor hosts
 # may keep their distro shellcheck -- make lint pins no shellcheck
 # version (only shfmt's), the 0.9.0 pin buys the CI lane behavior
 # parity.
