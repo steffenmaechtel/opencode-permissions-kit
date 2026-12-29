@@ -313,14 +313,13 @@ For each issue in the batch:
    trigger and the med-tier opening use — no new constant); C →
    `size:L` (the split plan is the size signal; #1211's 3-PR split
    is the reference shape); D and E add `triaged` only — D suggests
-   closing, E cannot start (E: no size while blocked; once resolved,
-   the size lands only via a follow-up triage the maintainer
-   commissions by naming the issue — the batch query skips
-   `triaged` issues by design, and the follow-up COMPLETES the E
-   comment's missing arm, it never re-triages the issue; an E closed
-   without a follow-up simply commissions without a size signal). A borderline
-   estimate straddling the ~150 line is a maintainer question, not
-   a coin flip: ask in the session chat and post the answer's size.
+   closing, E cannot start (E: no size while blocked, and none is
+   owed once the blocker resolves — a resolved E commissions on the
+   E comment's recorded inventory and cost note; a maintainer who
+   wants the tracker signal can hand-set one, the set-or-swap arm at
+   the end of this step). A borderline estimate straddling the
+   ~150 line is a maintainer question, not a coin flip: ask in the
+   session chat and post the answer's size.
    The one size-label CHANGE a session may make is that steering
    while it is live — a maintainer-agreed swap (`gh issue edit
    --remove-label … --add-label …`), recorded in the verdict
@@ -329,8 +328,9 @@ For each issue in the batch:
    disagreement with the fresh estimate rides the Notes line too.
    Once the session has ended, no relabeling case exists: the label
    is the triage-time estimate — a wave landing smaller or larger
-   than estimated does not correct it — the maintainer may swap it
-   while the issue is open, and a closed issue stays as filed.
+   than estimated does not correct it — the maintainer may set or
+   swap it while the issue is open, and a closed issue stays as
+   filed.
 
 ## The verdict comment contract
 
