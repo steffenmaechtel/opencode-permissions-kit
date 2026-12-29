@@ -2456,10 +2456,16 @@ update_finalize_ddev_stamp() {
     if [ -z "$_ddev_probe" ]; then
         _ddev_bin=""
         for _ddev_cand in "$(command -v ddev 2>/dev/null || true)" /usr/local/bin/ddev /usr/bin/ddev; do
-            [ -n "$_ddev_cand" ] && [ -x "$_ddev_cand" ] && {
-                _ddev_bin="$_ddev_cand"
-                break
-            }
+            # Absolute-value gate (issue #1205, the #1120 family
+            # shape): only an absolute candidate feeds the probes — a
+            # relative command -v hit would classify against this
+            # process's CWD.
+            case "$_ddev_cand" in
+                /*) [ -x "$_ddev_cand" ] && {
+                    _ddev_bin="$_ddev_cand"
+                    break
+                } ;;
+            esac
         done
         if [ -n "$_ddev_bin" ]; then
             # pr-309 b M1 (consistency): root-run fallback probe — root never

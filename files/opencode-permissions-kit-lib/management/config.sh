@@ -1294,10 +1294,16 @@ container_backend_apply() {
     if [ "$new_backend" = "docker-rootless" ]; then
         _cand_bin=""
         for _cand in "$(command -v ddev 2>/dev/null || true)" /usr/local/bin/ddev /usr/bin/ddev; do
-            [ -n "$_cand" ] && [ -x "$_cand" ] && {
-                _cand_bin="$_cand"
-                break
-            }
+            # Absolute-value gate (issue #1205, the #1120 family
+            # shape): only an absolute candidate feeds the probes — a
+            # relative command -v hit would classify against this
+            # process's CWD.
+            case "$_cand" in
+                /*) [ -x "$_cand" ] && {
+                    _cand_bin="$_cand"
+                    break
+                } ;;
+            esac
         done
         if [ -n "$_cand_bin" ]; then
             # issue #279 (pr-309 a M3): neutral cwd — same walk, same

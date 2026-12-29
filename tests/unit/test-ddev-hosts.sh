@@ -264,6 +264,12 @@ if live_src "$HOSTS" | grep -qF '"$dha_bin" hostname "$1" 127.0.0.1' &&
 else
     fail "add runs ddev hostname <name> 127.0.0.1 (ddev native UAC flow, via _dha_hostname)"
 fi
+# absolute-value gate (issue #1205, the #1120 family shape): a relative
+# command -v hit is never adopted (its [ -x ] consult would classify
+# against this process's CWD) — non-absolute falls to the standard
+# locations, absent stays the not-installed refusal.
+check_live "ddev-hosts resolution: only an absolute PATH hit is adopted (#1205)" \
+    "$HOSTS" -qF '/*) [ -x "$dha_bin" ] || dha_bin="" ;;'
 if live_src "$HOSTS" | grep -qF 'sudo -u "$dha_dev" env HOME="$dha_dev_h"' &&
     live_src "$HOSTS" | grep -qF "sh -c 'cd / && exec" &&
     live_src "$HOSTS" | grep -qF 'cannot resolve the home of' &&

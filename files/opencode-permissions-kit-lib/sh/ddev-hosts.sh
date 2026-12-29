@@ -350,6 +350,14 @@ ddev_hosts_add() {
     fi
 
     dha_bin="$(command -v ddev 2>/dev/null || true)"
+    # Absolute-value gate (issue #1205, the #1120 family shape): a
+    # relative command -v hit is never adopted — classifying it via
+    # [ -x ] would consult this process's CWD; non-absolute falls to
+    # the standard locations, absent stays the not-installed refusal.
+    case "$dha_bin" in
+        /*) [ -x "$dha_bin" ] || dha_bin="" ;;
+        *) dha_bin="" ;;
+    esac
     [ -n "$dha_bin" ] || { [ -x /usr/local/bin/ddev ] && dha_bin=/usr/local/bin/ddev; }
     [ -n "$dha_bin" ] || { [ -x /usr/bin/ddev ] && dha_bin=/usr/bin/ddev; }
     [ -n "$dha_bin" ] || {

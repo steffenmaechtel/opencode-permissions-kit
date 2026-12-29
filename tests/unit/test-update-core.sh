@@ -511,6 +511,12 @@ else
     fi
 fi
 
+# the candidate-loop absolute-value gate (issue #1205, the #1120 family
+# shape): only an absolute candidate feeds the loop's [ -x ] probe — a
+# relative command -v hit would classify against this process's CWD.
+check_live "ddev stamp probe loop: only an absolute candidate feeds the probe (#1205)" \
+    "$LIB" -qF '/*) [ -x "$_ddev_cand" ] && {'
+
 # --- 16. pairing guard (#413): a version-skewed entry/lib pairing dies loud ----------
 # The resolver (section 3) dies loud on a missing FILE; the guard closes
 # the missing-FUNCTION twin — a core missing one renamed/newly-added

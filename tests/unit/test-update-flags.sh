@@ -1419,12 +1419,23 @@ fi
 _dh_block="$(sed -n '/^DEFAULT_HOME=""$/,/^fi$/p' "$UPDATE")"
 if [ "$(printf '%s\n' "$_dh_block" | wc -l | tr -d ' ')" -gt 2 ]; then
     pass "DEFAULT_HOME resolution block extractable from update.sh"
+    # getent rides a PATH FILE (the stub reads the exported DH_HOME, so
+    # one file serves both arms): the block's health gate (#1205)
+    # refuses a bare-name command -v result (never a verdict), so the
+    # old getent() function stub stopped passing it — a PATH file
+    # resolves ABSOLUTE and the gate keeps executing for real.
+    mkdir -p "$WORK/dhbin"
+    cat >"$WORK/dhbin/getent" <<'EOF'
+#!/bin/sh
+[ -n "$DH_HOME" ] && printf 'x:x:1000:1000::%s:/bin/sh\n' "$DH_HOME"
+EOF
+    chmod 755 "$WORK/dhbin/getent"
     _dh_arm() {
         (
             DEFAULT_USER="$1"
             DH_HOME="$2"
             export DEFAULT_USER DH_HOME
-            getent() { [ -n "$DH_HOME" ] && printf 'x:x:1000:1000::%s:/bin/sh\n' "$DH_HOME"; }
+            PATH="$WORK/dhbin:$PATH"
             eval "$_dh_block"
             # Sentinel prefix: a command substitution strips trailing
             # newlines, so the conf-emptied arm's empty DEFAULT_HOME
@@ -1456,6 +1467,33 @@ if [ "$(printf '%s\n' "$_dh_block" | wc -l | tr -d ' ')" -gt 2 ]; then
     else
         fail "conf-emptied DEFAULT_USER arm drifted (rc=$_rc out=$_out) (#1047)"
     fi
+    # hostile-cwd arm (issue #1205, the #1117 b-M1 idiom): the block
+    # evals FROM a hostile scratch cwd whose bin/ carries a plain 755
+    # getent with PATH="bin" (a RELATIVE component). The gate must
+    # refuse fail-closed BEFORE the by-name `getent passwd` resolves —
+    # pre-fix the block ran the resolution FIRST, so the planted binary
+    # executed (the marker) and only the error text differed.
+    mkdir -p "$WORK/uh-cwd/bin"
+    printf '#!/bin/sh\n: >"%s"\n' "$WORK/uh-planted-marker" >"$WORK/uh-cwd/bin/getent"
+    chmod 755 "$WORK/uh-cwd/bin/getent"
+    _rc=0
+    _out=$(cd "$WORK/uh-cwd" && DEFAULT_USER="hku-dh" sh -c '
+        # PATH replaces INSIDE the body, never as the driver prefix
+        # (tests/AGENTS.md controlled-PATH rule).
+        PATH="bin"
+        eval "$1"
+        printf "DEFAULT_HOME=[%s]\n" "$DEFAULT_HOME"
+        exit 0
+    ' _ "$_dh_block" 2>&1) || _rc=$?
+    if [ "$_rc" -eq 1 ] &&
+        printf '%s' "$_out" | grep -q 'getent is required' &&
+        [ ! -e "$WORK/uh-planted-marker" ]; then
+        pass "hostile-cwd planted getent: the gate refuses before any by-name execution (#1205)"
+    else
+        fail "hostile-cwd planted getent arm drifted (rc=$_rc out=$_out marker=$([ -e "$WORK/uh-planted-marker" ] && echo present || echo absent)) (#1205)"
+    fi
+    check_live "update.sh getent gate: only an absolute path feeds the probe (#1205)" \
+        "$UPDATE" -qF '/*) [ -x "$_uh_bin" ] && _uh_ok=1 ;;'
 else
     fail "DEFAULT_HOME resolution block extractable from update.sh (#1047)"
 fi

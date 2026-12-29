@@ -2456,6 +2456,17 @@ check_live "config.sh wires the bind-mounts switch on backend changes" \
     "$CONFIG_SH" \
     -q 'ddev_rootless_bindmounts "$OPENCODE_USER"'
 
+# --- 9b. the #1205 absolute-value gates (the #1120 family shape) -------------------
+# Tripwires over the three sibling resolution sites the wave gated: a
+# relative command -v hit classifies (and later executes) against this
+# process's CWD, so only an absolute candidate/probe operand passes.
+check_live "migrate bin resolution: only an absolute candidate feeds the probes (#1205)" \
+    "$MIG" -qF '/*) [ -f "$dm_c" ] && [ -x "$dm_c" ] && {'
+check_live "bindmounts recheck: only an absolute bin feeds the probe (#1205)" \
+    "$HAND" -qF '/*) [ -x "$drb_bin" ] || return 2 ;;'
+check_live "config.sh bin loop: only an absolute candidate feeds the probe (#1205)" \
+    "$CONFIG_SH" -qF '/*) [ -x "$_cand" ] && {'
+
 # --- 10. partial-export hardening (production finding: 1 of 12) --------------------
 # Registry fixture preserving the SHAPES of a real-world production
 # report (mixed case, digits, dashes, underscores, dotted domain names,

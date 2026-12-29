@@ -231,11 +231,18 @@ fi
 # sane default PATH), then the two standard locations. Never a kit shim.
 DDEV=""
 for cand in "$(command -v ddev 2>/dev/null || true)" /usr/local/bin/ddev /usr/bin/ddev; do
-    [ -n "$cand" ] || continue
-    if [ -x "$cand" ]; then
-        DDEV="$cand"
-        break
-    fi
+    # Absolute-value gate (issue #1205, the #1120 family shape): a
+    # relative PATH hit is never adopted — classifying it via [ -x ]
+    # (and EXECUTING it below, the kit's one direct exec of a
+    # PATH-resolved binary) would resolve against this process's CWD;
+    # the standard locations are the designed fallbacks and the
+    # refusal stays deterministic.
+    case "$cand" in
+        /*) [ -x "$cand" ] && {
+            DDEV="$cand"
+            break
+        } ;;
+    esac
 done
 if [ -z "$DDEV" ]; then
     echo "ddev-as-opencode: ddev is not installed. Install ddev >= 1.25 and re-run." >&2
