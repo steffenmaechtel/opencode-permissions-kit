@@ -309,13 +309,19 @@ check_live "install binary-installed log renders the home twin (#1068 b B4)" \
 # row + the raw byte's absence.
 _A1_HOME="$WORK/a1home/agentx$(printf '\033')y"
 mkdir -p "$_A1_HOME"
+# getent rides a PATH FILE (baked with the ESC home verbatim — printf
+# substitution carries the byte into the stub body): the resolver's
+# health gate (#1205) refuses a bare-name command -v result, so the
+# drive's old getent() function stub stopped passing it.
+mkdir -p "$WORK/a1bin"
+printf '#!/bin/sh\nprintf "%%s" "%s"\n' "$_A1_HOME" >"$WORK/a1bin/getent"
+chmod 755 "$WORK/a1bin/getent"
 _a1_rc=0
 _a1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a1-dev OPENCODE_USER=a1-agent \
     sh -c '
+        PATH="$3:$PATH"
         banner() { :; }
         confirm() { return 0; }
-        A1H="$2"
-        getent() { printf "%s" "$A1H"; }
         sudo() { :; }
         mkdir() { :; }
         log() { printf "log: %s\n" "$*"; }
@@ -327,7 +333,7 @@ _a1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a1-dev OPENCODE_USER=a1-agent \
         _root_user_gate() { :; }
         . "$1"
         do_plan_phase
-    ' _ "$LIB" "$_A1_HOME" </dev/null 2>&1)" || _a1_rc=$?
+    ' _ "$LIB" "$_A1_HOME" "$WORK/a1bin" </dev/null 2>&1)" || _a1_rc=$?
 _A1_SCRUB="$WORK/a1home/agentx?y"
 if printf '%s' "$_a1_out" | grep -qF "backup skipped: no global gitconfig for 'a1-agent' (checked" &&
     printf '%s' "$_a1_out" | grep -qF "$_A1_SCRUB/.gitconfig and $_A1_SCRUB/.config/git/config — neither exists" &&
@@ -483,6 +489,65 @@ if command -v bash >/dev/null 2>&1; then
 else
     echo "  SKIP  broken-getent arm needs bash (shell-family pin) (#1047)"
 fi
+# hostile-cwd arm (issue #1205, the #1117 b-M1 idiom): the run happens
+# FROM a hostile scratch cwd whose bin/ carries a plain 755 getent with
+# PATH="bin" (a RELATIVE component) — command -v answers bin/getent and
+# the pre-fix */* arm classified the [ -x ] hit against this cwd, so
+# the refusal was skipped and the planted binary answered the pipeline.
+# The gate must refuse fail-closed AND the planted binary must never
+# EXECUTE (marker-file proof): pre-fix both legs read wrong (the
+# "cannot resolve" row rendered and the marker existed).
+mkdir -p "$_gw_w/hostile-cwd/bin"
+printf '#!/bin/sh\n: >"%s"\n' "$_gw_w/idhr-planted-marker" >"$_gw_w/hostile-cwd/bin/getent"
+chmod 755 "$_gw_w/hostile-cwd/bin/getent"
+_idhr_rc=0
+_idhr_out=$(cd "$_gw_w/hostile-cwd" && sh -c '
+    # PATH replaces INSIDE the body, never as the driver prefix: a
+    # PATH="bin" assignment prefix would steer the lookup of sh itself
+    # (the tests/AGENTS.md controlled-PATH rule, rc 127 at the driver
+    # line).
+    PATH="bin"
+    . "$1"
+    ui_error() { echo "ui_error: $*"; }
+    log() { echo "log: $*"; }
+    install_dev_home_resolve "octest"
+    exit 0
+' _ "$LIB" 2>&1) || _idhr_rc=$?
+if [ "$_idhr_rc" -eq 1 ] &&
+    printf '%s' "$_idhr_out" | grep -q 'getent is required' &&
+    [ ! -e "$_gw_w/idhr-planted-marker" ]; then
+    pass "hostile-cwd planted getent: fail-closed refusal, planted binary never executed (#1205)"
+else
+    fail "hostile-cwd planted getent arm drifted (rc=$_idhr_rc out=$_idhr_out marker=$([ -e "$_gw_w/idhr-planted-marker" ] && echo present || echo absent)) (#1205)"
+fi
+# bare-name arm (issue #1205, the triage's held decision): a getent
+# SHELL FUNCTION makes command -v answer the bare name — a non-verdict
+# under the gate (builtins/functions are never the required binary),
+# so the resolver refuses before the function could answer. Pre-fix the
+# *) leg passed the function through and DEV_HOME got its answer.
+_idhr_rc=0
+_idhr_out=$(sh -c '
+    . "$1"
+    ui_error() { echo "ui_error: $*"; }
+    log() { echo "log: $*"; }
+    getent() { printf "octest:x:1000:1000::/home/planted-answer:/bin/sh\n"; }
+    install_dev_home_resolve "octest"
+    exit 0
+' _ "$LIB" 2>&1) || _idhr_rc=$?
+if [ "$_idhr_rc" -eq 1 ] &&
+    printf '%s' "$_idhr_out" | grep -q 'getent is required' &&
+    ! printf '%s' "$_idhr_out" | grep -q 'planted-answer'; then
+    pass "bare-name getent (shell function): the non-verdict refuses, the function never answers (#1205)"
+else
+    fail "bare-name getent arm drifted (rc=$_idhr_rc out=$_idhr_out) (#1205)"
+fi
+# the #1205 family gates, static tripwires (construct presence): the
+# behavioral arms above pin the resolver's verdict; these pin the two
+# DDEV gate shapes so a reverted gate reds here too.
+check_live "ddev root-probe gate: only an absolute DDEV_BIN feeds the probe (#1205)" \
+    "$LIB" -qF '/*) [ -x "$DDEV_BIN" ] || DDEV_BIN="" ;;'
+check_live "ddev DEV-twin gate: only an absolute DDEV_BIN_DEV feeds the probe (#1205)" \
+    "$LIB" -qF '/*) [ -x "$DDEV_BIN_DEV" ] || DDEV_BIN_DEV="" ;;'
 # the plan phase wires the resolver (presence-of-CALL, anchored — the
 # bare name would also match the definition; the description claims
 # presence of the call, #493 a C4)
@@ -531,6 +596,14 @@ for _kt in curl setfacl; do
 done
 printf '#!/bin/sh\ncase "$1" in version) echo "ddev version v1.25.9" ;; esac\n' >"$WORK/k1071bin/ddev"
 chmod 755 "$WORK/k1071bin/ddev"
+# The getent stub is a PATH FILE, not a shell function: the resolver's
+# health gate (#1205) refuses a bare-name command -v result (never a
+# verdict), so the drives' old getent() function stubs stopped passing
+# it — a PATH file resolves ABSOLUTE and the gate keeps executing for
+# real. Per-user answers mirror the passwd-db shape the phase queries.
+printf '#!/bin/sh\ncase "$2" in\n    a2-dev|a2-agent) printf "%%s" "%s" ;;\n    a3-dev|a3-agent) printf "%%s" "%s" ;;\nesac\n' \
+    "$WORK/a2home" "$WORK/a3home" >"$WORK/k1071bin/getent"
+chmod 755 "$WORK/k1071bin/getent"
 # Drive M2-a: --projects operator argv. PROJECTS_ARG_SPACED=true also
 # fires the whitespace hint — BOTH rows must render the twin (the exit 1
 # arm makes rc 1 part of the contract).
@@ -542,8 +615,6 @@ _a2_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent SUDO_USE
         PATH="$4:$PATH"
         banner() { :; }
         confirm() { return 0; }
-        A2H="$2"
-        getent() { printf "%s" "$A2H"; }
         sudo() { :; }
         mkdir() { :; }
         _tmp_track() { :; }
@@ -586,8 +657,6 @@ _a3_out="$(DEFAULT_USER=a3-dev OPENCODE_USER=a3-agent SUDO_USER=a3-dev \
         confirm() { return 0; }
         ui_confirm() { return 0; }
         ui_menu() { echo "1"; }
-        A3H="$2"
-        getent() { printf "%s" "$A3H"; }
         sudo() { :; }
         mkdir() { :; }
         _tmp_track() { :; }
@@ -652,8 +721,6 @@ _cb_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent SUDO_USE
         PATH="$4:$PATH"
         banner() { :; }
         confirm() { return 0; }
-        A2H="$2"
-        getent() { printf "%s" "$A2H"; }
         sudo() { :; }
         mkdir() { :; }
         _tmp_track() { :; }
@@ -690,12 +757,22 @@ fi
 # carries the root word). Assert per drive: rc 1, the arm's named
 # ui_error row, the OTHER arm's row absent, and no success row (the phase
 # aborts before the "Backup directory:" echo).
+# getent rides a PATH FILE (quoted-heredoc literal body — the passwd
+# line stays verbatim): the resolver's health gate (#1205) refuses a
+# bare-name command -v result, so the drives' old getent() function
+# stubs stopped passing it.
+mkdir -p "$WORK/pbin"
+cat >"$WORK/pbin/getent" <<'EOF'
+#!/bin/sh
+printf 'a2-dev:x:1000:1000::/home/a2-dev:/bin/sh\n'
+EOF
+chmod 755 "$WORK/pbin/getent"
 _p1_rc=0
 _p1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent \
     sh -c '
+        PATH="$2:$PATH"
         banner() { :; }
         confirm() { return 0; }
-        getent() { printf 'a2-dev:x:1000:1000::/home/a2-dev:/bin/sh\n'; }
         sudo() { :; }
         mkdir() { case "$*" in *opencode-permissions-kit*) return 1 ;; *) return 0 ;; esac; }
         log() { :; }
@@ -707,7 +784,7 @@ _p1_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent \
         _root_user_gate() { :; }
         . "$1"
         do_plan_phase
-    ' _ "$LIB" </dev/null 2>&1)" || _p1_rc=$?
+    ' _ "$LIB" "$WORK/pbin" </dev/null 2>&1)" || _p1_rc=$?
 if [ "$_p1_rc" -eq 1 ] &&
     printf '%s' "$_p1_out" | grep -qF "ui_error: cannot create the backup root" &&
     ! printf '%s' "$_p1_out" | grep -qF "cannot create the backup directory" &&
@@ -719,9 +796,9 @@ fi
 _p2_rc=0
 _p2_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent \
     sh -c '
+        PATH="$2:$PATH"
         banner() { :; }
         confirm() { return 0; }
-        getent() { printf 'a2-dev:x:1000:1000::/home/a2-dev:/bin/sh\n'; }
         sudo() { :; }
         mkdir() { case "$*" in *install-*) return 1 ;; *opencode-permissions-kit*) return 0 ;; *) return 0 ;; esac; }
         log() { :; }
@@ -733,7 +810,7 @@ _p2_out="$(SKIP_PROMPTS=true DEFAULT_USER=a2-dev OPENCODE_USER=a2-agent \
         _root_user_gate() { :; }
         . "$1"
         do_plan_phase
-    ' _ "$LIB" </dev/null 2>&1)" || _p2_rc=$?
+    ' _ "$LIB" "$WORK/pbin" </dev/null 2>&1)" || _p2_rc=$?
 if [ "$_p2_rc" -eq 1 ] &&
     printf '%s' "$_p2_out" |
     grep -qF "ui_error: cannot create the backup directory /var/backups/opencode-permissions-kit/install-" &&

@@ -375,10 +375,18 @@ _ddev_migrate_bin() {
     for dm_c in "$(command -v ddev 2>/dev/null || true)" /usr/local/bin/ddev /usr/bin/ddev \
         "${dmb_h:+$dmb_h/.local/bin/ddev}" "${dmb_h:+$dmb_h/bin/ddev}" "${dmb_h:+$dmb_h/.ddev/bin/ddev}"; do
         # -f besides -x: a traversable directory must never qualify.
-        [ -n "$dm_c" ] && [ -f "$dm_c" ] && [ -x "$dm_c" ] && {
-            echo "$dm_c"
-            return 0
-        }
+        # Absolute-value gate (issue #1205, the #1120 family shape):
+        # only an absolute candidate feeds the probes — the command -v
+        # leg is operator-influenced via PATH, the home legs inherit
+        # the passwd db's home field; a relative hit would classify
+        # against this process's CWD (the exec hops below run
+        # cd /-neutralized, but the classification itself is not).
+        case "$dm_c" in
+            /*) [ -f "$dm_c" ] && [ -x "$dm_c" ] && {
+                echo "$dm_c"
+                return 0
+            } ;;
+        esac
     done
     return 1
 }

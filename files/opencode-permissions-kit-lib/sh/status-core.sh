@@ -2548,10 +2548,15 @@ _st_ddev_version() {
     # The stamp stays the fallback for hosts where no binary answers at all.
     _st_bin=""
     for _st_cand in "$(command -v ddev 2>/dev/null || true)" /usr/local/bin/ddev /usr/bin/ddev; do
-        [ -n "$_st_cand" ] && [ -x "$_st_cand" ] && {
-            _st_bin="$_st_cand"
-            break
-        }
+        # Absolute-value gate (issue #1205, the #1120 family shape):
+        # only an absolute candidate feeds the probes — a relative
+        # command -v hit would classify against this process's CWD.
+        case "$_st_cand" in
+            /*) [ -x "$_st_cand" ] && {
+                _st_bin="$_st_cand"
+                break
+            } ;;
+        esac
     done
     _st_ver=""
     if [ -n "$_st_bin" ]; then

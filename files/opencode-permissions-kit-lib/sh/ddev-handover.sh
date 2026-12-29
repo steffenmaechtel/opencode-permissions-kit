@@ -733,7 +733,15 @@ ddev_rootless_bindmounts() {
     drb_ver="$3"
     drb_bin="$4"
     [ "$drb_backend" = "docker-rootless" ] || return 1
-    [ -n "$drb_bin" ] && [ -x "$drb_bin" ] || return 2
+    # Absolute-value gate (issue #1205, the #1120 family shape): the
+    # bin arrives from operator-influenced PATH resolution at the
+    # callers — a relative value's [ -x ] consult would classify
+    # against this process's CWD, so only an absolute binary feeds the
+    # recheck; anything else takes the "wanted but not possible" arm.
+    case "$drb_bin" in
+        /*) [ -x "$drb_bin" ] || return 2 ;;
+        *) return 2 ;;
+    esac
     [ -n "$drb_ver" ] || return 2
     drb_old=$(awk -v v="$drb_ver" 'BEGIN{
         split(v, a, "."); split("1.25.3", b, ".")

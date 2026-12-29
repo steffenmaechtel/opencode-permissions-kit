@@ -123,12 +123,17 @@ install_reuse_group_guard() {
 install_dev_home_resolve() {
     _idhr_bin="$(command -v getent 2>/dev/null || true)"
     _idhr_ok=0
-    if [ -n "$_idhr_bin" ]; then
-        case "$_idhr_bin" in
-            */*) [ -x "$_idhr_bin" ] && _idhr_ok=1 ;;
-            *) _idhr_ok=1 ;;
-        esac
-    fi
+    # Absolute-value gate (issue #1205, the #1120 family shape):
+    # command -v output is operator-influenced via PATH — only an
+    # ABSOLUTE path ever feeds the [ -x ] probe. The old */* arm let a
+    # relative slash-form (a cwd-PATH hit) classify against THIS
+    # process's CWD: a planted executable passed the probe, the refusal
+    # was skipped, and the downstream `getent passwd` executed it by
+    # name. A bare name (builtin/function — getent never is one) and a
+    # relative hit are both non-verdicts and refuse fail-closed.
+    case "$_idhr_bin" in
+        /*) [ -x "$_idhr_bin" ] && _idhr_ok=1 ;;
+    esac
     if [ "$_idhr_ok" -eq 0 ]; then
         ui_error "getent is required but not installed or not executable."
         ui_error "the kit resolves every user home through it — install the getent""\
@@ -578,8 +583,17 @@ do_plan_phase() {
     # very same binary answers fine as the user who actually uses ddev. The
     # second probe only runs when the first could not parse a version.
     DDEV_BIN="$(command -v ddev 2>/dev/null || true)"
+    # Absolute-value gate (issue #1205, the #1120 family shape): a
+    # relative command -v hit is never adopted — the [ -x ] consult
+    # would classify against this process's CWD, so a planted cwd
+    # executable could win the version probe. Non-absolute falls
+    # through to the DEV twin and the found/missing messaging below.
+    case "$DDEV_BIN" in
+        /*) [ -x "$DDEV_BIN" ] || DDEV_BIN="" ;;
+        *) DDEV_BIN="" ;;
+    esac
     DDEV_VERSION=""
-    if [ -n "$DDEV_BIN" ] && [ -x "$DDEV_BIN" ]; then
+    if [ -n "$DDEV_BIN" ]; then
         # pr-309 b M1 (consistency): root-run probe — root never performs
         # ddev's commands walk on any 1.25.x (verified round b), but the
         # neutral cwd keeps every ddev invocation in the kit uniform and
@@ -590,7 +604,16 @@ do_plan_phase() {
     DDEV_BIN_DEV=""
     if [ -z "$DDEV_VERSION" ] && id "$DEFAULT_USER" >/dev/null 2>&1; then
         DDEV_BIN_DEV="$(sudo -u "$DEFAULT_USER" env HOME="$DEV_HOME" sh -c 'command -v ddev 2>/dev/null || true')"
-        if [ -n "$DDEV_BIN_DEV" ] && [ -x "$DDEV_BIN_DEV" ]; then
+        # Absolute-value gate (issue #1205, the #1120 family shape):
+        # the DEV twin's PATH is the DEFAULT user's (sudo env_reset) —
+        # a relative hit would classify against the caller's CWD via
+        # [ -x ] and be adopted into DDEV_BIN below; only an absolute
+        # path is a verdict, anything else is discarded.
+        case "$DDEV_BIN_DEV" in
+            /*) [ -x "$DDEV_BIN_DEV" ] || DDEV_BIN_DEV="" ;;
+            *) DDEV_BIN_DEV="" ;;
+        esac
+        if [ -n "$DDEV_BIN_DEV" ]; then
             # issue #279 (pr-309 a Q3): probed from / via sh -c — sudo
             # preserves the caller's cwd, and the installer runs wherever
             # the user invoked it (project directories included); through

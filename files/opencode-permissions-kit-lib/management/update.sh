@@ -1246,22 +1246,25 @@ esac
 # block), so nothing invalid renders raw.
 DEFAULT_HOME=""
 if [ -n "$DEFAULT_USER" ]; then
-    DEFAULT_HOME="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
-    if [ -z "$DEFAULT_HOME" ]; then
-        _uh_bin="$(command -v getent 2>/dev/null || true)"
-        _uh_ok=0
-        if [ -n "$_uh_bin" ]; then
-            case "$_uh_bin" in
-                */*) [ -x "$_uh_bin" ] && _uh_ok=1 ;;
-                *) _uh_ok=1 ;;
-            esac
-        fi
-        if [ "$_uh_ok" -eq 0 ]; then
-            printf '%s\n' "error: getent is required but not installed or not executable — the kit resolves""\
+    # Health gate BEFORE the by-name resolution — the
+    # install_dev_home_resolve twin posture (issue #1205): the probe
+    # carries the absolute-value gate (the #1120 family shape — command
+    # -v output is operator-influenced via PATH; only an ABSOLUTE path
+    # feeds the [ -x ] probe), so a broken or cwd-planted getent never
+    # executes below and the refusal fires fail-closed.
+    _uh_bin="$(command -v getent 2>/dev/null || true)"
+    _uh_ok=0
+    case "$_uh_bin" in
+        /*) [ -x "$_uh_bin" ] && _uh_ok=1 ;;
+    esac
+    if [ "$_uh_ok" -eq 0 ]; then
+        printf '%s\n' "error: getent is required but not installed or not executable — the kit resolves""\
  every user home through it. Install the getent provider (Debian/Ubuntu:""\
  the libc-bin package) and re-run 'sudo opk update'." >&2
-            exit 1
-        fi
+        exit 1
+    fi
+    DEFAULT_HOME="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+    if [ -z "$DEFAULT_HOME" ]; then
         printf '%s\n' "error: cannot resolve the home of '$DEFAULT_USER' — no passwd entry or an empty""\
  home field. The developer-side provisions would have no target directory;""\
  fix the passwd entry (usermod -d) and re-run 'sudo opk update'." >&2

@@ -227,6 +227,12 @@ fi
 check_live "helper resolves the real ddev via PATH" "$HELPER" -q 'command -v ddev'
 check_live "helper falls back to /usr/local/bin/ddev" "$HELPER" -qF '/usr/local/bin/ddev'
 check_live "helper falls back to /usr/bin/ddev" "$HELPER" -qF '/usr/bin/ddev'
+# absolute-value gate (issue #1205, the #1120 family shape): a relative
+# PATH hit is never adopted — the loop classifies via [ -x ] and the
+# helper EXECUTES the resolved binary directly (exec "$DDEV"), so a
+# cwd-planted executable must fall to the standard locations.
+check_live "helper resolution loop: only an absolute candidate feeds the probe (#1205)" \
+    "$HELPER" -qF '/*) [ -x "$cand" ] && {'
 check_live "helper exits 127 with a hint when ddev is missing" "$HELPER" -q 'exit 127'
 if live_src "$HELPER" | grep -qF 'export HOME="$OC_HOME"' &&
     live_src "$HELPER" | grep -qF 'OC_HOME="$(getent passwd "$OPENCODE_USER"' &&

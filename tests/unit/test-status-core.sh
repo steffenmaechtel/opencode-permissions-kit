@@ -231,6 +231,11 @@ if printf '%s' "$_out" | grep -qF 'ddev version 1.2.3[31m (recorded at install t
 else
     fail "ddev section: stamp strip arm (out=$(printf '%s' "$_out" | head -2)) (#992 U5)"
 fi
+# the candidate-loop absolute-value gate (issue #1205, the #1120 family
+# shape): only an absolute candidate feeds the loop's [ -x ] probes —
+# a relative command -v hit would classify against this process's CWD.
+check_live "ddev candidate loop: only an absolute candidate feeds the probe (#1205)" \
+    "$LIB" -qF '/*) [ -x "$_st_cand" ] && {'
 
 # --- 4b. Git heal hooks section: state rows + lockout classification (#671) -------
 # The section's whole state machine at FUNCTION level, sandboxed via
