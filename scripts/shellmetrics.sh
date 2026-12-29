@@ -109,7 +109,8 @@ _sm_got="$(sha256sum "$SM_DIR/shellmetrics" 2>/dev/null | awk '{print $1}')"
 [ -n "$_sm_got" ] || die "no sha256 tool found (sha256sum or shasum) — cannot verify $SM_DIR/shellmetrics"
 if [ "$_sm_got" != "$SM_SHA256" ]; then
     rm -f "$SM_DIR/shellmetrics" || true
-    die "$SM_DIR/shellmetrics fails its digest pin (want $SM_SHA256, got $_sm_got) — removal attempted, the next run re-fetches"
+    die "$SM_DIR/shellmetrics fails its digest pin (want $SM_SHA256, got $_sm_got) — \
+removal attempted; a surviving file re-fails the pin on the next run"
 fi
 bash "$SM_DIR/shellmetrics" --version >/dev/null 2>&1 ||
     die "$SM_DIR/shellmetrics does not run (bash required)"

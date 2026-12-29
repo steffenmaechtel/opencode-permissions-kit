@@ -18,15 +18,28 @@
 #     trailing-&& join, if-body, do-body, case-arm command, $( ) capture,
 #     2>/dev/null no-mitigation, ;-separated, apostrophe trailing comment,
 #     quoted-#-then-rm, ${V#x} then rm, case statement with pattern+arm,
-#     trap-action string (plain, `; exit 130`, `--`),
+#     trap-action string (plain, `; exit 130`, `--`, double-quoted),
+#     trap-head with a trailing rm leg (a B1), then-body with an elif
+#     behind it (a B2 control), bare pipeline (a B3 control),
 #   non-members (zero rows): || true, || :, || { split lines, trailing-||
 #     join, || assignment handler, && non-final exemption, ! negation
-#     (bare and wrapper), if/elif condition, designed helper (un_rc_q),
-#     argument position, string prose, comment line, commented handler
-#     (|| true # note), case pattern `rm)`, function definition named rm,
-#     backtick substitution (documented residual), heredoc body,
+#     (bare and wrapper), if condition, elif condition behind an earlier
+#     then (a B2), designed helper (un_rc_q), argument position, string
+#     prose, comment line, commented handler (|| true # note), case
+#     pattern `rm)`, function definition named rm, backtick substitution
+#     (documented residual), pipeline consumed at its end (a B3),
+#     ||-consumed capture (a B5), while-condition rm (a B5), heredoc body,
 #     comment-apostrophe heredoc (the #1284 blanker regression arm),
 #   guards: no-args rc 1, unreadable file rc 2, clean file rc 0.
+#
+# Discrimination-power note (round a B4): the comment-CUT rules are
+# pinned by rmc16/rmc17 (a broken cut_comment reds the quoted-# and
+# ${V#x} arms); rmc15 pins parse-survival over apostrophe comments (the
+# tokenizer's pass-2 rescue yields the same verdict either way -- it
+# does NOT discriminate the cut), and rmn13/rmn14 are multi-masked
+# coverage rows (join/cut/pos rules all mask them). The suite's
+# claimed power is the 26 member + 21 non-member rows above, with the
+# cut-pinning arms named.
 #
 # The standing gate: the corpus (files/ + scripts/*.sh, shell-syntax
 # files -- .sh suffix or `#!/bin/sh` first line) must yield EXACTLY the
@@ -94,13 +107,17 @@ printf '%s\n' \
     "trap 'rm -f \"\$rmc19\"' EXIT" \
     "trap 'rm -f \"\$rmc20\"; exit 130' INT TERM" \
     "trap -- 'rm -rf \"\$rmc21\"' EXIT" \
+    "trap 'echo t23' EXIT; rm -f \"\$rmc23\"" \
+    'if false; then rm -f "$rmc24"; elif :; then :; fi' \
+    'rm -f "$rmc25" | grep y' \
+    'trap "rm -f \"\$rmc26\"" EXIT' \
     >"$WORK/members.sh"
 _m_out="$(python3 "$TOOL" "$WORK/members.sh" 2>/dev/null)"
 _m_n="$(printf '%s\n' "$_m_out" | grep -c '^BARE' || true)"
-check "member arms: the member fixture yields exactly 22 rows" [ "$_m_n" = 22 ]
+check "member arms: the member fixture yields exactly 26 rows" [ "$_m_n" = 26 ]
 for _tag in rmc01 rmc02 rmc03 rmc04 rmc05 rmc06 rmc07 rmc08 rmc09 rmc10 \
     rmc11 rmc12 rmc13 rmc14 rmc15 rmc16 rmc17 rmc18 rmc19 rmc20 rmc21 \
-    rmc22; do
+    rmc22 rmc23 rmc24 rmc25 rmc26; do
     _n="$(printf '%s\n' "$_m_out" | grep -c "$_tag" || true)"
     check "member arm: $_tag flags exactly once" [ "$_n" = 1 ]
 done
@@ -128,12 +145,16 @@ printf '%s\n' \
     'rm() { echo function-def; }' \
     'rmn16=rm' \
     'x17=`rm -f "$rmn17"`' \
+    'if false; then :; elif rm -f "$rmn21"; then :; fi' \
+    'rm -f "$rmn22" | grep y || true' \
+    'out23=$(rm -f "$rmn23") || rc23=$?' \
+    'while rm -f "$rmn24"; do :; done' \
     >"$WORK/nonmembers.sh"
 _nm_out="$(python3 "$TOOL" "$WORK/nonmembers.sh" 2>/dev/null)"
 _nm_n="$(printf '%s\n' "$_nm_out" | grep -c '^BARE' || true)"
 check "non-member arms: the non-member fixture yields zero rows" [ "$_nm_n" = 0 ]
 for _tag in rmn01 rmn02 rmn03 rmn04 rmn05 rmn06 rmn07 rmn08 rmn09 rmn10 \
-    rmn11 rmn12 rmn13 rmn14 rmn15 rmn16 rmn17; do
+    rmn11 rmn12 rmn13 rmn14 rmn15 rmn16 rmn17 rmn21 rmn22 rmn23 rmn24; do
     _n="$(printf '%s\n' "$_nm_out" | grep -c "$_tag" || true)"
     check "non-member arm: $_tag stays out (handler/exempt/condition/prose)" \
         [ "$_n" = 0 ]

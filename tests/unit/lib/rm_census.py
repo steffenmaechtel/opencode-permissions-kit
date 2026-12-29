@@ -22,12 +22,17 @@ internal/records/rm-guard-census.md):
   EXEMPT, non-member: set -e never fires on a failing non-final member
   (probed; the final member still kills).
 - rm in a negated pipeline (`! rm ...`) -- EXEMPT, non-member (probed).
-- rm inside an if/elif/while/until CONDITION (before `then`/`do`) --
-  rc consumed by the compound, non-member.
+- rm inside an if/elif/while/until CONDITION (the nearest preceding
+  keyword in the leg is if/elif/while/until/for -- body keywords then/
+  do/else do not exempt) -- rc consumed by the compound, non-member.
 - rm's leg followed by `;`, `|`, or statement END -- MEMBER: `;`/end
   are the kill forms; `|` is the pipefail stance (a failing rm mid-
-  pipeline is masked without pipefail, kills with it, and 13 shipped
-  files run `set ... pipefail` -- the conservative read flags it).
+  pipeline is masked without pipefail, kills with it; 3 corpus files
+  EXECUTE `set -o pipefail` -- the guarded `(set -o pipefail) …` form
+  in install.sh/config.sh/update.sh, dash rejects the option outright
+  -- and a pipeline whose TERMINAL separator is `||` or `&&` is
+  consumed/exempt at its end, so `rm … | consumer || true` is a
+  non-member).
 - rm inside `$( )` -- MEMBER as a bare capture (the assignment's rc is
   the substitution's rc; set -e kills at the assignment, both shells),
   non-member when the capture is `||`-consumed (`out=$(rm ...) || rc=$?`).
@@ -66,7 +71,10 @@ Trap ACTION strings are live command text, not prose: a `trap` head
 statement re-scans its action argument (tokens[1], `--` skipped) one
 level deep -- `trap 'rm -f "$X"' EXIT` and `trap 'rm ...; exit 130' INT`
 flag like their function-body twins, so the scripts/ inline forms
-cannot escape the gate as "string content".
+cannot escape the gate as "string content". The action re-scan is
+ADDITIVE (round a B1: an early return dropped the statement's own
+later legs -- `trap 't' EXIT; rm -f x` never flagged; one row per
+statement either way, statement granularity is documented).
 
 Skipped shapes (each a documented residual; the review rounds cover
 them): rm inside backticks (tokenizer sees a word token; the corpus
@@ -161,6 +169,9 @@ def walk_statement(toks, depth=0):
         return []
     members = []
     if toks[0] == 'trap' and depth == 0:
+        # the ACTION argument is live command text, scanned one level
+        # deep (round a B1: no early return -- the statement's own legs
+        # still walk, so `trap 't' EXIT; rm -f x` flags the trailing rm)
         k = 1
         if k < len(toks) and toks[k] == '--':
             k += 1
@@ -169,19 +180,6 @@ def walk_statement(toks, depth=0):
             if sub:
                 for m in walk_statement(sub, depth + 1):
                     members.append(m)
-        return members
-    head = toks[0]
-    cond_idx = None
-    key = None
-    if head in ('if', 'elif'):
-        key = 'then'
-    elif head in ('while', 'until', 'for'):
-        key = 'do'
-    if key is not None:
-        for i, t in enumerate(toks):
-            if t == key:
-                cond_idx = i
-                break
     legs = []
     start = 0
     for i, t in enumerate(toks):
@@ -189,7 +187,7 @@ def walk_statement(toks, depth=0):
             legs.append((start, i, t))
             start = i + 1
     legs.append((start, len(toks), None))
-    for ls, le, sep in legs:
+    for li, (ls, le, sep) in enumerate(legs):
         h = ls
         while h < le and toks[h] == '!':
             h += 1
@@ -201,8 +199,8 @@ def walk_statement(toks, depth=0):
                 continue
             if i + 1 < len(toks) and toks[i + 1] in (')', '(', '()', ';;'):
                 continue   # case-arm pattern / function-definition name
-            if cond_idx is not None and i < cond_idx:
-                continue   # if/elif/while/until condition: rc consumed
+            if keyword_exempt(toks, ls, i):
+                continue   # if/elif/while/until/for condition (below)
             if negated:
                 continue   # ! rm / ! sudo rm ...: set -e exempt (probed)
             if i == h:
@@ -213,8 +211,43 @@ def walk_statement(toks, depth=0):
                     continue   # argument position, not a command call
             if sep in HANDLER_SEPS:
                 continue   # || : handled; && : non-final exemption
+            if sep == '|':
+                # round a B3: the pipeline's TERMINAL separator decides --
+                # `rm | consumer || true` is handler-consumed at the end,
+                # `rm | consumer;` / a bare pipeline end stay members
+                # (the pipefail stance)
+                term = pipeline_terminal(legs, li)
+                if term in HANDLER_SEPS:
+                    continue
             members.append((i, sep))
     return members
+
+
+# round a B2: condition context via the nearest preceding keyword IN THE
+# LEG -- `elif rm` after an earlier `then` (a first-then index missed it);
+# body keywords (then/do/else) do not exempt, so `then rm` stays a member.
+KEYWORDS = ('if', 'elif', 'while', 'until', 'for', 'then', 'else', 'do',
+            'done', 'fi', 'case', 'esac', 'in')
+EXEMPTING = ('if', 'elif', 'while', 'until', 'for')
+
+
+def keyword_exempt(toks, ls, i):
+    """True when the nearest keyword before the rm (within its leg) is a
+    condition introducer: the rm runs in an if/elif/while/until/for
+    CONDITION, and the compound consumes its rc."""
+    for j in range(i - 1, ls - 1, -1):
+        if toks[j] in KEYWORDS:
+            return toks[j] in EXEMPTING
+    return False
+
+
+def pipeline_terminal(legs, li):
+    """The first separator after leg li that is not '|' (None at end):
+    the separator that terminates the pipeline leg li belongs to."""
+    for lj in range(li + 1, len(legs)):
+        if legs[lj][2] != '|':
+            return legs[lj][2]
+    return None
 
 
 def scan_file(path):

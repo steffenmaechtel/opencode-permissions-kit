@@ -55,7 +55,13 @@ Caller liveness over the trap-bearing corpus at wave time:
 | `!` negation prefix | exempt (probed) | non-member |
 | if/elif/while/until condition (before then/do) | rc consumed | non-member |
 | `;` or statement END (final) | kills (pr-1209 a B1) | MEMBER |
-| `|` | masked without pipefail, kills with it (probed); 13 corpus files set pipefail | MEMBER |
+| `|` | masked without pipefail, kills with it (3 files execute it) | MEMBER (bare pipeline) |
+
+Round-a corrections to this table: C2 — the earlier "13 corpus files
+set pipefail" counted TEXT mentions; 3 execute the guarded
+`(set -o pipefail) …` form (dash rejects the option outright). B3 —
+a pipeline whose terminal separator is `||`/`&&` is consumed at its
+end, so `rm … | consumer || true` is a non-member.
 | inside `$( )`, capture `||`-consumed | handled at the assignment | non-member |
 | inside `$( )`, bare | assignment kills (both shells) | MEMBER |
 
@@ -91,9 +97,23 @@ designed helpers, condition boundary, negation, handler separators —
 recursion (`trap 'rm -f …' EXIT` is live command text, not prose).
 
 Corpus enumeration lives in the SUITE (59 files: .sh suffix or
-`#!/bin/sh` first line), never the tool. Discrimination: 22 member arms
-+ 17 non-member arms + heredoc arms on scratch fixtures; guards rc 1
-(no files) / rc 2 (unreadable — a shrunken corpus must fail loud).
+`#!/bin/sh` first line), never the tool. Discrimination: 26 member arms
++ 21 non-member arms (the round-a B1/B2/B3/B5 additions: trap-head
+with a trailing rm leg, elif-condition behind an earlier `then`,
+pipeline consumed at its end, ||-consumed capture, while-condition,
+double-quoted trap action) + heredoc arms on scratch fixtures; guards
+rc 1 (no files) / rc 2 (unreadable — a shrunken corpus must fail
+loud). Round a B4's discrimination-power note: the comment-CUT rules
+are pinned by the quoted-# and ${V#x} arms only — the apostrophe-
+comment and commented-handler arms are multi-masked coverage rows.
+Two latent residuals recorded (round a B6/B7, deliberately not done):
+the first-line rule admits exactly `#!/bin/sh` — an `env sh` shebang,
+a bash shebang, a .bash suffix or a shebang-less shell file would
+silently escape the corpus (zero live instances today; widen the rule
+when such a file lands), and the shebang probe reads the WORKTREE
+while the file list comes from the index — a tracked file deleted
+from the worktree drops from the corpus silently (the fail-loud fires
+only on a fully empty list).
 
 ## 6. The wave's numbers
 
@@ -103,27 +123,41 @@ Corpus enumeration lives in the SUITE (59 files: .sh suffix or
   advisory-watch.sh 1, rules-audit.sh 1, rules-report.sh 1,
   rules-revisit.sh 1) + 26 scripts main-flow rms (release-sums.sh 3,
   release.sh 3, rules-audit.sh 6, rules-revisit.sh 6, shellmetrics.sh 8).
-- 1 row re-phrased for outcome honesty: shellmetrics.sh:111 "removed"
+- 1 row re-phrased for outcome honesty: shellmetrics.sh:112 "removed"
   → "removal attempted" (the LEARNINGS-FOR-PR3 §2 audit — the die row
-  behind the guarded rm must not assert the rm's outcome).
+  behind the guarded rm must not assert the rm's outcome); round a A1
+  tightened the trailing clause further ("the next run re-fetches" →
+  "a surviving file re-fails this pin on the next run" — the re-fetch
+  claim was conditional on the removal).
 - 9 allowlist rows (the designed non-members, causes named in the
   suite): install-core.sh:2560/:3210/:3759, openchamber-core.sh:274,
   uninstall-core.sh:725, update-core.sh:298/:350/:379,
   wsl-browser-bridge.sh:446.
-- Cross-check: the walker's 20 shipped-tree rows reproduce the #1211
+- Cross-check: the walker's 20 shipped-tree rows over the PRE-WAVE
+  tree (7c5898c3 with this walker's blanker fix; over the post-wave
+  HEAD: 9 — the 11 trap members are guarded now) reproduce the #1211
   PR3 hand classification exactly (11 trap members re-classified per
   §2 + 9 designed non-members); every PR3 census2 row the walker does
   NOT flag is a `|| {` handler, an `_rmok` assignment, `un_rc_q`
-  argument prose, an if-condition, or the ddev-migrate:725
-  trailing-comment form — all mechanically correct exclusions.
+  argument prose, or an if-condition — all mechanically correct
+  exclusions (round a C3 corrected an earlier wording: the
+  ddev-migrate:725 line is excluded by its `|| true` HANDLER, not by
+  any trailing-comment form — that name came from #538's
+  end-anchored-regex context, which this walker does not use).
 
 ## 7. Re-probe (the trap matrix)
 
+POSIX functions do not inherit the caller's positionals (round a C1:
+the first draft of this block passed `"$1"` into the trap-invoked
+`cleanup` — `set -u` died at the unbound positional before any
+trap-rm semantics fired). The function body must carry a fixed path
+or a global:
+
 ```sh
 D=$(mktemp -d); for sh in sh bash; do
-  $sh -c 'set -eu; mkdir -p "$1"; cleanup() { rm -f "$1"; echo done; }; trap cleanup EXIT; exit 7' _ "$D/t-$sh"
+  P="$D/t-$sh" $sh -c 'set -eu; mkdir -p "$P"; cleanup() { rm -f "$P"; echo done; }; trap cleanup EXIT; exit 7'
   echo "rc=$? (bare: 1, body cut)"
-  $sh -c 'set -eu; mkdir -p "$1"; cleanup() { rm -f "$1" || true; echo done; }; trap cleanup EXIT; exit 7' _ "$D/g-$sh"
+  P="$D/g-$sh" $sh -c 'set -eu; mkdir -p "$P"; cleanup() { rm -f "$P" || true; echo done; }; trap cleanup EXIT; exit 7'
   echo "rc=$? (guarded: 7, body complete)"
 done; rm -rf "$D"
 ```
