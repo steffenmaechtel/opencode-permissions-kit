@@ -71,8 +71,8 @@ pointer in the global file.
 ## What to expect
 
 - The agent reads the notes before its first git command,
-  file-permission change or opencode CLI call, and whenever such a
-  command fails — one small file per session.
+  file-permission change or opencode CLI call, and whenever a git
+  or opencode command fails — one small file per session.
 - The notes file lies outside the project. With the kit's default agent
   config, opencode asks before any access outside the project
   (`external_directory` in the agent's `opencode.jsonc`): approve that
