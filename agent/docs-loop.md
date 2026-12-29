@@ -103,7 +103,8 @@ filer (the body's own `Session:` line), so 1 means no other session has
 hit the topic. `Model:` and `opencode:` lines a body or comment may
 carry beside its `Session:` line (the session's own model and
 opencode version, per the skill's template) are informational —
-triage, the sweep and later metrics read them, the count never does.
+triage and later metrics read them, the sweep reads the `opencode:`
+ones, the count never does.
 Promote what reaches three, and every `prio:high` issue
 whatever its count; `research-candidate` issues are not listed — they
 never count toward a wave. A promotion is the label, not a comment:

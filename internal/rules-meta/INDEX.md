@@ -261,7 +261,7 @@
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
 | [RM-0216](0/2/1/RM-0216.md) | Stale-close is a recorded disposition | active | approved | 1m | 2027-01-05 |
-| [RM-0253](0/2/5/RM-0253.md) | The opencode: lines the candidates carry | active | **pending** | 1m | 2027-01-27 |
+| [RM-0253](0/2/5/RM-0253.md) | The opencode: lines the candidates carry | active | **pending** | 1m | 2027-01-29 |
 
 ## agent/gates.md
 
