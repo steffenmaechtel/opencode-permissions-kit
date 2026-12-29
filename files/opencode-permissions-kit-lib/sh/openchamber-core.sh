@@ -139,7 +139,7 @@ openchamber_core() {
     # truncate it.)
     printf '{ "opencodeBinary": "/usr/local/bin/opencode" }\n' >"$_ocp_tmp" ||
         {
-            rm -f "$_ocp_tmp"
+            rm -f "$_ocp_tmp" || true
             ui_error "could not stage the policy pin (write to the temp failed)"
             exit 1
         }
@@ -151,7 +151,7 @@ openchamber_core() {
     # writing through it (#211 b W19) — the announced replace is
     # this command's documented job.
     if ! { chmod 644 "$_ocp_tmp" && mv -f "$_ocp_tmp" /etc/openchamber/policy.json; }; then
-        rm -f "$_ocp_tmp"
+        rm -f "$_ocp_tmp" || true
         ui_error "could not install the policy pin (chmod/mv on the staged temp failed)"
         exit 1
     fi

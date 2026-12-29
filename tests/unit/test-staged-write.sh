@@ -1528,6 +1528,72 @@ check_live "trailing-dotdot WARNING renders the twin (row pin, #1076 pr 3)" \
 check_live "path-symlink WARNING renders the twin (row pin, #1076 pr 3)" \
     "$STAGEDWRITE" -Fq 'WARNING: $_dhs_path_show is a symlink inside'
 
+# --- #1211/#1234: the failure-arm cleanup rms carry || true ------------------------
+# The #1234 fold (the #1211 PR3 wave): staged_write's three failure
+# arms' privileged cleanup rms are completed with || true — the #1232 d
+# D2 form (the arm's named error row carries the failure; a sudo-level
+# failure of the cleanup itself degrades to the skipped rm, never an
+# unnamed abort under the callers' set -eu). Count pin: exactly 3
+# completed shapes; absence pin: zero bare _sw_sudo rm-led cleanup
+# lines remain.
+
+# The discriminating probe (one per wave, the pr-1209 b C2 pin
+# discipline): a stub SW_SUDO succeeds ONLY the mktemp call and fails
+# every later privileged call with rc 127 (the #1234 missing-sudo
+# trigger shape), so the staging arm is entered (cp fails), the named
+# row renders, and the cleanup rm itself fails — the hazard the guard
+# exists for. The drive runs in an explicit sh -c child (its own
+# set -eu is substitution- and shell-independent, the pr-1281 round a
+# F1 shape) and calls staged_write BARE: an if- or ||-consumed call
+# suppresses errexit for the whole function body (the
+# suppression-propagation shape — vacuous by the language's design,
+# caught live by the S1 sabotage cycle). With the guard the child dies
+# at the CALL carrying the arm's DESIGNED return 1; without one the
+# failing rm kills it INSIDE the arm carrying the stub's 127 — the rc
+# leg discriminates (the class contract is the designed return code,
+# never rm's rc). The survivor assert proves the hazard was live (the
+# rm really failed, the staged temp really stayed).
+SWB1_STAGE="$WORK/stage-b1"
+SWB1_SRC="$WORK/src/b1-src"
+SWB1_DST="$WORK/dst/b1.json"
+mkdir -p "$SWB1_STAGE" "$WORK/src" "$WORK/dst"
+printf 'b1\n' >"$SWB1_SRC"
+_sw_b1_rc=0
+_sw_b1_out="$(SW_SUDO=_sw_b1_stub SW_STAGE_DIR="$SWB1_STAGE" \
+    sh -c '
+        set -eu
+        _sw_b1_stub() {
+            if [ "$1" = mktemp ]; then
+                shift
+                command mktemp "$@"
+                return $?
+            fi
+            return 127
+        }
+        . "$1"
+        staged_write 664 root:root "$2" "$3"
+    ' _ "$STAGEDWRITE" "$SWB1_SRC" "$SWB1_DST" 2>&1)" || _sw_b1_rc=$?
+if [ "$_sw_b1_rc" = 1 ] &&
+    printf '%s\n' "$_sw_b1_out" | grep -qF 'staged_write staging failed (cp/chown/chmod)' &&
+    [ -n "$(find "$SWB1_STAGE" -name '.opk-stage.*' -print -quit 2>/dev/null)" ]; then
+    pass "staging arm: a failing cleanup rm still reaches the designed return 1 (#1234)"
+else
+    fail "staging arm died on a failing cleanup rm -- || true missing (#1234; rc=$_sw_b1_rc out=$_sw_b1_out)"
+fi
+
+_sw_c4="$(live_src "$STAGEDWRITE" | grep -cE '_sw_sudo rm -f "\$_sw_tmp" \|\| true$' || true)"
+if [ "${_sw_c4:-0}" -eq 3 ]; then
+    pass "staged_write: 3 completed cleanup arms (count pin, #1234)"
+else
+    fail "staged_write: cleanup-arm count drifted: ${_sw_c4:-0} of 3 (#1234)"
+fi
+_sw_c4b="$(live_src "$STAGEDWRITE" | grep -E '_sw_sudo rm -f "\$_sw_tmp"' | grep -cvE '\|\| true$' || true)"
+if [ "${_sw_c4b:-0}" -eq 0 ]; then
+    pass "staged_write: no bare cleanup arm remains (absence pin, #1234)"
+else
+    fail "staged_write: bare cleanup arms remain: ${_sw_c4b:-0} (#1234)"
+fi
+
 # --- summary -----------------------------------------------------------------------
 
 suite_done "staged-write / handover gate tests"

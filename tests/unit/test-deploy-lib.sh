@@ -397,6 +397,27 @@ else
     fail "xdg gate: xdg_shim_needed_for extractable from deploy-lib.sh"
 fi
 
+# --- #1211/#1234: the failure-arm cleanup rms carry || true ------------------------
+# The #1234 fold (the #1211 PR3 wave): lib_deploy's four per-entry
+# failure arms complete their privileged cleanup rms with || true — the
+# #1232 d D2 form (the arm's named error row carries the failure; a
+# sudo-level failure of the cleanup itself degrades to the skipped rm,
+# never an unnamed abort under the callers' set -eu). Count pin:
+# exactly 4 completed shapes; absence pin: zero bare _dl_sudo rm-led
+# cleanup lines remain.
+_dl_c4="$(live_src "$LIB" | grep -cE '_dl_sudo rm -f "\$_dl_tmp" \|\| true$' || true)"
+if [ "${_dl_c4:-0}" -eq 4 ]; then
+    pass "lib_deploy: 4 completed cleanup arms (count pin, #1234)"
+else
+    fail "lib_deploy: cleanup-arm count drifted: ${_dl_c4:-0} of 4 (#1234)"
+fi
+_dl_c4b="$(live_src "$LIB" | grep -E '_dl_sudo rm -f "\$_dl_tmp"' | grep -cvE '\|\| true$' || true)"
+if [ "${_dl_c4b:-0}" -eq 0 ]; then
+    pass "lib_deploy: no bare cleanup arm remains (absence pin, #1234)"
+else
+    fail "lib_deploy: bare cleanup arms remain: ${_dl_c4b:-0} (#1234)"
+fi
+
 # --- summary ----------------------------------------------------------------
 
 echo ""

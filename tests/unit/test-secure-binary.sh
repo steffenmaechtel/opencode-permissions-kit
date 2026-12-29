@@ -513,6 +513,28 @@ else
     fail "kit_link_owned empty-base guard order (guard=${_sbk_guard:-} case=${_sbk_case:-}) (#933 S1)"
 fi
 
+# --- #1211/#1234: the failure-arm cleanup rms carry || true ------------------------
+# The #1234 fold (the #1211 PR3 wave): copy_binary_atomic's three arms
+# and copy_file_atomic's four arms complete their privileged cleanup
+# rms with || true — the #1232 d D2 form (the arm's named error row
+# carries the failure; a sudo-level failure of the cleanup itself
+# degrades to the skipped rm, never an unnamed abort under the callers'
+# set -eu). Count pin: exactly 7 completed shapes across both
+# functions; absence pin: zero bare _sb_sudo rm-led cleanup lines
+# remain.
+_sb_c4="$(live_src "$LIB" | grep -cE '_sb_sudo rm -f "\$_(cba|cfa)_tmp" \|\| true$' || true)"
+if [ "${_sb_c4:-0}" -eq 7 ]; then
+    pass "secure-binary: 7 completed cleanup arms (count pin, #1234)"
+else
+    fail "secure-binary: cleanup-arm count drifted: ${_sb_c4:-0} of 7 (#1234)"
+fi
+_sb_c4b="$(live_src "$LIB" | grep -E '_sb_sudo rm -f "\$_(cba|cfa)_tmp"' | grep -cvE '\|\| true$' || true)"
+if [ "${_sb_c4b:-0}" -eq 0 ]; then
+    pass "secure-binary: no bare cleanup arm remains (absence pin, #1234)"
+else
+    fail "secure-binary: bare cleanup arms remain: ${_sb_c4b:-0} (#1234)"
+fi
+
 echo ""
 echo "===================================="
 echo "  Passed: $passed  Failed: $failures"

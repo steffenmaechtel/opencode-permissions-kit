@@ -1092,7 +1092,7 @@ doctor_git_heal() {
             _dgh_err=$(mktemp) || _dgh_err=""
             if [ -z "$_dgh_out" ] || [ -z "$_dgh_err" ]; then
                 ui_kv_warn "planted" "hooks not scanned in ${_dgh_gkey}/hooks — mktemp failed (is \$TMPDIR writable?)"
-                rm -f "${_dgh_out:-}" "${_dgh_err:-}"
+                rm -f "${_dgh_out:-}" "${_dgh_err:-}" || true
             else
                 command -v _tmp_track >/dev/null 2>&1 &&
                     _tmp_track "$_dgh_out" &&
@@ -1113,7 +1113,7 @@ doctor_git_heal() {
                     ui_detail "entry is executable and that git call uses .git/hooks;"
                     ui_detail "inspect and remove manually)"
                 fi
-                rm -f "$_dgh_out" "$_dgh_err"
+                rm -f "$_dgh_out" "$_dgh_err" || true
             fi
         fi
         for _dgh_f in index HEAD ORIG_HEAD REBASE_HEAD packed-refs \
@@ -1937,7 +1937,7 @@ doctor_detect() {
     if [ -f "$WORK/ddrop" ]; then
         ui_kv_warn "scan" "$(cat "$WORK/ddrop") entries dropped — unusable path forms"
         ui_detail "non-ASCII, control or shell-significant characters — declare such trees manually"
-        rm -f "${WORK:?}/ddrop"
+        rm -f "${WORK:?}/ddrop" || true
     fi
 
     # --- evidence + the git-ignore probe -------------------------------------------
@@ -2061,7 +2061,7 @@ doctor_detect() {
     if [ -s "$WORK/droot" ]; then
         ui_kv_warn "detect" "$(cat "$WORK/droot") evidence entries sit directly in the project root"
         ui_detail "detect never proposes the project root itself — declare such subtrees manually"
-        rm -f "${WORK:?}/droot"
+        rm -f "${WORK:?}/droot" || true
     fi
 
     DET_N=0
@@ -2230,7 +2230,7 @@ PYEOF
         then
             :
         else
-            rm -f "${_dt_tmp:?}"
+            rm -f "${_dt_tmp:?}" || true
             ui_error "detect: writing opk.json failed (rejected content — see the errors above)"
             exit 1
         fi
@@ -2243,7 +2243,7 @@ PYEOF
         # must never happen. rm removes the LINK only (rm never
         # follows); the remaining window is gate->op, the house shape.
         if [ -L "$_dt_tmp" ]; then
-            rm -f "${_dt_tmp:?}"
+            rm -f "${_dt_tmp:?}" || true
             ui_error "detect: the temp changed to a symlink mid-write — not writing (chmod refused)"
             exit 1
         fi
@@ -2258,12 +2258,12 @@ PYEOF
             if mv "$_dt_tmp" "$DOCTOR_ROOT/opk.json"; then
                 DET_WROTE=1
             else
-                rm -f "${_dt_tmp:?}"
+                rm -f "${_dt_tmp:?}" || true
                 ui_error "detect: renaming opk.json into place failed"
                 exit 1
             fi
         else
-            rm -f "${_dt_tmp:?}"
+            rm -f "${_dt_tmp:?}" || true
             ui_error "detect: opk.json (or its temp) changed to a symlink or directory mid-write — not writing"
             exit 1
         fi

@@ -89,7 +89,11 @@ copy_binary_atomic() {
     _cba_dst_show="$(printf '%s' "$_cba_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     if ! _sb_sudo cp "$_cba_src" "$_cba_tmp"; then
         echo "error: copy_binary_atomic: staging failed (cp) — deploy of $_cba_dst_show NOT applied" >&2
-        _sb_sudo rm -f "$_cba_tmp"
+        # The failure arms' cleanup rms carry || true (#1234, the #1232 d
+        # D2 form): the arm's named error row carries the failure; a
+        # sudo-level failure of the cleanup itself degrades to the
+        # skipped rm, never an unnamed abort under the callers' set -eu.
+        _sb_sudo rm -f "$_cba_tmp" || true
         return 1
     fi
     # [ -d ] refuse (the staged_write gate shape, issue #1038): `mv -f`
@@ -103,12 +107,12 @@ copy_binary_atomic() {
     if _sb_sudo [ -d "$_cba_dst" ]; then
         echo "error: copy_binary_atomic: destination '$_cba_dst_show' is a directory""\
  — refusing (mv would move the staged binary inside it)" >&2
-        _sb_sudo rm -f "$_cba_tmp"
+        _sb_sudo rm -f "$_cba_tmp" || true
         return 1
     fi
     if ! _sb_sudo mv -f "$_cba_tmp" "$_cba_dst"; then
         echo "error: copy_binary_atomic: flip failed (mv) — deploy of $_cba_dst_show NOT applied" >&2
-        _sb_sudo rm -f "$_cba_tmp"
+        _sb_sudo rm -f "$_cba_tmp" || true
         return 1
     fi
 }
@@ -140,12 +144,16 @@ copy_file_atomic() {
     _cfa_dst_show="$(printf '%s' "$_cfa_dst" | tr -c 'A-Za-z0-9_./-' '?')"
     if ! _sb_sudo cp "$_cfa_src" "$_cfa_tmp"; then
         echo "error: copy_file_atomic: staging failed (cp) — deploy of $_cfa_dst_show NOT applied" >&2
-        _sb_sudo rm -f "$_cfa_tmp"
+        # The failure arms' cleanup rms carry || true (#1234, the #1232 d
+        # D2 form): the arm's named error row carries the failure; a
+        # sudo-level failure of the cleanup itself degrades to the
+        # skipped rm, never an unnamed abort under the callers' set -eu.
+        _sb_sudo rm -f "$_cfa_tmp" || true
         return 1
     fi
     if ! _sb_sudo chmod "$_cfa_mode" "$_cfa_tmp"; then
         echo "error: copy_file_atomic: mode apply failed (chmod) — deploy of $_cfa_dst_show NOT applied" >&2
-        _sb_sudo rm -f "$_cfa_tmp"
+        _sb_sudo rm -f "$_cfa_tmp" || true
         return 1
     fi
     # [ -d ] refuse (the staged_write gate shape, issue #1038): `mv -f`
@@ -156,12 +164,12 @@ copy_file_atomic() {
     if _sb_sudo [ -d "$_cfa_dst" ]; then
         echo "error: copy_file_atomic: destination '$_cfa_dst_show' is a directory""\
  — refusing (mv would move the staged file inside it)" >&2
-        _sb_sudo rm -f "$_cfa_tmp"
+        _sb_sudo rm -f "$_cfa_tmp" || true
         return 1
     fi
     if ! _sb_sudo mv -f "$_cfa_tmp" "$_cfa_dst"; then
         echo "error: copy_file_atomic: flip failed (mv) — deploy of $_cfa_dst_show NOT applied" >&2
-        _sb_sudo rm -f "$_cfa_tmp"
+        _sb_sudo rm -f "$_cfa_tmp" || true
         return 1
     fi
 }

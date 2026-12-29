@@ -190,7 +190,7 @@ _kit_sums_fetch() {
     }
     _tmp_track "$_ksf_tmp"
     if ! curl -fsSL "$_ksf_url" -o "$_ksf_tmp" || [ ! -s "$_ksf_tmp" ]; then
-        rm -f "$_ksf_tmp"
+        rm -f "$_ksf_tmp" || true
         echo "error: could not fetch the integrity manifest from $_ksf_url (failed or empty) — aborting" >&2
         echo "       the ref may predate integrity manifests or the origin is broken;" >&2
         echo "       KIT_SHA_VERIFY=0 disables verification (pre-manifest pins)" >&2
@@ -198,7 +198,7 @@ _kit_sums_fetch() {
     fi
     # -v inverts: a rc 0 line selection means a NON-matching line exists.
     if grep -vEq '^[0-9a-f]{64}  (files/[A-Za-z0-9._/-]+|VERSION)$' "$_ksf_tmp"; then
-        rm -f "$_ksf_tmp"
+        rm -f "$_ksf_tmp" || true
         echo "error: integrity manifest from $_ksf_url is malformed (expected sha256sum lines) — aborting" >&2
         return 1
     fi
@@ -211,7 +211,7 @@ _kit_sums_fetch() {
     # reclaimed by the EXIT trap in every shipped flow — in a trap-less
     # context it would leak, which is what the arm's rm -f covers.
     if ! mv "$_ksf_tmp" "$_ksf_base/SHA256SUMS"; then
-        rm -f "$_ksf_tmp"
+        rm -f "$_ksf_tmp" || true
         # Display twin (#1076 pr 2, the Tier-B echo family — this file's
         # class comment; the install.sh sibling row converts identically):
         # read-backs the operator must see faithfully (mktemp staging
@@ -428,7 +428,7 @@ fetch_kit() {
         }
         _tmp_track "$_fk_tmp"
         if ! curl -fsSL "$_fk_url" -o "$_fk_tmp" || [ ! -s "$_fk_tmp" ]; then
-            rm -f "$_fk_tmp"
+            rm -f "$_fk_tmp" || true
             # Display twin (#1076 pr 2 — the fetching-row twin above; the
             # mixed census row): the $f operand joins the twin set;
             # $_fk_url STAYS raw (the S4 fetch-URL residual, recorded
@@ -440,12 +440,12 @@ fetch_kit() {
         # Integrity gate (issue #478): the staged temp must match the
         # manifest before it is moved into the fetch tree.
         if [ -n "${_fk_sums:-}" ] && ! _kit_sums_check "$_fk_tmp" "$f" "$_fk_sums"; then
-            rm -f "$_fk_tmp"
+            rm -f "$_fk_tmp" || true
             return 1
         fi
         chmod 644 "$_fk_tmp"
         if ! mv "$_fk_tmp" "$_fk_dst"; then
-            rm -f "$_fk_tmp"
+            rm -f "$_fk_tmp" || true
             # Display twin (#1076 pr 2 — the fetching-row twin above; A4).
             _f_disp="$(printf '%s' "$f" | tr -c 'A-Za-z0-9_./-' '?')"
             echo "error: could not stage $_f_disp into the fetch tree — aborting" >&2
@@ -505,7 +505,7 @@ ensure_local_file() {
     fi
     _tmp_track "$_elf_tmp"
     if ! curl -fsSL "$KIT_BASE_URL/files/$f" -o "$_elf_tmp" 2>/dev/null || [ ! -s "$_elf_tmp" ]; then
-        rm -f "$_elf_tmp"
+        rm -f "$_elf_tmp" || true
         # Display twin (#1076 pr 2 — the hoisted twins; $KIT_BASE_URL
         # STAYS raw — the S4 fetch-URL residual, recorded).
         echo "error: could not fetch $_f_disp from $KIT_BASE_URL — aborting (partial files are never deployed)" >&2
@@ -514,7 +514,7 @@ ensure_local_file() {
     # Same integrity gate as fetch_kit (issue #478): a re-fetched file
     # enters the deploy tree only when it matches the manifest.
     if [ -n "${_fk_sums:-}" ] && ! _kit_sums_check "$_elf_tmp" "$f" "$_fk_sums"; then
-        rm -f "$_elf_tmp"
+        rm -f "$_elf_tmp" || true
         echo "error: re-fetched $_f_disp failed the SHA256SUMS check — aborting (partial files are never deployed)" >&2
         return 1
     fi
@@ -528,7 +528,7 @@ ensure_local_file() {
     # staging dir exists, and any run able to land the file at all can
     # create the twin beside it.
     if ! mv "$_elf_tmp" "$FILES_ROOT/$f"; then
-        rm -f "$_elf_tmp"
+        rm -f "$_elf_tmp" || true
         echo "error: could not stage $_f_disp into $_files_root_disp — aborting (partial files are never deployed)" >&2
         return 1
     fi

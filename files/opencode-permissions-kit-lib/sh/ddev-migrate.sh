@@ -756,7 +756,7 @@ ddev_migrate_export() {
             { [ "$_seed_owner" != root ] && [ "$_seed_owner" != "$dm_dev" ]; }; then
             printf '%s\n' "  REFUSED: $DD_MIG_DUMP_DIR/manifest.conf is a symlink\
  or not root/dev-owned — tampering?" >&2
-            rm -rf "$DM_STAGE"
+            rm -rf "$DM_STAGE" || true
             return 1
         fi
         # The read carries its two sibling readers' discipline (the gap

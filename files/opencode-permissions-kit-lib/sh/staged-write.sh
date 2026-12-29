@@ -107,7 +107,11 @@ staged_write() {
         ! _sw_sudo chown "$_sw_owner" "$_sw_tmp" ||
         ! _sw_sudo chmod "$_sw_mode" "$_sw_tmp"; then
         echo "error: staged_write staging failed (cp/chown/chmod) — deploy of $_sw_dst_show NOT applied" >&2
-        _sw_sudo rm -f "$_sw_tmp"
+        # The failure arms' cleanup rms carry || true (#1234, the #1232 d
+        # D2 form): the arm's named error row carries the failure; a
+        # sudo-level failure of the cleanup itself degrades to the
+        # skipped rm, never an unnamed abort under the callers' set -eu.
+        _sw_sudo rm -f "$_sw_tmp" || true
         return 1
     fi
     # [ -d ] refuse (review 0.0.39h F3), immediately before the mv: `mv
@@ -120,7 +124,7 @@ staged_write() {
     if _sw_sudo [ -d "$_sw_dst" ]; then
         echo "error: staged_write: destination '$_sw_dst_show' is a directory""\
  — refusing (mv would move the staged file inside it)" >&2
-        _sw_sudo rm -f "$_sw_tmp"
+        _sw_sudo rm -f "$_sw_tmp" || true
         return 1
     fi
     # Residual window (#662 S7; the #420-accepted class, sibling comments
@@ -133,7 +137,7 @@ staged_write() {
     # contract above) instead of descending into it.
     _sw_sudo mv -f "$_sw_tmp" "$_sw_dst" || {
         echo "error: staged_write flip failed (mv) — deploy of $_sw_dst_show NOT applied" >&2
-        _sw_sudo rm -f "$_sw_tmp"
+        _sw_sudo rm -f "$_sw_tmp" || true
         return 1
     }
     return 0

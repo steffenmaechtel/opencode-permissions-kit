@@ -334,7 +334,7 @@ ddev_devowned_flag() {
                 printf '%s\n' "  WARNING: dev-owned flag write to $ddf_show failed""\
  (cannot stat the committed config — original untouched; retry:""\
  sudo opk config handover \"<project-path>\" or sudo opk update --refresh)" >&2
-                rm -f "$ddf_tmp"
+                rm -f "$ddf_tmp" || true
                 return 0
             }
             ddf_u=${ddf_stat%%:*}
@@ -465,7 +465,7 @@ ddev_devowned_flag() {
  (could not stage the new content — original untouched; retry:""\
  sudo opk config handover \"<project-path>\" or sudo opk update --refresh)" >&2
     fi
-    rm -f "$ddf_tmp"
+    rm -f "$ddf_tmp" || true
     return 0
 }
 
@@ -540,10 +540,10 @@ ddev_reshare_needed() {
     # skip verdict fires only over an empty (no-verdict) result.
     if { [ -s "$_drn_err" ] || [ "$_drn_rc" -ne 0 ]; } && [ -z "$_drn_hit" ]; then
         _drn_note="group-write check skipped ($(head -1 "$_drn_err" | tr -d '\000-\037\177'))"
-        rm -f "$_drn_err"
+        rm -f "$_drn_err" || true
         return 2
     fi
-    rm -f "$_drn_err"
+    rm -f "$_drn_err" || true
     [ -n "$_drn_hit" ]
 }
 
@@ -1277,7 +1277,7 @@ ddev_handover_root() {
         }
         _dhr_entry_one "$1" "$2" "$3" "$4" "$5"
     ' _ "$dhr_root" "$dhr_user" "$dhr_group" "$dhr_dev" <"$_dhr_nul" || _dhr_xrc=$?
-    rm -f "$_dhr_nul"
+    rm -f "$_dhr_nul" || true
     if [ "$_dhr_xrc" -ne 0 ]; then
         printf '%s\n' "  warn: a .ddev scan worker exited rc=$_dhr_xrc — the pass may""\
  be incomplete (the next update rescans and heals)" >&2
