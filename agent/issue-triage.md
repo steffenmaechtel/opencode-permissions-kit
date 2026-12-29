@@ -14,12 +14,12 @@ six runs, 2026-12-19 to 2026-12-21, 30 issues.
 A triage session PREPARES deferred-work issues so a later implementer
 session starts working without a discovery phase. It implements
 nothing: its outputs per issue are exactly one comment, the
-`triaged` label, and — where the verdict carries a cost estimate —
-one `size:*` label derived from it. Implementation order and
-priorities stay with the maintainer; `triaged` is a preparation
-statement, never a scheduling or priority one — and the size label
-is the same kind of statement: a triage-time estimate of the
-implementing wave's diff, never a commitment over it.
+`triaged` label, and — on A/B/C verdicts — one `size:*` label
+derived from the cost estimate. Implementation order and priorities
+stay with the maintainer; `triaged` is a preparation statement, never
+a scheduling or priority one — and the size label is the same kind
+of statement: a triage-time estimate of the implementing wave's
+diff, never a commitment over it.
 
 ## Load before starting
 
@@ -313,8 +313,12 @@ For each issue in the batch:
    trigger and the med-tier opening use — no new constant); C →
    `size:L` (the split plan is the size signal; #1211's 3-PR split
    is the reference shape); D and E add `triaged` only — D suggests
-   closing, E cannot start (E: no size until resolved; a later
-   triage over the resolved issue adds it then). A borderline
+   closing, E cannot start (E: no size while blocked; once resolved,
+   the size lands only via a follow-up triage the maintainer
+   commissions by naming the issue — the batch query skips
+   `triaged` issues by design, and the follow-up COMPLETES the E
+   comment's missing arm, it never re-triages the issue; an E closed
+   without a follow-up simply commissions without a size signal). A borderline
    estimate straddling the ~150 line is a maintainer question, not
    a coin flip: ask in the session chat and post the answer's size.
    The one size-label CHANGE a session may make is that steering
