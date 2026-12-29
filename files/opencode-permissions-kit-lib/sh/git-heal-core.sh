@@ -718,7 +718,7 @@ _git_heal_on() {
         # and must never leak into the data list a pipeline feeds.
         _ghc_on_raw=$(mktemp) || {
             ui_error "git-heal: mktemp failed — cannot stage the .git scan"
-            rm -f "$_ghc_on_list"
+            rm -f "$_ghc_on_list" || true
             exit 1
         }
         while IFS= read -r _ghc_on_root; do
@@ -773,7 +773,7 @@ _git_heal_on() {
                 printf '%s\n' "$_ghc_pt_out" >>"$_ghc_on_list"
             fi
         done <"$_ghc_on_raw"
-        rm -f "$_ghc_on_raw"
+        rm -f "$_ghc_on_raw" || true
         LC_ALL=C sort -u -o "$_ghc_on_list" "$_ghc_on_list" 2>/dev/null ||
             ui_detail "git-heal: dedup sort failed — duplicate candidates may heal twice"
         _ghc_progress_tee "re-pinning operands" <"$_ghc_on_list" |
@@ -811,7 +811,7 @@ _git_heal_on() {
             ui_detail "and re-applies them on every 'sudo opk update' /"
             ui_detail "'sudo opk git-protection on' (the storage reheal sweep)"
         fi
-        rm -f "$_ghc_on_list"
+        rm -f "$_ghc_on_list" || true
     fi
     ui_success "git heal hooks active — developer git operations now re-pin"
     ui_success "the measured operand set (.git/index, .git/HEAD and the widened"
@@ -1027,7 +1027,7 @@ _git_heal_status() {
     }
     _ghc_stt_raw=$(mktemp) || {
         ui_detail "git-heal: lockout rows unavailable (mktemp failed)"
-        rm -f "$_ghc_stt_list"
+        rm -f "$_ghc_stt_list" || true
         return 0
     }
     # Fix-all-hint counter (#782): the lockout loop prints inside the
@@ -1079,7 +1079,7 @@ _git_heal_status() {
             printf '%s\n' "$_ghc_pt_out" >>"$_ghc_stt_list"
         fi
     done <"$_ghc_stt_raw"
-    rm -f "$_ghc_stt_raw"
+    rm -f "$_ghc_stt_raw" || true
     LC_ALL=C sort -u -o "$_ghc_stt_list" "$_ghc_stt_list" 2>/dev/null ||
         ui_detail "git-heal: dedup sort failed — rows may render duplicated"
     _ghc_progress_tee "checking lockouts" <"$_ghc_stt_list" |
@@ -1115,7 +1115,7 @@ _git_heal_status() {
                 fi
             done
         done
-    rm -f "$_ghc_stt_list"
+    rm -f "$_ghc_stt_list" || true
     # #782: ONE fix-all hint for the whole row set (blank line + two
     # rows), rendered only when lockout rows did — the state row above
     # already names the command when nothing is locked out.
@@ -1128,7 +1128,7 @@ _git_heal_status() {
     # the counter mktemp failed -- and the display command's exit code
     # would claim a failure its complete, loud report does not contain.
     if [ -n "$_ghc_stt_cnt" ]; then
-        rm -f "$_ghc_stt_cnt"
+        rm -f "$_ghc_stt_cnt" || true
     fi
 }
 

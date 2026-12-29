@@ -529,7 +529,7 @@ _fsb_pass() {
                 [ "$_fail" -eq 0 ]
               ' xargs-sh "$#" "$_fsbp_root" "$_fsbp_show" "$@" || _fsbp_rc=$?
     fi
-    rm -f "$_fsbp_nul"
+    rm -f "$_fsbp_nul" || true
     # Per-pass failure tracking (0.0.43a F10): without pipefail the old
     # unconditional `return 0` made a wholesale pass failure (rc 123 =
     # xargs had failing batches, 125/126/127 = xargs/interpreter trouble)
@@ -854,7 +854,7 @@ _fsb_heal_hookwarn() {
         return 0
     }
     _fshw_err=$(mktemp) || {
-        rm -f "$_fshw_out"
+        rm -f "$_fshw_out" || true
         printf '  warn: git heal: hooks not scanned in %s/hooks — mktemp failed (is $TMPDIR writable?)\n' \
             "$_fshw_show" >&2
         return 0
@@ -883,7 +883,7 @@ _fsb_heal_hookwarn() {
         printf '  warn: git heal: %s non-sample entries in %s/hooks — remove manually\n' \
             "$_fshw_ns" "$_fshw_show" >&2
     fi
-    rm -f "$_fshw_out" "$_fshw_err"
+    rm -f "$_fshw_out" "$_fshw_err" || true
     return 0
 }
 
@@ -916,7 +916,7 @@ _fsb_heal_worktrees() {
         _fsb_heal_pin "$1" "$2" "$3" "$_fshw_w/commondir" 644
         _fsb_heal_pin "$1" "$2" "$3" "$_fshw_w/gitdir" 644
     done <"$_fshw_hl"
-    rm -f "$_fshw_hl"
+    rm -f "$_fshw_hl" || true
     return 0
 }
 
@@ -960,7 +960,7 @@ _fsb_heal_gitdir() {
         # #818 b S1: a PARTIAL pair failure strands the survivor (the
         # combined guard sat before registration and removal) —
         # remove both; the empty one is a verified rm -f no-op.
-        rm -f "$_fshg_ml" "$_fshg_mls" 2>/dev/null
+        rm -f "$_fshg_ml" "$_fshg_mls" 2>/dev/null || true
         return 0
     fi
     if command -v _tmp_track >/dev/null 2>&1; then
@@ -983,7 +983,7 @@ _fsb_heal_gitdir() {
         printf '  warn: git heal: symlinked modules dir not followed — %s (its gitdirs are outside this heal)\n' \
             "$(printf '%s' "$_fshg_sl" | tr -d '\000-\037\177')" >&2
     done <"$_fshg_mls"
-    rm -f "$_fshg_mls"
+    rm -f "$_fshg_mls" || true
     while IFS= read -r _fshg_m; do
         [ -n "$_fshg_m" ] || continue
         _fsb_heal_pin "$1" "$2" "$3" "$_fshg_m" 1755
@@ -999,7 +999,7 @@ _fsb_heal_gitdir() {
                 "$(printf '%s' "$_fshg_m" | tr -d '\000-\037\177')" >&2
             _FSB_ERRORS=$((_FSB_ERRORS + 1))
             # #818 b S1: partial pair failure strands no survivor
-            rm -f "$_fshg_cl" "$_fshg_cls" 2>/dev/null
+            rm -f "$_fshg_cl" "$_fshg_cls" 2>/dev/null || true
             continue
         fi
         if command -v _tmp_track >/dev/null 2>&1; then
@@ -1016,7 +1016,7 @@ _fsb_heal_gitdir() {
             printf '  warn: git heal: symlinked module entry not followed — %s\n' \
                 "$(printf '%s' "$_fshg_sl" | tr -d '\000-\037\177')" >&2
         done <"$_fshg_cls"
-        rm -f "$_fshg_cls"
+        rm -f "$_fshg_cls" || true
         while IFS= read -r _fshg_c; do
             [ -n "$_fshg_c" ] || continue
             _fsb_heal_pin "$1" "$2" "$3" "$_fshg_c" 1755
@@ -1025,9 +1025,9 @@ _fsb_heal_gitdir() {
             _fsb_heal_hookwarn "$_fshg_c"
             _fsb_heal_worktrees "$1" "$2" "$3" "$_fshg_c"
         done <"$_fshg_cl"
-        rm -f "$_fshg_cl"
+        rm -f "$_fshg_cl" || true
     done <"$_fshg_ml"
-    rm -f "$_fshg_ml"
+    rm -f "$_fshg_ml" || true
     _fsb_heal_worktrees "$1" "$2" "$3" "$_fshg_gd"
     return 0
 }
@@ -1146,7 +1146,7 @@ _fsb_heal_git() {
         esac
         _fsb_heal_gitdir "$_fsh_root" "$_fsh_owner" "$2" "$_fsh_gd"
     done <"$_fsh_list"
-    rm -f "$_fsh_list"
+    rm -f "$_fsh_list" || true
     # Symlinked .git entries (#655 b C2): invisible to the -type d scan
     # above, so a plant predating the first heal (or any repo-less
     # dev-owned dir) would point the developer's git at an agent-owned
@@ -1181,7 +1181,7 @@ _fsb_heal_git() {
         printf '  warn: git heal: symlinked .git not followed — %s (its hooks/config are outside this heal)\n' \
             "$(printf '%s' "$_fsh_sl" | tr -d '\000-\037\177')" >&2
     done <"$_fsh_lists"
-    rm -f "$_fsh_lists"
+    rm -f "$_fsh_lists" || true
     return 0
 }
 

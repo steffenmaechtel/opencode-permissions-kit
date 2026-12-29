@@ -1776,7 +1776,7 @@ Remove a link in the chain or place your CA at $_caroot_disp and re-run — if t
                     log "mkcert CA reused from $src_label for $OPENCODE_USER"
                 else
                     ui_warn "mkcert CA reuse from $_src_label_disp FAILED — removing the partial copy, falling back to a new CA."
-                    sudo rm -f "${caroot:?}/rootCA.pem" "${caroot:?}/rootCA-key.pem"
+                    sudo rm -f "${caroot:?}/rootCA.pem" "${caroot:?}/rootCA-key.pem" || true
                     log "mkcert CA reuse FAILED (source: $src_label) — partial copy removed"
                     # The elif below no longer applies once this branch ran — do
                     # the new-CA fallback here, and VERIFY it: a failed step above
@@ -3853,7 +3853,7 @@ do_deploy_phase() {
         if ! agent_config_render \
             "$SCRIPT_DIR/opencode-permissions-kit-lib/templates/opencode.jsonc" \
             "$_oic_tmp" "$_oic_mode"; then
-            rm -f "$_oic_tmp"
+            rm -f "$_oic_tmp" || true
             return 1
         fi
         # Explicit rc propagation (issue #371 A4R): the trailing rm must
@@ -3861,11 +3861,11 @@ do_deploy_phase() {
         # caller — today's bare calls abort under set -e either way.
         if staged_write 664 "$OPENCODE_USER:$OPENCODE_GROUP" "$_oic_tmp" \
             /home/opencode/.config/opencode/opencode.jsonc; then
-            rm -f "$_oic_tmp"
+            rm -f "$_oic_tmp" || true
             return 0
         else
             _oic_rc=$?
-            rm -f "$_oic_tmp"
+            rm -f "$_oic_tmp" || true
             return "$_oic_rc"
         fi
     }
