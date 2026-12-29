@@ -203,12 +203,13 @@ keys, a `planted` warn for non-`.sample` hook content (an unreadable or
 vanished `hooks` dir renders a `planted` skip note naming the cause
 instead of a silent zero), and `worktree`
 warns for the registration pointer arms (display-only either way). A
-mode or owner probe that cannot run — the gitdir, the worktrees
-collection or a swap-check operand vanished after the checkout gate
-(the pointer layout's window runs from the pointer resolution to the
-probe), or an ancestor lost search permission — renders a counted
-`unknown — stat failed` row naming the cause instead of a silent
-clean. A marker is an
+mode or owner probe that cannot run — an operand vanished between its
+own gate and the probe (the gitdir's not-a-directory skip gate; the
+worktrees collection's `-d` gate; the swap-check's live gitdir owner
+probe — the pointer layout's gitdir window runs from the pointer
+resolution to the probe), or an ancestor lost search permission —
+renders a counted `unknown — stat failed` row naming the cause instead
+of a silent clean. A marker is an
 existing regular file (a
 symlink to one counts; a dangling symlink or a directory named
 `opk.json` does not — discovery continues to the next ancestor, and
