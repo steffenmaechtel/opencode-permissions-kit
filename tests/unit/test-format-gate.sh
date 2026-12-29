@@ -646,8 +646,6 @@ SMCURL
         -e '[ -L "$_sm_tmp" ]' \
         -e 'chmod +x "$_sm_tmp"' \
         -e 'mv -f "$_sm_tmp" "$SM_DIR/shellmetrics"' || true)"
-    # #1270 a M2: the count derives from the SAME capture as the order
-    # legs — one needle source, no one-sided-divergence hazard.
     _sm_n_recheck="$(printf '%s\n' "${_sm_lines:-}" | grep -cF '[ -L "$_sm_tmp" ]' || true)"
     _sm_first="$(printf '%s\n' "${_sm_lines:-}" | grep -F '[ -L "$_sm_tmp" ]' | head -1 | cut -d: -f1)"
     _sm_last="$(printf '%s\n' "${_sm_lines:-}" | grep -F '[ -L "$_sm_tmp" ]' | tail -1 | cut -d: -f1)"
