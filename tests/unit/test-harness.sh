@@ -37,6 +37,11 @@
 #     leak), the documented variable-operand limits, the trailing-
 #     comment trade, multi-allowlist arity, and the trailing-slash
 #     allow-arg trap
+#   - the suite-entry env sanitizer (#1222): sourcing the harness
+#     unsets ambient UI_SILENT / UI_NO_STDIN_FALLBACK / UI_ASCII
+#     before any pin runs -- driven with each var exported around a
+#     child that sources harness + ui.sh and asserts the row, symbol
+#     or EOF default still resolves
 #
 # Independent by design: this suite uses its OWN local ok/bad counters
 # and its own summary gate -- NOT the harness under test. A corrupted
@@ -48,12 +53,18 @@
 #     pins (Failed: N, mixed tally) go red
 #   - delete the `exit 1` from suite_done's failure arm -> the rc
 #     pins go red
+#   - delete the `unset UI_SILENT ...` sanitizer line -> the three
+#     section-13 pins go red (the exported var reaches the child)
 #
 # Run: sh tests/unit/test-harness.sh
 set -u
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 HARNESS="$SCRIPT_DIR/lib/harness.sh"
+# ui.sh, for the env-sanitizer pins (#1222): the pins source harness +
+# ui.sh in the sanctioned order (harness first) and observe what an
+# ambient export still flips.
+UI="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/ui.sh"
 
 ok=0
 bad=0
@@ -972,6 +983,65 @@ else
 fi
 arm "abs_path_leaks 'tee /tmp/apl-slash/x >/dev/null' /tmp/apl-slash/"
 has "/tmp/apl-slash/x" "12.10 a trailing-slash allow arg fails to allow its subpath (documented trap, #497 e P6)"
+
+# --- 13. suite-entry env sanitizer (#1222): ambient UI_* exports unset -------
+# An exported UI_SILENT=1 / UI_NO_STDIN_FALLBACK=1 / UI_ASCII=1 in the
+# runner's shell used to flip ui-row pins suite-wide (false reds over
+# correct code): the mute gates swallowed every row, the no-tty gate
+# hard-exited the prompt reads, the symbol swap broke the Unicode
+# needles. The harness unsets all three at source time; these pins
+# drive a child with the var exported AROUND it (env prefix on the sh
+# command -- nothing persists in this suite's own shell), sourcing
+# harness + ui.sh in the sanctioned order (harness first), and assert
+# the row, symbol or EOF default still resolves. Each leg
+# discriminates: with the unset deleted the child inherits the export
+# and the assertion reads empty/wrong output. Deliberate per-drive
+# sets in the suites (env prefixes, inline exports) sit AFTER the
+# sourcing and are not affected -- test-ui.sh's own UI_SILENT and
+# UI_ASCII drives keep passing. NO_COLOR has no leg here: it is
+# deliberately not sanitized (under capture the colors are empty
+# anyway; the pty pins control the ambient explicitly, #1154).
+
+# 13.1 UI_SILENT: a ui_error row still renders on stdout.
+_san1_rc=0
+_san1_out="$(UI_SILENT=1 sh -c '. "$1"; . "$2"; ui_error san1-marker' \
+    _ "$HARNESS" "$UI")" || _san1_rc=$?
+if [ "$_san1_rc" -eq 0 ] && printf '%s' "$_san1_out" | grep -qF 'san1-marker'; then
+    ok "13.1 UI_SILENT=1 ambient cannot mute a ui row (#1222)"
+else
+    bad "13.1 UI_SILENT=1 ambient must not mute a ui row (rc=$_san1_rc out=[$_san1_out], #1222)"
+fi
+
+# 13.2 UI_ASCII: the symbols still resolve to their Unicode defaults
+# (ui.sh reads UI_ASCII at SOURCE time, so the unset must precede it).
+_san2_rc=0
+_san2_out="$(UI_ASCII=1 sh -c '. "$1"; . "$2"; printf "%s" "$UI_SYM_OK"' \
+    _ "$HARNESS" "$UI")" || _san2_rc=$?
+if [ "$_san2_rc" -eq 0 ] && printf '%s' "$_san2_out" | grep -qF '✔'; then
+    ok "13.2 UI_ASCII=1 ambient cannot swap the symbols (#1222)"
+else
+    bad "13.2 UI_ASCII=1 ambient must not swap the symbols (rc=$_san2_rc out=[$_san2_out], #1222)"
+fi
+
+# 13.3 UI_NO_STDIN_FALLBACK: ui_ask still resolves its EOF default.
+# The /dev/tty read must FAIL for the fallback path to run, so the
+# child detaches the controlling tty (setsid) -- without it, an
+# interactive runner's terminal would answer the prompt and the pin
+# would hang. setsid is a required suite tool (tests/check-host.sh);
+# on a host without it the leg fails loud instead of passing vacuously.
+if command -v setsid >/dev/null 2>&1; then
+    _san3_rc=0
+    _san3_out="$(UI_NO_STDIN_FALLBACK=1 setsid sh -c \
+        '. "$1"; . "$2"; ui_ask "Proceed?" san3dflt' \
+        _ "$HARNESS" "$UI" </dev/null 2>/dev/null)" || _san3_rc=$?
+    if [ "$_san3_rc" -eq 0 ] && [ "$_san3_out" = "san3dflt" ]; then
+        ok "13.3 UI_NO_STDIN_FALLBACK=1 ambient cannot flip ui_ask's EOF default (#1222)"
+    else
+        bad "13.3 UI_NO_STDIN_FALLBACK=1 must not flip ui_ask's EOF default (rc=$_san3_rc out=[$_san3_out], #1222)"
+    fi
+else
+    bad "13.3 skipped: setsid is missing -- the suite family requires it (tests/check-host.sh)"
+fi
 
 # --- summary gate (independent on purpose -- see header) ------------------------
 echo ""
