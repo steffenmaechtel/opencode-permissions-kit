@@ -194,10 +194,31 @@ check_live "the ddev-hosts root arm's DEFAULT_USER read carries the family stder
     "$KIT" -qF "sed -n 's/^DEFAULT_USER=//p' \"\$INSTALL_CONF\" 2>/dev/null"
 # The class siblings: the entry scripts sanitize the sourced stamp
 # before any render (banner + report rows), same at-source placement.
-check_live "status.sh sanitizes the sourced stamp before any render (#846 F23)" "$STATUS_SH" \
-    -qF "VERSION=\"\$(printf '%s' \"\$VERSION\" | tr -c"
-check_live "config.sh sanitizes the sourced stamp before any render (#846 F23)" "$CONFIG_SH" \
-    -qF "VERSION=\"\$(printf '%s' \"\${VERSION:-}\" | tr -c"
+# #1195 rows 22-23: the before-any-render claims as NR-compare order
+# pins (the #1023 shape) — the sanitize must sit ahead of the file's
+# single render. Missing anchor reds loud.
+_kcs_lines="$(live_src "$STATUS_SH" | grep -nF \
+    -e "VERSION=\"\$(printf '%s' \"\$VERSION\" | tr -c" \
+    -e 'ui_banner "$VERSION" "protection status"' || true)"
+_kcs_san="$(printf '%s\n' "${_kcs_lines:-}" | grep -F 'tr -c' | cut -d: -f1)"
+_kcs_render="$(printf '%s\n' "${_kcs_lines:-}" | grep -F 'ui_banner' | cut -d: -f1)"
+if [ -n "${_kcs_san:-}" ] && [ -n "${_kcs_render:-}" ] &&
+    [ "${_kcs_san:-0}" -lt "${_kcs_render:-0}" ]; then
+    pass "status.sh sanitizes the sourced stamp before any render (order pin, #846 F23)"
+else
+    fail "status.sh sanitize/render order (san=${_kcs_san:-} render=${_kcs_render:-}) (#846 F23)"
+fi
+_kcc_lines="$(live_src "$CONFIG_SH" | grep -nF \
+    -e "VERSION=\"\$(printf '%s' \"\${VERSION:-}\" | tr -c" \
+    -e 'ui_banner "${VERSION:-}" "config — change settings"' || true)"
+_kcc_san="$(printf '%s\n' "${_kcc_lines:-}" | grep -F 'tr -c' | cut -d: -f1)"
+_kcc_render="$(printf '%s\n' "${_kcc_lines:-}" | grep -F 'ui_banner' | cut -d: -f1)"
+if [ -n "${_kcc_san:-}" ] && [ -n "${_kcc_render:-}" ] &&
+    [ "${_kcc_san:-0}" -lt "${_kcc_render:-0}" ]; then
+    pass "config.sh sanitizes the sourced stamp before any render (order pin, #846 F23)"
+else
+    fail "config.sh sanitize/render order (san=${_kcc_san:-} render=${_kcc_render:-}) (#846 F23)"
+fi
 
 # --- #932: config.sh's OPENCODE_GROUP shape gate (the sourced-fallback sibling) --
 # Presence + extract-and-drive REAL: a garbage-shaped conf group falls back
@@ -1740,7 +1761,7 @@ if printf '%s\n' "$_hog_out" | grep -qF "$(id -un):badgroup" &&
 else
     fail "handover group twin drive broken (rc=$_hog_rc out=$(printf '%s' "$_hog_out" | tr -d '\000-\037\177')) (#1075 pr 2)"
 fi
-check_live "handover arms the group twin AFTER the live-wins overwrite (order pin, #1075 pr 2)" \
+check_live "handover arms the group twin (construct pin — placement held by the drive, #1075 pr 2; #1195)" \
     "$HOCORE" -Fq '_ho_group_show="$(printf'
 check_live "handover preview row renders the group twin (row pin, #1075 pr 2)" \
     "$HOCORE" -Fq '$_ho_user:$_ho_group_show (recursive, g+w)'

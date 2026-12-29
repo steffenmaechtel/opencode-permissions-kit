@@ -636,10 +636,24 @@ SMCURL
     check_live "shellmetrics download temp is mktemp-random (#1176)" \
         scripts/shellmetrics.sh -qF 'mktemp "$SM_DIR/.shellmetrics.tmp.XXXXXX"'
     _sm_n_recheck="$(live_src scripts/shellmetrics.sh | grep -cF '[ -L "$_sm_tmp" ]')"
-    if [ "$_sm_n_recheck" = 2 ]; then
-        pass "shellmetrics carries both [ -L ] rechecks pairing the chmod and mv windows (#1176)"
+    # #1195 row 33: the pairing claims as an NR-compare order pin (the
+    # #1023 shape) on top of the count leg — recheck 1 ahead of the
+    # chmod it pairs, recheck 2 ahead of the mv it pairs. The two
+    # recheck lines carry identical bytes (first/last of the capture).
+    # Missing anchor reds loud.
+    _sm_lines="$(live_src scripts/shellmetrics.sh | grep -nF \
+        -e '[ -L "$_sm_tmp" ]' \
+        -e 'chmod +x "$_sm_tmp"' \
+        -e 'mv -f "$_sm_tmp" "$SM_DIR/shellmetrics"' || true)"
+    _sm_first="$(printf '%s\n' "${_sm_lines:-}" | grep -F '[ -L "$_sm_tmp" ]' | head -1 | cut -d: -f1)"
+    _sm_last="$(printf '%s\n' "${_sm_lines:-}" | grep -F '[ -L "$_sm_tmp" ]' | tail -1 | cut -d: -f1)"
+    _sm_chmod="$(printf '%s\n' "${_sm_lines:-}" | grep -F 'chmod +x' | cut -d: -f1)"
+    _sm_mv="$(printf '%s\n' "${_sm_lines:-}" | grep -F 'mv -f "$_sm_tmp"' | cut -d: -f1)"
+    if [ "${_sm_n_recheck:-0}" = 2 ] && [ -n "${_sm_chmod:-}" ] && [ -n "${_sm_mv:-}" ] &&
+        [ "${_sm_first:-0}" -lt "${_sm_chmod:-0}" ] && [ "${_sm_last:-0}" -lt "${_sm_mv:-0}" ]; then
+        pass "shellmetrics carries both [ -L ] rechecks ahead of their chmod/mv windows (order pin, #1176)"
     else
-        fail "shellmetrics [ -L ] recheck count drifted: $_sm_n_recheck of 2 (#1176)"
+        fail "shellmetrics recheck order (n=$_sm_n_recheck r1=$_sm_first r2=$_sm_last c=$_sm_chmod m=$_sm_mv) (#1176)"
     fi
     check_absent "shellmetrics PID-predictable temp spelling absent (#1176)" \
         scripts/shellmetrics.sh -F 'shellmetrics.tmp.$$'

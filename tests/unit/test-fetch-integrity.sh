@@ -1037,8 +1037,31 @@ fi
 
 check_live "update.sh gates the fetch loop on KIT_SHA_VERIFY" "$UPDATE" -qF 'KIT_SHA_VERIFY:-1'
 check_live "install.sh gates the fetch loop on KIT_SHA_VERIFY (twin)" "$INSTALL" -qF 'KIT_SHA_VERIFY:-1'
-check_live "update.sh verifies each staged temp before the mv" "$UPDATE" -qF '_kit_sums_check "$_fk_tmp" "$f" "$_fk_sums"'
-check_live "install.sh verifies each staged temp before the mv (twin)" "$INSTALL" -qF '_kit_sums_check "$_fk_tmp" "$f" "$_fk_sums"'
+# #1195 rows 19-20: the verify-before-mv claims as NR-compare order
+# pins (the #1023 shape) — the staged temp must pass _kit_sums_check
+# before it is moved into the fetch tree. Missing anchor reds loud.
+_fiv_lines="$(live_src "$UPDATE" | grep -nF \
+    -e '_kit_sums_check "$_fk_tmp" "$f" "$_fk_sums"' \
+    -e 'mv "$_fk_tmp" "$_fk_dst"' || true)"
+_fiv_verify="$(printf '%s\n' "${_fiv_lines:-}" | grep -F '_kit_sums_check' | cut -d: -f1)"
+_fiv_mv="$(printf '%s\n' "${_fiv_lines:-}" | grep -F 'mv "$_fk_tmp"' | cut -d: -f1)"
+if [ -n "${_fiv_verify:-}" ] && [ -n "${_fiv_mv:-}" ] &&
+    [ "${_fiv_verify:-0}" -lt "${_fiv_mv:-0}" ]; then
+    pass "update.sh verifies each staged temp before the mv (order pin, #478)"
+else
+    fail "update.sh verify/mv order (verify=${_fiv_verify:-} mv=${_fiv_mv:-}) (#478)"
+fi
+_fii_lines="$(live_src "$INSTALL" | grep -nF \
+    -e '_kit_sums_check "$_fk_tmp" "$f" "$_fk_sums"' \
+    -e 'mv "$_fk_tmp" "$_fk_dst"' || true)"
+_fii_verify="$(printf '%s\n' "${_fii_lines:-}" | grep -F '_kit_sums_check' | cut -d: -f1)"
+_fii_mv="$(printf '%s\n' "${_fii_lines:-}" | grep -F 'mv "$_fk_tmp"' | cut -d: -f1)"
+if [ -n "${_fii_verify:-}" ] && [ -n "${_fii_mv:-}" ] &&
+    [ "${_fii_verify:-0}" -lt "${_fii_mv:-0}" ]; then
+    pass "install.sh verifies each staged temp before the mv (order pin, #478)"
+else
+    fail "install.sh verify/mv order (verify=${_fii_verify:-} mv=${_fii_mv:-}) (#478)"
+fi
 # Presence-of-CALL only, anchored to the indented statement (the bare
 # name also matches the function DEFINITION, col 0, and its comment
 # mentions; the functional 5b arm extracts the function directly). The
@@ -1198,8 +1221,20 @@ else
 fi
 check_live "update.sh ksf construct (construct pin, #1076 pr 2)" \
     "$UPDATE" -Fq '_ksf_base_disp="$(printf'
-check_live "update.sh files-root construct hoisted (construct pin, #1076 pr 2)" \
-    "$UPDATE" -Fq '_files_root_disp="$(printf'
+# #1195 row 30: the hoisted claim as an NR-compare order pin (the
+# #1023 shape) — the files-root twin must be armed before the first
+# render that prints it. Missing anchor reds loud.
+_fif_lines="$(live_src "$UPDATE" | grep -nF \
+    -e '_files_root_disp="$(printf' \
+    -e 'is a directory — cannot re-fetch into it' || true)"
+_fif_twin="$(printf '%s\n' "${_fif_lines:-}" | grep -F '_files_root_disp="$(printf' | cut -d: -f1)"
+_fif_render="$(printf '%s\n' "${_fif_lines:-}" | grep -F 'cannot re-fetch' | cut -d: -f1)"
+if [ -n "${_fif_twin:-}" ] && [ -n "${_fif_render:-}" ] &&
+    [ "${_fif_twin:-0}" -lt "${_fif_render:-0}" ]; then
+    pass "update.sh files-root construct hoisted before the first render (order pin, #1076 pr 2)"
+else
+    fail "update.sh files-root arm order (twin=${_fif_twin:-} render=${_fif_render:-}) (#1076 pr 2)"
+fi
 check_live "install.sh expected-digest row renders the twin (row pin, #1076 pr 2 round a S1)" \
     "$INSTALL" -Fq 'expected: $_ksc_want_show'
 check_live "install.sh expected-digest construct (construct pin, #1076 pr 2 round a S1)" \

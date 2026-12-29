@@ -3510,10 +3510,31 @@ if [ "$M3_RC" = 1 ] &&
 else
     fail "export arm: option-shaped conf user refused by the shape gate (#844 c S1, rc=$M3_RC out=$M3_OUT)"
 fi
-check_live "export arm: the shape gate precedes the id gate (#844 c S1)" \
-    "$BIN_MIG" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
-check_live "import arm: the shape gate precedes the id gate (#844 c S1)" \
-    "$MIG" -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.])'
+# #1195 rows 15-16: the gate-before-id-gate claims as NR-compare order
+# pins (the #1023 shape) — the shape gate must scrub the conf value
+# before `id "$dm_oc"` parses it as a flag. Missing anchor reds loud.
+_dmx_lines="$(live_src "$BIN_MIG" | grep -nF \
+    -e '*[!A-Za-z0-9_.-]* | [.-]* | *[.])' \
+    -e 'id "$dm_oc" >/dev/null 2>&1 || {' || true)"
+_dmx_gate="$(printf '%s\n' "${_dmx_lines:-}" | grep -F '| [.-]* |' | cut -d: -f1)"
+_dmx_id="$(printf '%s\n' "${_dmx_lines:-}" | grep -F 'id "$dm_oc"' | cut -d: -f1)"
+if [ -n "${_dmx_gate:-}" ] && [ -n "${_dmx_id:-}" ] &&
+    [ "${_dmx_gate:-0}" -lt "${_dmx_id:-0}" ]; then
+    pass "export arm: the shape gate precedes the id gate (order pin, #844 c S1)"
+else
+    fail "export arm gate order (gate=${_dmx_gate:-} id=${_dmx_id:-}) (#844 c S1)"
+fi
+_dms_lines="$(live_src "$MIG" | grep -nF \
+    -e '*[!A-Za-z0-9_.-]* | [.-]* | *[.])' \
+    -e 'id "$dm_oc" >/dev/null 2>&1 || {' || true)"
+_dms_gate="$(printf '%s\n' "${_dms_lines:-}" | grep -F '| [.-]* |' | cut -d: -f1)"
+_dms_id="$(printf '%s\n' "${_dms_lines:-}" | grep -F 'id "$dm_oc"' | cut -d: -f1)"
+if [ -n "${_dms_gate:-}" ] && [ -n "${_dms_id:-}" ] &&
+    [ "${_dms_gate:-0}" -lt "${_dms_id:-0}" ]; then
+    pass "import arm: the shape gate precedes the id gate (order pin, #844 c S1)"
+else
+    fail "import arm gate order (gate=${_dms_gate:-} id=${_dms_id:-}) (#844 c S1)"
+fi
 
 # --- #946: readability guard on the lib source ------------------------------
 # The dispatcher execs `list` as the plain caller: a mode-000

@@ -5039,10 +5039,24 @@ if [ "$_1076ic_lib_n" = 3 ]; then
 else
     fail "LIBDIR construct: $_1076ic_lib_n of 3 assignment sites (#1076 pr 2)"
 fi
-check_live "caroot construct hoisted (construct pin, #1076 pr 2)" \
-    "$LIB" -Fq '_caroot_disp="$(printf'
-check_live "src_label construct armed before the render cluster (construct pin, #1076 pr 2)" \
-    "$LIB" -Fq '_src_label_disp="$(printf'
+# #1195 rows 28-29: the hoisted/armed claims as one NR-compare order
+# pin (the #1023 shape) — both display twins must be armed before the
+# mkcert render cluster that prints them (source order = execution
+# order in this flow; a twin moved below the renders prints empty).
+# Missing anchor reds loud.
+_icr_lines="$(live_src "$LIB" | grep -nF \
+    -e '_caroot_disp="$(printf' \
+    -e '_src_label_disp="$(printf' \
+    -e 'mkcert CA reused from $_src_label_disp -> $_caroot_disp' || true)"
+_icr_caroot="$(printf '%s\n' "${_icr_lines:-}" | grep -F '_caroot_disp="$(printf' | cut -d: -f1)"
+_icr_label="$(printf '%s\n' "${_icr_lines:-}" | grep -F '_src_label_disp="$(printf' | cut -d: -f1)"
+_icr_render="$(printf '%s\n' "${_icr_lines:-}" | grep -F 'mkcert CA reused from' | cut -d: -f1)"
+if [ -n "${_icr_caroot:-}" ] && [ -n "${_icr_label:-}" ] && [ -n "${_icr_render:-}" ] &&
+    [ "${_icr_caroot:-0}" -lt "${_icr_render:-0}" ] && [ "${_icr_label:-0}" -lt "${_icr_render:-0}" ]; then
+    pass "caroot + src_label constructs armed before the mkcert render cluster (order pin, #1076 pr 2)"
+else
+    fail "mkcert twin arm order (caroot=${_icr_caroot:-} label=${_icr_label:-} render=${_icr_render:-}) (#1076 pr 2)"
+fi
 check_live "backup-step label construct (construct pin, #1076 pr 2)" \
     "$LIB" -Fq '_bkf_disp="$(printf'
 check_live "old-layout removal row renders the twin (row pin, #1076 pr 2 round a M3)" \
