@@ -157,6 +157,21 @@
 # shellcheck covers files/ + scripts/ only (SHELLCHECK_FILES); this lib
 # is NOT in the shellcheck gate.
 
+# Suite-entry env sanitizer (#1222): an ambient UI_* export standing in
+# the runner's shell must not flip the suites' pins. UI_SILENT=1 mutes
+# every ui_* row (the _ui_label family gates in sh/ui.sh), so ui-row
+# stdout pins fail their needle greps over correct code;
+# UI_NO_STDIN_FALLBACK=1 hard-exits _ui_read at its no-tty gate,
+# emptying the ui_ask/ui_menu EOF-default captures; UI_ASCII=1 swaps
+# the symbols ui.sh resolves at source time, breaking the symbol-needle
+# pins. All three are unset here, BEFORE any suite pin runs; the
+# suites' deliberate per-drive sets (env prefixes and inline exports)
+# happen after sourcing and keep working. NO_COLOR stays untouched:
+# under capture the colors are empty anyway (the non-tty rule), no pin
+# asserts a color byte's presence, and the pty pins control the ambient
+# explicitly (#1154). Pinned by tests/unit/test-harness.sh section 13.
+unset UI_SILENT UI_NO_STDIN_FALLBACK UI_ASCII
+
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 NC='\033[0m'
