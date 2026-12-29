@@ -831,11 +831,28 @@ check_live "function uses 'command ddev' in the opencode branch" "$FUNC" -q 'com
 check_live "browser arm describes the project as opencode via the helper (issue #20)" \
     "$FUNC" \
     -qF 'ddev-as-opencode describe -j'
-check_live "browser arm starts a stopped project first (launch-script parity)" "$FUNC" -qF 'ddev-as-opencode start'
-check_live "browser arm prints the bootstrap hint before its internal start" "$FUNC" -qF '_opk_bootstrap_hint'
-check_live "browser arm prints the hosts-file hint after its internal start (direct-start parity)" \
-    "$FUNC" \
-    -qF '_opk_hosts_hint'
+# #1195 rows 10-12: the browser arm's three sequence claims as one
+# NR-compare order pin (the #1023 shape, launch-script parity): the
+# bootstrap hint < the internal start < the hosts-file hint, and the
+# internal start before the browser open. The hint needles are the
+# indent-included call sites — the bare names match 5 lib lines each
+# (defs/comments/export rows). Missing anchor reds loud.
+_ba_lines="$(live_src "$FUNC" | grep -nF \
+    -e '        _opk_bootstrap_hint 2>/dev/null || true' \
+    -e 'ddev-as-opencode start' \
+    -e '        _opk_hosts_hint 2>/dev/null || true' \
+    -e '_opk_browser_open "$_opk_url"' || true)"
+_ba_bsh="$(printf '%s\n' "${_ba_lines:-}" | grep -F '_opk_bootstrap_hint' | cut -d: -f1)"
+_ba_start="$(printf '%s\n' "${_ba_lines:-}" | grep -F 'ddev-as-opencode start' | cut -d: -f1)"
+_ba_hnt="$(printf '%s\n' "${_ba_lines:-}" | grep -F '_opk_hosts_hint' | cut -d: -f1)"
+_ba_open="$(printf '%s\n' "${_ba_lines:-}" | grep -F '_opk_browser_open' | cut -d: -f1)"
+if [ -n "${_ba_bsh:-}" ] && [ -n "${_ba_start:-}" ] && [ -n "${_ba_hnt:-}" ] && [ -n "${_ba_open:-}" ] &&
+    [ "${_ba_bsh:-0}" -lt "${_ba_start:-0}" ] &&
+    [ "${_ba_start:-0}" -lt "${_ba_hnt:-0}" ] && [ "${_ba_start:-0}" -lt "${_ba_open:-0}" ]; then
+    pass "browser arm start sequence: bootstrap hint < start < hosts hint; start < browser open (order pin, #1195)"
+else
+    fail "browser arm start order (bsh=${_ba_bsh:-} start=${_ba_start:-} hint=${_ba_hnt:-} open=${_ba_open:-}) (#1195)"
+fi
 if live_src "$FUNC" | grep -q 'explorer.exe' &&
     live_src "$FUNC" | grep -q 'xdg-open'; then
     pass "browser arm opens the URL with the developer's interop (explorer.exe/xdg-open)"
@@ -2400,8 +2417,16 @@ check_live "atomic flag write: recheck A guards the dress (#606 a S1)" \
     "$HANDOVER" -qF 'if [ ! -L "$ddf_tmp" ] && [ ! -L "$ddf_cfg" ]; then'
 check_live "atomic flag write: recheck B refuses a directory cfg (#606 a S2)" \
     "$HANDOVER" -qF 'changed to a directory mid-write'
-check_live "atomic flag write: the group restore runs after the mv (#606 a M3; -- and -h since #1012 b AB8)" \
-    "$HANDOVER" -qF 'chgrp -h "$ddf_g" -- "$ddf_cfg"'
+_ddv_lines="$(live_src "$HANDOVER" | grep -nF \
+    -e 'mv -f "$ddf_tmp"' \
+    -e 'chgrp -h "$ddf_g" -- "$ddf_cfg"' || true)"
+_ddv_mv="$(printf '%s\n' "${_ddv_lines:-}" | grep -F 'mv -f "$ddf_tmp"' | cut -d: -f1)"
+_ddv_grp="$(printf '%s\n' "${_ddv_lines:-}" | grep -F 'chgrp -h "$ddf_g"' | cut -d: -f1)"
+if [ -n "${_ddv_mv:-}" ] && [ -n "${_ddv_grp:-}" ] && [ "${_ddv_mv:-0}" -lt "${_ddv_grp:-0}" ]; then
+    pass "atomic flag write: the group restore runs after the mv (order pin, #606 a M3; -- and -h since #1012 b AB8)"
+else
+    fail "atomic flag write: group restore order (mv=${_ddv_mv:-} chgrp=${_ddv_grp:-}) (#606 a M3)"
+fi
 # Executed drives: an awk stub swaps the staged operand mid-flight —
 # the temp for a symlink to a 0400 victim (S1: without recheck A the
 # dress chmod dereferences the link; the victim's mode is the marker,

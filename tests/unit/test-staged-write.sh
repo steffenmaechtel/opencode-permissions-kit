@@ -1108,7 +1108,12 @@ fi
 # runs INSIDE its operand gate (three per-operand mkdirs), so no root
 # mkdir passes through a linked parent.
 _mk8_n="$(live_src "$INSTALL_CORE" | grep -c 'sudo mkdir -p /home/opencode/' || true)"
-check "gates: install.sh Step 8 mkdir sits inside the operand gates (0.0.39i F1; mkdir sites: $_mk8_n, need 3-9)" \
+# #1195 row 32 relabel: the pinned dimensions are absence (the combined
+# top-level mkdir is gone) + the 3-9 count — the old wording claimed
+# per-site NESTING ("sits inside the operand gates"), which neither leg
+# discriminates and which a NR pin would fight (the site count is
+# deliberately elastic); the threat model is covered behaviorally.
+check "Step 8 has no combined top-level mkdir (0.0.39i F1; sudo mkdir -p /home/opencode/ sites: $_mk8_n, pinned 3-9)" \
     sh -c '! grep -qF "mkdir -p /home/opencode/.config/opencode /home/opencode/.agents" "$1" \
         && [ "$2" -ge 3 ] && [ "$2" -le 9 ]' _ "$INSTALL_CORE" "$_mk8_n"
 # 0.0.39j F1: every Step 8 operand carries its own chown — gate 2's mkdir

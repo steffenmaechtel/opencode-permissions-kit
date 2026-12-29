@@ -148,12 +148,26 @@ check_live "e2e_fetch_old uses e2e_fetch_opencode" "$LIB" \
 # false reds, no self-heal (the binary path was already guarded).
 check_live "lib.sh probes the cached installer with -s, not just -f (#485 F30)" "$LIB" \
     -qF '[ ! -s "$OC_INSTALLER" ]'
-check_live "lib.sh fetches the installer to a temp name first (#485 F30)" "$LIB" \
+check_live "lib.sh fetches the installer to a temp name (temp-first driven behaviorally, #485 F30; #1195 row 17)" \
+    "$LIB" \
     -qF -- '-o "$_oc_ins_tmp"'
 check_live "lib.sh moves the fetched installer into place atomically (#485 F30)" "$LIB" \
     -qF 'mv -f "$_oc_ins_tmp" "$OC_INSTALLER"'
-check_live "lib.sh chmods the fetched installer temp world-readable before the mv (#601, #628 a M1)" "$LIB" \
-    -qF 'chmod 644 "$_oc_ins_tmp"'
+# #1195 row 18: the chmod-before-mv claim as an NR-compare order pin
+# (the #1023 shape). The needles carry the trailing `||` — unique to
+# the cold-fetch arm (the refresh twin is elif-formed). Missing anchor
+# reds loud.
+_e2o_lines="$(live_src "$LIB" | grep -nF \
+    -e 'chmod 644 "$_oc_ins_tmp" ||' \
+    -e 'mv -f "$_oc_ins_tmp" "$OC_INSTALLER" ||' || true)"
+_e2o_chmod="$(printf '%s\n' "${_e2o_lines:-}" | grep -F 'chmod 644' | cut -d: -f1)"
+_e2o_mv="$(printf '%s\n' "${_e2o_lines:-}" | grep -F 'mv -f' | cut -d: -f1)"
+if [ -n "${_e2o_chmod:-}" ] && [ -n "${_e2o_mv:-}" ] &&
+    [ "${_e2o_chmod:-0}" -lt "${_e2o_mv:-0}" ]; then
+    pass "lib.sh chmods the fetched installer temp world-readable before the mv (order pin, #601, #628 a M1)"
+else
+    fail "lib.sh chmod/mv order (chmod=${_e2o_chmod:-} mv=${_e2o_mv:-}) (#601, #628 a M1)"
+fi
 # #969 B7 source pins: the warm-cache refresh arm (fetch to mktemp,
 # byte-equality swap, named keep-on-failure degradation).
 check_live "lib.sh refreshes the warm installer cache from a mktemp temp (#969 B7)" "$LIB" \

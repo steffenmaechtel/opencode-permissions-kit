@@ -155,7 +155,8 @@ fi
 check_live "socket-check only does test -S (no command execution)" "$SOCKCHECK" -Fq '[ -n "$sock" ] && [ -S "$sock" ]'
 check_live "socket-check strips a unix:// prefix" "$SOCKCHECK" -Fq 'sock="${sock#unix://}"'
 check_live "wrapper has a sock_reachable probe function" "$WRAPPER_CORE" -Fq 'sock_reachable()'
-check_live "wrapper probes the socket directly first (root/opencode contexts)" "$WRAPPER_CORE" \
+check_live "wrapper probes the socket directly (root/opencode contexts; re-probe is a fallback, #1195 row 27)" \
+    "$WRAPPER_CORE" \
     -Fq '[ -S "$sock" ] 2>/dev/null && return 0'
 check_live "wrapper re-probes as the opencode user via socket-check.sh" "$WRAPPER_CORE" \
     -Fq 'sudo -n -u opencode /usr/local/lib/opencode-permissions-kit/bin/socket-check "$sock"'
@@ -369,12 +370,23 @@ check_live "setup scrubs the systemctl --user status dump for display" "$SETUP" 
 # case block (its unique opener span) and drives it under a
 # controlled PATH: a flag-shaped value falls back to the canonical
 # literal with a WARN on stderr (sanitized form), clean values pass
-# through untouched. Position residual, disclosed (#890 a C11): the
-# pins are order-blind — a refactor moving the gate BELOW the id
-# probes (the F18 bug order) ships green; deletion, weakening and
-# re-nesting are caught.
-check_live "setup shape-gates OPENCODE_USER after the conf read (#860 F18)" "$SETUP" \
-    -Fq 'WARN: invalid OPENCODE_USER value in install.conf'
+# through untouched. Order (#1195 row 25, closing the #890 a C11
+# position residual): conf read < gate < id probes is now pinned
+# below; the drive keeps the semantics — deletion, weakening and
+# re-nesting stay caught.
+_cbu_lines="$(live_src "$SETUP" | grep -nF \
+    -e 's/^OPENCODE_USER=//p' \
+    -e 'WARN: invalid OPENCODE_USER value in install.conf' \
+    -e 'OC_UID=$(id -u "$OPENCODE_USER"' || true)"
+_cbu_read="$(printf '%s\n' "${_cbu_lines:-}" | grep -F 'OPENCODE_USER=//p' | cut -d: -f1)"
+_cbu_gate="$(printf '%s\n' "${_cbu_lines:-}" | grep -F 'WARN: invalid' | cut -d: -f1)"
+_cbu_probe="$(printf '%s\n' "${_cbu_lines:-}" | grep -F 'OC_UID=$(id -u' | cut -d: -f1)"
+if [ -n "${_cbu_read:-}" ] && [ -n "${_cbu_gate:-}" ] && [ -n "${_cbu_probe:-}" ] &&
+    [ "${_cbu_read:-0}" -lt "${_cbu_gate:-0}" ] && [ "${_cbu_gate:-0}" -lt "${_cbu_probe:-0}" ]; then
+    pass "setup shape-gates OPENCODE_USER after the conf read and before the id probes (order pin, #860 F18)"
+else
+    fail "setup OPENCODE_USER gate order (read=${_cbu_read:-} gate=${_cbu_gate:-} probe=${_cbu_probe:-}) (#860 F18)"
+fi
 G18="$(work_new)"
 mkdir -p "$G18/bin"
 ln -s "$(command -v tr)" "$G18/bin/tr"

@@ -333,9 +333,21 @@ check_live "kit CLI re-execs as the developer when called under sudo" "$KIT" -q 
 check_live "kit CLI refuses to run the bridge as root without a resolvable user" \
     "$KIT" \
     -q 'cannot resolve the developer user'
-check_live "kit CLI shape-gates the conf DEFAULT_USER before the id steer (#892)" \
-    "$KIT" \
-    -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) _kitsu="" ;;'
+# #1195 row 13: the gate-before-steer claim as an NR-compare order pin
+# (the #1023 shape) — the shape gate (519) must sit ahead of the id
+# steer (521): a flag-shaped conf value must be scrubbed before it can
+# steer the guard. Missing anchor reds loud.
+_dh1_lines="$(live_src "$KIT" | grep -nF \
+    -e '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) _kitsu="" ;;' \
+    -e '[ -n "$_kitsu" ] || _kitsu="${SUDO_USER:-}"' || true)"
+_dh1_gate="$(printf '%s\n' "${_dh1_lines:-}" | grep -F '_kitsu="" ;;' | cut -d: -f1)"
+_dh1_steer="$(printf '%s\n' "${_dh1_lines:-}" | grep -F 'SUDO_USER' | cut -d: -f1)"
+if [ -n "${_dh1_gate:-}" ] && [ -n "${_dh1_steer:-}" ] &&
+    [ "${_dh1_gate:-0}" -lt "${_dh1_steer:-0}" ]; then
+    pass "kit CLI shape-gates the conf DEFAULT_USER before the id steer (order pin, #892)"
+else
+    fail "kit CLI DEFAULT_USER gate order (gate=${_dh1_gate:-} steer=${_dh1_steer:-}) (#892)"
+fi
 
 # #892 (site 2), behavioral: a flag-shaped conf DEFAULT_USER as a
 # simulated root caller STEERED the guard — GNU `id -u -n` returns the
@@ -380,9 +392,20 @@ fi
 # shipped line (the pr-00894 b B1 needle discipline — presence-anywhere
 # over bin/opk would survive a leg-only deletion here, the #892 root
 # arm carries the same pattern with a different arm body).
-check_live "ddev-hosts dev leg shape-gates the conf DEFAULT_USER before the caller guard (#896 S1)" \
+check_live "ddev-hosts dev leg shape-gates the conf DEFAULT_USER (#896 S1; order pin below, #1195 row 14)" \
     "$HOSTS" \
     -qF '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) dha_dev="" ;;'
+_dh2_lines="$(live_src "$HOSTS" | grep -nF \
+    -e '*[!A-Za-z0-9_.-]* | [.-]* | *[.]) dha_dev="" ;;' \
+    -e 'id "$dha_dev" >/dev/null 2>&1 &&' || true)"
+_dh2_gate="$(printf '%s\n' "${_dh2_lines:-}" | grep -F 'dha_dev="" ;;' | cut -d: -f1)"
+_dh2_guard="$(printf '%s\n' "${_dh2_lines:-}" | grep -F 'id "$dha_dev" >/dev/null' | cut -d: -f1)"
+if [ -n "${_dh2_gate:-}" ] && [ -n "${_dh2_guard:-}" ] &&
+    [ "${_dh2_gate:-0}" -lt "${_dh2_guard:-0}" ]; then
+    pass "ddev-hosts dev leg shape-gates the conf DEFAULT_USER before the caller guard (order pin, #896 S1)"
+else
+    fail "ddev-hosts dev leg gate order (gate=${_dh2_gate:-} guard=${_dh2_guard:-}) (#896 S1)"
+fi
 
 # #1115 floor: the dev leg's conf read carries the family stderr guard
 # (an unreadable conf reads empty into the shape gate below — no sed

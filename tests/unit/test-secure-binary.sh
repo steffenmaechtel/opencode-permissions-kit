@@ -495,8 +495,23 @@ esac
 # target, probed in this wave).
 check_live "kit_link_owned probes at the write's authority (#933 S1)" \
     "$LIB" -qF 'if _sb_sudo [ -L "$_klo_path" ]; then'
-check_live "kit_link_owned guards the empty base before the case (#933 S1)" \
-    "$LIB" -qF '[ -n "$_klo_base" ] || return 1'
+# #1195 row 21: the guard-before-case claim as an NR-compare order pin
+# (the #1023 shape) — the empty-base guard must sit ahead of the case
+# whose pattern degenerates on an empty base (`"$empty"/*` matches
+# every absolute target). The behavioral empty-base arm never reaches
+# the case branch, so the order is statically pinned here. Missing
+# anchor reds loud.
+_sbk_lines="$(live_src "$LIB" | grep -nF \
+    -e '[ -n "$_klo_base" ] || return 1' \
+    -e 'case "$(_sb_sudo readlink' || true)"
+_sbk_guard="$(printf '%s\n' "${_sbk_lines:-}" | grep -F '_klo_base' | cut -d: -f1)"
+_sbk_case="$(printf '%s\n' "${_sbk_lines:-}" | grep -F 'case "$(_sb_sudo readlink' | cut -d: -f1)"
+if [ -n "${_sbk_guard:-}" ] && [ -n "${_sbk_case:-}" ] &&
+    [ "${_sbk_guard:-0}" -lt "${_sbk_case:-0}" ]; then
+    pass "kit_link_owned guards the empty base before the case (order pin, #933 S1)"
+else
+    fail "kit_link_owned empty-base guard order (guard=${_sbk_guard:-} case=${_sbk_case:-}) (#933 S1)"
+fi
 
 echo ""
 echo "===================================="

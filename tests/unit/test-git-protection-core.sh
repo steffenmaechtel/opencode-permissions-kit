@@ -5880,8 +5880,22 @@ check_live "render-strip: module dir twin armed (#1066 a A11)" \
     "$CORE" -qF '_gpsu_d_show="$(printf'
 check_live "render-strip: module config twin armed (#1066 a A11)" \
     "$CORE" -qF '_gpsu_cfg_show="$(printf'
-check_live "render-strip: migrate project twin armed before the gates (#931)" \
-    "$CORE" -qF '_gpm_p_show="$(printf'
+# #1195 row 31 (PR #1266 round a M1): the "before the gates" claim as
+# an NR-compare order pin (the #1023 shape) — the migrate project twin
+# must be armed before the first gate refusal that renders it, so even
+# refused spellings render clean (#931). Variable-qualified needles
+# (the bare fragments match 2 lines each). Missing anchor reds loud.
+_gpt_lines="$(live_src "$CORE" | grep -nF \
+    -e '_gpm_p_show="$(printf' \
+    -e 'not an absolute path: $_gpm_p_show' || true)"
+_gpt_twin="$(printf '%s\n' "${_gpt_lines:-}" | grep -F '_gpm_p_show="$(printf' | cut -d: -f1)"
+_gpt_gate="$(printf '%s\n' "${_gpt_lines:-}" | grep -F 'not an absolute path: $_gpm_p_show' | cut -d: -f1)"
+if [ -n "${_gpt_twin:-}" ] && [ -n "${_gpt_gate:-}" ] &&
+    [ "${_gpt_twin:-0}" -lt "${_gpt_gate:-0}" ]; then
+    pass "render-strip: migrate project twin armed before the gates (order pin, #931)"
+else
+    fail "render-strip: migrate project twin order (twin=${_gpt_twin:-} gate=${_gpt_gate:-}) (#931)"
+fi
 check_live "render-strip: migrate storage target twin armed (#931)" \
     "$CORE" -qF '_gpm_tgt_show="$(printf'
 check_live "render-strip: nail project twin armed (#931)" \
