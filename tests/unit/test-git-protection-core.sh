@@ -5330,35 +5330,57 @@ fi
 # any input failing one fails the adjacent first gate too, so they are
 # unreachable behaviorally without racing the pass (the residue race
 # is the class's named residual, same as every gate) — the pins are
-# counted presence pins over the live source, each count dropping when
-# its own gate is deleted. The sweep leg carries the one reachable
+# NR-compare order pins over the live source (the #1023 shape, issue
+# #1195): each re-check sits ahead of its blocking sed, a missing
+# anchor reds loud, and the count leg keeps the gate-multiplicity
+# dimension. The sweep leg carries the one reachable
 # shape: its gate-to-open window spans the whole enumeration, so the
 # behavioral twin stubs _gp_projects to remove the pointer once the
 # list is written (the race, deterministically encoded) and pins the
 # named skip over the pre-fix empty-target nail attempt.
 
-if [ "$(live_src "$CORE" | grep -cF '[ -f "$_gpr_p/.git" ] || {')" -ne 2 ]; then
-    fail "#856: _gp_revert_one re-checks the pointer regular-file before the blocking sed (first gate + re-check)"
+_orv_lines="$(live_src "$CORE" | grep -nF -e '[ -f "$_gpr_p/.git" ] || {' -e '_gpr_tgt=$(sed -n' || true)"
+_orv_n="$(printf '%s\n' "${_orv_lines:-}" | grep -cF '[ -f "$_gpr_p/.git" ] || {' || true)"
+_orv_first="$(printf '%s\n' "${_orv_lines:-}" | grep -F '[ -f "$_gpr_p/.git" ]' | head -1 | cut -d: -f1)"
+_orv_last="$(printf '%s\n' "${_orv_lines:-}" | grep -F '[ -f "$_gpr_p/.git" ]' | tail -1 | cut -d: -f1)"
+_orv_sd="$(printf '%s\n' "${_orv_lines:-}" | grep -F '_gpr_tgt=$(sed' | cut -d: -f1)"
+if [ "${_orv_n:-0}" -eq 2 ] && [ "${_orv_first:-0}" -lt "${_orv_sd:-0}" ] &&
+    [ "${_orv_last:-0}" -lt "${_orv_sd:-0}" ]; then
+    pass "#856: _gp_revert_one re-checks the pointer regular-file before the blocking sed (order pin)"
 else
-    pass "#856: _gp_revert_one re-checks the pointer regular-file before the blocking sed"
+    fail "#856: revert re-check order (n=${_orv_n:-0} first=${_orv_first:-} last=${_orv_last:-} sed=${_orv_sd:-})"
 fi
 
-if [ "$(live_src "$CORE" | grep -cF '[ ! -f "$_gpp_g" ]')" -ne 1 ]; then
-    fail "#856: _gp_projects re-checks the pointer regular-file before the blocking sed"
+_opo_lines="$(live_src "$CORE" | grep -nF -e 'if [ ! -f "$_gpp_g" ]; then' -e '_gpp_t=$(sed -n' || true)"
+_opo_n="$(printf '%s\n' "${_opo_lines:-}" | grep -cF 'if [ ! -f "$_gpp_g" ]' || true)"
+_opo_re="$(printf '%s\n' "${_opo_lines:-}" | grep -F 'if [ ! -f "$_gpp_g" ]' | cut -d: -f1)"
+_opo_sd="$(printf '%s\n' "${_opo_lines:-}" | grep -F '_gpp_t=$(sed' | cut -d: -f1)"
+if [ "${_opo_n:-0}" -eq 1 ] && [ "${_opo_re:-0}" -lt "${_opo_sd:-0}" ]; then
+    pass "#856: _gp_projects re-checks the pointer regular-file before the blocking sed (order pin)"
 else
-    pass "#856: _gp_projects re-checks the pointer regular-file before the blocking sed"
+    fail "#856: projects re-check order/count (n=${_opo_n:-0} re=${_opo_re:-} sed=${_opo_sd:-})"
 fi
 
-if [ "$(live_src "$CORE" | grep -cF '[ -f "$_gpnp_p/.git" ] || {')" -ne 2 ]; then
-    fail "#856: _gp_nail_path re-checks the pointer regular-file before the blocking sed (first gate + re-check)"
+_onp_lines="$(live_src "$CORE" | grep -nF -e '[ -f "$_gpnp_p/.git" ] || {' -e '_gpnp_t=$(sed -n' || true)"
+_onp_n="$(printf '%s\n' "${_onp_lines:-}" | grep -cF '[ -f "$_gpnp_p/.git" ] || {' || true)"
+_onp_first="$(printf '%s\n' "${_onp_lines:-}" | grep -F '[ -f "$_gpnp_p/.git" ]' | head -1 | cut -d: -f1)"
+_onp_last="$(printf '%s\n' "${_onp_lines:-}" | grep -F '[ -f "$_gpnp_p/.git" ]' | tail -1 | cut -d: -f1)"
+_onp_sd="$(printf '%s\n' "${_onp_lines:-}" | grep -F '_gpnp_t=$(sed' | cut -d: -f1)"
+if [ "${_onp_n:-0}" -eq 2 ] && [ "${_onp_first:-0}" -lt "${_onp_sd:-0}" ] &&
+    [ "${_onp_last:-0}" -lt "${_onp_sd:-0}" ]; then
+    pass "#856: _gp_nail_path re-checks the pointer regular-file before the blocking sed (order pin)"
 else
-    pass "#856: _gp_nail_path re-checks the pointer regular-file before the blocking sed"
+    fail "#856: nail-path order (n=${_onp_n:-0} first=${_onp_first:-} last=${_onp_last:-} sed=${_onp_sd:-})"
 fi
 
-if [ "$(live_src "$CORE" | grep -cF '[ -f "$_gpnl_proj/.git" ] || {')" -ne 1 ]; then
-    fail "#856: the nail sweep re-checks the pointer regular-file before the blocking read"
+_ons_lines="$(live_src "$CORE" | grep -nF -e '[ -f "$_gpnl_proj/.git" ] || {' -e '_gpnl_t=$(sed -n' || true)"
+_ons_n="$(printf '%s\n' "${_ons_lines:-}" | grep -cF '[ -f "$_gpnl_proj/.git" ] || {' || true)"
+_ons_re="$(printf '%s\n' "${_ons_lines:-}" | grep -F '[ -f "$_gpnl_proj/.git" ]' | cut -d: -f1)"
+_ons_sd="$(printf '%s\n' "${_ons_lines:-}" | grep -F '_gpnl_t=$(sed' | cut -d: -f1)"
+if [ "${_ons_n:-0}" -eq 1 ] && [ "${_ons_re:-0}" -lt "${_ons_sd:-0}" ]; then
+    pass "#856: the nail sweep re-checks the pointer regular-file before the blocking read (order pin)"
 else
-    pass "#856: the nail sweep re-checks the pointer regular-file before the blocking read"
+    fail "#856: nail sweep order/count (n=${_ons_n:-0} re=${_ons_re:-} sed=${_ons_sd:-})"
 fi
 
 if [ "$(live_src "$CORE" | grep -cF 'pointer swapped mid-pass')" -ne 3 ]; then

@@ -2781,17 +2781,29 @@ fi
 # (the registration gitdir head, the worktree pointer sed — the
 # doctor twins) carry regular-file re-checks — race-window gates are
 # unreachable behaviorally without racing the pass, so the pins are
-# counted presence pins over live source. The bref literal counts the
-# elif + the re-check = 2.
-if [ "$(live_src "$LIB" | grep -cF '[ ! -f "$_st_gh_bg" ]')" -ne 1 ]; then
-    fail "#875 a A2: the status renderer re-checks the registration gitdir before the blocking head"
+# NR-compare order pins over live source (the #1023 shape, issue
+# #1195): each re-check line must sit ahead of its blocking read and a
+# missing anchor reds loud; the count leg keeps the old dimension (the
+# bref needle matches the elif + the re-check = 2).
+_osb_lines="$(live_src "$LIB" | grep -nF -e 'if [ ! -f "$_st_gh_bg" ]; then' -e '_st_gh_bref=$(head' || true)"
+_osb_n="$(printf '%s\n' "${_osb_lines:-}" | grep -cF 'if [ ! -f "$_st_gh_bg" ]' || true)"
+_osb_re="$(printf '%s\n' "${_osb_lines:-}" | grep -F 'if [ ! -f "$_st_gh_bg" ]' | head -1 | cut -d: -f1)"
+_osb_hd="$(printf '%s\n' "${_osb_lines:-}" | grep -F '_st_gh_bref=$(head' | cut -d: -f1)"
+if [ "${_osb_n:-0}" -eq 1 ] && [ "${_osb_re:-0}" -lt "${_osb_hd:-0}" ]; then
+    pass "#875 a A2: the status renderer re-checks the registration gitdir before the blocking head (order pin)"
 else
-    pass "#875 a A2: the status renderer re-checks the registration gitdir before the blocking head"
+    fail "#875 a A2: gitdir re-check order/count (n=${_osb_n:-0} re=${_osb_re:-} head=${_osb_hd:-})"
 fi
-if [ "$(live_src "$LIB" | grep -cF '[ ! -f "$_st_gh_bref" ]')" -ne 2 ]; then
-    fail "#875 a A2: the status renderer re-checks the worktree pointer before the blocking sed (elif + re-check)"
+_osr_lines="$(live_src "$LIB" | grep -nF -e 'if [ ! -f "$_st_gh_bref" ]; then' -e '_st_gh_btgt=$(sed -n' || true)"
+_osr_n="$(printf '%s\n' "${_osr_lines:-}" | grep -cF 'if [ ! -f "$_st_gh_bref" ]' || true)"
+_osr_first="$(printf '%s\n' "${_osr_lines:-}" | grep -F 'if [ ! -f "$_st_gh_bref" ]' | head -1 | cut -d: -f1)"
+_osr_last="$(printf '%s\n' "${_osr_lines:-}" | grep -F 'if [ ! -f "$_st_gh_bref" ]' | tail -1 | cut -d: -f1)"
+_osr_sd="$(printf '%s\n' "${_osr_lines:-}" | grep -F '_st_gh_btgt=$(sed' | cut -d: -f1)"
+if [ "${_osr_n:-0}" -eq 2 ] && [ "${_osr_first:-0}" -lt "${_osr_sd:-0}" ] &&
+    [ "${_osr_last:-0}" -lt "${_osr_sd:-0}" ]; then
+    pass "#875 a A2: the status renderer re-checks the worktree pointer before the blocking sed (order pin)"
 else
-    pass "#875 a A2: the status renderer re-checks the worktree pointer before the blocking sed"
+    fail "#875 a A2: bref order (n=${_osr_n:-0} first=${_osr_first:-} last=${_osr_last:-} sed=${_osr_sd:-})"
 fi
 
 # --- #968 W12: the bridge sourcing precedes the advisories early return ----

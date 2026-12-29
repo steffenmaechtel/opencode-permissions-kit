@@ -1510,17 +1510,30 @@ fi
 # Review a A2 (#875): the doctor's two blocking pointer reads (the
 # registration gitdir head, the worktree pointer sed) carry regular-
 # file re-checks — race-window gates are unreachable behaviorally
-# without racing the pass, so the pins are counted presence pins over
-# live source. The bref literal counts the elif + the re-check = 2.
-if [ "$(live_src "$LIB" | grep -cF '[ ! -f "$_dgh_bg" ]')" -ne 1 ]; then
-    fail "#875 a A2: the doctor re-checks the registration gitdir before the blocking head"
+# without racing the pass, so the pins are NR-compare order pins over
+# live source (the #1023 shape, issue #1195): each re-check line must
+# sit ahead of its blocking read and a missing anchor reds loud; the
+# count leg keeps the old dimension (the bref needle matches the elif
+# + the re-check = 2).
+_obg_lines="$(live_src "$LIB" | grep -nF -e 'if [ ! -f "$_dgh_bg" ]; then' -e '_dgh_bref=$(head' || true)"
+_obg_n="$(printf '%s\n' "${_obg_lines:-}" | grep -cF 'if [ ! -f "$_dgh_bg" ]' || true)"
+_obg_re="$(printf '%s\n' "${_obg_lines:-}" | grep -F 'if [ ! -f "$_dgh_bg" ]' | head -1 | cut -d: -f1)"
+_obg_hd="$(printf '%s\n' "${_obg_lines:-}" | grep -F '_dgh_bref=$(head' | cut -d: -f1)"
+if [ "${_obg_n:-0}" -eq 1 ] && [ "${_obg_re:-0}" -lt "${_obg_hd:-0}" ]; then
+    pass "#875 a A2: the doctor re-checks the registration gitdir before the blocking head (order pin)"
 else
-    pass "#875 a A2: the doctor re-checks the registration gitdir before the blocking head"
+    fail "#875 a A2: gitdir re-check order/count (n=${_obg_n:-0} re=${_obg_re:-} head=${_obg_hd:-})"
 fi
-if [ "$(live_src "$LIB" | grep -cF '[ ! -f "$_dgh_bref" ]')" -ne 2 ]; then
-    fail "#875 a A2: the doctor re-checks the worktree pointer before the blocking sed (elif + re-check)"
+_obr_lines="$(live_src "$LIB" | grep -nF -e 'if [ ! -f "$_dgh_bref" ]; then' -e '_dgh_btgt=$(sed -n' || true)"
+_obr_n="$(printf '%s\n' "${_obr_lines:-}" | grep -cF 'if [ ! -f "$_dgh_bref" ]' || true)"
+_obr_first="$(printf '%s\n' "${_obr_lines:-}" | grep -F 'if [ ! -f "$_dgh_bref" ]' | head -1 | cut -d: -f1)"
+_obr_last="$(printf '%s\n' "${_obr_lines:-}" | grep -F 'if [ ! -f "$_dgh_bref" ]' | tail -1 | cut -d: -f1)"
+_obr_sd="$(printf '%s\n' "${_obr_lines:-}" | grep -F '_dgh_btgt=$(sed' | cut -d: -f1)"
+if [ "${_obr_n:-0}" -eq 2 ] && [ "${_obr_first:-0}" -lt "${_obr_sd:-0}" ] &&
+    [ "${_obr_last:-0}" -lt "${_obr_sd:-0}" ]; then
+    pass "#875 a A2: the doctor re-checks the worktree pointer before the blocking sed (order pin, elif + re-check)"
 else
-    pass "#875 a A2: the doctor re-checks the worktree pointer before the blocking sed"
+    fail "#875 a A2: bref order (n=${_obr_n:-0} first=${_obr_first:-} last=${_obr_last:-} sed=${_obr_sd:-})"
 fi
 
 # --- #1075 pr 2: the unknown-flag refusal renders the argv twin --------------
