@@ -684,9 +684,20 @@ printf '%s' "$_rs819_out" | grep -qF "README.md entry checksum -> $_rs819_fresh"
     fail "no real rewrite happened -- the 644 mode assert would green vacuously (out=$_rs819_out)"
 # The chmod is paired with its immediate [ -L ] re-check (#356 a B1,
 # the doctor-core pairing): deleting the guard reds this row.
-grep -qF '[ -L "$_rs_tmp" ]' "$RELSUMS" &&
-    pass "release-sums re-checks the temp before the chmod (#819)" ||
-    fail "release-sums lost the [ -L ] re-check before its chmod (#819)"
+# #1270 a S1 (the #1195 class, inventory row 34): the before-the-chmod
+# claim as an NR-compare order pin (the #1023 shape) — the re-check
+# must sit ahead of the chmod it pairs. Missing anchor reds loud.
+_rso_lines="$(live_src "$RELSUMS" | grep -nF \
+    -e '[ -L "$_rs_tmp" ]' \
+    -e 'chmod "$_rs_mode" "$_rs_tmp"' || true)"
+_rso_re="$(printf '%s\n' "${_rso_lines:-}" | grep -F '[ -L "$_rs_tmp" ]' | cut -d: -f1)"
+_rso_chmod="$(printf '%s\n' "${_rso_lines:-}" | grep -F 'chmod "$_rs_mode"' | cut -d: -f1)"
+if [ -n "${_rso_re:-}" ] && [ -n "${_rso_chmod:-}" ] &&
+    [ "${_rso_re:-0}" -lt "${_rso_chmod:-0}" ]; then
+    pass "release-sums re-checks the temp before the chmod (order pin, #819)"
+else
+    fail "release-sums re-check/chmod order (re=${_rso_re:-} chmod=${_rso_chmod:-}) (#819)"
+fi
 
 # --- 7. static: test gate + suite wiring -------------------------------------------
 # The belt spelling is pinned (#1186, #1215 a A1): `make release

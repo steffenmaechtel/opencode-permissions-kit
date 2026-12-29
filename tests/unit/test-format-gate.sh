@@ -635,16 +635,20 @@ SMCURL
     # live_src pipe (count), check_absent (raw absence semantics).
     check_live "shellmetrics download temp is mktemp-random (#1176)" \
         scripts/shellmetrics.sh -qF 'mktemp "$SM_DIR/.shellmetrics.tmp.XXXXXX"'
-    _sm_n_recheck="$(live_src scripts/shellmetrics.sh | grep -cF '[ -L "$_sm_tmp" ]')"
     # #1195 row 33: the pairing claims as an NR-compare order pin (the
     # #1023 shape) on top of the count leg — recheck 1 ahead of the
     # chmod it pairs, recheck 2 ahead of the mv it pairs. The two
     # recheck lines carry identical bytes (first/last of the capture).
-    # Missing anchor reds loud.
+    # Missing anchor reds loud. #1270 a M2: the count derives from the
+    # SAME capture as the order legs — one needle source, no
+    # one-sided-divergence hazard.
     _sm_lines="$(live_src scripts/shellmetrics.sh | grep -nF \
         -e '[ -L "$_sm_tmp" ]' \
         -e 'chmod +x "$_sm_tmp"' \
         -e 'mv -f "$_sm_tmp" "$SM_DIR/shellmetrics"' || true)"
+    # #1270 a M2: the count derives from the SAME capture as the order
+    # legs — one needle source, no one-sided-divergence hazard.
+    _sm_n_recheck="$(printf '%s\n' "${_sm_lines:-}" | grep -cF '[ -L "$_sm_tmp" ]' || true)"
     _sm_first="$(printf '%s\n' "${_sm_lines:-}" | grep -F '[ -L "$_sm_tmp" ]' | head -1 | cut -d: -f1)"
     _sm_last="$(printf '%s\n' "${_sm_lines:-}" | grep -F '[ -L "$_sm_tmp" ]' | tail -1 | cut -d: -f1)"
     _sm_chmod="$(printf '%s\n' "${_sm_lines:-}" | grep -F 'chmod +x' | cut -d: -f1)"

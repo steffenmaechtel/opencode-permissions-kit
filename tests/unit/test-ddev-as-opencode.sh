@@ -849,7 +849,7 @@ _ba_open="$(printf '%s\n' "${_ba_lines:-}" | grep -F '_opk_browser_open' | cut -
 if [ -n "${_ba_bsh:-}" ] && [ -n "${_ba_start:-}" ] && [ -n "${_ba_hnt:-}" ] && [ -n "${_ba_open:-}" ] &&
     [ "${_ba_bsh:-0}" -lt "${_ba_start:-0}" ] &&
     [ "${_ba_start:-0}" -lt "${_ba_hnt:-0}" ] && [ "${_ba_start:-0}" -lt "${_ba_open:-0}" ]; then
-    pass "browser arm start sequence: bootstrap hint -> start -> hosts hint -> open (order pin, #1195)"
+    pass "browser arm start sequence: bootstrap hint < start < hosts hint; start < browser open (order pin, #1195)"
 else
     fail "browser arm start order (bsh=${_ba_bsh:-} start=${_ba_start:-} hint=${_ba_hnt:-} open=${_ba_open:-}) (#1195)"
 fi
@@ -2417,7 +2417,9 @@ check_live "atomic flag write: recheck A guards the dress (#606 a S1)" \
     "$HANDOVER" -qF 'if [ ! -L "$ddf_tmp" ] && [ ! -L "$ddf_cfg" ]; then'
 check_live "atomic flag write: recheck B refuses a directory cfg (#606 a S2)" \
     "$HANDOVER" -qF 'changed to a directory mid-write'
-_ddv_lines="$(live_src "$HANDOVER" | grep -nF -e 'mv -f "$ddf_tmp"' -e 'chgrp -h "$ddf_g"' || true)"
+_ddv_lines="$(live_src "$HANDOVER" | grep -nF \
+    -e 'mv -f "$ddf_tmp"' \
+    -e 'chgrp -h "$ddf_g" -- "$ddf_cfg"' || true)"
 _ddv_mv="$(printf '%s\n' "${_ddv_lines:-}" | grep -F 'mv -f "$ddf_tmp"' | cut -d: -f1)"
 _ddv_grp="$(printf '%s\n' "${_ddv_lines:-}" | grep -F 'chgrp -h "$ddf_g"' | cut -d: -f1)"
 if [ -n "${_ddv_mv:-}" ] && [ -n "${_ddv_grp:-}" ] && [ "${_ddv_mv:-0}" -lt "${_ddv_grp:-0}" ]; then
