@@ -456,6 +456,8 @@ else
     fail "flag: slashless --binary-path operand must refuse at parse (rc=$_bpn_rc,""\
  out=$(printf '%s' "$_bpn_out" | tr -d '\000-\037\177'))"
 fi
+check_live "flag: --binary-path pre-scan rejects the shape pre-fetch in every layout (1265 a A1)" "$UPDATE" \
+    -qF 'if [ "$_opk_prev_bp" = "--binary-path" ]; then'
 check_live "kit CLI usage documents --only-binary" "$KIT" -q -- '--only-binary'
 if live_src "$KIT" | grep -q 'upgrade-opencode)' &&
     live_src "$KIT" | grep -q -- '--yes --only-binary'; then

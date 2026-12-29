@@ -1844,11 +1844,11 @@ sync_tui_registration() {
 #   - no valid developer identity (#1007 b B2; #1007 c A1 wording): a
 #     shape-invalid DEFAULT_USER empties the variable and /home/ becomes
 #     the home fallback — the WALK then classifies every realistic path
-#     outside-base (probed glob, dash and bash alike). The unscoped
-#     ownership arm would still refuse on the unresolvable identity, but
-#     with an imprecise message; this arm fires first and gives the
-#     precise fail-closed row — the upgrade skips (the kit update still
-#     completes).
+#     outside-base (probed glob, dash and bash alike). The leaf identity
+#     arm would still refuse on the unresolvable identity, but with an
+#     imprecise message (an empty user name); this arm fires first and
+#     gives the precise fail-closed row — the upgrade skips (the kit
+#     update still completes).
 #   - a symlink anywhere in the chain below the developer home
 #     (dev_home_sane walk, final component included; the gate being
 #     unavailable refuses too — fail-closed; since #1011 that verdict
@@ -1913,10 +1913,10 @@ update_binary_source_sane() {
     # /home/ as the fallback, where the WALK below classified every
     # realistic path outside-base; probed then: the `"$DEFAULT_HOME"/*`
     # glob matches nothing single-slash, dash and bash alike), and the
-    # ownership arm would refuse on the unresolvable identity with an
-    # imprecise message. This arm fires first and gives the precise
-    # fail-closed row — the upgrade skips (the kit update still
-    # completes).
+    # leaf identity arm would refuse on the unresolvable identity with
+    # an imprecise message (an empty user name). This arm fires first
+    # and gives the precise fail-closed row — the upgrade skips (the
+    # kit update still completes).
     if [ -z "$DEFAULT_USER" ]; then
         ui_warn "skip $_ubs_show — install.conf records no valid developer user, so the""\
  source gate cannot scope its checks; the binary upgrade skips""\
@@ -2048,19 +2048,19 @@ update_binary_source_sane() {
         _ubs_mode="${_ubs_mu%% *}"
         if [ "$_ubs_leaf" -eq 0 ]; then
             # Chain-dir ownership rule (round b E1/E2): every chain dir
-            # must be root- or dev-owned. The dev uid is resolved at the
-            # ownership arm above; an unresolvable identity refuses
-            # fail-closed here (the lazy fallback covers the install
-            # twin's out-of-home shape; update-side it is defensive).
+            # must be root- or dev-owned. The dev uid is guaranteed
+            # non-empty here — the leaf arm's identity split resolved it
+            # before the walk (the install twin carries the identity row
+            # for its reachable out-of-home edge; update-side the edge
+            # cannot reach this arm).
             _ubs_cuid="${_ubs_mu##* }"
-            _ubs_devuid2="${_ubs_dev_uid:-$(id -u "$DEFAULT_USER" 2>/dev/null || true)}"
-            if [ -z "$_ubs_devuid2" ] ||
-                { [ "$_ubs_cuid" != "0" ] && [ "$_ubs_cuid" != "$_ubs_devuid2" ]; }; then
+            _ubs_devuid2="$_ubs_dev_uid"
+            if [ "$_ubs_cuid" != "0" ] && [ "$_ubs_cuid" != "$_ubs_devuid2" ]; then
                 ui_warn "skip $_ubs_show — a directory in its chain is not""\
  owned by you or root: its owner can replace entries in it, whatever the mode bits""\
  — fetch through --binary, the release channels"
-                log "binary upgrade skipped (chain dir owner uid ${_ubs_cuid:-unresolved},""\
- expected ${_ubs_devuid2:-unresolved} or 0): $_ubs_loc"
+                log "binary upgrade skipped (chain dir owner uid $_ubs_cuid,""\
+ expected $_ubs_devuid2 or 0): $_ubs_loc"
                 return 1
             fi
         fi

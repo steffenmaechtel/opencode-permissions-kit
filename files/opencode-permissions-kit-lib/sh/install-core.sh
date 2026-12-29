@@ -2698,9 +2698,9 @@ do_deploy_phase() {
         # claim a source was never there when the gate skipped one loud.
         if [ "$_oc_pickup_refused" = true ]; then
             _oc_nf="opencode binary found but refused (see the skip rows above —""\
- link in the chain, foreign owner, an unresolvable developer identity, an""\
- agent-writable source, a chain directory not owned by you or root, or the""\
- gate unavailable). Run official installer"
+ link in the chain, a non-regular source, foreign owner, an unresolvable""\
+ developer identity, an agent-writable source, a chain directory not owned""\
+ by you or root, or the gate unavailable). Run official installer"
         else
             _oc_nf="opencode not found. Run official installer"
         fi

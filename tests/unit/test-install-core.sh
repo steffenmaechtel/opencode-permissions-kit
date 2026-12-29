@@ -4504,8 +4504,8 @@ if [ "$_oc_flag_n" -eq 3 ]; then
 else
     fail "refusal flag arm count drifted ($_oc_flag_n/3: pre-prompt, y re-check, b re-check) (#1007 b A1)"
 fi
-check_live "refused prompt names the refusal causes (#1007 b A3, #1166, round c I5/d K1, #1184 cI6)" "$LIB" \
-    -qF 'an unresolvable developer identity'
+check_live "refused prompt names the refusal causes (#1007 b A3, #1166, round c I5/d K1, #1184 cI6, 1265 a B3)" "$LIB" \
+    -qF 'a non-regular source, foreign owner, an unresolvable'
 check_live "refused prompt names the refusal causes, wrap fragment 2" "$LIB" \
     -qF 'agent-writable source, a chain directory'
 
