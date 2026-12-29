@@ -379,7 +379,8 @@ _ddev_migrate_bin() {
         # only an absolute candidate feeds the probes — the command -v
         # leg is operator-influenced via PATH, the home legs inherit
         # the passwd db's home field; a relative hit would classify
-        # (and later execute) against this process's CWD.
+        # against this process's CWD (the exec hops below run
+        # cd /-neutralized, but the classification itself is not).
         case "$dm_c" in
             /*) [ -f "$dm_c" ] && [ -x "$dm_c" ] && {
                 echo "$dm_c"

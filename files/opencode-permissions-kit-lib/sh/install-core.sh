@@ -123,7 +123,7 @@ install_reuse_group_guard() {
 install_dev_home_resolve() {
     _idhr_bin="$(command -v getent 2>/dev/null || true)"
     _idhr_ok=0
-    # The absolute-value gate (issue #1205, the #1120 family shape):
+    # Absolute-value gate (issue #1205, the #1120 family shape):
     # command -v output is operator-influenced via PATH — only an
     # ABSOLUTE path ever feeds the [ -x ] probe. The old */* arm let a
     # relative slash-form (a cwd-PATH hit) classify against THIS
