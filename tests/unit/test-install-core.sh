@@ -5195,6 +5195,22 @@ _k1168_run() { # $1 = roots list; sets _k1168_out / _k1168_rc
     _k1168_out=$(sh -c '
         ui_error() { echo "error: $*"; }
         ui_info() { echo "info: $*"; }
+        # The resolved-spelling re-judge rides the block since #1214
+        # (project_path_sane is sourced in the real plan phase): the
+        # eval env models the typed gate as passed; the refuse leg
+        # stubs it refusing.
+        project_path_sane() { return 0; }
+        PROJECTS_ROOTS="$1"
+        eval "$2"
+        printf "%s\n" "$PROJECTS_ROOTS"
+    ' sh "$1" "$_k1168_frag" 2>&1) || _k1168_rc=$?
+}
+_k1168_run_refuse() { # $1 = roots list; sane stub REFUSES — #1214 wiring leg
+    _k1168_rc=0
+    _k1168_out=$(sh -c '
+        ui_error() { echo "error: $*"; }
+        ui_info() { echo "info: $*"; }
+        project_path_sane() { echo "  refused: [$1] is your whole home (stub)"; return 1; }
         PROJECTS_ROOTS="$1"
         eval "$2"
         printf "%s\n" "$PROJECTS_ROOTS"
@@ -5241,6 +5257,18 @@ if [ "$_k1168_rc" -ne 0 ] &&
     pass "install roots: a backslash-carrying physical resolution dies named (#1168 c M1)"
 else
     fail "install roots backslash arm broken (rc=$_k1168_rc out=$_k1168_out) (#1168 c M1)"
+fi
+# The resolved-spelling re-judge dies named after path-sane's own
+# refusal (#1214, the pr-01219 fold — the wiring twin of the config.sh
+# writer legs): the refusing stub models the aliased-parent bypass;
+# path-sane's own arm coverage is its suites' subject (#1067/#247).
+_k1168_run_refuse "$_k1168/link/proj $_k1168/plain"
+if [ "$_k1168_rc" -ne 0 ] &&
+    printf '%s\n' "$_k1168_out" | grep -qF "refused: [$_k1168/real/proj] is your whole home (stub)" &&
+    printf '%s\n' "$_k1168_out" | grep -qF 'the resolved path of a project root fails the registration gates'; then
+    pass "install roots: the re-judge dies named after path-sane's refusal (#1214)"
+else
+    fail "install roots re-judge broken (rc=$_k1168_rc out=$_k1168_out) (#1214)"
 fi
 
 echo ""

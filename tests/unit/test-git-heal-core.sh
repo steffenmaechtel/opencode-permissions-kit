@@ -203,6 +203,38 @@ else
     echo "skip: agent-home conf arm did not run — getent could not resolve a home for $(id -un) here"
 fi
 
+# Developer whole-home conf line (#1214, the _ghc_root_ok/_gp_root_ok
+# twins' arm joining this gate): the GH_DEV_HOME seam spells the
+# refused home — the sandbox never touches real /home spellings. The
+# lexical leg first, then the alias twin (the resolved leg: realpath
+# collapses the link, the arm must refuse the aliased spelling too).
+# Without the arm the row would ALLOWLIST the home (the operand is
+# outside it, so rc stays 1 either way) — the skip ROW is the
+# discriminator, never the rc.
+mkdir -p "$WORK/wh1214"
+ln -s "$WORK/wh1214" "$WORK/wh1214-alias"
+printf '%s\n' "$WORK/wh1214" >"$CONF"
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_DEV_HOME="$WORK/wh1214" GH_PROJECTS_CONF="$CONF" \
+    "$HEAL" "$WORK/r1" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 1 ] &&
+    printf '%s' "$_hr_out" | grep -qF "skip (conf): developer whole home is never a project root: $WORK/wh1214" &&
+    printf '%s' "$_hr_out" | grep -qF 'outside kit-managed roots'; then
+    pass "heal: developer whole-home conf line skipped (#1214)"
+else
+    fail "heal: conf developer whole-home arm (rc=$_hr_rc out=$_hr_out) (#1214)"
+fi
+printf '%s\n' "$WORK/wh1214-alias" >"$CONF"
+_hr_rc=0
+_hr_out=$(env GH_ALLOW_NONROOT=1 GH_DEV_HOME="$WORK/wh1214" GH_PROJECTS_CONF="$CONF" \
+    "$HEAL" "$WORK/r1" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 1 ] &&
+    printf '%s' "$_hr_out" | grep -qF "skip (conf): developer whole home is never a project root: $WORK/wh1214-alias"; then
+    pass "heal: an aliased whole-home conf line skips through the resolved twin (#1214)"
+else
+    fail "heal: conf whole-home alias arm (rc=$_hr_rc out=$_hr_out) (#1214)"
+fi
+
 # Trailing-slash conf roots match after normalization (writer parity:
 # the strip-then-compare shape) — the refusal below is the SHAPE
 # gate's, proving the allowlist matched the normalized root.
@@ -2634,6 +2666,62 @@ else
     # silently on hosts where getent cannot resolve a home (absent
     # binary included — the empty capture names no cause).
     echo "skip: on agent-home arm did not run — getent could not resolve a home for $(id -un) here"
+fi
+
+# The sweep's developer whole-home arm (rc 4, #1214 — the #1213 reader
+# twins' arm): a conf line on the core's GH_DEV_HOME seam (the scratch
+# dev home, never a real /home spelling) is skipped with its own
+# reason and steers no root find. The alias twin rides the resolved
+# leg (realpath collapses the link).
+printf '%s\n' "$WORK/devhome" >"$WORK/on-projects.conf"
+: >"$LOG"
+_hr_rc=0
+_out=$(
+    _core_run 'SD_SUDO="" SD_VISUDO="$WORK/visudo" SD_CONF_DIR="$WORK/etc" \
+        SD_SUDOERS_D="$WORK/sdd" GH_PROJECTS_CONF="$WORK/on-projects.conf" \
+        GH_CONF_RELAX= HOME="$WORK/devhome" _git_heal_on'
+) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF "skip (conf): developer whole home is never a project root: $WORK/devhome" &&
+    [ "$(grep -c 'gitdir=' "$LOG" 2>/dev/null || true)" = 0 ]; then
+    pass "core: on skips the developer whole-home conf line with its own reason (#1214)"
+else
+    fail "core: on whole-home gate (rc=$_hr_rc out=$(printf '%s' "$_out" | grep 'skip (conf)' | head -2)) (#1214)"
+fi
+ln -s "$WORK/devhome" "$WORK/devhome-alias"
+printf '%s\n' "$WORK/devhome-alias" >"$WORK/on-projects.conf"
+: >"$LOG"
+_hr_rc=0
+_out=$(
+    _core_run 'SD_SUDO="" SD_VISUDO="$WORK/visudo" SD_CONF_DIR="$WORK/etc" \
+        SD_SUDOERS_D="$WORK/sdd" GH_PROJECTS_CONF="$WORK/on-projects.conf" \
+        GH_CONF_RELAX= HOME="$WORK/devhome" _git_heal_on'
+) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF "skip (conf): developer whole home is never a project root: $WORK/devhome-alias" &&
+    [ "$(grep -c 'gitdir=' "$LOG" 2>/dev/null || true)" = 0 ]; then
+    pass "core: on skips an aliased whole-home line through the resolved twin (#1214)"
+else
+    fail "core: on whole-home alias gate (rc=$_hr_rc out=$(printf '%s' "$_out" | grep 'skip (conf)' | head -2)) (#1214)"
+fi
+# Shape-gate direction (#1214, gate level): a shape-invalid
+# DEFAULT_USER empties the getent leg — the row is refused by the
+# SYSTEM-PATH arm (the scratch zone lives under /tmp), never
+# mislabeled as a whole home; the arm stays inert on a damaged conf
+# instead of refusing every line.
+printf 'DEFAULT_USER=-n\nOPENCODE_USER=%s\n' "$(id -un)" >"$WORK/on-flag.conf"
+_hr_rc=0
+_out=$(INSTALL_CONF="$WORK/on-flag.conf" GH_DEV_HOME="$WORK/devhome" GH_CONF_RELAX= sh -c '
+    . "$1"
+    _ghc_root_ok "$2"
+    echo "rc=$?"
+' _ "$CORE" "$WORK/devhome" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF 'rc=3' &&
+    ! printf '%s' "$_out" | grep -qF 'rc=4'; then
+    pass "core: the whole-home arm stays inert on a shape-invalid DEFAULT_USER (rc 3, not 4) (#1214)"
+else
+    fail "core: whole-home shape-gate (rc=$_hr_rc out=$_out) (#1214)"
 fi
 
 # The core's `/` -> rc-3 mapping (#674 c E2): the skip line names the

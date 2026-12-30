@@ -710,6 +710,25 @@ projects_add() {
  or a backslash — register a spelling whose target path is clean)"
             continue
         fi
+        # Resolved-spelling re-judge (issue #1214, the pr-01219 fold —
+        # the writer side of the resolved-spelling screening family):
+        # the typed gates judged the typed path, but the physical
+        # resolution above follows symlinked PARENTS — an aliased
+        # parent can resolve into a system-path blocklist, agent-home,
+        # kit-surface or whole-home spelling the typed arms never saw
+        # (/vol/www/proj with /vol/www -> /etc passes every typed gate,
+        # records /etc/proj, and fs_baseline_root runs chgrp -R +
+        # setfacl -R as root over the blocklisted subtree — the kit's
+        # maximum-blast-radius act). project_path_sane carries all four
+        # arms (incl. the whole-home resolved legs) — judge the
+        # RESOLVED spelling through the same gate, named, BEFORE the
+        # append; the refusal row rides path-sane's own stderr line.
+        if ! project_path_sane "$p"; then
+            _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_warn "skip $_pf_show (its resolved path fails the registration gates""\
+ — see the refusal above)"
+            continue
+        fi
         # Three-way gate + observed append (#902 sweep, the D5/D4 shapes):
         # grep rc >= 2 must not route like a clean no-match into the append
         # (a duplicate registration), and a failing tee is named instead of
@@ -1636,6 +1655,20 @@ handover() {
             _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
             ui_warn "skip $_pf_show (its resolved path carries control characters""\
  or a backslash — register a spelling whose target path is clean)"
+            continue
+        fi
+        # Resolved-spelling re-judge (issue #1214, the pr-01219 fold —
+        # see projects_add): the physical resolution follows symlinked
+        # PARENTS, so an aliased parent can resolve into a blocklisted,
+        # agent-home, kit-surface or whole-home spelling the typed gates
+        # never saw. project_path_sane carries all four arms — judge the
+        # RESOLVED spelling through the same gate, named, BEFORE the
+        # root baseline; the refusal row rides path-sane's own stderr
+        # line.
+        if ! project_path_sane "$p"; then
+            _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_warn "skip $_pf_show (its resolved path fails the registration gates""\
+ — see the refusal above)"
             continue
         fi
         ui_info "config handover on $p (group baseline + .ddev + settings dirs + typo3 bootstrap root) ..."

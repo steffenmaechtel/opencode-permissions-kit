@@ -53,7 +53,9 @@ whole home refused since the rc-file escalation
 ([#1210](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1210)):
 an agent-writable `.bashrc` executes planted lines as the developer on
 the next login shell. Existing conf rows on the whole home are skipped
-loud by the update/refresh/uninstall readers instead of re-baselined.
+loud by the update/refresh/uninstall readers and the git-heal and
+git-protection sweeps (including the heal the hooks spawn) instead of
+re-baselined.
 
 One exception: **browser-opening commands** (`launch`, `mailpit`,
 `phpmyadmin`, …) compute the URL as `opencode`, but the browser open runs as

@@ -354,10 +354,12 @@ finally:
 # stripped into _ghc_root_norm. rc 1: refused, form (non-absolute,
 # dot/empty segment, whitespace, glob character #665); rc 2: refused,
 # agent home; rc 3: refused, system path (incl. the bare "/"
-# that strips to empty, #674 b D1) —
+# that strips to empty, #674 b D1); rc 4: refused, developer whole
+# home (#1214, the #1213 reader twins' arm) —
 # the caller maps each rc to its skip line.
-# The system-path and agent-home arms sit behind GH_CONF_RELAX (unit
-# scratch zones live under /tmp); the form arms never relax.
+# The system-path, agent-home and whole-home arms sit behind
+# GH_CONF_RELAX (unit scratch zones live under /tmp); the form arms
+# never relax.
 # Strip BEFORE the form gate (#996 G1/G4, the _gh_root_ok/_gp_root_ok
 # order): the report surfaces must accept the same spellings the hook
 # fast path matches — a `x//` or `x/.` conf line renders rows instead
@@ -387,6 +389,42 @@ _ghc_root_ok() {
         if [ "$_ghc_ro" = "/home/$(_ghc_agentuser)" ] ||
             { [ -n "$_ghc_ah" ] && [ "$_ghc_ro" = "$_ghc_ah" ]; }; then
             return 2
+        fi
+        # Developer whole-home refusal (rc 4, issue #1214 — the #1213
+        # reader twins' arm joins the heal/protection reader family): a
+        # legacy or hand-edited conf row on the DEVELOPER's whole home
+        # would ride the on-sweep's find over every .git in the home and
+        # re-pin the operand sets TO the agent (heal-index-head's own
+        # gate carries the same arm). BEFORE the blocklist below: a
+        # dev home spelled under an FHS prefix (/root, a scratch home
+        # under /tmp in the unit suites) is a whole home first.
+        # Identity-independent getent spelling (DEFAULT_USER from
+        # install.conf, shape-gated to empty — the arm stays inert on a
+        # damaged conf, never a per-line exit: this gate refuses conf
+        # rows, it does not judge the conf's identity keys) + its
+        # resolved twin, the #1213 mirror shape (realpath both sides —
+        # an alias spelling of the home through a symlinked parent
+        # matches too; a missing row whose parent exists still resolves
+        # inert-by-non-match, a realpath failure empties the leg via
+        # the || true degrade). No $HOME fallback (the reader twins'
+        # round-a A3 direction: a direct-root run with a damaged conf
+        # keeps the arm inert).
+        _ghc_wh_du=$(_ghc_key DEFAULT_USER)
+        case "$_ghc_wh_du" in
+            *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _ghc_wh_du="" ;;
+        esac
+        _ghc_wh_dh=""
+        [ -n "$_ghc_wh_du" ] && _ghc_wh_dh="$(_ghc_devhome "$_ghc_wh_du")"
+        if [ -n "$_ghc_wh_dh" ]; then
+            _ghc_wh_res="$(realpath "$_ghc_ro" 2>/dev/null || true)"
+            _ghc_wh_dh_res=""
+            [ -n "$_ghc_wh_res" ] &&
+                _ghc_wh_dh_res="$(realpath "$_ghc_wh_dh" 2>/dev/null || true)"
+            if { [ -n "$_ghc_wh_res" ] && [ "$_ghc_ro" = "$_ghc_wh_dh" ]; } ||
+                { [ -n "$_ghc_wh_res" ] && [ -n "$_ghc_wh_dh_res" ] &&
+                    [ "$_ghc_wh_res" = "$_ghc_wh_dh_res" ]; }; then
+                return 4
+            fi
         fi
         case "$_ghc_ro" in
             # The writer's FHS-complete blocklist (sh/path-sane.sh
@@ -729,6 +767,7 @@ _git_heal_on() {
                 case "$_ghc_rk_rc" in
                     2) _ghc_on_why="agent home is never a project root" ;;
                     3) _ghc_on_why="system path is never a project root" ;;
+                    4) _ghc_on_why="developer whole home is never a project root" ;;
                     *) _ghc_on_why="not an absolute root, or malformed (dot, empty segment, whitespace, or glob)" ;;
                 esac
                 # Render strip (issue #1012 a A8/b AB2, the #846 idiom): the

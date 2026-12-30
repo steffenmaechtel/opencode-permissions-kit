@@ -1205,6 +1205,25 @@ do_plan_phase() {
             ui_info "register a spelling whose target path is clean"
             exit 1
         fi
+        # Resolved-spelling re-judge (issue #1214, the pr-01219 fold —
+        # see config.sh projects_add): the physical resolution follows
+        # symlinked PARENTS, so an aliased parent can resolve into a
+        # blocklisted, agent-home, kit-surface or whole-home spelling
+        # the typed gates never saw. project_path_sane carries all four
+        # arms — judge the RESOLVED spelling through the same gate
+        # (project_path_sane is in scope here: install.sh sources
+        # path-sane.sh before the plan runs), named, BEFORE any of the
+        # roots' downstream footprint lands. Fatal like the resolved
+        # form gates above: the space-joined PROJECTS_ROOTS format
+        # makes a refused member unusable for the whole run. On the
+        # degrade path (a root that did not resolve) the gate judges
+        # the typed spelling — the same path the selection routes'
+        # typed gates judged.
+        if ! project_path_sane "$_prj_norm_root"; then
+            _prj_bad_show="$(printf '%s' "$_prj_norm_root" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_error "the resolved path of a project root fails the registration gates: $_prj_bad_show"
+            exit 1
+        fi
         _prj_norm="${_prj_norm:+$_prj_norm }$_prj_norm_root"
     done
     PROJECTS_ROOTS="$_prj_norm"

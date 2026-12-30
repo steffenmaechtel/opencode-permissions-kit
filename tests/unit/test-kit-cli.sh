@@ -4883,6 +4883,47 @@ else
     fail "pr3 ESC drive: whole-home arm broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1076 pr 3)"
 fi
 
+# 4b. whole-home getent twin (#1214): the relocated-developer-home
+# spelling — DEFAULT_USER's getent home is the refused operand even
+# though it is not a /home child (the literal case above cannot see
+# it). The home is computed from the passwd db (never a real-home
+# literal); the drive skips on root (whose /root home the FHS case
+# refuses with a different reason) and on unresolvable homes.
+# 4b. whole-home getent twin (#1214): the relocated-developer-home
+# spelling — DEFAULT_USER's passwd home is the refused operand even
+# though it is not a /home child (the literal case above cannot see
+# it). Arm discrimination: on hosts whose developer home IS a /home
+# child the literal arm would refuse first with the OTHER row, so the
+# drive stubs getent (PATH prefix — the stat-stub idiom: the real
+# binary baked absolute, unquoted delimiter, every $ escaped) to
+# answer the DEFAULT_USER query with a scratch home; every other
+# getent call passes through. The refusal row's passwd phrase proves
+# the twin's arm fired, never the literal one.
+mkdir -p "$WORK/ho1214bin" "$WORK/ho1214home"
+_ho1214_real="$(command -v getent || true)"
+if [ "$(id -u)" != 0 ] && [ -n "$_ho1214_real" ]; then
+    cat >"$WORK/ho1214bin/getent" <<EOF
+#!/bin/sh
+if [ "\$1" = passwd ] && [ "\$2" = "$(id -un)" ]; then
+    echo "$(id -un):x:424242:424242:stub,,,:$WORK/ho1214home:/bin/false"
+else
+    exec $_ho1214_real "\$@"
+fi
+EOF
+    chmod +x "$WORK/ho1214bin/getent"
+    _ho6_out="$(PATH="$WORK/ho1214bin:$PATH" OPK_INSTALL_CONF="$WORK/install.conf" \
+        "$BIN/opk" handover me "$WORK/ho1214home" 2>&1)" || true
+    _ho1214_needle="handover: refusing whole home directory '$WORK/ho1214home' (the developer's passwd home)"
+    if printf '%s' "$_ho6_out" | grep -qF "$_ho1214_needle" &&
+        ! printf '%s' "$_ho6_out" | grep -qF 'no such path'; then
+        pass "handover: the relocated developer home refuses through the getent twin (#1214)"
+    else
+        fail "handover: whole-home getent twin broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1214)"
+    fi
+else
+    echo "skip: handover whole-home getent twin did not run (root, or getent unavailable) (#1214)"
+fi
+
 # 5. .git pointer arm ($ ho_np twin)
 mkdir -p "$WORK/ho6${HO6_ESC}repo"
 : >"$WORK/ho6${HO6_ESC}repo/.git"
@@ -5135,6 +5176,12 @@ _k1168_eval_add() { # $1 = fragment, $2 = conf, $3 = target; sets _k1168_out / _
         die() { echo "die: $*"; exit 1; }
         fs_baseline_root() { : >"$1.mark-baseline"; }
         ddev_handover_root() { : >"$1.mark-handover"; }
+        # The resolved-spelling re-judge rides the fragment since #1214:
+        # the eval env models the TYPED gate as passed (path-sane stays
+        # out of these drives — the /tmp blocklist refuses scratch
+        # roots, #1168); the re-judge legs below stub it REFUSING to
+        # prove the wiring.
+        project_path_sane() { return 0; }
         PROJECTS_CONF="$1"
         sudo() { "$@"; }
         for p in "$3"; do
@@ -5195,6 +5242,44 @@ if [ "$_k1168_rc" -eq 0 ] &&
     pass "config add: the no-link case keeps the typed spelling (regression leg, #1168)"
 else
     fail "config add plain-root regression broken (rc=$_k1168_rc cnt=$_k1168_n out=$_k1168_out) (#1168)"
+fi
+
+# Leg 4b — the resolved-spelling re-judge skips named BEFORE the append
+# and the baseline/handover marks (#1214, the pr-01219 fold). The stub
+# models the aliased-parent bypass (the physical resolution landed in a
+# spelling the typed window cannot see); path-sane's own arm coverage
+# is its suites' subject (#1067/#247). The wiring legs: path-sane's
+# refusal echo rode along, the skip row names the re-judge, the conf
+# gains NO line, the marks land NOWHERE, the success row is absent.
+mkdir -p "$_k1168/refusetgt"
+_k1168_n="$(grep -c . "$_k1168_conf" 2>/dev/null || true)"
+_k1168_rc=0
+_k1168_out=$(sh -c '
+    log() { echo "log: $*"; }
+    ui_warn() { echo "warn: $*"; }
+    ui_error() { echo "error: $*"; }
+    ui_success() { echo "success: $*"; }
+    ui_detail() { echo "detail: $*"; }
+    die() { echo "die: $*"; exit 1; }
+    fs_baseline_root() { : >"$1.mark-baseline"; }
+    ddev_handover_root() { : >"$1.mark-handover"; }
+    project_path_sane() { echo "  refused: [$1] is your whole home (stub)"; return 1; }
+    PROJECTS_CONF="$1"
+    sudo() { "$@"; }
+    for p in "$3"; do
+        eval "$2"
+    done
+' sh "$_k1168_conf" "$_k1168_add" "$_k1168/refusetgt" 2>&1) || _k1168_rc=$?
+_k1168_n2="$(grep -c . "$_k1168_conf" 2>/dev/null || true)"
+if [ "$_k1168_rc" -eq 0 ] &&
+    [ "$_k1168_n2" = "$_k1168_n" ] &&
+    ! ls "$_k1168/refusetgt".mark-* >/dev/null 2>&1 &&
+    printf '%s' "$_k1168_out" | grep -qF "refused: [$_k1168/refusetgt] is your whole home (stub)" &&
+    printf '%s' "$_k1168_out" | grep -qF "skip $_k1168/refusetgt (its resolved path fails the registration gates" &&
+    ! printf '%s' "$_k1168_out" | grep -qF "success: added"; then
+    pass "config add: the re-judge skips a refused resolved spelling named, appendless (#1214)"
+else
+    fail "config add re-judge broken (rc=$_k1168_rc conf=$(_k1168_n)->$(_k1168_n2) out=$_k1168_out) (#1214)"
 fi
 
 # projects remove: the whole live function (extract_func) — the match
@@ -5271,6 +5356,10 @@ _k1168_eval_ho() { # $1 = fragment, $2 = target; sets _k1168_out / _k1168_rc
         die() { echo "die: $*"; exit 1; }
         fs_baseline_root() { : >"$1.mark-baseline"; }
         ddev_handover_root() { : >"$1.mark-handover"; }
+        # The resolved-spelling re-judge rides the fragment since #1214
+        # (see _k1168_eval_add): the eval env models the typed gate as
+        # passed; the refuse leg stubs it refusing.
+        project_path_sane() { return 0; }
         OPENCODE_GROUP="$(id -gn)"
         OPENCODE_USER="$(id -un)"
         DEFAULT_USER="$(id -un)"
@@ -5299,6 +5388,39 @@ if [ "$_k1168_rc" -eq 0 ] &&
     pass "config handover: the symlinked-ROOT refusal still judges the typed path (#1168, #245 intact)"
 else
     fail "config handover link-root skip broken (rc=$_k1168_rc out=$_k1168_out) (#1168)"
+fi
+
+# Leg 9b — the resolved-spelling re-judge skips named BEFORE the root
+# baseline/handover (#1214, the pr-01219 fold — the wiring twin of the
+# add-side Leg 4b): the refusing stub's echo rode along, the skip row
+# names the re-judge, NO marks land, the success row is absent.
+mkdir -p "$_k1168/horefusetgt"
+_k1168_rc=0
+_k1168_out=$(sh -c '
+    log() { echo "log: $*"; }
+    ui_warn() { echo "warn: $*"; }
+    ui_info() { echo "info: $*"; }
+    ui_success() { echo "success: $*"; }
+    die() { echo "die: $*"; exit 1; }
+    fs_baseline_root() { : >"$1.mark-baseline"; }
+    ddev_handover_root() { : >"$1.mark-handover"; }
+    project_path_sane() { echo "  refused: [$1] is a system path (stub)"; return 1; }
+    OPENCODE_GROUP="$(id -gn)"
+    OPENCODE_USER="$(id -un)"
+    DEFAULT_USER="$(id -un)"
+    for p in "$2"; do
+        eval "$1"
+    done
+' sh "$_k1168_ho" "$_k1168/horefusetgt" 2>&1) || _k1168_rc=$?
+if [ "$_k1168_rc" -eq 0 ] &&
+    [ ! -e "$_k1168/horefusetgt.mark-baseline" ] &&
+    [ ! -e "$_k1168/horefusetgt.mark-handover" ] &&
+    printf '%s' "$_k1168_out" | grep -qF "refused: [$_k1168/horefusetgt] is a system path (stub)" &&
+    printf '%s' "$_k1168_out" | grep -qF "skip $_k1168/horefusetgt (its resolved path fails the registration gates" &&
+    ! printf '%s' "$_k1168_out" | grep -qF "handover applied to"; then
+    pass "config handover: the re-judge skips a refused resolved spelling named, baselineless (#1214)"
+else
+    fail "config handover re-judge broken (rc=$_k1168_rc out=$_k1168_out) (#1214)"
 fi
 
 # Legs 10-12 — round a fix wave: the resolved spelling's form gate (S1)
