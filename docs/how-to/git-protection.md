@@ -264,9 +264,11 @@ state without any hooks.
   `modules pin refused: hardlinked file` (naming the entry) inside the
   same rc-1 refusal; a stat failure on the gated entry reports
   `nlink unresolved (stat failed)` rather than naming a mate, and a
-  module config swapped to a symlink inside the pin's own act window
-  refuses with
-  `modules pin refused: entry swapped to a symlink` (issue
+  module config swapped to a symlink up to the pin's post-chown
+  recheck refuses with
+  `modules pin refused: entry swapped to a symlink`; a swap landing
+  during the chmod spawn itself renders the non-fatal warn
+  `modules pin: operand swapped to a symlink during the chmod` (issue
   [#1225](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1225)).
   Two boundaries to read the rows with: the detection/prevention split
   follows the re-own walk's POSITION, not just the plant time — a mate

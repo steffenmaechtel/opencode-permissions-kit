@@ -1135,7 +1135,7 @@ _gp_mod_pin() {
     }
     chmod "$2" "$_gpmpp_p" || return 1
     [ -L "$_gpmpp_p" ] && ui_warn \
-        "modules pin: operand swapped to a symlink during the chmod — propagation restrictive, strip -P-safe (#1291 d C2)"
+        "modules pin: operand swapped to a symlink during the chmod — propagation restrictive, no dereference follows"
     return 0
 }
 
