@@ -261,11 +261,11 @@ fi
 # precedent, extended to the heal in #674 a A1). rc 0: the line is a
 # usable root, normalized (trailing "/" and "/." spellings stripped) in
 # _gh_root_norm. Refused lines say why (the hook-safe loud form — a
-# skip line, never an exit) and rc 1. The system-path and agent-home
-# arms sit behind GH_CONF_RELAX (unit scratch zones live under /tmp);
-# the form arms (absolute, dot/empty segment, whitespace, glob
-# character #665) never relax — a malformed line is refused in every
-# mode.
+# skip line, never an exit) and rc 1. The system-path, agent-home and
+# whole-home arms sit behind GH_CONF_RELAX (unit scratch zones live
+# under /tmp); the form arms (absolute, dot/empty segment, whitespace,
+# glob character #665) never relax — a malformed line is refused in
+# every mode.
 #
 # Strip BEFORE the form gate (#996 G1/G4, the one shared order across
 # hook fast path, authority and protection): a hand-edited trailing
@@ -336,8 +336,11 @@ _gh_root_ok() {
         # is a whole home first. The resolved twin (realpath both
         # sides) catches an alias spelling of the home through a
         # symlinked parent; a realpath failure empties the leg via the
-        # || true degrade. This gate's contract stays rc 1 (the rc
-        # taxonomy note above): the refusal says why, loud.
+        # || true degrade. Bind-mount aliases of the home stay
+        # invisible to realpath — the family's recorded residual
+        # (path-sane.sh, round b B14), carried here by name (#1290 a
+        # I2). This gate's contract stays rc 1 (the rc taxonomy note
+        # above): the refusal says why, loud.
         if [ -n "$_gh_devhome" ]; then
             _gh_wh_res="$(realpath "$_gh_ro" 2>/dev/null || true)"
             _gh_wh_dh_res=""

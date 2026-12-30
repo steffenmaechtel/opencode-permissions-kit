@@ -556,13 +556,24 @@ handover_core() {
         esac
         # The getent twin (#1214): exact match on the resolved operand —
         # realpath -m already collapses existing symlinked parents, so
-        # an aliased spelling of the home lands on the passwd string.
-        # The row names the passwd leg (arm-unique vs the literal
-        # /home-children row above — a pin must be able to tell which
-        # arm refused, the #626 arm-discrimination duty).
-        if [ -n "$_ho_dev_home" ] && [ "$_ho_np" = "$_ho_dev_home" ]; then
-            _ho_err "handover: refusing whole home directory '$_ho_np_show' (the developer's passwd home)""\
+        # an aliased OPERAND spelling of the home lands on the passwd
+        # string. (#1290 a M1) The passwd string itself can route
+        # through a symlinked component — realpath BOTH sides (the
+        # reader twins' mirror shape): a home whose PHYSICAL spelling is
+        # the operand refuses through the resolved leg, an ALIASED
+        # operand through the lexical leg. Degrade: a realpath failure
+        # empties the resolved leg via the || true — the lexical leg
+        # still covers the plain-string hosts. The row names the passwd
+        # leg (arm-unique vs the literal /home-children row above — a
+        # pin must be able to tell which arm refused, the #626
+        # arm-discrimination duty).
+        if [ -n "$_ho_dev_home" ]; then
+            _ho_dh_res="$(realpath "$_ho_dev_home" 2>/dev/null || true)"
+            if [ "$_ho_np" = "$_ho_dev_home" ] ||
+                { [ -n "$_ho_dh_res" ] && [ "$_ho_np" = "$_ho_dh_res" ]; }; then
+                _ho_err "handover: refusing whole home directory '$_ho_np_show' (the developer's passwd home)""\
  — hand over subpaths"
+            fi
         fi
         # Slash-terminated operands are symlink-gate-blind (0.0.44a
         # V2; dotdot final/mid components added 0.0.44b W3 — same

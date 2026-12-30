@@ -722,11 +722,16 @@ projects_add() {
         # maximum-blast-radius act). project_path_sane carries all four
         # arms (incl. the whole-home resolved legs) — judge the
         # RESOLVED spelling through the same gate, named, BEFORE the
-        # append; the refusal row rides path-sane's own stderr line.
+        # append. The row stays SELF-CONTAINED: path-sane's echoing
+        # arms (symlink, whole home, kit surface) print their own
+        # refusal line, but the blocklist and agent-home arms refuse
+        # silently (#1290 a M3) — a "see the refusal above" pointer
+        # would name a row that never printed for exactly this wave's
+        # lead example.
         if ! project_path_sane "$p"; then
             _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
             ui_warn "skip $_pf_show (its resolved path fails the registration gates""\
- — see the refusal above)"
+ — system path, agent home, kit surface, or whole home)"
             continue
         fi
         # Three-way gate + observed append (#902 sweep, the D5/D4 shapes):
@@ -1663,12 +1668,13 @@ handover() {
         # agent-home, kit-surface or whole-home spelling the typed gates
         # never saw. project_path_sane carries all four arms — judge the
         # RESOLVED spelling through the same gate, named, BEFORE the
-        # root baseline; the refusal row rides path-sane's own stderr
-        # line.
+        # root baseline. The row stays SELF-CONTAINED (#1290 a M3 — the
+        # blocklist/agent-home arms refuse silently; the projects_add
+        # comment names the split).
         if ! project_path_sane "$p"; then
             _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
             ui_warn "skip $_pf_show (its resolved path fails the registration gates""\
- — see the refusal above)"
+ — system path, agent home, kit surface, or whole home)"
             continue
         fi
         ui_info "config handover on $p (group baseline + .ddev + settings dirs + typo3 bootstrap root) ..."

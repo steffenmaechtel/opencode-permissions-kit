@@ -4884,12 +4884,6 @@ else
 fi
 
 # 4b. whole-home getent twin (#1214): the relocated-developer-home
-# spelling — DEFAULT_USER's getent home is the refused operand even
-# though it is not a /home child (the literal case above cannot see
-# it). The home is computed from the passwd db (never a real-home
-# literal); the drive skips on root (whose /root home the FHS case
-# refuses with a different reason) and on unresolvable homes.
-# 4b. whole-home getent twin (#1214): the relocated-developer-home
 # spelling — DEFAULT_USER's passwd home is the refused operand even
 # though it is not a /home child (the literal case above cannot see
 # it). Arm discrimination: on hosts whose developer home IS a /home
@@ -4899,9 +4893,10 @@ fi
 # answer the DEFAULT_USER query with a scratch home; every other
 # getent call passes through. The refusal row's passwd phrase proves
 # the twin's arm fired, never the literal one.
-mkdir -p "$WORK/ho1214bin" "$WORK/ho1214home"
 _ho1214_real="$(command -v getent || true)"
 if [ "$(id -u)" != 0 ] && [ -n "$_ho1214_real" ]; then
+    mkdir -p "$WORK/ho1214bin" "$WORK/ho1214real"
+    ln -s "$WORK/ho1214real" "$WORK/ho1214home"
     cat >"$WORK/ho1214bin/getent" <<EOF
 #!/bin/sh
 if [ "\$1" = passwd ] && [ "\$2" = "$(id -un)" ]; then
@@ -4911,15 +4906,21 @@ else
 fi
 EOF
     chmod +x "$WORK/ho1214bin/getent"
-    _ho6_out="$(PATH="$WORK/ho1214bin:$PATH" OPK_INSTALL_CONF="$WORK/install.conf" \
-        "$BIN/opk" handover me "$WORK/ho1214home" 2>&1)" || true
-    _ho1214_needle="handover: refusing whole home directory '$WORK/ho1214home' (the developer's passwd home)"
-    if printf '%s' "$_ho6_out" | grep -qF "$_ho1214_needle" &&
-        ! printf '%s' "$_ho6_out" | grep -qF 'no such path'; then
-        pass "handover: the relocated developer home refuses through the getent twin (#1214)"
-    else
-        fail "handover: whole-home getent twin broken (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1214)"
-    fi
+    _ho1214_needle="handover: refusing whole home directory '$WORK/ho1214real' (the developer's passwd home)"
+    for _ho1214_op in "$WORK/ho1214home" "$WORK/ho1214real"; do
+        case "$_ho1214_op" in
+            *ho1214home) _ho1214_kind=alias ;;
+            *) _ho1214_kind=physical ;;
+        esac
+        _ho6_out="$(PATH="$WORK/ho1214bin:$PATH" OPK_INSTALL_CONF="$WORK/install.conf" \
+            "$BIN/opk" handover me "$_ho1214_op" 2>&1)" || true
+        if printf '%s' "$_ho6_out" | grep -qF "$_ho1214_needle" &&
+            ! printf '%s' "$_ho6_out" | grep -qF 'no such path'; then
+            pass "handover: the symlinked passwd home refuses through the twin ($_ho1214_kind operand) (#1214, #1290 a M1)"
+        else
+            fail "handover: whole-home getent twin broken (operand=$_ho1214_op got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1214, #1290 a M1)"
+        fi
+    done
 else
     echo "skip: handover whole-home getent twin did not run (root, or getent unavailable) (#1214)"
 fi

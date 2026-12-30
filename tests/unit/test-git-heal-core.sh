@@ -208,9 +208,11 @@ fi
 # refused home — the sandbox never touches real /home spellings. The
 # lexical leg first, then the alias twin (the resolved leg: realpath
 # collapses the link, the arm must refuse the aliased spelling too).
-# Without the arm the row would ALLOWLIST the home (the operand is
-# outside it, so rc stays 1 either way) — the skip ROW is the
-# discriminator, never the rc.
+# The skip ROW is the discriminator, never the rc (#1290 a L5): in
+# THIS pin's arms-live context a deleted arm hands the row to the
+# /tmp blocklist (an rc-3 row, the run rc unchanged) — the
+# production-shaped allowlist note below describes the RELAX=1 mode,
+# not this drive.
 mkdir -p "$WORK/wh1214"
 ln -s "$WORK/wh1214" "$WORK/wh1214-alias"
 printf '%s\n' "$WORK/wh1214" >"$CONF"

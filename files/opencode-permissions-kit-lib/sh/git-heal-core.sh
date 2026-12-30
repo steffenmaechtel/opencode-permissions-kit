@@ -408,7 +408,9 @@ _ghc_root_ok() {
         # inert-by-non-match, a realpath failure empties the leg via
         # the || true degrade). No $HOME fallback (the reader twins'
         # round-a A3 direction: a direct-root run with a damaged conf
-        # keeps the arm inert).
+        # keeps the arm inert). Bind-mount aliases of the home stay
+        # invisible to realpath — the family's recorded residual
+        # (path-sane.sh, round b B14), carried here by name (#1290 a I2).
         _ghc_wh_du=$(_ghc_key DEFAULT_USER)
         case "$_ghc_wh_du" in
             *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _ghc_wh_du="" ;;

@@ -263,10 +263,11 @@ directories (register the target directory)" >&2
     # agent-writable .bashrc/.zshrc/.profile lets a planted line execute
     # as the developer on the next login shell. `opk handover` refuses
     # /home-top-level whole homes with the same posture ("hand over
-    # subpaths") — its gate is literal-children only, no getent twin
-    # (round a A5: the claim stops at that parity); the
-    # update/uninstall/config.sh readers skip a legacy conf row loud
-    # instead of re-baselining it. Four spellings, exact match only:
+    # subpaths") — its gate keys the literal /home children plus the
+    # getent(DEFAULT_USER) twin with both realpath spellings (#1214,
+    # #1290 a M1); the update/uninstall/config.sh readers skip a
+    # legacy conf row loud instead of re-baselining it. Four spellings,
+    # exact match only:
     # $_pp_th (PROJECT_TILDE_HOME, the tilde-expansion base with the
     # $HOME fallback — assigned for the kit-surface loop above) and the
     # getent-resolved DEFAULT_USER home (the pr-00263 a F10 twin idiom —

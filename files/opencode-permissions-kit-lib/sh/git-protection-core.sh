@@ -265,7 +265,9 @@ _gp_root_ok() {
         # resolved twin (realpath both sides; missing-parent rows
         # resolve inert-by-non-match, a realpath failure empties the
         # leg via the || true degrade). No $HOME fallback (the reader
-        # twins' round-a A3 direction).
+        # twins' round-a A3 direction). Bind-mount aliases of the home
+        # stay invisible to realpath — the family's recorded residual
+        # (path-sane.sh, round b B14), carried here by name (#1290 a I2).
         _gpr_wh_du=$(_gp_var DEFAULT_USER)
         case "$_gpr_wh_du" in
             *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _gpr_wh_du="" ;;
@@ -450,7 +452,7 @@ _gp_storage_init() {
     _gpsi_rk_rc=0
     _gp_root_ok "$_gpsi_stor" || _gpsi_rk_rc=$?
     if [ "$_gpsi_rk_rc" -ne 0 ]; then
-        ui_error "storage path refused (system path, agent home, or malformed): $_gpsi_stor_show"
+        ui_error "storage path refused (system path, agent home, developer whole home, or malformed): $_gpsi_stor_show"
         return 1
     fi
     if ! _gp_nosym "$_gpsi_stor"; then
@@ -2002,7 +2004,7 @@ _gp_migrate_one() {
     _gpm_rk_rc=0
     _gp_root_ok "${_gpm_p%/*}" || _gpm_rk_rc=$?
     if [ "$_gpm_rk_rc" -ne 0 ]; then
-        ui_error "project parent refused (system path, agent home, or malformed): $_gpm_p_show"
+        ui_error "project parent refused (system path, agent home, developer whole home, or malformed): $_gpm_p_show"
         return 1
     fi
     [ -d "$_gpm_p" ] || {
