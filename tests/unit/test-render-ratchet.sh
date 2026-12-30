@@ -42,9 +42,10 @@
 #
 # Sabotage legs live INSIDE the suite (the metric self-probe pins the
 # exact per-class counts on a scratch fixture, so a broken comment
-# skip, a broken continuation join or a dropped format-discrimination
-# reds the probe on every run -- scope breadth is pinned by the
-# real-tree growth and stale checks against the baseline), plus mirror-
+# skip, a broken continuation join, a dropped format-discrimination or
+# a regressed recursive walk reds the probe on every run -- class
+# breadth beyond the fixture rides the real-tree growth and stale
+# checks against the baseline), plus mirror-
 # tree legs: a planted raw echo row over a seeded baseline reds naming
 # file and count, converting it to the printf clean form goes green
 # with the baseline byte-identical (issue #1098 acceptance b -- the fix
@@ -199,13 +200,14 @@ TMP_PROBE="$(work_new_file)" || {
 # zero and a double-counted join counts two), the printf argument row
 # must not count (the clean form), the three format-interpolating
 # spellings must count, and the log/ui rows must not count (the scope
-# decision). Any metric drift -- a broken leg, a widened scope, a
-# dropped format discrimination -- changes the counts and reds here.
+# decision). Any metric drift -- a broken leg, a dropped format
+# discrimination, or a regressed recursive walk (the hooks-subtree
+# row above) -- changes the counts and reds here.
 PROBE_DIR="$(work_new)" || {
     echo "render ratchet: FAILED (scratch creation failed, TMPDIR=${TMPDIR:-unset})" >&2
     exit 1
 }
-mkdir -p "$PROBE_DIR/files"
+mkdir -p "$PROBE_DIR/files" "$PROBE_DIR/files/opencode-permissions-kit-lib/git-heal/hooks"
 cat >"$PROBE_DIR/files/probe.sh" <<'EOF'
 # echo "commented raw $VALUE" -- full-comment rows never count
 echo "raw $VALUE"
@@ -218,12 +220,23 @@ printf -v _probe_out "assigned form $VALUE\n"
 log "log rows are out of ratchet scope $VALUE"
 ui_warn "ui rows are out of ratchet scope $VALUE"
 EOF
+# Round b B1 (pr-01293): the hooks-subtree row pins the RECURSIVE walk
+# -- reverting the rglob to a top-level iterdir drops this row from
+# the census output and reds the probe, closing the fail-open gap the
+# round found (every real git-heal file counts zero rows, so the
+# real-tree checks alone pin nothing for the walk).
+cat >"$PROBE_DIR/files/opencode-permissions-kit-lib/git-heal/hooks/probe-hook" <<'EOF'
+echo "hook row $HOOK"
+EOF
+_mp_want="$(printf '%s\n' \
+    'files/opencode-permissions-kit-lib/git-heal/hooks/probe-hook 1 0' \
+    'files/probe.sh 2 3')"
 _mp_rc=0
 _mp_out="$(census "$PROBE_DIR")" || _mp_rc=$?
-if [ "$_mp_rc" -eq 0 ] && [ "$_mp_out" = "files/probe.sh 2 3" ]; then
-    echo "  probe ok: comments skipped, continuations joined, printf-args clean, format-raw counted, log/ui out"
+if [ "$_mp_rc" -eq 0 ] && [ "$_mp_out" = "$_mp_want" ]; then
+    echo "  probe ok: comments skipped, continuations joined, printf-args clean, format-raw counted, log/ui out, hooks subtree walked"
 else
-    echo "  PROBE BROKEN: metric probe rc=$_mp_rc out='$_mp_out' want='files/probe.sh 2 3'" >>"$TMP_PROBE"
+    echo "  PROBE BROKEN: metric probe rc=$_mp_rc out='$_mp_out' want='$_mp_want'" >>"$TMP_PROBE"
 fi
 
 # --- register self-probe: the anchor rules must discriminate ------------
