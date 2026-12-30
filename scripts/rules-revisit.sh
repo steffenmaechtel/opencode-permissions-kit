@@ -292,7 +292,7 @@ printf '%s\n' "$WRAP" | grep -qF -- "$SUF" ||
 # the write goes through the original inode so owner/mode/ACL
 # survive (kit-managed checkout, 2026-11-17)
 TMP=$(mktemp "${META}.tmp.XXXXXX") || die "mktemp failed"
-trap 'rm -f "$TMP"' EXIT
+trap 'rm -f "$TMP" || true' EXIT
 awk -v iv="revisit-interval: $NEW" -v nr="next-revisit: $NEXT" '
     NR == 1 && $0 == "---" { fm = 1; print; next }
     fm && $0 == "---" { fm = 0; print; next }
@@ -301,24 +301,24 @@ awk -v iv="revisit-interval: $NEW" -v nr="next-revisit: $NEXT" '
     { print }
     END { if (c1 != 1 || c2 != 1) exit 3 }
 ' "$META" >"$TMP" || {
-    rm -f "$TMP"
+    rm -f "$TMP" || true
     die "$ID: frontmatter fields not found exactly once"
 }
 printf '%s\n' "$WRAP" >>"$TMP"
 
 sed -n '2,/^---$/p' "$TMP" | grep -qx "revisit-interval: $NEW" ||
     {
-        rm -f "$TMP"
+        rm -f "$TMP" || true
         die "$ID: rewrite check failed (revisit-interval)"
     }
 sed -n '2,/^---$/p' "$TMP" | grep -qx "next-revisit: $NEXT" ||
     {
-        rm -f "$TMP"
+        rm -f "$TMP" || true
         die "$ID: rewrite check failed (next-revisit)"
     }
 [ "$(tail -n 1 "$TMP")" = "$WLAST" ] ||
     {
-        rm -f "$TMP"
+        rm -f "$TMP" || true
         die "$ID: rewrite check failed (log line)"
     }
 
@@ -335,11 +335,11 @@ sed -n '2,/^---$/p' "$TMP" | grep -qx "next-revisit: $NEXT" ||
 # shape -- the residual gate->cat window after this check is the
 # house shape).
 if [ -L "$TMP" ]; then
-    rm -f "$TMP"
+    rm -f "$TMP" || true
     die "$ID: the rewrite temp turned into a symlink mid-write — not updating $META"
 fi
 cat "$TMP" >"$META" || {
-    rm -f "$TMP"
+    rm -f "$TMP" || true
     die "$ID: cannot update $META (write-through failed)"
 }
 

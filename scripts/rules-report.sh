@@ -82,7 +82,7 @@ PYEOF
 ) || die "horizon date computation failed for '$TODAY' + ${HORIZON}d"
 
 WORK=$(mktemp -d /tmp/rules-report.XXXXXX) || die "mktemp failed"
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "$WORK" || true' EXIT
 ACT=$WORK/active
 : >"$ACT"
 PEND=$WORK/pending

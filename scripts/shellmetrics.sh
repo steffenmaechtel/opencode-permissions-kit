@@ -63,17 +63,17 @@ if [ ! -x "$SM_DIR/shellmetrics" ]; then
         die "mktemp failed for the shellmetrics download temp in $SM_DIR (cache dir unwritable?)"
     curl -fsSL "$SM_URL" -o "$_sm_tmp" ||
         {
-            rm -f "$_sm_tmp"
+            rm -f "$_sm_tmp" || true
             die "downloading shellmetrics ($SM_SHA) failed"
         }
     _sm_got="$(sha256sum "$_sm_tmp" 2>/dev/null | awk '{print $1}')"
     [ -n "$_sm_got" ] || _sm_got="$(shasum -a 256 "$_sm_tmp" 2>/dev/null | awk '{print $1}')"
     [ -n "$_sm_got" ] || {
-        rm -f "$_sm_tmp"
+        rm -f "$_sm_tmp" || true
         die "no sha256 tool found (sha256sum or shasum) — cannot verify the shellmetrics download, NOT installing"
     }
     if [ "$_sm_got" != "$SM_SHA256" ]; then
-        rm -f "$_sm_tmp"
+        rm -f "$_sm_tmp" || true
         die "shellmetrics checksum mismatch (want $SM_SHA256, got $_sm_got) — \
 download corrupted or compromised, NOT installed; re-run, and update the \
 SM_SHA256 pin only if the pinned commit legitimately changed"
@@ -82,22 +82,22 @@ SM_SHA256 pin only if the pinned commit legitimately changed"
         # #1176 recheck 1: pairs the fetch->chmod window -- a link
         # planted at the temp name during the fetch must never be
         # dereferenced by chmod (it would relabel the victim).
-        rm -f "$_sm_tmp"
+        rm -f "$_sm_tmp" || true
         die "the shellmetrics download temp turned into a symlink mid-fetch -- NOT installing"
     fi
     chmod +x "$_sm_tmp" || {
-        rm -f "$_sm_tmp"
+        rm -f "$_sm_tmp" || true
         die "cannot chmod the downloaded shellmetrics"
     }
     if [ -L "$_sm_tmp" ]; then
         # #1176 recheck 2: pairs the chmod->mv window (the check->act
         # micro-windows stay the house residual); rm removes the LINK
         # only, never the swap's victim.
-        rm -f "$_sm_tmp"
+        rm -f "$_sm_tmp" || true
         die "the shellmetrics download temp changed shape mid-install -- NOT installing"
     fi
     mv -f "$_sm_tmp" "$SM_DIR/shellmetrics" || {
-        rm -f "$_sm_tmp"
+        rm -f "$_sm_tmp" || true
         die "cannot install the downloaded shellmetrics"
     }
 fi
@@ -108,8 +108,9 @@ _sm_got="$(sha256sum "$SM_DIR/shellmetrics" 2>/dev/null | awk '{print $1}')"
 [ -n "$_sm_got" ] || _sm_got="$(shasum -a 256 "$SM_DIR/shellmetrics" 2>/dev/null | awk '{print $1}')"
 [ -n "$_sm_got" ] || die "no sha256 tool found (sha256sum or shasum) — cannot verify $SM_DIR/shellmetrics"
 if [ "$_sm_got" != "$SM_SHA256" ]; then
-    rm -f "$SM_DIR/shellmetrics"
-    die "$SM_DIR/shellmetrics fails its digest pin (want $SM_SHA256, got $_sm_got) — removed, the next run re-fetches"
+    rm -f "$SM_DIR/shellmetrics" || true
+    die "$SM_DIR/shellmetrics fails its digest pin (want $SM_SHA256, got $_sm_got) — \
+removal attempted; a surviving file re-fails the pin on the next run"
 fi
 bash "$SM_DIR/shellmetrics" --version >/dev/null 2>&1 ||
     die "$SM_DIR/shellmetrics does not run (bash required)"

@@ -44,7 +44,7 @@ _tmp_track() {
 cleanup() {
     if [ -n "${_TMP_REGISTRY:-}" ]; then
         printf '%s' "$_TMP_REGISTRY" | while IFS= read -r _cl_e; do
-            if [ -n "$_cl_e" ]; then rm -f "$_cl_e"; fi
+            if [ -n "$_cl_e" ]; then rm -f "$_cl_e" || true; fi
         done
     fi
 }

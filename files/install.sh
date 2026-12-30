@@ -72,7 +72,7 @@ _tmp_track() {
 "
 }
 cleanup() {
-    if [ -n "${_FETCH_TREE:-}" ]; then rm -rf "$_FETCH_TREE"; fi
+    if [ -n "${_FETCH_TREE:-}" ]; then rm -rf "$_FETCH_TREE" || true; fi
     if [ -n "${_TMP_REGISTRY:-}" ]; then
         printf '%s' "$_TMP_REGISTRY" | while IFS= read -r _cl_e; do
             # rm -rf, not rm -f: the registry also holds DIRECTORY
@@ -80,7 +80,7 @@ cleanup() {
             # stage registers here (#1232 a S2), which rm -f could not
             # remove. File entries clean identically; rm -rf never
             # follows symlink operands.
-            if [ -n "$_cl_e" ]; then rm -rf "$_cl_e"; fi
+            if [ -n "$_cl_e" ]; then rm -rf "$_cl_e" || true; fi
         done
     fi
 }

@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**254 metas · 249 active · 5 retired · 3 review-pending · next due 2027-01-05**
+**256 metas · 251 active · 5 retired · 5 review-pending · next due 2027-01-05**
 
 ## Actionable
 
-- **Review pending:** RM-0253, RM-0254
+- **Review pending:** RM-0253, RM-0254, RM-0255, RM-0256
 - **Amended — pending:** RM-0016 (2026-12-28)
 
 ## AGENTS.md
@@ -122,6 +122,7 @@
 | [RM-0164](0/1/6/RM-0164.md) | Comment text inside a single-quoted shell string | active | approved | 1m | 2027-01-27 |
 | [RM-0203](0/2/0/RM-0203.md) | A case pattern list split | active | approved | 6m | 2027-06-27 |
 | [RM-0209](0/2/0/RM-0209.md) | A presence check on a | active | approved | 6m | 2027-06-27 |
+| [RM-0255](0/2/5/RM-0255.md) | A cleanup rm (self-created temp, staged file)… | active | **pending** | 1m | 2027-01-30 |
 
 ### Python3 pipeline tees (health probe, fork cache, degrade)
 
@@ -130,6 +131,12 @@
 | [RM-0194](0/1/9/RM-0194.md) | The python3 check is a HEALTH | active | approved | 6m | 2027-06-27 |
 | [RM-0195](0/1/9/RM-0195.md) | Probe once per run, from the | active | approved | 6m | 2027-06-27 |
 | [RM-0196](0/1/9/RM-0196.md) | On probe failure the path | active | approved | 6m | 2027-06-27 |
+
+### Source-counting pins (unit suites)
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0256](0/2/5/RM-0256.md) | A class-sweep wave pins the ABSENCE over the… | active | **pending** | 1m | 2027-01-30 |
 
 ### Fail-loud detector sweeps
 

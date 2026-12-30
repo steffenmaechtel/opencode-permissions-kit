@@ -159,21 +159,21 @@ _sums_tmp="$(mktemp)" || {
 # First temp file in this script (#493 a B4): a Ctrl-C between mktemp
 # and the rm sites must not leak it -- the trap arms every exit path
 # after creation and is idempotent with the inline rms.
-trap 'rm -f "${_sums_tmp:-}"' EXIT
-trap 'rm -f "${_sums_tmp:-}"; exit 130' INT
-trap 'rm -f "${_sums_tmp:-}"; exit 143' TERM
+trap 'rm -f "${_sums_tmp:-}" || true' EXIT
+trap 'rm -f "${_sums_tmp:-}" || true; exit 130' INT
+trap 'rm -f "${_sums_tmp:-}" || true; exit 143' TERM
 if ! "$REPO/scripts/gen-sums.sh" >"$_sums_tmp"; then
     err "SHA256SUMS generation failed — files/ and the fetch lists drifted structurally."
-    rm -f "$_sums_tmp"
+    rm -f "$_sums_tmp" || true
     exit 1
 fi
 if ! diff -q "$_sums_tmp" "$REPO/SHA256SUMS" >/dev/null; then
     err "SHA256SUMS is stale — regenerate and commit via PR:  make sums"
     diff "$REPO/SHA256SUMS" "$_sums_tmp" | sed 's/^/        /' | head -10
-    rm -f "$_sums_tmp"
+    rm -f "$_sums_tmp" || true
     exit 1
 fi
-rm -f "$_sums_tmp"
+rm -f "$_sums_tmp" || true
 say "SHA256SUMS is fresh (matches files/ on disk)"
 
 # Entry-checksum freshness (issue #492): README.md and

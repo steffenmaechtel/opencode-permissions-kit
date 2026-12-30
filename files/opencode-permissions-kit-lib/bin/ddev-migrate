@@ -46,7 +46,7 @@ _tmp_track() {
 _opk_tmp_cleanup() {
     [ -n "$_opk_tmp_registry" ] || return 0
     printf '%s' "$_opk_tmp_registry" | while IFS= read -r _opk_te; do
-        [ -n "$_opk_te" ] && rm -rf -- "$_opk_te"
+        [ -n "$_opk_te" ] && rm -rf -- "$_opk_te" || true
     done
 }
 trap _opk_tmp_cleanup EXIT

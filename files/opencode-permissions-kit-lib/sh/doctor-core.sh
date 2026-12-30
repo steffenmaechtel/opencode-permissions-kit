@@ -230,7 +230,7 @@ doctor_cli() {
 # otherwise any root warning-only, or nothing scanned at all (no usable
 # scan root, or no markers under them) -> 2; otherwise 0.
 # shellcheck disable=SC2317  # invoked via trap only
-_doctor_all_cleanup() { rm -rf "$WORK_ALL"; }
+_doctor_all_cleanup() { rm -rf "$WORK_ALL" || true; }
 
 # doctor_roots_append <list-file> <dest>: appends the file's non-blank,
 # non-comment lines to <dest> (the doctor_all roots list). -a (round a A1;
@@ -1400,7 +1400,7 @@ doctor_daemon_user() {
 # Test seam (unit tests fixture the pid tree; production always reads
 # the live /proc -- same override pattern as OPK_INSTALL_CONF).
 # shellcheck disable=SC2317  # invoked via trap only
-_doctor_cleanup() { rm -rf "$WORK"; }
+_doctor_cleanup() { rm -rf "$WORK" || true; }
 
 # doctor_userns_ranges <proc_root> <daemon_uid>
 # Prints one "start:count" line per mapped host-uid range found in any

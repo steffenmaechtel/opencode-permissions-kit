@@ -157,7 +157,7 @@ ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/docs-loop.md#hygiene-the-monthly-sweep"
 ACTIVE_SECTIONS="$ACTIVE_SECTIONS agent/conventions.md#referencing-reflection-topics"
 
 WORK=$(mktemp -d /tmp/rules-audit.XXXXXX) || exit 1
-trap 'rm -rf "$WORK"' EXIT
+trap 'rm -rf "$WORK" || true' EXIT
 V=$WORK/violations
 : >"$V"
 OVER=$WORK/overdue
@@ -668,10 +668,10 @@ elif [ -x "$(command -v python3)" ] && [ -f "$ROOT/scripts/gen-rules-index.py" ]
         echo "warning: cannot create the INDEX staging temp (mktemp failed) -- INDEX not regenerated" >&2
     elif ! python3 "$ROOT/scripts/gen-rules-index.py" --output "$stidx" \
         >/dev/null 2>&1; then
-        rm -f "$stidx"
+        rm -f "$stidx" || true
         echo "warning: INDEX regeneration failed (structural meta errors or write failure) -- INDEX untouched" >&2
     elif cmp -s "$stidx" "$ROOT/$METAS/INDEX.md" 2>/dev/null; then
-        rm -f "$stidx" # byte-identical: nothing to replace
+        rm -f "$stidx" || true # byte-identical: nothing to replace
     elif [ -L "$stidx" ]; then
         # #969 B4: the generator span is a whole-interpreter window --
         # a swap planted at the temp's name during it must be refused
@@ -680,22 +680,22 @@ elif [ -x "$(command -v python3)" ] && [ -f "$ROOT/scripts/gen-rules-index.py" ]
         # removes the LINK only (rm never follows); this check's own
         # check->act window stays the house residual (the Makefile
         # sums recipe / doctor-core pairing).
-        rm -f "$stidx"
+        rm -f "$stidx" || true
         echo "warning: the staged INDEX temp turned into a symlink mid-write -- not replacing INDEX.md" >&2
     elif ! chmod "$_idx_mode" "$stidx"; then
-        rm -f "$stidx"
+        rm -f "$stidx" || true
         echo "warning: cannot set mode $_idx_mode on the staged INDEX -- previous INDEX kept" >&2
     elif [ -L "$stidx" ] || [ -d "$ROOT/$METAS/INDEX.md" ]; then
         # #969 B4: the second recheck pairs the chmod->mv residual
         # window and the destination's shape -- a directory swapped
         # onto the INDEX name makes mv succeed by moving the temp
         # INSIDE it (POSIX rename, the doctor-core #356 a B2 shape).
-        rm -f "$stidx" # removes the LINK only, never the swap's target
+        rm -f "$stidx" || true # removes the LINK only, never the swap's target
         echo "warning: the staged INDEX temp changed shape mid-stage -- not replacing INDEX.md" >&2
     elif mv -f "$stidx" "$ROOT/$METAS/INDEX.md"; then
         echo "INDEX regenerated (was stale)"
     else
-        rm -f "$stidx"
+        rm -f "$stidx" || true
         echo "warning: INDEX replace failed -- previous INDEX kept" >&2
     fi
 else

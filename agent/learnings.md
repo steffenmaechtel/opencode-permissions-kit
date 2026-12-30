@@ -113,6 +113,24 @@ stage-chain arms the round-a review then found (a A2, MED); PR
 both `mv -f` consumers, its completeness sentence inheriting the
 blind spot (round a S1, the round's MED).
 
+The rm-census classification shapes are that loose-scan duty's named
+catalog (the #1284 walker, tests/unit/lib/rm_census.py, encodes them
+mechanically; a hand-run census must apply them by hand —
+opk-agent-feedback#538): comment lines and trailing comment prose never
+count, and the mitigation check strips a trailing comment QUOTE-AWARE
+first (`rm … || true # note` stays mitigated; a bare rm with a
+commented `# || true` behind it stays BARE); an AND-OR FINAL compound
+(`[ -n "$x" ] && rm …`) is a MEMBER (the `&&` before the rm is not a
+handler), while an rm non-final in an `&&` list, negated, or inside an
+if/elif/while/until condition is exempt; prose inside strings and
+assignments is not a command (quote-aware tokenization, never a
+boundary grep); a helper-argument rm (`un_rc_q … sudo rm …`) is a
+designed act only the helper-name context can classify; and trap bodies
+plus inline trap action strings are LIVE scan surface, not prose — a
+failing rm in an EXIT/INT/TERM body cuts the remaining cleanup and
+overrides the script's exit rc (probed 2026-12-29, dash and bash; the
+full matrix: internal/records/rm-guard-census.md).
+
 The sweep's OUTPUT truncation is the same family's false-COMPLETE
 arm: a grep piped through `head -N`, capped by a tool's output
 limit, or read from a scrolled-off terminal window classifies only
