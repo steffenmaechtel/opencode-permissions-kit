@@ -6377,6 +6377,12 @@ check "docs: the hardlink bullet discloses the stat boundary (#1291 c C10)" \
     grep -qF -- 'up to each gate' "$DOCS_GP_HOWTO"
 check "docs: the hardlink bullet names the symlink-swap refusal row (#1291 e C3)" \
     grep -qF -- 'modules pin refused: entry swapped to a symlink' "$DOCS_GP_HOWTO"
+# The #1297 caught-bound/skip disclosures ride the same raw docs-pin
+# shape: fragments verified single-line against the page's wrap.
+check "docs: the hardlink bullet bounds the caught claim to the gated pins (#1297)" \
+    grep -qF -- 'but only the gated operands are' "$DOCS_GP_HOWTO"
+check "docs: the hardlink bullet names the transient loop's silent skip (#1297)" \
+    grep -qF -- 'silently skipped by the storage' "$DOCS_GP_HOWTO"
 # The user-facing-output rule (conventions.md "Script output style",
 # #1291 e C1): rows carry no issue IDs or round cites — the targeted
 # absence pins the exact regression this wave shipped (a broad cite

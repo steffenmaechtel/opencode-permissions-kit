@@ -567,8 +567,9 @@ _gh_rd="$gd/refs/heads"
 # The mode-leg scoping (#908 WO2 — the header block above): on a
 # PINNED STORAGE module gitdir only the defaults leg rides into the
 # worker (mleg=0); the g+rwxs repair would fight the storage heal's
-# 1755 whole-subtree pins until the next update re-pins (the #907
-# d M1 flip-flop, storage layout, hook path and on-sweep alike).
+# whole-subtree pins (1755 requested; GNU lands 3755) until the next
+# update re-pins (the #907 d M1 flip-flop, storage layout, hook path
+# and on-sweep alike).
 # Classic module gitdirs and every free-ground form keep the repair.
 # The say is the skip-line idiom — stderr only, which the hook
 # context discards; no audit row: a steady-state module workflow

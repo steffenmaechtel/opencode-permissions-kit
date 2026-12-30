@@ -10,7 +10,7 @@ cc0600ce9007dd07229d2c9d0a2538ae17d7777f4586025169679a2410190f33  files/opencode
 56204fb803cd8e38913a67db7ce75b73d7a6001285e4067cd3b51d63fc29a5f2  files/opencode-permissions-kit-lib/bin/setup-container-backend
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
-af7cb273cec4bb7d6663568a6be9d2be365d94122e2acee18e0913ca783be87e  files/opencode-permissions-kit-lib/git-heal/heal-index-head
+17b63c632e3c1c9fc2b848cee281474695b1f3c492cd092ab7d8b17f0035abdb  files/opencode-permissions-kit-lib/git-heal/heal-index-head
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-checkout
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-commit
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
@@ -31,7 +31,7 @@ a6094fc1b0942c769e587ef73f6bc9991bead12d41b7b06e38a19709f399aeef  files/opencode
 f86eb6b5b1ba1fa5b77561cd5eb89163963584c3b152b98050d33cd4361d2d02  files/opencode-permissions-kit-lib/sh/ddev-terminal.sh
 12e55ddefa3b679e69091f9281cca469d60c4d525acada7efb26fec1e396778d  files/opencode-permissions-kit-lib/sh/deploy-lib.sh
 101659e90487bc7ad1679c08252fb6ec21aecd55532c781ff265324ce0728942  files/opencode-permissions-kit-lib/sh/doctor-core.sh
-03e3adc8d5db58797287b4b17534c9ab6997e98f4fbd964e3efdb3c605448cb1  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
+fc83abf8bcb8071621a3648c2281948a9c8def6bc5d6ca3d18ed84e8f59c846e  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
 1fbbac2966dfe61f99103b7f06acdc2cacfce68fab42fac4f49987b633cb6992  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 63329d3e3008a38dc38eac38f9403fc27c1f5de0a637c63773c0dfb0d989b063  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
