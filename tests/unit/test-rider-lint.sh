@@ -23,12 +23,15 @@
 # shipped or repo-internal source. Registration is derived, not
 # listed: a suite variable is a registered source-path variable when
 # its value references the repo/shipped tree ($REPO/, $FILES/,
-# $SCRIPT_DIR/ in any spelling -- the cross-dir ../../ and ../sh/
-# forms and every same-dir binding, the $(basename "$0")
-# suite-self-reference and same-dir lib bindings included (#1228),
-# ../e2e/, .github/) directly
+# $SCRIPT_DIR/ in the unbraced slash spelling -- the cross-dir
+# ../../ and ../sh/ forms and every same-dir binding, the
+# $(basename "$0") suite-self-reference and same-dir lib bindings
+# included (#1228), ../e2e/, .github/) directly
 # or through another registered variable (PLUGIN="$TUIDIR/x" with
-# TUIDIR="$REPO/files/..." registers PLUGIN). Slash-comment sources
+# TUIDIR="$REPO/files/..." registers PLUGIN). Spellings the regex
+# cannot match stay unregistered: braced ${SCRIPT_DIR} and bare-alias
+# bindings (X="$SCRIPT_DIR" used as "$X/...") -- (#1289 a A1).
+# Slash-comment sources
 # (values ending .jsonc/.json/.ts/.tsx) register but are EXEMPT: the
 # rider strips `#` lines only, so riding them is an identity no-op
 # until the deferred JSONC `//` decision (#460 rules of engagement)
@@ -364,7 +367,7 @@ check "a same-dir suite-self-reference binding registers (#1228)" test "$_n" = 1
 _n="$(printf '%s\n' "$_rule2_out" | grep DIRECT | grep -c 'same-dir lib')"
 check "a same-dir lib binding registers (the HARNESS/DETECT/TOOL class, #1228)" test "$_n" = 1
 _n="$(printf '%s\n' "$_rule2_out" | grep DIRECT | grep -c 'same-dir md stays')"
-check "same-dir md registers EXEMPT like its cross-dir twin (#1228)" test "$_n" = 0
+check "same-dir md stays unflagged like its cross-dir twin (#1228)" test "$_n" = 0
 _n="$(printf '%s\n' "$_rule2_out" | grep -c SHC1)"
 check "planted sh -c indirection shape counts (rule 3, 2 rows: dq presence, esc positional)" test "$_n" = 2
 _n="$(printf '%s\n' "$_rule2_out" | grep SHC1 | grep -c 'esc positional')"
