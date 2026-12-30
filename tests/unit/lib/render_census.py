@@ -29,6 +29,8 @@
 # Usage: render_census.py <tree-root>   (walks <root>/files)
 # The file reads are byte-based (utf-8 with replacement) so a C-locale
 # python3 host cannot crash on the em-dashes the shipped rows carry.
+# The preprocessing implements the section-7 prose (comment skip,
+# continuation join); the regexes above are the byte-verbatim part.
 
 import re
 import sys
@@ -53,8 +55,10 @@ FMT_DQ = re.compile(r'(^|[\s;|&(=])printf\s+(?:(?:--|-v\s+\S+)\s+)*"(?:[^"\\]|\\
 
 def scope_files(root):
     """Section 7 scope: all .sh under files/ plus the extensionless
-    bin/ and git-heal scripts (missing subtrees are simply empty -- the
-    caller's empty-scope guard is the loud channel)."""
+    bin/ and git-heal scripts, walked RECURSIVELY -- git-heal/hooks/
+    carries five shipped hook scripts the top-level walk missed
+    (round a Q2, pr-01293). Missing subtrees are simply empty -- the
+    caller's empty-scope guard is the loud channel."""
     found = []
     fdir = root / "files"
     if fdir.is_dir():
@@ -63,7 +67,7 @@ def scope_files(root):
                 "files/opencode-permissions-kit-lib/git-heal"):
         sdir = root / sub
         if sdir.is_dir():
-            found += [p for p in sdir.iterdir() if p.is_file()]
+            found += [p for p in sdir.rglob("*") if p.is_file()]
     return sorted(set(found))
 
 

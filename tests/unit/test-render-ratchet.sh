@@ -42,12 +42,16 @@
 #
 # Sabotage legs live INSIDE the suite (the metric self-probe pins the
 # exact per-class counts on a scratch fixture, so a broken comment
-# skip, a broken continuation join, a widened scope or a dropped
-# format-discrimination reds the probe on every run), plus mirror-tree
-# legs: a planted raw echo row over a seeded baseline reds naming
-# file and count, and converting it to the printf clean form goes
-# green with the baseline byte-identical (issue #1098 acceptance b --
-# the fix channel and the exception channel are provably disjoint).
+# skip, a broken continuation join or a dropped format-discrimination
+# reds the probe on every run -- scope breadth is pinned by the
+# real-tree growth and stale checks against the baseline), plus mirror-
+# tree legs: a planted raw echo row over a seeded baseline reds naming
+# file and count, converting it to the printf clean form goes green
+# with the baseline byte-identical (issue #1098 acceptance b -- the fix
+# channel and the exception channel are provably disjoint), and a
+# spaced scope file reds as a malformed census row (a filename with
+# spaces word-splits the census output -- it must never silently
+# skip the growth check).
 #
 # Run: sh tests/unit/test-render-ratchet.sh
 
@@ -83,6 +87,26 @@ register_scan() {
         case "$_rs_path" in
             '' | '#'* | ' '*)
                 # blank line or a comment row: register data, not an entry
+                continue
+                ;;
+        esac
+        # Round a C2 (pr-01293): a register path that escapes the tree
+        # (absolute or dot-dot) points the read-only consumers outside
+        # REPO_ROOT -- refused loud.
+        case "$_rs_path" in
+            /* | *..*)
+                echo "FAIL register: path escapes the tree: '$_rs_path'"
+                _rs_rc=1
+                continue
+                ;;
+        esac
+        # Round a S1 (pr-01293): an empty anchor (a path||reason typo)
+        # matches every line -- grep -cF '' counts them all -- and a
+        # one-line file would pass vacuously.
+        case "$_rs_anchor" in
+            '')
+                echo "FAIL register: $_rs_path: empty anchor -- malformed row (path|anchor|reason)"
+                _rs_rc=1
                 continue
                 ;;
         esac
@@ -224,6 +248,8 @@ files/x/reg.sh|live anchor row|probe: matches exactly one live line
 files/x/reg.sh|commented anchor row|probe: only a commented line matches -- must go stale
 files/x/reg.sh|twin row|probe: two live lines match -- ambiguous anchor
 files/x/missing.sh|any anchor text|probe: missing file fails loud
+files/x/reg.sh||probe: empty anchor -- malformed row, must fail loud
+../etc/passwd|shadow|probe: escaping path, must be refused
 EOF
 cat >"$RP/reg-clean.list" <<'EOF'
 files/x/reg.sh|live anchor row|probe: the clean control
@@ -240,8 +266,10 @@ _rsp_out="$(register_scan "$RP/reg-bad.list" "$RP" 2>&1)" || _rsp_rc=$?
 if [ "$_rsp_rc" -eq 1 ] &&
     printf '%s' "$_rsp_out" | grep -qF "anchor has no live match" &&
     printf '%s' "$_rsp_out" | grep -qF "anchor matches 2 lines" &&
-    printf '%s' "$_rsp_out" | grep -qF "file missing"; then
-    echo "  probe ok: stale, ambiguous and missing-file anchors all FAIL loud"
+    printf '%s' "$_rsp_out" | grep -qF "file missing" &&
+    printf '%s' "$_rsp_out" | grep -qF "empty anchor" &&
+    printf '%s' "$_rsp_out" | grep -qF "path escapes the tree"; then
+    echo "  probe ok: stale, ambiguous, missing-file, empty-anchor and escaping-path rows all FAIL loud"
 else
     echo "  PROBE BROKEN: drift-register rc=$_rsp_rc tail='$(printf '%s' "$_rsp_out" | tail -3 | tr '\n' '|')'" >>"$TMP_PROBE"
 fi
@@ -370,6 +398,33 @@ EOF
         echo "  PROBE BROKEN: convert-green rc=$_g2_rc baseline-kept=$(cmp -s "$T1G/tests/unit/render-ratchet-baseline.txt" "$T1G/baseline-snap.txt" && echo y || echo n) tail='$(printf '%s' "$_g2_out" | tail -6 | tr '\n' '|')' (#1098 b)" >>"$TMP_PROBE"
     fi
     rm -rf "${T1G:?}"
+    # Round a C1 (pr-01293): a spaced filename word-splits the census
+    # row -- the suite must FAIL loud on the malformed row, never
+    # silently skip the file (the pre-fix suite greened rc 0 over this
+    # exact tree shape, probed in the round's verification).
+    T1C="$(work_new)" || {
+        echo "render ratchet: FAILED (scratch creation failed, TMPDIR=${TMPDIR:-unset})" >&2
+        exit 1
+    }
+    mkdir -p "$T1C/tests/unit/lib" "$T1C/files/x"
+    cp "$_t1_dir/test-render-ratchet.sh" "$T1C/tests/unit/"
+    cp "$_t1_dir/lib/harness.sh" "$T1C/tests/unit/lib/"
+    cp "$_t1_dir/lib/render_census.py" "$T1C/tests/unit/lib/"
+    printf '# comment-only register stub -- the mirror carries no exemptions\n' \
+        >"$T1C/tests/unit/render-ratchet-exemptions.txt"
+    printf 'files/x/seed.sh 1 0\n' >"$T1C/tests/unit/render-ratchet-baseline.txt"
+    chmod 664 "$T1C/tests/unit/render-ratchet-baseline.txt"
+    printf 'echo "seed row $SEED"\n' >"$T1C/files/x/seed.sh"
+    printf 'echo "raw row $R1"\necho "raw row $R2"\n' >"$T1C/files/x/seed.sh copy.sh"
+    _c1_rc=0
+    _c1_out=$(cd "$T1C" && RR_SKIP_GROWTH_LEG=1 sh tests/unit/test-render-ratchet.sh 2>&1) || _c1_rc=$?
+    if [ "$_c1_rc" -eq 1 ] &&
+        printf '%s' "$_c1_out" | grep -qF 'malformed census row'; then
+        echo "  probe ok: a spaced scope file FAILs loud as a malformed census row (#1293 a C1)"
+    else
+        echo "  PROBE BROKEN: malformed-row rc=$_c1_rc tail='$(printf '%s' "$_c1_out" | tail -6 | tr '\n' '|')' (#1293 a C1)" >>"$TMP_PROBE"
+    fi
+    rm -rf "${T1C:?}"
 fi
 
 # Current state: "path echo printf-fmt" for every scope file with a
@@ -386,9 +441,21 @@ fi
 rc=0
 
 # 1. growth check: every current entry must exist in the baseline and
-#    not exceed either count.
+#    not exceed either count. Round a C1 (pr-01293): a census row whose
+#    count fields are not integers -- a filename with spaces
+#    word-splits the row -- must FAIL loud: dash errors the [ -gt ]
+#    comparison rc 2 (falsy) and the pre-fix row silently passed both
+#    the growth and the hint arms.
 hints=""
 while read -r path cur_e cur_p; do
+    _bad_row=""
+    case "$cur_e" in '' | *[!0-9]*) _bad_row=1 ;; esac
+    case "$cur_p" in '' | *[!0-9]*) _bad_row=1 ;; esac
+    if [ -n "$_bad_row" ]; then
+        echo "FAIL $path: malformed census row (count fields '$cur_e'/'$cur_p' -- a spaced filename or a broken walk)"
+        rc=1
+        continue
+    fi
     base_row="$(awk -v p="$path" '$1 == p { print $2, $3 }' "$BASELINE")"
     if [ -z "$base_row" ]; then
         echo "FAIL $path: $cur_e new raw echo row(s), $cur_p new printf-format row(s) (not in the baseline)"
@@ -398,6 +465,17 @@ while read -r path cur_e cur_p; do
     else
         base_e="${base_row%% *}"
         base_p="${base_row##* }"
+        # Round a S4 (pr-01293): the baseline side of the same parse
+        # class -- a hand-mangled count field errors the numeric arms
+        # rc 2 and silently passes.
+        _bad_base=""
+        case "$base_e" in '' | *[!0-9]*) _bad_base=1 ;; esac
+        case "$base_p" in '' | *[!0-9]*) _bad_base=1 ;; esac
+        if [ -n "$_bad_base" ]; then
+            echo "FAIL $path: malformed baseline row (count fields '$base_e'/'$base_p' -- regenerate)"
+            rc=1
+            continue
+        fi
         if [ "$cur_e" -gt "$base_e" ] || [ "$cur_p" -gt "$base_p" ]; then
             echo "FAIL $path: raw render rows grew (echo $cur_e > baseline $base_e, printf-fmt $cur_p > baseline $base_p)"
             rc=1
