@@ -3089,11 +3089,11 @@ fi
 # drops the fixture-state dependence.
 mkdir -p "$WORK/hlgate5/.git/modules/vendor/pkg/hooks" \
     "$WORK/hlgate5/.git/modules/vendor/pkg/objects" \
-    "$WORK/hlgate3-bin" "$WORK/hlgate5-sfacl-bin"
+    "$WORK/hlgate5-bin" "$WORK/hlgate5-sfacl-bin"
 printf 'ref: refs/heads/main\n' >"$WORK/hlgate5/.git/modules/vendor/pkg/HEAD"
 printf '[core]\n' >"$WORK/hlgate5/.git/modules/vendor/pkg/config"
 touch "$WORK/hlgate5/.git/modules/vendor/pkg/hooks/pre-commit"
-cat >"$WORK/hlgate3-bin/stat" <<STUB_EOF
+cat >"$WORK/hlgate5-bin/stat" <<STUB_EOF
 #!/bin/sh
 # test stub: stat answers nlink=2 for the race fixture's module config;
 # every other call passes to the real binary (baked at write time).
@@ -3105,7 +3105,7 @@ case "\$*" in
 esac
 exec $(command -v stat) "\$@"
 STUB_EOF
-chmod 755 "$WORK/hlgate3-bin/stat"
+chmod 755 "$WORK/hlgate5-bin/stat"
 cat >"$WORK/hlgate5-sfacl-bin/setfacl" <<STUB_EOF
 #!/bin/sh
 # test stub: setfacl records its argv into SFACL_LOG and succeeds (the
@@ -3114,16 +3114,18 @@ printf '%s\n' "\$*" >>"\$SFACL_LOG"
 exit 0
 STUB_EOF
 chmod 755 "$WORK/hlgate5-sfacl-bin/setfacl"
-cp "$WORK/hlgate-bin/chown" "$WORK/hlgate3-bin/chown"
-chmod 755 "$WORK/hlgate3-bin/chown"
-: >"$WORK/hlgate3-chown.log"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate5-bin/chown"
+chmod 755 "$WORK/hlgate5-bin/chown"
+: >"$WORK/hlgate5-chown.log"
 : >"$WORK/hlgate5-sfacl.log"
 _rc=0
-_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate3-chown.log" SFACL_LOG="$WORK/hlgate5-sfacl.log" PATH="$WORK/hlgate3-bin:$WORK/hlgate5-sfacl-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate5/.git"') || _rc=$?
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate5-chown.log" SFACL_LOG="$WORK/hlgate5-sfacl.log" PATH="$WORK/hlgate5-bin:$WORK/hlgate5-sfacl-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate5/.git"') || _rc=$?
 if [ "$_rc" -ne 0 ] &&
     printf '%s' "$_out" | grep -qF 'modules pin refused: hardlinked file' &&
-    ! grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate3-chown.log" &&
+    ! grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-chown.log" &&
     ! grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-sfacl.log" &&
+    grep -qF -- '-P -b' "$WORK/hlgate5-sfacl.log" &&
+    grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/hooks" "$WORK/hlgate5-sfacl.log" &&
     [ -k "$WORK/hlgate5/.git" ]; then
     pass "heal: a module config mate refuses the modules pin rc-loud, no pin or strip act runs on it (#1291 a C1, b C3)"
 else
@@ -3138,15 +3140,66 @@ fi
 mkdir -p "$WORK/hlgate5-chown-bin"
 cp "$WORK/hlgate-bin/chown" "$WORK/hlgate5-chown-bin/chown"
 chmod 755 "$WORK/hlgate5-chown-bin/chown"
+cp "$WORK/hlgate5-sfacl-bin/setfacl" "$WORK/hlgate5-chown-bin/setfacl"
+chmod 755 "$WORK/hlgate5-chown-bin/setfacl"
 : >"$WORK/hlgate5-chown.log"
+: >"$WORK/hlgate5-sfacl.log"
 _rc=0
-_core_run 'CHOWN_LOG="$WORK/hlgate5-chown.log" PATH="$WORK/hlgate5-chown-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate5/.git"' >/dev/null 2>&1 || _rc=$?
+_core_run 'CHOWN_LOG="$WORK/hlgate5-chown.log" SFACL_LOG="$WORK/hlgate5-sfacl.log" PATH="$WORK/hlgate5-chown-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate5/.git"' >/dev/null 2>&1 || _rc=$?
 _hrow=$(grep -F "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-chown.log" | head -1)
-if printf '%s' "$_hrow" | grep -qF -- '-h ' &&
-    printf '%s' "$_hrow" | grep -qF ' -- '; then
-    pass "heal: the modules config pin chowns -h user:group -- path (the symlink-swap belt, #1291 b C1)"
+_srow=$(grep -F "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-sfacl.log" | head -1)
+if [ "$_rc" -eq 0 ] &&
+    printf '%s' "$_hrow" | grep -qF -- '-h ' &&
+    printf '%s' "$_hrow" | grep -qF ' -- ' &&
+    printf '%s' "$_srow" | grep -qF -- '-P -b'; then
+    pass "heal: the modules config pin chowns -h user:group -- path and strips -P -b on success (#1291 b C1, c C1)"
 else
     fail "heal: module chown -h belt arm (row=$_hrow) (#1291 b C1)"
+fi
+
+# The [ -L ] recheck pairing (#1291 c C1): the acts' belt — a symlink
+# swapped into the gate->chown window passes the gate (stat reads the
+# LINK's own nlink=1) and -h relabels the link; the recheck must refuse
+# before chmod/setfacl reach through it. Injection like the #990 arms:
+# the chown stub swaps ONLY the module config operand to a symlink, then
+# records + exits 0 (the real chown never runs to flip it).
+mkdir -p "$WORK/hlgate6-bin"
+cat >"$WORK/hlgate6-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: pass-through (the fixture's config is a real file, the
+# gate passes on nlink=1 — real stat baked at write time).
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate6-bin/stat"
+cat >"$WORK/hlgate6-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown swaps the MODULE CONFIG operand to a symlink (the
+# _gp_mod_ok->act window injection), records the argv, exits 0 — the
+# recheck must see the link. Every other operand passes unswapped.
+_last=""
+for _last in "\$@"; do :; done
+case "\$_last" in
+    *"$WORK/hlgate6/.git/modules/vendor/pkg/config"*)
+        ln -sf "$WORK/hlgate6-outside" "\$_last" 2>/dev/null
+        ;;
+esac
+printf '%s\n' "\$*" >>"\$CHOWN_LOG"
+exit 0
+STUB_EOF
+chmod 755 "$WORK/hlgate6-bin/chown"
+_mkrepo "$WORK/hlgate6"
+mkdir -p "$WORK/hlgate6/.git/modules/vendor/pkg"
+printf '[core]\n' >"$WORK/hlgate6/.git/modules/vendor/pkg/config"
+printf 'outside\n' >"$WORK/hlgate6-outside"
+: >"$WORK/hlgate6-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate6-chown.log" PATH="$WORK/hlgate6-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate6/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'modules pin refused: entry swapped to a symlink' &&
+    [ -L "$WORK/hlgate6/.git/modules/vendor/pkg/config" ]; then
+    pass "heal: a swap landing before the recheck refuses rc-loud, chmod never reaches through (#1291 c C1)"
+else
+    fail "heal: module recheck-swap arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules pin' | head -2)) (#1291 c C1)"
 fi
 
 # --- #1291 a C4: the gates split stat failure from hardlink hit ---------------
@@ -6273,5 +6326,11 @@ check "docs: the pointer ownership rows name the agent-group placeholder (#996 G
     grep -qF -- '<developer>:<agent-group> 664' "$DOCS_GP_HOWTO"
 check "docs: the storage-parent constraint discloses the skip warning" \
     grep -qF -- 'prints a skip warning naming the parent' "$DOCS_GP_HOWTO"
+# The #1291 boundary sentences ride the same raw docs-pin shape (cC10):
+# fragments verified single-line against the page's wrap.
+check "docs: the hardlink bullet discloses the walk-position boundary (#1291 c C10)" \
+    grep -qF -- 'follows the re-own walk' "$DOCS_GP_HOWTO"
+check "docs: the hardlink bullet discloses the stat boundary (#1291 c C10)" \
+    grep -qF -- 'up to each gate' "$DOCS_GP_HOWTO"
 
 suite_done "git-protection core tests"

@@ -265,13 +265,16 @@ state without any hooks.
   same rc-1 refusal; a stat failure on the gated entry reports
   `nlink unresolved (stat failed)` rather than naming a mate (issue
   [#1225](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1225)).
-  Two boundaries to read the rows with: a mate planted during the
-  re-own walk itself is already re-owned when its pin gate fires —
-  the refusal then names the entry and fails the migration, and the
-  mate carries the same remedy as the census refusal above; and the
-  gates cover the window only up to each gate's own stat — a mate
-  planted between that stat and the pin's chown spawn still rides
-  (no atomic check-and-act in POSIX sh).
+  Two boundaries to read the rows with: the detection/prevention split
+  follows the re-own walk's POSITION, not just the plant time — a mate
+  planted in ground the walk has not yet reached is already re-owned
+  when its pin gate fires (the refusal then names the entry and fails
+  the migration, with the same remedy as the census refusal above),
+  while a plant into ground the walk has already passed reaches the
+  gate un-flipped and the refusal prevents the pin's own acts; and the
+  gates cover the window only up to each gate's own stat — beyond it,
+  the pin's chmod and setfacl acts share the inode without an nlink
+  recheck (no atomic check-and-act in POSIX sh).
   The usual cause is git's LOCAL clone transport — a plain-path
   `git clone` or plain-path `git submodule add` hardlinks the object
   store into the gitdir that later migrates. Remedy: re-clone
