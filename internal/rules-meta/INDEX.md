@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**256 metas · 251 active · 5 retired · 5 review-pending · next due 2027-01-05**
+**258 metas · 253 active · 5 retired · 9 review-pending · next due 2027-01-05**
 
 ## Actionable
 
-- **Review pending:** RM-0253, RM-0254, RM-0255, RM-0256
-- **Amended — pending:** RM-0016 (2026-12-28)
+- **Review pending:** RM-0253, RM-0254, RM-0255, RM-0256, RM-0257, RM-0258
+- **Amended — pending:** RM-0016 (2026-12-28), RM-0179 (2026-12-30), RM-0247 (2026-12-30)
 
 ## AGENTS.md
 
@@ -262,6 +262,7 @@
 | [RM-0183](0/1/8/RM-0183.md) | The self-application sweep's sibling-read is | active | approved | 1m | 2027-01-27 |
 | [RM-0215](0/2/1/RM-0215.md) | A landed topic's feedback issue | active | approved | 1m | 2027-01-05 |
 | [RM-0249](0/2/4/RM-0249.md) | A docs wave's new prose | active | approved | 1m | 2027-01-27 |
+| [RM-0258](0/2/5/RM-0258.md) | The wave's EDIT anchors | active | **pending** | 1m | 2027-01-30 |
 
 ### Hygiene — the monthly sweep
 
@@ -271,6 +272,12 @@
 | [RM-0253](0/2/5/RM-0253.md) | The opencode: lines the candidates carry | active | **pending** | 1m | 2027-01-29 |
 
 ## agent/gates.md
+
+### Gate chains (one unbroken `&&` chain ending in the commit)
+
+| Meta | Rule | Status | Review | Cycle | Next revisit |
+|---|---|---|---|---|---|
+| [RM-0257](0/2/5/RM-0257.md) | A prose payload the chain | active | **pending** | 1m | 2027-01-30 |
 
 ### E2E suites (definition of done, parallel runs)
 
@@ -603,8 +610,8 @@
 | [RM-0137](0/1/3/RM-0137.md) | Scratch receivers in harness-sourcing suites… | active | approved | 6m | 2027-06-27 |
 | [RM-0151](0/1/5/RM-0151.md) | The decision rule for writing NEW | active | approved | 6m | 2027-06-27 |
 | [RM-0173](0/1/7/RM-0173.md) | A harness env override consumed | active | approved | 6m | 2027-06-27 |
-| [RM-0179](0/1/7/RM-0179.md) | The controlled PATH of an | active | approved | 6m | 2027-06-27 |
+| [RM-0179](0/1/7/RM-0179.md) | The controlled PATH of an | active | **amended — pending** | 6m | 2027-06-27 |
 | [RM-0208](0/2/0/RM-0208.md) | Every path a fixture | active | approved | 6m | 2027-06-27 |
 | [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | approved | 1m | 2027-01-05 |
 | [RM-0227](0/2/2/RM-0227.md) | A seam variable a shared | active | approved | 1m | 2027-01-05 |
-| [RM-0247](0/2/4/RM-0247.md) | A stub PATH that REPLACES | active | approved | 1m | 2027-01-27 |
+| [RM-0247](0/2/4/RM-0247.md) | A stub PATH that REPLACES | active | **amended — pending** | 1m | 2027-01-27 |

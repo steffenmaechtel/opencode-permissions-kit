@@ -330,6 +330,15 @@ sessions, one per PR).
   ACTIVE_SECTIONS list and the stale count comment about that list
   sat beside the sweep untouched (#685 a B1, #688).
   (RM-0182)
+- The wave's EDIT anchors get a sweep slot of their own: for every
+  edit the wave makes into an indented or wrapped region —
+  rule-bullet continuations, enumerated items, fenced content — the
+  anchor bytes were verified before the first attempt, never
+  reconstructed from the numbered read view (the learnings.md
+  oldString-anchors entry owns the rule; the sweep asks it because
+  that rule's pre-attempt duty is advisory prose with no enforcement
+  point, and doc waves edit exactly the indented regions it names —
+  opk-agent-feedback#468, three sessions). (RM-0258)
 - The self-application sweep's sibling-read is section-scoped by
   wording; same-mechanism rule texts in OTHER files are the class
   sweep's job (learnings L2), and doc waves owe it tree-wide: grep
