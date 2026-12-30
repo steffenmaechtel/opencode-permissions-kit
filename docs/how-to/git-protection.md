@@ -256,6 +256,15 @@ state without any hooks.
   migration rolls back) and the error rows name every mated file
   (issue
   [#1171](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1171)).
+  A mate planted after the census ran (the census->act window) is
+  caught by the heal's per-operand pin gates instead: the config,
+  COMMIT_EDITMSG and module-config pins refuse with
+  `config pin refused: hardlinked file` /
+  `COMMIT_EDITMSG pin refused: hardlinked file` /
+  `modules pin refused: hardlinked file` (naming the entry) inside the
+  same rc-1 refusal; a stat failure on the gated entry reports
+  `nlink unresolved (stat failed)` rather than naming a mate (issue
+  [#1225](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1225)).
   The usual cause is git's LOCAL clone transport — a plain-path
   `git clone` or plain-path `git submodule add` hardlinks the object
   store into the gitdir that later migrates. Remedy: re-clone

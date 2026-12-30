@@ -3039,7 +3039,7 @@ if [ "$_rc" -ne 0 ] &&
     printf '%s' "$_out" | grep -qF 'config pin refused: hardlinked file' &&
     ! grep -qF "$WORK/hlgate/.git/config" "$WORK/hlgate-chown.log" &&
     [ -k "$WORK/hlgate/.git" ]; then
-    pass "heal: a config mate in the census->act window refuses the pin rc-loud, nothing re-owned (#1225)"
+    pass "heal: a config mate in the census->act window refuses the pin rc-loud, the pin's chown never runs (#1225)"
 else
     fail "heal: config-pin hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'pin' | head -2)) (#1225)"
 fi
@@ -3073,6 +3073,74 @@ if [ "$_rc" -ne 0 ] &&
     pass "heal: a COMMIT_EDITMSG mate refuses its pin rc-loud, the config pin ran green before it (#1225)"
 else
     fail "heal: COMMIT_EDITMSG-pin hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'pin' | head -2)) (#1225)"
+fi
+
+# --- #1291 a C1: the module config pin's hardlink gate ------------------------
+# The f g+rw walk keeps the tree group-writable through the pin phase, so
+# a fresh hardlink planted AFTER the wholesale re-own reaches the module
+# config's chown (the modules find enumerates it, _gp_mod_pin flips it).
+# Race injection like the #1225 arms above: the stat stub answers
+# nlink=2 for exactly the module config, the chown stub records.
+mkdir -p "$WORK/hlgate3-bin"
+cat >"$WORK/hlgate3-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat answers nlink=2 for the race fixture's module config;
+# every other call passes to the real binary (baked at write time).
+case "\$*" in
+    *"$WORK/rhsmod/modproj.git/modules/vendor/pkg/config"*)
+        echo 2
+        exit 0
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate3-bin/stat"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate3-bin/chown"
+chmod 755 "$WORK/hlgate3-bin/chown"
+: >"$WORK/hlgate3-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate3-chown.log" PATH="$WORK/hlgate3-bin:$PATH" _gp_heal_gitdir "$WORK/rhsmod/modproj.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'modules pin refused: hardlinked file' &&
+    ! grep -qF "$WORK/rhsmod/modproj.git/modules/vendor/pkg/config" "$WORK/hlgate3-chown.log" &&
+    [ -k "$WORK/rhsmod/modproj.git" ]; then
+    pass "heal: a module config mate refuses the modules pin rc-loud, the pin's chown never runs (#1291 a C1)"
+else
+    fail "heal: module-config hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules pin' | head -2)) (#1291 a C1)"
+fi
+
+# --- #1291 a C4: the gates split stat failure from hardlink hit ---------------
+# stat yielding EMPTY (vanished entry, EACCES, alien fs) fires the same
+# refusal, but its row must name the unresolved nlink, never a mate. The
+# stub answers rc 1 (empty stdout) for exactly the config; every other
+# call passes through (stat is not _fsb_sudo-wrapped, the drive reads it
+# as the test user).
+mkdir -p "$WORK/hlgate4-bin"
+cat >"$WORK/hlgate4-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat fails (empty stdout, rc 1) for the fixture's config —
+# the vanished-entry class; every other call passes to the real binary.
+case "\$*" in
+    *"$WORK/hlgate4/.git/config"*)
+        exit 1
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate4-bin/stat"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate4-bin/chown"
+chmod 755 "$WORK/hlgate4-bin/chown"
+_mkrepo "$WORK/hlgate4"
+: >"$WORK/hlgate4-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate4-chown.log" PATH="$WORK/hlgate4-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate4/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'config pin refused: nlink unresolved (stat failed)' &&
+    ! printf '%s' "$_out" | grep -qF 'config pin refused: hardlinked file' &&
+    ! grep -qF "$WORK/hlgate4/.git/config" "$WORK/hlgate4-chown.log"; then
+    pass "heal: a failing pin-gate stat reports its own cause, never a hardlink hit (#1291 a C4)"
+else
+    fail "heal: config-pin stat-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'pin refused' | head -2)) (#1291 a C4)"
 fi
 
 # _gp_perm_walk (#852, the walk-window class closure): the perm walks'

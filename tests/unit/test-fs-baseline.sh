@@ -511,6 +511,36 @@ else
     fail "heal: hardlink gate dir arm (log=$(cat "$R1225LOG" 2>/dev/null)) (#1225)"
 fi
 
+# #1291 a C4: a stat FAILURE (empty nlink) must not read as a hardlink
+# hit — its own cause row, same no-act outcome. The stub answers rc 1
+# (empty stdout) for exactly the fixture's config; every other call
+# passes through (stat is not _fsb_sudo-wrapped, the drive reads it as
+# the test user).
+mkdir -p "$WORK/statfail-bin"
+cat >"$WORK/statfail-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat fails (empty stdout, rc 1) for the fixture's config —
+# the vanished-entry/EACCES class; every other call passes to the real
+# binary (baked at write time, the house stub idiom).
+case "\$*" in
+    *"$R1225/proj/.git/config"*)
+        exit 1
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/statfail-bin/stat"
+: >"$R1225LOG"
+R1225SFOUT="$(FS_SUDO="$WORK/fsb-sudo-rec1225" PATH="$WORK/statfail-bin:$PATH" sh -c '. "$1" && _fsb_heal_pin "$2" "$3" "$4" "$5" "$6"' \
+    _ "$LIB" "$R1225/proj" "$(id -un)" "$GRP" "$R1225/proj/.git/config" "644" 2>&1)"
+if printf '%s\n' "$R1225SFOUT" | grep -qF 'nlink unresolved (stat failed) — not re-owned' &&
+    ! printf '%s\n' "$R1225SFOUT" | grep -qF 'hardlinked file' &&
+    ! grep -q '^chown ' "$R1225LOG"; then
+    pass "heal: a stat failure reports its own cause, never a hardlink hit (#1291 a C4)"
+else
+    fail "heal: hardlink gate stat-failure arm (out=$(printf '%s\n' "$R1225SFOUT" | head -1) log=$(cat "$R1225LOG" 2>/dev/null)) (#1291 a C4)"
+fi
+
 # #1118 (the empty-stream starvation): xargs carried -r, so a root
 # swapped to a symlink between the belt gate and the first pass find
 # starved the #421 head recheck — every pass expression streams ZERO

@@ -1085,6 +1085,30 @@ _gphm_free() {
 # strip — see _gp_heal_modules.
 _gp_mod_pin() {
     _gpmpp_p=$1
+    # Hardlink gate (issue #1225's class sweep, #1291 a C1): the config
+    # pin's file operand rides this helper, and the f g+rw walk above
+    # keeps the tree group-writable through the whole pin phase — a
+    # fresh hardlink planted after the wholesale re-own (the agent may
+    # link its own group-rw file) reaches this chown and would flip its
+    # outside mate to dev. DETECTION like the top-level pin gates (the
+    # re-own above has already flipped every pre-existing mate):
+    # refused rc-loud per the helper's #754 a C1 contract, the caller's
+    # warn-and-count arm tallies the entry. Scoped to regular files:
+    # the helper's other three operands are directories (the moot leg —
+    # hardlinked directories are impossible). The cause splits stat
+    # failure from hit (#1291 a C4).
+    if [ -f "$_gpmpp_p" ]; then
+        _gpmp_nlink=$(stat -c %h -- "$_gpmpp_p" 2>/dev/null) ||
+            _gpmp_nlink=""
+        if [ -n "$_gpmp_nlink" ] && [ "$_gpmp_nlink" != "1" ]; then
+            ui_warn "modules pin refused: hardlinked file on $(_gp_rowkey "$_gpmpp_p")"
+            return 1
+        fi
+        if [ -z "$_gpmp_nlink" ]; then
+            ui_warn "modules pin refused: nlink unresolved (stat failed) on $(_gp_rowkey "$_gpmpp_p")"
+            return 1
+        fi
+    fi
     chown "$(_gp_devuser):$(_gp_group)" "$_gpmpp_p" || return 1
     chmod "$2" "$_gpmpp_p" || return 1
     return 0
@@ -1402,17 +1426,30 @@ _gp_heal_gitdir() {
     # warn-only per the #754 a C1 vacuous-strip rule (an ACL-less
     # host must not fail the heal), the modules twin's shape.
     if [ -e "$_gph_gd/config" ] && [ ! -L "$_gph_gd/config" ]; then
-        # Hardlink gate (issue #1225, heal-index-head's per-operand leg,
-        # the #1171 T1 twin's shape): a mate planted into the
-        # census->act window must not ride the chown-to-dev — the flip
-        # would re-own the mate too. Refused rc-loud like every arm of
-        # this block (the WO1 doctrine: a skipped pin must not read as
-        # a healed gitdir). Scoped to regular files like the census's
-        # -type f: hardlinked directories are impossible and a
-        # directory's nlink counts its subdirs, never a mate.
-        if [ -f "$_gph_gd/config" ] &&
-            [ "$(stat -c %h -- "$_gph_gd/config" 2>/dev/null)" != "1" ]; then
+        # Hardlink gate (issue #1225, heal-index-head's per-operand
+        # leg, the #1171 T1 twin's shape): DETECTION, not prevention —
+        # the census-guarded re-own above has already flipped any
+        # post-census mate's inode when this gate runs (#1291 a C2);
+        # the gate refuses the pin's remaining hardening and fails the
+        # heal rc 1, so the migration rolls back and the operator
+        # investigates (the #908 WO1 contract, faithfully extended: a
+        # failing chown or chmod must not read as a healed gitdir — a
+        # refused pin likewise). fs-baseline's twin gate is the
+        # preventing one (no wholesale walk there). Scoped to regular
+        # files like the census's -type f: hardlinked directories are
+        # impossible and a directory's nlink reflects its subdir
+        # population, never a mate. The cause splits stat failure from
+        # hit (#1291 a C4). Residual (the scan-then-act family): a
+        # mate planted between this stat and the chown spawn still
+        # rides the pin's chown — no atomic check-and-act in POSIX sh.
+        _gph_nlink=$(stat -c %h -- "$_gph_gd/config" 2>/dev/null) ||
+            _gph_nlink=""
+        if [ -n "$_gph_nlink" ] && [ "$_gph_nlink" != "1" ]; then
             ui_warn "config pin refused: hardlinked file on $(_gp_rowkey "$_gph_gd/config")"
+            return 1
+        fi
+        if [ -z "$_gph_nlink" ]; then
+            ui_warn "config pin refused: nlink unresolved (stat failed) on $(_gp_rowkey "$_gph_gd/config")"
             return 1
         fi
         chown -h "$(_gp_devuser)" -- "$_gph_gd/config" || {
@@ -1428,8 +1465,7 @@ _gp_heal_gitdir() {
     fi
     if [ -d "$_gph_gd/hooks" ] && [ ! -L "$_gph_gd/hooks" ]; then
         # No hardlink gate here (issue #1225's class sweep): the operand
-        # is a directory — hardlinked directories are impossible and a
-        # directory's nlink counts its subdirs (never 1), so the
+        # is a directory — hardlinked directories are impossible, so the
         # per-operand leg has no mate to refuse; the hooks CONTENT was
         # re-owned through the census-guarded walks above.
         chown -h "$(_gp_devuser)" -- "$_gph_gd/hooks" || {
@@ -1479,11 +1515,17 @@ _gp_heal_gitdir() {
     # the config/hooks pair above: the third dev-owned pin of the same
     # class, and the transient rationale does NOT describe it (#909 a A3).
     if [ -e "$_gph_gd/COMMIT_EDITMSG" ] && [ ! -L "$_gph_gd/COMMIT_EDITMSG" ]; then
-        # Hardlink gate (issue #1225): the config pin's leg — same
-        # file-scoped shape, same rc-loud refusal.
-        if [ -f "$_gph_gd/COMMIT_EDITMSG" ] &&
-            [ "$(stat -c %h -- "$_gph_gd/COMMIT_EDITMSG" 2>/dev/null)" != "1" ]; then
+        # Hardlink gate (issue #1225): the config pin's leg — the same
+        # detection-not-prevention contract, file scope and cause
+        # split (#1291 a C4).
+        _gph_nlink=$(stat -c %h -- "$_gph_gd/COMMIT_EDITMSG" 2>/dev/null) ||
+            _gph_nlink=""
+        if [ -n "$_gph_nlink" ] && [ "$_gph_nlink" != "1" ]; then
             ui_warn "COMMIT_EDITMSG pin refused: hardlinked file on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
+            return 1
+        fi
+        if [ -z "$_gph_nlink" ]; then
+            ui_warn "COMMIT_EDITMSG pin refused: nlink unresolved (stat failed) on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
             return 1
         fi
         chown -h "$(_gp_devuser)" -- "$_gph_gd/COMMIT_EDITMSG" || {
