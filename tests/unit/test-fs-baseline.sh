@@ -466,6 +466,51 @@ else
     fail "heal: the control drive must carry all three acts (harness broken, #990)"
 fi
 
+# #1225: the pin's hardlink gate — a regular file carrying a hardlink
+# mate (nlink > 1) must not ride the chown-to-dev: the flip would
+# re-own the mate too (heal-index-head's per-operand leg). Drive is the
+# #990 arms' harness with an argv-recording FS_SUDO stub (no acting):
+# the gate refuses BEFORE any act — the skip row names the hardlink and
+# no chown/chmod/setfacl runs, so the outside mate stays shared and
+# untouched. The nlink=1 control is R990C above (same drive, all three
+# acts on an unshared file); the directory arm below pins the -type-f
+# scoping — a raw nlink=1 gate would refuse every directory (an empty
+# dir already carries nlink 2, hardlinked dirs are impossible).
+R1225="$WORK/heal1225"
+mkdir -p "$R1225/proj/.git"
+printf 'gitconfig\n' >"$R1225/proj/.git/config"
+ln "$R1225/proj/.git/config" "$R1225/mate"
+R1225LOG="$WORK/fsb-1225.log"
+cat >"$WORK/fsb-sudo-rec1225" <<EOF
+#!/bin/sh
+printf '%s\n' "\$*" >>"$R1225LOG"
+exit 0
+EOF
+chmod +x "$WORK/fsb-sudo-rec1225"
+: >"$R1225LOG"
+R1225OUT="$(FS_SUDO="$WORK/fsb-sudo-rec1225" sh -c '. "$1" && _fsb_heal_pin "$2" "$3" "$4" "$5" "$6"' \
+    _ "$LIB" "$R1225/proj" "$(id -un)" "$GRP" "$R1225/proj/.git/config" "644" 2>&1)"
+if [ "$(stat -c %h -- "$R1225/proj/.git/config")" = "2" ] &&
+    printf '%s\n' "$R1225OUT" | grep -qF 'git heal skipped' &&
+    printf '%s\n' "$R1225OUT" | grep -qF 'hardlinked file — not re-owned' &&
+    ! grep -q '^chown ' "$R1225LOG" &&
+    ! grep -q '^chmod ' "$R1225LOG" &&
+    ! grep -q '^setfacl ' "$R1225LOG"; then
+    pass "heal: a hardlinked config skips the pin before any act, the mate stays shared (#1225)"
+else
+    fail "heal: hardlink gate arm (out=$(printf '%s\n' "$R1225OUT" | head -1) log=$(cat "$R1225LOG" 2>/dev/null)) (#1225)"
+fi
+mkdir -p "$R1225/proj/.git/hooks"
+: >"$R1225LOG"
+FS_SUDO="$WORK/fsb-sudo-rec1225" sh -c '. "$1" && _fsb_heal_pin "$2" "$3" "$4" "$5" "$6"' \
+    _ "$LIB" "$R1225/proj" "$(id -un)" "$GRP" "$R1225/proj/.git/hooks" "755" >/dev/null 2>&1
+if grep -q '^chown ' "$R1225LOG" && grep -q '^chmod ' "$R1225LOG" &&
+    grep -q '^setfacl ' "$R1225LOG"; then
+    pass "heal: a directory operand skips the nlink leg and carries the pin's acts (#1225)"
+else
+    fail "heal: hardlink gate dir arm (log=$(cat "$R1225LOG" 2>/dev/null)) (#1225)"
+fi
+
 # #1118 (the empty-stream starvation): xargs carried -r, so a root
 # swapped to a symlink between the belt gate and the first pass find
 # starved the #421 head recheck — every pass expression streams ZERO

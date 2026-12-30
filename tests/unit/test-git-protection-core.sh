@@ -2998,6 +2998,83 @@ else
     fail "heal: operand-loop gate arm (rc=$_rc log=$(cat "$WORK/hlrace-chown.log")) (#1171)"
 fi
 
+# --- #1225: the dev pins' hardlink gates (config, COMMIT_EDITMSG) -------------
+# The census->act window for the load-bearing dev pins: a mate planted
+# after the census's find ran must not ride the chown-to-dev either.
+# Race injection like the #1171 arm above — the tree stays clean (the
+# real census passes), a stat stub answers nlink=2 for exactly one
+# operand, a chown stub records every chown the heal attempts. The
+# refusal is rc-loud (the WO1 doctrine: a skipped pin must not read as
+# a healed gitdir); the sticky bit proves the heal ran PAST the census,
+# so the death is the pin's, not the census's.
+mkdir -p "$WORK/hlgate-bin"
+cat >"$WORK/hlgate-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat answers nlink=2 for the race fixture's config (the
+# census's find sees a clean tree, the config pin's gate sees the
+# planted mate); every other call passes to the real binary (baked at
+# write time, the house stub idiom).
+case "\$*" in
+    *"$WORK/hlgate/.git/config"*)
+        echo 2
+        exit 0
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate-bin/stat"
+cat >"$WORK/hlgate-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown records its argv into CHOWN_LOG and succeeds (the
+# drive asserts which operands reached a chown).
+printf '%s\n' "\$*" >>"\$CHOWN_LOG"
+exit 0
+STUB_EOF
+chmod 755 "$WORK/hlgate-bin/chown"
+_mkrepo "$WORK/hlgate"
+: >"$WORK/hlgate-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate-chown.log" PATH="$WORK/hlgate-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'config pin refused: hardlinked file' &&
+    ! grep -qF "$WORK/hlgate/.git/config" "$WORK/hlgate-chown.log" &&
+    [ -k "$WORK/hlgate/.git" ]; then
+    pass "heal: a config mate in the census->act window refuses the pin rc-loud, nothing re-owned (#1225)"
+else
+    fail "heal: config-pin hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'pin' | head -2)) (#1225)"
+fi
+
+mkdir -p "$WORK/hlgate2-bin"
+cat >"$WORK/hlgate2-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat answers nlink=2 for the race fixture's
+# COMMIT_EDITMSG; every other call passes to the real binary (baked at
+# write time, the house stub idiom).
+case "\$*" in
+    *"$WORK/hlgate2/.git/COMMIT_EDITMSG"*)
+        echo 2
+        exit 0
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate2-bin/stat"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate2-bin/chown"
+chmod 755 "$WORK/hlgate2-bin/chown"
+_mkrepo "$WORK/hlgate2"
+: >"$WORK/hlgate2-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate2-chown.log" PATH="$WORK/hlgate2-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate2/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'COMMIT_EDITMSG pin refused: hardlinked file' &&
+    grep -qF "$WORK/hlgate2/.git/config" "$WORK/hlgate2-chown.log" &&
+    ! grep -qF "$WORK/hlgate2/.git/COMMIT_EDITMSG" "$WORK/hlgate2-chown.log" &&
+    [ -k "$WORK/hlgate2/.git" ]; then
+    pass "heal: a COMMIT_EDITMSG mate refuses its pin rc-loud, the config pin ran green before it (#1225)"
+else
+    fail "heal: COMMIT_EDITMSG-pin hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'pin' | head -2)) (#1225)"
+fi
+
 # _gp_perm_walk (#852, the walk-window class closure): the perm walks'
 # worker re-resolves every operand at act time. Direct pins: a stale
 # enumerated string whose intermediate component is swapped to a
