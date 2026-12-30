@@ -108,7 +108,7 @@ review host):
   vacuous arm's tell is greppable in the capture: rows naming a
   missing tool while the assertions pass — the pr-01108 shape,
   `cut: not found` rows riding a 2>&1 capture while every assertion
-  stayed green, matching never actually executed (dash spells
+  stayed green and the matching step never actually ran (dash spells
   `cut: not found`, bash `cut: command not found`) — mark a vacuous
   pin: the tool never ran, so what it computed was never asserted
   (opk-agent-feedback#204, three sessions). (RM-0179)

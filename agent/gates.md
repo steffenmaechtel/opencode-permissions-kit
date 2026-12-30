@@ -375,9 +375,10 @@ pr-01219 round c cycle G1, pr-01223 round a).
 
 The mutation's LANDING is verified as its own chain member, after
 the mutation and before the suite run: a silently no-matching
-mutator — a sed whose anchored pattern matched nothing, a
-line-number substitution after make fmt reflowed the file (a
-line-number deletion mutates the WRONG line at rc 0 instead) —
+mutator — a sed whose anchored pattern matched nothing, an
+anchored line-number substitution after make fmt reflowed the file
+(a line-number deletion, or a pattern-less blanket substitution,
+mutates the WRONG line at rc 0 instead) —
 leaves the target bytes in place, so the cycle runs the suite over
 an unmutated tree and a green result proves nothing; for a
 red-expected cycle the same run reads as the pin not discriminating,
@@ -387,8 +388,10 @@ a negated grep of the MUTATION PATTERN, the exact old bytes the
 mutator targeted, never a looser construct substring (a sibling arm
 can share the construct text and false-break the leg), or the
 replacement bytes' presence — broke the chain before the suite run;
-a line-number substitution over a reflow-shifted file replaced zero
-bytes). The self-arming spelling is the python exact-match mutator,
+an anchored line-number substitution over a reflow-shifted file
+replaced zero bytes, and the pattern-less blanket form mutated the
+wrong line). The self-arming spelling is the python exact-match
+mutator,
 `assert s.count(old) == 1`, which turns the silent no-match into a
 loud abort before anything is written. The landing leg is the
 reflow detector: it asserts the post-mutation BYTE, never the line
