@@ -3080,14 +3080,25 @@ fi
 # a fresh hardlink planted AFTER the wholesale re-own reaches the module
 # config's chown (the modules find enumerates it, _gp_mod_pin flips it).
 # Race injection like the #1225 arms above: the stat stub answers
-# nlink=2 for exactly the module config, the chown stub records.
-mkdir -p "$WORK/hlgate3-bin"
+# nlink=2 for exactly the module config, the chown stub records, the
+# setfacl stub records (the strip must NOT touch a refused entry —
+# #1291 b C3). FRESH fixture (#1291 b C6): the rhsmod gitdir was already
+# sticky from the #906-era arms, which made the sticky leg vacuous — a
+# minimal module shape built here keeps the `[ -k ]` leg discriminating
+# (the bit lands at the heal's chmod +t, so a census death fails it) and
+# drops the fixture-state dependence.
+mkdir -p "$WORK/hlgate5/.git/modules/vendor/pkg/hooks" \
+    "$WORK/hlgate5/.git/modules/vendor/pkg/objects" \
+    "$WORK/hlgate3-bin" "$WORK/hlgate5-sfacl-bin"
+printf 'ref: refs/heads/main\n' >"$WORK/hlgate5/.git/modules/vendor/pkg/HEAD"
+printf '[core]\n' >"$WORK/hlgate5/.git/modules/vendor/pkg/config"
+touch "$WORK/hlgate5/.git/modules/vendor/pkg/hooks/pre-commit"
 cat >"$WORK/hlgate3-bin/stat" <<STUB_EOF
 #!/bin/sh
 # test stub: stat answers nlink=2 for the race fixture's module config;
 # every other call passes to the real binary (baked at write time).
 case "\$*" in
-    *"$WORK/rhsmod/modproj.git/modules/vendor/pkg/config"*)
+    *"$WORK/hlgate5/.git/modules/vendor/pkg/config"*)
         echo 2
         exit 0
         ;;
@@ -3095,18 +3106,47 @@ esac
 exec $(command -v stat) "\$@"
 STUB_EOF
 chmod 755 "$WORK/hlgate3-bin/stat"
+cat >"$WORK/hlgate5-sfacl-bin/setfacl" <<STUB_EOF
+#!/bin/sh
+# test stub: setfacl records its argv into SFACL_LOG and succeeds (the
+# drive asserts which operands the ACL strips touched).
+printf '%s\n' "\$*" >>"\$SFACL_LOG"
+exit 0
+STUB_EOF
+chmod 755 "$WORK/hlgate5-sfacl-bin/setfacl"
 cp "$WORK/hlgate-bin/chown" "$WORK/hlgate3-bin/chown"
 chmod 755 "$WORK/hlgate3-bin/chown"
 : >"$WORK/hlgate3-chown.log"
+: >"$WORK/hlgate5-sfacl.log"
 _rc=0
-_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate3-chown.log" PATH="$WORK/hlgate3-bin:$PATH" _gp_heal_gitdir "$WORK/rhsmod/modproj.git"') || _rc=$?
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate3-chown.log" SFACL_LOG="$WORK/hlgate5-sfacl.log" PATH="$WORK/hlgate3-bin:$WORK/hlgate5-sfacl-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate5/.git"') || _rc=$?
 if [ "$_rc" -ne 0 ] &&
     printf '%s' "$_out" | grep -qF 'modules pin refused: hardlinked file' &&
-    ! grep -qF "$WORK/rhsmod/modproj.git/modules/vendor/pkg/config" "$WORK/hlgate3-chown.log" &&
-    [ -k "$WORK/rhsmod/modproj.git" ]; then
-    pass "heal: a module config mate refuses the modules pin rc-loud, the pin's chown never runs (#1291 a C1)"
+    ! grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate3-chown.log" &&
+    ! grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-sfacl.log" &&
+    [ -k "$WORK/hlgate5/.git" ]; then
+    pass "heal: a module config mate refuses the modules pin rc-loud, no pin or strip act runs on it (#1291 a C1, b C3)"
 else
     fail "heal: module-config hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules pin' | head -2)) (#1291 a C1)"
+fi
+
+# The chown -h belt (#1291 b C1): the helper's chown must carry -h and --
+# (the family belt — a symlink swapped into the _gp_mod_ok->act window
+# passes the gate, stat reads the LINK's own nlink=1, and only -h keeps
+# the act on the link inode). Drive the same fixture WITHOUT the stat
+# stub (the config's real nlink is 1) and assert the recorded chown argv.
+mkdir -p "$WORK/hlgate5-chown-bin"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate5-chown-bin/chown"
+chmod 755 "$WORK/hlgate5-chown-bin/chown"
+: >"$WORK/hlgate5-chown.log"
+_rc=0
+_core_run 'CHOWN_LOG="$WORK/hlgate5-chown.log" PATH="$WORK/hlgate5-chown-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate5/.git"' >/dev/null 2>&1 || _rc=$?
+_hrow=$(grep -F "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-chown.log" | head -1)
+if printf '%s' "$_hrow" | grep -qF -- '-h ' &&
+    printf '%s' "$_hrow" | grep -qF ' -- '; then
+    pass "heal: the modules config pin chowns -h user:group -- path (the symlink-swap belt, #1291 b C1)"
+else
+    fail "heal: module chown -h belt arm (row=$_hrow) (#1291 b C1)"
 fi
 
 # --- #1291 a C4: the gates split stat failure from hardlink hit ---------------

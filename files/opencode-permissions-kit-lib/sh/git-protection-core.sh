@@ -1090,11 +1090,16 @@ _gp_mod_pin() {
     # keeps the tree group-writable through the whole pin phase — a
     # fresh hardlink planted after the wholesale re-own (the agent may
     # link its own group-rw file) reaches this chown and would flip its
-    # outside mate to dev. DETECTION like the top-level pin gates (the
-    # re-own above has already flipped every pre-existing mate):
+    # outside mate to dev. PREVENTION for its live class (fresh plants
+    # — the census refuses pre-existing mates before any pin runs):
     # refused rc-loud per the helper's #754 a C1 contract, the caller's
-    # warn-and-count arm tallies the entry. Scoped to regular files:
-    # the helper's other three operands are directories (the moot leg —
+    # warn-and-count arm tallies the entry (#1291 b C4). chown -h + --
+    # (#1291 b C1, the family belt): even an operand swapped to a
+    # symlink inside the _gp_mod_ok->act window is relabeled ITSELF,
+    # never the dereferenced target — [ -f ] dereferences and stat
+    # (no -L) reads the link's own nlink=1, so the gate passes the link
+    # and the -h act keeps it safe. Scoped to regular files: the
+    # helper's other three operands are directories (the moot leg —
     # hardlinked directories are impossible). The cause splits stat
     # failure from hit (#1291 a C4).
     if [ -f "$_gpmpp_p" ]; then
@@ -1109,7 +1114,7 @@ _gp_mod_pin() {
             return 1
         fi
     fi
-    chown "$(_gp_devuser):$(_gp_group)" "$_gpmpp_p" || return 1
+    chown -h "$(_gp_devuser):$(_gp_group)" -- "$_gpmpp_p" || return 1
     chmod "$2" "$_gpmpp_p" || return 1
     return 0
 }
@@ -1280,15 +1285,19 @@ _gp_heal_modules() {
             [ -n "$_gphm_c" ] || continue
             _gphm_free "$_gphm_c" && continue
             if [ -e "$_gphm_c" ] && _gp_mod_ok "$_gphm_c"; then
-                _gp_mod_pin "$_gphm_c" 644 || {
+                # The strip rides the pin's SUCCESS path (#1291 b C3):
+                # a refused pin means a shared inode — acting on it
+                # (even restrictively) must stop with the refusal.
+                if _gp_mod_pin "$_gphm_c" 644; then
+                    # Perm class, warn-and-continue (#754 a C1): a
+                    # vacuous strip on an ACL-less host must not roll a
+                    # migration back.
+                    setfacl -b "$_gphm_c" 2>/dev/null ||
+                        ui_warn "modules heal: ACL strip incomplete on $(_gp_rowkey "$_gphm_c")"
+                else
                     ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_c")"
                     _gphm_fail=$((_gphm_fail + 1))
-                }
-                # Perm class, warn-and-continue (#754 a C1): a
-                # vacuous strip on an ACL-less host must not roll a
-                # migration back.
-                setfacl -b "$_gphm_c" 2>/dev/null ||
-                    ui_warn "modules heal: ACL strip incomplete on $(_gp_rowkey "$_gphm_c")"
+                fi
             fi
         done <"$_gphm_f"
         while IFS= read -r _gphm_c; do
@@ -1427,21 +1436,24 @@ _gp_heal_gitdir() {
     # host must not fail the heal), the modules twin's shape.
     if [ -e "$_gph_gd/config" ] && [ ! -L "$_gph_gd/config" ]; then
         # Hardlink gate (issue #1225, heal-index-head's per-operand
-        # leg, the #1171 T1 twin's shape): DETECTION, not prevention —
-        # the census-guarded re-own above has already flipped any
-        # post-census mate's inode when this gate runs (#1291 a C2);
-        # the gate refuses the pin's remaining hardening and fails the
-        # heal rc 1, so the migration rolls back and the operator
-        # investigates (the #908 WO1 contract, faithfully extended: a
-        # failing chown or chmod must not read as a healed gitdir — a
-        # refused pin likewise). fs-baseline's twin gate is the
-        # preventing one (no wholesale walk there). Scoped to regular
-        # files like the census's -type f: hardlinked directories are
-        # impossible and a directory's nlink reflects its subdir
-        # population, never a mate. The cause splits stat failure from
-        # hit (#1291 a C4). Residual (the scan-then-act family): a
-        # mate planted between this stat and the chown spawn still
-        # rides the pin's chown — no atomic check-and-act in POSIX sh.
+        # leg, the #1171 T1 twin's shape): two mate classes reach this
+        # gate (#1291 b C4). Mates planted census->re-own are flipped
+        # by the wholesale re-own above BEFORE the gate runs — for
+        # those the gate is rc-loud DETECTION (the #908 WO1 contract,
+        # faithfully extended: a failing chown or chmod must not read
+        # as a healed gitdir — a refused pin likewise). Mates planted
+        # after the re-own completes reach the gate un-flipped — the
+        # refusal then PREVENTS the pin's chown from flipping them
+        # (the tree stays group-writable through the pin phase).
+        # fs-baseline's twin gate is prevention outright (no wholesale
+        # walk there). Scoped to regular files like the census's
+        # -type f: hardlinked directories are impossible and a
+        # directory's nlink reflects its subdir population, never a
+        # mate. The cause splits stat failure from hit (#1291 a C4).
+        # Residual (the scan-then-act family): a mate planted between
+        # this stat and the chown spawn still rides the pin's chown,
+        # and the chmod/setfacl acts below share the inode without an
+        # nlink recheck — no atomic check-and-act in POSIX sh.
         _gph_nlink=$(stat -c %h -- "$_gph_gd/config" 2>/dev/null) ||
             _gph_nlink=""
         if [ -n "$_gph_nlink" ] && [ "$_gph_nlink" != "1" ]; then

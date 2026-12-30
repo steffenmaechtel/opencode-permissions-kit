@@ -793,10 +793,11 @@ _fsb_heal_pin() {
     # #1171 T1 twin's shape): a regular file carrying a hardlink mate
     # (nlink > 1) must not ride the chown — the flip would re-own the
     # mate(s) too. This pin walk runs WITHOUT a wholesale re-own, so the
-    # gate is true prevention here; the storage heal's twin gates sit
-    # below their census-guarded chown -R and are detection (the
-    # re-own has already flipped a post-census mate when they run —
-    # #1291 a C2). Skip-with-warn like the symlink arms, NOT a baseline
+    # gate is prevention outright; the storage heal's twin gates are
+    # detection for census->re-own-window mates (flipped by the wholesale
+    # re-own before the gate) and prevention for later plants — #1291
+    # a C2's split, the #1291 b C4 wording. Skip-with-warn like the
+    # symlink arms, NOT a baseline
     # failure (heal-index-head's own arm says skip; _fsb_heal_skip's
     # contract). Scoped to regular files like the storage heal's census
     # -type f: the pin also walks directories (hooks 755, modules 1755)
