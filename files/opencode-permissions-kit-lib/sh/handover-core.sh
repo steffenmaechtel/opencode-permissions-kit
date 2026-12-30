@@ -562,8 +562,10 @@ handover_core() {
         # realpaths the passwd string (the operand side was resolved
         # above; NOT the four-leg reader shape, which realpaths at the
         # comparison — the narration the #1290 b B3 review corrected):
-        # a home whose PHYSICAL spelling is the operand refuses through
-        # the resolved leg, an ALIASED operand through the lexical leg.
+        # a SYMLINKED passwd string refuses through the resolved leg —
+        # in that world realpath -m lands BOTH operand spellings on the
+        # physical form. An operand aliasing a PHYSICAL passwd string
+        # (or the degrade below) refuses through the lexical leg.
         # Degrade: a realpath failure empties the resolved leg via the
         # || true and the normalization's own fallback keeps the raw
         # operand — the lexical leg is the refusal left on a
