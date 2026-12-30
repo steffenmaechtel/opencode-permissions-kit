@@ -3154,7 +3154,7 @@ if [ "$_rc" -eq 0 ] &&
     printf '%s' "$_srow" | grep -qF -- '-P -b'; then
     pass "heal: the modules config pin chowns -h user:group -- path and strips -P -b on success (#1291 b C1, c C1)"
 else
-    fail "heal: module chown -h belt arm (row=$_hrow) (#1291 b C1)"
+    fail "heal: module chown -h belt arm (rc=$_rc row=$_hrow srow=$_srow) (#1291 b C1)"
 fi
 
 # The [ -L ] recheck pairing (#1291 c C1): the acts' belt — a symlink
@@ -3191,15 +3191,58 @@ _mkrepo "$WORK/hlgate6"
 mkdir -p "$WORK/hlgate6/.git/modules/vendor/pkg"
 printf '[core]\n' >"$WORK/hlgate6/.git/modules/vendor/pkg/config"
 printf 'outside\n' >"$WORK/hlgate6-outside"
+chmod 600 "$WORK/hlgate6-outside"
 : >"$WORK/hlgate6-chown.log"
 _rc=0
 _out=$(_core_run 'CHOWN_LOG="$WORK/hlgate6-chown.log" PATH="$WORK/hlgate6-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate6/.git"') || _rc=$?
 if [ "$_rc" -ne 0 ] &&
     printf '%s' "$_out" | grep -qF 'modules pin refused: entry swapped to a symlink' &&
-    [ -L "$WORK/hlgate6/.git/modules/vendor/pkg/config" ]; then
+    [ -L "$WORK/hlgate6/.git/modules/vendor/pkg/config" ] &&
+    [ "$(stat -c %a "$WORK/hlgate6-outside")" = "600" ]; then
     pass "heal: a swap landing before the recheck refuses rc-loud, chmod never reaches through (#1291 c C1)"
 else
     fail "heal: module recheck-swap arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules pin' | head -2)) (#1291 c C1)"
+fi
+
+# The second recheck's warn (#1291 d C2): a swap landing DURING the
+# chmod spawn is the accepted spawn-length residual — the twin's shape
+# fires a loud warn (non-fatal) instead of leaving a silent -P-safe
+# strip. Injection: the chmod stub chmods the real file FIRST, then
+# swaps the operand to a symlink, so the helper's post-chmod recheck
+# sees the link.
+mkdir -p "$WORK/hlgate7-bin"
+cat >"$WORK/hlgate7-bin/chmod" <<STUB_EOF
+#!/bin/sh
+# test stub: chmod passes to the real binary, THEN swaps the module
+# config operand to a symlink — gated on the PIN's numeric chmod forms
+# (the perm walk's g+rw batches and the +t pass through unswapped, so
+# the injection lands in the config pin's own spawn window, #1291 d C2).
+$(command -v chmod) "\$@"
+case "\$1" in
+    644 | 1755 | 755)
+        _last=""
+        for _last in "\$@"; do :; done
+        case "\$_last" in
+            *"$WORK/hlgate7/.git/modules/vendor/pkg/config"*)
+                ln -sf "$WORK/hlgate7-outside" "\$_last" 2>/dev/null
+                ;;
+        esac
+        ;;
+esac
+STUB_EOF
+chmod 755 "$WORK/hlgate7-bin/chmod"
+_mkrepo "$WORK/hlgate7"
+mkdir -p "$WORK/hlgate7/.git/modules/vendor/pkg"
+printf '[core]\n' >"$WORK/hlgate7/.git/modules/vendor/pkg/config"
+printf 'outside\n' >"$WORK/hlgate7-outside"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/hlgate7-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate7/.git"') || _rc=$?
+if [ "$_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF 'modules pin: operand swapped to a symlink during the chmod' &&
+    [ -L "$WORK/hlgate7/.git/modules/vendor/pkg/config" ]; then
+    pass "heal: a swap landing during the chmod fires the loud warn, the heal continues (#1291 d C2)"
+else
+    fail "heal: module post-chmod warn arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules pin' | head -2)) (#1291 d C2)"
 fi
 
 # --- #1291 a C4: the gates split stat failure from hardlink hit ---------------

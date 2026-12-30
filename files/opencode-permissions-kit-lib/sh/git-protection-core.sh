@@ -1087,29 +1087,35 @@ _gp_mod_pin() {
     _gpmpp_p=$1
     # Hardlink gate (issue #1225's class sweep, #1291 a C1): the config
     # pin's file operand rides this helper, and the d g+rwxs walk above
-    # keeps the directories writable until each pin lands its own 1755
-    # — a fresh hardlink planted after the wholesale re-own (the agent
-    # may link its own group-rw file) reaches this chown and would flip
-    # its outside mate to dev. PREVENTION for its live class (fresh
-    # plants — the census refuses pre-existing mates before any pin
-    # runs; late plants are bounded by the pins' own 1755/sticky
-    # landings, #1291 b C4): refused rc-loud per the helper's #754 a C1
-    # contract, the caller's warn-and-count arm tallies the entry.
+    # keeps the directories writable until each pin lands its own
+    # sticky pin (requested 1755; GNU chmod preserves setgid on
+    # directories — it lands 3755, #1291 d C1) — a fresh hardlink
+    # planted after the wholesale re-own (the agent may link its own
+    # group-rw file) reaches this chown and would flip its outside
+    # mate to dev. PREVENTION for its live class (fresh plants — the
+    # census refuses pre-existing mates before any pin runs; late
+    # plants are bounded by the pins' own sticky landings, #1291 b C4):
+    # refused rc-loud per the helper's #754 a C1 contract, the caller's
+    # warn-and-count arm tallies the entry.
     # chown -h + -- (#1291 b C1, the family belt): even an operand
     # swapped to a symlink inside the _gp_mod_ok->act window is
     # relabeled ITSELF, never the dereferenced target — [ -f ]
     # dereferences and stat (no -L) reads the link's own nlink=1, so
-    # the gate passes the link. The OTHER acts still reach through
-    # (#1291 c C1): chmod has no no-dereference flag and setfacl
-    # dereferences — so the acts are PAIRED with an immediate [ -L ]
-    # recheck (the L5 doctrine, fs-baseline's twin shape, issue #990,
-    # pr-01017 a S1): a swap landing before the recheck is refused
-    # rc-loud; a swap landing during the chmod spawn ITSELF still
-    # re-modes the dereferenced target — the spawn-length residual the
-    # twin documents (no atomic check-and-act in POSIX sh). Scoped to
-    # regular files: the helper's other three operands are directories
-    # (the moot leg — hardlinked directories are impossible). The
-    # cause splits stat failure from hit (#1291 a C4).
+    # the gate passes the link. The OTHER acts: chmod has no
+    # no-dereference flag, so the acts are PAIRED with an immediate
+    # [ -L ] recheck (the L5 doctrine, fs-baseline's twin shape, issue
+    # #990, pr-01017 a S1): a swap landing before the recheck is
+    # refused rc-loud; a swap landing during the chmod spawn ITSELF
+    # still re-modes the dereferenced target — the spawn-length
+    # residual the twin documents (no atomic check-and-act in POSIX
+    # sh); a swap detected after the chmod fires the twin's second
+    # recheck as a WARN (the ownership already flipped safely on the
+    # link, the propagation was restrictive, the caller's -P strip
+    # stays on the link — #1291 d C2). The setfacl acts carry -P
+    # themselves (the probed no-dereference form, pr-01017 a Q1).
+    # Scoped to regular files: the helper's other three operands are
+    # directories (the moot leg — hardlinked directories are
+    # impossible). The cause splits stat failure from hit (#1291 a C4).
     if [ -f "$_gpmpp_p" ]; then
         _gpmp_nlink=$(stat -c %h -- "$_gpmpp_p" 2>/dev/null) ||
             _gpmp_nlink=""
@@ -1128,6 +1134,8 @@ _gp_mod_pin() {
         return 1
     }
     chmod "$2" "$_gpmpp_p" || return 1
+    [ -L "$_gpmpp_p" ] && ui_warn \
+        "modules pin: operand swapped to a symlink during the chmod — propagation restrictive, strip -P-safe (#1291 d C2)"
     return 0
 }
 
@@ -1137,8 +1145,10 @@ _gp_mod_pin() {
 # gitdir is a container (nested modules modules/<a>/modules/<b> ride
 # the same find); the container, EVERY dir beneath it, and every
 # config/hooks pair wherever they sit are pinned developer-owned
-# with NO group write — dir 1755 (the #754 a C1 ownership/mode
-# class, fatal on failure), config 644, hooks 755, with the pair's
+# with NO group write — dirs pinned sticky (requested 1755; GNU
+# lands 3755, setgid preserved, #1291 d C1 — the #754 a C1
+# ownership/mode class, fatal on failure), config 644, hooks 755,
+# with the pair's
 # extended ACLs stripped in the loops (perm class: warn-and-continue
 # — a host without working setfacl vacuously "fails" the strip while
 # the mode pins hold, and the #754 a C1 contract keeps partial perms
@@ -1463,8 +1473,9 @@ _gp_heal_gitdir() {
         # refusal then PREVENTS the pin's chown from flipping them
         # (the tree stays group-writable through the pin phase); the
         # class closes where the pins land: the root's sticky above
-        # bounds the top-level operands, each module dir's own 1755
-        # pin bounds its children (#1291 c C4).
+        # bounds the top-level operands, each module dir's own sticky
+        # pin (1755 requested, landing 3755 on GNU) bounds its
+        # children (#1291 c C4, d C1).
         # fs-baseline's twin gate is prevention outright (no wholesale
         # walk there). Scoped to regular files like the census's
         # -type f: hardlinked directories are impossible and a
