@@ -206,9 +206,10 @@ _gp_group() {
 # _gp_root_norm. rc 1: refused, form (non-absolute, dot/empty
 # segment, whitespace, glob character #665); rc 2: refused, agent
 # home; rc 3: refused, system path (incl. the bare "/" that strips
-# to empty, #674 b D1). The system-path and agent-home arms sit
-# behind GP_CONF_RELAX (unit scratch zones live under /tmp); the
-# form arms never relax.
+# to empty, #674 b D1); rc 4: refused, developer whole home (#1214,
+# the _ghc_root_ok twin's arm). The system-path, agent-home and
+# whole-home arms sit behind GP_CONF_RELAX (unit scratch zones live
+# under /tmp); the form arms never relax.
 #
 # Strip BEFORE the form gate (#996 G1/G4 — the heal family's one
 # shared order: hook fast path, _gh_root_ok, _ghc_root_ok, here): a
@@ -251,6 +252,39 @@ _gp_root_ok() {
         if [ "$_gpr_ro" = "/home/$(_gp_agentuser)" ] ||
             { [ -n "$_gpr_ah" ] && [ "$_gpr_ro" = "$_gpr_ah" ]; }; then
             return 2
+        fi
+        # Developer whole-home refusal (rc 4, issue #1214 — the
+        # _ghc_root_ok twin's arm, the #1213 mirror shape): a legacy or
+        # hand-edited conf row on the DEVELOPER's whole home would feed
+        # the protection sweeps' .git enumeration and migrations.
+        # BEFORE the blocklist below: a dev home spelled under an FHS
+        # prefix (/root, a scratch home under /tmp in the unit suites)
+        # is a whole home first. Identity-independent getent spelling
+        # (DEFAULT_USER via _gp_var, shape-gated to empty — the arm
+        # stays inert on a damaged conf, never a per-line exit) + its
+        # resolved twin (realpath both sides; missing-parent rows
+        # resolve inert-by-non-match, a realpath failure empties the
+        # leg via the || true degrade). No $HOME fallback (the reader
+        # twins' round-a A3 direction). Bind-mount aliases of the home
+        # stay invisible to realpath — the family's recorded residual
+        # (path-sane.sh, round b B14), carried here by name (#1290 a I2).
+        _gpr_wh_du=$(_gp_var DEFAULT_USER)
+        case "$_gpr_wh_du" in
+            *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _gpr_wh_du="" ;;
+        esac
+        _gpr_wh_dh=""
+        [ -n "$_gpr_wh_du" ] &&
+            _gpr_wh_dh="$(getent passwd "$_gpr_wh_du" 2>/dev/null | cut -d: -f6 || true)"
+        if [ -n "$_gpr_wh_dh" ]; then
+            _gpr_wh_res="$(realpath "$_gpr_ro" 2>/dev/null || true)"
+            _gpr_wh_dh_res=""
+            [ -n "$_gpr_wh_res" ] &&
+                _gpr_wh_dh_res="$(realpath "$_gpr_wh_dh" 2>/dev/null || true)"
+            if { [ -n "$_gpr_wh_res" ] && [ "$_gpr_ro" = "$_gpr_wh_dh" ]; } ||
+                { [ -n "$_gpr_wh_res" ] && [ -n "$_gpr_wh_dh_res" ] &&
+                    [ "$_gpr_wh_res" = "$_gpr_wh_dh_res" ]; }; then
+                return 4
+            fi
         fi
         case "$_gpr_ro" in
             # The writer's FHS-complete blocklist (sh/path-sane.sh
@@ -418,7 +452,7 @@ _gp_storage_init() {
     _gpsi_rk_rc=0
     _gp_root_ok "$_gpsi_stor" || _gpsi_rk_rc=$?
     if [ "$_gpsi_rk_rc" -ne 0 ]; then
-        ui_error "storage path refused (system path, agent home, or malformed): $_gpsi_stor_show"
+        ui_error "storage path refused (system path, agent home, developer whole home, or malformed): $_gpsi_stor_show"
         return 1
     fi
     if ! _gp_nosym "$_gpsi_stor"; then
@@ -1970,7 +2004,7 @@ _gp_migrate_one() {
     _gpm_rk_rc=0
     _gp_root_ok "${_gpm_p%/*}" || _gpm_rk_rc=$?
     if [ "$_gpm_rk_rc" -ne 0 ]; then
-        ui_error "project parent refused (system path, agent home, or malformed): $_gpm_p_show"
+        ui_error "project parent refused (system path, agent home, developer whole home, or malformed): $_gpm_p_show"
         return 1
     fi
     [ -d "$_gpm_p" ] || {
@@ -2687,6 +2721,7 @@ _gp_projects() {
             case "$_gpp_rk_rc" in
                 2) _gpp_why="agent home is never a project root" ;;
                 3) _gpp_why="system path is never a project root" ;;
+                4) _gpp_why="developer whole home is never a project root" ;;
                 *) _gpp_why="not an absolute root, or malformed (dot, empty segment, whitespace, or glob)" ;;
             esac
             printf 'refused-conf %s: %s\n' "$_gpp_why" "$(printf '%s' "$_gpp_root" | tr -d '\000-\037\177')" >&2

@@ -665,6 +665,51 @@ else
     echo "skip: root_ok agent-home arm did not run — getent could not resolve a home for $(id -un) here"
 fi
 
+# rc 4 arm (#1214, the _ghc_root_ok twin): the developer whole home.
+# The suite host's DEFAULT_USER home IS the agent home (rc 2 would eat
+# the row first), so the drive stubs getent (PATH prefix — the
+# stat-stub idiom: the real binary baked absolute, unquoted delimiter,
+# every $ escaped) to answer the DEFAULT_USER query with a scratch
+# home while every other query passes through: the dev identity keys a
+# RELOCATED home, the exact shape the arm exists for. The alias twin
+# rides the resolved leg (realpath collapses the link).
+mkdir -p "$WORK/wh1214/home" "$WORK/wh1214bin"
+ln -s "$WORK/wh1214/home" "$WORK/wh1214/alias"
+_gp1214_real="$(command -v getent || true)"
+if [ -n "$_gp1214_real" ]; then
+    cat >"$WORK/wh1214bin/getent" <<EOF
+#!/bin/sh
+if [ "\$1" = passwd ] && [ "\$2" = "wh1214dev" ]; then
+    echo "wh1214dev:x:424242:424242:stub,,,:$WORK/wh1214/home:/bin/false"
+else
+    exec $_gp1214_real "\$@"
+fi
+EOF
+    chmod +x "$WORK/wh1214bin/getent"
+    printf 'DEFAULT_USER=wh1214dev\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+        "$(id -un)" "$(id -gn)" >"$WORK/wh1214-dev.conf"
+    _out3=$(
+        _ui_stubs
+        GP_STORAGE="$WORK/storage" GP_CONF="$CONF" GP_INSTALL_CONF="$WORK/wh1214-dev.conf" \
+            PATH="$WORK/wh1214bin:$PATH" sh -c '
+            . "$1"
+            _gp_root_ok "$2"
+            echo "rc4=$?"
+            _gp_root_ok "$3"
+            echo "rc4alias=$?"
+        ' _ "$CORE" "$WORK/wh1214/home" "$WORK/wh1214/alias" 2>&1
+    )
+    if printf '%s' "$_out3" | grep -qF 'rc4=4' &&
+        printf '%s' "$_out3" | grep -qF 'rc4alias=4'; then
+        pass "root_ok: developer whole home refused with rc 4 (getent spelling + resolved twin) (#1214)"
+    else
+        fail "root_ok: whole-home arm (out=$_out3) (#1214)"
+    fi
+else
+    # Loud skip row (#827 sweep idiom): the arm never ran here.
+    echo "skip: root_ok whole-home arm did not run — getent unavailable here"
+fi
+
 # trailing slash normalizes (the strip-then-compare parity).
 _out4=$(_core_run '_gp_root_ok "$WORK/roots/r1/"; echo "norm=$_gp_root_norm"')
 if printf '%s' "$_out4" | grep -qF "norm=$WORK/roots/r1"; then
@@ -1312,6 +1357,27 @@ if ! printf '%s' "$_out" | grep -qE '^(classic|nailed|unnailed|foreign-pointer|w
     pass "classify: refused conf line yields no projects, says why"
 else
     fail "classify: refused conf line (out=$_out)"
+fi
+
+# the developer whole-home conf line joins the family (#1214, rc 4):
+# the why row names the whole-home reason on stderr, the data channel
+# stays empty. The stubbed-getent environment from the rc-4 gate pin
+# above (wh1214dev keys the scratch home — the suite host's own
+# DEFAULT_USER home is the agent home, rc 2 would eat the row).
+if [ -n "${_gp1214_real:-}" ]; then
+    printf '%s\n' "$WORK/wh1214/home" >"$CONF"
+    _gp1214_env='unset GP_CONF_RELAX; PATH="$WORK/wh1214bin:$PATH"; export PATH'
+    _gp1214_env="$_gp1214_env; GP_INSTALL_CONF='$WORK/wh1214-dev.conf'; _gp_projects"
+    _rc=0
+    _out=$(_core_run "$_gp1214_env") || _rc=$?
+    if ! printf '%s' "$_out" | grep -qE '^(classic|nailed|unnailed|foreign-pointer|worktree-reg|submodule-reg) ' &&
+        printf '%s' "$_out" | grep -qF "developer whole home is never a project root: $WORK/wh1214/home"; then
+        pass "classify: a whole-home conf line yields no projects, says why (#1214)"
+    else
+        fail "classify: whole-home conf line (out=$_out) (#1214)"
+    fi
+else
+    echo "skip: classify whole-home arm did not run — getent unavailable here"
 fi
 
 # an unreadable subtree under a good root: the scan note fires on

@@ -138,6 +138,10 @@
 #                     from install.conf, else the literal "opencode",
 #                     overruled by the agent's LIVE primary group —
 #                     the config.sh sharing-group resolution, #818 a G1)
+#   GH_DEV_HOME       developer home override (unit suites — the
+#                     git-heal-core seam twin; default getent on
+#                     DEFAULT_USER from install.conf; never survives
+#                     sudo's env_reset in production)
 #   GH_ALLOW_NONROOT  relax the root gate (tests chown to the running
 #                     user, which is a permitted no-op chown)
 #   GH_CONF_RELAX     relax the conf-line system-path/agent-home arms
@@ -233,17 +237,35 @@ esac
 _gh_live_group="$(id -gn "$_gh_agent" 2>/dev/null || true)"
 [ -n "$_gh_live_group" ] && _gh_group="$_gh_live_group"
 
+# Developer home for the conf gate's whole-home arm (#1214 — the
+# _ghc_root_ok/_gp_root_ok twins' arm joins this gate): DEFAULT_USER
+# from install.conf (doctor-style sed read, never a source of a
+# root-owned file), getent home. GH_DEV_HOME is the unit-suite
+# override (sandbox: never touch /home). Shape-invalid conf value
+# empties the leg — the whole-home arm stays inert, never a per-line
+# exit (this gate refuses conf rows, it does not judge the conf's
+# identity keys; no canonical developer literal exists).
+_gh_dev="$(sed -n 's/^DEFAULT_USER=//p' \
+    /etc/opencode-permissions-kit/install.conf 2>/dev/null | tail -n 1 | sed "s/^['\"]//;s/['\"]\$//")"
+case "$_gh_dev" in
+    *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _gh_dev="" ;;
+esac
+_gh_devhome="${GH_DEV_HOME:-}"
+if [ -z "$_gh_devhome" ] && [ -n "$_gh_dev" ]; then
+    _gh_devhome="$(getent passwd "$_gh_dev" 2>/dev/null | cut -d: -f6 || true)"
+fi
+
 # _gh_root_ok <line>: reader-side conf-line gate (files.md contract:
 # every consumer that runs root operations over the roots re-validates
 # each line — the uninstall-core reader mirror, #243/#418/#247
 # precedent, extended to the heal in #674 a A1). rc 0: the line is a
 # usable root, normalized (trailing "/" and "/." spellings stripped) in
 # _gh_root_norm. Refused lines say why (the hook-safe loud form — a
-# skip line, never an exit) and rc 1. The system-path and agent-home
-# arms sit behind GH_CONF_RELAX (unit scratch zones live under /tmp);
-# the form arms (absolute, dot/empty segment, whitespace, glob
-# character #665) never relax — a malformed line is refused in every
-# mode.
+# skip line, never an exit) and rc 1. The system-path, agent-home and
+# whole-home arms sit behind GH_CONF_RELAX (unit scratch zones live
+# under /tmp); the form arms (absolute, dot/empty segment, whitespace,
+# glob character #665) never relax — a malformed line is refused in
+# every mode.
 #
 # Strip BEFORE the form gate (#996 G1/G4, the one shared order across
 # hook fast path, authority and protection): a hand-edited trailing
@@ -303,6 +325,33 @@ _gh_root_ok() {
             { [ -n "$_gh_ah" ] && [ "$_gh_ro" = "$_gh_ah" ]; }; then
             say "skip (conf): agent home is never a project root: $_gh_ro"
             return 1
+        fi
+        # Developer whole-home refusal (issue #1214 — the
+        # _ghc_root_ok/_gp_root_ok twins' arm joins this gate): a
+        # legacy or hand-edited conf row on the DEVELOPER's whole home
+        # would make the home an allowlist root and authorize heals
+        # over every .git tree in it (the re-pin-to-agent impact).
+        # BEFORE the blocklist below: a dev home spelled under an FHS
+        # prefix (/root, a scratch home under /tmp in the unit suites)
+        # is a whole home first. The resolved twin (realpath both
+        # sides) catches an alias spelling of the home through a
+        # symlinked parent; a realpath failure empties the leg via the
+        # || true degrade. Bind-mount aliases of the home stay
+        # invisible to realpath — the family's recorded residual
+        # (path-sane.sh, round b B14), carried here by name (#1290 a
+        # I2). This gate's contract stays rc 1 (the rc taxonomy note
+        # above): the refusal says why, loud.
+        if [ -n "$_gh_devhome" ]; then
+            _gh_wh_res="$(realpath "$_gh_ro" 2>/dev/null || true)"
+            _gh_wh_dh_res=""
+            [ -n "$_gh_wh_res" ] &&
+                _gh_wh_dh_res="$(realpath "$_gh_devhome" 2>/dev/null || true)"
+            if { [ -n "$_gh_wh_res" ] && [ "$_gh_ro" = "$_gh_devhome" ]; } ||
+                { [ -n "$_gh_wh_res" ] && [ -n "$_gh_wh_dh_res" ] &&
+                    [ "$_gh_wh_res" = "$_gh_wh_dh_res" ]; }; then
+                say "skip (conf): developer whole home is never a project root: $_gh_ro"
+                return 1
+            fi
         fi
         case "$_gh_ro" in
             # The writer's FHS-complete blocklist (sh/path-sane.sh

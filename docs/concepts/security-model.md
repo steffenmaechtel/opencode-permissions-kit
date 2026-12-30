@@ -53,7 +53,14 @@ whole home refused since the rc-file escalation
 ([#1210](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1210)):
 an agent-writable `.bashrc` executes planted lines as the developer on
 the next login shell. Existing conf rows on the whole home are skipped
-loud by the update/refresh/uninstall readers instead of re-baselined.
+loud by the update/refresh/uninstall readers and the git-heal and
+git-protection sweeps (including the heal the hooks spawn) instead of
+re-baselined — the sweeps' arm keys the install.conf `DEFAULT_USER`
+spelling and degrades inert when that key is missing or shape-invalid.
+The readers keep judging the INVOKER-resolved home via their fallbacks
+(sudo-user/home): with a damaged key and a non-developer invoker, a
+row on the developer's home can slip both; restoring a resolvable conf
+key restores the sweeps' screening.
 
 One exception: **browser-opening commands** (`launch`, `mailpit`,
 `phpmyadmin`, …) compute the URL as `opencode`, but the browser open runs as

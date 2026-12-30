@@ -499,6 +499,22 @@ handover_core() {
     # value never reaches that arm: it exists only when the probe
     # returned empty). Raw $_ho_group stays the chown/chmod currency.
     _ho_group_show="$(printf '%s' "$_ho_group" | tr -d '\000-\037\177')"
+    # Developer-home getent twin (issue #1214): the literal /home
+    # children case below keys top-level /home spellings only — a
+    # relocated developer home (/var/home/alice, /home/users/alice)
+    # passed it while the writer and the #1213 readers key the getent
+    # spelling. DEFAULT_USER resolves in-file (the me-target read
+    # above); the fresh read here covers the opencode target too (the
+    # refusal protects the developer's home regardless of the handover
+    # direction). Shape-gated to empty: a damaged conf leaves the leg
+    # inert, never an exit (no canonical developer literal).
+    _ho_dev_home=""
+    _ho_du=$(_ho_getconf DEFAULT_USER)
+    case "$_ho_du" in
+        *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _ho_du="" ;;
+    esac
+    [ -n "$_ho_du" ] &&
+        _ho_dev_home="$(getent passwd "$_ho_du" 2>/dev/null | cut -d: -f6 || true)"
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue
         _ho_np=$(realpath -m "$_ho_a" 2>/dev/null || printf '%s' "$_ho_a")
@@ -538,6 +554,33 @@ handover_core() {
             /home/*) [ "$(dirname "$_ho_np")" = "/home" ] &&
                 _ho_err "handover: refusing whole home directory '$_ho_np_show' — hand over subpaths" ;;
         esac
+        # The getent twin (#1214): exact match on the resolved operand —
+        # realpath -m at the normalization already collapses existing
+        # symlinked parents, so an aliased OPERAND spelling of the home
+        # lands on the passwd string. (#1290 a M1) The passwd string
+        # itself can route through a symlinked component — the twin
+        # realpaths the passwd string (the operand side was resolved
+        # above; NOT the four-leg reader shape, which realpaths at the
+        # comparison — the narration the #1290 b B3 review corrected):
+        # a SYMLINKED passwd string refuses through the resolved leg —
+        # in that world realpath -m lands BOTH operand spellings on the
+        # physical form. An operand aliasing a PHYSICAL passwd string
+        # (or the degrade below) refuses through the lexical leg.
+        # Degrade: a realpath failure empties the resolved leg via the
+        # || true and the normalization's own fallback keeps the raw
+        # operand — the lexical leg is the refusal left on a
+        # realpath-absent host (pinned in the degrade drive,
+        # test-kit-cli.sh). The row names the passwd leg (arm-unique vs
+        # the literal /home-children row above — a pin must be able to
+        # tell which arm refused, the #626 arm-discrimination duty).
+        if [ -n "$_ho_dev_home" ]; then
+            _ho_dh_res="$(realpath "$_ho_dev_home" 2>/dev/null || true)"
+            if [ "$_ho_np" = "$_ho_dev_home" ] ||
+                { [ -n "$_ho_dh_res" ] && [ "$_ho_np" = "$_ho_dh_res" ]; }; then
+                _ho_err "handover: refusing whole home directory '$_ho_np_show' (the developer's passwd home)""\
+ — hand over subpaths"
+            fi
+        fi
         # Slash-terminated operands are symlink-gate-blind (0.0.44a
         # V2; dotdot final/mid components added 0.0.44b W3 — same
         # class; the MID single-dot form joined 0.0.45c S7): path

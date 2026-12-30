@@ -265,7 +265,11 @@ being written through — the same rule the agent-side installs
 always enforced (it matters on the developer side too when a
 whole-home project root shares the developer home with the
 agent — refused for new registrations, skipped loud as a legacy
-conf row for existing ones — and it extends to the uninstall-side
+conf row for existing ones by the conf readers; the sweeps'
+whole-home screening additionally keys the install.conf
+`DEFAULT_USER` spelling and degrades inert while that key is
+unresolvable — and it extends to the
+uninstall-side
 plugin cleanup). The
 rc-hook writes take the same gate: a symlinked
 `.bashrc`/`.zshrc`/`.profile` is skipped loud as user-managed on install
