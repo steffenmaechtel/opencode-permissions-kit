@@ -555,18 +555,22 @@ handover_core() {
                 _ho_err "handover: refusing whole home directory '$_ho_np_show' — hand over subpaths" ;;
         esac
         # The getent twin (#1214): exact match on the resolved operand —
-        # realpath -m already collapses existing symlinked parents, so
-        # an aliased OPERAND spelling of the home lands on the passwd
-        # string. (#1290 a M1) The passwd string itself can route
-        # through a symlinked component — realpath BOTH sides (the
-        # reader twins' mirror shape): a home whose PHYSICAL spelling is
-        # the operand refuses through the resolved leg, an ALIASED
-        # operand through the lexical leg. Degrade: a realpath failure
-        # empties the resolved leg via the || true — the lexical leg
-        # still covers the plain-string hosts. The row names the passwd
-        # leg (arm-unique vs the literal /home-children row above — a
-        # pin must be able to tell which arm refused, the #626
-        # arm-discrimination duty).
+        # realpath -m at the normalization already collapses existing
+        # symlinked parents, so an aliased OPERAND spelling of the home
+        # lands on the passwd string. (#1290 a M1) The passwd string
+        # itself can route through a symlinked component — the twin
+        # realpaths the passwd string (the operand side was resolved
+        # above; NOT the four-leg reader shape, which realpaths at the
+        # comparison — the narration the #1290 b B3 review corrected):
+        # a home whose PHYSICAL spelling is the operand refuses through
+        # the resolved leg, an ALIASED operand through the lexical leg.
+        # Degrade: a realpath failure empties the resolved leg via the
+        # || true and the normalization's own fallback keeps the raw
+        # operand — the lexical leg is the refusal left on a
+        # realpath-absent host (pinned in the degrade drive,
+        # test-kit-cli.sh). The row names the passwd leg (arm-unique vs
+        # the literal /home-children row above — a pin must be able to
+        # tell which arm refused, the #626 arm-discrimination duty).
         if [ -n "$_ho_dev_home" ]; then
             _ho_dh_res="$(realpath "$_ho_dev_home" 2>/dev/null || true)"
             if [ "$_ho_np" = "$_ho_dev_home" ] ||

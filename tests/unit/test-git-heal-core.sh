@@ -208,11 +208,12 @@ fi
 # refused home — the sandbox never touches real /home spellings. The
 # lexical leg first, then the alias twin (the resolved leg: realpath
 # collapses the link, the arm must refuse the aliased spelling too).
-# The skip ROW is the discriminator, never the rc (#1290 a L5): in
-# THIS pin's arms-live context a deleted arm hands the row to the
-# /tmp blocklist (an rc-3 row, the run rc unchanged) — the
-# production-shaped allowlist note below describes the RELAX=1 mode,
-# not this drive.
+# The skip ROW is the discriminator, never the rc (#1290 a L5, rc
+# model corrected #1290 b B3): in THIS pin's arms-live context a
+# deleted arm hands the row to the /tmp blocklist — the system-path
+# say-row, and THIS gate's contract stays rc 1 for every refusal (the
+# rc-3 taxonomy belongs to the _gp_root_ok/_ghc_root_ok twins), so the
+# run rc is unchanged and only the row text catches the deletion.
 mkdir -p "$WORK/wh1214"
 ln -s "$WORK/wh1214" "$WORK/wh1214-alias"
 printf '%s\n' "$WORK/wh1214" >"$CONF"

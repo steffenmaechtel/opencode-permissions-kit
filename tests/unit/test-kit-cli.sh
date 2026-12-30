@@ -4921,6 +4921,34 @@ EOF
             fail "handover: whole-home getent twin broken (operand=$_ho1214_op got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1214, #1290 a M1)"
         fi
     done
+    # The lexical leg's own drive (#1290 b B1): the symlinked fixture
+    # above resolves BOTH operands through the resolved leg on any host
+    # where realpath works — the lexical compare is only independently
+    # exercised in its documented degrade situation (realpath absent or
+    # failing: `_ho_np` falls back to the raw operand at the
+    # normalization, `_ho_dh_res` empties, the lexical leg is the one
+    # refusal left). The drive stubs BOTH binaries: getent answers a
+    # plain passwd home, the realpath stub fails — deleting the lexical
+    # leg makes this drive lose its refusal (progress past the gates).
+    mkdir -p "$WORK/ho1214plain" "$WORK/ho1214bin2"
+    cat >"$WORK/ho1214bin2/getent" <<EOF
+#!/bin/sh
+if [ "\$1" = passwd ] && [ "\$2" = "$(id -un)" ]; then
+    echo "$(id -un):x:424242:424242:stub,,,:$WORK/ho1214plain:/bin/false"
+else
+    exec $_ho1214_real "\$@"
+fi
+EOF
+    printf '#!/bin/sh\nexit 1\n' >"$WORK/ho1214bin2/realpath"
+    chmod +x "$WORK/ho1214bin2/getent" "$WORK/ho1214bin2/realpath"
+    _ho6_out="$(PATH="$WORK/ho1214bin2:$PATH" OPK_INSTALL_CONF="$WORK/install.conf" \
+        "$BIN/opk" handover me "$WORK/ho1214plain" 2>&1)" || true
+    if printf '%s' "$_ho6_out" | grep -qF "handover: refusing whole home directory '$WORK/ho1214plain' (the developer's passwd home)" &&
+        ! printf '%s' "$_ho6_out" | grep -qF 'no such path'; then
+        pass "handover: the twin's lexical leg refuses alone in the realpath-degrade situation (#1290 b B1)"
+    else
+        fail "handover: whole-home twin lexical leg broken in the degrade situation (got: $(printf '%s' "$_ho6_out" | tr -d '\000-\037\177')) (#1290 b B1)"
+    fi
 else
     echo "skip: handover whole-home getent twin did not run (root, or getent unavailable) (#1214)"
 fi

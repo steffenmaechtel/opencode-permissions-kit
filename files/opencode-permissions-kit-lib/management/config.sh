@@ -722,12 +722,13 @@ projects_add() {
         # maximum-blast-radius act). project_path_sane carries all four
         # arms (incl. the whole-home resolved legs) — judge the
         # RESOLVED spelling through the same gate, named, BEFORE the
-        # append. The row stays SELF-CONTAINED: path-sane's echoing
-        # arms (symlink, whole home, kit surface) print their own
-        # refusal line, but the blocklist and agent-home arms refuse
-        # silently (#1290 a M3) — a "see the refusal above" pointer
-        # would name a row that never printed for exactly this wave's
-        # lead example.
+        # append. The row stays SELF-CONTAINED: at this call site the
+        # arms that can still fire are the blocklist and agent-home
+        # arms (both refuse silently — #1290 a M3) and the echoing
+        # kit-surface/whole-home arms; path-sane's other arms are
+        # unreachable behind the typed gates and the resolved-form
+        # gates above. A "see the refusal above" pointer would name a
+        # row that never printed for exactly this wave's lead example.
         if ! project_path_sane "$p"; then
             _pf_show="$(printf '%s' "$p" | tr -c 'A-Za-z0-9_./-' '?')"
             ui_warn "skip $_pf_show (its resolved path fails the registration gates""\
