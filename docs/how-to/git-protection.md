@@ -267,7 +267,7 @@ state without any hooks.
   module config swapped to a symlink up to the pin's post-chown
   recheck refuses with
   `modules pin refused: entry swapped to a symlink`; a swap landing
-  during the chmod spawn itself renders the non-fatal warn
+  at the pin's post-chmod recheck renders the non-fatal warn
   `modules pin: operand swapped to a symlink during the chmod` (issue
   [#1225](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1225)).
   Two boundaries to read the rows with: the detection/prevention split
