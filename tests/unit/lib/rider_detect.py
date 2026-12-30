@@ -69,9 +69,17 @@ RE_END_PIPE = re.compile(r'\|\s*$')
 # still split there, so a check on the continuation line stays visible.
 RE_TRAIL_WS = re.compile(r'\s+$')
 RE_ASSIGN = re.compile(r'^([A-Za-z_][A-Za-z_0-9]*)=(.*)$', re.S)
+# The general same-dir alternative (#1228) registers every
+# $SCRIPT_DIR/<same-dir> binding -- the $(basename "$0")
+# suite-self-reference and same-dir lib bindings included -- and
+# subsumes the two cross-dir alternatives in the line above
+# (registration is an over-approximation by design; the json/md
+# exemption set applies after registration, so same-dir .md/.json
+# bindings register exempt like their cross-dir twins).
 RE_REGISTERED = re.compile(
     r'\$REPO/|\$FILES/|\.github/|\.\./e2e/'
-    r'|\$SCRIPT_DIR/\.\./\.\.|\$SCRIPT_DIR/\.\./sh/')
+    r'|\$SCRIPT_DIR/\.\./\.\.|\$SCRIPT_DIR/\.\./sh/'
+    r'|\$SCRIPT_DIR/')
 RE_OWN_EXEMPT_EXT = re.compile(r'\.(jsonc|json|tsx|ts|md)($|\s|")')
 RE_REF = re.compile(r'\$([A-Za-z_][A-Za-z_0-9]*)')
 RE_CHAINED_EXT = re.compile(r'\.[a-z0-9]+($|\s|")')

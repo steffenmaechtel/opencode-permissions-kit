@@ -62,14 +62,25 @@ WORK="$(work_new)"
 _g_rc=0
 _g_out="$(python3 "$TOOL" 2>&1)" || _g_rc=$?
 check "guard: no files given fails loud (rc 1)" [ "$_g_rc" = 1 ]
-check "guard: the no-files message names the tool" \
-    sh -c "printf '%s' \"\$1\" | grep -q 'rm_census.py: no files given'" _ "$_g_out"
+# Captured-output pins: raw printf-stdin shape, not the strict sh -c
+# grammar -- the capture carries no comment-line structure, so the
+# rider demand does not apply (conventions.md "Source-counting pins");
+# the sh -c spelling gates as rule 3 since #1228 registered the
+# same-dir TOOL binding transitively into the captures.
+if printf '%s' "$_g_out" | grep -q 'rm_census.py: no files given'; then
+    pass "guard: the no-files message names the tool"
+else
+    fail "guard: the no-files message names the tool"
+fi
 
 _g2_rc=0
 _g2_out="$(python3 "$TOOL" "$WORK/does-not-exist.sh" 2>&1)" || _g2_rc=$?
 check "guard: unreadable file fails loud (rc 2, no silent corpus shrink)" [ "$_g2_rc" = 2 ]
-check "guard: the unreadable message names the file" \
-    sh -c "printf '%s' \"\$1\" | grep -qF 'unreadable $WORK/does-not-exist.sh'" _ "$_g2_out"
+if printf '%s' "$_g2_out" | grep -qF "unreadable $WORK/does-not-exist.sh"; then
+    pass "guard: the unreadable message names the file"
+else
+    fail "guard: the unreadable message names the file"
+fi
 
 printf '%s\n' 'echo clean' >"$WORK/clean.sh"
 _g3_rc=0
