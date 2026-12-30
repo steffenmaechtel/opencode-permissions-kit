@@ -174,3 +174,28 @@ files are byte-identical between 669d3032 and 2e3eff33), so the
 arrow form is deliberately absent — #1075's sweep re-derives the
 per-file population. Estimate: Phases 1–3 ≈ 2+ weeks at 4–8 h/day
 (the pr-01072 session's 1–2 weeks exclude the log population).
+
+## 8. The ratchet metric (issue #1098)
+
+The render-row ratchet (`tests/unit/test-render-ratchet.sh`, the
+Phase-4 gap's machine guard) embeds the section-7 counting core
+byte-verbatim -- the five classifier regexes, the full-comment skip,
+the backslash-continuation join -- with ONE discriminating refinement,
+recorded here so the method and the guard stay one claim: its printf
+leg counts a row only when the double-quoted FORMAT string (the first
+quoted string after the printf token, allowing `-v <name>` and `--`
+before it) carries a `$`. Section 7's DQ test matches `$` in any
+double-quoted string on the row -- the census upper bound that already
+includes the campaign's own clean fix shape (`printf '%s\n' "text
+$value"`, values as arguments, the #953 form): counting argument
+interpolation would red the very conversion the ratchet exists to
+promote. The log and ui classes stay classified in section 7's order
+but emit no baseline rows: `log()` scrubs at the renderer since
+#1076 pr 1, and the ui population's clean form still interpolates (a
+count cannot discriminate raw from twin'd -- that gap closes with
+#1084's render-lint). The ratchet's exemption register
+(`tests/unit/render-ratchet-exemptions.txt`) pins the deliberately-raw
+rows by content anchor with reasons; the per-file counts baseline
+regenerates via `--regen` with a reviewed diff. If this section and
+the test ever diverge, this record wins and the test is fixed.
+

@@ -1,0 +1,35 @@
+# render-ratchet-exemptions.txt -- the reason channel of the render-row
+# ratchet (tests/unit/test-render-ratchet.sh, issue #1098).
+#
+# HAND-MAINTAINED data: --regen rewrites the COUNTS baseline only and
+# never touches this file -- reasons must survive a baseline regen.
+#
+# Row format: <path>|<content-anchor>|<reason>
+# The path is repo-relative; the anchor is a fixed-string fragment that
+# must match EXACTLY ONE live (non-comment) line of the file (the suite
+# enforces it: zero matches reds as drift -- the row was edited,
+# converted or commented out -- and two or more reds as an ambiguous
+# anchor). Counted-class rows (echo/printf-format) grow the ratchet
+# only through BOTH channels: a --regen of the counts PLUS a register
+# row here naming the reason -- the regen diff is the review surface,
+# the register entry is the durable record. ui-class rows -- out of the
+# count by the scope decision -- are pinned by the register alone:
+# drift detection plus the durable reason, no count to grow.
+#
+# The initial rows fold the two review comments on issue #1098: the
+# agents-backup echo cluster in uninstall-core (PR #1109 round a, B2 --
+# B2's five named rows plus the DRY mirror row, which the ratchet wave's
+# own cluster re-derivation added as the #952 paste-me class) and the
+# three raw ui_ growth rows confirmed by PR #1165 round a (S4) -- LOW
+# residuals per the Phase-4 frontier rule
+# (internal/records/render-output-convergence.md section 4); their twin
+# fix rides whatever wave next touches those arms.
+files/opencode-permissions-kit-lib/sh/uninstall-core.sh|mkdir -p '/var/backups/opencode-permissions-kit'|the DRY paste-me mirror of the agents-backup walk -- deliberate-raw paste row (the #952 class; added by the ratchet wave's cluster re-derivation, not one of B2's five rows); operands render _disp twins, the operator copies the row verbatim
+files/opencode-permissions-kit-lib/sh/uninstall-core.sh|could not hand the backup to|B2 (PR #1109 a): agents-backup WARNING -- echo re-materializes backslash sequences under dash while the _disp twins strip only C0+DEL (#925 D7 class); LOW residual per the frontier rule
+files/opencode-permissions-kit-lib/sh/uninstall-core.sh|backup stays agent/root-owned|B2 (PR #1109 a): agents-backup WARNING, same #925 D7 class; LOW residual per the frontier rule
+files/opencode-permissions-kit-lib/sh/uninstall-core.sh|could not enforce mode 700 on|B2 (PR #1109 a): agents-backup WARNING, same #925 D7 class; LOW residual per the frontier rule
+files/opencode-permissions-kit-lib/sh/uninstall-core.sh|Agent resources backed up:|B2 (PR #1109 a): the agents-backup success row, same #925 D7 class; LOW residual per the frontier rule
+files/opencode-permissions-kit-lib/sh/uninstall-core.sh|could not back up $_un_ag_src_disp|B2 (PR #1109 a): agents-backup WARNING, same #925 D7 class; LOW residual per the frontier rule
+files/opencode-permissions-kit-lib/sh/install-core.sh|cannot back up the default-user config|S4 (PR #1165 a): $DEFAULT_OC_DIR (un-gated getent home) rendered raw in the restore-name pre-gate refusal (ui_error); LOW residual per the frontier rule
+files/opencode-permissions-kit-lib/sh/install-core.sh|normalize $DEFAULT_THEME_DIR|S4 (PR #1165 a): the exec-time re-walk trip row renders $DEFAULT_THEME_DIR raw in a ui_warn; LOW residual per the frontier rule
+files/opencode-permissions-kit-lib/sh/update-core.sh|normalize $DEFAULT_THEME_DIR|S4 (PR #1165 a): the update twin of the theme trip row; LOW residual per the frontier rule

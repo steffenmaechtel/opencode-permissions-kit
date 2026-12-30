@@ -279,6 +279,7 @@ jobs:
               ./tests/unit/test-project-paths.sh
               ./tests/unit/test-staged-write.sh
               ./tests/unit/test-conf-source-seam.sh
+              ./tests/unit/test-render-ratchet.sh
               ./tests/unit/test-line-length.sh
               ./tests/unit/test-string-continuations.sh
               ./tests/unit/test-workflows.sh
