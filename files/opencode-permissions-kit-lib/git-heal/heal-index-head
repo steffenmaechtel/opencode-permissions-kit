@@ -57,13 +57,14 @@
 # The MODE leg is scoped off PINNED module gitdirs (#908 WO2, the
 # #907 d M1 flip-flop — STORAGE layout only, re-derived #918 a Q1):
 # the STORAGE heal's modules contract (git-protection-core.sh) pins
-# EVERY dir under a modules container developer-owned 1755 —
-# deliberately NO group write — and a g+rwxs repair there would
-# un-pin a module gitdir's refs/heads dirs until the next update
-# re-pins, on every hook firing. The CLASSIC heal pins a container's
-# DIRECT children only (fs-baseline.sh's -maxdepth 1 arm), so a
-# classic module gitdir's refs/heads dirs are group-writable by the
-# update's own design and the birth-net repair is load-bearing there
+# EVERY dir under a modules container developer-owned with NO group
+# write (1755 requested; GNU lands 3755 — setgid preserved) — and a
+# g+rwxs repair there would un-pin a module gitdir's refs/heads
+# dirs until the next update re-pins, on every hook firing. The
+# CLASSIC heal pins a container's DIRECT children only
+# (fs-baseline.sh's -maxdepth 1 arm), so a classic module gitdir's
+# refs/heads dirs are group-writable by the update's own design and
+# the birth-net repair is load-bearing there
 # — the scoping must NOT reach classic. The scoping is a shape test
 # (_gh_pinned_module): the NEAREST decisive ancestor decides —
 # walking up, the closest worktrees component with a gitdir-shaped
