@@ -262,10 +262,11 @@ state without any hooks.
   with `config pin refused: hardlinked file` /
   `COMMIT_EDITMSG pin refused: hardlinked file` /
   `modules pin refused: hardlinked file` (naming the entry) inside the
-  same rc-1 refusal; a mate planted at a transient-operand position
-  (`index`, `HEAD`, …) is instead silently skipped by the storage
-  heal's untallied transient loop — no refuse row, no tally, the heal
-  exits 0; a stat failure on the gated entry reports
+  same rc-1 refusal; a mate planted at one of the transient loop's
+  own operands (`index`, `HEAD`, `ORIG_HEAD`, …) is instead
+  silently skipped by the storage heal's untallied transient loop —
+  no refuse row, no tally, the heal exits 0; a stat failure on the
+  gated entry reports
   `nlink unresolved (stat failed)` rather than naming a mate, and a
   module config swapped to a symlink up to the pin's post-chown
   recheck refuses with
