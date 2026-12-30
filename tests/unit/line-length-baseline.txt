@@ -7,7 +7,6 @@ docs/concepts/ddev-integration.md 2 1
 files/install.sh 1 1
 files/opencode-permissions-kit-lib/bin/opk 1 1
 files/opencode-permissions-kit-lib/sh/ddev-migrate.sh 2 1
-files/opencode-permissions-kit-lib/sh/fs-baseline.sh 2 1
 files/opencode-permissions-kit-lib/sh/handover-core.sh 1 1
 files/opencode-permissions-kit-lib/sh/install-core.sh 2 1
 files/opencode-permissions-kit-lib/sh/openchamber-core.sh 2 1

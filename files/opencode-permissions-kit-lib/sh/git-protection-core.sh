@@ -1085,8 +1085,57 @@ _gphm_free() {
 # strip — see _gp_heal_modules.
 _gp_mod_pin() {
     _gpmpp_p=$1
-    chown "$(_gp_devuser):$(_gp_group)" "$_gpmpp_p" || return 1
+    # Hardlink gate (issue #1225's class sweep, #1291 a C1): the config
+    # pin's file operand rides this helper, and the d g+rwxs walk above
+    # keeps the directories writable until each pin lands its own
+    # sticky pin (requested 1755; GNU chmod preserves setgid on
+    # directories — it lands 3755, #1291 d C1) — a fresh hardlink
+    # planted after the wholesale re-own (the agent may link its own
+    # group-rw file) reaches this chown and would flip its outside
+    # mate to dev. PREVENTION for its live class (fresh plants — the
+    # census refuses pre-existing mates before any pin runs; late
+    # plants are bounded by the pins' own sticky landings, #1291 b C4):
+    # refused rc-loud per the helper's #754 a C1 contract, the caller's
+    # warn-and-count arm tallies the entry.
+    # chown -h + -- (#1291 b C1, the family belt): even an operand
+    # swapped to a symlink inside the _gp_mod_ok->act window is
+    # relabeled ITSELF, never the dereferenced target — [ -f ]
+    # dereferences and stat (no -L) reads the link's own nlink=1, so
+    # the gate passes the link. The OTHER acts: chmod has no
+    # no-dereference flag, so the acts are PAIRED with an immediate
+    # [ -L ] recheck (the L5 doctrine, fs-baseline's twin shape, issue
+    # #990, pr-01017 a S1): a swap landing before the recheck is
+    # refused rc-loud; a swap landing during the chmod spawn ITSELF
+    # still re-modes the dereferenced target — the spawn-length
+    # residual the twin documents (no atomic check-and-act in POSIX
+    # sh); a swap detected after the chmod fires the twin's second
+    # recheck as a WARN (the ownership already flipped safely on the
+    # link, the propagation was restrictive, the caller's -P strip
+    # stays on the link — #1291 d C2). The setfacl acts carry -P
+    # themselves (the probed no-dereference form, pr-01017 a Q1).
+    # Scoped to regular files: the helper's other three operands are
+    # directories (the moot leg — hardlinked directories are
+    # impossible). The cause splits stat failure from hit (#1291 a C4).
+    if [ -f "$_gpmpp_p" ]; then
+        _gpmp_nlink=$(stat -c %h -- "$_gpmpp_p" 2>/dev/null) ||
+            _gpmp_nlink=""
+        if [ -n "$_gpmp_nlink" ] && [ "$_gpmp_nlink" != "1" ]; then
+            ui_warn "modules pin refused: hardlinked file on $(_gp_rowkey "$_gpmpp_p")"
+            return 1
+        fi
+        if [ -z "$_gpmp_nlink" ]; then
+            ui_warn "modules pin refused: nlink unresolved (stat failed) on $(_gp_rowkey "$_gpmpp_p")"
+            return 1
+        fi
+    fi
+    chown -h "$(_gp_devuser):$(_gp_group)" -- "$_gpmpp_p" || return 1
+    [ -L "$_gpmpp_p" ] && {
+        ui_warn "modules pin refused: entry swapped to a symlink on $(_gp_rowkey "$_gpmpp_p")"
+        return 1
+    }
     chmod "$2" "$_gpmpp_p" || return 1
+    [ -L "$_gpmpp_p" ] && ui_warn \
+        "modules pin: operand swapped to a symlink during the chmod — propagation restrictive, no dereference follows"
     return 0
 }
 
@@ -1096,8 +1145,10 @@ _gp_mod_pin() {
 # gitdir is a container (nested modules modules/<a>/modules/<b> ride
 # the same find); the container, EVERY dir beneath it, and every
 # config/hooks pair wherever they sit are pinned developer-owned
-# with NO group write — dir 1755 (the #754 a C1 ownership/mode
-# class, fatal on failure), config 644, hooks 755, with the pair's
+# with NO group write — dirs pinned sticky (requested 1755; GNU
+# lands 3755, setgid preserved, #1291 d C1 — the #754 a C1
+# ownership/mode class, fatal on failure), config 644, hooks 755,
+# with the pair's
 # extended ACLs stripped in the loops (perm class: warn-and-continue
 # — a host without working setfacl vacuously "fails" the strip while
 # the mode pins hold, and the #754 a C1 contract keeps partial perms
@@ -1256,15 +1307,24 @@ _gp_heal_modules() {
             [ -n "$_gphm_c" ] || continue
             _gphm_free "$_gphm_c" && continue
             if [ -e "$_gphm_c" ] && _gp_mod_ok "$_gphm_c"; then
-                _gp_mod_pin "$_gphm_c" 644 || {
+                # The strip rides the FILE pin's SUCCESS path (#1291
+                # b C3): a refused pin means a shared inode — acting on
+                # it (even restrictively) must stop with the refusal.
+                # The scope is file-only: the hooks loop's dir operands
+                # cannot take the file-scoped refusal, their strips
+                # stay post-pin (#1291 c C3). -P keeps the strip on the
+                # operand's own inode (#1291 c C1, the pr-01017 a Q1
+                # probed no-dereference form).
+                if _gp_mod_pin "$_gphm_c" 644; then
+                    # Perm class, warn-and-continue (#754 a C1): a
+                    # vacuous strip on an ACL-less host must not roll a
+                    # migration back.
+                    setfacl -P -b "$_gphm_c" 2>/dev/null ||
+                        ui_warn "modules heal: ACL strip incomplete on $(_gp_rowkey "$_gphm_c")"
+                else
                     ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_c")"
                     _gphm_fail=$((_gphm_fail + 1))
-                }
-                # Perm class, warn-and-continue (#754 a C1): a
-                # vacuous strip on an ACL-less host must not roll a
-                # migration back.
-                setfacl -b "$_gphm_c" 2>/dev/null ||
-                    ui_warn "modules heal: ACL strip incomplete on $(_gp_rowkey "$_gphm_c")"
+                fi
             fi
         done <"$_gphm_f"
         while IFS= read -r _gphm_c; do
@@ -1275,7 +1335,7 @@ _gp_heal_modules() {
                     ui_warn "modules pin incomplete on $(_gp_rowkey "$_gphm_c")"
                     _gphm_fail=$((_gphm_fail + 1))
                 }
-                setfacl -b "$_gphm_c" 2>/dev/null ||
+                setfacl -P -b "$_gphm_c" 2>/dev/null ||
                     ui_warn "modules heal: ACL strip incomplete on $(_gp_rowkey "$_gphm_c")"
             fi
         done <"$_gphm_h"
@@ -1402,6 +1462,39 @@ _gp_heal_gitdir() {
     # warn-only per the #754 a C1 vacuous-strip rule (an ACL-less
     # host must not fail the heal), the modules twin's shape.
     if [ -e "$_gph_gd/config" ] && [ ! -L "$_gph_gd/config" ]; then
+        # Hardlink gate (issue #1225, heal-index-head's per-operand
+        # leg, the #1171 T1 twin's shape): two mate classes reach this
+        # gate (#1291 b C4). Mates planted census->re-own are flipped
+        # by the wholesale re-own above BEFORE the gate runs — for
+        # those the gate is rc-loud DETECTION (the #908 WO1 contract,
+        # faithfully extended: a failing chown or chmod must not read
+        # as a healed gitdir — a refused pin likewise). Mates planted
+        # after the re-own completes reach the gate un-flipped — the
+        # refusal then PREVENTS the pin's chown from flipping them
+        # (the tree stays group-writable through the pin phase); the
+        # class closes where the pins land: the root's sticky above
+        # bounds the top-level operands, each module dir's own sticky
+        # pin (1755 requested, landing 3755 on GNU) bounds its
+        # children (#1291 c C4, d C1).
+        # fs-baseline's twin gate is prevention outright (no wholesale
+        # walk there). Scoped to regular files like the census's
+        # -type f: hardlinked directories are impossible and a
+        # directory's nlink reflects its subdir population, never a
+        # mate. The cause splits stat failure from hit (#1291 a C4).
+        # Residual (the scan-then-act family): a mate planted between
+        # this stat and the chown spawn still rides the pin's chown,
+        # and the chmod/setfacl acts below share the inode without an
+        # nlink recheck — no atomic check-and-act in POSIX sh.
+        _gph_nlink=$(stat -c %h -- "$_gph_gd/config" 2>/dev/null) ||
+            _gph_nlink=""
+        if [ -n "$_gph_nlink" ] && [ "$_gph_nlink" != "1" ]; then
+            ui_warn "config pin refused: hardlinked file on $(_gp_rowkey "$_gph_gd/config")"
+            return 1
+        fi
+        if [ -z "$_gph_nlink" ]; then
+            ui_warn "config pin refused: nlink unresolved (stat failed) on $(_gp_rowkey "$_gph_gd/config")"
+            return 1
+        fi
         chown -h "$(_gp_devuser)" -- "$_gph_gd/config" || {
             ui_warn "config pin incomplete on $(_gp_rowkey "$_gph_gd/config")"
             return 1
@@ -1414,6 +1507,10 @@ _gp_heal_gitdir() {
             ui_warn "config pin: ACL strip incomplete on $(_gp_rowkey "$_gph_gd/config")"
     fi
     if [ -d "$_gph_gd/hooks" ] && [ ! -L "$_gph_gd/hooks" ]; then
+        # No hardlink gate here (issue #1225's class sweep): the operand
+        # is a directory — hardlinked directories are impossible, so the
+        # per-operand leg has no mate to refuse; the hooks CONTENT was
+        # re-owned through the census-guarded walks above.
         chown -h "$(_gp_devuser)" -- "$_gph_gd/hooks" || {
             ui_warn "hooks pin incomplete on $(_gp_rowkey "$_gph_gd/hooks")"
             return 1
@@ -1461,6 +1558,21 @@ _gp_heal_gitdir() {
     # the config/hooks pair above: the third dev-owned pin of the same
     # class, and the transient rationale does NOT describe it (#909 a A3).
     if [ -e "$_gph_gd/COMMIT_EDITMSG" ] && [ ! -L "$_gph_gd/COMMIT_EDITMSG" ]; then
+        # Hardlink gate (issue #1225): the config pin's leg — the same
+        # detection/prevention contract, file scope and cause split
+        # (#1291 a C4). Residual: the same scan-then-act family as the
+        # config gate above — the chmod act shares the inode without
+        # an nlink recheck (#1291 c C5).
+        _gph_nlink=$(stat -c %h -- "$_gph_gd/COMMIT_EDITMSG" 2>/dev/null) ||
+            _gph_nlink=""
+        if [ -n "$_gph_nlink" ] && [ "$_gph_nlink" != "1" ]; then
+            ui_warn "COMMIT_EDITMSG pin refused: hardlinked file on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
+            return 1
+        fi
+        if [ -z "$_gph_nlink" ]; then
+            ui_warn "COMMIT_EDITMSG pin refused: nlink unresolved (stat failed) on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
+            return 1
+        fi
         chown -h "$(_gp_devuser)" -- "$_gph_gd/COMMIT_EDITMSG" || {
             ui_warn "COMMIT_EDITMSG pin incomplete on $(_gp_rowkey "$_gph_gd/COMMIT_EDITMSG")"
             return 1

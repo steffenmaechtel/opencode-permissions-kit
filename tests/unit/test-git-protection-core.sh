@@ -2998,6 +2998,287 @@ else
     fail "heal: operand-loop gate arm (rc=$_rc log=$(cat "$WORK/hlrace-chown.log")) (#1171)"
 fi
 
+# --- #1225: the dev pins' hardlink gates (config, COMMIT_EDITMSG) -------------
+# The census->act window for the load-bearing dev pins: a mate planted
+# after the census's find ran must not ride the chown-to-dev either.
+# Race injection like the #1171 arm above — the tree stays clean (the
+# real census passes), a stat stub answers nlink=2 for exactly one
+# operand, a chown stub records every chown the heal attempts. The
+# refusal is rc-loud (the WO1 doctrine: a skipped pin must not read as
+# a healed gitdir); the sticky bit proves the heal ran PAST the census,
+# so the death is the pin's, not the census's.
+mkdir -p "$WORK/hlgate-bin"
+cat >"$WORK/hlgate-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat answers nlink=2 for the race fixture's config (the
+# census's find sees a clean tree, the config pin's gate sees the
+# planted mate); every other call passes to the real binary (baked at
+# write time, the house stub idiom).
+case "\$*" in
+    *"$WORK/hlgate/.git/config"*)
+        echo 2
+        exit 0
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate-bin/stat"
+cat >"$WORK/hlgate-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown records its argv into CHOWN_LOG and succeeds (the
+# drive asserts which operands reached a chown).
+printf '%s\n' "\$*" >>"\$CHOWN_LOG"
+exit 0
+STUB_EOF
+chmod 755 "$WORK/hlgate-bin/chown"
+_mkrepo "$WORK/hlgate"
+: >"$WORK/hlgate-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate-chown.log" PATH="$WORK/hlgate-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'config pin refused: hardlinked file' &&
+    ! grep -qF "$WORK/hlgate/.git/config" "$WORK/hlgate-chown.log" &&
+    [ -k "$WORK/hlgate/.git" ]; then
+    pass "heal: a config mate in the census->act window refuses the pin rc-loud, the pin's chown never runs (#1225)"
+else
+    fail "heal: config-pin hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'pin' | head -2)) (#1225)"
+fi
+
+mkdir -p "$WORK/hlgate2-bin"
+cat >"$WORK/hlgate2-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat answers nlink=2 for the race fixture's
+# COMMIT_EDITMSG; every other call passes to the real binary (baked at
+# write time, the house stub idiom).
+case "\$*" in
+    *"$WORK/hlgate2/.git/COMMIT_EDITMSG"*)
+        echo 2
+        exit 0
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate2-bin/stat"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate2-bin/chown"
+chmod 755 "$WORK/hlgate2-bin/chown"
+_mkrepo "$WORK/hlgate2"
+: >"$WORK/hlgate2-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate2-chown.log" PATH="$WORK/hlgate2-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate2/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'COMMIT_EDITMSG pin refused: hardlinked file' &&
+    grep -qF "$WORK/hlgate2/.git/config" "$WORK/hlgate2-chown.log" &&
+    ! grep -qF "$WORK/hlgate2/.git/COMMIT_EDITMSG" "$WORK/hlgate2-chown.log" &&
+    [ -k "$WORK/hlgate2/.git" ]; then
+    pass "heal: a COMMIT_EDITMSG mate refuses its pin rc-loud, the config pin ran green before it (#1225)"
+else
+    fail "heal: COMMIT_EDITMSG-pin hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'pin' | head -2)) (#1225)"
+fi
+
+# --- #1291 a C1: the module config pin's hardlink gate ------------------------
+# The f g+rw walk keeps the tree group-writable through the pin phase, so
+# a fresh hardlink planted AFTER the wholesale re-own reaches the module
+# config's chown (the modules find enumerates it, _gp_mod_pin flips it).
+# Race injection like the #1225 arms above: the stat stub answers
+# nlink=2 for exactly the module config, the chown stub records, the
+# setfacl stub records (the strip must NOT touch a refused entry —
+# #1291 b C3). FRESH fixture (#1291 b C6): the rhsmod gitdir was already
+# sticky from the #906-era arms, which made the sticky leg vacuous — a
+# minimal module shape built here keeps the `[ -k ]` leg discriminating
+# (the bit lands at the heal's chmod +t, so a census death fails it) and
+# drops the fixture-state dependence.
+mkdir -p "$WORK/hlgate5/.git/modules/vendor/pkg/hooks" \
+    "$WORK/hlgate5/.git/modules/vendor/pkg/objects" \
+    "$WORK/hlgate5-bin" "$WORK/hlgate5-sfacl-bin"
+printf 'ref: refs/heads/main\n' >"$WORK/hlgate5/.git/modules/vendor/pkg/HEAD"
+printf '[core]\n' >"$WORK/hlgate5/.git/modules/vendor/pkg/config"
+touch "$WORK/hlgate5/.git/modules/vendor/pkg/hooks/pre-commit"
+cat >"$WORK/hlgate5-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat answers nlink=2 for the race fixture's module config;
+# every other call passes to the real binary (baked at write time).
+case "\$*" in
+    *"$WORK/hlgate5/.git/modules/vendor/pkg/config"*)
+        echo 2
+        exit 0
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate5-bin/stat"
+cat >"$WORK/hlgate5-sfacl-bin/setfacl" <<STUB_EOF
+#!/bin/sh
+# test stub: setfacl records its argv into SFACL_LOG and succeeds (the
+# drive asserts which operands the ACL strips touched).
+printf '%s\n' "\$*" >>"\$SFACL_LOG"
+exit 0
+STUB_EOF
+chmod 755 "$WORK/hlgate5-sfacl-bin/setfacl"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate5-bin/chown"
+chmod 755 "$WORK/hlgate5-bin/chown"
+: >"$WORK/hlgate5-chown.log"
+: >"$WORK/hlgate5-sfacl.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate5-chown.log" SFACL_LOG="$WORK/hlgate5-sfacl.log" PATH="$WORK/hlgate5-bin:$WORK/hlgate5-sfacl-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate5/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'modules pin refused: hardlinked file' &&
+    ! grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-chown.log" &&
+    ! grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-sfacl.log" &&
+    grep -qF -- '-P -b' "$WORK/hlgate5-sfacl.log" &&
+    grep -qF "$WORK/hlgate5/.git/modules/vendor/pkg/hooks" "$WORK/hlgate5-sfacl.log" &&
+    [ -k "$WORK/hlgate5/.git" ]; then
+    pass "heal: a module config mate refuses the modules pin rc-loud, no pin or strip act runs on it (#1291 a C1, b C3)"
+else
+    fail "heal: module-config hardlink gate arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules pin' | head -2)) (#1291 a C1)"
+fi
+
+# The chown -h belt (#1291 b C1): the helper's chown must carry -h and --
+# (the family belt — a symlink swapped into the _gp_mod_ok->act window
+# passes the gate, stat reads the LINK's own nlink=1, and only -h keeps
+# the act on the link inode). Drive the same fixture WITHOUT the stat
+# stub (the config's real nlink is 1) and assert the recorded chown argv.
+mkdir -p "$WORK/hlgate5-chown-bin"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate5-chown-bin/chown"
+chmod 755 "$WORK/hlgate5-chown-bin/chown"
+cp "$WORK/hlgate5-sfacl-bin/setfacl" "$WORK/hlgate5-chown-bin/setfacl"
+chmod 755 "$WORK/hlgate5-chown-bin/setfacl"
+: >"$WORK/hlgate5-chown.log"
+: >"$WORK/hlgate5-sfacl.log"
+_rc=0
+_core_run 'CHOWN_LOG="$WORK/hlgate5-chown.log" SFACL_LOG="$WORK/hlgate5-sfacl.log" PATH="$WORK/hlgate5-chown-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate5/.git"' >/dev/null 2>&1 || _rc=$?
+_hrow=$(grep -F "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-chown.log" | head -1)
+_srow=$(grep -F "$WORK/hlgate5/.git/modules/vendor/pkg/config" "$WORK/hlgate5-sfacl.log" | head -1)
+if [ "$_rc" -eq 0 ] &&
+    printf '%s' "$_hrow" | grep -qF -- '-h ' &&
+    printf '%s' "$_hrow" | grep -qF ' -- ' &&
+    printf '%s' "$_srow" | grep -qF -- '-P -b'; then
+    pass "heal: the modules config pin chowns -h user:group -- path and strips -P -b on success (#1291 b C1, c C1)"
+else
+    fail "heal: module chown -h belt arm (rc=$_rc row=$_hrow srow=$_srow) (#1291 b C1)"
+fi
+
+# The [ -L ] recheck pairing (#1291 c C1): the acts' belt — a symlink
+# swapped into the gate->chown window passes the gate (stat reads the
+# LINK's own nlink=1) and -h relabels the link; the recheck must refuse
+# before chmod/setfacl reach through it. Injection like the #990 arms:
+# the chown stub swaps ONLY the module config operand to a symlink, then
+# records + exits 0 (the real chown never runs to flip it).
+mkdir -p "$WORK/hlgate6-bin"
+cat >"$WORK/hlgate6-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: pass-through (the fixture's config is a real file, the
+# gate passes on nlink=1 — real stat baked at write time).
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate6-bin/stat"
+cat >"$WORK/hlgate6-bin/chown" <<STUB_EOF
+#!/bin/sh
+# test stub: chown swaps the MODULE CONFIG operand to a symlink (the
+# _gp_mod_ok->act window injection), records the argv, exits 0 — the
+# recheck must see the link. Every other operand passes unswapped.
+_last=""
+for _last in "\$@"; do :; done
+case "\$_last" in
+    *"$WORK/hlgate6/.git/modules/vendor/pkg/config"*)
+        ln -sf "$WORK/hlgate6-outside" "\$_last" 2>/dev/null
+        ;;
+esac
+printf '%s\n' "\$*" >>"\$CHOWN_LOG"
+exit 0
+STUB_EOF
+chmod 755 "$WORK/hlgate6-bin/chown"
+_mkrepo "$WORK/hlgate6"
+mkdir -p "$WORK/hlgate6/.git/modules/vendor/pkg"
+printf '[core]\n' >"$WORK/hlgate6/.git/modules/vendor/pkg/config"
+printf 'outside\n' >"$WORK/hlgate6-outside"
+chmod 600 "$WORK/hlgate6-outside"
+: >"$WORK/hlgate6-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate6-chown.log" PATH="$WORK/hlgate6-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate6/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'modules pin refused: entry swapped to a symlink' &&
+    [ -L "$WORK/hlgate6/.git/modules/vendor/pkg/config" ] &&
+    [ "$(stat -c %a "$WORK/hlgate6-outside")" = "600" ]; then
+    pass "heal: a swap landing before the recheck refuses rc-loud, chmod never reaches through (#1291 c C1)"
+else
+    fail "heal: module recheck-swap arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules pin' | head -2)) (#1291 c C1)"
+fi
+
+# The second recheck's warn (#1291 d C2): a swap landing DURING the
+# chmod spawn is the accepted spawn-length residual — the twin's shape
+# fires a loud warn (non-fatal) instead of leaving a silent -P-safe
+# strip. Injection: the chmod stub chmods the real file FIRST, then
+# swaps the operand to a symlink, so the helper's post-chmod recheck
+# sees the link.
+mkdir -p "$WORK/hlgate7-bin"
+cat >"$WORK/hlgate7-bin/chmod" <<STUB_EOF
+#!/bin/sh
+# test stub: chmod passes to the real binary, THEN swaps the module
+# config operand to a symlink — gated on the PIN's numeric chmod forms
+# (the perm walk's g+rw batches and the +t pass through unswapped, so
+# the injection lands in the config pin's own spawn window, #1291 d C2).
+$(command -v chmod) "\$@"
+case "\$1" in
+    644 | 1755 | 755)
+        _last=""
+        for _last in "\$@"; do :; done
+        case "\$_last" in
+            *"$WORK/hlgate7/.git/modules/vendor/pkg/config"*)
+                ln -sf "$WORK/hlgate7-outside" "\$_last" 2>/dev/null
+                ;;
+        esac
+        ;;
+esac
+STUB_EOF
+chmod 755 "$WORK/hlgate7-bin/chmod"
+_mkrepo "$WORK/hlgate7"
+mkdir -p "$WORK/hlgate7/.git/modules/vendor/pkg"
+printf '[core]\n' >"$WORK/hlgate7/.git/modules/vendor/pkg/config"
+printf 'outside\n' >"$WORK/hlgate7-outside"
+_rc=0
+_out=$(_core_run 'PATH="$WORK/hlgate7-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate7/.git"') || _rc=$?
+if [ "$_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF 'modules pin: operand swapped to a symlink during the chmod' &&
+    [ -L "$WORK/hlgate7/.git/modules/vendor/pkg/config" ]; then
+    pass "heal: a swap landing during the chmod fires the loud warn, the heal continues (#1291 d C2)"
+else
+    fail "heal: module post-chmod warn arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'modules pin' | head -2)) (#1291 d C2)"
+fi
+
+# --- #1291 a C4: the gates split stat failure from hardlink hit ---------------
+# stat yielding EMPTY (vanished entry, EACCES, alien fs) fires the same
+# refusal, but its row must name the unresolved nlink, never a mate. The
+# stub answers rc 1 (empty stdout) for exactly the config; every other
+# call passes through (stat is not _fsb_sudo-wrapped, the drive reads it
+# as the test user).
+mkdir -p "$WORK/hlgate4-bin"
+cat >"$WORK/hlgate4-bin/stat" <<STUB_EOF
+#!/bin/sh
+# test stub: stat fails (empty stdout, rc 1) for the fixture's config —
+# the vanished-entry class; every other call passes to the real binary.
+case "\$*" in
+    *"$WORK/hlgate4/.git/config"*)
+        exit 1
+        ;;
+esac
+exec $(command -v stat) "\$@"
+STUB_EOF
+chmod 755 "$WORK/hlgate4-bin/stat"
+cp "$WORK/hlgate-bin/chown" "$WORK/hlgate4-bin/chown"
+chmod 755 "$WORK/hlgate4-bin/chown"
+_mkrepo "$WORK/hlgate4"
+: >"$WORK/hlgate4-chown.log"
+_rc=0
+_out=$(_core_run 'CHOWN_LOG="$WORK/hlgate4-chown.log" PATH="$WORK/hlgate4-bin:$PATH" _gp_heal_gitdir "$WORK/hlgate4/.git"') || _rc=$?
+if [ "$_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'config pin refused: nlink unresolved (stat failed)' &&
+    ! printf '%s' "$_out" | grep -qF 'config pin refused: hardlinked file' &&
+    ! grep -qF "$WORK/hlgate4/.git/config" "$WORK/hlgate4-chown.log"; then
+    pass "heal: a failing pin-gate stat reports its own cause, never a hardlink hit (#1291 a C4)"
+else
+    fail "heal: config-pin stat-failure arm (rc=$_rc out=$(printf '%s' "$_out" | grep -F 'pin refused' | head -2)) (#1291 a C4)"
+fi
+
 # _gp_perm_walk (#852, the walk-window class closure): the perm walks'
 # worker re-resolves every operand at act time. Direct pins: a stale
 # enumerated string whose intermediate component is swapped to a
@@ -6088,5 +6369,19 @@ check "docs: the pointer ownership rows name the agent-group placeholder (#996 G
     grep -qF -- '<developer>:<agent-group> 664' "$DOCS_GP_HOWTO"
 check "docs: the storage-parent constraint discloses the skip warning" \
     grep -qF -- 'prints a skip warning naming the parent' "$DOCS_GP_HOWTO"
+# The #1291 boundary sentences ride the same raw docs-pin shape (cC10):
+# fragments verified single-line against the page's wrap.
+check "docs: the hardlink bullet discloses the walk-position boundary (#1291 c C10)" \
+    grep -qF -- 'follows the re-own walk' "$DOCS_GP_HOWTO"
+check "docs: the hardlink bullet discloses the stat boundary (#1291 c C10)" \
+    grep -qF -- 'up to each gate' "$DOCS_GP_HOWTO"
+check "docs: the hardlink bullet names the symlink-swap refusal row (#1291 e C3)" \
+    grep -qF -- 'modules pin refused: entry swapped to a symlink' "$DOCS_GP_HOWTO"
+# The user-facing-output rule (conventions.md "Script output style",
+# #1291 e C1): rows carry no issue IDs or round cites — the targeted
+# absence pins the exact regression this wave shipped (a broad cite
+# sweep would false-red the legal comment cites).
+check_absent "the shipped post-chmod warn row carries no round cite (conventions.md Script output style, #1291 e C1)" \
+    "$CORE" -F -- '(#1291 d C2)'
 
 suite_done "git-protection core tests"
