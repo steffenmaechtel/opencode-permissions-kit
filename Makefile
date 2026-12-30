@@ -36,6 +36,7 @@
     test-rules-meta \
     test-rules-revisit \
     test-line-length \
+    test-render-ratchet \
     test-string-continuations \
     test-format-gate \
     test-install-args \
@@ -197,6 +198,7 @@ help:
 	@echo "  make lint          ShellCheck + shfmt format gate over the kit shell (needs both)"
 	@echo "  make test-format-gate  Run shfmt format-gate pins (issue #255 stage 0a)"
 	@echo "  make test-line-length  Run the 120-column line-length ratchet"
+	@echo "  make test-render-ratchet  Run the render-row ratchet (issue #1098)"
 	@echo "  make test-string-continuations  Run the string-continuation guard"
 	@echo "  make fmt           One-shot shfmt -w over the whole gate scope"
 	@echo "  make fmt-scope     Print the gate's file scope (single source, used by the format-gate suite)"
@@ -306,6 +308,7 @@ help:
 # needs a clean per-suite log.
 test: lint \
       test-line-length \
+      test-render-ratchet \
       test-docs \
       test-docs-loop \
       test-rules-revisit \
@@ -909,6 +912,10 @@ test-docs-loop:
 test-line-length:
 	@echo "=== Line Length Ratchet ==="
 	@./tests/unit/test-line-length.sh
+
+test-render-ratchet:
+	@echo "=== Render-Row Ratchet (issue #1098) ==="
+	@./tests/unit/test-render-ratchet.sh
 
 test-string-continuations:
 	@echo "=== String-Continuation Guard ==="
