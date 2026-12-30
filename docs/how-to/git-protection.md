@@ -256,6 +256,30 @@ state without any hooks.
   migration rolls back) and the error rows name every mated file
   (issue
   [#1171](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1171)).
+  A mate planted after the census ran (the census->act window) is
+  caught by the heal's per-operand pin gates instead: the config,
+  COMMIT_EDITMSG and module-config pins refuse with
+  `config pin refused: hardlinked file` /
+  `COMMIT_EDITMSG pin refused: hardlinked file` /
+  `modules pin refused: hardlinked file` (naming the entry) inside the
+  same rc-1 refusal; a stat failure on the gated entry reports
+  `nlink unresolved (stat failed)` rather than naming a mate, and a
+  module config swapped to a symlink up to the pin's post-chown
+  recheck refuses with
+  `modules pin refused: entry swapped to a symlink`; a swap landing
+  at the pin's post-chmod recheck renders the non-fatal warn
+  `modules pin: operand swapped to a symlink during the chmod` (issue
+  [#1225](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1225)).
+  Two boundaries to read the rows with: the detection/prevention split
+  follows the re-own walk's POSITION, not just the plant time — a mate
+  planted in ground the walk has not yet reached is already re-owned
+  when its pin gate fires (the refusal then names the entry and fails
+  the migration, with the same remedy as the census refusal above),
+  while a plant into ground the walk has already passed reaches the
+  gate un-flipped and the refusal prevents the pin's own acts; and the
+  gates cover the window only up to each gate's own stat — beyond it,
+  the pin's chmod and setfacl acts share the inode without an nlink
+  recheck (no atomic check-and-act in POSIX sh).
   The usual cause is git's LOCAL clone transport — a plain-path
   `git clone` or plain-path `git submodule add` hardlinks the object
   store into the gitdir that later migrates. Remedy: re-clone

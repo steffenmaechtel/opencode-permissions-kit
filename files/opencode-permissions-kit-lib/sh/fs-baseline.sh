@@ -691,15 +691,20 @@ _fsb_comp_clear() {
     return 0
 }
 
-# _fsb_heal_skip <path>: a symlinked operand (or a path whose components
-# turned into links under us — the agent-writable tree moved between
-# scan and act) is skipped with a warn, NOT a baseline failure: parity
-# with the _fsb_pass worker, which skips symlinked operands the same
-# way. The #653 detection surface reports planted hooks and heal drift.
+# _fsb_heal_skip <path> [cause]: a symlinked operand (or a path whose
+# components turned into links under us — the agent-writable tree moved
+# between scan and act) is skipped with a warn, NOT a baseline failure:
+# parity with the _fsb_pass worker, which skips symlinked operands the
+# same way. The #653 detection surface reports planted hooks and heal
+# drift. The optional CAUSE renames the reason in the row (issue
+# #1225's hardlink gate skips a shared inode); the default keeps the
+# legacy symlink text.
 _fsb_heal_skip() {
     # Render strip (issue #1012 b AB11, the #846 idiom): the path argument
     # is find-derived under a conf root — the displayed copy is stripped.
-    printf '  warn: git heal skipped %s (symlinked path — not followed)\n' "$(printf '%s' "$1" | tr -d '\000-\037\177')" >&2
+    printf '  warn: git heal skipped %s (%s)\n' \
+        "$(printf '%s' "$1" | tr -d '\000-\037\177')" \
+        "${2:-symlinked path — not followed}" >&2
 }
 
 # _fsb_heal_err <path> <what> [cause]: a failed op counts into
@@ -784,6 +789,40 @@ _fsb_heal_pin() {
         _fsb_heal_skip "$_fshp_p"
         return 0
     }
+    # Hardlink gate (issue #1225, heal-index-head's per-operand leg, the
+    # #1171 T1 twin's shape): a regular file carrying a hardlink mate
+    # (nlink > 1) must not ride the chown — the flip would re-own the
+    # mate(s) too. This pin walk runs WITHOUT a wholesale re-own, so the
+    # gate is prevention outright; the storage heal's twin gates are
+    # detection for census->re-own-window mates (flipped by the wholesale
+    # re-own before the gate) and prevention for later plants — #1291
+    # a C2's split, the #1291 b C4 wording. Skip-with-warn like the
+    # symlink arms, NOT a baseline
+    # failure (heal-index-head's own arm says skip; _fsb_heal_skip's
+    # contract). Scoped to regular files like the storage heal's census
+    # -type f: the pin also walks directories (hooks 755, modules 1755)
+    # and a directory's nlink reflects its subdir population, never a
+    # mate (hardlinked directories are impossible on Linux) — the leg
+    # is moot for them. fs.protected_hardlinks stays the kernel's first
+    # line. The cause splits stat failure from hit (#1291 a C4): an
+    # empty nlink (vanished entry, EACCES, alien fs) must not read as a
+    # hardlink hit — the census arm makes the same distinction.
+    # Residual (the scan-then-act family the acts below document): a
+    # mate planted between this stat and the chown spawn still rides
+    # the flip, and the chmod/setfacl acts share the inode without an
+    # nlink recheck — no atomic check-and-act in POSIX sh.
+    if [ -f "$_fshp_p" ]; then
+        _fshp_nlink=$(stat -c %h -- "$_fshp_p" 2>/dev/null) ||
+            _fshp_nlink=""
+        if [ -n "$_fshp_nlink" ] && [ "$_fshp_nlink" != "1" ]; then
+            _fsb_heal_skip "$_fshp_p" "hardlinked file — not re-owned"
+            return 0
+        fi
+        if [ -z "$_fshp_nlink" ]; then
+            _fsb_heal_skip "$_fshp_p" "nlink unresolved (stat failed) — not re-owned"
+            return 0
+        fi
+    fi
     # chown -h + -- (issue #1012 a A6, the W9/heal-index-head idiom): a
     # link swapped into the leaf-gate window above is relabeled ITSELF,
     # never the dereferenced target — no dereference on any swap
