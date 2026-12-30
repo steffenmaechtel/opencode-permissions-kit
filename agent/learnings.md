@@ -524,17 +524,31 @@ empty-match greps (`grep … || true` where empty output is rc 1), `IFS= read
 - **oldString anchors: verify the anchor bytes, never reconstruct
   from the numbered read view** (2026-11-18, PR #634 wave; sharpened
   2026-11-19, PR #668 wave — the same trust-the-file family as the
-  two 2026-11-15 bullets above in this list) — an edit-tool oldString
+  two 2026-11-15 bullets above in this list; sharpened again
+  2026-12-30, opk-agent-feedback#468 — the pre-attempt duty made
+  mechanical) — an edit-tool oldString
   is never reconstructed from the read view alone, whatever the
   character class: the numbered read's `NNN: ` prefix adjoins the content's
   indent, so leading-whitespace counts are not visually recoverable
   (a 3-space read that was 2-space, a 2-space read that was
   flush-left), and a wrap point reconstructed from memory puts a
-  phrase believed at line start mid-line. On any miss — and before
-  the first attempt on an indented or wrapped target — verify the
-  anchor bytes (`sed -n Np <file> | od -c`, or anchor on
-  byte-verified unique text) instead of re-aiming longer
-  reconstructions from memory. Three failed edits in one wave, all on
+  phrase believed at line start mid-line. The pre-attempt duty is a
+  MECHANICAL trigger, never a judgment call: ANY target whose anchor
+  line is indented or wrapped — bullet continuations, enumerated
+  items, fenced content — gets its anchor bytes verified (`sed -n Np
+  <file> | od -c`, or anchor on byte-verified unique text) BEFORE
+  the first attempt; there is no looks-faithful exception, because
+  the cheap check is exactly what a session skips when the read view
+  looks trustworthy — and the miss costs only a retry, which is why
+  the advisory form kept being skipped (three sessions paid
+  first-attempt misses with this rule loaded in context: a docs
+  wave's two indented-anchor misses, a 126-line reconstructed block
+  that mis-copied a token beside a wrap-point-drift block, a
+  single-case wave's list-edit miss — opk-agent-feedback#468, three
+  sessions, the confirming waves 2026-12-29). On any miss, verify
+  the bytes instead of re-aiming
+  longer reconstructions from memory. Three failed edits in one
+  wave, all on
   plain-ASCII anchor lines, all recovered by the byte check (PR
   #668, #669); the 2026-11-18 failure pair's typographic-character
   theory (em-dash, apostrophe — #636) was one historical suspicion,

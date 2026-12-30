@@ -102,6 +102,13 @@ unmeasured, never a guess. Stamps order events inside this one
 checkpoint file; all provenance timing is the main session's host
 records, never these lines.
 
+A prose row appended beside the stamps carries no backticks inside a
+double-quoted printf argument — inside double quotes a backtick pair
+is command substitution and executes whatever the prose names; a row
+that must quote code spans appends through a quoted heredoc, where
+nothing expands (the carrier family and the file-discipline rule:
+agent/gates.md, "Gate chains").
+
 ## Output contract (verbatim requirements)
 
 Report findings ONLY — no fixes, no rewrites. Your checkpoint file is

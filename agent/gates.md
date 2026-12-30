@@ -101,6 +101,25 @@ Check-then-commit is only protection if the check can fail the chain.
   scratch dir), PR #1005's wave chains a and b (the `gates/` subdir
   existed under `a/` only, never re-created under `b/`).
   (opk-agent-feedback#61, three sessions)
+- A prose payload the chain passes through double quotes — a commit
+  message's `-m` argument above all — carries no backticks: inside
+  double quotes a backtick pair is command substitution, so the
+  message's own code spans execute at commit time and their output
+  splices into the stored message while the chain stays green
+  (probed 2026-12-30: an inline `git commit -m` whose prose quoted
+  the id command in backticks stored the live id output inside the
+  message at rc 0; the assignment-only backtick pair spliced empty —
+  no failure anywhere, corrupted bytes in the permanent record).
+  Rich payloads flow through files, never argv: write the body to a
+  scratch file and commit with `-F <file>` (the `--body-file`
+  free-text rule, conventions.md "Shell security"), or keep the
+  payload backtick-free; a corrupted message already committed is
+  repaired by the message-only `git commit --amend -F <file>` — the
+  tree is never touched, so the green gates stay valid. The mechanism
+  rides every double-quoted prose carrier: a `printf` row spliced
+  identically in the probe, and the reviewer subagent's checkpoint
+  rows are the sibling composer site (the axis-prompt.md Checkpoints
+  discipline). (opk-agent-feedback#100, three sessions) (RM-0257)
 
 ### Chain scope: the full gate, mid-run edits, shared lists
 
@@ -345,6 +364,27 @@ file — a `sed -n` span, a `cat -A` byte view, `git show
 HEAD:<file>` — and build the mutation from that extraction
 (opk-agent-feedback#348, three sessions: pr-01119 fix wave a,
 pr-01219 round c cycle G1, pr-01223 round a).
+
+The mutation's LANDING is verified as its own chain member, after
+the mutation and before the suite run: a silently no-matching
+mutator — a sed whose anchored pattern matched nothing, a
+line-number anchor after make fmt reflowed the file — exits 0 and
+changes no byte, so the cycle runs the suite over an unmutated tree
+and a green result proves nothing; for a red-expected cycle the same
+run reads as the pin not discriminating, an unsound verdict about a
+sound pin (probed 2026-12-30: the no-match sed left the file
+byte-identical at rc 0; the landing leg — a negated grep of the old
+construct, absence being the expected state, or the replacement
+bytes' presence — broke the chain before the suite run; a
+line-number sed over a reflow-shifted file replaced zero bytes). The
+self-arming spelling is the python exact-match mutator, `assert
+s.count(old) == 1`, which turns the silent no-match into a loud
+abort before anything is written — and doubles as the reflow
+detector: assert the post-mutation byte, never the line number. The
+pattern-presence check the paragraph above prescribes happens BEFORE
+the mutation; this leg is its after-picture, and a no-match mutation
+is a retry with a corrected pattern, never a cycle outcome.
+(opk-agent-feedback#266, three sessions)
 
 Reading the cycle's OUTPUT greps the LOG, not the pin source — the
 expected-red check over the run log, a post-hoc scanner classifying

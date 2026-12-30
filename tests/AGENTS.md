@@ -92,7 +92,22 @@ review host):
   the runner even on failure paths — unset under `set -u`, the die
   line dies with the shell's unbound-variable diagnostic
   (`parameter not set` in dash, `unbound variable` in bash) instead
-  of its message (all three probed 2026-11-18, #616). (RM-0179)
+  of its message (all three probed 2026-11-18, #616); (iv) the
+  prefixed LAUNCHER's own interpreter — the assignment prefix applies
+  to the lookup of the command it precedes, so the launcher's
+  interpreter is itself an external of the prefix (probed 2026-12-30:
+  a `PATH=$dir sh -c` drive over a readlink-only dir died rc 127 at
+  the driver line; the `sh` symlink closed it — the spelling trap and
+  the unprefixed fix are the stub-PATH rule further down); and (v)
+  every external the EXECUTED or SOURCED file itself calls — the
+  arms reach them arm-by-arm, so a quiet-arm green run never
+  exercises them and the gap surfaces only in the arm that renders
+  the path (probed 2026-12-30: a sourced warn-path heredoc's `cat` —
+  quiet arm rc 0, warn arm rc 127 until the cat symlink landed). The
+  gap's tell is greppable in the capture: rows naming a missing tool
+  (`cat: not found`) while the assertions pass mark a vacuous pin —
+  the tool never ran, so what it computed was never asserted
+  (opk-agent-feedback#204, three sessions). (RM-0179)
 - An env-assignment prefix steers the function's ENV reads, never its
   FILE reads: `VAR=x func` is exported for the call's execution, so an
   arm targeting an env-read branch works through the prefix
@@ -162,11 +177,20 @@ review host):
   over the closed stub; the interpreter symlinked into the stub
   beside the payload tools restores the drive, and the appended
   spelling `PATH="$STUB:$PATH"` never loses the driver but gives up
-  the closure). The closed stub carries the interpreter itself; a
-  drive that needs env restrictions rather than closure moves the
-  assignments INSIDE the single-quoted -c body instead of the outer
-  prefix — the env-assignment prefix rule above names the
-  function-call twin of the same scoping. (RM-0247)
+  the closure). The closed stub carries the interpreter itself; the
+  trap is not about closed stubs: ANY assignment-prefix form — a
+  `VAR=x` env restriction, a relative `PATH=dir`, the file drive and
+  the `sh -c` body drive alike — resolves the bare-name interpreter
+  under the prefix, and an env-restriction reading (run FROM the
+  hostile cwd WITH `PATH=bin`) pattern-matches nothing in the
+  stub-closure story while dying the same rc 127 (probed 2026-12-30:
+  `cd "$dir" && PATH="bin" sh -c '…'` died rc 127 — hit twice in one
+  wave by opk-agent-feedback#204's third session — while the driver
+  unprefixed with the PATH assignment inside the -c body ran green).
+  A drive that needs env restrictions rather than closure keeps the
+  driver UNPREFIXED and moves the assignments INSIDE the
+  single-quoted -c body — the env-assignment prefix rule above names
+  the function-call twin of the same scoping. (RM-0247)
 
 Enforced by `tests/unit/test-sandbox-policy.sh`, three checks over every
 unit suite (backslash-continued commands are joined first; full-comment
