@@ -22,14 +22,16 @@
 # own cluster re-derivation added as the #952 paste-me class) and the
 # three raw ui_ growth rows confirmed by PR #1165 round a (S4) -- LOW
 # residuals per the Phase-4 frontier rule
-# (internal/records/render-output-convergence.md section 4); their twin
-# fix rides whatever wave next touches those arms.
+# (internal/records/render-output-convergence.md section 4). The S4
+# entries are gone since issue #1295's rider wave: all three rows render
+# display twins now, and each entry was dropped only after the
+# stale-anchor red confirmed its conversion (the pre-gate refusal's
+# head-anchored anchor was refined to the raw interpolation first --
+# the message head survives any conversion, so the head anchor could
+# never stale).
 files/opencode-permissions-kit-lib/sh/uninstall-core.sh|mkdir -p '/var/backups/opencode-permissions-kit'|the DRY paste-me mirror of the agents-backup walk -- deliberate-raw paste row (the #952 class; added by the ratchet wave's cluster re-derivation, not one of B2's five rows); operands render _disp twins, the operator copies the row verbatim
 files/opencode-permissions-kit-lib/sh/uninstall-core.sh|could not hand the backup to|B2 (PR #1109 a): agents-backup WARNING -- echo re-materializes backslash sequences under dash while the _disp twins strip only C0+DEL (#925 D7 class); LOW residual per the frontier rule
 files/opencode-permissions-kit-lib/sh/uninstall-core.sh|backup stays agent/root-owned|B2 (PR #1109 a): agents-backup WARNING, same #925 D7 class; LOW residual per the frontier rule
 files/opencode-permissions-kit-lib/sh/uninstall-core.sh|could not enforce mode 700 on|B2 (PR #1109 a): agents-backup WARNING, same #925 D7 class; LOW residual per the frontier rule
 files/opencode-permissions-kit-lib/sh/uninstall-core.sh|Agent resources backed up:|B2 (PR #1109 a): the agents-backup success row, same #925 D7 class; LOW residual per the frontier rule
 files/opencode-permissions-kit-lib/sh/uninstall-core.sh|could not back up $_un_ag_src_disp|B2 (PR #1109 a): agents-backup WARNING, same #925 D7 class; LOW residual per the frontier rule
-files/opencode-permissions-kit-lib/sh/install-core.sh|cannot back up the default-user config|S4 (PR #1165 a): $DEFAULT_OC_DIR (un-gated getent home) rendered raw in the restore-name pre-gate refusal (ui_error); LOW residual per the frontier rule
-files/opencode-permissions-kit-lib/sh/install-core.sh|normalize $DEFAULT_THEME_DIR|S4 (PR #1165 a): the exec-time re-walk trip row renders $DEFAULT_THEME_DIR raw in a ui_warn; LOW residual per the frontier rule
-files/opencode-permissions-kit-lib/sh/update-core.sh|normalize $DEFAULT_THEME_DIR|S4 (PR #1165 a): the update twin of the theme trip row; LOW residual per the frontier rule

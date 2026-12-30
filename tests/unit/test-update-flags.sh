@@ -2916,7 +2916,7 @@ if live_src "$UPDATE_CORE" | grep -A1 -F 'danger theme NOT refreshed (user-manag
 else
     fail "#1011: theme chain-gate row must name the unavailable gate (update-core)"
 fi
-if live_src "$UPDATE_CORE" | grep -A2 -F 're-run the update to normalize $DEFAULT_THEME_DIR' |
+if live_src "$UPDATE_CORE" | grep -A2 -F 're-run the update to normalize $_theme_dir_disp' |
     grep -qF 'or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)'; then
     pass "#1011: theme re-walk row names the unavailable gate (update-core)"
 else
