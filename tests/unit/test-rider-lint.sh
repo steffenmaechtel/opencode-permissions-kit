@@ -23,7 +23,10 @@
 # shipped or repo-internal source. Registration is derived, not
 # listed: a suite variable is a registered source-path variable when
 # its value references the repo/shipped tree ($REPO/, $FILES/,
-# $SCRIPT_DIR/../../, $SCRIPT_DIR/../sh/, ../e2e/, .github/) directly
+# $SCRIPT_DIR/ in any spelling -- the cross-dir ../../ and ../sh/
+# forms and every same-dir binding, the $(basename "$0")
+# suite-self-reference and same-dir lib bindings included (#1228),
+# ../e2e/, .github/) directly
 # or through another registered variable (PLUGIN="$TUIDIR/x" with
 # TUIDIR="$REPO/files/..." registers PLUGIN). Slash-comment sources
 # (values ending .jsonc/.json/.ts/.tsx) register but are EXEMPT: the
@@ -253,6 +256,9 @@ printf '%s\n' \
     'TS="$REPO/files/opencode-permissions-kit-lib/tui/x.tsx"' \
     'MD="$REPO/docs/reference/cli.md"' \
     'CHK="$TS/../sh/y.sh"' \
+    'SUITE="$SCRIPT_DIR/$(basename "$0")"' \
+    'LIB="$SCRIPT_DIR/lib/x.sh"' \
+    'MDX="$SCRIPT_DIR/x.md"' \
     'check "direct over registered" grep -qF pat "$SRC"' \
     'check "direct over fixture stays" grep -qF pat "$FIX"' \
     'check "direct inversion-annotated stays" grep -qF pat "$SRC" # rider-inversion (comment-literal pin)' \
@@ -266,6 +272,9 @@ printf '%s\n' \
     'check "single-file compound absence stays" sh -c "! grep -qF nope \"\$1\" && grep -qF pat \"\$1\"" _ "$SRC"' \
     'check "strict absence with sh -c in the desc flags" sh -c "! grep -qF nope \"\$1\"" _ "$SRC"' \
     'check "direct chained var flags" grep -qF pat "$CHK"' \
+    'check "direct over same-dir self-ref flags" grep -qF pat "$SUITE"' \
+    'check "direct over same-dir lib flags" grep -qF pat "$LIB"' \
+    'check "direct over same-dir md stays" grep -qF pat "$MDX"' \
     'check_live "ridden stays" "$SRC" -qF pat' \
     'check_absent "named absence" "$SRC" -qF nope' \
     >"$_cell/rule2.sh"
@@ -325,7 +334,7 @@ printf '%s\n' \
 # the fixture verdicts grep the captured output, not 20 fresh calls
 _rule2_out="$(_rule2_detect "$_cell/rule2.sh")"
 _n="$(printf '%s\n' "$_rule2_out" | grep -c DIRECT)"
-check "planted direct strict shapes flag (8: direct, absence-beside, joined, chained, bare-EOL cont, cmdsub, concat, comment-apostrophe)" test "$_n" = 8
+check "planted direct strict shapes flag (10: direct, absence-beside, joined, chained, same-dir self-ref, same-dir lib, bare-EOL cont, cmdsub, concat, comment-apostrophe)" test "$_n" = 10
 _n="$(printf '%s\n' "$_rule2_out" | grep DIRECT | grep -c 'direct over registered')"
 check "the direct-over-registered arm is one of them" test "$_n" = 1
 _n="$(printf '%s\n' "$_rule2_out" | grep DIRECT | grep -c 'inversion-annotated')"
@@ -350,6 +359,12 @@ _n="$(printf '%s\n' "$_rule2_out" | grep DIRECT | grep -c 'markdown')"
 check "direct over markdown source stays unflagged (headings are not comments, #472)" test "$_n" = 0
 _n="$(printf '%s\n' "$_rule2_out" | grep -c 'chained')"
 check "chained registration flags (transitive derivation)" test "$_n" = 1
+_n="$(printf '%s\n' "$_rule2_out" | grep DIRECT | grep -c 'same-dir self-ref')"
+check "a same-dir suite-self-reference binding registers (#1228)" test "$_n" = 1
+_n="$(printf '%s\n' "$_rule2_out" | grep DIRECT | grep -c 'same-dir lib')"
+check "a same-dir lib binding registers (the HARNESS/DETECT/TOOL class, #1228)" test "$_n" = 1
+_n="$(printf '%s\n' "$_rule2_out" | grep DIRECT | grep -c 'same-dir md stays')"
+check "same-dir md registers EXEMPT like its cross-dir twin (#1228)" test "$_n" = 0
 _n="$(printf '%s\n' "$_rule2_out" | grep -c SHC1)"
 check "planted sh -c indirection shape counts (rule 3, 2 rows: dq presence, esc positional)" test "$_n" = 2
 _n="$(printf '%s\n' "$_rule2_out" | grep SHC1 | grep -c 'esc positional')"

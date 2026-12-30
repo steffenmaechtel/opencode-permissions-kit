@@ -543,7 +543,9 @@ census wave: 85 sites to check_live, one to the inversion below -- 86
 total):
 registration derives from the suite's assignments — a variable whose
 value references the repo/shipped tree (`$REPO/`, `$FILES/`,
-`$SCRIPT_DIR/../../`, `$SCRIPT_DIR/../sh/`, `../e2e/`, `.github/`)
+`$SCRIPT_DIR/` — the cross-dir `../../`/`../sh/` forms and every direct
+same-dir binding (`$(basename "$0")` suite-self-references
+and same-dir lib bindings included, #1228), `../e2e/`, `.github/`)
 directly or through another registered variable. Slash-comment
 sources (values ending `.jsonc/.json/.ts/.tsx`) register but stay
 EXEMPT pending the deferred JSONC `//` decision. Markdown sources
