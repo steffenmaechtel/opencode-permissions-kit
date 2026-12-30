@@ -1546,9 +1546,15 @@ _gp_heal_gitdir() {
         [ -L "$_gph_gd/$_gph_f" ] && continue
         [ -e "$_gph_gd/$_gph_f" ] || continue
         # Hardlink gate (#1171 T1, heal-index-head's per-operand
-        # shape): a mate planted in the census->act window must not
-        # ride the chown-to-agent either. Silent skip like every arm
-        # of this untallied transient loop — the next heal re-runs.
+        # shape): two mate classes reach this gate — the config
+        # gate's two-class framing (#1291 b C4, #1294 WO-A). Mates
+        # planted census->re-own are flipped by the wholesale
+        # re-own above BEFORE the gate runs — for those the skip
+        # is silent DETECTION (this loop tallies nothing). Mates
+        # planted after the re-own completes reach the gate
+        # un-flipped — the skip then PREVENTS the chown-to-agent
+        # from flipping them. Silent skip like every arm of this
+        # untallied transient loop — the next heal re-runs.
         [ "$(stat -c %h -- "$_gph_gd/$_gph_f" 2>/dev/null)" = "1" ] || continue
         chown -h "$(_gp_agentuser)" "$_gph_gd/$_gph_f"
         chmod 664 "$_gph_gd/$_gph_f"

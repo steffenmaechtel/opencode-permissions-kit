@@ -132,10 +132,11 @@ note() {
 # so the family's verbatim arm line (and a grep for it) finds this
 # site.
 # Scope: the writer's OTHER refusals are not mirrored here. The
-# symlink root, the system paths, the scratch prefixes and the agent
-# home bound the recursive group baseline -- which this wrapper never
-# runs (the project-dir check is the soft start gate; the permission
-# layer lives in opencode.jsonc). The control-character and backslash
+# symlink root, the system paths, the scratch prefixes, the agent
+# home and the developer's whole home (#1210) bound the recursive
+# group baseline -- which this wrapper never runs (the project-dir
+# check is the soft start gate; the permission layer lives in
+# opencode.jsonc). The control-character and backslash
 # refusal (#670 a L2) is writer-only as well -- a hand-edited line
 # carrying them passes this gate, and the conf-derived renders below
 # strip the controls at print time (the #846 idiom, issue #968 W11):

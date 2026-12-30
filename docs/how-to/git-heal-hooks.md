@@ -192,7 +192,8 @@ the hook firing right after the creating operation closes the gap
 immediately. On a **pinned storage module gitdir**
 (`<storage>/<repo>.git/modules/<sub>`) the group-write repair is
 scoped off: the storage heal's modules pins hold every directory
-there developer-owned `1755` with no group write by design, and a
+there developer-owned with no group write by design (`1755`
+requested; GNU lands `3755` — setgid preserved), and a
 birth-net repair would loosen it until the next update re-pins — a
 permanent flip-flop. Classic module gitdirs keep the repair: the
 classic heal pins a module container's direct children only, so a
