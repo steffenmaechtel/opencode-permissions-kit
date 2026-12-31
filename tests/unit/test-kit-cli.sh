@@ -590,6 +590,30 @@ check_live "openchamber-secure announces replacing divergent content (F1)" "$OCC
 # conf value).
 check_live "openchamber: the unresolvable-home row prints the stripped conf name (#846 F22)" "$OCCORE" \
     -qF "home of '\$_oc_du_show'"
+# #1263 arm pins: the getent-home display twins are site-unique
+# assignments; the ESC-home drive below (joining the FIFO/kit-link
+# arms) is the row-only-revert catcher (the #1066 a A11 shape, the
+# #1068 uninstall block's layout).
+check_live "openchamber arms the leftover-scan home renders with a display copy (#1263)" "$OCCORE" \
+    -qF '_oc_home_disp="$(printf'
+check_live "openchamber arms the settings-path renders with a display copy (#1263)" "$OCCORE" \
+    -qF '_oc_settings_disp="$_oc_home_disp/.config/openchamber/settings.json"'
+check_live "openchamber arms the survivor list with a display copy (#1263)" "$OCCORE" \
+    -qF '_oc_bins_left_disp="$_oc_bins_left_disp $_oc_home_disp/.opencode/bin/$_ocn"'
+check_live "openchamber bin warn row renders the home twin (#1263)" "$OCCORE" \
+    -qF 'bin path not checked: $_oc_home_disp/.opencode/bin/$_ocn'
+check_live "openchamber settings symlink row renders the settings twin (#1263)" "$OCCORE" \
+    -qF 'settings pin not checked: $_oc_settings_disp is a symlink'
+check_live "openchamber settings non-regular row renders the settings twin (#1263)" "$OCCORE" \
+    -qF 'settings pin not checked: $_oc_settings_disp is not a regular file'
+check_live "openchamber leftover settings row renders the settings twin (#1263)" "$OCCORE" \
+    -qF 'settings pin: \"opencodeBinary\" in $_oc_settings_disp'
+check_live "openchamber survivor row renders the list twin (#1263)" "$OCCORE" \
+    -qF 'bypass binaries survived removal:${_oc_bins_left_disp}'
+check_live "openchamber settings success row renders the settings twin (#1263)" "$OCCORE" \
+    -qF 'settings pin removed from $_oc_settings_disp'
+check_live "openchamber settings failure row renders the settings twin (#1263)" "$OCCORE" \
+    -qF 'could not update $_oc_settings_disp'
 
 # #892 (site 3): the root arm's conf read refuses a flag-shaped
 # DEFAULT_USER before the policy write — pre-fix the write proceeded
@@ -937,6 +961,25 @@ if [ "$_ocs_rc" -eq 0 ] &&
     pass "openchamber: an F3-exempt kit symlink at the bin name stays silent (#1251 b A1)"
 else
     fail "openchamber kit-link arm (rc=$_ocs_rc got: $_ocs_out) (#1251 b A1)"
+fi
+# ESC-home drive (#1263, the #1070/#921 idiom): a control-byte home from
+# the passwd stub renders scrubbed on every row that names it — the raw
+# bytes must not re-materialize at the terminal (the #842 transcript-
+# forgery family). The bin-FIFO arm carries the home in its warn row;
+# the drive joins the FIFO/kit-link arms above (the test-install-core.sh
+# ho?st shape is the reference).
+OCSE="$OCS/ho$(printf '\033')st"
+mkdir -p "$OCSE/.opencode/bin"
+mkfifo "$OCSE/.opencode/bin/opencode"
+_ocs_rc=0
+_ocs_out="$(_ocs_drv "$OCSE" yes nobypass)" || _ocs_rc=$?
+OCSED="$OCS/ho?st"
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF "warn: bin path not checked: $OCSED/.opencode/bin/opencode is not a regular file" &&
+    ! printf '%s' "$_ocs_out" | grep -q "$(printf '\033')"; then
+    pass "openchamber: an ESC-byte home renders scrubbed on the bin warn row (#1263)"
+else
+    fail "openchamber ESC-home drive broken (rc=$_ocs_rc got: $_ocs_out) (#1263)"
 fi
 
 # unknown flag for openchamber-secure aborts before elevation (runs as
@@ -3845,6 +3888,7 @@ EOF
             PATH="$1"
             export PATH
             _oc_settings="$OCW2/case/settings.json"
+            _oc_settings_disp="$OCW2/case/settings.json"
             _oc_duser=devuser
             ui_success() { echo "W2:success"; }
             ui_error() { echo "W2:error:$1"; }
