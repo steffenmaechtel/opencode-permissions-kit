@@ -3606,7 +3606,18 @@ _git_protection_off() {
             ui_error "inspect 'opk git-protection status', then re-run"
             exit 1
         fi
-        _gp_drop_storage || ui_warn "could not drop GITDIR_STORAGE from install.conf"
+        # The success rows ride the drop's rc (#1253): the swallowed
+        # drop failure (conf unwritable for the dropping context,
+        # ENOSPC, read-only session) used to continue into the
+        # off-complete rows while GITDIR_STORAGE stayed in
+        # install.conf. The helper names each leg's cause; this arm
+        # adds the consequence and the re-run path — the pointer
+        # reverts above stand, the config is the only residue.
+        _gp_drop_storage || {
+            ui_error "the storage config is NOT dropped — GITDIR_STORAGE stays in install.conf;"
+            ui_error "the pointer reverts above stand; fix the cause, then re-run: sudo opk git-protection off"
+            exit 1
+        }
         ui_success "git-protection off — every kit-managed project is back on the"
         ui_success "classic .git layout and the storage config is dropped"
     else

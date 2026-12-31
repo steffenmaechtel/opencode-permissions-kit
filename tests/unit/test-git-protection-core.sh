@@ -5535,6 +5535,49 @@ else
     fail "off: skip-summary leg (rc=$_rc out=$_out)"
 fi
 
+# #1253: the drop failure gates the off success rows. Fixture: an empty
+# projects root (no pointers — the revert-all pass is trivially clean
+# and the skip summary stays quiet) over a resolvable storage; the
+# mv-fail stub (the #985 technique above) forces the drop's flip leg.
+# Assert: rc 1, the helper's named flip row AND the caller's consequence
+# rows render, no success rows, the conf byte-intact, no staging
+# leftovers.
+mkdir -p "$WORK/roots/r13"
+printf '%s\n' "$WORK/roots/r13" >"$CONF"
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\nGITDIR_STORAGE=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" "$WORK/storage" >"$IC"
+cp "$IC" "$WORK/ic-before-offdrop"
+_rc=0
+_out=$(_core_run 'PATH="'"$WORK"'/mv-fail-bin:$PATH"; _git_protection_off' stdout) || _rc=$?
+if [ "$_rc" = 1 ] &&
+    printf '%s' "$_out" | grep -qF 'install.conf flip failed — cannot drop the storage key' &&
+    printf '%s' "$_out" | grep -qF 'storage config is NOT dropped' &&
+    printf '%s' "$_out" | grep -qF 'fix the cause, then re-run' &&
+    ! printf '%s' "$_out" | grep -qF 'classic .git layout and the storage config is dropped' &&
+    cmp -s "$IC" "$WORK/ic-before-offdrop" &&
+    [ "$(_leftovers)" = 0 ]; then
+    pass "off: a failed drop refuses loud, no success rows, conf intact (#1253)"
+else
+    fail "off: failed-drop arm (rc=$_rc out=$_out conf=$(grep -c '^GITDIR_STORAGE=' "$IC" || true))"
+fi
+
+# The healthy twin: without the stub the off run completes — success
+# rows render, rc 0, the GITDIR_STORAGE line is gone from the conf.
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\nGITDIR_STORAGE=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" "$WORK/storage" >"$IC"
+_rc=0
+_out=$(_core_run '_git_protection_off' stdout) || _rc=$?
+if [ "$_rc" = 0 ] &&
+    printf '%s' "$_out" | grep -qF 'classic .git layout and the storage config is dropped' &&
+    [ "$(grep -c '^GITDIR_STORAGE=' "$IC" || true)" = 0 ]; then
+    pass "off: the healthy run completes (rc 0, success rows, conf dropped)"
+else
+    fail "off: healthy arm (rc=$_rc out=$_out conf=$(grep -c '^GITDIR_STORAGE=' "$IC" || true))"
+fi
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=%s\nOPENCODE_GROUP=%s\n' \
+    "$(id -un)" "$(id -un)" "$(id -gn)" >"$IC"
+printf '%s\n' "$WORK/roots/r1" >"$CONF"
+
 # D6/A1 observables: the pointer is a REGULAR file, no staging residue
 # (noimm: migrated in section 6, still on the pointer layout).
 if [ -f "$WORK/roots/r1/noimm/.git" ] && [ ! -L "$WORK/roots/r1/noimm/.git" ] &&
