@@ -320,8 +320,9 @@ if printf '%s\n' "$_cl_out" | grep -qF "SUDO: ln -sf $WORK/ldir/bin/opencode-as-
     printf '%s\n' "$_cl_out" | grep -qF 'SUDO: rm -f /usr/local/bin/opencode-permissions-kit' &&
     printf '%s\n' "$_cl_out" | grep -qF "SUDO: ln -sf $WORK/ldir/bin/opk /usr/local/bin/opk" &&
     printf '%s\n' "$_cl_out" | grep -qF 'success: cli symlink refreshed' &&
+    printf '%s\n' "$_cl_out" | grep -qF 'log: legacy cli name gone (absent or removed)' &&
     [ "$(printf '%s\n' "$_cl_out" | grep -c '^SUDO: ')" = 3 ]; then
-    pass "cli-links section: wrapper + legacy rm + cli symlink, exactly three sudo sites"
+    pass "cli-links section: wrapper + legacy rm + cli symlink, exactly three sudo sites (pr-01307 c1: the legacy row pinned positively)"
 else
     fail "cli-links section broken (out=$_cl_out)"
 fi
