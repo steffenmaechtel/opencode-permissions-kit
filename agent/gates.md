@@ -591,6 +591,21 @@ The invocation pattern (including the three-suite variant with
   undershoots the runtime (opk-agent-feedback#133, two sessions:
   PR #875 round b, PR #1306 wave's e2e duty) (RM-0260)
 
+- A server-restart cancellation notice cancels the shell's TRACKING,
+  never the process — the notice reads "Command cancelled because
+  the server restarted", and the run it names keeps going as an
+  orphan: its completion is silent, no notification will ever
+  arrive, and a re-launch beside a live orphan duplicates the work
+  into the same logs (PR #1306's e2e duty re-launched its pair
+  directly after the cancellation notices). After the notice, check
+  the process before acting — ps for the PID, the log's tail:
+  alive means wait, dead means re-run. The restart itself rides any
+  wrapper CLI invocation on the host — the service-ensure dance,
+  serve --service plus service stop — PR #1308's probe traced it
+  from both a stats call and a TUI start, while closing an
+  opencode restarts nothing (probed 2026-12-31; the protocol lives
+  in PR #1308's round comments and closing summary) (RM-0261)
+
 ## Executable bits, index modes, staging
 
 Executable bits live in the **git index** (issue #123): commit anything

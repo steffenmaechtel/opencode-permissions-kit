@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**260 metas · 255 active · 5 retired · 11 review-pending · next due 2027-01-05**
+**261 metas · 256 active · 5 retired · 12 review-pending · next due 2027-01-05**
 
 ## Actionable
 
-- **Review pending:** RM-0253, RM-0254, RM-0255, RM-0256, RM-0257, RM-0258, RM-0259, RM-0260
+- **Review pending:** RM-0253, RM-0254, RM-0255, RM-0256, RM-0257, RM-0258, RM-0259, RM-0260, RM-0261
 - **Amended — pending:** RM-0016 (2026-12-28), RM-0179 (2026-12-30), RM-0247 (2026-12-30)
 
 ## AGENTS.md
@@ -285,6 +285,7 @@
 |---|---|---|---|---|---|
 | [RM-0252](0/2/5/RM-0252.md) | Agent sessions run each suite | active | approved | 1m | 2027-01-27 |
 | [RM-0260](0/2/6/RM-0260.md) | A background e2e run carries | active | **pending** | 1m | 2027-01-31 |
+| [RM-0261](0/2/6/RM-0261.md) | A server-restart cancellation notice cancels | active | **pending** | 1m | 2027-01-31 |
 
 ### The wave tail: PR, CI watch
 
