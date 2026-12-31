@@ -44,7 +44,11 @@
 #     or EOF default still resolves
 #   - the root-run refusal (#1302): uid 0 aborts at source time --
 #     the function contract both ways, the real call site through a
-#     stubbed id (appended PATH), the clean non-root control leg
+#     stubbed id (appended PATH), the clean non-root control leg, the
+#     fail-closed empty-uid direction (#1303 a S2); this suite's own
+#     inline guard is presence-pinned by the sandbox-policy coverage
+#     floor (no behavioral self-drive -- no suite spawns itself,
+#     maintainer steering)
 #
 # Independent by design: this suite uses its OWN local ok/bad counters
 # and its own summary gate -- NOT the harness under test. A corrupted
@@ -60,6 +64,10 @@
 #     section-13 pins go red (the exported var reaches the child)
 #   - delete the `_refuse_root` call (or its exit) -> the section-14
 #     pins go red (the uid-0 source completes instead of dying)
+#   - delete the empty-uid branch -> 14.1b/14.2b go red (the
+#     unresolvable-uid source completes instead of dying)
+#   - delete this suite's own inline guard -> the sandbox-policy
+#     coverage floor reds naming this file (presence pin)
 #
 # Run: sh tests/unit/test-harness.sh
 set -u
@@ -70,6 +78,25 @@ HARNESS="$SCRIPT_DIR/lib/harness.sh"
 # ui.sh in the sanctioned order (harness first) and observe what an
 # ambient export still flips.
 UI="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/ui.sh"
+
+# Root-run refusal (#1302, #1303 a Q1): the independence principle
+# below keeps the MAIN shell from ever sourcing the harness under
+# test, so the guard cannot come from there -- the same refusal sits
+# inline, the second harness-less suite beside test-sandbox-policy.sh;
+# the arm() children still die at the harness's own _refuse_root.
+# Fails closed on an empty uid (#1303 a S2). Presence-pinned by the
+# sandbox-policy coverage floor (behavioral self-drive deliberately
+# dropped, maintainer steering: no unit suite ever spawns itself --
+# the recursion risk outweighs the proof value).
+_rr_uid="$(id -u)"
+if [ -z "$_rr_uid" ] || [ "$_rr_uid" = 0 ]; then
+    if [ -z "$_rr_uid" ]; then
+        echo "test-harness: cannot determine the runner uid, refusing to run (id -u empty)" >&2
+    else
+        echo "test-harness: refusing to run as root (uid 0), rerun the unit suites as a non-root user" >&2
+    fi
+    exit 1
+fi
 
 ok=0
 bad=0
@@ -98,7 +125,7 @@ _meta_cleanup() {
         "${_sgi_scratch:-}" "${_afc_out:-}" "${_afc_cell:-}" \
         "${_a1h_out:-}" "${_a1h_cell:-}" "${_a1h_a:-}" "${_a1h_b:-}" \
         "${_ef_fix:-}" "${_ls_fix:-}" "${_ca_fix:-}" "${_tc_fix:-}" \
-        "${_rr_stub:-}" "${_rr_stub1k:-}"
+        "${_rr_stub:-}" "${_rr_stub1k:-}" "${_rr_stubempty:-}"
     rm -f "${_sgi_out:-}"
 }
 trap _meta_cleanup EXIT INT TERM
@@ -1070,6 +1097,13 @@ arm '_refuse_root 1000'
 rc_is 0 "a non-root uid passes the guard (#1302)"
 lacks "refusing to run as root" "no refusal row on a non-root uid (#1302)"
 
+# 14.1b (round a fix, #1303 a S2): the fail-closed direction -- an
+# empty uid (unresolvable id, the closed-stub PATH class) refuses
+# too, never passes silently.
+arm '_refuse_root ""'
+rc_is 1 "an unresolvable uid aborts the suite loud (#1303 a S2)"
+has "cannot determine the runner uid" "the empty-uid refusal row renders (#1303 a S2)"
+
 # 14.2 the real call site: the sourced harness itself dies under a
 # stubbed uid-0 id (the guard is the harness's only source-time
 # external, so the appended stub is all the drive needs).
@@ -1081,6 +1115,19 @@ if [ "$_rr_rc" -eq 1 ] && printf '%s' "$_rr_out" | grep -qF 'refusing to run as 
     ok "14.2 the sourced harness dies on a uid-0 runner, real call site (#1302)"
 else
     bad "14.2 the sourced harness must die on a uid-0 runner (rc=$_rr_rc out=[$_rr_out], #1302)"
+fi
+
+# 14.2b (round a fix, #1303 a S2): the real call site, empty-uid leg --
+# id stubbed to print NOTHING (rc 0, empty output); the sourced
+# harness must die with the empty-uid row.
+_rr_stubempty="$(mktemp -d)"
+printf '#!/bin/sh\nexit 0\n' >"$_rr_stubempty/id" && chmod 755 "$_rr_stubempty/id"
+_rr_rc=0
+_rr_out="$(PATH="$_rr_stubempty:$PATH" sh -c '. "$1"' _ "$HARNESS" 2>&1)" || _rr_rc=$?
+if [ "$_rr_rc" -eq 1 ] && printf '%s' "$_rr_out" | grep -qF 'cannot determine the runner uid'; then
+    ok "14.2b the sourced harness dies on an unresolvable uid, real call site (#1303 a S2)"
+else
+    bad "14.2b the sourced harness must die on an unresolvable uid (rc=$_rr_rc out=[$_rr_out], #1303 a S2)"
 fi
 
 # 14.3 control: id stubbed to a non-root uid -- the source completes

@@ -166,18 +166,29 @@
 # fails on permissions for the suite user -- and root executes it for
 # real: the recorded damage shape is the #1252 pre-conversion
 # through-link chmod that landed 644 -> 664 on a root-owned host file
-# under a root-run suite (tests/unit/test-fs-baseline.sh). 64 of the
-# 65 unit suites source this file; the exception (test-sandbox-policy.sh,
-# which audits the harness tree and predates it) carries the same
-# guard inline, and its coverage floor check pins the class closed:
-# every tests/unit/test-*.sh sources this harness or carries its own
-# guard. The #858/#859 uid gates in the suites stay as the residual
+# under a root-run suite (tests/unit/test-fs-baseline.sh). 63 of the
+# 65 unit suites source this file; the two exceptions carry the same
+# guard inline: test-sandbox-policy.sh (audits the harness tree,
+# predates it) and test-harness.sh (its independence principle keeps
+# the main shell from sourcing the harness under test -- its arm()
+# children still die at the guard, #1303 a Q1). The coverage floor
+# pins the class closed: every tests/unit/test-*.sh sources this
+# harness on a live dot-command line or carries its own guard (an
+# assignment naming the path is NOT coverage, #1303 a Q2). The
+# #858/#859 uid gates in the suites stay as the residual
 # second layer for the bypass surface (manually driven snippet runs
 # outside the harness). Pinned by tests/unit/test-harness.sh, section 14.
 _refuse_root() {
     # $1 = the suite runner uid. uid 0 aborts loud: the documented
     # suite posture is non-root (contributor + CI hosts), so a root
-    # run is a posture violation, never a supported mode.
+    # run is a posture violation, never a supported mode. An EMPTY
+    # uid aborts too -- an unresolvable id (closed-stub PATH, env -i,
+    # the stub-PATH drive class conventions.md records) is never proof
+    # of non-root: the guard fails closed (#1303 a S2).
+    if [ -z "$1" ]; then
+        echo "harness: cannot determine the runner uid, refusing to run (id -u empty)" >&2
+        exit 1
+    fi
     if [ "$1" = 0 ]; then
         echo "harness: refusing to run as root (uid 0), rerun the unit suites as a non-root user" >&2
         exit 1
