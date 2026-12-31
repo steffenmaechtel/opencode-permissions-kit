@@ -3255,7 +3255,11 @@ do_deploy_phase() {
         # install silently under set -eu. The stale alias is non-fatal
         # cleanup — warn and continue, never a silent abort.
         if sudo rm -f /usr/local/bin/opencode-permissions-kit; then
-            log "legacy cli name removed"
+            # "gone" not "removed" (pr-01307 a A1): the gate passes for an
+            # ABSENT name too (kit_link_owned, secure-binary.sh) — rm -f is
+            # then a no-op and the fresh-install majority never removed
+            # anything.
+            log "legacy cli name gone (absent or removed)"
         else
             ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit could not be removed""\
  — left in place (non-fatal cleanup)"
@@ -3822,7 +3826,13 @@ do_deploy_phase() {
                     ui_success "agent resources MOVED: $_opk_src -> $_opk_dst (group $_oc_grp_disp: both sides read/write)"
                     log "agents migration: moved $_opk_src -> $_opk_dst"
                 elif [ "$_opk_ag" = m ]; then
-                    ui_warn "agent resources copied, but the original at $_opk_src could not be removed""\
+                    # Display twin (pr-01307 a A4, the #1075 Tier A
+                    # discipline): $_opk_src is a dev-home derivation —
+                    # agent-renameable, so the transcript row shows the
+                    # sanitized copy; the raw path stays the log row's
+                    # currency (the log() channel scrub).
+                    _opk_src_disp="$(printf '%s' "$_opk_src" | tr -c 'A-Za-z0-9_./-' '?')"
+                    ui_warn "agent resources copied, but the original at $_opk_src_disp could not be removed""\
  — both copies exist now; remove the original by hand"
                     log "agents migration: copied $_opk_src -> $_opk_dst (source removal FAILED rc=$_opk_rm_rc — original kept)"
                 else

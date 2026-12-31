@@ -415,10 +415,10 @@ if [ -n "$_x1254_frag6" ] && printf '%s' "$_x1254_frag6" | grep -qF 'ui_warn'; t
     pass "xdg heal leg extractable with the guard rows (#1254)"
     _x1254_f6f="$(_x1254_xds_drive "$_x1254_frag6" 1 || true)"
     _x1254_f6o="$(_x1254_xds_drive "$_x1254_frag6" 0 || true)"
-    if printf '%s\n' "$_x1254_f6f" | grep -qF 'warn: xdg-open fallback could not be removed — left in place and still shadows the real xdg-open on PATH; remove by hand' &&
-        printf '%s\n' "$_x1254_f6f" | grep -qF 'log: xdg-open shim removal FAILED: /usr/local/bin/xdg-open left in place (shadows the real xdg-open)' &&
+    if printf '%s\n' "$_x1254_f6f" | grep -qF 'warn: xdg-open fallback could not be removed — left in place (it wins PATH over the real xdg-open unless that sits in an earlier entry); remove by hand' &&
+        printf '%s\n' "$_x1254_f6f" | grep -qF 'log: xdg-open shim removal FAILED: /usr/local/bin/xdg-open left in place' &&
         ! printf '%s\n' "$_x1254_f6f" | grep -qF 'log: xdg-open shim removed: real xdg-open present'; then
-        pass "xdg heal leg: a failed removal warns, the warn names the surviving shadow (#1254)"
+        pass "xdg heal leg: a failed removal warns, the warn names the leftover with the PATH-order condition (#1254)"
     else
         fail "xdg heal failing arm broken (out=$(printf '%s' "$_x1254_f6f" | tr -d '\000-\037\177')) (#1254)"
     fi
@@ -431,7 +431,7 @@ if [ -n "$_x1254_frag6" ] && printf '%s' "$_x1254_frag6" | grep -qF 'ui_warn'; t
 else
     fail "xdg heal leg extractable (#1254 drive skipped)"
 fi
-check_live "xdg shim legs gate the guard on the rc (#1254, both sites)" \
+check_live "xdg shim guard construct present — presence-only; single-site deletion rides the census zero-gate + span drives (#1254)" \
     "$LIB" -Fq 'if sudo rm -f /usr/local/bin/xdg-open; then'
 check_live "legacy cli update rm rides its rc (#1254)" \
     "$LIB" -Fq 'if sudo rm -f /usr/local/bin/opencode-permissions-kit; then'

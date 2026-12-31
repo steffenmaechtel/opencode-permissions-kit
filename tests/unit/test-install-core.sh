@@ -2058,7 +2058,10 @@ fi
 # #1254: the source leg observes its rc — a failing sudo rm (stub refuses
 # exactly the rm call, the other legs echo through) must warn naming the
 # leftover original, must NOT print the MOVED claim, and must leave the
-# dev-side source in place as recovery material.
+# dev-side source in place as recovery material. The capture is
+# rc-normalized (the #676 blind-abort class): under the suite's set -e a
+# failing drive body must red THIS pin, never abort the suite blind.
+_O372M4_RC=0
 _O372M4_OUT=$(
     DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=m sh -c '
         . "$1"
@@ -2075,13 +2078,14 @@ _O372M4_OUT=$(
         log() { echo "log: $*"; }
         _opk_migrate_one .agents
     ' _ "$_O372W/migrate-one.sh" 2>&1
-)
-if printf '%s\n' "$_O372M4_OUT" | grep -qF 'warn: agent resources copied, but the original at' &&
+) || _O372M4_RC=$?
+if [ "$_O372M4_RC" -eq 0 ] &&
+    printf '%s\n' "$_O372M4_OUT" | grep -qF 'warn: agent resources copied, but the original at' &&
     ! printf '%s\n' "$_O372M4_OUT" | grep -qF 'success: agent resources MOVED' &&
     [ -f "$_O372W/dev/.agents/skill-a/SKILL.md" ]; then
     pass "move mode + failing source leg: warn names the leftover original, no MOVED claim (#1254)"
 else
-    fail "failing source-leg arm broken (out=$_O372M4_OUT) (#1254)"
+    fail "failing source-leg arm broken (rc=$_O372M4_RC out=$_O372M4_OUT) (#1254)"
 fi
 # The baseline phase's marker is the `SUDO: find` echo again (#885 b R1):
 # the walks' resolve runs through sudo (the acts' privilege context), so
@@ -5275,7 +5279,7 @@ if [ -n "$_ilc_src" ] && printf '%s' "$_ilc_src" | grep -qF 'legacy cli removal 
     else
         fail "legacy cli failing arm broken (out=$(printf '%s' "$_ilc_fail" | tr -d '\000-\037\177')) (#1254)"
     fi
-    if printf '%s\n' "$_ilc_ok" | grep -qF 'log: legacy cli name removed' &&
+    if printf '%s\n' "$_ilc_ok" | grep -qF 'log: legacy cli name gone (absent or removed)' &&
         ! printf '%s\n' "$_ilc_ok" | grep -qF 'legacy cli removal FAILED'; then
         pass "legacy cli: the success arm keeps its outcome row, no false warn (#1254)"
     else
@@ -5295,7 +5299,11 @@ check_live "migration source leg observes its rc (#1254)" \
 check_live "migration MOVED row gated on the observed rc (#1254)" \
     "$LIB" -Fq 'if [ "$_opk_ag" = m ] && [ "$_opk_rm_rc" -eq 0 ]; then'
 check_live "migration failing arm names the leftover original (#1254)" \
-    "$LIB" -Fq 'the original at $_opk_src could not be removed'
+    "$LIB" -Fq 'the original at $_opk_src_disp could not be removed'
+check_live "shadow-binary FAILED log row pinned (pr-01307 a A3)" \
+    "$LIB" -Fq 'user-local opencode binary removal FAILED'
+check_live "migration FAILED log row pinned (pr-01307 a A3)" \
+    "$LIB" -Fq 'source removal FAILED rc=$_opk_rm_rc'
 
 # --- #1075 Tier A: the DD_MIG_FAILLIST render (collapse-not-delete) ---------------
 # The pr-01078 ledger line's "LF leg" naming was corrected by the wave's
