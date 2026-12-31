@@ -20,8 +20,9 @@ one of them is restart-exposed:
 - **Sessions (tabs) run on stdio servers attached to their client
   process** (`serve --stdio --port 0`, spawned by the client at start).
   Their lifetime is the client's: the instance serving this
-  workspace's client booted 17:54:35Z, survived four daemon
-  replacements the same evening, and served a freshly opened tab at
+  workspace's client booted 17:54:35Z, survived the evening's three
+  daemon replacements and the unresolved 19:32 spawn, and served a
+  freshly opened tab at
   22:16:05Z. Tabs never trigger the dance and never suffer it — the
   maintainer's daily 2–3-tab workflow is structurally safe.
 - **Background shells (the harness background facility) are tracked
@@ -35,7 +36,7 @@ one of them is restart-exposed:
 
 ## The start dance
 
-The start dance — the service-ensure dance of the rule in
+The start dance — the mechanism of the restart rule in
 [agent/gates.md](../../agent/gates.md) — replaces the daemon on
 EVERY client start through the kit wrapper, regardless of directory
 — measured identically for the parent
