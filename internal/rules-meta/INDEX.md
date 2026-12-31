@@ -8,11 +8,11 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**258 metas · 253 active · 5 retired · 9 review-pending · next due 2027-01-05**
+**259 metas · 254 active · 5 retired · 10 review-pending · next due 2027-01-05**
 
 ## Actionable
 
-- **Review pending:** RM-0253, RM-0254, RM-0255, RM-0256, RM-0257, RM-0258
+- **Review pending:** RM-0253, RM-0254, RM-0255, RM-0256, RM-0257, RM-0258, RM-0259
 - **Amended — pending:** RM-0016 (2026-12-28), RM-0179 (2026-12-30), RM-0247 (2026-12-30)
 
 ## AGENTS.md
@@ -615,3 +615,4 @@
 | [RM-0226](0/2/2/RM-0226.md) | An env-assignment prefix steers the | active | approved | 1m | 2027-01-05 |
 | [RM-0227](0/2/2/RM-0227.md) | A seam variable a shared | active | approved | 1m | 2027-01-05 |
 | [RM-0247](0/2/4/RM-0247.md) | A stub PATH that REPLACES | active | **amended — pending** | 1m | 2027-01-27 |
+| [RM-0259](0/2/5/RM-0259.md) | Unit suites refuse a root run | active | **pending** | 1m | 2027-01-31 |

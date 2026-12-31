@@ -443,9 +443,10 @@ _out=$(HOME="$HOME_FIX" KIT_UPDATE_HOST="$KIT_HOST" OPK_UPDATE_CHECK=1 \
     pass "unwritable cache: second start also silent on stderr" ||
     fail "unwritable cache: second start leaked stderr: $(cat "$WORK/arm-stderr2")"
 # chmod-dependent arms (write-open failure, unreadable sed): mode bits
-# do not stop root, and the suite may run as root on some hosts — these
-# two arms are non-root only and say so when skipped (environment-
-# dependent pin, marked).
+# do not stop root, and a root run is refused by the harness guard
+# (#1302) -- these arms stay non-root only and say so when skipped
+# (environment-dependent pin, marked; the skip row is the residual
+# second layer for bypass-surface drives).
 if [ "$(id -u)" -ne 0 ]; then
     rm -rf "${HOME_FIX:?}" "${WORK:?}/kit"
     mkdir -p "$HOME_FIX/.cache/opencode-permissions-kit"

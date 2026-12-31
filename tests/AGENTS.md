@@ -47,6 +47,19 @@ review host):
   stay unguarded by design: fixture setup uses them heavily, they are
   not deletion, and a degenerate target fails on permissions for the
   non-root suite user. (RM-0003)
+- Unit suites refuse a root run: `lib/harness.sh` aborts loud on uid 0
+  at source time (issue #1302), before any pin or fixture executes; the
+  two harness-less suites (`test-sandbox-policy.sh`, which audits the
+  harness tree, and `test-harness.sh`, whose independence principle
+  keeps its main shell from sourcing the harness under test) carry the
+  same guard inline, and the coverage-floor check pins that every
+  `tests/unit/test-*.sh` sources the harness on a live dot-command line
+  or carries its own guard. The non-root premise of the
+  permission-verb exemption above is
+  enforced, not assumed (recorded damage shape: the #1252
+  pre-conversion through-link chmod under a root-run suite); the
+  #858/#859 uid-gated arms stay as the residual second layer for
+  bypass-surface drives. (RM-0259)
 - Scratch receivers in harness-sourcing suites register with the
   **work registry** (`WORK="$(work_new)"`,
   `F="$(work_new_file)"`, `work_register "$P"`,
