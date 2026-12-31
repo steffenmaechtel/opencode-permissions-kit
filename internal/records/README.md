@@ -2,8 +2,8 @@
 
 Frozen-after-implementation records documenting why the kit is built the
 way it is. Where wording differs from the code, the code wins. Status
-vocabulary: `implemented` (landed as described), `living` (a
-still-current reference, not history), `superseded` (kept only in the
+vocabulary: `implemented` (landed as described), `current` (still a
+live reference, not history), `superseded` (kept only in the
 archive).
 
 | Record | Topic | Status |
@@ -27,6 +27,7 @@ archive).
 | [restructure-docs.md](restructure-docs.md) | docs restructure: two-world split, birth-PR review cases | IMPLEMENTED |
 | [rootless-backend.md](rootless-backend.md) | rootless backends: provisioning + selection reference | CURRENT |
 | [opencode-2x.md](opencode-2x.md) | opencode 2.x compatibility: model, detection, open items | CURRENT |
+| [opencode-2x-service.md](opencode-2x-service.md) | the start dance, session servers, orphaned shells | CURRENT |
 | [opencode-permission-matching.md](opencode-permission-matching.md) | opencode permission matching (#391) | CURRENT |
 <!-- row above kept <=120 cols: the line-length ratchet budgets README's long table rows -->
 | [security-advisories.md](security-advisories.md) | advisory warnings: database, upstream watch, curation | CURRENT |

@@ -599,12 +599,15 @@ The invocation pattern (including the three-suite variant with
   into the same logs (PR #1306's e2e duty re-launched its pair
   directly after the cancellation notices). After the notice, check
   the process before acting — ps for the PID, the log's tail:
-  alive means wait, dead means re-run. The restart itself rides any
-  wrapper CLI invocation on the host — the service-ensure dance,
-  serve --service plus service stop — PR #1308's probe traced it
-  from both a stats call and a TUI start, while closing an
-  opencode restarts nothing (probed 2026-12-31; the protocol lives
-  in PR #1308's round comments and closing summary) (RM-0261)
+  alive means wait, dead means re-run. The restart itself rides
+  wrapper starts on the host — a client start, or a CLI call that
+  must ensure the service (PR #1308's probe traced both a stats
+  call spawning the daemon and a TUI start replacing a current
+  one) — while closing an opencode, a second CLI call against the
+  current daemon, and run-form invocations through non-current
+  binaries restart nothing (probed 2026-12-31; the protocol lives
+  in PR #1308's round comments and closing summary, and
+  internal/records/opencode-2x-service.md) (RM-0261)
 
 ## Executable bits, index modes, staging
 
