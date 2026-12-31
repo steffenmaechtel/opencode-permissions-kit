@@ -34,7 +34,7 @@ f86eb6b5b1ba1fa5b77561cd5eb89163963584c3b152b98050d33cd4361d2d02  files/opencode
 fc83abf8bcb8071621a3648c2281948a9c8def6bc5d6ca3d18ed84e8f59c846e  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
 1fbbac2966dfe61f99103b7f06acdc2cacfce68fab42fac4f49987b633cb6992  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
-63329d3e3008a38dc38eac38f9403fc27c1f5de0a637c63773c0dfb0d989b063  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
+5243eb766ce1ea4f6c00f943b626a9d946d8b91155d709a5aac29a30091d1413  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 8b2bdbe92f0eba2cc360a56218ceac409594230ac3cf3574f60a688cf9b757b7  files/opencode-permissions-kit-lib/sh/handover-core.sh
 11558b69a1dd4a42ad2e9d6aeca9001897c36c1e24a66344058fc2f4f5e14a74  files/opencode-permissions-kit-lib/sh/install-core.sh
 0498233537ec6527365bfdc99424fc345489fd8fe4b47dfb0784a0aa7ed5b7b3  files/opencode-permissions-kit-lib/sh/log.sh

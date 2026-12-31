@@ -4171,6 +4171,28 @@ else
     fail "git-protection removal: decline arm (out=$_gpu_out sudo=$(cat "$GPU_SUDO_LOG"))"
 fi
 
+# #1253 twin: the off delegation FAILING (rc != 0 — the core's drop
+# refusal exits 1 through exactly this path) must render the WARN twin
+# and the FAILED log row, never the success claim. The sudo stub records
+# argv and exits 1.
+printf '#!/bin/sh\nprintf '"'"'%%s\\n'"'"' "$*" >>"${GPU_SUDO_LOG:?}"\nexit 1\n' >"$WORK/gpu-bin/sudo"
+chmod 755 "$WORK/gpu-bin/sudo"
+: >"$WORK/gpu-opk"
+: >"$GPU_SUDO_LOG"
+_gpu_out=$(GPU_ANSWER=y UN_GP_INSTALL_CONF="$WORK/gpu-ic" UN_GP_OPK="$WORK/gpu-opk" \
+    _gpu_run || true)
+if printf '%s' "$_gpu_out" | grep -qF 'WARN: git-protection revert failed (git-protection off failed)' &&
+    printf '%s' "$_gpu_out" | grep -qF "re-run 'sudo opk git-protection off', or revert manually" &&
+    printf '%s' "$_gpu_out" | grep -qF 'log: git-protection: revert FAILED (git-protection off failed)' &&
+    ! printf '%s' "$_gpu_out" | grep -qF 'git-protection reverted (storage config dropped)' &&
+    grep -qF "sh $WORK/gpu-opk git-protection off" "$GPU_SUDO_LOG"; then
+    pass "git-protection removal: a failing off delegation renders the WARN twin, no success claim (#1253)"
+else
+    fail "git-protection removal: off-failed WARN arm (out=$_gpu_out sudo=$(cat "$GPU_SUDO_LOG"))"
+fi
+printf '#!/bin/sh\nprintf '"'"'%%s\\n'"'"' "$*" >>"${GPU_SUDO_LOG:?}"\nexit 0\n' >"$WORK/gpu-bin/sudo"
+chmod 755 "$WORK/gpu-bin/sudo"
+
 # --- #662 S3: kit-ownership gate on the fixed /usr/local/bin names ---------------
 # un_link_owned is the discriminator (functional, real symlinks in the
 # scratch): every era pointed INSIDE the kit library tree
