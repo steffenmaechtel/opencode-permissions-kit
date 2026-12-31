@@ -3926,10 +3926,10 @@ do_deploy_phase() {
         # (staged_write's [ -d ] refusal would abort the deploy phase
         # under set -e) nor the quiet custom-json keep below. Refuse the
         # read, skip loud, name the leaf and the recovery. A DANGLING
-        # link falls through to the fresh arm (when no opencode.json
-        # sits beside it — with one, the quiet custom-json keep below
-        # applies, the link buying nothing over a plain json file):
-        # there is nothing to read, and staged_write's mv replaces the
+        # link falls through to the fresh arm (when no regular
+        # opencode.json sits beside it — with one, the quiet custom-json
+        # keep below applies, the link buying nothing over a plain json
+        # file): there is nothing to read, and staged_write's mv replaces the
         # jsonc link (the pre-#1217 self-heal keeps working — the
         # adversarial principal cannot suppress the config permanently
         # with a dangling plant). The write side never needed a gate
