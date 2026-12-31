@@ -1832,6 +1832,51 @@ else
     fail "step-8a dir-target arm (out=$_i8w_out) (#1301 b V2)"
 fi
 rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
+# Q1 (#1301 c): the json leaf arm gets its own pin arms — the [ -e ]
+# wave changed both gates but only the jsonc leaf had fixtures. Arm 1:
+# a link whose target exists at opencode.json fires arm 3 loud. Arm 2:
+# a FIFO target exists in any form ([ -e ] follows) — the docs' "any
+# type" claim pinned beyond the regular and directory shapes.
+printf 'victim-json\n' >"$_i8w/victim.json"
+ln -s "$_i8w/victim.json" "$_i8w/home/opencode/.config/opencode/opencode.json"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" |
+    grep -qF 'log: agent config skipped: opencode.json is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED'; then
+    pass "step-8a json leaf gate: a link whose target exists at opencode.json skips loud (#1301 c)"
+else
+    fail "step-8a json leaf arm (out=$_i8w_out) (#1301 c)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.json"
+# The [ -e ] half needs a NON-regular target at the json leaf too: a
+# regular victim passes [ -f ] and would not discriminate the gate's
+# second leg (the sabotage cycle proved exactly that). The dir-target
+# fixture at opencode.json fires only under [ -e ]; under [ -f ] the
+# chain falls to the fresh arm and ELIF-FRESH appears.
+ln -s "$_i8w/dirtarget" "$_i8w/home/opencode/.config/opencode/opencode.json"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" |
+    grep -qF 'log: agent config skipped: opencode.json is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED'; then
+    pass "step-8a json leaf dir-target: arm 3 gates on target existence, not regularity (#1301 c)"
+else
+    fail "step-8a json leaf dir-target arm (out=$_i8w_out) (#1301 c)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.json"
+mkfifo "${_i8w:?}/fifotarget"
+ln -s "$_i8w/fifotarget" "$_i8w/home/opencode/.config/opencode/opencode.jsonc"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -qF 'is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED' &&
+    test -p "$_i8w/fifotarget"; then
+    pass "step-8a fifo-target link: an existing non-regular target skips loud (any-type claim pinned) (#1301 c)"
+else
+    fail "step-8a fifo-target arm (out=$_i8w_out) (#1301 c)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
 _i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
 if printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
     ! printf '%s\n' "$_i8w_out" | grep -q 'is a symlink'; then

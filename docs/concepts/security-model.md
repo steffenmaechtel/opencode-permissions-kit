@@ -551,12 +551,14 @@ Operational notes:
   copy, a `[ -L ]`+`[ -e ]` pair on the config leaves in step-8a, the
   walker walk including the final component for the mkcert CA leaf)
   — a planted leaf link whose target exists skips the arm loud as
-  user-managed, the #1167 family idiom; a dangling config-leaf link
-  still falls through to the step-8a fresh arm, whose staged_write
-  mv replaces the link (the config self-heal keeps working —
+  user-managed, the #1167 family idiom; a dangling opencode.jsonc
+  link still falls through to the step-8a fresh arm, whose
+  staged_write mv replaces it (the config self-heal keeps working —
   pr-01301 a V1; with a regular opencode.json sitting beside it the
   chain keeps that file as user-authored instead — the pre-existing
-  keep semantics, no link advantage). The harm was contained
+  keep semantics, no link advantage). A dangling opencode.json link
+  is left standing by the same arm (it installs jsonc beside it and
+  the link suppresses nothing). The harm was contained
   throughout: both backup destinations are dev/root-owned (no
   agent-readable landing), wrong-content integrity only.
 - **TMPDIR-rooted scratch re-open windows:** the root-run passes stage
