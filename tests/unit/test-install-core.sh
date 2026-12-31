@@ -2055,6 +2055,34 @@ if printf '%s\n' "$_O372D1C_OUT" | grep -qF 'SUDO: rm -rf' &&
 else
     fail "move-mode happy path must still remove the source (out=$_O372D1C_OUT) (pr-00429 b D1)"
 fi
+# #1254: the source leg observes its rc — a failing sudo rm (stub refuses
+# exactly the rm call, the other legs echo through) must warn naming the
+# leftover original, must NOT print the MOVED claim, and must leave the
+# dev-side source in place as recovery material.
+_O372M4_OUT=$(
+    DEV_HOME="$_O372W/dev" OPENCODE_USER=oc _opk_ag=m sh -c '
+        . "$1"
+        dev_home_sane() { return 0; }
+        agent_home_sane() { return 0; }
+        sudo() {
+            [ "$1" = rm ] && return 1
+            echo "SUDO: $*"
+        }
+        ui_warn() { echo "warn: $*"; }
+        ui_success() { echo "success: $*"; }
+        ui_info() { :; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        _opk_migrate_one .agents
+    ' _ "$_O372W/migrate-one.sh" 2>&1
+)
+if printf '%s\n' "$_O372M4_OUT" | grep -qF 'warn: agent resources copied, but the original at' &&
+    ! printf '%s\n' "$_O372M4_OUT" | grep -qF 'success: agent resources MOVED' &&
+    [ -f "$_O372W/dev/.agents/skill-a/SKILL.md" ]; then
+    pass "move mode + failing source leg: warn names the leftover original, no MOVED claim (#1254)"
+else
+    fail "failing source-leg arm broken (out=$_O372M4_OUT) (#1254)"
+fi
 # The baseline phase's marker is the `SUDO: find` echo again (#885 b R1):
 # the walks' resolve runs through sudo (the acts' privilege context), so
 # the echo-sudo stub captures a non-empty base and the walk statements
@@ -5183,10 +5211,91 @@ if [ -n "$_rsb_src" ]; then
     else
         fail "shadow-binary ESC drive broken (rc=$_rsb_rc out=$(printf '%s' "$_rsb_out" | tr -d '\000-\037\177')) (#1075 Tier A)"
     fi
+    # #1254: the rm's rc rides the rows — a failed removal (sudo stub
+    # refusing) must not print the removal claim, must warn with the
+    # backup named, and must return 0 (the install continues; the backup
+    # stands). Same extraction drive as the success arm above; the scrub
+    # needle re-derives from the same ESC-bearing candidate.
+    _rsb_rc=0
+    _rsb_out=$(sh -c '
+        eval "$1"
+        BACKUP_DIR="$2"
+        log() { :; }
+        _bk_fail() { printf "bk_fail: %s\n" "$*"; }
+        sudo() { return 1; }
+        remove_shadow_binary "$3"
+    ' _ "$_rsb_src" "$_rsb_w/bk" "$_rsb_w/ho$(printf '\033')st/.opencode/bin/opencode" 2>&1) || _rsb_rc=$?
+    if [ "$_rsb_rc" -eq 0 ] &&
+        printf '%s' "$_rsb_out" | grep -qF "could not remove the user-local copy: $_rsb_w/ho?st/.opencode/bin/opencode" &&
+        ! printf '%s' "$_rsb_out" | grep -qF "Removed user-local copy" &&
+        [ -f "${_rsb_w:?}/bk/opencode-binary" ]; then
+        pass "shadow-binary: a failed removal warns with the backup named, never claims it, install continues (#1254)"
+    else
+        fail "shadow-binary failing arm broken (rc=$_rsb_rc out=$(printf '%s' "$_rsb_out" | tr -d '\000-\037\177')) (#1254)"
+    fi
     rm -rf "${_rsb_w:?}"
 else
     fail "remove_shadow_binary extractable (#1075 Tier A drive skipped)"
 fi
+
+# --- #1254: the legacy cli name removal rides its rc (install arm) ---------------
+# The kit_link_owned then-arm used to run a bare sudo rm: a failure aborted
+# the install silently under set -eu. Span-extract the block (the #1073
+# shape, rc-guarded at every leg) and drive both arms — the source bytes
+# flow through argv (eval "$2"), never through the quoted body — comment
+# text inside a single-quoted shell string carries no apostrophe there.
+_ilc_start="$(grep -nF 'if kit_link_owned /usr/local/bin/opencode-permissions-kit; then' "$LIB" | head -1 | cut -d: -f1)" || true
+_ilc_rel=""
+_ilc_src=""
+if [ -n "$_ilc_start" ]; then
+    _ilc_rel="$(sed -n "${_ilc_start},\$p" "$LIB" | grep -nm1 '^    fi$' | cut -d: -f1)" || true
+fi
+if [ -n "$_ilc_start" ] && [ -n "$_ilc_rel" ]; then
+    _ilc_src="$(sed -n "${_ilc_start},$((_ilc_start + _ilc_rel - 1))p" "$LIB")"
+fi
+if [ -n "$_ilc_src" ] && printf '%s' "$_ilc_src" | grep -qF 'legacy cli removal FAILED'; then
+    pass "legacy cli block extractable with the guard rows (#1254)"
+    _ilc_run() {
+        sh -c '
+            _ilc_sudo_rc="$1"
+            kit_link_owned() { return 0; }
+            sudo() { return "$_ilc_sudo_rc"; }
+            ui_warn() { printf "warn: %s\n" "$*"; }
+            ui_detail() { :; }
+            log() { printf "log: %s\n" "$*"; }
+            eval "$2"
+        ' run-ilc "$1" "$_ilc_src" 2>&1
+    }
+    _ilc_fail="$(_ilc_run 1 || true)"
+    _ilc_ok="$(_ilc_run 0 || true)"
+    if printf '%s\n' "$_ilc_fail" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit could not be removed — left in place (non-fatal cleanup)' &&
+        printf '%s\n' "$_ilc_fail" | grep -qF 'log: legacy cli removal FAILED: left in place' &&
+        ! printf '%s\n' "$_ilc_fail" | grep -qF 'log: legacy cli name removed'; then
+        pass "legacy cli: a failed removal warns and never claims it, the install continues (#1254)"
+    else
+        fail "legacy cli failing arm broken (out=$(printf '%s' "$_ilc_fail" | tr -d '\000-\037\177')) (#1254)"
+    fi
+    if printf '%s\n' "$_ilc_ok" | grep -qF 'log: legacy cli name removed' &&
+        ! printf '%s\n' "$_ilc_ok" | grep -qF 'legacy cli removal FAILED'; then
+        pass "legacy cli: the success arm keeps its outcome row, no false warn (#1254)"
+    else
+        fail "legacy cli success arm broken (out=$(printf '%s' "$_ilc_ok" | tr -d '\000-\037\177')) (#1254)"
+    fi
+else
+    fail "legacy cli block extractable (#1254 drive skipped)"
+fi
+check_live "legacy cli install rm rides its rc (#1254)" \
+    "$LIB" -Fq 'if sudo rm -f /usr/local/bin/opencode-permissions-kit; then'
+check_live "shadow-binary install rm rides its rc (#1254)" \
+    "$LIB" -Fq 'if sudo rm -f "$1"; then'
+check_live "shadow-binary failing arm warns with the backup named (#1254)" \
+    "$LIB" -Fq 'could not remove the user-local copy: $_rsb_disp'
+check_live "migration source leg observes its rc (#1254)" \
+    "$LIB" -Fq 'sudo rm -rf "${_opk_src:?}" || _opk_rm_rc=$?'
+check_live "migration MOVED row gated on the observed rc (#1254)" \
+    "$LIB" -Fq 'if [ "$_opk_ag" = m ] && [ "$_opk_rm_rc" -eq 0 ]; then'
+check_live "migration failing arm names the leftover original (#1254)" \
+    "$LIB" -Fq 'the original at $_opk_src could not be removed'
 
 # --- #1075 Tier A: the DD_MIG_FAILLIST render (collapse-not-delete) ---------------
 # The pr-01078 ledger line's "LF leg" naming was corrected by the wave's

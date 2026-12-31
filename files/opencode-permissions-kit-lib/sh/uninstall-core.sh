@@ -722,7 +722,16 @@ kit-owned lines only; your own entries stay)" "n")" = "y" ]; then
                     log "wsl browser bridge removal FAILED (helper or staging mktemp failed)"
                 fi
             else
-                sudo rm -rf /usr/local/lib/opencode-permissions-kit/wsl
+                # The rm's rc rides a WARN row (#1254): the stand-in tree
+                # removal is best-effort cleanup, and uninstall runs without
+                # set -e — a failed rm used to vanish silently behind the
+                # wsl.conf hint rows. The library removal below still
+                # retires the tree.
+                if ! sudo rm -rf /usr/local/lib/opencode-permissions-kit/wsl; then
+                    echo "WARN: could not remove /usr/local/lib/opencode-permissions-kit/wsl (left in place;""\
+ the library removal below retires it)" >&2
+                    log "wsl stand-in tree removal FAILED (left in place)"
+                fi
                 echo "wsl.conf left untouched — remove the kit block yourself (WSL never"
                 echo "warns about it; no 'wsl --shutdown' needed). It spans these lines:"
                 # CRLF pass (#968 W12) + ERE alternation: the old BRE

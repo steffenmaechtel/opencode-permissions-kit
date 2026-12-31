@@ -295,8 +295,16 @@ update_redeploy_cli_links() {
         log "cli symlink SKIPPED: /usr/local/bin/opk not kit-owned (or the ownership gate was unavailable)"
     fi
     if kit_link_owned /usr/local/bin/opencode-permissions-kit; then
-        sudo rm -f /usr/local/bin/opencode-permissions-kit
-        log "legacy cli name removed"
+        # The rm's rc rides the row (#1254): a failed removal aborted the
+        # update silently under set -eu while the log claimed the removal —
+        # non-fatal cleanup, warn and continue instead.
+        if sudo rm -f /usr/local/bin/opencode-permissions-kit; then
+            log "legacy cli name removed"
+        else
+            ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit could not be removed""\
+ — left in place (non-fatal cleanup)"
+            log "legacy cli removal FAILED: left in place"
+        fi
     else
         ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned""\
  (or the ownership gate was unavailable) — left untouched"
@@ -347,9 +355,17 @@ update_redeploy_xdg_shim() {
         # The binary opens without one — same stand-back as the
         # real-xdg heal below; only a kit-owned link is ever removed.
         if [ -L /usr/local/bin/xdg-open ] && [ "$_xds_kit" = 1 ]; then
-            sudo rm -f /usr/local/bin/xdg-open
-            ui_detail "xdg-open fallback removed: opencode ${_xds_trip} opens without one (>= $XDG_SHIM_FIX_VERSION)"
-            log "xdg-open shim removed: opencode $_xds_trip >= $XDG_SHIM_FIX_VERSION needs no fallback"
+            # The rm's rc rides the rows (#1254): a failed removal aborted
+            # the update silently (set -eu) while the rows claimed it — the
+            # leftover shim is stale but functional, warn and continue.
+            if sudo rm -f /usr/local/bin/xdg-open; then
+                ui_detail "xdg-open fallback removed: opencode ${_xds_trip} opens without one (>= $XDG_SHIM_FIX_VERSION)"
+                log "xdg-open shim removed: opencode $_xds_trip >= $XDG_SHIM_FIX_VERSION needs no fallback"
+            else
+                ui_warn "xdg-open fallback could not be removed — left in place (stale; opencode opens without it)""\
+ — remove by hand if unwanted"
+                log "xdg-open shim removal FAILED: /usr/local/bin/xdg-open left in place"
+            fi
         else
             log "xdg-open shim withheld: opencode ${_xds_trip:-<unparsed>} opens without one (>= $XDG_SHIM_FIX_VERSION)"
         fi
@@ -376,9 +392,18 @@ update_redeploy_xdg_shim() {
         # the stub arms, so marker=1 means the real walker can answer;
         # without it the shim stays.
         if [ "${_upd_bb_sourced:-0}" = 1 ] && xdg_open_real_exists; then
-            sudo rm -f /usr/local/bin/xdg-open
-            ui_detail "xdg-open fallback removed: a real xdg-open on PATH took over"
-            log "xdg-open shim removed: real xdg-open present on PATH"
+            # The rm's rc rides the rows (#1254): a failed removal aborted
+            # the update silently (set -eu) while the rows claimed it — the
+            # leftover shim sits ahead of the real xdg-open on PATH, so the
+            # warn names the surviving shadow.
+            if sudo rm -f /usr/local/bin/xdg-open; then
+                ui_detail "xdg-open fallback removed: a real xdg-open on PATH took over"
+                log "xdg-open shim removed: real xdg-open present on PATH"
+            else
+                ui_warn "xdg-open fallback could not be removed — left in place and still shadows""\
+ the real xdg-open on PATH; remove by hand"
+                log "xdg-open shim removal FAILED: /usr/local/bin/xdg-open left in place (shadows the real xdg-open)"
+            fi
         else
             ui_detail "xdg-open fallback active: /usr/local/bin/xdg-open -> $_lib_disp/bin/xdg-open"
             log "xdg-open shim active: /usr/local/bin/xdg-open"
