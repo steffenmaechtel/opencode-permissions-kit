@@ -91,6 +91,19 @@ E 'mkdir -p /home/dev/.config/opencode && printf "%s\n" "{\"model\":\"dummy\"}" 
 E 'mkdir -p /home/dev/.agents/skills/my-skill /home/dev/.claude/skills/claude-skill && printf "name: my-skill\n---\nbody\n" > /home/dev/.agents/skills/my-skill/SKILL.md && printf "name: claude-skill\n---\nbody\n" > /home/dev/.claude/skills/claude-skill/SKILL.md && printf "agent-notes\n" > /home/dev/.agents/notes.md && printf "oauth-credentials" > /home/dev/.claude/.credentials.json && chmod 700 /home/dev/.agents /home/dev/.claude && chmod 600 /home/dev/.agents/skills/my-skill/SKILL.md /home/dev/.claude/skills/claude-skill/SKILL.md'
 
 echo ""
+echo "--- 2z. LLM hygiene canary: no provider credentials in the container ---"
+# A real LLM call needs a prompt arm AND provider credentials. The run
+# arm below (12e.3) is pinned to a nonexistent model and 12r trips on
+# spent tokens — but neither helps if credentials ever leak INTO this
+# container (E2E_RUN_ARGS mounts, docker -e). No auth.json under any
+# home (the credential store `auth login` writes, 1.x and 2.x alike)
+# and no provider API key in the environment may exist here, ever.
+check "2z canary: no auth.json under any container home" \
+    E 'for d in /root /home/*; do if [ -e "$d/.local/share/opencode/auth.json" ]; then exit 1; fi; done'
+check "2z canary: no provider API key in the container env" \
+    E 'n=$(env | grep -cE "^(ANTHROPIC|OPENAI|OPENROUTER|GOOGLE|GROQ|MISTRAL|DEEPSEEK|XAI|ZAI|ZHIPU|AZURE|OPENCODE)_API_KEY="); test "$n" -eq 0'
+
+echo ""
 echo "--- 1c. ddev migration fixtures (fake ddev + dev registry, issue #15) ---"
 # The fake ddev (tests/e2e/fake-ddev) answers the version gate, records
 # every call + the .ddev owner at call time, exports dump files, and fails
@@ -1414,10 +1427,14 @@ check "wrapper serve: sudoers keep OPENCODE_SERVER_PASSWORD across sudo (command
 echo "--- 12e.3 wrapper headless run (orchestrators: cezar, CI, eval harnesses — issue #42) ---"
 # Orchestrators spawn `opencode run` from git worktrees / temp checkouts
 # and parse stdout (`--format json`). The wrapper must neither refuse the
-# non-project CWD nor print the banner on stdout. Without auth the binary
-# errors quickly on stderr — the wrapper contract is about stdout staying
-# machine-clean, which holds either way.
-E 'cd /tmp && timeout 30 /usr/local/bin/opencode run --format json "say ok" > /tmp/wrapper-run.out 2> /tmp/wrapper-run.err; true'
+# non-project CWD nor print the banner on stdout. The model is pinned to
+# a provider that cannot exist, so opencode fails in LOCAL model
+# resolution (1.x and 2.x alike) before any provider is contacted — the
+# arm makes no real LLM call, with or without credentials. Without auth
+# it still errors quickly on stderr; stdout stays machine-clean either
+# way (the contract under test). 2z canaries the credential leak-in,
+# 12r trips on any spent tokens.
+E 'cd /tmp && timeout 30 /usr/local/bin/opencode run --format json -m no-such-provider/no-such-model "say ok" > /tmp/wrapper-run.out 2> /tmp/wrapper-run.err; true'
 check_fail "wrapper run from non-project dir: no project-dir refusal" \
     E 'grep -q "cannot be started here" /tmp/wrapper-run.out /tmp/wrapper-run.err'
 check_fail "wrapper run: no SECURED banner on stdout" \
@@ -2177,6 +2194,21 @@ check "12q: #653 W2 — a classic registration pointer renders its drift row" \
     E 'chmod 664 /var/www/vhosts/wt2-cl/.git/worktrees/wt/gitdir && opk status >/tmp/gh-w2-clg.log 2>&1; grep -qF "/var/www/vhosts/wt2-cl/.git/worktrees/wt/gitdir — group-writable" /tmp/gh-w2-clg.log; _rc=$?; chmod 644 /var/www/vhosts/wt2-cl/.git/worktrees/wt/gitdir; test $_rc -eq 0'
 E 'rm -rf /var/www/vhosts/wt2-cl /var/www/vhosts/perm-check/pt-sub /tmp/gh-pt-*.log /tmp/gh-w2-*.log'
 E 'rm -rf /tmp/gp-update-test /tmp/gp-*.log'
+
+echo ""
+echo "--- 12r. LLM hygiene tripwire: the suite burned zero LLM tokens ---"
+# The wrapper `run` arm (12e.3) prompts opencode. These rows prove the
+# whole suite made NO real model call: the wrapper identity's own usage
+# stats must show zero tokens. Two zero shapes are legitimate (empty DB:
+# stats prints "no activity in this range"; session rows without usage:
+# the summary reads "0 tokens") — both green. Any nonzero tokens figure
+# reds the tripwire; a stats-output drift that renders neither shape
+# reds the visibility row loudly instead of passing green.
+E '/usr/local/bin/opencode stats >/tmp/llm-tripwire.out 2>&1 || true'
+check "12r tripwire: stats output shape recognized (visibility)" \
+    E 'grep -qE "no activity in this range|[0-9.]+[a-z]? tokens?" /tmp/llm-tripwire.out'
+check "12r tripwire: exactly 0 tokens burned (no real LLM call)" \
+    E '! grep -oE "[0-9.]+[a-z]? tokens?" /tmp/llm-tripwire.out | grep -qvE "^0 tokens?$"'
 
 echo ""
 echo "--- 13. Uninstall & cleanup verification ---"
