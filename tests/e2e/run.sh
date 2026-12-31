@@ -2198,17 +2198,20 @@ E 'rm -rf /tmp/gp-update-test /tmp/gp-*.log'
 echo ""
 echo "--- 12r. LLM hygiene tripwire: the suite burned zero LLM tokens ---"
 # The wrapper `run` arm (12e.3) prompts opencode. These rows prove the
-# whole suite made NO real model call: the wrapper identity's own usage
-# stats must show zero tokens. Two zero shapes are legitimate (empty DB:
-# stats prints "no activity in this range"; session rows without usage:
-# the summary reads "0 tokens") — both green. Any nonzero tokens figure
-# reds the tripwire; a stats-output drift that renders neither shape
-# reds the visibility row loudly instead of passing green.
+# whole suite made NO real model call: the wrapper identity's usage
+# stats must read zero tokens at suite end, on BOTH pinned generations
+# (the e2e-1x lane runs static 1.19.6). 1.x renders a boxed table whose
+# COST & TOKENS section always carries Input/Output/Cache rows — zero
+# state: each value reads 0; a real call reds via its nonzero figures.
+# 2.x renders either "no activity in this range" (fresh DB) or a `0
+# tokens` summary figure; any nonzero figure reds. A stats-output drift
+# that renders neither generation's shape reds the visibility row
+# loudly instead of passing green.
 E '/usr/local/bin/opencode stats >/tmp/llm-tripwire.out 2>&1 || true'
 check "12r tripwire: stats output shape recognized (visibility)" \
-    E 'grep -qE "no activity in this range|[0-9.]+[a-z]? tokens?" /tmp/llm-tripwire.out'
+    E 'grep -qE "no activity in this range|OVERVIEW|[0-9.]+[a-z]? tokens?" /tmp/llm-tripwire.out'
 check "12r tripwire: exactly 0 tokens burned (no real LLM call)" \
-    E '! grep -oE "[0-9.]+[a-z]? tokens?" /tmp/llm-tripwire.out | grep -qvE "^0 tokens?$"'
+    E 'f=/tmp/llm-tripwire.out; if grep -q "COST & TOKENS" "$f"; then grep -E "^│(Input|Output|Cache (Read|Write))" "$f" | grep -q . && ! grep -E "^│(Input|Output|Cache (Read|Write))" "$f" | grep -qvE " 0 │$"; else grep -q "no activity in this range" "$f" || grep -oE "[0-9.]+[a-z]? tokens" "$f" | grep -q "^0 tokens$"; fi'
 
 echo ""
 echo "--- 13. Uninstall & cleanup verification ---"
