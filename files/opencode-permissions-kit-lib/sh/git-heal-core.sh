@@ -904,10 +904,13 @@ _ghc_off_unset_kit() {
         if _ghc_devgit "$_ghouk_dev" "$_ghouk_home" \
             config -f "$_ghouk_f" --unset core.hooksPath; then
             # The list is display data (the caller renders it, never an
-            # operand): the carrier copy rides the scrub (#1263, the
-            # per-iteration idiom); the raw path stays every operand
-            # above (the read, the unset).
-            _ghouk_unsets_disp="$_ghouk_unsets_disp $(printf '%s' "$_ghouk_f" | tr -c 'A-Za-z0-9_./-' '?')"
+            # operand): the carrier twin derives per iteration (issue
+            # #1263, the uninstall _un_gh_f_disp mirror) — the NAMED
+            # twin keeps the site visible to the strict assignment-shape
+            # sweep the inline-per-append form dodged (#1309 a D3); the
+            # raw path stays every operand above (the read, the unset).
+            _ghouk_f_disp="$(printf '%s' "$_ghouk_f" | tr -c 'A-Za-z0-9_./-' '?')"
+            _ghouk_unsets_disp="$_ghouk_unsets_disp $_ghouk_f_disp"
         else
             _ghouk_ok=0
         fi
@@ -973,6 +976,10 @@ _git_heal_off() {
         fi
     done
     if [ -n "$_ghc_off_multi" ]; then
+        # Visible byte change vs the pre-#1263 row (#1309 a D2): the old
+        # accumulator rendered "in: path" (a leading space from
+        # accumulate-onto-empty); the ${# } strip mirrors the uninstall
+        # refusal row and renders "in:path".
         ui_error "git-heal: core.hooksPath defined more than once in:""\
 ${_ghc_off_multi_disp# } — refusing to unset (nothing changed)"
         ui_detail "(inspect with git config -f <file> --get-all core.hooksPath;"

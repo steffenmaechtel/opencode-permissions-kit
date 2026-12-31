@@ -2408,7 +2408,9 @@ check_live "git-heal arms the off-refusal rows with a home display copy (#1263)"
 check_live "git-heal arms the multi list with a display copy (#1263)" \
     "$CORE" -qF '_ghc_off_multi_disp="$_ghc_off_multi_disp $_ghc_off_f_disp"'
 check_live "git-heal arms the masked list with a display copy (#1263)" \
-    "$CORE" -qF '_ghouk_unsets_disp="$_ghouk_unsets_disp $(printf'
+    "$CORE" -qF '_ghouk_unsets_disp="$_ghouk_unsets_disp $_ghouk_f_disp"'
+check_live "git-heal arms the masked list with a per-iteration carrier twin (#1263, the uninstall _un_gh_f_disp mirror — the named twin is the strict assignment-shape sweep's site, #1309 a D3)" \
+    "$CORE" -qF '_ghouk_f_disp="$(printf'
 check_live "git-heal on-refusal primary row renders the home twin (#1263)" \
     "$CORE" -qF 'git config -f $_ghc_on_home_disp/.gitconfig --get-all core.hooksPath'
 check_live "git-heal on-refusal XDG row renders the home twin (#1263)" \

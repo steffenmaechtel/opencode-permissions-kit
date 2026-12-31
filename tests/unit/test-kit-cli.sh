@@ -608,6 +608,8 @@ check_live "openchamber settings non-regular row renders the settings twin (#126
     -qF 'settings pin not checked: $_oc_settings_disp is not a regular file'
 check_live "openchamber leftover settings row renders the settings twin (#1263)" "$OCCORE" \
     -qF 'settings pin: \"opencodeBinary\" in $_oc_settings_disp'
+check_live "openchamber leftover bin detail row renders the home twin (#1263, #1309 a C1)" "$OCCORE" \
+    -qF 'ui_detail "  $_oc_home_disp/.opencode/bin/$_ocn"'
 check_live "openchamber survivor row renders the list twin (#1263)" "$OCCORE" \
     -qF 'bypass binaries survived removal:${_oc_bins_left_disp}'
 check_live "openchamber settings success row renders the settings twin (#1263)" "$OCCORE" \
