@@ -281,7 +281,19 @@ For each issue in the batch:
      (splitting keeps each PR in low tier), OR a staged dependency
      (one slice must land first), OR the maintainer's steering wish
      (partial landing, risk isolation, an open design fork that
-     must not block the rest). Census: full site list via grep,
+     must not block the rest). The non-shipped trigger is bounded
+     by its own rationale, not its letter: it fires only when a
+     candidate split would actually put each PR's non-shipped
+     share under the tier line — splitting is what buys the low
+     tier. A wave inside the ~900 one-PR band whose non-shipped
+     share stays over ~150 in every partition — a
+     shipped-dominated wave with a heavy pin share, a single-suite
+     tests wave, a census guard alone over ~150 — meets the letter
+     without the rationale and stays B; "the non-shipped part
+     dominates" is not the test, a tests-only wave under the band
+     is one PR (opk-agent-feedback#546, two sessions: the #1264
+     pin-heavy shipped wave, the #1282 tests-only wave). Census:
+     full site list via grep,
      grouped by topic/file (deep per-site verification only as
      samples — implementer waves re-verify in their review rounds).
      Then a split plan: partition by pin family / shared idiom
@@ -467,7 +479,11 @@ discovers one more sibling. The review findings of a running wave
 collect as work orders — they are census evidence, not a failure.
 Validated end-to-end on #1141: the warm wave deposited the census
 (all patterns from every layer, angle-saturated), the partition ran
-as three waves, the class closed.
+as three waves, the class closed. A small flood's one-time
+partition may be the single wave over the definitive census — the
+sizing rule governs the drain like any wave, and the non-shipped
+trigger applies there by its rationale too: one wave when no split
+would buy the low tier (opk-agent-feedback#546).
 
 ## Implementer-wave duties over a triaged issue
 

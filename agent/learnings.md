@@ -297,7 +297,27 @@ intuitive embedded-newline operand silently builds the wrong fixture
 — its plausible-looking output can flip a verdict to REFUTED. Build
 embedded newlines via a variable (`NL=$(printf '\nX'); NL=${NL%X}`)
 and verify the fixture itself with `od -c`/`cat -A` before reading
-its output (PR #657 round a S3, #659).
+its output (PR #657 round a S3, #659). And a probe environment
+must contain the tool it claims before a verdict derives from its
+output — the sibling of the fixture rule above, content there,
+environment here: a PATH-injected stub that silently fails to
+engage (a stale scratch path in the prefix; a stub function
+defined before the lib is sourced, which the lib's own definition
+silently replaces) runs against the real binaries, and the result
+is byte-indistinguishable from a clean green run — rc 0, zero
+FAILs, a zero count that is correct behavior for the wrong run.
+Assert the injection first: the stub dir exists, `command -v <tool>`
+resolves the stub under the probe PATH (or a canary artifact the
+stub leaves), and function stubs are defined after the lib is
+sourced; on the fixture side, the measured artifact must CARRY the
+fixture's contribution — the census output contains the seeded
+file's row — before an rc over the run means anything. The same
+family extends trust-the-file to GENERATED files: a mirror copy
+patched by sed is read back (grep the patched line) before it
+executes, a dropped opening quote producing an rc-2 garbage parse
+caught exactly there (opk-agent-feedback#113, three sessions: PR
+#858 rounds a/b, PR #1144 cycle M6, PR #1293 round a C1; 2026-11
+→ 2026-12).
 An environment-dependent RED that appears while a non-default
 environment (TMPDIR, PATH, GIT_CONFIG_*) is active on the chain is
 re-derived once under the DEFAULT environment before any external

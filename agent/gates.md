@@ -327,6 +327,23 @@ see the wipe by construction. Corollary: an `--amend` that commits
 nothing new after an edit you believe you made means the edit was
 already wiped — grep before amending.
 
+The verification needle's own quoting is part of the content check:
+a needle written in double quotes is destroyed by the shell before
+grep runs — $var fragments expand (an unset variable reads empty),
+backslash doubles collapse one level, \$ folds to $ — and the
+zero-match count then rc-1s the restore chain with the restore
+itself perfectly fine, the opk-agent-feedback#86 manifestation hit
+through the pattern instead of the chain shape; the vacuous
+direction is its sibling, a collapsed needle that happens to match
+something silently false-verifies. Verify-grep needles carry no
+interpolation: single-quote them — anything the shell must touch
+(backslash gymnastics, expansions) belongs in a python heredoc, the
+form the mutation step already uses — or skip the pattern entirely
+for the strongest form, byte-identity against the securing commit:
+`cmp <(git show HEAD:"$S") "$S"` needs no escaping at all and
+subsumes the grep (opk-agent-feedback#315, three sessions: PR #1078
+cycles E/F, PR #1159 fix wave b, PR #1289 round a cycle S1).
+
 The cycle's own assertions are DERIVED at cycle-build time, never
 drafted from memory of the wave's prose: the red-discriminator
 string comes from the pin's FAIL branch — the suite source's own
@@ -349,6 +366,28 @@ harness row — each leaving the tree mutated past the break for the
 interrupted-cycle recovery; the corrected cycles, strings taken from
 the suite source, completed first try (opk-agent-feedback#252, three
 sessions: PR #1017, pr-01143, pr-01187 round a cycle S3).
+
+That derivation is FORCED at cycle-build, never merely known: the
+rule above sat loaded in context while its instances still drafted
+from memory, so the forcing is mechanical — the bytes a read
+produces are quoted into the cycle script as its derived artifact,
+never typed from working memory holding the wave's own pin text.
+Both sides of the read catch a shape the memory draft produces.
+From the suite SOURCE: a check-family pin (check_live/check_absent,
+the #460 shapes) carries no fail() literal at all — its FAIL row's
+message is the check call's desc argument, so the read targets the
+call site's desc, and the desc renders on the PASS row too: a
+discriminator that cannot tell the two rows apart is wrong at a
+second axis. From the red run's LOG: the summary and verdict lines
+carry their own spelling ("Failed: 3", capital F only — a
+remembered "FAILED" matches nothing), and the FAIL row holds the
+rendered bytes that catch the typo class, the source known and the
+typing wrong (`got=` for the suite's `out=`, a dot for a slash) —
+grep the FAIL row out of the captured log into a variable and
+assert on that, and the bytes are provably the rendered ones
+(opk-agent-feedback#494, four sessions: PR #1251 fix wave a cycle
+3, PR #1256 round a cycle D, PR #1289 round a cycle S1, PR #1293
+rounds a/b).
 
 The MUTATION's target bytes get the same derivation — from the
 file's on-disk bytes, never from memory of the edit: `make fmt`
@@ -527,6 +566,21 @@ The invocation pattern (including the three-suite variant with
   written for an interactive shell, where `wait` blocks the human —
   an agent following them verbatim is the recorded stumble.
   (opk-agent-feedback#235, three sessions) (RM-0252)
+
+- A background e2e run carries NO explicit timeout parameter: the
+  harness's explicit-timeout maximum is 10 minutes, below `make
+  e2e`'s local parallel-contention runtime (over 10 minutes
+  locally against a ~6-minute CI lane on the same tree) — a
+  budgeted run is SIGTERM'd mid-suite (exit 143; the log tail ends
+  at "make: *** Terminated" with no summary), and the kill is
+  notification-silent in the background form: no completion notice
+  arrives for the killed run, the log tail is the only evidence.
+  The response is a re-run without the parameter — never a larger
+  budget, the maximum already undershoots the runtime — and not
+  first an investigation of external killers: the budget boundary
+  produces the same exit-143 signature an external kill would
+  (opk-agent-feedback#133, two sessions: PR #875 round b, PR #1306
+  wave's e2e duty) (RM-0260)
 
 ## Executable bits, index modes, staging
 
