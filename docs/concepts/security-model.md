@@ -547,11 +547,14 @@ Operational notes:
   and its re-render backup (a planted config leaf classified and
   copied the target's content), and the mkcert CA-leaf classification
   (whose silent trip skipped the whole provisioning block). All three
-  leaf-gate before reading now (`sudo test -L` for the loop, the
-  walker walk including the final component for the other two) — a
-  planted leaf link skips the arm loud as user-managed, the #1167
-  family idiom; the step-8a fresh arm's replace-a-dangling-link
-  behavior folds into the same skip. The harm was contained
+  leaf-gate before reading now (`sudo test -L` for the loop and its
+  copy, a bare `[ -L ]` pair on the config leaves in step-8a, the
+  walker walk including the final component for the mkcert CA leaf)
+  — a planted leaf link whose target exists skips the arm loud as
+  user-managed, the #1167 family idiom; a dangling config-leaf link
+  still falls through to the step-8a fresh arm, whose staged_write
+  mv replaces the link (the config self-heal keeps working —
+  pr-01301 a V1). The harm was contained
   throughout: both backup destinations are dev/root-owned (no
   agent-readable landing), wrong-content integrity only.
 - **TMPDIR-rooted scratch re-open windows:** the root-run passes stage

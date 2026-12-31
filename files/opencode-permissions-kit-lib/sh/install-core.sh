@@ -3915,19 +3915,31 @@ do_deploy_phase() {
  (staged-write.sh incomplete — fix: sudo opk update)."
         log "agent config skipped: symlink in the parent chain of /home/opencode/.config/opencode""\
  — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
-    elif [ -L /home/opencode/.config/opencode/opencode.jsonc ] ||
-        [ -L /home/opencode/.config/opencode/opencode.json ]; then
-        # Leaf gate (issue #1217, the #1167 read-gate family): the
-        # classification legs below, the kit-marker grep and the re-render
-        # backup all READ the config leaf — a planted link classifies and
-        # copies the link TARGET's content (root-owned backup, wrong
-        # content). Refuse the read, skip loud: the write side never needed
-        # this gate (staged_write's mv replaces a link, never follows), and
-        # the fresh arm's replace-a-dangling-link behavior folds into the
-        # same user-managed skip.
-        ui_warn "an agent config leaf (opencode.jsonc / opencode.json) is a symlink — agent config NOT (re)installed""\
- (user-managed link; the kit never reads through it)."
-        log "agent config skipped: a config leaf in /home/opencode/.config/opencode is a symlink (user-managed)"
+    elif [ -L /home/opencode/.config/opencode/opencode.jsonc ] &&
+        [ -f /home/opencode/.config/opencode/opencode.jsonc ]; then
+        # Leaf gates (issue #1217, the #1167 read-gate family; shaped by
+        # pr-01301 a V1/V2): the classification legs below, the kit-marker
+        # grep and the re-render backup all READ the config leaf — a
+        # planted link whose TARGET exists would classify and copy the
+        # link target's content. Refuse the read, skip loud, name the
+        # leaf and the recovery. A DANGLING link falls through to the
+        # fresh arm: there is nothing to read, and staged_write's mv
+        # replaces the link (the pre-#1217 self-heal keeps working — the
+        # adversarial principal cannot suppress the config permanently
+        # with a dangling plant). The write side never needed a gate
+        # (staged_write's mv replaces a link, never follows).
+        ui_warn "the agent config leaf /home/opencode/.config/opencode/opencode.jsonc is a symlink to an existing file""\
+ — agent config NOT (re)installed (the kit never reads through it).""\
+ Remove the link (or replace it with your config) and re-run the install."
+        log "agent config skipped: opencode.jsonc is a symlink to an existing file""\
+ (user-managed; the kit never reads through it)"
+    elif [ -L /home/opencode/.config/opencode/opencode.json ] &&
+        [ -f /home/opencode/.config/opencode/opencode.json ]; then
+        ui_warn "the agent config leaf /home/opencode/.config/opencode/opencode.json is a symlink to an existing file""\
+ — agent config NOT (re)installed (the kit never reads through it).""\
+ Remove the link and re-run the install."
+        log "agent config skipped: opencode.json is a symlink to an existing file""\
+ (user-managed; the kit never reads through it)"
     elif [ ! -f /home/opencode/.config/opencode/opencode.jsonc ] &&
         [ ! -f /home/opencode/.config/opencode/opencode.json ]; then
         _oc_install_agent_config

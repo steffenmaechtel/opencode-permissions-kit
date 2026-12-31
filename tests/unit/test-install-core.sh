@@ -1775,23 +1775,41 @@ sed -n '/^    if ! agent_home_sane "\$OPENCODE_USER" \/home\/opencode\/.config\/
 } >"$_i8w/drive.sh"
 _i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
 if printf '%s\n' "$_i8w_out" |
-    grep -qF 'warn: an agent config leaf (opencode.jsonc / opencode.json) is a symlink' &&
+    grep -qF 'is a symlink to an existing file — agent config NOT (re)installed' &&
     printf '%s\n' "$_i8w_out" |
-    grep -qF 'log: agent config skipped: a config leaf' &&
+    grep -qF 'log: agent config skipped: opencode.jsonc is a symlink to an existing file' &&
+    printf '%s\n' "$_i8w_out" |
+    grep -qF 'Remove the link (or replace it with your config) and re-run the install.' &&
     ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
     ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED' &&
     ! printf '%s\n' "$_i8w_out" | grep -qF 'the chain to' &&
     test -L "$_i8w/home/opencode/.config/opencode/opencode.jsonc" &&
     [ "$(cat "$_i8w/victim.jsonc" 2>/dev/null)" = "victim" ]; then
-    pass "step-8a leaf gate: planted config leaf link skips loud, no classification or backup read (#1217)"
+    pass "step-8a leaf gate: a config-leaf link whose target exists skips loud, names leaf and recovery (#1217, #1301 a V2)"
 else
-    fail "step-8a leaf gate link arm (out=$_i8w_out) (#1217)"
+    fail "step-8a leaf gate link arm (out=$_i8w_out) (#1217, #1301 a V2)"
+fi
+# V1 self-heal arm: a DANGLING config-leaf link must NOT skip — it falls
+# through to the fresh arm (nothing to read; production's staged_write
+# mv replaces the link, probe-verified in the round-a verification), so
+# the pre-#1217 config self-heal keeps working and an agent-planted
+# dangling link cannot suppress the permission config permanently.
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
+ln -s /nonexistent/victim-target.jsonc "$_i8w/home/opencode/.config/opencode/opencode.jsonc"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'is a symlink' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED' &&
+    test -L "$_i8w/home/opencode/.config/opencode/opencode.jsonc"; then
+    pass "step-8a dangling-link self-heal: a dangling leaf link falls through to the fresh arm (#1301 a V1)"
+else
+    fail "step-8a dangling-link arm (out=$_i8w_out) (#1301 a V1)"
 fi
 rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
 _i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
 if printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
     ! printf '%s\n' "$_i8w_out" | grep -q 'is a symlink'; then
-    pass "step-8a leaf gate control: without the link the fresh-install arm is reached (#1217)"
+    pass "step-8a leaf gate control: without any leaf the fresh-install arm is reached (#1217)"
 else
     fail "step-8a leaf gate control arm (out=$_i8w_out) (#1217)"
 fi

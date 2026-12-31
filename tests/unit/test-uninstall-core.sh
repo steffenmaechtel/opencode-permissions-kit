@@ -1293,6 +1293,46 @@ else
     fail "leaf gate control arm (log=$_un_lf_log err=$(cat "$_un_lf/err" 2>/dev/null)) (#1217)"
 fi
 
+# --- #1301 a V3: the act-time leaf recheck in the copy chain -------------
+# The leaf gate runs at loop top; a dir-to-link swap INSIDE the loop's
+# window (gate passed, link planted before the cp) must trip the copy
+# arm into the loud could-not-back-up warning, never copy through the
+# link. Driven like the leaf gate above, with a flag-file sudo stub: the
+# gate's test -L answers no-link (the real dir), the stub's FIRST mkdir
+# plants the flag (the swap lands), so the SECOND test -L — the recheck
+# — answers link-planted. Assert: the recheck is issued (three test -L
+# calls: two gates + the recheck), the warning names the leaf-check
+# cause, and no cp -a runs. Without the recheck chain member the stub
+# sees two test -L calls and the cp runs — the pin dies with the
+# recheck (sabotage-verified in the birth wave's discipline).
+_un_rc="$(work_new)"
+mkdir -p "$_un_rc/home/oc/.agents" "$_un_rc/backups"
+printf 'skill\n' >"$_un_rc/home/oc/.agents/SKILL.md"
+{
+    printf '#!/bin/sh\n'
+    printf 'echo "sudo $*" >> "%s/log"\n' "$_un_rc"
+    printf 'if [ "$1" = test ] && [ "$2" = -L ] && [ -e "%s/flag" ]; then\n  exit 0\nfi\n' "$_un_rc"
+    printf 'if [ "$1" = mkdir ]; then\n  shift\n  mkdir "$@"\n  _rc=$?\n  : >"%s/flag"\n  exit "$_rc"\nfi\n' "$_un_rc"
+    printf 'exec "$@"\n'
+} >"$_un_rc/sudo"
+chmod +x "$_un_rc/sudo"
+{
+    printf 'DRY_RUN=false\nlog() { :; }\nDEFAULT_USER=devuser\nOPENCODE_USER=oc\nPATH="%s:$PATH"\n' "$_un_rc"
+    sed -n '/^            for _un_ag_dirname in \.agents \.claude; do$/,/^            done$/p' "$LIB" |
+        sed -e "s#/home/#$_un_rc/home/#g" -e "s#/var/backups/opencode-permissions-kit#$_un_rc/backups#"
+} >"$_un_rc/run.sh"
+: >"$_un_rc/log"
+sh "$_un_rc/run.sh" >/dev/null 2>"$_un_rc/err" || true
+_un_rc_tl=$(grep -c '^sudo test -L ' "$_un_rc/log" 2>/dev/null || true)
+if [ "$_un_rc_tl" = 3 ] &&
+    grep -q 'could not back up' "$_un_rc/err" &&
+    grep -q 'mkdir/cp/leaf-check failed' "$_un_rc/err" &&
+    ! grep -q '^sudo cp -a ' "$_un_rc/log"; then
+    pass "act-time leaf recheck: a mid-window dir-to-link swap trips the copy arm loud, nothing copied (#1301 a V3)"
+else
+    fail "act-time leaf recheck arm (tl=$_un_rc_tl err=$(cat "$_un_rc/err" 2>/dev/null)) (#1301 a V3)"
+fi
+
 # ACL removal is targeted, not a wipe (0.0.42e C4): the kit baseline adds
 # access entries g:<dev-group> and default entries g:<dev-group>:rwx —
 # `setfacl -R -b/-k` removed EVERY extended ACL incl. pre-existing user
@@ -2536,8 +2576,8 @@ if [ -n "$_f2_bak_block" ]; then
     _out=$(F2BAKRC=1 _f2_bak_run 2>&1) || true
     _f2_ok=0
     case "$_out" in *"WARNING: could not back up /home/oc/.agents"*) ;; *) _f2_ok=1 ;; esac
-    case "$_out" in *"(mkdir/cp failed)"*) ;; *) _f2_ok=1 ;; esac
-    case "$_out" in *"log: agents backup FAILED before userdel: .agents (mkdir/cp)"*) ;; *) _f2_ok=1 ;; esac
+    case "$_out" in *"(mkdir/cp/leaf-check failed)"*) ;; *) _f2_ok=1 ;; esac
+    case "$_out" in *"log: agents backup FAILED before userdel: .agents (mkdir/cp/leaf-check)"*) ;; *) _f2_ok=1 ;; esac
     case "$_out" in *"Agent resources backed up:"*) _f2_ok=1 ;; esac
     if [ "$_f2_ok" -eq 0 ]; then
         pass "backup failure: warning names mkdir/cp, no false backed-up (#211 f W2)"
@@ -2552,7 +2592,7 @@ if [ -n "$_f2_bak_block" ]; then
     _out_so=$(F2BAKRC=1 _f2_bak_run 2>/dev/null) || true
     _f2_ok=0
     case "$_out_so" in *"WARNING: could not back up"*) _f2_ok=1 ;; esac
-    case "$_out_so" in *"log: agents backup FAILED before userdel: .agents (mkdir/cp)"*) ;; *) _f2_ok=1 ;; esac
+    case "$_out_so" in *"log: agents backup FAILED before userdel: .agents (mkdir/cp/leaf-check)"*) ;; *) _f2_ok=1 ;; esac
     if [ "$_f2_ok" -eq 0 ]; then
         pass "agents-backup WARNING renders on stderr, stdout stays the data channel (#978)"
     else
@@ -2664,15 +2704,20 @@ fi
 # their own behavioral arms above and stay outside this pattern by
 # spelling (the ${YELLOW} prefix). Line-level blindness, disclosed
 # (#1109 round a A1): the pattern matches `echo "WARNING:` and `>&2$`
-# on ONE physical line, so a FUTURE bare-WARNING row in the house
-# dq-splice form (echo literal and redirect split across the splice)
-# is invisible to this pin with AND without its redirect — such a row
-# needs its own behavioral arm; the four named rows have theirs.
+# on ONE physical line, so a bare-WARNING row in the house dq-splice
+# form (echo literal and redirect split across the splice) is invisible
+# to this pin with AND without its redirect — such a row needs its own
+# behavioral arm; the four named rows have theirs. Count now 3 of the
+# original 4: the backup-failure row moved to the splice form with the
+# #1301 a V3 leaf-check cause (its message no longer fits one line) —
+# its stderr behavior stays pinned by the F2 failure drive and the
+# #1301 a V3 act-time-recheck drive, both asserting the row on the
+# captured stderr channel.
 _un978_n="$(live_src "$LIB" | grep -c 'echo "WARNING:.*>&2$' || true)"
-if [ "$_un978_n" = 4 ]; then
+if [ "$_un978_n" = 3 ]; then
     pass "agents-backup WARNING rows render on stderr (count pin, #978)"
 else
-    fail "agents-backup WARNING rows must carry >&2 (count=$_un978_n expected 4) (#978)"
+    fail "agents-backup WARNING rows must carry >&2 (count=$_un978_n expected 3) (#978)"
 fi
 
 # --- sudoers section arms, sourcing pin (moved from test-uninstall.sh) --------

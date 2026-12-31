@@ -1584,6 +1584,7 @@ un_user_remove() {
  sudo chmod 700 '$_un_ag_dir_disp'"
                     elif sudo mkdir -p "/var/backups/opencode-permissions-kit" 2>/dev/null &&
                         sudo mkdir -m 700 "$_un_ag_dir" &&
+                        ! sudo test -L "$_un_ag_src" &&
                         sudo cp -a "$_un_ag_src/." "$_un_ag_dir/" 2>/dev/null; then
                         # (#438 a A2): the handover skip used to be silent —
                         # the success echo below promised a restore the
@@ -1616,9 +1617,13 @@ un_user_remove() {
                         log "agents backup before userdel: $_un_ag_dir"
                     else
                         # Names the failing commands like the WARN siblings
-                        # (#211 f W2 — review-f class sweep).
-                        echo "WARNING: could not back up $_un_ag_src_disp — its content will be deleted with the user (mkdir/cp failed)." >&2
-                        log "agents backup FAILED before userdel: $_un_ag_dirname (mkdir/cp)"
+                        # (#211 f W2 — review-f class sweep); the act-time
+                        # leaf recheck (#1301 a V3 — the sibling gates'
+                        # exec-time-belt consistency) trips into this arm
+                        # too, so the cause list names it.
+                        echo "WARNING: could not back up $_un_ag_src_disp — its content will be deleted with the user""\
+ (mkdir/cp/leaf-check failed)." >&2
+                        log "agents backup FAILED before userdel: $_un_ag_dirname (mkdir/cp/leaf-check)"
                     fi
                 fi
             done
