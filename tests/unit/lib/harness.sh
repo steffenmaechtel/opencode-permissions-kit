@@ -183,7 +183,7 @@ _refuse_root() {
     # suite posture is non-root (contributor + CI hosts), so a root
     # run is a posture violation, never a supported mode. An EMPTY
     # uid aborts too -- an unresolvable id (closed-stub PATH, env -i,
-    # the stub-PATH drive class conventions.md records) is never proof
+    # the stub-PATH rules tests/AGENTS.md records) is never proof
     # of non-root: the guard fails closed (#1303 a S2).
     if [ -z "$1" ]; then
         echo "harness: cannot determine the runner uid, refusing to run (id -u empty)" >&2

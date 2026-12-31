@@ -86,8 +86,10 @@ UI="$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/ui.sh"
 # the arm() children still die at the harness's own _refuse_root.
 # Fails closed on an empty uid (#1303 a S2). Presence-pinned by the
 # sandbox-policy coverage floor (behavioral self-drive deliberately
-# dropped, maintainer steering: no unit suite ever spawns itself --
-# the recursion risk outweighs the proof value).
+# dropped, maintainer steering: no root-refusal pin drives a
+# whole-suite self-spawn -- the recursion risk outweighs the proof
+# value; the concrete residual: a guard present-but-broken (echo row
+# intact, exit dead) greens the floor, the accepted loss).
 _rr_uid="$(id -u)"
 if [ -z "$_rr_uid" ] || [ "$_rr_uid" = 0 ]; then
     if [ -z "$_rr_uid" ]; then
