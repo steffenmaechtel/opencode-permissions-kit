@@ -3223,6 +3223,57 @@ else
     fail "tui theme chowns must all carry -h -- (${_t1018_chown_hn:-0} guarded of ${_t1018_chown_n:-0}) (#1018)"
 fi
 
+# The trip row's display twin (issue #1295, the #1165 S4 rider): the row
+# renders the sanitized DEFAULT_THEME_DIR over a control-byte developer
+# home. The ESC byte sits in a REAL scratch home (the #1068 a A1
+# doctrine — the row exercises real path handling; the home must exist
+# for the [ -d ] gate), the trip arm fires via the two-call walker stub,
+# and the assert demands the '?'-mapped fragment + the raw byte's
+# absence from the ui capture. log() and staged_write() stay silent:
+# the log row renders the raw path by design (the log() channel scrub
+# guards it, #1076 pr 1), and a sibling-shape STAGED stub echo (echo
+# "STAGED: $*", the #1018a drive's shape) would carry the raw
+# destination in its args — the helper's own rows render only the
+# _sw_*_show twins (staged-write.sh:95/109/125/139), so an echoing stub
+# is the poisoning channel the silencing closes (#1298 a R2). Arm +
+# row pins follow the drive (a whole-hunk revert reds them; the #1066
+# a A11 shape).
+_t1295_home="$WORK/devhome1295$(printf '\033')x"
+mkdir -p "$_t1295_home"
+_t1295_scrub="$WORK/devhome1295?x/.config/opencode/themes"
+_tui1295_rc=0
+_tui1295_out="$(DEFAULT_USER="$(id -un)" DEFAULT_HOME="$_t1295_home" \
+OPENCODE_USER="agentfix1295" NEW_OPENCODE_GROUP="$(id -gn)" LIBDIR="$WORK/lib1018" \
+    sh -c '
+        _dhs_calls=0
+        dev_home_sane() {
+            _dhs_calls=$((_dhs_calls + 1))
+            [ "$_dhs_calls" -ge 2 ] && return 1
+            return 0
+        }
+        agent_home_sane() { return 0; }
+        sudo() { :; }
+        ui_warn() { echo "WARN: $*" >&2; }
+        ui_detail() { echo "DETAIL: $*" >&2; }
+        log() { :; }
+        staged_write() { :; }
+        tui_plugin_sync_user() { :; }
+        . "$1"
+        update_finalize_tui_files
+    ' _ "$LIB" 2>&1)" || _tui1295_rc=$?
+if [ "$_tui1295_rc" -eq 0 ] &&
+    printf '%s' "$_tui1295_out" | grep -qF 'DETAIL: a chain component' &&
+    printf '%s' "$_tui1295_out" | grep -qF "normalize $_t1295_scrub" &&
+    ! printf '%s' "$_tui1295_out" | grep -q "$(printf '\033')"; then
+    pass "tui theme block: control-byte developer home renders the trip row's display copy (issue #1295)"
+else
+    fail "tui theme block re-walk trip scrub arm (rc=$_tui1295_rc out=$_tui1295_out) (issue #1295)"
+fi
+check_live "update arms the theme re-walk trip row with a display twin (issue #1295)" \
+    "$LIB" -qF '_theme_dir_disp="$(printf'
+check_live "update theme re-walk trip row renders the theme-dir twin (issue #1295)" \
+    "$LIB" -qF 're-run the update to normalize $_theme_dir_disp (the symlink must go first)'
+
 # b) sync_tui_registration: the empty-owner developer entry skips with
 # a row; the agent entry still drives the helper (stubbed — exactly one
 # call, the agent dir). Pre-fix entry two created a root-owned plugins

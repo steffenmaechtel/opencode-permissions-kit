@@ -3990,8 +3990,16 @@ do_deploy_phase() {
             # The probe rides the write's authority (sudo test — the
             # #164 rule, #1036 a V3).
             if sudo test -d "$DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"; then
+                # Display twin (#1165 S4 rider, issue #1295): DEFAULT_OC_DIR
+                # rides the un-gated getent home (install_dev_home_resolve),
+                # so a control byte in the root-owned passwd db reaches this
+                # row's interpolation. The refusal row shows the sanitized
+                # copy; the raw path stays every operand (the sudo test
+                # probe, the backup mv, the log row — the log arm is the
+                # log() channel scrub's, #1076 pr 1).
+                _oc_dir_disp="$(printf '%s' "$DEFAULT_OC_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
                 ui_error "cannot back up the default-user config — a directory sits at""\
- $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP: install aborted — the existing""\
+ $_oc_dir_disp/opencode.jsonc_BAK_$BAK_STAMP: install aborted — the existing""\
  config is left untouched (deny-all update not applied); earlier install steps""\
  have already applied changes"
                 log "default-user config backup aborted: a directory sits at $DEFAULT_OC_DIR/opencode.jsonc_BAK_$BAK_STAMP"
@@ -4165,9 +4173,16 @@ do_deploy_phase() {
         if ! dev_home_sane "$DEV_HOME" "$DEFAULT_THEME_DIR" ||
             [ -L "$DEFAULT_TUI_CONF" ] ||
             [ -L "$DEFAULT_THEME_DIR/opencode-danger.json" ]; then
+            # Display twin (issue #1295, the S4 rider): DEFAULT_THEME_DIR
+            # composes over the un-gated getent home, so a control byte in
+            # the root-owned passwd db reaches this row's interpolation. The
+            # trip row shows the sanitized copy; the raw path stays every
+            # operand (the re-walk probes, the chown/chmod acts, the log
+            # row — the log arm is the log() channel scrub's, #1076 pr 1).
+            _theme_dir_disp="$(printf '%s' "$DEFAULT_THEME_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
             ui_detail "a chain component or destination leaf turned into a symlink mid-step""\
  — danger theme staged but the themes dir ownership was NOT applied (user-managed);""\
- re-run the install to normalize $DEFAULT_THEME_DIR (the symlink must go first)"
+ re-run the install to normalize $_theme_dir_disp (the symlink must go first)"
             log "tui danger theme: exec-time re-walk tripped after the staged writes""\
  — dir ownership skipped for $DEFAULT_THEME_DIR"
         else

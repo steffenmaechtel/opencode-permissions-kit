@@ -2289,6 +2289,45 @@ else
     fail "install theme chowns must all carry -h -- (${_tha_chown_hn:-0} guarded of ${_tha_chown_n:-0}) (#1018 W2)"
 fi
 
+# The trip row's display twin (issue #1295, the #1165 S4 rider): the row
+# renders the sanitized DEFAULT_THEME_DIR over a control-byte path. The
+# ESC byte sits in a REAL scratch themes path (the #1068 a A1 doctrine —
+# the row exercises real path handling), the trip arm fires via the
+# always-trip walker stub, and the assert demands the '?'-mapped
+# fragment + the raw byte's absence from the ui capture. log() stays
+# silent: the log row renders the raw path by design (the log() channel
+# scrub guards it, #1076 pr 1), so a raw-echo log stub would poison the
+# absence leg. Arm + row pins follow the drive (a whole-hunk revert reds
+# them; the #1066 a A11 shape).
+_THA_ESC_SCRUB="$_THA_W/ho?esc/.config/opencode/themes"
+_THA_TRIP_ESC_OUT=$(
+    DEV_HOME="$_THA_W/dev" DEFAULT_USER=devuser OPENCODE_GROUP=ocgrp \
+        DEFAULT_TUI_CONF="$_THA_W/ho$(printf '\033')esc/.config/opencode/tui.json" \
+        DEFAULT_THEME_DIR="$_THA_W/ho$(printf '\033')esc/.config/opencode/themes" \
+        LIBDIR="$_THA_W/lib" SW_STAGE_DIR="$_THA_W/stage" \
+        _THA_LOG="$_THA_W/esc-trip.log" PATH="$_THA_W/bin:/usr/bin:/bin" \
+        sh -c '
+        . "$2"
+        dev_home_sane() { return 1; }
+        ui_detail() { echo "detail: $*"; }
+        ui_success() { echo "success: $*"; }
+        log() { :; }
+        . "$1"
+    ' _ "$_THA_W/theme-arm.sh" "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh" 2>&1
+)
+if grep -qF 'SUDO: mv ' "$_THA_W/esc-trip.log" &&
+    printf '%s\n' "$_THA_TRIP_ESC_OUT" | grep -qF 'detail: a chain component' &&
+    printf '%s\n' "$_THA_TRIP_ESC_OUT" | grep -qF "normalize $_THA_ESC_SCRUB" &&
+    ! printf '%s\n' "$_THA_TRIP_ESC_OUT" | grep -q "$(printf '\033')"; then
+    pass "install theme re-walk trip row: control-byte themes dir renders the display copy (issue #1295)"
+else
+    fail "install theme re-walk trip row scrub leg failed (out=$_THA_TRIP_ESC_OUT) (issue #1295)"
+fi
+check_live "install arms the theme re-walk trip row with a display twin (issue #1295)" \
+    "$LIB" -qF '_theme_dir_disp="$(printf'
+check_live "install theme re-walk trip row renders the theme-dir twin (issue #1295)" \
+    "$LIB" -qF 're-run the install to normalize $_theme_dir_disp (the symlink must go first)'
+
 # W3 (migration top/parent legs): the acts sit behind a THIRD exec-time
 # recheck — the dir walk lands g+rwxs on the top dir itself, from then
 # the agent can swap it. Trip on walk 4 (entry, pre-copy and post-copy
@@ -3273,6 +3312,17 @@ fi
 # test-secure-binary.sh (5d/6e).
 check_live "step-8b backup gate: planted-dir refusal wired (issue #1038)" "$LIB" \
     -qF 'cannot back up the default-user config — a directory sits at'
+
+# The refusal row's interpolation rides a display twin (issue #1295, the
+# #1165 S4 rider): the arm + row pins carry the conversion — the
+# behavioral drive stays declined with the block above (the arm sits
+# inside do_deploy_phase), the #1068 b B4 shape.
+check_live "install arms the backup-name pre-gate refusal with a display twin (issue #1295)" \
+    "$LIB" -qF '_oc_dir_disp="$(printf'
+check_live "install pre-gate refusal row renders the oc-dir twin — wrap fragment 1 (issue #1295)" \
+    "$LIB" -qF 'a directory sits at""\'
+check_live "install pre-gate refusal row renders the oc-dir twin — wrap fragment 2 (issue #1295)" \
+    "$LIB" -qF '$_oc_dir_disp/opencode.jsonc_BAK_$BAK_STAMP: install aborted'
 
 # --- #881 WO-1: install_deploy_library prunes the old layout (update twin) ------
 # The install side previously never removed retired entries, so a re-install
