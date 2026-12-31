@@ -95,13 +95,21 @@ echo "--- 2z. LLM hygiene canary: no provider credentials in the container ---"
 # A real LLM call needs a prompt arm AND provider credentials. The run
 # arm below (12e.3) is pinned to a nonexistent model and 12r trips on
 # spent tokens — but neither helps if credentials ever leak INTO this
-# container (E2E_RUN_ARGS mounts, docker -e). No auth.json under any
-# home (the credential store `auth login` writes, 1.x and 2.x alike)
-# and no provider API key in the environment may exist here, ever.
-check "2z canary: no auth.json under any container home" \
-    E 'for d in /root /home/*; do if [ -e "$d/.local/share/opencode/auth.json" ]; then exit 1; fi; done'
-check "2z canary: no provider API key in the container env" \
-    E 'n=$(env | grep -cE "^(ANTHROPIC|OPENAI|OPENROUTER|GOOGLE|GROQ|MISTRAL|DEEPSEEK|XAI|ZAI|ZHIPU|AZURE|OPENCODE)_API_KEY="); test "$n" -eq 0'
+# container (E2E_RUN_ARGS mounts, docker -e). Credential stores by
+# generation: 1.x keeps provider keys in <home>/.local/share/opencode/
+# auth.json; 2.x keeps them in the SQLite credential table, whose
+# one-time legacy import READS that auth.json — a leaked 1.x-style file
+# would be imported on first run, so the file check blocks that channel
+# too. The canary covers every home (root's via sudo — the row runs as
+# dev, a plain test reads through 0700 /root as absent) and any
+# provider-key-shaped env var. Residual, recorded (pr-1305 a S1): a
+# populated 2.x credential DATABASE inside a leaked data dir is not
+# visible here — the 12r token tripwire is the backstop that catches
+# the burn such credentials would cause.
+check "2z canary: no auth.json under any container home (sudo, all homes)" \
+    E 'for d in /root /home/*; do if sudo test -e "$d/.local/share/opencode/auth.json"; then exit 1; fi; done'
+check "2z canary: no provider key env in the container (suffix sweep)" \
+    E 'test "$(env | grep -cE "_API_KEY=|_AUTH_TOKEN=")" -eq 0'
 
 echo ""
 echo "--- 1c. ddev migration fixtures (fake ddev + dev registry, issue #15) ---"
