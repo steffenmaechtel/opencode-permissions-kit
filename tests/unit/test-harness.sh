@@ -42,6 +42,9 @@
 #     before any pin runs -- driven with each var exported around a
 #     child that sources harness + ui.sh and asserts the row, symbol
 #     or EOF default still resolves
+#   - the root-run refusal (#1302): uid 0 aborts at source time --
+#     the function contract both ways, the real call site through a
+#     stubbed id (appended PATH), the clean non-root control leg
 #
 # Independent by design: this suite uses its OWN local ok/bad counters
 # and its own summary gate -- NOT the harness under test. A corrupted
@@ -55,6 +58,8 @@
 #     pins go red
 #   - delete the `unset UI_SILENT ...` sanitizer line -> the three
 #     section-13 pins go red (the exported var reaches the child)
+#   - delete the `_refuse_root` call (or its exit) -> the section-14
+#     pins go red (the uid-0 source completes instead of dying)
 #
 # Run: sh tests/unit/test-harness.sh
 set -u
@@ -92,7 +97,8 @@ _meta_cleanup() {
     rm -rf "${_lc_iso:-}" "${_lc_cell:-}" "${_sgi_iso:-}" \
         "${_sgi_scratch:-}" "${_afc_out:-}" "${_afc_cell:-}" \
         "${_a1h_out:-}" "${_a1h_cell:-}" "${_a1h_a:-}" "${_a1h_b:-}" \
-        "${_ef_fix:-}" "${_ls_fix:-}" "${_ca_fix:-}" "${_tc_fix:-}"
+        "${_ef_fix:-}" "${_ls_fix:-}" "${_ca_fix:-}" "${_tc_fix:-}" \
+        "${_rr_stub:-}" "${_rr_stub1k:-}"
     rm -f "${_sgi_out:-}"
 }
 trap _meta_cleanup EXIT INT TERM
@@ -1041,6 +1047,52 @@ if command -v setsid >/dev/null 2>&1; then
     fi
 else
     bad "13.3 skipped: setsid is missing -- the suite family requires it (tests/check-host.sh)"
+fi
+
+# --- 14. root-run refusal (#1302): the suite posture guard ----------------------
+# The harness refuses a root run at source time, before any pin,
+# fixture or chmod executes (the guard's own comment block names the
+# damage record and the 64+1 coverage). Pins here: (14.1) the
+# function contract both ways through arm(); (14.2) the REAL call
+# site -- id stubbed to uid 0 through an appended PATH (the stub wins
+# for id, the driver and every other external resolve ambient;
+# closure is not this pin's goal), the sourced harness must die rc 1
+# with the refusal row; (14.3) the control leg, id stubbed to a
+# non-root uid, sources clean and silent. Sabotage arms: deleting the
+# _refuse_root call line greens the uid-0 source (14.2 reds on the
+# missing death), deleting the exit reverts both rc legs.
+
+# 14.1 function contract, both directions.
+arm '_refuse_root 0'
+rc_is 1 "root uid aborts the suite loud (#1302)"
+has "refusing to run as root" "the refusal row renders (#1302)"
+arm '_refuse_root 1000'
+rc_is 0 "a non-root uid passes the guard (#1302)"
+lacks "refusing to run as root" "no refusal row on a non-root uid (#1302)"
+
+# 14.2 the real call site: the sourced harness itself dies under a
+# stubbed uid-0 id (the guard is the harness's only source-time
+# external, so the appended stub is all the drive needs).
+_rr_stub="$(mktemp -d)"
+printf '#!/bin/sh\necho 0\n' >"$_rr_stub/id" && chmod 755 "$_rr_stub/id"
+_rr_rc=0
+_rr_out="$(PATH="$_rr_stub:$PATH" sh -c '. "$1"' _ "$HARNESS" 2>&1)" || _rr_rc=$?
+if [ "$_rr_rc" -eq 1 ] && printf '%s' "$_rr_out" | grep -qF 'refusing to run as root'; then
+    ok "14.2 the sourced harness dies on a uid-0 runner, real call site (#1302)"
+else
+    bad "14.2 the sourced harness must die on a uid-0 runner (rc=$_rr_rc out=[$_rr_out], #1302)"
+fi
+
+# 14.3 control: id stubbed to a non-root uid -- the source completes
+# clean and silent (nothing else renders at source time).
+_rr_stub1k="$(mktemp -d)"
+printf '#!/bin/sh\necho 1000\n' >"$_rr_stub1k/id" && chmod 755 "$_rr_stub1k/id"
+_rr_rc=0
+_rr_out="$(PATH="$_rr_stub1k:$PATH" sh -c '. "$1"' _ "$HARNESS" 2>&1)" || _rr_rc=$?
+if [ "$_rr_rc" -eq 0 ] && [ -z "$_rr_out" ]; then
+    ok "14.3 a non-root uid sources the harness clean (#1302)"
+else
+    bad "14.3 a non-root uid must source the harness clean (rc=$_rr_rc out=[$_rr_out], #1302)"
 fi
 
 # --- summary gate (independent on purpose -- see header) ------------------------

@@ -51,6 +51,18 @@
 #
 # Run: sh tests/unit/test-sandbox-policy.sh
 
+# Root-run refusal (#1302): this suite predates the shared harness (no
+# live_src, it audits the harness tree) and cannot take the guard from
+# it, so the same refusal sits inline -- the harness's _refuse_root
+# comment names the posture and the recorded damage. The coverage floor
+# in section 6 pins that this file keeps reaching a guard at all
+# (needle anchored on the echo row below, so the floor walker's own
+# lines cannot satisfy the check for it).
+if [ "$(id -u)" = 0 ]; then
+    echo "sandbox-policy: refusing to run as root (uid 0), rerun the unit suites as a non-root user" >&2
+    exit 1
+fi
+
 REPO_ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$REPO_ROOT" || exit 1
 
@@ -1433,6 +1445,124 @@ if [ "$_SP_FLAGGED" = "1" ]; then
     pass "#1261 b B1: trap_detect carries the dont_write_bytecode flag"
 else
     fail "#1261 b B1: trap_detect carries no dont_write_bytecode flag (found ${_SP_FLAGGED:-ERR})"
+fi
+
+# --- 6. root-run refusal coverage floor (#1302) --------------------------------
+# The harness refuses a root run at source time (_refuse_root, pinned
+# by test-harness.sh section 14); this suite carries the same guard
+# inline (top of file) because it predates the harness and audits it.
+# The floor: EVERY tests/unit/test-*.sh must reach one of the two --
+# source lib/harness.sh on a live line (the dot-command spelling or a
+# variable assignment carrying the path) or carry its own guard (an
+# echo row with the refusal phrase). The needles are anchored against
+# this file being scanned itself: a bare containment needle would let
+# the walker's own argument lines satisfy the check (conventions
+# "Source-counting pins", the self-match class), so needle one anchors
+# on a line-leading dot, needle two on a name= assignment, needle
+# three on an echo row. Comment lines never count (full-line strip).
+# The walker takes its target directory as an argument, so the red
+# path runs against planted scratch files, never the tree; an empty
+# scan set is not a clean verdict (the scan() shape above).
+_rr_floor() {
+    # $1 = directory holding test-*.sh suites. Violation rows go to
+    # stdout (the data channel), walker errors to stderr; rc 0 clean,
+    # rc 1 violations, rc 2 death or empty scan set.
+    python3 -c '
+import glob, os, re, sys
+d = sys.argv[1]
+if not os.path.isdir(d):
+    print("rr-floor: not a directory: " + d, file=sys.stderr)
+    sys.exit(2)
+files = sorted(glob.glob(os.path.join(d, "test-*.sh")))
+if not files:
+    print("rr-floor: found no suites in " + d, file=sys.stderr)
+    sys.exit(2)
+src_re = re.compile(r"^\. .+lib/harness\.sh")
+asg_re = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*=.*lib/harness\.sh")
+viol = 0
+for f in files:
+    try:
+        lines = open(f, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError as e:
+        print("rr-floor: cannot read " + f + ": " + str(e), file=sys.stderr)
+        sys.exit(2)
+    live = [l for l in lines if not l.lstrip().startswith("#")]
+    covered = any(src_re.search(l) or asg_re.search(l) for l in live)
+    if not covered:
+        covered = any(
+            l.lstrip().startswith("echo ") and "refusing to run as root" in l
+            for l in live
+        )
+    if not covered:
+        print("rr-floor: no root-refusal coverage: " + f)
+        viol = 1
+sys.exit(viol)
+' "$1"
+}
+
+# main leg: the real tree -- every suite reaches a guard.
+_rr_rc=0
+_rr_out="$(_rr_floor "$REPO_ROOT/tests/unit" 2>&1)" || _rr_rc=$?
+if [ "$_rr_rc" -eq 0 ] && [ -z "$_rr_out" ]; then
+    pass "root-refusal floor: every unit suite reaches a guard (#1302)"
+else
+    fail "root-refusal floor: uncovered suites (rc=$_rr_rc rows=[$(printf '%s' "$_rr_out" | tr '\n' ' ')]) (#1302)"
+fi
+
+# red path: the walker discriminates -- planted scratch rows (a bare
+# suite reds; both covered shapes pass).
+mkdir -p "$PROBE_DIR/rrf" "$PROBE_DIR/rrf-empty" "$PROBE_DIR/rrf-stub"
+printf '#!/bin/sh\npass one\n' >"$PROBE_DIR/rrf/test-bare.sh"
+printf '#!/bin/sh\n. "$SCRIPT_DIR/lib/harness.sh"\n' >"$PROBE_DIR/rrf/test-sourced.sh"
+printf '#!/bin/sh\nif [ "$(id -u)" = 0 ]; then\n    echo "probe: refusing to run as root" >&2\n' \
+    >"$PROBE_DIR/rrf/test-ownguard.sh"
+printf '    exit 1\nfi\n' >>"$PROBE_DIR/rrf/test-ownguard.sh"
+_rr_rc=0
+_rr_out="$(_rr_floor "$PROBE_DIR/rrf" 2>&1)" || _rr_rc=$?
+if [ "$_rr_rc" -eq 1 ] &&
+    printf '%s' "$_rr_out" | grep -qF "no root-refusal coverage: " &&
+    printf '%s' "$_rr_out" | grep -qF "test-bare.sh" &&
+    ! printf '%s' "$_rr_out" | grep -qF "test-sourced.sh" &&
+    ! printf '%s' "$_rr_out" | grep -qF "test-ownguard.sh"; then
+    pass "root-refusal floor red path: the bare suite reds, both covered shapes pass (#1302)"
+else
+    fail "root-refusal floor red path (rc=$_rr_rc rows=[$(printf '%s' "$_rr_out" | tr '\n' ' ')]) (#1302)"
+fi
+
+# empty scan set: zero scanned files is never a clean verdict.
+_rr_rc=0
+_rr_err="$(_rr_floor "$PROBE_DIR/rrf-empty" 2>&1)" || _rr_rc=$?
+if [ "$_rr_rc" -eq 2 ] && printf '%s' "$_rr_err" | grep -qF "found no suites"; then
+    pass "root-refusal floor: an empty scan set fails loud (#1302)"
+else
+    fail "root-refusal floor: an empty scan set must fail loud (rc=$_rr_rc out=[$_rr_err]) (#1302)"
+fi
+
+# this suite's own inline guard, behaviorally: the real file driven
+# with id stubbed to uid 0 -- it must abort at the top with the
+# refusal row, rc 1, before any check runs and before any scratch is
+# created (appended PATH: id resolves to the stub, the driver and
+# every other external resolve ambient). Recursion guard (the
+# OPK_SC_PROBE_DEPTH idiom, test-string-continuations): the drive
+# spawns THIS suite, and with the guard broken the child would run
+# through to this arm again and recurse one full suite run per level,
+# forever -- the sabotage cycle caught exactly that shape (a pin must
+# fail loud, never hang). The marker makes a nested child skip the
+# drive; the healthy child never reaches this arm at all. The marker
+# is INTERNAL to this probe mechanism: a user-exported value >= 1
+# skips the drive with a visible row (never a red); a non-numeric
+# inherited value fails the -ge test safely (the drive runs).
+if [ "${OPK_RR_DEPTH:-0}" -ge 1 ]; then
+    echo "  pin skipped: own-guard drive (nested copy, depth guard) (#1302)"
+else
+    printf '#!/bin/sh\necho 0\n' >"$PROBE_DIR/rrf-stub/id" && chmod 755 "$PROBE_DIR/rrf-stub/id"
+    _rr_rc=0
+    _rr_out="$(OPK_RR_DEPTH=1 PATH="$PROBE_DIR/rrf-stub:$PATH" sh "$REPO_ROOT/tests/unit/test-sandbox-policy.sh" 2>&1)" || _rr_rc=$?
+    if [ "$_rr_rc" -eq 1 ] && printf '%s' "$_rr_out" | grep -qF "refusing to run as root"; then
+        pass "this suite refuses a root run through its own inline guard (#1302)"
+    else
+        fail "this suite must refuse a root run through its own guard (rc=$_rr_rc out=[$_rr_out]) (#1302)"
+    fi
 fi
 
 echo ""

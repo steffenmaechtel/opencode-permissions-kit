@@ -157,6 +157,34 @@
 # shellcheck covers files/ + scripts/ only (SHELLCHECK_FILES); this lib
 # is NOT in the shellcheck gate.
 
+# --- root-run refusal (#1302) ----------------------------------------------------
+#
+# The unit suites refuse a root run at SOURCE time, before any pin,
+# fixture or chmod executes. The sandbox model's runtime net for
+# degenerate permission verbs (chmod/chown on "$VAR/suffix", tests/
+# AGENTS.md "Test sandbox") is the non-root uid -- a degenerate target
+# fails on permissions for the suite user -- and root executes it for
+# real: the recorded damage shape is the #1252 pre-conversion
+# through-link chmod that landed 644 -> 664 on a root-owned host file
+# under a root-run suite (tests/unit/test-fs-baseline.sh). 64 of the
+# 65 unit suites source this file; the exception (test-sandbox-policy.sh,
+# which audits the harness tree and predates it) carries the same
+# guard inline, and its coverage floor check pins the class closed:
+# every tests/unit/test-*.sh sources this harness or carries its own
+# guard. The #858/#859 uid gates in the suites stay as the residual
+# second layer for the bypass surface (manually driven snippet runs
+# outside the harness). Pinned by tests/unit/test-harness.sh, section 14.
+_refuse_root() {
+    # $1 = the suite runner uid. uid 0 aborts loud: the documented
+    # suite posture is non-root (contributor + CI hosts), so a root
+    # run is a posture violation, never a supported mode.
+    if [ "$1" = 0 ]; then
+        echo "harness: refusing to run as root (uid 0), rerun the unit suites as a non-root user" >&2
+        exit 1
+    fi
+}
+_refuse_root "$(id -u)"
+
 # Suite-entry env sanitizer (#1222): an ambient UI_* export standing in
 # the runner's shell must not flip the suites' pins. UI_SILENT=1 mutes
 # every ui_* row (the _ui_label family gates in sh/ui.sh), so ui-row
