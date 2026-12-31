@@ -2346,11 +2346,12 @@ if [ "$_hr_rc" -ne 0 ] &&
     printf '%s' "$_out" | grep -qF 'defined more than once' &&
     printf '%s' "$_out" | grep -qF 'refusing to unset (nothing changed)' &&
     printf '%s' "$_out" | grep -qF "$WORK/devhome-g2/.config/git/config" &&
+    printf '%s' "$_out" | grep -qF "defined more than once in:$WORK/devhome-g2/.config/git/config —" &&
     [ "$(git config --file "$WORK/devhome-g2/.gitconfig" core.hooksPath 2>/dev/null)" = "$WORK/lib/git-heal/hooks" ] &&
     [ "$(git config --file "$WORK/devhome-g2/.config/git/config" --get-all core.hooksPath | wc -l)" = 2 ]; then
-    pass "core: off refuses the sweep-level multi carrier BEFORE anything is unset (#857 a F3)"
+    pass "core: off refuses the sweep-level multi carrier BEFORE anything is unset (#857 a F3, the #1263 scrubbed-list row shape)"
 else
-    fail "core: off sweep-multi leg (rc=$_hr_rc out=$_out) (#857 a F3)"
+    fail "core: off sweep-multi leg (rc=$_hr_rc out=$_out) (#857 a F3, #1263)"
 fi
 rm -rf "${WORK:?}/devhome-g2"
 # F1 discriminator: off under set -u on the already-off branch (branch 2)
@@ -2392,6 +2393,113 @@ else
     fail "core: on multi leg (rc=$_hr_rc out=$_out) (#835 W1)"
 fi
 rm -rf "${WORK:?}/devhome-g3"
+
+# --- issue #1263: the getent-home display twins ---------------------------------
+# The on/off refusal rows, the off multi-refusal list and the masked-copy
+# list derive from the un-gated getent home (hand-editable root-owned
+# passwd db): every render rides the #1070/#921 scrubbed copy, the raw
+# home stays every operand. Arm pins hold the twins (site-unique
+# assignments) and the row fragments (the #1066 a A11 shape — the drives
+# below are the row-only-revert catchers).
+check_live "git-heal arms the on-refusal rows with a home display copy (#1263)" \
+    "$CORE" -qF '_ghc_on_home_disp="$(printf'
+check_live "git-heal arms the off-refusal rows with a home display copy (#1263)" \
+    "$CORE" -qF '_ghc_off_home_disp="$(printf'
+check_live "git-heal arms the multi list with a display copy (#1263)" \
+    "$CORE" -qF '_ghc_off_multi_disp="$_ghc_off_multi_disp $_ghc_off_f_disp"'
+check_live "git-heal arms the masked list with a display copy (#1263)" \
+    "$CORE" -qF '_ghouk_unsets_disp="$_ghouk_unsets_disp $_ghouk_f_disp"'
+check_live "git-heal arms the masked list with a per-iteration carrier twin (#1263, the uninstall _un_gh_f_disp mirror — the named twin is the strict assignment-shape sweep's site, #1309 a D3)" \
+    "$CORE" -qF '_ghouk_f_disp="$(printf'
+check_live "git-heal on-refusal primary row renders the home twin (#1263)" \
+    "$CORE" -qF 'git config -f $_ghc_on_home_disp/.gitconfig --get-all core.hooksPath'
+check_live "git-heal on-refusal XDG row renders the home twin (#1263)" \
+    "$CORE" -qF 'and the same for $_ghc_on_home_disp/.config/git/config'
+check_live "git-heal off-refusal primary row renders the home twin (#1263)" \
+    "$CORE" -qF 'git config -f $_ghc_off_home_disp/.gitconfig --get-all core.hooksPath'
+check_live "git-heal off-refusal XDG row renders the home twin (#1263)" \
+    "$CORE" -qF 'and the same for $_ghc_off_home_disp/.config/git/config'
+check_live "git-heal multi refusal row renders the list twin — wrap-aware legs, the dq-splice wrap (the #1263 row; the conventions pin rule: match the wrap, not the contiguous phrase)" \
+    "$CORE" -qF 'defined more than once in:""'
+check_live "git-heal multi refusal row renders the list twin, continuation leg (#1263)" \
+    "$CORE" -qF '${_ghc_off_multi_disp# } — refusing to unset'
+check_live "git-heal masked row renders the list twin (#1263)" \
+    "$CORE" -qF 'masked kit-owned copy unset from: $_ghc_off_masked_disp'
+# ESC home drives (#1263): a control-byte home renders scrubbed on every
+# row that names it — the raw passwd-db bytes never re-materialize at
+# the terminal (the #842 transcript-forgery family; the uninstall
+# g1070u/g1070m drives are the row models).
+# Drive 1 — on's multi refusal over an ESC home: both inspect rows ride
+# the scrubbed carrier (the devhome-g3 shape with the detail rows live).
+mkdir -p "${WORK:?}/devhome-k/ho$(printf '\033')st"
+printf '[core]\n\thooksPath = /a-k\n\thooksPath = /b-k\n' \
+    >"${WORK:?}/devhome-k/ho$(printf '\033')st/.gitconfig"
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="${WORK:?}/devhome-k/ho$(printf '\033')st" GH_SUDO="" \
+GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; ui_info() { :; }; ui_success() { echo "ok: $*"; }; \
+        ui_detail() { echo "detail: $*"; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_on' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+_k1263="${WORK:?}/devhome-k/ho?st"
+if [ "$_hr_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'defined more than once — refusing to touch it' &&
+    printf '%s' "$_out" | grep -qF "git config -f $_k1263/.gitconfig --get-all core.hooksPath" &&
+    printf '%s' "$_out" | grep -qF "and the same for $_k1263/.config/git/config" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "core: on's multi refusal renders the scrubbed carrier over an ESC home (#1263)"
+else
+    fail "core: on ESC drive broken (rc=$_hr_rc out=$_out) (#1263)"
+fi
+rm -rf "${WORK:?}/devhome-k"
+# Drive 2 — off's sweep-level multi refusal (the :950 list row) over an
+# ESC home: the pre-scan list rides the scrubbed copy (the devhome-g2
+# shape — clean kit primary, multi XDG).
+mkdir -p "${WORK:?}/devhome-l/ho$(printf '\033')st/.config/git"
+printf '[core]\n\thooksPath = %s\n' "$WORK/lib/git-heal/hooks" \
+    >"${WORK:?}/devhome-l/ho$(printf '\033')st/.gitconfig"
+printf '[core]\n\thooksPath = /a-l\n\thooksPath = %s\n' \
+    "$WORK/lib/git-heal/hooks" >"${WORK:?}/devhome-l/ho$(printf '\033')st/.config/git/config"
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="${WORK:?}/devhome-l/ho$(printf '\033')st" GH_SUDO="" \
+GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; ui_info() { :; }; ui_success() { echo "ok: $*"; }; \
+        ui_detail() { :; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_off' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+_l1263="${WORK:?}/devhome-l/ho?st"
+if [ "$_hr_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF "defined more than once in:$_l1263/.config/git/config —" &&
+    printf '%s' "$_out" | grep -qF 'refusing to unset (nothing changed)' &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "core: off's sweep-level multi refusal renders the scrubbed list over an ESC home (#1263)"
+else
+    fail "core: off multi ESC drive broken (rc=$_hr_rc out=$_out) (#1263)"
+fi
+rm -rf "${WORK:?}/devhome-l"
+# Drive 3 — the masked-copy detail row over an ESC home: the sweep's
+# echoed list rides the scrubbed copy (the devhome-c shape — foreign
+# primary, kit-owned XDG copy).
+mkdir -p "${WORK:?}/devhome-m/ho$(printf '\033')st/.config/git"
+printf '[core]\n\thooksPath = /foreign-mask-m\n' >"${WORK:?}/devhome-m/ho$(printf '\033')st/.gitconfig"
+git config --file "${WORK:?}/devhome-m/ho$(printf '\033')st/.config/git/config" \
+    core.hooksPath "$WORK/lib/git-heal/hooks"
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="${WORK:?}/devhome-m/ho$(printf '\033')st" GH_SUDO="" \
+GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; ui_info() { :; }; ui_success() { echo "ok: $*"; }; \
+        ui_detail() { echo "detail: $*"; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_off' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+_m1263="${WORK:?}/devhome-m/ho?st"
+if [ "$_hr_rc" -eq 0 ] &&
+    printf '%s' "$_out" | grep -qF "masked kit-owned copy unset from: $_m1263/.config/git/config" &&
+    ! printf '%s' "$_out" | grep -q "$(printf '\033')"; then
+    pass "core: the masked-copy row renders the scrubbed list over an ESC home (#1263)"
+else
+    fail "core: masked ESC drive broken (rc=$_hr_rc out=$_out) (#1263)"
+fi
+rm -rf "${WORK:?}/devhome-m"
 
 # The #100 consent discipline survives the XDG fix: a foreign value in
 # an XDG-only home is foreign (reported, never touched by off).

@@ -191,6 +191,12 @@ openchamber_core() {
         ui_detail "restart OpenChamber if it is running (full stop + start)"
         exit 0
     fi
+    # Display twin (issue #1263, the #1070/#921 idiom): _oc_home is
+    # getent probe output over a hand-editable root-owned passwd db, no
+    # shape gate covers it — every byte outside the path allowlist
+    # (A-Za-z0-9_./-) becomes '?'; the raw home stays every operand
+    # below (the classifier probes, the rm legs, the settings edit).
+    _oc_home_disp="$(printf '%s' "$_oc_home" | tr -c 'A-Za-z0-9_./-' '?')"
     _oc_found=""
     _oc_bin_skip=""
     for _ocn in opencode opencode2; do
@@ -208,11 +214,12 @@ openchamber_core() {
             # second disjoint cause of the F3 kit-symlink exemption,
             # and that shape is a regular file the shell itself calls
             # regular — silent is its correct disposition.
-            ui_warn "bin path not checked: $_oc_home/.opencode/bin/$_ocn is not a regular file"
+            ui_warn "bin path not checked: $_oc_home_disp/.opencode/bin/$_ocn is not a regular file"
             _oc_bin_skip=1
         fi
     done
     _oc_settings="$_oc_home/.config/openchamber/settings.json"
+    _oc_settings_disp="$_oc_home_disp/.config/openchamber/settings.json"
     # Classify before the root grep (#1000 S2): a whole-home row's
     # persisted baseline (pre-#1210 registrations; later rows are
     # refused or skipped since #1210) keeps every file under
@@ -225,10 +232,10 @@ openchamber_core() {
     # classify->grep window is the accepted house shape.
     _oc_st_skip=""
     if [ -L "$_oc_settings" ]; then
-        ui_warn "settings pin not checked: $_oc_settings is a symlink (user-managed or planted)"
+        ui_warn "settings pin not checked: $_oc_settings_disp is a symlink (user-managed or planted)"
         _oc_st_skip=1
     elif [ -e "$_oc_settings" ] && [ ! -f "$_oc_settings" ]; then
-        ui_warn "settings pin not checked: $_oc_settings is not a regular file"
+        ui_warn "settings pin not checked: $_oc_settings_disp is not a regular file"
         _oc_st_skip=1
     elif grep -q '"opencodeBinary"' "$_oc_settings" 2>/dev/null; then
         _oc_found="x$_oc_found"
@@ -248,13 +255,13 @@ openchamber_core() {
     ui_info "Leftover bypass files found (inert under the policy):"
     for _ocn in opencode opencode2; do
         oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn" &&
-            ui_detail "  $_oc_home/.opencode/bin/$_ocn"
+            ui_detail "  $_oc_home_disp/.opencode/bin/$_ocn"
     done
     # Same classification (#1000 S2) — no root grep on a non-regular
     # file (the skip row above already named it).
     if [ ! -L "$_oc_settings" ] && [ -f "$_oc_settings" ] &&
         grep -q '"opencodeBinary"' "$_oc_settings" 2>/dev/null; then
-        ui_detail "  settings pin: \"opencodeBinary\" in $_oc_settings"
+        ui_detail "  settings pin: \"opencodeBinary\" in $_oc_settings_disp"
     fi
     if [ "$OC_YES" != true ]; then
         # (#370 a E3): default n (the conventions' system-change
@@ -279,13 +286,18 @@ openchamber_core() {
     # failed rm: permissions, a race under the prompt) printed over
     # it. The same classification re-asks the paths; a survivor names
     # itself and fails the run (the settings failure arm's shape).
-    _oc_bins_left=""
+    # The survivor list is display data (the error row renders it, no
+    # other consumer): it accumulates the SCRUBBED carrier copies
+    # (#1263, the home twin above) — a scrub never maps non-empty to
+    # empty, so the non-empty gate keeps its discriminating power; the
+    # classifier probes below still run on the raw home.
+    _oc_bins_left_disp=""
     for _ocn in opencode opencode2; do
         oc_bypass_bin "$_oc_home/.opencode/bin/$_ocn" &&
-            _oc_bins_left="$_oc_bins_left $_oc_home/.opencode/bin/$_ocn"
+            _oc_bins_left_disp="$_oc_bins_left_disp $_oc_home_disp/.opencode/bin/$_ocn"
     done
-    if [ -n "$_oc_bins_left" ]; then
-        ui_error "bypass binaries survived removal:${_oc_bins_left}"
+    if [ -n "$_oc_bins_left_disp" ]; then
+        ui_error "bypass binaries survived removal:${_oc_bins_left_disp}"
         ui_error "remove them by hand, then re-run: sudo opk openchamber-secure"
         exit 1
     fi
@@ -321,7 +333,7 @@ else:
     sys.exit(1)
 PYEOF
         then
-            ui_success "settings pin removed from $_oc_settings"
+            ui_success "settings pin removed from $_oc_settings_disp"
         else
             # Four rc-1 causes share this branch, deliberately
             # (#244 h S3): no key removed (g S1), unparseable
@@ -329,7 +341,7 @@ PYEOF
             # closed; the unit pin separates via empty stderr.
             # pr-00263 c C2: failing closed includes the rc — the
             # branch used to fall through to exit 0.
-            ui_error "could not update $_oc_settings — remove the \"opencodeBinary\""
+            ui_error "could not update $_oc_settings_disp — remove the \"opencodeBinary\""
             ui_error "entry (key or value) by hand — docs/how-to/openchamber.md"
             exit 1
         fi

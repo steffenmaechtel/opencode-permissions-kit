@@ -649,6 +649,13 @@ _git_heal_on() {
         ui_error "git-heal: no home for user $_ghc_on_dev — cannot set core.hooksPath"
         exit 1
     fi
+    # Display twin (issue #1263, the #1070/#921 idiom): _ghc_on_home is
+    # getent probe output over a hand-editable root-owned passwd db
+    # (GH_DEV_HOME is the unit seam, never set in production), no shape
+    # gate covers it — every byte outside the path allowlist
+    # (A-Za-z0-9_./-) becomes '?'; the raw home stays every operand
+    # below (the carrier reads, the config writes).
+    _ghc_on_home_disp="$(printf '%s' "$_ghc_on_home" | tr -c 'A-Za-z0-9_./-' '?')"
     # Foreign-value guard (#818 a G3, the issue #100 consent
     # discipline): `on` is the one leg that WRITES the global
     # core.hooksPath, and it used to overwrite a foreign value (a
@@ -670,8 +677,8 @@ _git_heal_on() {
         # single current value, and the write below would collapse it
         # to one value unrecoverably.
         ui_error "git-heal: core.hooksPath for $_ghc_on_dev is defined more than once — refusing to touch it"
-        ui_detail "(inspect with: git config -f $_ghc_on_home/.gitconfig --get-all core.hooksPath"
-        ui_detail "and the same for $_ghc_on_home/.config/git/config — clear the duplicate"
+        ui_detail "(inspect with: git config -f $_ghc_on_home_disp/.gitconfig --get-all core.hooksPath"
+        ui_detail "and the same for $_ghc_on_home_disp/.config/git/config — clear the duplicate"
         ui_detail "lines yourself, then re-run 'sudo opk git-heal on')"
         exit 1
     fi
@@ -870,13 +877,15 @@ _git_heal_on() {
 # read's value. A MULTI-VALUED carrier (#835 W1) is neither unset nor
 # ranked: it is counted failed — the caller's pre-scan (in _git_heal_off)
 # refuses before this sweep runs, so the rc-2 arm here is the
-# between-reads defense only. Echoes the carrier paths actually unset;
-# rc 1 when any unset failed (a multi carrier counts).
+# between-reads defense only. Echoes the carrier paths actually unset as
+# DISPLAY copies (issue #1263, the per-iteration #1070/#921 scrub — the
+# caller renders the list, never an operand); rc 1 when any unset failed
+# (a multi carrier counts).
 _ghc_off_unset_kit() {
     _ghouk_dev=$1
     _ghouk_home=$2
     _ghouk_ok=1
-    _ghouk_unsets=""
+    _ghouk_unsets_disp=""
     for _ghouk_f in "$_ghouk_home/.gitconfig" \
         "$_ghouk_home/.config/git/config"; do
         [ -r "$_ghouk_f" ] || continue
@@ -894,12 +903,19 @@ _ghc_off_unset_kit() {
         [ "$_ghouk_v" = "$(_ghc_hooksdir)" ] || continue
         if _ghc_devgit "$_ghouk_dev" "$_ghouk_home" \
             config -f "$_ghouk_f" --unset core.hooksPath; then
-            _ghouk_unsets="$_ghouk_unsets $_ghouk_f"
+            # The list is display data (the caller renders it, never an
+            # operand): the carrier twin derives per iteration (issue
+            # #1263, the uninstall _un_gh_f_disp mirror) — the NAMED
+            # twin keeps the site visible to the strict assignment-shape
+            # sweep the inline-per-append form dodged (#1309 a D3); the
+            # raw path stays every operand above (the read, the unset).
+            _ghouk_f_disp="$(printf '%s' "$_ghouk_f" | tr -c 'A-Za-z0-9_./-' '?')"
+            _ghouk_unsets_disp="$_ghouk_unsets_disp $_ghouk_f_disp"
         else
             _ghouk_ok=0
         fi
     done
-    printf '%s' "${_ghouk_unsets# }"
+    printf '%s' "${_ghouk_unsets_disp# }"
     [ "$_ghouk_ok" -eq 1 ]
 }
 
@@ -910,6 +926,12 @@ _git_heal_off() {
         ui_error "git-heal: no home for user $_ghc_off_dev — cannot unset core.hooksPath"
         exit 1
     fi
+    # Display twin (issue #1263, the #1070/#921 idiom — the on-arm twin
+    # above): _ghc_off_home is getent probe output over a hand-editable
+    # root-owned passwd db, no shape gate covers it — every byte outside
+    # the path allowlist (A-Za-z0-9_./-) becomes '?'; the raw home stays
+    # every operand below (the carrier reads, the unsets).
+    _ghc_off_home_disp="$(printf '%s' "$_ghc_off_home" | tr -c 'A-Za-z0-9_./-' '?')"
     _ghc_off_cur=""
     _ghc_off_cur_rc=0
     _ghc_off_cur=$(_ghc_dev_hooks_path "$_ghc_off_dev") || _ghc_off_cur_rc=$?
@@ -922,8 +944,8 @@ _git_heal_off() {
         # cannot tell which bytes are kit-owned, so it refuses loud
         # instead of leaving a resurrector behind.
         ui_error "git-heal: core.hooksPath for $_ghc_off_dev is defined more than once — refusing to unset"
-        ui_detail "(inspect with: git config -f $_ghc_off_home/.gitconfig --get-all core.hooksPath"
-        ui_detail "and the same for $_ghc_off_home/.config/git/config — if every value is the kit"
+        ui_detail "(inspect with: git config -f $_ghc_off_home_disp/.gitconfig --get-all core.hooksPath"
+        ui_detail "and the same for $_ghc_off_home_disp/.config/git/config — if every value is the kit"
         ui_detail "hook dir, --unset-all clears them; a mixed kit+foreign carrier is yours to edit)"
         exit 1
     fi
@@ -937,17 +959,29 @@ _git_heal_off() {
     # cut unset the clean kit carrier and then reported "left
     # untouched", a dishonest partial refusal).
     _ghc_off_multi=""
+    _ghc_off_multi_disp=""
     for _ghc_off_f in "$_ghc_off_home/.gitconfig" \
         "$_ghc_off_home/.config/git/config"; do
         [ -r "$_ghc_off_f" ] || continue
+        # Carrier display twin derives per iteration (issue #1263, the
+        # uninstall _un_gh_multi_disp idiom): the carrier derives from
+        # the un-gated getent home, so the refusal row rides the
+        # scrubbed copy; the raw path stays the read operand below.
+        _ghc_off_f_disp="$(printf '%s' "$_ghc_off_f" | tr -c 'A-Za-z0-9_./-' '?')"
         _ghc_off_pre_rc=0
         _ghc_off_pre_v=$(_ghc_hookspath_read "$_ghc_off_f") || _ghc_off_pre_rc=$?
         if [ "$_ghc_off_pre_rc" -eq 2 ]; then
             _ghc_off_multi="$_ghc_off_multi $_ghc_off_f"
+            _ghc_off_multi_disp="$_ghc_off_multi_disp $_ghc_off_f_disp"
         fi
     done
     if [ -n "$_ghc_off_multi" ]; then
-        ui_error "git-heal: core.hooksPath defined more than once in:$_ghc_off_multi — refusing to unset (nothing changed)"
+        # Visible byte change vs the pre-#1263 row (#1309 a D2): the old
+        # accumulator rendered "in: path" (a leading space from
+        # accumulate-onto-empty); the ${# } strip mirrors the uninstall
+        # refusal row and renders "in:path".
+        ui_error "git-heal: core.hooksPath defined more than once in:""\
+${_ghc_off_multi_disp# } — refusing to unset (nothing changed)"
         ui_detail "(inspect with git config -f <file> --get-all core.hooksPath;"
         ui_detail "clear the duplicate lines yourself, then re-run 'sudo opk git-heal off')"
         exit 1
@@ -959,8 +993,10 @@ _git_heal_off() {
     # the hooks RESURRECT when the mask clears). The kit's own copy
     # is kit bytes, never #100-protected: every branch sweeps the
     # carriers and unsets kit-owned values, with a detail line when
-    # a masked copy was removed. Foreign carriers stay untouched.
-    _ghc_off_masked=""
+    # a masked copy was removed. Foreign carriers stay untouched. The
+    # captured list is the helper's DISPLAY copy (its own scrub, #1263):
+    # the detail row below renders it, nothing else consumes it.
+    _ghc_off_masked_disp=""
     _ghc_off_mask_rc=0
     if [ "$_ghc_off_cur" = "$(_ghc_hooksdir)" ]; then
         # #818 d G1: the helper's echo is discarded here — the merged
@@ -976,17 +1012,17 @@ _git_heal_off() {
             exit 1
         fi
     elif [ -z "$_ghc_off_cur" ]; then
-        _ghc_off_masked=$(_ghc_off_unset_kit "$_ghc_off_dev" "$_ghc_off_home") ||
+        _ghc_off_masked_disp=$(_ghc_off_unset_kit "$_ghc_off_dev" "$_ghc_off_home") ||
             _ghc_off_mask_rc=$?
         ui_success "git heal hooks already off (no core.hooksPath set)"
     else
-        _ghc_off_masked=$(_ghc_off_unset_kit "$_ghc_off_dev" "$_ghc_off_home") ||
+        _ghc_off_masked_disp=$(_ghc_off_unset_kit "$_ghc_off_dev" "$_ghc_off_home") ||
             _ghc_off_mask_rc=$?
         ui_success "git heal hooks off — core.hooksPath holds a foreign value"
         ui_detail "($_ghc_off_cur_show) — left untouched"
     fi
-    if [ -n "$_ghc_off_masked" ]; then
-        ui_detail "masked kit-owned copy unset from: $_ghc_off_masked"
+    if [ -n "$_ghc_off_masked_disp" ]; then
+        ui_detail "masked kit-owned copy unset from: $_ghc_off_masked_disp"
     fi
     if [ "$_ghc_off_mask_rc" -ne 0 ]; then
         ui_error "git-heal: could not unset a masked kit-owned core.hooksPath for $_ghc_off_dev"
