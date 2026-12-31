@@ -1,4 +1,4 @@
-# opencode 2.x service architecture — the daemon dance, session servers, background shells
+# opencode 2.x service architecture — the start dance, session servers, background shells
 
 > Status: **CURRENT** — opencode 2.6.x, probed 2026-12-31.
 > Scope: opencode **2.x only** — 1.x carries no daemon/service layer; none
@@ -35,13 +35,16 @@ one of them is restart-exposed:
 
 ## The start dance
 
-The daemon is replaced by EVERY client start through the kit wrapper,
-regardless of directory — measured identically for the parent
+The start dance — the service-ensure dance of the rule in
+[agent/gates.md](../../agent/gates.md) — replaces the daemon on
+EVERY client start through the kit wrapper, regardless of directory
+— measured identically for the parent
 directory, a sibling child, and a parallel project
 (/var/www/vhosts/nb_headless_content_blocks):
 
 `--version` check → `debug config` → `serve --service` (the new
-daemon) → `service stop` (the old daemon) → the `--standalone` client
+daemon) → `service stop` (the old daemon; the 19:32 dance ran no
+stop line — see the root-cause section) → the `--standalone` client
 and its stdio server. The new daemon boots location services for the
 starting client's directory; sessions reconnect seamlessly.
 
@@ -76,10 +79,13 @@ running client.
 The 19:32:45Z restart that hit PR #1306's e2e duty came from the
 LLM-tripwire session (repo-apollo, "opencode run --format json
 Verhalten", building the invalid-model pin) calling the host
-wrapper's `opencode stats --days 30`: the dance replaced the
-then-current stdio-attached instance with a `--service` daemon. The
-full causal chain — cancellation, orphan, duplicate re-launch, the
-silently ending kill — is recorded in PR #1308's closing summary.
+wrapper's `opencode stats --days 30`: the call spawned the shared
+`--service` daemon, with no stop line — the workspace client's
+stdio instance from 17:54 kept serving through it — yet PR #1306's
+background shells were cancelled with restart notices within the
+minute. What exactly the spawn displaced is unresolved; the full
+causal chain (cancellation, orphan, duplicate re-launch, the
+silently ending kill) is recorded in PR #1308's closing summary.
 
 ## The measurements (2026-12-31, UTC)
 
@@ -87,7 +93,7 @@ silently ending kill — is recorded in PR #1308's closing summary.
 |---|---|---|
 | 17:54:35 | the workspace client's stdio server boots (later serving the 22:16 tab) | opencode log |
 | 19:21:08 | a location ADDED silently to a running instance (repo-apollo) | opencode log |
-| 19:32:39–45 | wrapper stats call → the dance replaces the stdio-attached instance | log; PR #1306 cancellations |
+| 19:32:39–45 | stats call spawns the daemon, no stop line; the 17:54 instance survives | log; PR #1306 |
 | 21:43–21:46 | e2e probes: clean run notified; budgeted run killed (exit 143), also notified | PR #1308 round b |
 | 21:50:21 | TUI start → the dance; tracked sleep cancelled, orphan silent at 21:51:51 | log; probe stamps |
 | 22:10:09 | sibling-child start (repo) → the dance | opencode log |

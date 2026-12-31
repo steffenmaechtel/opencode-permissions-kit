@@ -2,8 +2,8 @@
 
 Frozen-after-implementation records documenting why the kit is built the
 way it is. Where wording differs from the code, the code wins. Status
-vocabulary: `implemented` (landed as described), `living` (a
-still-current reference, not history), `superseded` (kept only in the
+vocabulary: `implemented` (landed as described), `current` (still a
+live reference, not history), `superseded` (kept only in the
 archive).
 
 | Record | Topic | Status |
