@@ -337,12 +337,21 @@ through the pattern instead of the chain shape; the vacuous
 direction is its sibling, a collapsed needle that happens to match
 something silently false-verifies. Verify-grep needles carry no
 interpolation: single-quote them — anything the shell must touch
-(backslash gymnastics, expansions) belongs in a python heredoc, the
-form the mutation step already uses — or skip the pattern entirely
-for the strongest form, byte-identity against the securing commit:
-`cmp <(git show HEAD:"$S") "$S"` needs no escaping at all and
-subsumes the grep (opk-agent-feedback#315, three sessions: PR #1078
-cycles E/F, PR #1159 fix wave b, PR #1289 round a cycle S1).
+(backslash gymnastics, expansions) moves into a heredoc-free python
+form, the mutation step's own discipline (a `python3 -c` one-liner,
+or a helper written to scratch before the chain opens). In a
+COMMIT-secured cycle the pattern can be skipped entirely for
+byte-identity against the securing commit: cmp the restored file
+against `git show HEAD:"$S"` (via a temp file, or bash's `cmp <(git
+show HEAD:"$S") "$S"` — process substitution, a parse error under
+dash that kills the whole chain) — no escaping at all, and it
+subsumes the grep there. A stash- or copy-secured cycle keeps the
+grep: HEAD holds no fix to compare against there — a correct stash
+restore shows a difference (false alarm), and a quick-fix restore
+that lands at HEAD shows none (the vacuous green over the wipe the
+construct grep exists to catch) (opk-agent-feedback#315, three
+sessions: PR #1078 cycles E/F, PR #1159 fix wave b, PR #1289 round a
+cycle S1).
 
 The cycle's own assertions are DERIVED at cycle-build time, never
 drafted from memory of the wave's prose: the red-discriminator
@@ -571,16 +580,16 @@ The invocation pattern (including the three-suite variant with
   harness's explicit-timeout maximum is 10 minutes, below `make
   e2e`'s local parallel-contention runtime (over 10 minutes
   locally against a ~6-minute CI lane on the same tree) — a
-  budgeted run is SIGTERM'd mid-suite (exit 143; the log tail ends
-  at "make: *** Terminated" with no summary), and the kill is
-  notification-silent in the background form: no completion notice
-  arrives for the killed run, the log tail is the only evidence.
-  The response is a re-run without the parameter — never a larger
-  budget, the maximum already undershoots the runtime — and not
-  first an investigation of external killers: the budget boundary
-  produces the same exit-143 signature an external kill would
-  (opk-agent-feedback#133, two sessions: PR #875 round b, PR #1306
-  wave's e2e duty) (RM-0260)
+  budgeted run is SIGTERM'd mid-suite, dead with no summary (exit
+  143; the log tail ends at "make: *** Terminated"). The kill's
+  completion notice is not a reliable signal: the probed shape
+  delivers it (2026-12-31: the harness's own timeout diagnosis,
+  exit 143), one recorded session's killed run stayed silent (its
+  e2e duty ran through a server restart) — the log tail, not the
+  notice, is the evidence. The response is a re-run without the
+  parameter, never a larger budget: the maximum already
+  undershoots the runtime (opk-agent-feedback#133, two sessions:
+  PR #875 round b, PR #1306 wave's e2e duty) (RM-0260)
 
 ## Executable bits, index modes, staging
 
