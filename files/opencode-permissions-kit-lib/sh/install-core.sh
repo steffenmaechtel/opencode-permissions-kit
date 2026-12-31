@@ -1641,7 +1641,22 @@ config global --router-http-port 8080 --router-https-port 8443"
     # rendered by every mkcert row below; the raw path stays every operand
     # (the gates, the staged writes, the log rows).
     _caroot_disp="$(printf '%s' "$caroot" | tr -c 'A-Za-z0-9_./-' '?')"
-    if [ ! -f "$caroot/rootCA.pem" ]; then
+    # CA-leaf gate (issue #1217, the #1167 read-gate family): the
+    # classification read below ([ ! -f ]) follows a standing link — a
+    # planted leaf link (or a link anywhere in the chain) whose target
+    # carries a rootCA.pem silently skipped the WHOLE block (no else
+    # arm). Walk the chain INCLUDING the leaf before the read; a trip
+    # skips loud (user-managed), and the chain gate inside the elif
+    # stays as the exec-time recheck for the provisioning acts.
+    if ! agent_home_sane "$OPENCODE_USER" "$caroot/rootCA.pem"; then
+        ui_warn "mkcert: the chain to the CA at $_caroot_disp/rootCA.pem contains a symlink — CA provisioning""\
+ skipped (user-managed link; the kit never follows links in the agent home) — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)."
+        ui_warn "mkcert CA provisioning skipped at $_caroot_disp — ddev HTTPS will use an untrusted or no certificate. ""\
+ Remove the link (or place your CA at $_caroot_disp) and re-run."
+        log "mkcert CA provisioning skipped: symlink in the chain to $caroot/rootCA.pem (no CA provisioned)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+    elif [ ! -f "$caroot/rootCA.pem" ]; then
         # Chain gate (review 0.0.39h F2) BEFORE mkdir -p: every component of
         # the chain to $caroot (~/.local, ~/.local/share) is
         # agent-replaceable — a planted link passes `sudo mkdir -p` silently
@@ -3900,6 +3915,37 @@ do_deploy_phase() {
  (staged-write.sh incomplete — fix: sudo opk update)."
         log "agent config skipped: symlink in the parent chain of /home/opencode/.config/opencode""\
  — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+    elif [ -L /home/opencode/.config/opencode/opencode.jsonc ] &&
+        [ -e /home/opencode/.config/opencode/opencode.jsonc ]; then
+        # Leaf gates (issue #1217, the #1167 read-gate family; shaped by
+        # pr-01301 a V1/V2 and pr-01301 b V1/V2): the classification legs
+        # below, the kit-marker grep and the re-render backup all READ the
+        # config leaf — a planted link whose TARGET EXISTS (any type:
+        # [ -e ] follows the link) would classify or copy the target's
+        # content, and a DIRECTORY target must never reach the fresh arm
+        # (staged_write's [ -d ] refusal would abort the deploy phase
+        # under set -e) nor the quiet custom-json keep below. Refuse the
+        # read, skip loud, name the leaf and the recovery. A DANGLING
+        # link falls through to the fresh arm (when no regular
+        # opencode.json sits beside it — with one, the quiet custom-json
+        # keep below applies, the link buying nothing over a plain json
+        # file): there is nothing to read, and staged_write's mv replaces the
+        # jsonc link (the pre-#1217 self-heal keeps working — the
+        # adversarial principal cannot suppress the config permanently
+        # with a dangling plant). The write side never needed a gate
+        # (staged_write's mv replaces a link, never follows).
+        ui_warn "the agent config leaf /home/opencode/.config/opencode/opencode.jsonc is a symlink whose target exists""\
+ — agent config NOT (re)installed (the kit never reads through it).""\
+ Remove the link (or replace it with your config) and re-run the install."
+        log "agent config skipped: opencode.jsonc is a symlink whose target exists""\
+ (user-managed; the kit never reads through it)"
+    elif [ -L /home/opencode/.config/opencode/opencode.json ] &&
+        [ -e /home/opencode/.config/opencode/opencode.json ]; then
+        ui_warn "the agent config leaf /home/opencode/.config/opencode/opencode.json is a symlink whose target exists""\
+ — agent config NOT (re)installed (the kit never reads through it).""\
+ Remove the link (or replace it with your config) and re-run the install."
+        log "agent config skipped: opencode.json is a symlink whose target exists""\
+ (user-managed; the kit never reads through it)"
     elif [ ! -f /home/opencode/.config/opencode/opencode.jsonc ] &&
         [ ! -f /home/opencode/.config/opencode/opencode.json ]; then
         _oc_install_agent_config

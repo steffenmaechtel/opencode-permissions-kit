@@ -538,6 +538,29 @@ Operational notes:
   class as the rc-edit and handover gates above (a link swapped in
   after the probes redirects that one read); the standing-link
   disclosure the gate exists for is closed.
+- **Agent-home leaf reads (closed class, #1217):** three privileged
+  reads classified or copied agent-home leaf content through a
+  standing link with only a parent-chain gate (or none) in front: the
+  uninstall agents-backup loop (`sudo test -d`/`ls -A`/`cp -a` over
+  `.agents`/`.claude` — the backup landed the link target's tree under
+  a promising success row), the step-8a agent-config classification
+  and its re-render backup (a planted config leaf classified and
+  copied the target's content), and the mkcert CA-leaf classification
+  (whose silent trip skipped the whole provisioning block). All three
+  leaf-gate before reading now (`sudo test -L` for the loop and its
+  copy, a `[ -L ]`+`[ -e ]` pair on the config leaves in step-8a, the
+  walker walk including the final component for the mkcert CA leaf)
+  — a planted leaf link whose target exists skips the arm loud as
+  user-managed, the #1167 family idiom; a dangling opencode.jsonc
+  link still falls through to the step-8a fresh arm, whose
+  staged_write mv replaces it (the config self-heal keeps working —
+  pr-01301 a V1; with a regular opencode.json sitting beside it the
+  chain keeps that file as user-authored instead — the pre-existing
+  keep semantics, no link advantage). A dangling opencode.json link
+  is left standing by the same arm (it installs jsonc beside it and
+  the link suppresses nothing). The harm was contained
+  throughout: both backup destinations are dev/root-owned (no
+  agent-readable landing), wrong-content integrity only.
 - **TMPDIR-rooted scratch re-open windows:** the root-run passes stage
   their work in `${TMPDIR:-/tmp}` and re-open staged files by name —
   the fs-baseline worker and uninstall's chown revert re-read their

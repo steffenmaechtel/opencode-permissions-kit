@@ -1749,6 +1749,142 @@ else
     fail "kit marker lost in a render mode (#372 I6)"
 fi
 
+# --- #1217: the step-8a leaf gate — a planted config leaf link skips the chain ---
+# The classification legs, the kit-marker grep and the re-render backup all
+# READ opencode.jsonc/opencode.json; a planted leaf link classified and
+# copied the link TARGET's content. Extraction drive: the chain head (the
+# parent arm, the leaf arm WITH its body, the fresh-arm header), the
+# hardcoded /home/opencode literals path-swapped onto scratch, the REAL
+# walker over OPK_AGENT_HOME, print markers standing in for the downstream
+# arm bodies. Link arm: the LEAF arm's own rows render (not the parent
+# arm's — the arm identity is the assertion), neither the fresh nor the
+# re-render side is reached, link and target stay untouched. Control: with
+# the link removed the same home still reaches the fresh-install arm (a
+# false trip would end config installs entirely).
+_i8w="$(work_new)"
+mkdir -p "$_i8w/home/opencode/.config/opencode"
+printf 'victim\n' >"$_i8w/victim.jsonc"
+ln -s "$_i8w/victim.jsonc" "$_i8w/home/opencode/.config/opencode/opencode.jsonc"
+sed -n '/^    if ! agent_home_sane "\$OPENCODE_USER" \/home\/opencode\/.config\/opencode; then$/,/^        \[ ! -f \/home\/opencode\/.config\/opencode\/opencode.json \]; then$/p' "$LIB" |
+    sed -e 's/^    //' -e "s#/home/#$_i8w/home/#g" >"$_i8w/head.sh"
+{
+    printf 'log() { echo "log: $*"; }\nui_warn() { echo "warn: $*"; }\nui_detail() { :; }\n'
+    printf '. "%s"\n' "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/sh/staged-write.sh"
+    cat "$_i8w/head.sh"
+    printf 'printf "ELIF-FRESH\\n"\nelse\nprintf "ELSE-REACHED\\n"\nfi\n'
+} >"$_i8w/drive.sh"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" |
+    grep -qF 'is a symlink whose target exists — agent config NOT (re)installed' &&
+    printf '%s\n' "$_i8w_out" |
+    grep -qF 'log: agent config skipped: opencode.jsonc is a symlink whose target exists' &&
+    printf '%s\n' "$_i8w_out" |
+    grep -qF 'Remove the link (or replace it with your config) and re-run the install.' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED' &&
+    ! printf '%s\n' "$_i8w_out" | grep -qF 'the chain to' &&
+    test -L "$_i8w/home/opencode/.config/opencode/opencode.jsonc" &&
+    [ "$(cat "$_i8w/victim.jsonc" 2>/dev/null)" = "victim" ]; then
+    pass "step-8a leaf gate: a config-leaf link whose target exists skips loud, names leaf and recovery (#1217, #1301 a V2)"
+else
+    fail "step-8a leaf gate link arm (out=$_i8w_out) (#1217, #1301 a V2)"
+fi
+# V1 self-heal arm: a DANGLING config-leaf link must NOT skip — it falls
+# through to the fresh arm (nothing to read; production's staged_write
+# mv replaces the link, probe-verified in the round-a verification), so
+# the pre-#1217 config self-heal keeps working and an agent-planted
+# dangling link cannot suppress the permission config permanently.
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
+ln -s /nonexistent/victim-target.jsonc "$_i8w/home/opencode/.config/opencode/opencode.jsonc"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'is a symlink' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED' &&
+    test -L "$_i8w/home/opencode/.config/opencode/opencode.jsonc"; then
+    pass "step-8a dangling-link self-heal: a dangling leaf link falls through to the fresh arm (#1301 a V1)"
+else
+    fail "step-8a dangling-link arm (out=$_i8w_out) (#1301 a V1)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
+# V1-b/V2 arms (#1301 b): a link whose target is a DIRECTORY skips loud —
+# it must never reach the quiet custom-json keep (json regular present,
+# the pre-fix shape classified the round-a gate away) nor the fresh arm's
+# staged_write [ -d ] refusal that aborts the deploy phase under set -e
+# (json absent).
+mkdir -p "$_i8w/dirtarget"
+ln -s "$_i8w/dirtarget" "$_i8w/home/opencode/.config/opencode/opencode.jsonc"
+printf '{}' >"$_i8w/home/opencode/.config/opencode/opencode.json"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -qF 'is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED'; then
+    pass "step-8a dir-target link + json present: skips loud, never the quiet keep (#1301 b V1)"
+else
+    fail "step-8a dir-target + json arm (out=$_i8w_out) (#1301 b V1)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.json"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -qF 'is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED'; then
+    pass "step-8a dir-target link without json: skips loud, never the fresh arm's abort route (#1301 b V2)"
+else
+    fail "step-8a dir-target arm (out=$_i8w_out) (#1301 b V2)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
+# Q1 (#1301 c): the json leaf arm gets its own pin arms — the [ -e ]
+# wave changed both gates but only the jsonc leaf had fixtures. Arm 1:
+# a link whose target exists at opencode.json fires arm 3 loud. Arm 2:
+# a FIFO target exists in any form ([ -e ] follows) — the docs' "any
+# type" claim pinned beyond the regular and directory shapes.
+printf 'victim-json\n' >"$_i8w/victim.json"
+ln -s "$_i8w/victim.json" "$_i8w/home/opencode/.config/opencode/opencode.json"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" |
+    grep -qF 'log: agent config skipped: opencode.json is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED'; then
+    pass "step-8a json leaf gate: a link whose target exists at opencode.json skips loud (#1301 c)"
+else
+    fail "step-8a json leaf arm (out=$_i8w_out) (#1301 c)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.json"
+# The [ -e ] half needs a NON-regular target at the json leaf too: a
+# regular victim passes [ -f ] and would not discriminate the gate's
+# second leg (the sabotage cycle proved exactly that). The dir-target
+# fixture at opencode.json fires only under [ -e ]; under [ -f ] the
+# chain falls to the fresh arm and ELIF-FRESH appears.
+ln -s "$_i8w/dirtarget" "$_i8w/home/opencode/.config/opencode/opencode.json"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" |
+    grep -qF 'log: agent config skipped: opencode.json is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED'; then
+    pass "step-8a json leaf dir-target: arm 3 gates on target existence, not regularity (#1301 c)"
+else
+    fail "step-8a json leaf dir-target arm (out=$_i8w_out) (#1301 c)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.json"
+mkfifo "${_i8w:?}/fifotarget"
+ln -s "$_i8w/fifotarget" "$_i8w/home/opencode/.config/opencode/opencode.jsonc"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -qF 'is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED' &&
+    test -p "$_i8w/fifotarget"; then
+    pass "step-8a fifo-target link: an existing non-regular target skips loud (any-type claim pinned) (#1301 c)"
+else
+    fail "step-8a fifo-target arm (out=$_i8w_out) (#1301 c)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'is a symlink'; then
+    pass "step-8a leaf gate control: without any leaf the fresh-install arm is reached (#1217)"
+else
+    fail "step-8a leaf gate control arm (out=$_i8w_out) (#1217)"
+fi
+
 # #340: the tilde-home setup is ONE call into sh/path-sane.sh, no
 # inline copy left in the phase lib.
 if live_src "$LIB" | grep -qxE '^[[:space:]]*path_sane_tilde_home$' &&
@@ -2672,6 +2808,64 @@ if [ "$_mkc_fifo_rc" -eq 0 ] &&
     pass "exec-time regularity recheck trips after a FIFO swap: source cleared, loud skip (#1180)"
 else
     fail "exec-time regularity recheck arm (rc=$_mkc_fifo_rc out=$_MKC_FIFO_OUT) (#1180)"
+fi
+
+# --- #1217: the CA-leaf gate — a standing link in the chain to the CA leaf ---
+# The classification read ([ ! -f ] on $caroot/rootCA.pem) follows links: a
+# planted leaf link (or a linked parent) whose target carries a rootCA.pem
+# silently skipped the WHOLE provisioning block (no else arm). Extraction
+# drive: the classification head (the leaf-walk arm WITH its rows, the
+# provisioning elif header), the REAL walker over an agent-home scratch,
+# print markers standing in for the provisioning body and the implicit
+# else. Trip arm: the gate's own rows render, neither marker prints, link
+# and target stay untouched. Controls: a clean home still reaches the
+# provisioning arm and a regular CA still falls to the implicit else (a
+# false trip would end CA provisioning entirely).
+_mkc_lf="$(work_new)"
+mkdir -p "$_mkc_lf/home/oc/.local/share/mkcert" "$_mkc_lf/victim"
+printf 'victim-ca\n' >"$_mkc_lf/victim/rootCA.pem"
+ln -s "$_mkc_lf/victim/rootCA.pem" "$_mkc_lf/home/oc/.local/share/mkcert/rootCA.pem"
+sed -n '/^    if ! agent_home_sane "\$OPENCODE_USER" "\$caroot\/rootCA.pem"; then$/,/^    elif \[ ! -f "\$caroot\/rootCA.pem" \]; then$/p' "$LIB" |
+    sed 's/^    //' >"$_mkc_lf/leaf.sh"
+_mkc_lf_run() {
+    {
+        printf 'ui_warn() { echo "warn: $*"; }\nlog() { echo "log: $*"; }\n'
+        printf '. "%s"\n' "$_MKC_SW"
+        printf 'caroot="%s/oc/.local/share/mkcert"\n_caroot_disp="$caroot"\n' "$1"
+        cat "$_mkc_lf/leaf.sh"
+        printf 'printf "ELIF-PROVISION\\n"\nelse\nprintf "ELSE-CA-EXISTS\\n"\nfi\n'
+    } >"$_mkc_lf/drive.sh"
+    OPK_AGENT_HOME="$1" OPENCODE_USER=oc sh "$_mkc_lf/drive.sh" 2>&1 || true
+}
+_mkc_lf_out="$(_mkc_lf_run "$_mkc_lf/home")"
+if printf '%s\n' "$_mkc_lf_out" |
+    grep -qF 'warn: mkcert: the chain to the CA at ' &&
+    printf '%s\n' "$_mkc_lf_out" | grep -qF 'contains a symlink — CA provisioning' &&
+    printf '%s\n' "$_mkc_lf_out" | grep -qF 'log: mkcert CA provisioning skipped: symlink in the chain to' &&
+    ! printf '%s\n' "$_mkc_lf_out" | grep -q 'ELIF-PROVISION' &&
+    ! printf '%s\n' "$_mkc_lf_out" | grep -q 'ELSE-CA-EXISTS' &&
+    test -L "$_mkc_lf/home/oc/.local/share/mkcert/rootCA.pem" &&
+    [ "$(cat "$_mkc_lf/victim/rootCA.pem" 2>/dev/null)" = "victim-ca" ]; then
+    pass "CA-leaf gate: planted rootCA.pem leaf link skips provisioning loud, target untouched (#1217)"
+else
+    fail "CA-leaf gate link arm (out=$_mkc_lf_out) (#1217)"
+fi
+mkdir -p "$_mkc_lf/home2/oc/.local/share/mkcert"
+_mkc_lf_out="$(_mkc_lf_run "$_mkc_lf/home2")"
+if printf '%s\n' "$_mkc_lf_out" | grep -q 'ELIF-PROVISION' &&
+    ! printf '%s\n' "$_mkc_lf_out" | grep -q 'contains a symlink'; then
+    pass "CA-leaf gate control: a clean home without a CA still reaches provisioning (#1217)"
+else
+    fail "CA-leaf gate clean control (out=$_mkc_lf_out) (#1217)"
+fi
+mkdir -p "$_mkc_lf/home3/oc/.local/share/mkcert"
+printf 'ca\n' >"$_mkc_lf/home3/oc/.local/share/mkcert/rootCA.pem"
+_mkc_lf_out="$(_mkc_lf_run "$_mkc_lf/home3")"
+if printf '%s\n' "$_mkc_lf_out" | grep -q 'ELSE-CA-EXISTS' &&
+    ! printf '%s\n' "$_mkc_lf_out" | grep -q 'contains a symlink'; then
+    pass "CA-leaf gate control: a regular CA file still falls to the implicit else (#1217)"
+else
+    fail "CA-leaf gate regular-CA control (out=$_mkc_lf_out) (#1217)"
 fi
 
 # --- #257: install gates the xdg shim on the deployed binary's version ------------
