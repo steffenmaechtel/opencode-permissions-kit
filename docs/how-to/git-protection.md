@@ -256,13 +256,17 @@ state without any hooks.
   migration rolls back) and the error rows name every mated file
   (issue
   [#1171](https://github.com/steffenmaechtel/opencode-permissions-kit/issues/1171)).
-  A mate planted after the census ran (the census->act window) is
-  caught by the heal's per-operand pin gates instead: the config,
-  COMMIT_EDITMSG and module-config pins refuse with
-  `config pin refused: hardlinked file` /
+  A mate planted after the census ran (the census->act window) meets
+  the heal's per-operand pin gates — but only the gated operands are
+  caught: the config, COMMIT_EDITMSG and module-config pins refuse
+  with `config pin refused: hardlinked file` /
   `COMMIT_EDITMSG pin refused: hardlinked file` /
   `modules pin refused: hardlinked file` (naming the entry) inside the
-  same rc-1 refusal; a stat failure on the gated entry reports
+  same rc-1 refusal; a mate planted at one of the transient loop's
+  own operands (`index`, `HEAD`, `ORIG_HEAD`, …) is instead
+  silently skipped by the storage heal's untallied transient loop —
+  no refuse row, no tally, the heal exits 0; a stat failure on the
+  gated entry reports
   `nlink unresolved (stat failed)` rather than naming a mate, and a
   module config swapped to a symlink up to the pin's post-chown
   recheck refuses with

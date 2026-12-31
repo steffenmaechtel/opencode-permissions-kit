@@ -800,8 +800,9 @@ _fsb_heal_pin() {
     # symlink arms, NOT a baseline
     # failure (heal-index-head's own arm says skip; _fsb_heal_skip's
     # contract). Scoped to regular files like the storage heal's census
-    # -type f: the pin also walks directories (hooks 755, modules 1755)
-    # and a directory's nlink reflects its subdir population, never a
+    # -type f: the pin also walks directories (hooks 755 requested;
+    # the modules pins request 1755 — GNU lands 3755) and a
+    # directory's nlink reflects its subdir population, never a
     # mate (hardlinked directories are impossible on Linux) — the leg
     # is moot for them. fs.protected_hardlinks stays the kernel's first
     # line. The cause splits stat failure from hit (#1291 a C4): an
@@ -971,16 +972,18 @@ _fsb_heal_gitdir() {
     # Submodule gitdirs, marker-free (#655 a C3): every dir named
     # `modules` under the gitdir is a container (nested modules
     # modules/<a>/modules/<b> ride the same find); each container is
-    # PINNED 1755 — post-pin it has no group write, and THAT is what
-    # blocks wholesale-replacing a child (#655 b Q4: the sticky bit
+    # pinned (1755 requested; GNU lands 3755 — setgid preserved) —
+    # post-pin it has no group write, and THAT is what blocks
+    # wholesale-replacing a child (#655 b Q4: the sticky bit
     # only restricts writers, and the agent has none left; sticky is
     # load-bearing where group write REMAINS, like .git itself) — and
     # every DIRECT child dir of a container is pinned gitdir-style
-    # (dir 1755, config 644, hooks 755 when present, hookwarn, the
-    # worktree arm). Marker-free on purpose: keying on a hooks dir let
-    # a hooks-less planted gitdir escape pinning silently. A SYMLINKED
-    # container or child dodges every -type d scan — surfaced as a
-    # warn, never followed (#655 b C3).
+    # (dir 1755 requested — landing 3755 on GNU; config 644; hooks
+    # 755 requested when present; hookwarn, the worktree arm).
+    # Marker-free on purpose: keying on a hooks dir let a hooks-less
+    # planted gitdir escape pinning silently. A SYMLINKED container or
+    # child dodges every -type d scan — surfaced as a warn, never
+    # followed (#655 b C3).
     _fshg_ml=$(mktemp "${TMPDIR:-/tmp}/opk-fsb-heal.XXXXXXXX") ||
         _fshg_ml=""
     # The symlink scans' sidecar is its own mktemp file (#818 a S1):
