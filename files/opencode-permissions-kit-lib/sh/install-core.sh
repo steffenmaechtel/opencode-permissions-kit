@@ -2591,9 +2591,19 @@ do_deploy_phase() {
         # (assignment drift).
         _backup_dir_disp="$(printf '%s' "$BACKUP_DIR" | tr -c 'A-Za-z0-9_./-' '?')"
         if cp "$1" "$BACKUP_DIR/opencode-binary" 2>/dev/null; then
-            sudo rm -f "$1"
-            echo "Removed user-local copy: $_rsb_disp (backup: $_backup_dir_disp/opencode-binary)"
-            log "user-local opencode binary removed: $1 (backed up to $BACKUP_DIR/opencode-binary)"
+            # The rm's rc rides the rows (#1254): a failed removal
+            # (immutable bit, read-only mount) used to abort the install
+            # silently mid-flight (set -eu) — after the backup. The backup
+            # stands, the shadow stays and the wrapper keeps naming it:
+            # warn and continue, never the removal claim.
+            if sudo rm -f "$1"; then
+                echo "Removed user-local copy: $_rsb_disp (backup: $_backup_dir_disp/opencode-binary)"
+                log "user-local opencode binary removed: $1 (backed up to $BACKUP_DIR/opencode-binary)"
+            else
+                printf '%s\n' "  warn     could not remove the user-local copy: $_rsb_disp — kept in place""\
+ (backup: $_backup_dir_disp/opencode-binary)" >&2
+                log "user-local opencode binary removal FAILED: $1 kept in place (backup: $BACKUP_DIR/opencode-binary)"
+            fi
         else
             _bk_fail "opencode-binary (kept in place)"
         fi
@@ -3241,7 +3251,20 @@ do_deploy_phase() {
         log "cli symlink SKIPPED: /usr/local/bin/opk not kit-owned (or the ownership gate was unavailable)"
     fi
     if kit_link_owned /usr/local/bin/opencode-permissions-kit; then
-        sudo rm -f /usr/local/bin/opencode-permissions-kit
+        # The rm's rc rides the rows (#1254): a failed removal aborted the
+        # install silently under set -eu. The stale alias is non-fatal
+        # cleanup — warn and continue, never a silent abort.
+        if sudo rm -f /usr/local/bin/opencode-permissions-kit; then
+            # "gone" not "removed" (pr-01307 a A1): the gate passes for an
+            # ABSENT name too (kit_link_owned, secure-binary.sh) — rm -f is
+            # then a no-op and the fresh-install majority never removed
+            # anything.
+            log "legacy cli name gone (absent or removed)"
+        else
+            ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit could not be removed""\
+ — left in place (non-fatal cleanup)"
+            log "legacy cli removal FAILED: left in place"
+        fi
     else
         ui_warn "legacy cli name /usr/local/bin/opencode-permissions-kit is not kit-owned""\
  (or the ownership gate was unavailable) — left untouched"
@@ -3790,10 +3813,28 @@ do_deploy_phase() {
                 # that rule mandates :? for literal-suffix operands and
                 # exempts pure variables — the old bare "$_opk_src" was
                 # compliant; the census tightens it anyway (#606 a Q5).
-                [ "$_opk_ag" = m ] && sudo rm -rf "${_opk_src:?}"
+                # The source removal's rc rides the rows (#1254): a failed
+                # rm -rf aborted the install silently under set -eu, before
+                # the success rows. The copy at the destination stands, so
+                # the run continues with the copied verdict and names the
+                # leftover original.
+                _opk_rm_rc=0
                 if [ "$_opk_ag" = m ]; then
+                    sudo rm -rf "${_opk_src:?}" || _opk_rm_rc=$?
+                fi
+                if [ "$_opk_ag" = m ] && [ "$_opk_rm_rc" -eq 0 ]; then
                     ui_success "agent resources MOVED: $_opk_src -> $_opk_dst (group $_oc_grp_disp: both sides read/write)"
                     log "agents migration: moved $_opk_src -> $_opk_dst"
+                elif [ "$_opk_ag" = m ]; then
+                    # Display twin (pr-01307 a A4, the #1075 Tier A
+                    # discipline): $_opk_src is a dev-home derivation —
+                    # agent-renameable, so the transcript row shows the
+                    # sanitized copy; the raw path stays the log row's
+                    # currency (the log() channel scrub).
+                    _opk_src_disp="$(printf '%s' "$_opk_src" | tr -c 'A-Za-z0-9_./-' '?')"
+                    ui_warn "agent resources copied, but the original at $_opk_src_disp could not be removed""\
+ — both copies exist now; remove the original by hand"
+                    log "agents migration: copied $_opk_src -> $_opk_dst (source removal FAILED rc=$_opk_rm_rc — original kept)"
                 else
                     ui_success "agent resources COPIED: $_opk_src -> $_opk_dst (group $_oc_grp_disp: both sides read/write)"
                     log "agents migration: copied $_opk_src -> $_opk_dst"

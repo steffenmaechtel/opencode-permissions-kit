@@ -2206,6 +2206,54 @@ else
     fail "bridge removal block extractable (#211 a F27)"
 fi
 
+# --- #1254: the declined arm's stand-in tree leg rides a WARN row ------------------
+# The bare sudo rm used to vanish silently behind the wsl.conf hint rows
+# (uninstall runs without set -e, so the failure also never aborted). Drive
+# the real sourced function: consent answered n (decline), carrier present,
+# sudo stub captures argv and returns the arm rc, OPK_WSL_CONF pointed at a
+# scratch conf so the hint rows stay hermetic.
+_u1254_w="$(work_new)"
+if command -v un_wsl_bridge_remove >/dev/null; then
+    pass "wsl bridge remove function present (#1254 drive)"
+    _u1254_run() {
+        (
+            DRY_RUN="${DRY_RUN:-false}"
+            OPK_WSL_CONF="$_u1254_w/conf"
+            : >"$OPK_WSL_CONF"
+            prompt_yn() { printf 'n'; }
+            browser_bridge_carrier_present() { return 0; }
+            browser_bridge_legacy_present() { return 1; }
+            sudo() {
+                echo "sudo: $*"
+                return "$U1254_RC"
+            }
+            log() { echo "log: $*"; }
+            un_wsl_bridge_remove
+        ) 2>&1
+    }
+    _out=$(U1254_RC=1 _u1254_run) || true
+    if printf '%s\n' "$_out" | grep -qF 'sudo: rm -rf /usr/local/lib/opencode-permissions-kit/wsl' &&
+        printf '%s\n' "$_out" | grep -qF 'WARN: could not remove /usr/local/lib/opencode-permissions-kit/wsl (left in place; the library removal below retires it)' &&
+        printf '%s\n' "$_out" | grep -qF 'log: wsl stand-in tree removal FAILED (left in place)' &&
+        printf '%s\n' "$_out" | grep -qF 'wsl.conf left untouched'; then
+        pass "declined arm, failing tree drop: warn names the leftover, the decline rows still render (#1254)"
+    else
+        fail "declined arm failing tree leg broken (out=$(printf '%s' "$_out" | tr -d '\000-\037\177')) (#1254)"
+    fi
+    _out=$(U1254_RC=0 _u1254_run) || true
+    if printf '%s\n' "$_out" | grep -qF 'sudo: rm -rf /usr/local/lib/opencode-permissions-kit/wsl' &&
+        ! printf '%s\n' "$_out" | grep -qF 'WARN: could not remove /usr/local/lib/opencode-permissions-kit/wsl' &&
+        printf '%s\n' "$_out" | grep -qF 'wsl.conf left untouched'; then
+        pass "declined arm, clean tree drop: no false warn, the decline rows still render (#1254)"
+    else
+        fail "declined arm clean tree leg broken (out=$(printf '%s' "$_out" | tr -d '\000-\037\177')) (#1254)"
+    fi
+else
+    fail "wsl bridge remove function present (#1254 drive skipped)"
+fi
+check_live "wsl stand-in tree leg observes its rc (#1254)" \
+    "$LIB" -Fq 'if ! sudo rm -rf /usr/local/lib/opencode-permissions-kit/wsl; then'
+
 # --- F28: group removal exact + honest (#211 a F28) --------------------------------
 # The membership probe was a substring grep (a group 'opencode2' matched
 # 'opencode') and the success echo printed over a silenced gpasswd

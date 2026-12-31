@@ -320,8 +320,9 @@ if printf '%s\n' "$_cl_out" | grep -qF "SUDO: ln -sf $WORK/ldir/bin/opencode-as-
     printf '%s\n' "$_cl_out" | grep -qF 'SUDO: rm -f /usr/local/bin/opencode-permissions-kit' &&
     printf '%s\n' "$_cl_out" | grep -qF "SUDO: ln -sf $WORK/ldir/bin/opk /usr/local/bin/opk" &&
     printf '%s\n' "$_cl_out" | grep -qF 'success: cli symlink refreshed' &&
+    printf '%s\n' "$_cl_out" | grep -qF 'log: legacy cli name gone (absent or removed)' &&
     [ "$(printf '%s\n' "$_cl_out" | grep -c '^SUDO: ')" = 3 ]; then
-    pass "cli-links section: wrapper + legacy rm + cli symlink, exactly three sudo sites"
+    pass "cli-links section: wrapper + legacy rm + cli symlink, exactly three sudo sites (pr-01307 c1: the legacy row pinned positively)"
 else
     fail "cli-links section broken (out=$_cl_out)"
 fi
@@ -336,6 +337,105 @@ if ! printf '%s\n' "$_cl_skip" | grep -q '^SUDO: ' &&
 else
     fail "cli-links skip arm broken (out=$_cl_skip)"
 fi
+
+# --- 7b. the sudo rm legs ride their rc (#1254) -----------------------------------
+# cli-links arm: the drives above pass sudo through; the failing arm stubs
+# sudo to REFUSE and asserts the warn + FAILED rows with no removal claim.
+_x1254_run() {
+    (
+        LIBDIR="$WORK/ldir"
+        ui_success() { echo "success: $*"; }
+        ui_warn() { echo "warn: $*"; }
+        ui_detail() { :; }
+        log() { echo "log: $*"; }
+        sudo() { return 1; }
+        kit_link_owned() { return 0; }
+        . "$LIB"
+        update_redeploy_cli_links
+    ) 2>&1
+}
+_x1254_out=$(_x1254_run || true)
+if printf '%s\n' "$_x1254_out" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit could not be removed — left in place (non-fatal cleanup)' &&
+    printf '%s\n' "$_x1254_out" | grep -qF 'log: legacy cli removal FAILED: left in place' &&
+    ! printf '%s\n' "$_x1254_out" | grep -qF 'log: legacy cli name gone (absent or removed)'; then
+    pass "cli-links: a failed legacy-name removal warns and never claims it (#1254)"
+else
+    fail "cli-links failing arm broken (out=$_x1254_out) (#1254)"
+fi
+
+# The two xdg-open shim legs sit behind hardcoded /usr/local/bin gates a
+# stubbed function drive cannot reach hermetically — extract each fixed arm
+# by span (occurrence-indexed start, the arm's own indent-matched fi) and
+# drive it standalone with stubs. rc-guarded at every leg (the #1073 shape).
+_x1254_xds_span() { # <occurrence 1|2> <out-var>
+    _xx_s="$(grep -nF 'if sudo rm -f /usr/local/bin/xdg-open; then' "$LIB" |
+        sed -n "${1}p" | cut -d: -f1)" || return 1
+    [ -n "$_xx_s" ] || return 1
+    _xx_ind="$(sed -n "${_xx_s}p" "$LIB" | sed 's/[^[:space:]].*//')"
+    _xx_rel="$(sed -n "${_xx_s},\$p" "$LIB" | grep -nm1 "^${_xx_ind}fi$" | cut -d: -f1)" || return 1
+    [ -n "$_xx_rel" ] || return 1
+    eval "$2=\$(sed -n \"\${_xx_s},\$((_xx_s + _xx_rel - 1))p\" \"\$LIB\")"
+}
+_x1254_frag5=""
+_x1254_frag6=""
+_x1254_xds_span 1 _x1254_frag5 || true
+_x1254_xds_span 2 _x1254_frag6 || true
+_x1254_xds_drive() { # <frag> <sudo-rc>
+    sh -c '
+        _xds_trip="1.2.3"
+        XDG_SHIM_FIX_VERSION="2.0.32"
+        _x1254_rc="$1"
+        ui_detail() { printf "detail: %s\n" "$*"; }
+        ui_warn() { printf "warn: %s\n" "$*"; }
+        log() { printf "log: %s\n" "$*"; }
+        sudo() { return "$_x1254_rc"; }
+        eval "$2"
+    ' run-xds "$2" "$1" 2>&1
+}
+if [ -n "$_x1254_frag5" ] && printf '%s' "$_x1254_frag5" | grep -qF 'ui_warn'; then
+    pass "xdg stand-back leg extractable with the guard rows (#1254)"
+    _x1254_f5f="$(_x1254_xds_drive "$_x1254_frag5" 1 || true)"
+    _x1254_f5o="$(_x1254_xds_drive "$_x1254_frag5" 0 || true)"
+    if printf '%s\n' "$_x1254_f5f" | grep -qF 'warn: xdg-open fallback could not be removed — left in place (stale; opencode opens without it) — remove by hand if unwanted' &&
+        printf '%s\n' "$_x1254_f5f" | grep -qF 'log: xdg-open shim removal FAILED: /usr/local/bin/xdg-open left in place' &&
+        ! printf '%s\n' "$_x1254_f5f" | grep -qF 'log: xdg-open shim removed: opencode'; then
+        pass "xdg stand-back leg: a failed removal warns and never claims it (#1254)"
+    else
+        fail "xdg stand-back failing arm broken (out=$(printf '%s' "$_x1254_f5f" | tr -d '\000-\037\177')) (#1254)"
+    fi
+    if printf '%s\n' "$_x1254_f5o" | grep -qF 'detail: xdg-open fallback removed: opencode 1.2.3 opens without one' &&
+        ! printf '%s\n' "$_x1254_f5o" | grep -qF 'warn: xdg-open fallback could not be removed'; then
+        pass "xdg stand-back leg: the success arm keeps its rows, no false warn (#1254)"
+    else
+        fail "xdg stand-back success arm broken (out=$(printf '%s' "$_x1254_f5o" | tr -d '\000-\037\177')) (#1254)"
+    fi
+else
+    fail "xdg stand-back leg extractable (#1254 drive skipped)"
+fi
+if [ -n "$_x1254_frag6" ] && printf '%s' "$_x1254_frag6" | grep -qF 'ui_warn'; then
+    pass "xdg heal leg extractable with the guard rows (#1254)"
+    _x1254_f6f="$(_x1254_xds_drive "$_x1254_frag6" 1 || true)"
+    _x1254_f6o="$(_x1254_xds_drive "$_x1254_frag6" 0 || true)"
+    if printf '%s\n' "$_x1254_f6f" | grep -qF 'warn: xdg-open fallback could not be removed — left in place (it wins PATH over the real xdg-open unless that sits in an earlier entry); remove by hand' &&
+        printf '%s\n' "$_x1254_f6f" | grep -qF 'log: xdg-open shim removal FAILED: /usr/local/bin/xdg-open left in place' &&
+        ! printf '%s\n' "$_x1254_f6f" | grep -qF 'log: xdg-open shim removed: real xdg-open present'; then
+        pass "xdg heal leg: a failed removal warns, the warn names the leftover with the PATH-order condition (#1254)"
+    else
+        fail "xdg heal failing arm broken (out=$(printf '%s' "$_x1254_f6f" | tr -d '\000-\037\177')) (#1254)"
+    fi
+    if printf '%s\n' "$_x1254_f6o" | grep -qF 'detail: xdg-open fallback removed: a real xdg-open on PATH took over' &&
+        ! printf '%s\n' "$_x1254_f6o" | grep -qF 'warn: xdg-open fallback could not be removed'; then
+        pass "xdg heal leg: the success arm keeps its rows, no false warn (#1254)"
+    else
+        fail "xdg heal success arm broken (out=$(printf '%s' "$_x1254_f6o" | tr -d '\000-\037\177')) (#1254)"
+    fi
+else
+    fail "xdg heal leg extractable (#1254 drive skipped)"
+fi
+check_live "xdg shim guard construct present — presence-only; single-site deletion rides the occurrence-indexed span drives (#1254)" \
+    "$LIB" -Fq 'if sudo rm -f /usr/local/bin/xdg-open; then'
+check_live "legacy cli update rm rides its rc (#1254)" \
+    "$LIB" -Fq 'if sudo rm -f /usr/local/bin/opencode-permissions-kit; then'
 
 # --- 8. install.conf re-stamp: byte-exact splice lines + stable merge -----------
 # The success/log lines carry the file's one remaining dq-splice pair —

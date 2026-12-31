@@ -226,32 +226,14 @@ check "census tool: scans the whole corpus without dying" [ "$_census_rc" = 0 ]
 # The designed non-members (named causes; #1284's residual classes -- the
 # allowlist is the renew-pressure pin: a drifted line, a changed spelling
 # or a new finding all red, and every update re-classifies by hand):
-_allow="files/opencode-permissions-kit-lib/sh/install-core.sh:2594
-files/opencode-permissions-kit-lib/sh/install-core.sh:3244
-files/opencode-permissions-kit-lib/sh/install-core.sh:3793
-files/opencode-permissions-kit-lib/sh/openchamber-core.sh:274
-files/opencode-permissions-kit-lib/sh/uninstall-core.sh:725
-files/opencode-permissions-kit-lib/sh/update-core.sh:298
-files/opencode-permissions-kit-lib/sh/update-core.sh:350
-files/opencode-permissions-kit-lib/sh/update-core.sh:379
+# The seven ungated-sudo-rm sites of issue #1254 left the allowlist: the
+# wave gated every rm on its rc (the if-condition / negation / ||
+# observation shapes the census exempts by design), so the BARE findings
+# below are all that remain of this file class.
+_allow="files/opencode-permissions-kit-lib/sh/openchamber-core.sh:274
 files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh:446"
-#   install-core.sh:2594 -- outcome-asserted: the "Removed user-local
-#     copy" row fires right after (the cp backup succeeded first); a
-#     guard would let the row lie (#1211 PR1 class). Line shifted +15
-#     by the #1217 mkcert CA-leaf gate, content unchanged.
-#   install-core.sh:3244 -- removal-is-the-operation: the kit-owned
-#     legacy cli link removal, kit_link_owned-gated; failure must abort
-#     rather than print the skip row (#1211 PR1 class). Line shifted
-#     +15 by the #1217 mkcert CA-leaf gate, content unchanged.
-#   install-core.sh:3793 -- outcome-asserted: the "agent resources MOVED"
-#     success row follows in the same arm (#1211 PR1 class). Line
-#     shifted +15 by the #1217 mkcert CA-leaf gate, content unchanged.
 #   openchamber-core.sh:274 -- outcome-verified: the #1175 W7 recheck
 #     re-asks the paths right after and names a survivor (#1211 PR3).
-#   uninstall-core.sh:725 -- outcome-asserted: the "wsl.conf left
-#     untouched" rows follow (#1211 PR3).
-#   update-core.sh:298/:350/:379 -- outcome-asserted: the "legacy cli
-#     removed" / "xdg-open fallback removed" rows follow (#1211 PR3).
 #   wsl-browser-bridge.sh:446 -- outcome-verified: the bridge removal's
 #     outcome is re-asked by the following arms (#1211 PR3).
 
