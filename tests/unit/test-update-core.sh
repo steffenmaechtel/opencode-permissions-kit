@@ -356,7 +356,7 @@ _x1254_run() {
 _x1254_out=$(_x1254_run || true)
 if printf '%s\n' "$_x1254_out" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit could not be removed — left in place (non-fatal cleanup)' &&
     printf '%s\n' "$_x1254_out" | grep -qF 'log: legacy cli removal FAILED: left in place' &&
-    ! printf '%s\n' "$_x1254_out" | grep -qF 'log: legacy cli name removed'; then
+    ! printf '%s\n' "$_x1254_out" | grep -qF 'log: legacy cli name gone (absent or removed)'; then
     pass "cli-links: a failed legacy-name removal warns and never claims it (#1254)"
 else
     fail "cli-links failing arm broken (out=$_x1254_out) (#1254)"
@@ -431,7 +431,7 @@ if [ -n "$_x1254_frag6" ] && printf '%s' "$_x1254_frag6" | grep -qF 'ui_warn'; t
 else
     fail "xdg heal leg extractable (#1254 drive skipped)"
 fi
-check_live "xdg shim guard construct present — presence-only; single-site deletion rides the census zero-gate + span drives (#1254)" \
+check_live "xdg shim guard construct present — presence-only; single-site deletion rides the occurrence-indexed span drives (#1254)" \
     "$LIB" -Fq 'if sudo rm -f /usr/local/bin/xdg-open; then'
 check_live "legacy cli update rm rides its rc (#1254)" \
     "$LIB" -Fq 'if sudo rm -f /usr/local/bin/opencode-permissions-kit; then'

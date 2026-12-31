@@ -5274,7 +5274,7 @@ if [ -n "$_ilc_src" ] && printf '%s' "$_ilc_src" | grep -qF 'legacy cli removal 
     _ilc_ok="$(_ilc_run 0 || true)"
     if printf '%s\n' "$_ilc_fail" | grep -qF 'warn: legacy cli name /usr/local/bin/opencode-permissions-kit could not be removed — left in place (non-fatal cleanup)' &&
         printf '%s\n' "$_ilc_fail" | grep -qF 'log: legacy cli removal FAILED: left in place' &&
-        ! printf '%s\n' "$_ilc_fail" | grep -qF 'log: legacy cli name removed'; then
+        ! printf '%s\n' "$_ilc_fail" | grep -qF 'log: legacy cli name gone (absent or removed)'; then
         pass "legacy cli: a failed removal warns and never claims it, the install continues (#1254)"
     else
         fail "legacy cli failing arm broken (out=$(printf '%s' "$_ilc_fail" | tr -d '\000-\037\177')) (#1254)"
