@@ -3231,9 +3231,13 @@ fi
 # and the assert demands the '?'-mapped fragment + the raw byte's
 # absence from the ui capture. log() and staged_write() stay silent:
 # the log row renders the raw path by design (the log() channel scrub
-# guards it, #1076 pr 1) and the STAGED rows carry the raw destination,
-# so raw echoes would poison the absence leg. Arm + row pins follow the
-# drive (a whole-hunk revert reds them; the #1066 a A11 shape).
+# guards it, #1076 pr 1), and a sibling-shape STAGED stub echo (echo
+# "STAGED: $*", the #1018a drive's shape) would carry the raw
+# destination in its args — the helper's own rows render only the
+# _sw_*_show twins (staged-write.sh:95/109/125/139), so an echoing stub
+# is the poisoning channel the silencing closes (#1298 a R2). Arm +
+# row pins follow the drive (a whole-hunk revert reds them; the #1066
+# a A11 shape).
 _t1295_home="$WORK/devhome1295$(printf '\033')x"
 mkdir -p "$_t1295_home"
 _t1295_scrub="$WORK/devhome1295?x/.config/opencode/themes"
