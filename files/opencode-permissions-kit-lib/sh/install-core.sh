@@ -1641,7 +1641,22 @@ config global --router-http-port 8080 --router-https-port 8443"
     # rendered by every mkcert row below; the raw path stays every operand
     # (the gates, the staged writes, the log rows).
     _caroot_disp="$(printf '%s' "$caroot" | tr -c 'A-Za-z0-9_./-' '?')"
-    if [ ! -f "$caroot/rootCA.pem" ]; then
+    # CA-leaf gate (issue #1217, the #1167 read-gate family): the
+    # classification read below ([ ! -f ]) follows a standing link — a
+    # planted leaf link (or a link anywhere in the chain) whose target
+    # carries a rootCA.pem silently skipped the WHOLE block (no else
+    # arm). Walk the chain INCLUDING the leaf before the read; a trip
+    # skips loud (user-managed), and the chain gate inside the elif
+    # stays as the exec-time recheck for the provisioning acts.
+    if ! agent_home_sane "$OPENCODE_USER" "$caroot/rootCA.pem"; then
+        ui_warn "mkcert: the chain to the CA at $_caroot_disp/rootCA.pem contains a symlink — CA provisioning""\
+ skipped (user-managed link; the kit never follows links in the agent home) — or the home-sane""\
+ gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)."
+        ui_warn "mkcert CA provisioning skipped at $_caroot_disp — ddev HTTPS will use an untrusted or no certificate. ""\
+ Remove the link (or place your CA at $_caroot_disp) and re-run."
+        log "mkcert CA provisioning skipped: symlink in the chain to $caroot/rootCA.pem (no CA provisioned)""\
+ — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+    elif [ ! -f "$caroot/rootCA.pem" ]; then
         # Chain gate (review 0.0.39h F2) BEFORE mkdir -p: every component of
         # the chain to $caroot (~/.local, ~/.local/share) is
         # agent-replaceable — a planted link passes `sudo mkdir -p` silently
@@ -3900,6 +3915,19 @@ do_deploy_phase() {
  (staged-write.sh incomplete — fix: sudo opk update)."
         log "agent config skipped: symlink in the parent chain of /home/opencode/.config/opencode""\
  — or the home-sane gate was unavailable (staged-write.sh incomplete — fix: sudo opk update)"
+    elif [ -L /home/opencode/.config/opencode/opencode.jsonc ] ||
+        [ -L /home/opencode/.config/opencode/opencode.json ]; then
+        # Leaf gate (issue #1217, the #1167 read-gate family): the
+        # classification legs below, the kit-marker grep and the re-render
+        # backup all READ the config leaf — a planted link classifies and
+        # copies the link TARGET's content (root-owned backup, wrong
+        # content). Refuse the read, skip loud: the write side never needed
+        # this gate (staged_write's mv replaces a link, never follows), and
+        # the fresh arm's replace-a-dangling-link behavior folds into the
+        # same user-managed skip.
+        ui_warn "an agent config leaf (opencode.jsonc / opencode.json) is a symlink — agent config NOT (re)installed""\
+ (user-managed link; the kit never reads through it)."
+        log "agent config skipped: a config leaf in /home/opencode/.config/opencode is a symlink (user-managed)"
     elif [ ! -f /home/opencode/.config/opencode/opencode.jsonc ] &&
         [ ! -f /home/opencode/.config/opencode/opencode.json ]; then
         _oc_install_agent_config

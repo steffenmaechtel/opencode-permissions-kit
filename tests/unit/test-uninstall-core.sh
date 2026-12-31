@@ -1243,6 +1243,56 @@ fi
 chmod 700 "$_un_w2/fake-home/opencodeux2" 2>/dev/null || true
 rm -rf "${_un_w2:?}"
 
+# --- #1217: the leaf gate — a planted .agents leaf link skips the backup loud ---
+# The loop's probes and the copy all DEREFERENCE a planted leaf link
+# (`cp -a <link>/.` lands the link TARGET's tree in the backup under the
+# success row — live-probed at fix time). Driven like the W2 gate above:
+# the REAL extracted loop, a logging sudo stub that EXECs, paths swapped
+# onto scratch. Link arm: the privileged leaf probe is issued, NO backup
+# op runs, the WARNING renders on stderr, the target's content stays
+# untouched and the backup root stays empty. Clean control: a real
+# .agents dir arms the backup branch exactly as before (a false trip
+# would end the agents backup entirely).
+_un_lf="$(work_new)"
+mkdir -p "$_un_lf/home/oc/.real-agents" "$_un_lf/backups"
+printf 'skill\n' >"$_un_lf/home/oc/.real-agents/SKILL.md"
+ln -s "$_un_lf/home/oc/.real-agents" "$_un_lf/home/oc/.agents"
+printf '#!/bin/sh\necho "sudo $*" >> "%s/log"\nexec "$@"\n' "$_un_lf" >"$_un_lf/sudo"
+chmod +x "$_un_lf/sudo"
+_un_lf_drive() {
+    {
+        printf 'DRY_RUN=false\nlog() { :; }\nDEFAULT_USER=devuser\nOPENCODE_USER=%s\nPATH="%s:$PATH"\n' \
+            "$1" "$_un_lf"
+        sed -n '/^            for _un_ag_dirname in \.agents \.claude; do$/,/^            done$/p' "$LIB" |
+            sed -e "s#/home/#$_un_lf/home/#g" -e "s#/var/backups/opencode-permissions-kit#$_un_lf/backups#"
+    } >"$_un_lf/run.sh"
+    : >"$_un_lf/log"
+    sh "$_un_lf/run.sh" >/dev/null 2>"$_un_lf/err" || true
+    cat "$_un_lf/log" 2>/dev/null || true
+}
+_un_lf_log="$(_un_lf_drive oc)"
+if printf '%s\n' "$_un_lf_log" | grep -q '^sudo test -L .*[.]agents$' &&
+    ! grep -q 'cp -a' "$_un_lf/log" &&
+    ! grep -q 'mkdir' "$_un_lf/log" &&
+    grep -qF "WARNING: $_un_lf/home/oc/.agents is a symlink — backup skipped" "$_un_lf/err" &&
+    [ -z "$(ls -A "$_un_lf/backups" 2>/dev/null)" ] &&
+    [ "$(cat "$_un_lf/home/oc/.real-agents/SKILL.md" 2>/dev/null)" = "skill" ]; then
+    pass "leaf gate: planted .agents link skips the backup loud, target untouched (#1217)"
+else
+    fail "leaf gate link arm (log=$_un_lf_log err=$(cat "$_un_lf/err" 2>/dev/null)) (#1217)"
+fi
+mkdir -p "$_un_lf/home/oc2/.agents"
+printf 'skill\n' >"$_un_lf/home/oc2/.agents/SKILL.md"
+_un_lf_log="$(_un_lf_drive oc2)"
+if printf '%s\n' "$_un_lf_log" | grep -q '^sudo test -L .*[.]agents$' &&
+    printf '%s\n' "$_un_lf_log" | grep -q '^sudo cp -a ' &&
+    [ -n "$(ls -A "$_un_lf/backups" 2>/dev/null)" ] &&
+    ! grep -q 'is a symlink' "$_un_lf/err"; then
+    pass "leaf gate control: a real .agents dir still arms the backup branch (#1217)"
+else
+    fail "leaf gate control arm (log=$_un_lf_log err=$(cat "$_un_lf/err" 2>/dev/null)) (#1217)"
+fi
+
 # ACL removal is targeted, not a wipe (0.0.42e C4): the kit baseline adds
 # access entries g:<dev-group> and default entries g:<dev-group>:rwx —
 # `setfacl -R -b/-k` removed EVERY extended ACL incl. pre-existing user
@@ -2462,7 +2512,14 @@ if [ -n "$_f2_bak_block" ]; then
             DRY_RUN="${F2DRY:-false}"
             sudo() {
                 case "$1" in
-                    test) return 0 ;;
+                    # The #1217 leaf gate must PASS in these drives — they
+                    # exercise the backup arms, no link is planted here.
+                    test)
+                        case "${2:-}" in
+                            -L) return 1 ;;
+                            *) return 0 ;;
+                        esac
+                        ;;
                     ls)
                         echo "agent-resource"
                         return 0
@@ -2534,6 +2591,14 @@ if [ -n "$_f2_bak_block" ]; then
             id() { return "${F2ORDID:-0}"; }
             sudo() {
                 case "$1" in
+                    # The #1217 leaf gate must PASS in this drive — it
+                    # exercises the handover order, no link is planted here.
+                    test)
+                        case "${2:-}" in
+                            -L) return 1 ;;
+                            *) return 0 ;;
+                        esac
+                        ;;
                     ls) echo "agent-resource" ;;
                     chown)
                         echo "sudo $*"

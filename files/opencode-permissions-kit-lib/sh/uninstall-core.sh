@@ -1515,6 +1515,23 @@ un_user_remove() {
             for _un_ag_dirname in .agents .claude; do
                 _un_ag_src="/home/$OPENCODE_USER/$_un_ag_dirname"
                 _un_ag_ls=""
+                # Display twin (#1076 pr 1) hoisted above the leaf gate: the
+                # gate's skip row renders it too.
+                _un_ag_src_disp="$(printf '%s' "$_un_ag_src" | tr -d '\000-\037\177')" ||
+                    _un_ag_src_disp="$_un_ag_src"
+                # Leaf gate (issue #1217, the #1167 read-gate family): every
+                # probe below AND the copy dereference a planted leaf link —
+                # `cp -a <link>/.` lands the link TARGET's tree in the backup
+                # while the success row promises the agent resources. Refuse
+                # the read, skip loud: the link is user structure, its target
+                # is not backed up (the link is deleted with the home; the
+                # probe stays privileged like its -d sibling, W2).
+                if sudo test -L "$_un_ag_src"; then
+                    printf '%s\n' "WARNING: $_un_ag_src_disp is a symlink — backup skipped (user-managed link; the kit never""\
+ reads through it). The link is deleted with the home; whether its target survives depends on where it points." >&2
+                    log "agents backup skipped: $_un_ag_src is a symlink (user-managed)"
+                    continue
+                fi
                 if sudo test -d "$_un_ag_src"; then
                     _un_ag_ls=$(sudo ls -A "$_un_ag_src" 2>/dev/null) || _un_ag_ls="probe-failed"
                 fi
@@ -1540,8 +1557,6 @@ un_user_remove() {
                     # command — accepted (#1088 b S1).
                     _un_ag_dir_disp="$(printf '%s' "$_un_ag_dir" | tr -d '\000-\037\177')" ||
                         _un_ag_dir_disp="$_un_ag_dir"
-                    _un_ag_src_disp="$(printf '%s' "$_un_ag_src" | tr -d '\000-\037\177')" ||
-                        _un_ag_src_disp="$_un_ag_src"
                     _un_ag_dirname_disp="$(printf '%s' "$_un_ag_dirname" | tr -d '\000-\037\177')" ||
                         _un_ag_dirname_disp="$_un_ag_dirname"
                     # The leaf follows the -m 700 doctrine of the shared
