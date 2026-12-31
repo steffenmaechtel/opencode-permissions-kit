@@ -1580,8 +1580,8 @@ un_user_remove() {
                     # claim.
                     if [ "$DRY_RUN" = true ]; then
                         echo "  [DRY] sudo mkdir -p '/var/backups/opencode-permissions-kit' &&""\
- sudo mkdir -m 700 '$_un_ag_dir_disp' && sudo cp -a '$_un_ag_src_disp/.' '$_un_ag_dir_disp/' &&""\
- sudo chmod 700 '$_un_ag_dir_disp'"
+ sudo mkdir -m 700 '$_un_ag_dir_disp' && ! sudo test -L '$_un_ag_src_disp' &&""\
+ sudo cp -a '$_un_ag_src_disp/.' '$_un_ag_dir_disp/' && sudo chmod 700 '$_un_ag_dir_disp'"
                     elif sudo mkdir -p "/var/backups/opencode-permissions-kit" 2>/dev/null &&
                         sudo mkdir -m 700 "$_un_ag_dir" &&
                         ! sudo test -L "$_un_ag_src" &&

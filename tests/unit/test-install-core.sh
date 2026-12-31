@@ -1775,9 +1775,9 @@ sed -n '/^    if ! agent_home_sane "\$OPENCODE_USER" \/home\/opencode\/.config\/
 } >"$_i8w/drive.sh"
 _i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
 if printf '%s\n' "$_i8w_out" |
-    grep -qF 'is a symlink to an existing file — agent config NOT (re)installed' &&
+    grep -qF 'is a symlink whose target exists — agent config NOT (re)installed' &&
     printf '%s\n' "$_i8w_out" |
-    grep -qF 'log: agent config skipped: opencode.jsonc is a symlink to an existing file' &&
+    grep -qF 'log: agent config skipped: opencode.jsonc is a symlink whose target exists' &&
     printf '%s\n' "$_i8w_out" |
     grep -qF 'Remove the link (or replace it with your config) and re-run the install.' &&
     ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
@@ -1804,6 +1804,32 @@ if printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
     pass "step-8a dangling-link self-heal: a dangling leaf link falls through to the fresh arm (#1301 a V1)"
 else
     fail "step-8a dangling-link arm (out=$_i8w_out) (#1301 a V1)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
+# V1-b/V2 arms (#1301 b): a link whose target is a DIRECTORY skips loud —
+# it must never reach the quiet custom-json keep (json regular present,
+# the pre-fix shape classified the round-a gate away) nor the fresh arm's
+# staged_write [ -d ] refusal that aborts the deploy phase under set -e
+# (json absent).
+mkdir -p "$_i8w/dirtarget"
+ln -s "$_i8w/dirtarget" "$_i8w/home/opencode/.config/opencode/opencode.jsonc"
+printf '{}' >"$_i8w/home/opencode/.config/opencode/opencode.json"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -qF 'is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED'; then
+    pass "step-8a dir-target link + json present: skips loud, never the quiet keep (#1301 b V1)"
+else
+    fail "step-8a dir-target + json arm (out=$_i8w_out) (#1301 b V1)"
+fi
+rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.json"
+_i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
+if printf '%s\n' "$_i8w_out" | grep -qF 'is a symlink whose target exists' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELIF-FRESH' &&
+    ! printf '%s\n' "$_i8w_out" | grep -q 'ELSE-REACHED'; then
+    pass "step-8a dir-target link without json: skips loud, never the fresh arm's abort route (#1301 b V2)"
+else
+    fail "step-8a dir-target arm (out=$_i8w_out) (#1301 b V2)"
 fi
 rm -f "${_i8w:?}/home/opencode/.config/opencode/opencode.jsonc"
 _i8w_out="$(OPK_AGENT_HOME="$_i8w/home" OPENCODE_USER=opencode sh "$_i8w/drive.sh" 2>&1 || true)"
