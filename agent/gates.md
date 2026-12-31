@@ -327,6 +327,32 @@ see the wipe by construction. Corollary: an `--amend` that commits
 nothing new after an edit you believe you made means the edit was
 already wiped — grep before amending.
 
+The verification needle's own quoting is part of the content check:
+a needle written in double quotes is destroyed by the shell before
+grep runs — $var fragments expand (an unset variable reads empty),
+backslash doubles collapse one level, \$ folds to $ — and the
+zero-match count then rc-1s the restore chain with the restore
+itself perfectly fine, the opk-agent-feedback#86 manifestation hit
+through the pattern instead of the chain shape; the vacuous
+direction is its sibling, a collapsed needle that happens to match
+something silently false-verifies. Verify-grep needles carry no
+interpolation: single-quote them — anything the shell must touch
+(backslash gymnastics, expansions) moves into a heredoc-free python
+form, the mutation step's own discipline (a `python3 -c` one-liner,
+or a helper written to scratch before the chain opens). In a
+COMMIT-secured cycle the pattern can be skipped entirely for
+byte-identity against the securing commit: cmp the restored file
+against `git show HEAD:"$S"` (via a temp file, or bash's `cmp <(git
+show HEAD:"$S") "$S"` — process substitution, a parse error under
+dash that kills the whole chain) — no escaping at all, and it
+subsumes the grep there. A stash- or copy-secured cycle keeps the
+grep: HEAD holds no fix to compare against there — a correct stash
+restore shows a difference (false alarm), and a quick-fix restore
+that lands at HEAD shows none (the vacuous green over the wipe the
+construct grep exists to catch) (opk-agent-feedback#315, three
+sessions: PR #1078 cycles E/F, PR #1159 fix wave b, PR #1289 round a
+cycle S1).
+
 The cycle's own assertions are DERIVED at cycle-build time, never
 drafted from memory of the wave's prose: the red-discriminator
 string comes from the pin's FAIL branch — the suite source's own
@@ -349,6 +375,28 @@ harness row — each leaving the tree mutated past the break for the
 interrupted-cycle recovery; the corrected cycles, strings taken from
 the suite source, completed first try (opk-agent-feedback#252, three
 sessions: PR #1017, pr-01143, pr-01187 round a cycle S3).
+
+That derivation is FORCED at cycle-build, never merely known: the
+rule above sat loaded in context while its instances still drafted
+from memory, so the forcing is mechanical — the bytes a read
+produces are quoted into the cycle script as its derived artifact,
+never typed from working memory holding the wave's own pin text.
+Both sides of the read catch a shape the memory draft produces.
+From the suite SOURCE: a check-family pin (check_live/check_absent,
+the #460 shapes) carries no fail() literal at all — its FAIL row's
+message is the check call's desc argument, so the read targets the
+call site's desc, and the desc renders on the PASS row too: a
+discriminator that cannot tell the two rows apart is wrong at a
+second axis. From the red run's LOG: the summary and verdict lines
+carry their own spelling ("Failed: 3", capital F only — a
+remembered "FAILED" matches nothing), and the FAIL row holds the
+rendered bytes that catch the typo class, the source known and the
+typing wrong (`got=` for the suite's `out=`, a dot for a slash) —
+grep the FAIL row out of the captured log into a variable and
+assert on that, and the bytes are provably the rendered ones
+(opk-agent-feedback#494, four sessions: PR #1251 fix wave a cycle
+3, PR #1256 round a cycle D, PR #1289 round a cycle S1, PR #1293
+rounds a/b).
 
 The MUTATION's target bytes get the same derivation — from the
 file's on-disk bytes, never from memory of the edit: `make fmt`
@@ -527,6 +575,36 @@ The invocation pattern (including the three-suite variant with
   written for an interactive shell, where `wait` blocks the human —
   an agent following them verbatim is the recorded stumble.
   (opk-agent-feedback#235, three sessions) (RM-0252)
+
+- A background e2e run carries NO explicit timeout parameter: the
+  harness's explicit-timeout maximum is 10 minutes, below `make
+  e2e`'s local parallel-contention runtime (over 10 minutes
+  locally against a ~6-minute CI lane on the same tree) — a
+  budgeted run is SIGTERM'd mid-suite, dead with no summary (exit
+  143; the log tail ends at "make: *** Terminated"). The kill's
+  completion notice is not a reliable signal: the probed shape
+  delivers it (2026-12-31: the harness's own timeout diagnosis,
+  exit 143), one recorded session's killed run stayed silent (its
+  e2e duty ran through a server restart) — the log tail, not the
+  notice, is the evidence. The response is a re-run without the
+  parameter, never a larger budget: the maximum already
+  undershoots the runtime (opk-agent-feedback#133, two sessions:
+  PR #875 round b, PR #1306 wave's e2e duty) (RM-0260)
+
+- A server-restart cancellation notice cancels the shell's TRACKING,
+  never the process — the notice reads "Command cancelled because
+  the server restarted", and the run it names keeps going as an
+  orphan: its completion is silent, no notification will ever
+  arrive, and a re-launch beside a live orphan duplicates the work
+  into the same logs (PR #1306's e2e duty re-launched its pair
+  directly after the cancellation notices). After the notice, check
+  the process before acting — ps for the PID, the log's tail:
+  alive means wait, dead means re-run. The restart itself rides any
+  wrapper CLI invocation on the host — the service-ensure dance,
+  serve --service plus service stop — PR #1308's probe traced it
+  from both a stats call and a TUI start, while closing an
+  opencode restarts nothing (probed 2026-12-31; the protocol lives
+  in PR #1308's round comments and closing summary) (RM-0261)
 
 ## Executable bits, index modes, staging
 
