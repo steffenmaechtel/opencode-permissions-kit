@@ -131,7 +131,7 @@ After installation, one command manages everything (works from anywhere):
 
 ```bash
 opk status
-opk config projects add /var/www/vhosts/new-project
+opk config projects add /var/www/vhosts  # the root that holds your projects
 opk doctor            # in a project dir: ownership diagnosis (read-only)
 opk doctor fix        # ... and offer the handover fix per at-risk tree
 opk doctor detect     # ... and propose opk.json entries from evidence
