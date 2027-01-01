@@ -443,9 +443,9 @@ finally:
 # getent health gate (#1317 a H2 — its own rc so consumers name the
 # gate instead of the form family) —
 # the caller maps each rc to its skip line.
-# The system-path, agent-home and whole-home arms sit behind
-# GH_CONF_RELAX (unit scratch zones live under /tmp); the form arms
-# never relax.
+# The system-path, agent-home, whole-home and getent-gate arms sit
+# behind GH_CONF_RELAX (unit scratch zones live under /tmp — under
+# RELAX=1 no rc 5 returns); the form arms never relax.
 # Strip BEFORE the form gate (#996 G1/G4, the _gh_root_ok/_gp_root_ok
 # order): the report surfaces must accept the same spellings the hook
 # fast path matches — a `x//` or `x/.` conf line renders rows instead

@@ -10,7 +10,7 @@ f20e245b9e5f2409a1f40a14de7a1317a8f22dd7a1ed472da07f54165ab8332c  files/opencode
 56204fb803cd8e38913a67db7ce75b73d7a6001285e4067cd3b51d63fc29a5f2  files/opencode-permissions-kit-lib/bin/setup-container-backend
 72e2b48893c03886b5ba0680cf6b419d7185e84cf2cbe6b12df536652d25db1f  files/opencode-permissions-kit-lib/bin/socket-check
 67b6264e5409f781fba75af869cd7b1e58f6074f6cf19ec06e8ff9062ae4972b  files/opencode-permissions-kit-lib/bin/xdg-open
-449ddf7bcf1dd33ca412f276c2eac6cf7e5550a67903b0ab2b1c54c0550b8539  files/opencode-permissions-kit-lib/git-heal/heal-index-head
+b2ced5055ceb81af4d3dc91d29c8f43ea81c35d7df2937ffa97dbc734bbd350e  files/opencode-permissions-kit-lib/git-heal/heal-index-head
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-checkout
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-commit
 8440bb5c735b7fb0919afcc57c3cb4b4a0fc71615f5d6faa568f16d302accdb2  files/opencode-permissions-kit-lib/git-heal/hooks/post-index-change
@@ -33,7 +33,7 @@ f86eb6b5b1ba1fa5b77561cd5eb89163963584c3b152b98050d33cd4361d2d02  files/opencode
 34e85efcd01bd5d6d41e63e23e184b097f194b83ac52f7720172214cfdf159e7  files/opencode-permissions-kit-lib/sh/doctor-core.sh
 fc83abf8bcb8071621a3648c2281948a9c8def6bc5d6ca3d18ed84e8f59c846e  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
-e61dd869c5668dde22352851ab7a41b758f30d04350477db476f69db45802398  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
+7f56e402fc0ef1421dc9a5bf9a8b137eae07926c48901892ba288c2196545c18  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 b369d9379cce92ca3d755fbb98740ddc9c27903ea6ab8686b50f24d677e0e277  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 8e02540c585fc2d22a95b6f5818b9203bb1a0230b6ec318b09fb59ce978e9e2b  files/opencode-permissions-kit-lib/sh/handover-core.sh
 8b7d4e51f32bda705764ed852975daf0838138f0546e1761de44888ce3c2486f  files/opencode-permissions-kit-lib/sh/install-core.sh

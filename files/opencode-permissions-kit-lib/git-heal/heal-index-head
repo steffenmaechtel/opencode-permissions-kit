@@ -98,10 +98,10 @@
 # (git-heal/hooks/) through a narrow sudoers grant (templates/
 # sudoers.template). Never breaks the caller's git operation: every
 # skip is a logged no-op and the script exits 0; loud exits (argument
-# violations, allowlist violations, and — since the #1317 a H1 gate
-# verdicts — a getent-gate down flow where every home exclusion is
-# unprovable) happen BEFORE anything is touched, each row naming its
-# cause.
+# violations, allowlist violations, a getent-gate down flow where
+# every home exclusion is unprovable [#1317 a H1], and the
+# root-identity refusal on a direct non-root invocation) happen
+# BEFORE anything is touched, each row naming its cause.
 #
 # L5 discipline (agent/learnings.md, root ops on agent-writable
 # trees): the gitdir argument is allowlisted literally, then again on
@@ -291,9 +291,10 @@ fi
 # precedent, extended to the heal in #674 a A1). rc 0: the line is a
 # usable root, normalized (trailing "/" and "/." spellings stripped) in
 # _gh_root_norm. Refused lines say why (the hook-safe loud form — a
-# skip line, never an exit) and rc 1. The system-path, agent-home and
-# whole-home arms sit behind GH_CONF_RELAX (unit scratch zones live
-# under /tmp); the form arms (absolute, dot/empty segment, whitespace,
+# skip line, never an exit) and rc 1. The system-path, agent-home,
+# whole-home and getent-gate arms sit behind GH_CONF_RELAX (unit
+# scratch zones live under /tmp — under RELAX=1 no rc 5 returns);
+# the form arms (absolute, dot/empty segment, whitespace,
 # glob character #665) never relax — a malformed line is refused in
 # every mode.
 #
