@@ -2169,7 +2169,8 @@ check_live "core: off unsets per carrier file, never git-version-dependent --glo
 # state word degrades to the same unknown, and off refuses with nothing
 # changed. Harness: the GH_DEV_HOME seam at a scratch home whose
 # ~/.gitconfig is a FIFO (mode 700); GH_SUDO set-and-empty keeps every
-# leg in place, so a hang would fail the suite by timeout.
+# leg in place. #1313 a B3: there is no in-suite timeout — a hang blocks
+# a LOCAL run until killed; CI's timeout-minutes is the only red backstop.
 mkdir -p "${WORK:?}/devhome-fifo"
 mkfifo "${WORK:?}/devhome-fifo/.gitconfig"
 _ghf_rc=0

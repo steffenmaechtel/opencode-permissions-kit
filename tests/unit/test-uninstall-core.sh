@@ -3187,8 +3187,9 @@ rm -rf "${WORK:?}/ghu7"
 # Arm 8 (#1264): a standing FIFO carrier is refused, never opened — the
 # reader refuses rc 3, the sweep collects the carrier loud (the multi
 # WARN's shape), the green "not active" row stays suppressed, nothing
-# unsets there. In-place seam (UN_GH_SUDO), so a hang would fail the
-# suite by timeout. GIT_CONFIG_GLOBAL=/dev/null keeps git's OWN
+# unsets there. In-place seam (UN_GH_SUDO). #1313 a B3: there is no
+# in-suite timeout — a hang blocks a LOCAL run until killed; CI's
+# timeout-minutes (test-unit.yml) is the only backstop that reds it. GIT_CONFIG_GLOBAL=/dev/null keeps git's OWN
 # ambient global-scope lookup off the planted FIFO: _ghu_run sets
 # HOME=$1, and every git invocation — including an unrelated -f read —
 # opens $HOME/.gitconfig as global scope (probed rc 124 on this exact
@@ -3211,14 +3212,16 @@ else
 fi
 rm -rf "${WORK:?}/ghu8"
 # Arm 9 (#1264): the mixed combo — FIFO at the primary + a KIT-OWNED
-# value in the regular XDG carrier. The old ungated read opened the
-# FIFO (hang); the refused primary must NOT fall through to the XDG
-# value (no false merged state), and the sweep skips the unsets too:
-# the unset's git startup opens EVERY global-scope carrier of the home
-# under HOME=$1 (the ambient lookup, probed rc 124) — the refused
-# carrier would hang the run through the other carrier's own unset.
-# Nothing unset in the section, the WARN names the FIFO carrier, the
-# XDG kit value stays standing for the re-run.
+# value in the regular XDG carrier. The refused primary must NOT fall
+# through to the XDG value (no false merged state), and the sweep skips
+# the unsets (the in-loop guard sees the collected carrier by then).
+# #1313 a B2: the arm's own GIT_CONFIG_GLOBAL guard silences git's
+# ambient lookup (the production hazard — git opening the FIFO through
+# the OTHER carrier's home — lives in the shipped code, where the
+# gates refuse it), so the pin discriminates through the ASSERTS (the
+# masked-row negative + the preserved XDG value), never through a
+# hang. Nothing unset in the section, the WARN names the FIFO carrier,
+# the XDG kit value stays standing for the re-run.
 mkdir -p "${WORK:?}/ghu9/.config/git"
 mkfifo "${WORK:?}/ghu9/.gitconfig"
 git config --file "${WORK:?}/ghu9/.config/git/config" \
@@ -3238,6 +3241,43 @@ else
     fail "git-heal removal: mixed-combo leg failed (out=$_out xdg=$(git config --file "${WORK:?}/ghu9/.config/git/config" core.hooksPath 2>/dev/null)) (#1264)"
 fi
 rm -rf "${WORK:?}/ghu9"
+# Arm 10 (#1313 a A1): the XDG-position hazard the round-a review found
+# — kit value in the PRIMARY carrier, standing FIFO at the XDG
+# carrier. The merged read takes no XDG fall-through over a rc-0
+# primary, so an in-loop guard could not see the refused carrier until
+# after the first unset had already opened it; the upfront both-regular
+# gate refuses BEFORE any git runs: the WARN renders, the primary kit
+# value stays standing (nothing read or unset), no false claims. The
+# GIT_CONFIG_GLOBAL guard silences git's own ambient lookup in the
+# drive (the asserts discriminate, #1313 a B2 posture).
+GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_GLOBAL
+mkdir -p "${WORK:?}/ghu10/.config/git"
+mkfifo "${WORK:?}/ghu10/.config/git/config"
+git config --file "${WORK:?}/ghu10/.gitconfig" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+# The primary value rides a helper: a wrapped `[ x = literal ]` line
+# breaks under dash (the newline ends the test command, the RHS
+# executes) — the compare stays single-line (the #1264 arm-9 probe).
+_un_gh10_v="$(git config --file "${WORK:?}/ghu10/.gitconfig" core.hooksPath 2>/dev/null)"
+_out=$(_ghu_run "${WORK:?}/ghu10" ghu-dev) || true
+unset GIT_CONFIG_GLOBAL
+if printf '%s' "$_out" | grep -qF 'WARN: a gitconfig location is not a regular file in:' &&
+    ! printf '%s' "$_out" | grep -qF 'masked kit-owned copy unset from:' &&
+    ! printf '%s' "$_out" | grep -qF 'not active (no core.hooksPath set)' &&
+    [ "$_un_gh10_v" = /usr/local/lib/opencode-permissions-kit/git-heal/hooks ] &&
+    [ -p "${WORK:?}/ghu10/.config/git/config" ]; then
+    pass "git-heal removal: XDG-position FIFO refuses UPFRONT — the primary kit value untouched, nothing run (#1313 a A1)"
+else
+    fail "git-heal removal: XDG-position upfront leg failed (out=$_out gc=$(git config --file "${WORK:?}/ghu10/.gitconfig" core.hooksPath 2>/dev/null)) (#1313 a A1)"
+fi
+rm -rf "${WORK:?}/ghu10"
+# #1313 a A1 source pin: the upfront collection gate rides the source
+# (the in-loop arms alone cannot guard the first unset — the finding).
+# The `_un_gh_c` loop var is unique to the upfront gate (the sweep uses
+# `_un_gh_f`), so the needle is 1-hit live code, never its own line.
+check_live "the upfront ambient-lookup gate collects BEFORE any git (#1313 a A1)" \
+    "$LIB" -qF 'for _un_gh_c in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do'
 # #1264: the reader's own rc-3 contract, behavioral (the doctor twin's
 # B3 shape) — absent stays rc 1, an existing non-regular carrier is rc
 # 3, a regular carrier still reads. UN_GH_SUDO set-and-empty keeps the

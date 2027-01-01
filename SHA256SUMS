@@ -33,7 +33,7 @@ f86eb6b5b1ba1fa5b77561cd5eb89163963584c3b152b98050d33cd4361d2d02  files/opencode
 c4074d5301793342dd729545ca2e52b4bddb58a546db07aa85a5b1e7e64a153f  files/opencode-permissions-kit-lib/sh/doctor-core.sh
 fc83abf8bcb8071621a3648c2281948a9c8def6bc5d6ca3d18ed84e8f59c846e  files/opencode-permissions-kit-lib/sh/fs-baseline.sh
 80579d6005c882c689086a3af913ccdf686059905451f43b496aa74005fd0b41  files/opencode-permissions-kit-lib/sh/git-check.sh
-e8d5cdb2d10c1356700c32f6f8c035ea06187b5db592cd5c3adf7ae77247018b  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
+21bcf5234370231c9d1127483b45945ab943a3a9a9d8e8b2bdf6c7ecd6f02cea  files/opencode-permissions-kit-lib/sh/git-heal-core.sh
 7726227f7cee12949b661199838a34908abb428b68644ac9b5f88a06661f085c  files/opencode-permissions-kit-lib/sh/git-protection-core.sh
 8b2bdbe92f0eba2cc360a56218ceac409594230ac3cf3574f60a688cf9b757b7  files/opencode-permissions-kit-lib/sh/handover-core.sh
 8b7d4e51f32bda705764ed852975daf0838138f0546e1761de44888ce3c2486f  files/opencode-permissions-kit-lib/sh/install-core.sh
@@ -48,7 +48,7 @@ e8d5cdb2d10c1356700c32f6f8c035ea06187b5db592cd5c3adf7ae77247018b  files/opencode
 3e3b4e3ef4b9f42a1c16bd386a3c70269acee91c8b98067dc768f7688e50e64a  files/opencode-permissions-kit-lib/sh/sudoers-deploy.sh
 3010e13c18e0aac29b4cea1b9faed4bcd9e1edd8e10966d492a4667ab267cd02  files/opencode-permissions-kit-lib/sh/tui-plugin.sh
 9e40055c44014a2044516bcc352d5bf3639c9a60909d8b6d6a551c32837529e0  files/opencode-permissions-kit-lib/sh/ui.sh
-8e0af68a2c1732ea9514c240b070b413568aeb65f5184c9076175ef7d20a0b1c  files/opencode-permissions-kit-lib/sh/uninstall-core.sh
+e94af969b3fa009b2f0136484ef0068fef525ca5fb4686be848f5c73b9f161a1  files/opencode-permissions-kit-lib/sh/uninstall-core.sh
 dd84590418da6ca3025098cd30f430c88343fbe0ba8643e6eaf15d9e61227d9a  files/opencode-permissions-kit-lib/sh/update-check.sh
 d9a0b687150e3001059a879c3a47ae8d43c863944d4fcf9b2bc2643fbe7933d8  files/opencode-permissions-kit-lib/sh/update-core.sh
 a9e6bbc0168f98e0485746d5a5277bbebc4a0269b8a067ca46d362401566b2d5  files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh

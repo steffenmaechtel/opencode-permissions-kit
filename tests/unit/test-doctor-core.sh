@@ -654,7 +654,8 @@ done
 # the root run on the git open. The reshaped gate refuses BEFORE the
 # read: the unknown arm names the non-regular cause in a counted warn
 # row (the unres row's posture), never ON/OFF, nothing opens the FIFO
-# (the drive returns; a hang would fail the suite by timeout).
+# (the drive returns. #1313 a B3: no in-suite timeout — a hang blocks a
+# LOCAL run until killed; CI's timeout-minutes is the only red backstop).
 mkdir -p "${WORK:?}/dgh-fifo1/lib/git-heal/hooks" "${WORK:?}/dgh-fifo1/devhome" \
     "${WORK:?}/dgh-fifo1/empty"
 cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/heal-index-head" \

@@ -904,6 +904,38 @@ un_git_heal_remove() {
     # reads/unsets below, so the display copies instead of sanitizing in
     # place.
     _un_gh_home_disp="$(printf '%s' "$_un_gh_home" | tr -c 'A-Za-z0-9_./-' '?')"
+    # #1313 a A1: the ambient-lookup refusal is collected UPFRONT, before
+    # ANY git runs under this home — the sweep iterates the primary
+    # carrier first, and a kit value there takes no XDG fall-through in
+    # the merged read, so an in-loop guard cannot see a standing FIFO at
+    # the XDG position until after the first unset has already opened it
+    # (git's startup reads every global-scope carrier of the home — the
+    # wave's ambient-lookup premise, probed rc 124). The
+    # un_safe_directory_remove shape: collect BOTH carriers, refuse with
+    # nothing run when either is non-regular; the sweep's in-loop arms
+    # stay as the between-reads defense. Fail-soft: return 0.
+    # #1264 disposition: the gate is a standing-non-regular refusal,
+    # not an atomicity claim — the regular→FIFO swap in the gate→open
+    # window stays accepted (hang-only, no steering, no escalation; the
+    # developer's own home), the swap-race class the #1180 markers name.
+    _un_gh_nonreg=""
+    _un_gh_nonreg_disp=""
+    for _un_gh_c in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do
+        if [ -e "$_un_gh_c" ] && [ ! -f "$_un_gh_c" ]; then
+            _un_gh_nonreg="$_un_gh_nonreg $_un_gh_c"
+            _un_gh_nonreg_disp="$_un_gh_nonreg_disp""\
+$(printf '%s' "$_un_gh_c" | tr -c 'A-Za-z0-9_./-' '?')"
+        fi
+    done
+    if [ -n "$_un_gh_nonreg" ]; then
+        echo "WARN: a gitconfig location is not a regular file in:${_un_gh_nonreg_disp# } —" >&2
+        echo "      the kit refuses to run git under this home (its startup opens every global" >&2
+        echo "      carrier; a standing FIFO et al would hang the run) — the hooksPath state" >&2
+        echo "      there is unproven, nothing read or unset. Inspect with 'ls -l <file>' and" >&2
+        echo "      replace it with a regular file, then re-run the uninstall." >&2
+        log "git heal hooks: non-regular gitconfig carrier ($_un_gh_nonreg_disp) — nothing probed"
+        return 0
+    fi
     # Merged read (~/.gitconfig wins per key; XDG fallback only when the
     # primary does not define the key — rc 0 + empty is the explicit
     # hooks-disable value that MASKS the XDG carrier, the
@@ -1192,7 +1224,7 @@ $(printf '%s' "$_un_sd_c" | tr -c 'A-Za-z0-9_./-' '?')"
     done
     if [ -n "$_un_sd_nonreg" ]; then
         echo "WARN: an agent gitconfig location is not a regular file in:${_un_sd_nonreg_disp# } —" >&2
-        echo "      git refused to run under this home (its startup opens every global" >&2
+        echo "      the kit refuses to run git under this home (its startup opens every global" >&2
         echo "      carrier; a standing FIFO et al would hang the run) — the safe.directory" >&2
         echo "      state there is unproven, nothing removed. As $OPENCODE_USER, check with" >&2
         echo "      'ls -l <file>' and replace it with a regular file, then re-run." >&2

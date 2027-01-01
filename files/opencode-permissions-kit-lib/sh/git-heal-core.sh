@@ -944,6 +944,11 @@ _ghc_off_unset_kit() {
     _ghouk_unsets_disp=""
     for _ghouk_f in "$_ghouk_home/.gitconfig" \
         "$_ghouk_home/.config/git/config"; do
+        # The readability form passes a standing FIFO ([ -r ] is a
+        # permission-bit check with no open, #1264) — safe HERE: the
+        # reader behind refuses the non-regular carrier rc 3 before any
+        # open (the counted-failed arm below), the same posture as the
+        # _ghc_state gate.
         [ -r "$_ghouk_f" ] || continue
         _ghouk_v=""
         _ghouk_v_rc=0
@@ -1038,6 +1043,11 @@ _git_heal_off() {
     _ghc_off_nonreg_disp=""
     for _ghc_off_f in "$_ghc_off_home/.gitconfig" \
         "$_ghc_off_home/.config/git/config"; do
+        # The readability form passes a standing FIFO ([ -r ] is a
+        # permission-bit check with no open, #1264) — safe HERE: the
+        # reader behind refuses the non-regular carrier rc 3 before any
+        # open (the collect arm below), the same posture as the
+        # _ghc_state gate.
         [ -r "$_ghc_off_f" ] || continue
         # Carrier display twin derives per iteration (issue #1263, the
         # uninstall _un_gh_multi_disp idiom): the carrier derives from
