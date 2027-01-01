@@ -627,7 +627,15 @@ do_plan_phase() {
         fi
     fi
     log "detected ddev: bin=${DDEV_BIN:-none} version=${DDEV_VERSION:-unknown}"
-    if command -v ddev >/dev/null 2>&1 || [ -n "$DDEV_BIN" ]; then
+    # The found/missing verdict keys on the GATED state alone (issue
+    # #1279, the messaging twin of the absolute-value gates above): a
+    # raw `command -v ddev` leg here would re-admit a gate-rejected
+    # relative hit and render the found-but-unreadable warn for a ddev
+    # that exists nowhere absolute. DDEV_VERSION set always implies
+    # DDEV_BIN set (both version probes run under a non-empty binary),
+    # so the gated state alone covers every accepted found state — the
+    # inventory rows below already key the same shape.
+    if [ -n "$DDEV_BIN" ]; then
         if [ -n "$DDEV_VERSION" ]; then
             ddev_ok=$(awk -v v="$DDEV_VERSION" 'BEGIN{split(v,a,"."); \
                 if(a[1]+0>1 || (a[1]+0==1 && a[2]+0>=25)) print "yes"; else print "no"}')
