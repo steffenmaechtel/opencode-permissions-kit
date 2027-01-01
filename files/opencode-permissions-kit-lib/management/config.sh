@@ -1427,8 +1427,21 @@ refresh() {
             # dot gate's catch above, so at most one trailing slash
             # was left to strip). getent alongside the literal
             # spelling (pr-00263 a F10, the project_path_sane twin):
-            # a relocated agent home refuses too.
-            _rf_agent_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
+            # a relocated agent home refuses too. Health gate BEFORE
+            # both by-name execs of this loop (issue #1205, the #1120
+            # family shape): only an absolute executable getent
+            # first-hit resolves the homes — a planted or broken getent
+            # never executes and both compare legs stay inert on the
+            # empty values (the literal legs keep covering).
+            _rf_ge_bin="$(command -v getent 2>/dev/null || true)"
+            _rf_ge_ok=0
+            case "$_rf_ge_bin" in
+                /*) [ -x "$_rf_ge_bin" ] && _rf_ge_ok=1 ;;
+            esac
+            _rf_agent_home=""
+            if [ "$_rf_ge_ok" -eq 1 ]; then
+                _rf_agent_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
+            fi
             if [ "$p" = "/home/$OPENCODE_USER" ] ||
                 { [ -n "$_rf_agent_home" ] && [ "$p" = "$_rf_agent_home" ]; }; then
                 ui_warn "skip $_rf_show (agent home — never a project root)"
@@ -1460,7 +1473,7 @@ refresh() {
             # realpath failure empties the leg via the || true degrade.
             _rf_th="${PROJECT_TILDE_HOME:-$HOME}"
             _rf_dev_getent=""
-            if [ -n "${DEFAULT_USER:-}" ]; then
+            if [ -n "${DEFAULT_USER:-}" ] && [ "$_rf_ge_ok" -eq 1 ]; then
                 _rf_dev_getent="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
             fi
             _rf_res="$(realpath "$p" 2>/dev/null || true)"

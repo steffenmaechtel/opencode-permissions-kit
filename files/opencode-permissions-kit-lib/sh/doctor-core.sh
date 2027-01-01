@@ -724,7 +724,19 @@ doctor_git_heal() {
     # refusal row).
     _dgh_nonreg=0
     if [ -n "$_dgh_dev" ]; then
-        _dgh_home=$(getent passwd "$_dgh_dev" 2>/dev/null | cut -d: -f6)
+        # Health gate BEFORE the by-name exec (issue #1205, the #1120
+        # family shape): only an absolute executable getent first-hit
+        # runs the lookup — a planted or broken getent never executes
+        # and the empty home keeps the counted unres row (#1157 A12).
+        _dgh_ge_bin="$(command -v getent 2>/dev/null || true)"
+        _dgh_ge_ok=0
+        case "$_dgh_ge_bin" in
+            /*) [ -x "$_dgh_ge_bin" ] && _dgh_ge_ok=1 ;;
+        esac
+        _dgh_home=""
+        if [ "$_dgh_ge_ok" -eq 1 ]; then
+            _dgh_home=$(getent passwd "$_dgh_dev" 2>/dev/null | cut -d: -f6)
+        fi
         if [ -z "$_dgh_home" ]; then
             _dgh_unres=1
         fi

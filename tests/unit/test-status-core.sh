@@ -1894,6 +1894,87 @@ fi
 check_live "git-heal section: the unres flag keys off the empty capture (#1157 A12)" \
     "$LIB" -qF '_st_gh_unres=1'
 
+# --- 4c. hostile-cwd planted getent (issue #1278, the #1205 arm shape) -------------
+# All three of this lib's by-name getent execs (openchamber verdicts, the
+# git-heal section, the ddev() hook row) sit behind a health gate: only an
+# ABSOLUTE executable first-hit runs the lookup. The behavioral arm drives
+# the git-heal section FROM a hostile scratch cwd whose bin/ carries a
+# plain 755 getent with PATH="bin:$PATH" (a RELATIVE first element — the
+# threat model's hostile shape; the section's remaining tools still
+# resolve through the inherited tail). Pre-fix the planted binary executed
+# (marker file present) and its answer fed the section; post-fix the gate
+# refuses the non-verdict, the marker stays absent, and the counted unres
+# row renders. The pieces ride complete so the tally is exactly 1 (the
+# #1157 A12 fixture's shape).
+_h1278="$(work_new)"
+mkdir -p "${_h1278:?}/hostile/bin" "${_h1278:?}/lib/git-heal/hooks"
+for _f in heal-index-head; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/$_f" "${_h1278:?}/lib/git-heal/"
+done
+for _h in post-merge post-checkout post-rewrite post-index-change post-commit; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/hooks/$_h" \
+        "${_h1278:?}/lib/git-heal/hooks/"
+done
+printf '#!/bin/sh\n: >"%s/marker"\n' "$_h1278" >"${_h1278:?}/hostile/bin/getent"
+chmod 755 "${_h1278:?}/hostile/bin/getent"
+_h1278_rc=0
+_h1278_out=$(cd "${_h1278:?}/hostile" && sh -c '
+    # PATH replaces INSIDE the body (the controlled-PATH rule): the
+    # relative "bin" element sits FIRST, the inherited tail keeps the
+    # section tools resolvable.
+    PATH="bin:$PATH"
+    export PATH NO_COLOR=1
+    . "$1"
+    . "$2"
+    . "$3"
+    DEFAULT_USER=no-such-user-1278
+    OPENCODE_USER=opencode-1278-agent
+    LIBDIR="$4/lib"
+    INSTALL_CONF="$4/install.conf"
+    PROJECTS_CONF="$4/projects.conf"
+    status_section_git_heal
+    printf "tally=%s\n" "${UI_ROWS_WARN:-0}"
+' _ "$UI_LIB" "$LIB" "$GH_CORE" "$_h1278" 2>&1) || _h1278_rc=$?
+if printf '%s' "$_h1278_out" | grep -q "home of 'no-such-user-1278' unresolvable" &&
+    printf '%s' "$_h1278_out" | grep -q 'fix: install the getent provider' &&
+    printf '%s' "$_h1278_out" | grep -q '^tally=1$' &&
+    [ ! -e "${_h1278:?}/marker" ]; then
+    pass "hostile-cwd planted getent: gate refuses the non-verdict, marker never written, counted unres row (#1278)"
+else
+    fail "hostile-cwd planted getent arm drifted (marker=$([ -e "${_h1278:?}/marker" ] && echo present || echo absent) out=$(printf '%s' "$_h1278_out" | head -4)) (#1278)"
+fi
+# bare-name leg (the #1205 triage decision): a getent SHELL FUNCTION makes
+# command -v answer the bare name — a non-verdict under the gate, so the
+# function never answers and the unres row renders over the planted home.
+_h1278b_out=$(sh -c '
+    export NO_COLOR=1
+    . "$1"
+    . "$2"
+    . "$3"
+    getent() { printf "x:x:1000:1000::/home/planted-answer-1278:/bin/sh\n"; }
+    DEFAULT_USER=no-such-user-1278
+    OPENCODE_USER=opencode-1278-agent
+    LIBDIR="$4/lib"
+    INSTALL_CONF="$4/install.conf"
+    PROJECTS_CONF="$4/projects.conf"
+    status_section_git_heal
+' _ "$UI_LIB" "$LIB" "$GH_CORE" "$_h1278" 2>&1) || true
+if printf '%s' "$_h1278b_out" | grep -q "home of 'no-such-user-1278' unresolvable" &&
+    ! printf '%s' "$_h1278b_out" | grep -q 'planted-answer-1278'; then
+    pass "bare-name getent (shell function): the non-verdict degrades, the function never answers (#1278)"
+else
+    fail "bare-name getent arm drifted (out=$(printf '%s' "$_h1278b_out" | head -4)) (#1278)"
+fi
+# static tripwires: each gate construct reds here when reverted (the
+# behavioral arm above pins one verdict; these tie all three sites).
+check_live "openchamber verdicts gate getent health before the by-name exec (#1278)" \
+    "$LIB" -qF '/*) [ -x "$_oc_ge_bin" ] && _oc_ge_ok=1 ;;'
+check_live "git-heal section gates getent health before the by-name exec (#1278)" \
+    "$LIB" -qF '/*) [ -x "$_st_gh_ge_bin" ] && _st_gh_ge_ok=1 ;;'
+check_live "ddev() hook row gates getent health before the by-name exec (#1278)" \
+    "$LIB" -qF '/*) [ -x "$_st_ge_bin" ] && _st_ge_ok=1 ;;'
+rm -rf "${_h1278:?}"
+
 # --- 5. Leak scan section: the no-config leg at function level -------------------
 # The section derives SCAN_CFG from OPENCODE_USER's home itself (pure
 # movement — no env seam was added), so only the no-config leg runs

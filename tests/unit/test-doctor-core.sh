@@ -616,6 +616,49 @@ check_live "doctor git-heal: the unres row literal rides the source, fragment 2 
     "$LIB" -qF 'fix: install the getent provider'
 check_live "doctor git-heal: the unres flag keys off the empty capture (#1157 A12)" \
     "$LIB" -qF '_dgh_unres=1'
+# Hostile-cwd planted getent (issue #1278, the #1205 arm shape): the
+# section's home lookup must never execute a cwd-planted getent. The
+# drive reuses the dgh-unres fixture (pieces present so the tally is
+# exactly 1), runs FROM a scratch cwd whose bin/ carries a plain 755
+# getent with PATH="bin:$PATH" (a RELATIVE first element — the hostile
+# shape; the section's remaining tools still resolve through the
+# inherited tail). The gate refuses the non-verdict: the marker the
+# plant would write stays absent, the counted unres row renders.
+printf 'DEFAULT_USER=no-such-user-1157\nOPENCODE_USER=opencode-dgh-agent\n' \
+    >"${WORK:?}/dgh-unres/install.conf"
+mkdir -p "${WORK:?}/dgh-unres/hostile/bin"
+printf '#!/bin/sh\n: >"%s/dgh1278-marker"\n' "$WORK" >"${WORK:?}/dgh-unres/hostile/bin/getent"
+chmod 755 "${WORK:?}/dgh-unres/hostile/bin/getent"
+_out=$(
+    (
+        cd "${WORK:?}/dgh-unres/hostile" || exit 1
+        # PATH replaces INSIDE the body (the controlled-PATH rule): the
+        # relative "bin" element sits FIRST, the inherited tail keeps
+        # the section tools resolvable.
+        PATH="bin:$PATH"
+        export PATH NO_COLOR=1 GH_LIBDIR="$WORK/dgh-unres/lib"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$_dgh_repo_lib/sh/git-heal-core.sh"
+        export GH_STORAGE="$WORK/dgh-unres/ptstor" GH_CONF_RELAX=1
+        INSTALL_CONF="$WORK/dgh-unres/install.conf"
+        DOCTOR_ROOT="$WORK/dgh-unres/empty"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+        printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q "home of 'no-such-user-1157' unresolvable" &&
+    printf '%s' "$_out" | grep -q '^tally=1$' &&
+    [ ! -e "${WORK:?}/dgh1278-marker" ]; then
+    pass "doctor git-heal: hostile-cwd planted getent — gate refuses the non-verdict, marker never written (#1278)"
+else
+    fail "doctor git-heal: hostile-cwd arm drifted (marker=$([ -e "${WORK:?}/dgh1278-marker" ] && echo present || echo absent) out=$(printf '%s' "$_out" | head -4)) (#1278)"
+fi
+rm -f "${WORK:?}/dgh1278-marker"
+check_live "doctor git-heal gates getent health before the by-name exec (#1278)" \
+    "$LIB" -qF '/*) [ -x "$_dgh_ge_bin" ] && _dgh_ge_ok=1 ;;'
 rm -rf "${WORK:?}/dgh-unres"
 # B3: the doctor twin's behavioral rc table (the status twin has the
 # 4/4 drive; the doctor twin shipped source-pinned only, so a future

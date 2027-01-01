@@ -480,6 +480,23 @@ handover_core() {
     if [ -n "$_ho_live_group" ]; then
         _ho_group="$_ho_live_group"
     else
+        # Health gate BEFORE the by-name exec (issue #1205, the #1120
+        # family shape): a planted or broken getent must never answer
+        # the group-existence check, so only an absolute executable
+        # first-hit runs it and the gate failure refuses fail-closed
+        # with the named cause (the #1205 posture — preserves today's
+        # rc-127 refusal on a getent-less host, cause now named). The
+        # live-wins arm above never reaches this gate: `id -gn`
+        # succeeding needs no getent.
+        _ho_ge_bin="$(command -v getent 2>/dev/null || true)"
+        _ho_ge_ok=0
+        case "$_ho_ge_bin" in
+            /*) [ -x "$_ho_ge_bin" ] && _ho_ge_ok=1 ;;
+        esac
+        if [ "$_ho_ge_ok" -eq 0 ]; then
+            _ho_err "handover: getent is required but not installed or not executable — the group""\
+ existence check cannot run (install the getent provider, e.g. the libc-bin package)"
+        fi
         getent group "$_ho_group" >/dev/null 2>&1 ||
             _ho_err "handover: group '$_ho_group' does not exist (agent user '$_ho_ag' unresolvable)"
     fi
@@ -508,12 +525,22 @@ handover_core() {
     # refusal protects the developer's home regardless of the handover
     # direction). Shape-gated to empty: a damaged conf leaves the leg
     # inert, never an exit (no canonical developer literal).
+    # Health gate BEFORE the by-name exec (issue #1205, the #1120
+    # family shape): a planted or broken getent never resolves the
+    # passwd twin — the empty home keeps the whole-home compare leg
+    # inert (this leg's designed degrade: a damaged conf never exits,
+    # the /home literal leg still covers).
+    _ho_dge_bin="$(command -v getent 2>/dev/null || true)"
+    _ho_dge_ok=0
+    case "$_ho_dge_bin" in
+        /*) [ -x "$_ho_dge_bin" ] && _ho_dge_ok=1 ;;
+    esac
     _ho_dev_home=""
     _ho_du=$(_ho_getconf DEFAULT_USER)
     case "$_ho_du" in
         *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _ho_du="" ;;
     esac
-    [ -n "$_ho_du" ] &&
+    [ -n "$_ho_du" ] && [ "$_ho_dge_ok" -eq 1 ] &&
         _ho_dev_home="$(getent passwd "$_ho_du" 2>/dev/null | cut -d: -f6 || true)"
     for _ho_a in "$@"; do
         [ "$_ho_a" = "--dry-run" ] && continue

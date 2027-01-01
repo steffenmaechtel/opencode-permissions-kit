@@ -381,7 +381,21 @@ status_section_core() {
     # (cron/timer env + conf without the stamp) — colliding with the
     # verdict contract; the strip is the F21 display-twin class (the
     # chain value renders in the row).
-    _oc_home=$(getent passwd "${DEFAULT_USER:-${USER:-}}" 2>/dev/null | cut -d: -f6 || true)
+    # Health gate BEFORE the by-name exec (issue #1205, the #1120 family
+    # shape): command -v output is operator-influenced via PATH — only an
+    # ABSOLUTE executable first-hit feeds the resolution (a bare name or
+    # relative cwd hit is a non-verdict). A planted or broken getent never
+    # executes; the empty home takes the counted skip row below (fail-soft
+    # report surface — the row's text already names the getent cause).
+    _oc_ge_bin="$(command -v getent 2>/dev/null || true)"
+    _oc_ge_ok=0
+    case "$_oc_ge_bin" in
+        /*) [ -x "$_oc_ge_bin" ] && _oc_ge_ok=1 ;;
+    esac
+    _oc_home=""
+    if [ "$_oc_ge_ok" -eq 1 ]; then
+        _oc_home=$(getent passwd "${DEFAULT_USER:-${USER:-}}" 2>/dev/null | cut -d: -f6 || true)
+    fi
     _oc_home_skip=0
     if [ -z "$_oc_home" ]; then
         _oc_home_skip=1
@@ -574,8 +588,19 @@ status_section_git_heal() {
     # row, exactly the doctor twin's shape (its lookup sits behind the
     # same non-empty gate).
     _st_gh_unres=0
+    # Health gate BEFORE the by-name exec (issue #1205, the #1120 family
+    # shape): only an absolute executable getent first-hit runs the
+    # lookup — a planted or broken getent never executes and the empty
+    # home keeps the counted unres row (the #1157 A12 arm).
+    _st_gh_ge_bin="$(command -v getent 2>/dev/null || true)"
+    _st_gh_ge_ok=0
+    case "$_st_gh_ge_bin" in
+        /*) [ -x "$_st_gh_ge_bin" ] && _st_gh_ge_ok=1 ;;
+    esac
     if [ -n "$DEFAULT_USER" ]; then
-        _st_gh_home=$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6)
+        if [ "$_st_gh_ge_ok" -eq 1 ]; then
+            _st_gh_home=$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6)
+        fi
         if [ -z "$_st_gh_home" ]; then
             _st_gh_unres=1
         fi
@@ -2114,7 +2139,19 @@ _st_ddev_basic() {
     if [ -n "$DEFAULT_USER" ] && [ -f "$LIBDIR/sh/ddev-terminal.sh" ] &&
         [ -r "$LIBDIR/sh/ddev-terminal.sh" ]; then
         _st_dev_uid="$(id -u "$DEFAULT_USER" 2>/dev/null || echo 1)"
-        _st_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+        # Health gate BEFORE the by-name exec (issue #1205, the #1120
+        # family shape): only an absolute executable getent first-hit
+        # resolves the home — a planted or broken getent never executes
+        # and the empty home takes the counted unres row below (#1047).
+        _st_ge_bin="$(command -v getent 2>/dev/null || true)"
+        _st_ge_ok=0
+        case "$_st_ge_bin" in
+            /*) [ -x "$_st_ge_bin" ] && _st_ge_ok=1 ;;
+        esac
+        _st_home=""
+        if [ "$_st_ge_ok" -eq 1 ]; then
+            _st_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+        fi
         # F21 class (the Sharing row's strip twin in this section): the
         # conf-derived developer name and its resolved home print
         # stripped; the raw operands (id/getent/grep and the [ -d ]
