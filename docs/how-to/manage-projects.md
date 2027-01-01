@@ -56,8 +56,9 @@ and `projects remove` matches both spellings.
 The same refusal covers a path that exists but is **not a directory**
 (a file — for example a dotfile in your home): the baseline would hand
 the agent group-write over that one file. A path that does not exist
-yet is still accepted, so you can register a project directory before
-creating it.
+yet is skipped as well — `projects add` warns
+`skip … (not a directory)` and registers nothing, so create the
+directory first, then register it.
 
 Glob characters (`*`, `?`, `[`) that reach the kit inside a path argument
 are refused outright (`projects add`, `projects remove`, `config
