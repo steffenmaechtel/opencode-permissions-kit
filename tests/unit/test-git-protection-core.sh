@@ -454,6 +454,32 @@ else
     fail "devgit: hop control leg (out=$_out, argv=$(cat "${WORK:?}/a11/sudo.log")) (#1157 A11)"
 fi
 
+# #1264: the standing-FIFO refusal — git opens the target user's
+# global-scope carriers at startup (the ambient lookup over env HOME=,
+# probed rc 124 over a standing FIFO), so a planted non-regular carrier
+# in the dev home hangs every leg. The gate refuses the leg loud
+# (stderr row, rc != 0) BEFORE the hop: no sudo spawn, the caller
+# failure arms are the designed degrade. Fixture: a third getent
+# variant whose home is a scratch dir with a FIFO ~/.gitconfig.
+_gp_dg_stage "${WORK:?}/a11/bin-fifo" "gp-dev-1157:x:1001:1001::${WORK:?}/gp-dev-fifo-home:/bin/sh"
+mkdir -p "${WORK:?}/gp-dev-fifo-home"
+mkfifo "${WORK:?}/gp-dev-fifo-home/.gitconfig"
+: >"${WORK:?}/a11/sudo.log"
+_gp1264_rc=0
+_out=$(_gp_dg_run "${WORK:?}/a11/bin-fifo" '_gp_devgit status --porcelain') || _gp1264_rc=$?
+if [ "$_gp1264_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF "is not a regular file — git leg refused" &&
+    ! grep -q . "${WORK:?}/a11/sudo.log"; then
+    pass "devgit: a standing FIFO carrier refuses the leg loud before the hop, no sudo spawn (#1264)"
+else
+    fail "devgit: FIFO refusal leg (rc=$_gp1264_rc out=$_out argv=$(cat "${WORK:?}/a11/sudo.log")) (#1264)"
+fi
+rm -rf "${WORK:?}/gp-dev-fifo-home"
+check_live "devgit: the FIFO refusal row rides the source (#1264)" \
+    "$CORE" -qF "is not a regular file — git leg refused"
+check_live "devgit: the both-regular gate fronts the HOME= hop (#1264)" \
+    "$CORE" -qF '[ ! -f "$_gpdg_home/.gitconfig" ]; } ||'
+
 # The negative arm of the new user gate: a conf without DEFAULT_USER makes
 # _gp_devuser refuse via ui_error on its own (its ui_error stdout is
 # captured by the substitution, then shape-gated to empty and forwarded to
