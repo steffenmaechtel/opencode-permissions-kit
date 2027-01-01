@@ -922,9 +922,13 @@ un_git_heal_remove() {
     _un_gh_nonreg_disp=""
     for _un_gh_c in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do
         if [ -e "$_un_gh_c" ] && [ ! -f "$_un_gh_c" ]; then
+            # Named per-iteration twin + SPACE separator (#1313 b D1: the
+            # no-separator dq-splice accumulator rendered two collected
+            # carriers as one mashed path); the consumers strip the
+            # leading space, the git-heal multi lists set the idiom.
+            _un_gh_c_disp="$(printf '%s' "$_un_gh_c" | tr -c 'A-Za-z0-9_./-' '?')"
             _un_gh_nonreg="$_un_gh_nonreg $_un_gh_c"
-            _un_gh_nonreg_disp="$_un_gh_nonreg_disp""\
-$(printf '%s' "$_un_gh_c" | tr -c 'A-Za-z0-9_./-' '?')"
+            _un_gh_nonreg_disp="$_un_gh_nonreg_disp $_un_gh_c_disp"
         fi
     done
     if [ -n "$_un_gh_nonreg" ]; then
@@ -1217,9 +1221,11 @@ un_safe_directory_remove() {
     _un_sd_nonreg_disp=""
     for _un_sd_c in "$_un_sd_home/.gitconfig" "$_un_sd_home/.config/git/config"; do
         if [ -e "$_un_sd_c" ] && [ ! -f "$_un_sd_c" ]; then
+            # Named per-iteration twin + SPACE separator (#1313 b D1 —
+            # the class sweep twin of the upfront gate's accumulator).
+            _un_sd_c_disp="$(printf '%s' "$_un_sd_c" | tr -c 'A-Za-z0-9_./-' '?')"
             _un_sd_nonreg="$_un_sd_nonreg $_un_sd_c"
-            _un_sd_nonreg_disp="$_un_sd_nonreg_disp""\
-$(printf '%s' "$_un_sd_c" | tr -c 'A-Za-z0-9_./-' '?')"
+            _un_sd_nonreg_disp="$_un_sd_nonreg_disp $_un_sd_c_disp"
         fi
     done
     if [ -n "$_un_sd_nonreg" ]; then

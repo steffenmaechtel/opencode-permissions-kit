@@ -3184,12 +3184,15 @@ else
     fail "git-heal removal: multi-carrier leg failed (out=$_out gc=$(cat "$WORK/ghu7/.gitconfig" 2>/dev/null))"
 fi
 rm -rf "${WORK:?}/ghu7"
-# Arm 8 (#1264): a standing FIFO carrier is refused, never opened — the
-# reader refuses rc 3, the sweep collects the carrier loud (the multi
-# WARN's shape), the green "not active" row stays suppressed, nothing
-# unsets there. In-place seam (UN_GH_SUDO). #1313 a B3: there is no
-# in-suite timeout — a hang blocks a LOCAL run until killed; CI's
-# timeout-minutes (test-unit.yml) is the only backstop that reds it. GIT_CONFIG_GLOBAL=/dev/null keeps git's OWN
+# Arm 8 (#1264): a standing FIFO carrier is refused, never opened. At
+# HEAD the UPFRONT gate (uninstall-core.sh, the #1313 a A1 block)
+# refuses before the reader and the sweep run — this arm's drive exits
+# at the gate; the in-loop collect arms below stay as the between-reads
+# defense (the round-a mechanism this arm originally pinned). The WARN
+# text is identical at both render sites, which is why the asserts hold
+# under either gate. #1313 a B3: no in-suite timeout — a hang blocks a
+# LOCAL run until killed; CI's timeout-minutes (test-unit.yml) is the
+# only backstop that reds it. GIT_CONFIG_GLOBAL=/dev/null keeps git's OWN
 # ambient global-scope lookup off the planted FIFO: _ghu_run sets
 # HOME=$1, and every git invocation — including an unrelated -f read —
 # opens $HOME/.gitconfig as global scope (probed rc 124 on this exact
@@ -3212,12 +3215,13 @@ else
 fi
 rm -rf "${WORK:?}/ghu8"
 # Arm 9 (#1264): the mixed combo — FIFO at the primary + a KIT-OWNED
-# value in the regular XDG carrier. The refused primary must NOT fall
-# through to the XDG value (no false merged state), and the sweep skips
-# the unsets (the in-loop guard sees the collected carrier by then).
-# #1313 a B2: the arm's own GIT_CONFIG_GLOBAL guard silences git's
-# ambient lookup (the production hazard — git opening the FIFO through
-# the OTHER carrier's home — lives in the shipped code, where the
+# value in the regular XDG carrier. At HEAD the upfront gate refuses
+# before the merged read and sweep run (nothing read or unset over an
+# unrankable home); the asserts key on OUTPUT ROWS, not mechanism, so
+# they hold under either gate layering. #1313 a B2: the arm's own
+# GIT_CONFIG_GLOBAL guard silences git's ambient lookup (the production
+# hazard — git opening the FIFO at the other carrier's position in the
+# same home — lives in the shipped code, where the
 # gates refuse it), so the pin discriminates through the ASSERTS (the
 # masked-row negative + the preserved XDG value), never through a
 # hang. Nothing unset in the section, the WARN names the FIFO carrier,
@@ -3272,6 +3276,29 @@ else
     fail "git-heal removal: XDG-position upfront leg failed (out=$_out gc=$(git config --file "${WORK:?}/ghu10/.gitconfig" core.hooksPath 2>/dev/null)) (#1313 a A1)"
 fi
 rm -rf "${WORK:?}/ghu10"
+# Arm 11 (#1313 b D1): BOTH carriers non-regular — the display
+# accumulator must keep the two paths SEPARATED on the WARN/log rows
+# (the no-separator dq-splice form rendered one mashed fake path).
+# Directories as carriers: the gate collects, nothing runs (no git
+# invocation in this drive — the gate returns first), so no ambient
+# guard is needed. Asserts: each sanitized path individually greppable
+# (the space separator makes both matchable), no false claims.
+mkdir -p "${WORK:?}/ghu11/.config/git/config" "${WORK:?}/ghu11/.gitconfig"
+_out=$(_ghu_run "${WORK:?}/ghu11" ghu-dev) || true
+# The discriminator is the SPACE-SEPARATED two-path sequence: a
+# no-separator accumulator still contains each path as a substring
+# (probed — the first round of this assert stayed green over the mashed
+# render), only the joined form matches both paths with the separator.
+if printf '%s' "$_out" | grep -qF 'WARN: a gitconfig location is not a regular file in:' &&
+    printf '%s' "$_out" | grep -qF "${WORK:?}/ghu11/.gitconfig ${WORK:?}/ghu11/.config/git/config" &&
+    ! printf '%s' "$_out" | grep -qF "${WORK:?}/ghu11/.gitconfig${WORK:?}/ghu11" &&
+    ! printf '%s' "$_out" | grep -qF 'not active (no core.hooksPath set)' &&
+    ! printf '%s' "$_out" | grep -qF 'masked kit-owned copy unset from:'; then
+    pass "git-heal removal: both carriers non-regular — both paths render separated, nothing run (#1313 b D1)"
+else
+    fail "git-heal removal: two-carrier separator leg failed (out=$_out) (#1313 b D1)"
+fi
+rm -rf "${WORK:?}/ghu11"
 # #1313 a A1 source pin: the upfront collection gate rides the source
 # (the in-loop arms alone cannot guard the first unset — the finding).
 # The `_un_gh_c` loop var is unique to the upfront gate (the sweep uses
