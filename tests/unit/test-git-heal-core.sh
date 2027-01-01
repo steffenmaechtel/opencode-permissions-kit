@@ -453,7 +453,7 @@ _gh_hcw_rc=0
 _gh_hcw_out="$(cd "$WORK/gh-hostile" && env GH_ALLOW_NONROOT=1 \
     GH_PROJECTS_CONF="$CONF" PATH="bin:$PATH" sh "$HEAL" "$WORK/gh1278-repo/.git" 2>&1)" || _gh_hcw_rc=$?
 if [ "$_gh_hcw_rc" -eq 1 ] &&
-    printf '%s' "$_gh_hcw_out" | grep -qF 'getent is missing or not executable' &&
+    printf '%s' "$_gh_hcw_out" | grep -qF 'home exclusions cannot be verified' &&
     printf '%s' "$_gh_hcw_out" | grep -qF 'refused: getent is missing or not executable' &&
     ! printf '%s' "$_gh_hcw_out" | grep -qF 'outside kit-managed roots' &&
     [ ! -e "$WORK/gh-planted-marker" ]; then
@@ -495,8 +495,14 @@ check_live "the on-sweep why-case names the gate (rc 5 arm, #1317 a H2)" \
     "$CORE" -Fq '5) _ghc_on_why="getent unusable — home exclusions unprovable" ;;'
 check_live "the pointer resolver names the gate instead of the foreign family (#1317 a H2)" \
     "$CORE" -Fq 'skip (pointer): getent unusable — the storage root cannot be validated'
-check_live "the on/off rows distinguish gate refusal from missing user (#1317 a H5)" \
-    "$CORE" -Fq 'the getent health gate refused — cannot resolve the home of'
+check_live "the on gate row names the health gate, on-arm specific (#1317 b R3-3)" \
+    "$CORE" -Fq 'the getent health gate refused — cannot resolve the home of $_ghc_on_dev'
+check_live "the off gate row names the health gate, off-arm specific (#1317 b R3-3)" \
+    "$CORE" -Fq 'the getent health gate refused — cannot resolve the home of $_ghc_off_dev'
+check_live "the on else row keeps the missing-user cause (#1317 b R3-3)" \
+    "$CORE" -Fq 'no home for user $_ghc_on_dev — cannot set core.hooksPath'
+check_live "the off else row keeps the missing-user cause (#1317 b R3-3)" \
+    "$CORE" -Fq 'no home for user $_ghc_off_dev — cannot unset core.hooksPath'
 
 # --- 3. heal-index-head: operand skips + success + failure arms --------------------
 

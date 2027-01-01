@@ -113,10 +113,10 @@ _ghc_agentuser() {
 # classifying against THIS process's CWD) are both non-verdicts and
 # rc 1. The named-cause row renders ONCE PER SHELL (stderr,
 # UI_SILENT-honoring): the flag dies at every command-substitution
-# boundary, so consumers that capture through $() (the storage/derive
-# chains) re-render per call — the N-render residual is accepted
-# noise. Consumers refuse fail-closed with their own
-# verdicts (_ghc_root_ok's rc 1, _ghc_devhome's empty answer and its
+# boundary, so consumers that capture through $() (the devhome and
+# dev-hooks-path captures) re-render per call — the N-render residual
+# is accepted noise. Consumers refuse fail-closed with their own
+# verdicts (_ghc_root_ok's rc 5, _ghc_devhome's empty answer and its
 # callers' designed empty-home arms) and the row names the real cause
 # the first time it bites.
 _ghc_getent_ok() {
@@ -439,7 +439,9 @@ finally:
 # dot/empty segment, whitespace, glob character #665); rc 2: refused,
 # agent home; rc 3: refused, system path (incl. the bare "/"
 # that strips to empty, #674 b D1); rc 4: refused, developer whole
-# home (#1214, the #1213 reader twins' arm) —
+# home (#1214, the #1213 reader twins' arm); rc 5: refused, the
+# getent health gate (#1317 a H2 — its own rc so consumers name the
+# gate instead of the form family) —
 # the caller maps each rc to its skip line.
 # The system-path, agent-home and whole-home arms sit behind
 # GH_CONF_RELAX (unit scratch zones live under /tmp); the form arms
@@ -1245,8 +1247,9 @@ _git_heal_status() {
             # and renders the actionable inspection form.
             ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig, a global"
             ui_info "        location is not a regular file, core.hooksPath is defined"
-            ui_info "        more than once, or the getent health gate refused: inspect"
-            ui_info "        with: git config -f <file> --get-all core.hooksPath"
+            ui_info "        more than once, the developer has no resolvable home, or"
+            ui_info "        the getent health gate refused: inspect with:"
+            ui_info "        git config -f <file> --get-all core.hooksPath"
             ;;
     esac
     if _ghc_pieces_ok; then

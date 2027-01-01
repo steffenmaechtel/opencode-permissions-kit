@@ -97,8 +97,11 @@
 # Runs as ROOT: invoked by the developer-side post-* hooks
 # (git-heal/hooks/) through a narrow sudoers grant (templates/
 # sudoers.template). Never breaks the caller's git operation: every
-# skip is a logged no-op and the script exits 0; only argument and
-# allowlist violations exit loud BEFORE anything is touched.
+# skip is a logged no-op and the script exits 0; loud exits (argument
+# violations, allowlist violations, and — since the #1317 a H1 gate
+# verdicts — a getent-gate down flow where every home exclusion is
+# unprovable) happen BEFORE anything is touched, each row naming its
+# cause.
 #
 # L5 discipline (agent/learnings.md, root ops on agent-writable
 # trees): the gitdir argument is allowlisted literally, then again on
@@ -266,8 +269,9 @@ esac
 # allowlist (#1317 a H1). RELAX asymmetry (#1317 a H4): under
 # GH_CONF_RELAX=1 (unit scratch zones only — never survives sudo's
 # env_reset) the per-line arm is suppressed and lines authorize on
-# their form+blocklist arms alone; the flow row below deliberately
-# makes no claim about conf lines for that reason.
+# their form arms alone (the blocklist relaxes with the exclusion
+# arms — it sits inside the same guard); the flow row below
+# deliberately makes no claim about conf lines for that reason.
 _gh_getent_bin="$(command -v getent 2>/dev/null || true)"
 _gh_getent_ok=0
 case "$_gh_getent_bin" in
@@ -456,7 +460,10 @@ _gh_allowlisted "$gd" ||
     {
         # #1317 a H1: with the gate down every conf line refused
         # unproven — the gate verdict, never the allowlist ghost.
-        if [ "$_gh_getent_ok" -ne 1 ]; then
+        # #1317 b R2-3: keyed on RELAX too — under RELAX=1 the lines
+        # did not refuse for getent reasons, so the allowlist text is
+        # the truthful verdict there.
+        if [ "$_gh_getent_ok" -ne 1 ] && [ "${GH_CONF_RELAX:-}" != "1" ]; then
             say "refused: getent is missing or not executable — home exclusions unprovable ($gd)"
         else
             say "refused: $gd outside kit-managed roots"
@@ -471,8 +478,9 @@ gd=$(realpath -- "$gd" 2>/dev/null) || {
 }
 _gh_allowlisted "$gd" ||
     {
-        # #1317 a H1: the realpath twin of the gate verdict above.
-        if [ "$_gh_getent_ok" -ne 1 ]; then
+        # #1317 a H1: the realpath twin of the gate verdict above
+        # (RELAX-keyed per #1317 b R2-3).
+        if [ "$_gh_getent_ok" -ne 1 ] && [ "${GH_CONF_RELAX:-}" != "1" ]; then
             say "refused: getent is missing or not executable — home exclusions unprovable ($gd)"
         else
             say "refused after realpath: $gd"
