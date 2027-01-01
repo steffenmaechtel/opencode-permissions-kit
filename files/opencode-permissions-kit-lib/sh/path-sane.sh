@@ -62,10 +62,22 @@
 path_sane_tilde_home() {
     PROJECT_TILDE_HOME="$HOME"
     if [ "$(id -u)" = "0" ] && [ -n "${SUDO_USER:-}" ]; then
-        # || true: a stale SUDO_USER must not abort under pipefail — the
-        # [ -n "$_th" ] guard below handles the empty case (fix-wave
-        # review).
-        _th="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)"
+        # Health gate BEFORE the by-name exec (issue #1205, the #1120
+        # family shape): only an absolute executable getent first-hit
+        # resolves the home — a planted or broken getent never executes
+        # and PROJECT_TILDE_HOME keeps the $HOME fallback (the stale-
+        # SUDO_USER arm's inert shape). The captures carry || true:
+        # install.sh/config.sh run this under set -e/pipefail, a stale
+        # SUDO_USER must not abort (fix-wave review).
+        _th_ge_bin="$(command -v getent 2>/dev/null || true)"
+        _th_ge_ok=0
+        case "$_th_ge_bin" in
+            /*) [ -x "$_th_ge_bin" ] && _th_ge_ok=1 ;;
+        esac
+        _th=""
+        if [ "$_th_ge_ok" -eq 1 ]; then
+            _th="$(getent passwd "$SUDO_USER" 2>/dev/null | cut -d: -f6 || true)"
+        fi
         if [ -n "$_th" ]; then PROJECT_TILDE_HOME="$_th"; fi
     fi
 }
@@ -223,7 +235,20 @@ directories (register the target directory)" >&2
     # carries the agent's config and state (review 0.0.39a S4).
     # pr-00263 a F10: getent alongside the literal spelling — a relocated
     # agent home must refuse too (the uninstall.sh twin, opk pattern).
-    _pp_agent_home="$(getent passwd "${OPENCODE_USER:-opencode}" 2>/dev/null | cut -d: -f6 || true)"
+    # Health gate BEFORE both by-name execs of this function (issue
+    # #1205, the #1120 family shape): only an absolute executable getent
+    # first-hit resolves the homes below — a planted or broken getent
+    # never executes and both compare legs stay inert on the empty
+    # values (the literal /home and $HOME-base legs keep covering).
+    _pp_ge_bin="$(command -v getent 2>/dev/null || true)"
+    _pp_ge_ok=0
+    case "$_pp_ge_bin" in
+        /*) [ -x "$_pp_ge_bin" ] && _pp_ge_ok=1 ;;
+    esac
+    _pp_agent_home=""
+    if [ "$_pp_ge_ok" -eq 1 ]; then
+        _pp_agent_home="$(getent passwd "${OPENCODE_USER:-opencode}" 2>/dev/null | cut -d: -f6 || true)"
+    fi
     if [ "$_pp" = "/home/${OPENCODE_USER:-opencode}" ] ||
         { [ -n "$_pp_agent_home" ] && [ "$_pp" = "$_pp_agent_home" ]; }; then
         return 1
@@ -277,7 +302,7 @@ directories (register the target directory)" >&2
     # retired — the whole home never reaches the baseline now, so the
     # pickup-source-gate consequence note lives in the gates themselves.
     _pp_dev_home_getent=""
-    if [ -n "${DEFAULT_USER:-}" ]; then
+    if [ -n "${DEFAULT_USER:-}" ] && [ "$_pp_ge_ok" -eq 1 ]; then
         _pp_dev_home_getent="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
     fi
     # Resolved-path leg (round a A1, semantics corrected round b B3): an

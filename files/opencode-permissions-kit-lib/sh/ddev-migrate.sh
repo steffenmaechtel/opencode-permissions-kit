@@ -169,7 +169,20 @@ ddev_migrate_home() {
         printf '%s\n' "$DDEV_MIG_DEV_HOME"
         return 0
     fi
-    dmh_h=$(getent passwd "$1" 2>/dev/null | cut -d: -f6 || true)
+    # Health gate BEFORE the by-name exec (issue #1205, the #1120 family
+    # shape): only an absolute executable getent first-hit resolves —
+    # a planted or broken getent never executes and lands in the same
+    # fail-closed refusal as an empty capture (the row already names
+    # the getent cause).
+    dmh_ge_bin="$(command -v getent 2>/dev/null || true)"
+    dmh_ge_ok=0
+    case "$dmh_ge_bin" in
+        /*) [ -x "$dmh_ge_bin" ] && dmh_ge_ok=1 ;;
+    esac
+    dmh_h=""
+    if [ "$dmh_ge_ok" -eq 1 ]; then
+        dmh_h=$(getent passwd "$1" 2>/dev/null | cut -d: -f6 || true)
+    fi
     [ -n "$dmh_h" ] || {
         # UI_SILENT-gated like the sibling finderr note (:277): under
         # `opk status --short` the raw line would break the one-line
@@ -332,7 +345,19 @@ ddev_migrate_done() {
 _ddev_migrate_run_as() {
     dm_u="$1"
     shift
-    dm_h=$(getent passwd "$dm_u" 2>/dev/null | cut -d: -f6 || true)
+    # Health gate BEFORE the by-name exec (issue #1205, the #1120 family
+    # shape): a planted or broken getent never resolves the hop's HOME —
+    # the gate failure lands in the same fail-closed return 1 as an
+    # empty capture.
+    dm_ge_bin="$(command -v getent 2>/dev/null || true)"
+    dm_ge_ok=0
+    case "$dm_ge_bin" in
+        /*) [ -x "$dm_ge_bin" ] && dm_ge_ok=1 ;;
+    esac
+    dm_h=""
+    if [ "$dm_ge_ok" -eq 1 ]; then
+        dm_h=$(getent passwd "$dm_u" 2>/dev/null | cut -d: -f6 || true)
+    fi
     [ -n "$dm_h" ] || return 1
     dm_i=$(id -u "$dm_u" 2>/dev/null)
     # Each env assignment is ONE argument (0.0.43a F6): a home path with
@@ -365,7 +390,17 @@ _ddev_migrate_run_as() {
 _ddev_migrate_bin() {
     dmb_u="${1:-}"
     dmb_h=""
-    if [ -n "$dmb_u" ]; then
+    # Health gate BEFORE the by-name exec (issue #1205, the #1120 family
+    # shape): a planted or broken getent never feeds the per-user ddev
+    # candidates — the gate failure empties dmb_h, the per-user legs
+    # drop out of the candidate list (the standard locations still
+    # resolve).
+    dmb_ge_bin="$(command -v getent 2>/dev/null || true)"
+    dmb_ge_ok=0
+    case "$dmb_ge_bin" in
+        /*) [ -x "$dmb_ge_bin" ] && dmb_ge_ok=1 ;;
+    esac
+    if [ -n "$dmb_u" ] && [ "$dmb_ge_ok" -eq 1 ]; then
         dmb_h=$(getent passwd "$dmb_u" 2>/dev/null | cut -d: -f6 || true)
     fi
     # The per-user candidates are separate quoted words (0.0.43a F6): a

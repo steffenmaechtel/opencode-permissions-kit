@@ -230,11 +230,14 @@ check "census tool: scans the whole corpus without dying" [ "$_census_rc" = 0 ]
 # wave gated every rm on its rc (the if-condition / negation / ||
 # observation shapes the census exempts by design), so the BARE findings
 # below are all that remain of this file class.
-_allow="files/opencode-permissions-kit-lib/sh/openchamber-core.sh:281
+_allow="files/opencode-permissions-kit-lib/sh/openchamber-core.sh:294
 files/opencode-permissions-kit-lib/sh/wsl-browser-bridge.sh:446"
-#   openchamber-core.sh:281 -- outcome-verified: the #1175 W7 recheck
+#   openchamber-core.sh:294 -- outcome-verified: the #1175 W7 recheck
 #     re-asks the paths right after and names a survivor (#1211 PR3).
 #     Line shifted +7 by the #1263 home-display twins, content unchanged.
+#     Line shifted +12 more by the #1278 getent health gate, content
+#     unchanged. Line shifted +1 more by the #1278 PR2 fix wave (the
+#     skip-row cause hint), content unchanged.
 #   wsl-browser-bridge.sh:446 -- outcome-verified: the bridge removal's
 #     outcome is re-asked by the following arms (#1211 PR3).
 

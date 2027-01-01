@@ -179,7 +179,19 @@ openchamber_core() {
     # now avoids the startup hang if the policy ever disappears.
     # HOME via getent, not /home/<user> (0.0.43b W1 class); a kit
     # symlink to the wrapper is never a bypass binary (0.0.47a F3).
-    _oc_home=$(getent passwd "$_oc_duser" 2>/dev/null | cut -d: -f6 || true)
+    # Health gate BEFORE the by-name exec (issue #1205, the #1120 family
+    # shape): only an absolute executable getent first-hit feeds the
+    # resolution — a planted or broken getent never executes; the empty
+    # home takes the degraded skip arm below (fail-soft scan surface).
+    _oc_ge_bin="$(command -v getent 2>/dev/null || true)"
+    _oc_ge_ok=0
+    case "$_oc_ge_bin" in
+        /*) [ -x "$_oc_ge_bin" ] && _oc_ge_ok=1 ;;
+    esac
+    _oc_home=""
+    if [ "$_oc_ge_ok" -eq 1 ]; then
+        _oc_home=$(getent passwd "$_oc_duser" 2>/dev/null | cut -d: -f6 || true)
+    fi
     if [ -z "$_oc_home" ]; then
         # F22 class (the #842 transcript-forgery family, discharged
         # through the #846 render-strip sweep): the conf-extracted
@@ -187,7 +199,8 @@ openchamber_core() {
         # the ui row (the getent consumer above degrades loud on such a
         # name; this is the row that names the degradation).
         _oc_du_show="$(printf '%s' "$_oc_duser" | tr -d '\000-\037\177')"
-        ui_detail "could not resolve the home of '$_oc_du_show' — leftover scan skipped"
+        ui_detail "could not resolve the home of '$_oc_du_show' — leftover scan skipped""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
         ui_detail "restart OpenChamber if it is running (full stop + start)"
         exit 0
     fi

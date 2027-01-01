@@ -407,12 +407,25 @@ HOME="$_save_home"
 # --- issue #340: the tilde-home setup is ONE leaf helper, driven -----------------
 # path_sane_tilde_home replaces the near-identical inline blocks that
 # lived in install.sh (do_plan_phase) and config.sh. Behavioral drive
-# with stubbed id/getent — the suite never runs as root, and local
+# with a stubbed id and a PATH-BINARY getent stub (issue #1278: the
+# helper health-gates getent now — a function stub would be the gate's
+# bare-name non-verdict) — the suite never runs as root, and local
 # users must not decide the outcome (the 0.0.46a F2 class). Arms: root
-# + resolvable SUDO_USER -> developer home; root + stale SUDO_USER
-# (getent empty) -> $HOME (the || true arm); non-root -> $HOME.
+# + resolvable SUDO_USER -> developer home; root + gate-passing getent
+# failing rc 2 (unknown user) under pipefail -> $HOME (the || true
+# capture); root + stale SUDO_USER (function getent = the gate's
+# non-verdict) -> $HOME; non-root -> $HOME.
+_ppge_w="$(mktemp -d)"
+mkdir -p "$_ppge_w/bin"
+cat >"$_ppge_w/bin/getent" <<'EOF'
+#!/bin/sh
+[ "${1:-}" = passwd ] && [ "${2:-}" = some-user-max-mustermann ] || exit 0
+[ "${PP_GETENT_FAIL:-}" = 1 ] && exit 2
+printf "x:x:1000:1000::${PP_GETENT_HOME:-/home/some-user-max-mustermann}:/bin/sh\n"
+EOF
+chmod 755 "$_ppge_w/bin/getent"
 _tth=""
-_tth="$(sh -c '
+_tth="$(PP_STUB="$_ppge_w/bin" sh -c '
     . "$1"
     HOME=/root
     # Stub user rides the fictional house prefix (#807 w2): the passwd
@@ -421,12 +434,49 @@ _tth="$(sh -c '
     # one fixture, not two literals.
     SUDO_USER=some-user-max-mustermann
     id() { [ "$1" = "-u" ] && printf "0\n"; }
-    getent() { [ "$1" = "passwd" ] && [ "$2" = "some-user-max-mustermann" ] && printf "x:x:1000:1000::/home/some-user-max-mustermann:/bin/sh\n"; }
+    PATH="$PP_STUB:$PATH"
+    export PATH
     path_sane_tilde_home && printf "%s" "$PROJECT_TILDE_HOME"
 ' _ "$PATH_SANE" 2>/dev/null)" || true
 [ "$_tth" = "/home/some-user-max-mustermann" ] &&
     pass "tilde-home helper: root + SUDO_USER resolves the developer home (#340)" ||
     fail "tilde-home helper: root + SUDO_USER arm (#340; got ${_tth:-nothing})"
+# The true "|| true arm" (#1316 a M2+Q2): a HEALTHY getent (the binary
+# stub passes the gate) that FAILS nonzero — real getent's unknown-user
+# rc 2 — so the capture pipeline goes rc 2 under pipefail and the
+# || true on path-sane's capture line is what keeps the helper alive.
+# The drive mirrors the production callers' shell mode: install.sh /
+# config.sh run set -eu with the pipefail PROBE — and the probe leaves
+# dash without pipefail, where the pipeline rc is cut's (0) and the
+# || true is not load-bearing. Only the bash-as-sh leg can reach the
+# pipefail shape, so the arm gates on bash (the #1047 shell-family
+# pin's shape) and drives bash -c with pipefail set: without the
+# || true the failed assignment aborts the drive and the assert reds.
+# Pre-gate the stale-SUDO_USER function-stub arm exercised this route;
+# the gate classifies a function stub as the bare-name non-verdict, so
+# the route needs a gate-passing binary stub.
+if command -v bash >/dev/null 2>&1; then
+    _tth=""
+    _tth="$(PP_STUB="$_ppge_w/bin" PP_GETENT_FAIL=1 bash -c '
+        set -eu -o pipefail
+        . "$1"
+        HOME=/root
+        SUDO_USER=some-user-max-mustermann
+        id() { [ "$1" = "-u" ] && printf "0\n"; }
+        PATH="$PP_STUB:$PATH"
+        export PATH
+        # A BARE call — the production caller shape (the install-core
+        # own-line form): a && context would suppress set -e INSIDE the
+        # function and the failed capture could never abort the drive.
+        path_sane_tilde_home
+        printf "%s" "$PROJECT_TILDE_HOME"
+    ' _ "$PATH_SANE" 2>/dev/null)" || true
+    [ "$_tth" = "/root" ] &&
+        pass "tilde-home helper: getent fails nonzero under pipefail — the || true capture keeps \$HOME (#340, the || true arm)" ||
+        fail "tilde-home helper: nonzero-fail || true arm (#340; got ${_tth:-nothing})"
+else
+    echo "  SKIP  || true arm needs bash (shell-family pin) (#1316 a M2+Q2)"
+fi
 _tth=""
 _tth="$(sh -c '
     . "$1"
@@ -437,7 +487,7 @@ _tth="$(sh -c '
     path_sane_tilde_home && printf "%s" "$PROJECT_TILDE_HOME"
 ' _ "$PATH_SANE" 2>/dev/null)" || true
 [ "$_tth" = "/root" ] &&
-    pass "tilde-home helper: stale SUDO_USER keeps \$HOME (#340, the || true arm)" ||
+    pass "tilde-home helper: stale SUDO_USER keeps \$HOME (#340, the gate's bare-name non-verdict route)" ||
     fail "tilde-home helper: stale SUDO_USER arm (#340; got ${_tth:-nothing})"
 _tth=""
 _tth="$(sh -c '
@@ -983,18 +1033,20 @@ fi
 # own environment; /var/home is outside the FHS blocklist, so the refusal
 # can only come from the whole-home arm. The subpath control proves the
 # leg is exact-match (no over-refusal below the relocated home).
-_pp1210_getent="$(sh -c '
+_pp1210_getent="$(PP_STUB="$_ppge_w/bin" PP_GETENT_HOME=/var/home/some-user-max-mustermann sh -c '
     . "$1"
     DEFAULT_USER=some-user-max-mustermann
-    getent() { [ "$1" = "passwd" ] && [ "$2" = "some-user-max-mustermann" ] && printf "x:x:1000:1000::/var/home/some-user-max-mustermann:/bin/sh\n"; }
+    PATH="$PP_STUB:$PATH"
+    export PATH
     PROJECT_TILDE_HOME=/home/some-user-max-mustermann
     HOME=/home/some-user-max-mustermann
     project_path_sane "/var/home/some-user-max-mustermann" 2>/dev/null && echo ALLOWED || echo REFUSED
 ' _ "$PATH_SANE" 2>/dev/null)" || true
-_pp1210_sub="$(sh -c '
+_pp1210_sub="$(PP_STUB="$_ppge_w/bin" PP_GETENT_HOME=/var/home/some-user-max-mustermann sh -c '
     . "$1"
     DEFAULT_USER=some-user-max-mustermann
-    getent() { [ "$1" = "passwd" ] && [ "$2" = "some-user-max-mustermann" ] && printf "x:x:1000:1000::/var/home/some-user-max-mustermann:/bin/sh\n"; }
+    PATH="$PP_STUB:$PATH"
+    export PATH
     PROJECT_TILDE_HOME=/home/some-user-max-mustermann
     HOME=/home/some-user-max-mustermann
     project_path_sane "/var/home/some-user-max-mustermann/dev" 2>/dev/null && echo ALLOWED || echo REFUSED
@@ -1004,6 +1056,32 @@ if [ "$_pp1210_getent" = "REFUSED" ] && [ "$_pp1210_sub" = "ALLOWED" ]; then
 else
     fail "getent leg broken (home=$_pp1210_getent sub=$_pp1210_sub) (#1210)"
 fi
+# --- hostile-cwd planted getent (issue #1278, the #1205 arm shape) -----------------
+# The tilde helper's lookup must never execute a cwd-planted getent: the
+# drive runs FROM a scratch cwd whose bin/ carries a plain 755 getent
+# with PATH="bin:$PATH" (a RELATIVE first element). The gate refuses the
+# non-verdict — the marker the plant would write stays absent and
+# PROJECT_TILDE_HOME keeps the $HOME fallback (the stale-SUDO_USER arm's
+# inert shape; a resolvable answer would need the plant to execute).
+mkdir -p "${_ppge_w:?}/hostile/bin"
+printf '#!/bin/sh\n: >"%s/pp1278-marker"\n' "$_ppge_w" >"${_ppge_w:?}/hostile/bin/getent"
+chmod 755 "${_ppge_w:?}/hostile/bin/getent"
+_tth=""
+_tth="$(cd "${_ppge_w:?}/hostile" && sh -c '
+    . "$1"
+    HOME=/root
+    SUDO_USER=some-user-max-mustermann
+    id() { [ "$1" = "-u" ] && printf "0\n"; }
+    PATH="bin:$PATH"
+    export PATH
+    path_sane_tilde_home && printf "%s" "$PROJECT_TILDE_HOME"
+' _ "$PATH_SANE" 2>/dev/null)" || true
+if [ "$_tth" = "/root" ] && [ ! -e "${_ppge_w:?}/pp1278-marker" ]; then
+    pass "hostile-cwd planted getent: gate refuses the non-verdict, marker never written, \$HOME fallback kept (#1278)"
+else
+    fail "hostile-cwd planted getent arm (tth=${_tth:-nothing} marker=$([ -e "${_ppge_w:?}/pp1278-marker" ] && echo present || echo absent)) (#1278)"
+fi
+rm -rf "${_ppge_w:?}"
 # --- round a A1: an ALIAS spelling of the whole home refuses ------------
 # The symlink arm's own refusal coaches "register the target directory
 # instead" — the target spelling of a symlinked home entry is a real
@@ -1099,6 +1177,14 @@ fi
 live_src "$CONFIG" | grep -qF '_rf_dev_getent="$(getent passwd "$DEFAULT_USER"' &&
     pass "refresh mirror carries the getent leg (round a A2)" ||
     fail "config.sh refresh must carry the getent DEFAULT_USER leg (round a A2)"
+# Health-gate tripwires (issue #1278): the writer and the refresh mirror
+# gate getent health before every by-name exec — a reverted gate reds.
+check_live "tilde helper gates getent health before the by-name exec (#1278)" \
+    "$PATH_SANE" -qF '/*) [ -x "$_th_ge_bin" ] && _th_ge_ok=1 ;;'
+check_live "path policy gates getent health before both by-name execs (#1278)" \
+    "$PATH_SANE" -qF '/*) [ -x "$_pp_ge_bin" ] && _pp_ge_ok=1 ;;'
+check_live "config refresh gates getent health before both by-name execs (#1278)" \
+    "$CONFIG" -qF '/*) [ -x "$_rf_ge_bin" ] && _rf_ge_ok=1 ;;'
 live_src "$UPDATE_CORE" | grep -qF 'getent passwd "$SUDO_USER"' &&
     pass "update-core arm carries the SUDO_USER fallback (round a A3)" ||
     fail "update-core whole-home arm must carry the SUDO_USER fallback (round a A3)"

@@ -3232,13 +3232,26 @@ fi
 # it is. Arms run the extracted block with stubbed id/getent and a fake
 # LIBDIR; all homes live under $WORK.
 _hk_block="$(sed -n '/# ddev() hook row (issue #192)/,/^    fi$/p' "$STATUS_CORE")"
+# The getent stub is a PATH BINARY, not a shell function (issue #1278):
+# the block health-gates getent now, and a function stub is the gate's
+# bare-name non-verdict — a binary stub at an absolute $WORK path passes
+# the gate and answers like production. The body reads the HK_* env the
+# drivers export; the quoted heredoc keeps it literal at write time.
+mkdir -p "$WORK/hk-bin"
+cat >"$WORK/hk-bin/getent" <<'EOF'
+#!/bin/sh
+[ "${1:-}" = passwd ] && [ "${2:-}" = "$HK_USER" ] && [ -n "${HK_HOME:-}" ] &&
+    printf 'x:x:1000:1000::%s:/bin/sh\n' "$HK_HOME"
+EOF
+chmod 755 "$WORK/hk-bin/getent"
 if [ -n "$_hk_block" ]; then
     pass "ddev() hook row block extractable from status.sh (issue #192)"
     mkdir -p "$WORK/libkit/sh"
     : >"$WORK/libkit/sh/ddev-terminal.sh"
     # _hk_run <user> <uid|empty=id-fails> <home|empty-for-getent-miss>:
-    # prints the row output; stubs decide id/getent so no arm depends on
-    # host users. An EMPTY uid makes id fail, executing the probe's
+    # prints the row output; the id stub and the PATH-binary getent stub
+    # ($WORK/hk-bin) decide the identities so no arm depends on host
+    # users. An EMPTY uid makes id fail, executing the probe's
     # `|| echo 1` fallback arm (#196 a T2).
     _hk_run() {
         (
@@ -3248,14 +3261,12 @@ if [ -n "$_hk_block" ]; then
             export HK_USER HK_UID HK_HOME DEFAULT_USER LIBDIR
             DEFAULT_USER="$HK_USER"
             LIBDIR="$WORK/libkit"
+            PATH="$WORK/hk-bin:$PATH"
+            export PATH
             id() {
                 [ "${1:-}" = "-u" ] || return 1
                 [ -n "$HK_UID" ] &&
                     printf '%s\n' "$HK_UID" || return 1
-            }
-            getent() {
-                [ "${1:-}" = passwd ] && [ "${2:-}" = "$HK_USER" ] && [ -n "$HK_HOME" ] &&
-                    printf 'x:x:1000:1000::%s:/bin/sh\n' "$HK_HOME"
             }
             ui_kv_ok() { echo "OK|$1|$2"; }
             ui_kv_warn() { echo "WARN|$1|$2"; }
@@ -3447,13 +3458,17 @@ _t165_run() {
         _t165_home="$3"
         DEFAULT_USER="$_t165_user"
         LIBDIR="$_t165_lib"
+        # The getent stub is the shared $WORK/hk-bin PATH BINARY (issue
+        # #1278): a function stub would be the gate's bare-name
+        # non-verdict. HK_USER/HK_HOME carry the per-arm identities.
+        HK_USER="$_t165_user"
+        HK_HOME="$_t165_home"
+        export HK_USER HK_HOME
+        PATH="$WORK/hk-bin:$PATH"
+        export PATH
         id() {
             [ "${1:-}" = "-u" ] || return 1
             printf '%s\n' 1000
-        }
-        getent() {
-            [ "${1:-}" = passwd ] && [ "${2:-}" = "$_t165_user" ] && [ -n "$_t165_home" ] &&
-                printf 'x:x:1000:1000::%s:/bin/sh\n' "$_t165_home"
         }
         ui_kv_ok() { echo "OK|$1|$2"; }
         ui_kv_warn() { echo "WARN|$1|$2"; }
@@ -4058,7 +4073,7 @@ fi
 # rc must be 0. The degraded value is the EMPTY home (#1047 — the old
 # "/home/" fallback is gone; the skip row renders the empty chain).
 # Hermetic — the host's install.conf never runs (0.0.46a F2 class).
-_f9_lines="$(sed -n '/^    _oc_home=\$(getent passwd/,+1p' "$STATUS_CORE")"
+_f9_lines="$(sed -n '/^        _oc_home=\$(getent passwd/p' "$STATUS_CORE")"
 if [ -n "$_f9_lines" ]; then
     pass "_oc_home probe lines extractable from status.sh (#211 a F9)"
     _f9_rc=0

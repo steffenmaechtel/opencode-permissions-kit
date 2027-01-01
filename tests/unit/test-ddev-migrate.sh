@@ -3852,6 +3852,38 @@ fi
 # substitution swallow — an unresolvable home must not read as "no gap")
 check_live "the gap detector keeps the home capture outside the count substitution (#1047)" \
     "$MIG" -Fq 'dmg_home="$(ddev_migrate_home "$dmg_dev")" || return 1'
+# Hostile-cwd planted getent (issue #1278, the #1205 arm shape): the
+# resolver must never execute a cwd-planted getent. The drive runs FROM
+# a scratch cwd whose bin/ carries a plain 755 getent with
+# PATH="bin:$PATH" (a RELATIVE first element). The gate refuses the
+# non-verdict into the fail-closed refusal; the marker the plant would
+# write stays absent. (The #1047 arms above answer through PATH-binary
+# stubs at absolute work paths — healthy getent shapes.)
+mkdir -p "${_mh_w:?}/hostile/bin"
+printf '#!/bin/sh\n: >"%s/mh1278-marker"\n' "$_mh_w" >"${_mh_w:?}/hostile/bin/getent"
+chmod 755 "${_mh_w:?}/hostile/bin/getent"
+_rc=0
+_out="$(cd "${_mh_w:?}/hostile" && sh -c '
+    . "$1" >/dev/null 2>&1
+    PATH="bin:$PATH"
+    export PATH
+    ddev_migrate_home mg-u
+' _ "$MIG" 2>&1)" || _rc=$?
+if [ "$_rc" -eq 1 ] &&
+    printf '%s' "$_out" | grep -qF "cannot resolve the home of 'mg-u'" &&
+    [ ! -e "${_mh_w:?}/mh1278-marker" ]; then
+    pass "hostile-cwd planted getent: gate refuses the non-verdict into the fail-closed refusal, marker never written (#1278)"
+else
+    fail "hostile-cwd planted getent arm (rc=$_rc marker=$([ -e "${_mh_w:?}/mh1278-marker" ] && echo present || echo absent) out=$_out) (#1278)"
+fi
+# static tripwires: each of the file's three gate constructs reds here
+# when reverted (the behavioral arm above pins one verdict).
+check_live "ddev_migrate_home gates getent health before the by-name exec (#1278)" \
+    "$MIG" -qF '/*) [ -x "$dmh_ge_bin" ] && dmh_ge_ok=1 ;;'
+check_live "run-as gates getent health before the by-name exec (#1278)" \
+    "$MIG" -qF '/*) [ -x "$dm_ge_bin" ] && dm_ge_ok=1 ;;'
+check_live "bin resolver gates getent health before the by-name exec (#1278)" \
+    "$MIG" -qF '/*) [ -x "$dmb_ge_bin" ] && dmb_ge_ok=1 ;;'
 
 # --- #1174 behavioral: INT/TERM strands nothing, a later run sweeps ----
 # (from pr-01165 round 1 D4) The fix is twofold — the entry's minimal

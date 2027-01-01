@@ -795,20 +795,35 @@ check "openchamber-secure prints the restart hint on every completing path (0.0.
 # "Pin-cost budget"), disclosed here per rule.
 OCS="$WORK/oc-s2"
 mkdir -p "$OCS"
-_ocs_tail="$(sed -n '/^    _oc_home=\$(getent passwd/,/^}/p' "$OCCORE" | sed '$d')"
+# The span starts at the health gate now (issue #1278): the tail from
+# the gate capture through the function end is the eval'd unit, so the
+# arms drive the gated resolution and everything after it.
+_ocs_tail="$(sed -n '/^    _oc_ge_bin="\$(command -v getent/,/^}/p' "$OCCORE" | sed '$d')"
+# The getent stub is a PATH BINARY, not a shell function (issue #1278):
+# the tail health-gates getent now — a function stub would be the gate's
+# bare-name non-verdict. The binary answers for ocsdev from the
+# OCS_HOME env the driver body exports.
+mkdir -p "$OCS/bin-getent"
+cat >"$OCS/bin-getent/getent" <<'EOF'
+#!/bin/sh
+[ "${1:-}" = passwd ] && [ "${2:-}" = ocsdev ] && [ -n "${OCS_HOME:-}" ] &&
+    printf "x:x:1000:100::%s:/bin/sh\n" "$OCS_HOME"
+EOF
+chmod 755 "$OCS/bin-getent/getent"
+OCS_GETENT_BIN="$OCS/bin-getent"
+export OCS_GETENT_BIN
 _ocs_drv() { # <home> <yes|ask> <bypass|nobypass> [rmfail]
     timeout 10 sh -c '
         OCS_HOME="$1"
+        export OCS_HOME
+        PATH="$OCS_GETENT_BIN:$PATH"
+        export PATH
         ui_error() { echo "error: $*" >&2; }
         ui_info() { :; }
         ui_success() { echo "success: $*"; }
         ui_warn() { echo "warn: $*"; }
         ui_detail() { echo "detail: $*"; }
         ui_confirm() { return 1; }
-        getent() {
-            [ "$1" = passwd ] && [ "$2" = ocsdev ] &&
-                printf "x:x:1000:100::%s:/bin/sh\n" "$OCS_HOME"
-        }
         # Regular-file requirement modeled (#1175 W7): the stub asks the
         # same [-f] the real helper does, so absent paths classify rc 1
         # and the removal legs exercise real planted files.
@@ -872,6 +887,44 @@ if [ "$_ocs_rc" -eq 0 ] &&
 else
     fail "openchamber regular-file control (rc=$_ocs_rc got: $_ocs_out) (#1000 S2)"
 fi
+# Hostile-cwd planted getent (issue #1278, the #1205 arm shape): the
+# tail's home resolution must never execute a cwd-planted getent. The
+# drive runs FROM a scratch cwd whose bin/ carries a plain 755 getent
+# with PATH="bin:$PATH" (a RELATIVE first element) — the gate refuses
+# the non-verdict, the marker the plant would write stays absent, and
+# the degraded skip arm renders (leftover scan skipped).
+OCSH="$OCS/hostile"
+mkdir -p "$OCSH/bin"
+printf '#!/bin/sh\n: >"%s/ocs1278-marker"\n' "$OCS" >"$OCSH/bin/getent"
+chmod 755 "$OCSH/bin/getent"
+_ocs_rc=0
+_ocs_out="$(cd "$OCSH" && timeout 10 sh -c '
+    PATH="bin:$PATH"
+    export PATH
+    ui_error() { echo "error: $*" >&2; }
+    ui_info() { :; }
+    ui_success() { echo "success: $*"; }
+    ui_warn() { echo "warn: $*"; }
+    ui_detail() { echo "detail: $*"; }
+    ui_confirm() { return 1; }
+    oc_bypass_bin() { [ -f "$1" ] && [ "$OCS_BYPASS" = 1 ]; }
+    OCS_BYPASS=0
+    OC_YES=false
+    OCS_HOME="$1"
+    export OCS_HOME
+    _oc_duser=ocsdev
+    eval "$2"
+' sh "$OCSH" "$_ocs_tail" 2>&1)" || _ocs_rc=$?
+if [ "$_ocs_rc" -eq 0 ] &&
+    printf '%s' "$_ocs_out" | grep -qF 'could not resolve the home' &&
+    printf '%s' "$_ocs_out" | grep -qF 'leftover scan skipped' &&
+    [ ! -e "$OCS/ocs1278-marker" ]; then
+    pass "openchamber: hostile-cwd planted getent — gate refuses the non-verdict, marker never written (#1278)"
+else
+    fail "openchamber hostile-cwd arm (rc=$_ocs_rc marker=$([ -e "$OCS/ocs1278-marker" ] && echo present || echo absent) got: $_ocs_out) (#1278)"
+fi
+check_live "openchamber home resolution gates getent health before the by-name exec (#1278)" \
+    "$OCCORE" -qF '/*) [ -x "$_oc_ge_bin" ] && _oc_ge_ok=1 ;;'
 # Absent-file control — no settings file stays the silent no-pin case
 # with the original summary row.
 OCSA="$OCS/absent"
@@ -1621,6 +1674,35 @@ if [ "$_g932rc" -ne 0 ] &&
 else
     fail "handover: group existence refusal broken (rc=$_g932rc got: $out) (#932 D3)"
 fi
+
+# Hostile-cwd planted getent (issue #1278, the #1205 arm shape): the
+# group-existence check must never be answered by a cwd-planted getent
+# (a planted rc 0 would defeat the refusal and let the handover flow
+# toward chown with an unverified group). The drive reuses the refuse
+# conf (unresolvable agent user -> the check's else arm) and runs the
+# dispatcher FROM a scratch cwd whose bin/ carries a plain 755 getent
+# with PATH="bin:$PATH" (a RELATIVE first element — the hostile shape;
+# the dispatcher's remaining tools still resolve through the inherited
+# tail). The gate refuses fail-closed with the named cause; the marker
+# the plant would write stays absent.
+mkdir -p "$WORK/ho1278/hostile/bin" "$WORK/ho1278/tree"
+printf '#!/bin/sh\n: >"%s/ho1278-marker"\n' "$WORK" >"$WORK/ho1278/hostile/bin/getent"
+chmod 755 "$WORK/ho1278/hostile/bin/getent"
+_ho1278_rc=0
+out="$(cd "$WORK/ho1278/hostile" &&
+    PATH="bin:$PATH" OPK_INSTALL_CONF="$WORK/install-grp-refuse.conf" \
+        "$BIN/opk" handover me --dry-run "$WORK/ho1278/tree" 2>&1)" || _ho1278_rc=$?
+if [ "$_ho1278_rc" -eq 1 ] &&
+    printf '%s' "$out" | grep -qF 'getent is required but not installed or not executable' &&
+    [ ! -e "$WORK/ho1278-marker" ]; then
+    pass "handover: hostile-cwd planted getent — gate refuses fail-closed, marker never written (#1278)"
+else
+    fail "handover hostile-cwd arm (rc=$_ho1278_rc marker=$([ -e "$WORK/ho1278-marker" ] && echo present || echo absent) got: $out) (#1278)"
+fi
+check_live "handover group gate refuses fail-closed on an unusable getent (#1278)" \
+    "$HOCORE" -qF '/*) [ -x "$_ho_ge_bin" ] && _ho_ge_ok=1 ;;'
+check_live "handover dev-home twin gates getent health before the by-name exec (#1278)" \
+    "$HOCORE" -qF '/*) [ -x "$_ho_dge_bin" ] && _ho_dge_ok=1 ;;'
 
 # Round a A5, sharpened round b (#932 b C1/C2), comment corrected round
 # c (#932 c E1/E2): the me-mode agent-name gate warns loud (the
