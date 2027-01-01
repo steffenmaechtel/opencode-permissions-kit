@@ -158,6 +158,7 @@ wrapper_pairing_guard() {
         wrapper_resolve_major wrapper_container_detect \
         wrapper_container_resolve wrapper_container_advisory \
         wrapper_serve_cwd_fallback wrapper_login_cwd_fallback \
+        wrapper_getent_ok \
         standalone_mode note _opk_timeout_ok merged_config \
         tools_from_config stop_merged_config_service sock_reachable \
         cwd_probe; do

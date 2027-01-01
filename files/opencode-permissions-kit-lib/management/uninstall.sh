@@ -274,7 +274,7 @@ un_pairing_guard() {
         un_config_dirs_remove un_audit_log_remove \
         _un_revert_chown _un_show run_q un_group_membership_remove \
         un_opencode_user_gate un_developer_user_gate un_rc_q un_link_owned \
-        _un_gh_cfgread _un_gh_cfgunset _un_sd_as; do
+        _un_gh_cfgread _un_gh_cfgunset _un_sd_as _un_getent_ok; do
         command -v "$_npg" >/dev/null 2>&1 || {
             # Display twin (#1076 pr 1 — the sudoers WARN comment in
             # sh/uninstall-core.sh): the refusal renders the pairing

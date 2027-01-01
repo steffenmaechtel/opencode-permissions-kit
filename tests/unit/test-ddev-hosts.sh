@@ -283,14 +283,83 @@ fi
 # guess reaches ddev. The drive needs a SECOND existing user for the hop
 # arm ('nobody': uid differs from the runner's on every supported host)
 # and a silencing getent stub; the stub PATH keeps the run hermetic.
+# Issue #1278: the stub is a FILE on the stub PATH (absolute, the gate's
+# healthy shape) answering nothing — a getent SHELL FUNCTION is a
+# bare-name non-verdict the health gate now refuses, which would flip
+# this drive onto the gate arm. The stub dir rides IN FRONT of
+# HOSTS_STUB so its getent wins the lookup; the shared HOSTS_STUB stays
+# getent-free (the dash-arg drive below relies on reaching the
+# hostname check past a resolvable home).
+_1047_SILENT="$WORK/getent-silent"
+mkdir -p "$_1047_SILENT"
+printf '#!/bin/sh\nexit 1\n' >"$_1047_SILENT/getent"
+chmod 755 "$_1047_SILENT/getent"
 _hosts_rc=0
-_hosts_out="$(PATH="$HOSTS_STUB:$PATH" DDEV_HOSTS_DEV_USER=nobody SUDO_USER="" \
-    sh -c 'getent() { :; }; . "$1" >/dev/null 2>&1; ddev_hosts_add no-such-host-1047.test' _ "$HOSTS" 2>&1)" || _hosts_rc=$?
+_hosts_out="$(PATH="$_1047_SILENT:$HOSTS_STUB:$PATH" DDEV_HOSTS_DEV_USER=nobody SUDO_USER="" \
+    sh -c '. "$1" >/dev/null 2>&1; ddev_hosts_add no-such-host-1047.test' _ "$HOSTS" 2>&1)" || _hosts_rc=$?
 if [ "$_hosts_rc" -eq 1 ] && printf '%s' "$_hosts_out" | grep -qF "cannot resolve the home of 'nobody'"; then
     pass "unresolvable dev home: ddev_hosts_add refuses rc 1, no /home/<name> hop (#1047)"
 else
     fail "unresolvable dev home refuse (rc=$_hosts_rc out=$_hosts_out) (#1047)"
 fi
+# hostile-cwd arm (issue #1278, the #1205 posture / #1120 shape): the
+# command runs FROM a hostile scratch cwd whose bin/ carries a plain 755
+# getent writing a marker, PATH "bin:$HOSTS_STUB:$PATH" — bin FIRST, so
+# command -v answers the RELATIVE bin/getent and the pre-fix resolution
+# would have executed it by name. The gate must refuse fail-closed AND
+# the planted binary must never EXECUTE (marker-file proof). The dev
+# seam names NOBODY (a second existing user, the #1047 drive's shape —
+# the SUITE user empties the dev resolution into the direct arm, which
+# never reaches the gate) and ddev stays STUBBED on the stub PATH: the
+# refusal fires before any hop, the recorder proves it. The arm owns
+# its OWN stub dir and recorder: the suite's HOSTS_STUB/DDEV_CALLS are
+# defined only further down — up here they read EMPTY, and an empty
+# stub PATH would let the real ddev answer the direct arm.
+mkdir -p "$WORK/hosts-hostile/bin" "$WORK/hosts-1278-stub"
+printf '#!/bin/sh\n: >"%s"\n' "$WORK/hosts-planted-marker" >"$WORK/hosts-hostile/bin/getent"
+chmod 755 "$WORK/hosts-hostile/bin/getent"
+printf '#!/bin/sh\nprintf "%%s\\n" "$*" >>"%s"\n' "$WORK/hosts-1278-ddev.calls" >"$WORK/hosts-1278-stub/ddev"
+chmod 755 "$WORK/hosts-1278-stub/ddev"
+: >"$WORK/hosts-1278-ddev.calls"
+_dh_hcw_rc=0
+_dh_hcw_out="$(cd "$WORK/hosts-hostile" && DDEV_HOSTS_DEV_USER=nobody SUDO_USER="" sh -c '
+    PATH="bin:$1:$PATH"
+    export PATH DDEV_HOSTS_DEV_USER SUDO_USER
+    . "$2" >/dev/null
+    ddev_hosts_add no-such-host-1278.test
+' _ "$WORK/hosts-1278-stub" "$HOSTS" 2>&1)" || _dh_hcw_rc=$?
+if [ "$_dh_hcw_rc" -eq 1 ] &&
+    printf '%s' "$_dh_hcw_out" | grep -qF 'getent is required but not installed' &&
+    [ ! -e "$WORK/hosts-planted-marker" ] &&
+    [ ! -s "$WORK/hosts-1278-ddev.calls" ]; then
+    pass "hostile-cwd planted getent: fail-closed refusal, planted binary never executed (#1278)"
+else
+    fail "hostile-cwd planted getent arm drifted (rc=$_dh_hcw_rc out=$_dh_hcw_out marker=$([ -e "$WORK/hosts-planted-marker" ] && echo present || echo absent) ddev=$([ -s "$WORK/hosts-1278-ddev.calls" ] && echo called || echo silent)) (#1278)"
+fi
+# bare-name arm (issue #1278, the test-install-core.sh triage posture):
+# a getent SHELL FUNCTION makes command -v answer the bare name — a
+# non-verdict under the gate — so the command refuses before the
+# function could answer the home. Hermetic like the drive above: nobody
+# keeps the resolution arm reachable, the stubbed ddev recorder proves
+# the refusal fires BEFORE any hop. The recorder is the arm's own file.
+: >"$WORK/hosts-1278-ddev.calls"
+_dh_bare_rc=0
+_dh_bare_out="$(PATH="$WORK/hosts-1278-stub:$PATH" DDEV_HOSTS_DEV_USER=nobody SUDO_USER="" sh -c '
+    getent() { printf "x:x:1000:1000::/home/planted-answer:/bin/sh\n"; }
+    export DDEV_HOSTS_DEV_USER SUDO_USER
+    . "$1" >/dev/null
+    ddev_hosts_add no-such-host-1278.test
+' _ "$HOSTS" 2>&1)" || _dh_bare_rc=$?
+if [ "$_dh_bare_rc" -eq 1 ] &&
+    printf '%s' "$_dh_bare_out" | grep -qF 'getent is required but not installed' &&
+    ! printf '%s' "$_dh_bare_out" | grep -qF 'planted-answer' &&
+    [ ! -s "$WORK/hosts-1278-ddev.calls" ]; then
+    pass "bare-name getent (shell function): the non-verdict refuses, the function never answers (#1278)"
+else
+    fail "bare-name getent arm drifted (rc=$_dh_bare_rc out=$_dh_bare_out ddev=$([ -s "$WORK/hosts-1278-ddev.calls" ] && echo called || echo silent)) (#1278)"
+fi
+check_live "ddev-hosts getent health gate: only an absolute hit feeds the probe (#1278)" \
+    "$HOSTS" -Fq '/*) [ -x "$_dhag_bin" ] && _dhag_ok=1 ;;'
 check_live "the refusal row renders the stripped display twin (#1155 a A13)" \
     "$HOSTS" -Fq '_dha_dev_show="$(printf'
 check_live "add is a no-op when nothing is missing" "$HOSTS" -q 'nothing to do'

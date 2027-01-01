@@ -1053,6 +1053,23 @@ cwd_probe() {
     /usr/bin/sudo -n -u opencode /usr/local/lib/opencode-permissions-kit/bin/cwd-check "$1" 2>/dev/null || true
 }
 
+# wrapper_getent_ok: absolute-value health gate over getent (issue
+# #1278, the #1205 family posture / #1120 shape): command -v output is
+# operator-influenced via PATH — only an ABSOLUTE hit feeds the
+# [ -x ] probe. A bare name (a shell function/builtin — getent never
+# is one) and a relative hit (a cwd-PATH element classifying against
+# THIS process's CWD) are both non-verdicts and rc 1. Silent probe:
+# the consumers render their own named-cause notes (the note channel
+# is this file's idiom).
+wrapper_getent_ok() {
+    _wgo_bin="$(command -v getent 2>/dev/null || true)"
+    _wgo_ok=0
+    case "$_wgo_bin" in
+        /*) [ -x "$_wgo_bin" ] && _wgo_ok=1 ;;
+    esac
+    [ "$_wgo_ok" -eq 1 ]
+}
+
 wrapper_serve_cwd_fallback() {
     if [ "${1:-}" = "serve" ] && [ "$(cwd_probe "$CWD")" = "unreadable" ]; then
         SERVE_FALLBACK=""
@@ -1113,7 +1130,16 @@ wrapper_serve_cwd_fallback() {
             fi
         fi
         if [ -z "$SERVE_FALLBACK" ]; then
-            SERVE_FALLBACK=$(getent passwd opencode 2>/dev/null | cut -d: -f6 || true)
+            # Issue #1278: the health gate keeps the last-resort
+            # resolution off a planted binary — an unusable or plantable
+            # getent leaves the fallback empty and the no-fallback arm
+            # below renders the named cause.
+            _scf_getent_bad=0
+            if wrapper_getent_ok; then
+                SERVE_FALLBACK=$(getent passwd opencode 2>/dev/null | cut -d: -f6 || true)
+            else
+                _scf_getent_bad=1
+            fi
             [ -n "$SERVE_FALLBACK" ] && [ "$(cwd_probe "$SERVE_FALLBACK")" = "readable" ] || SERVE_FALLBACK=""
         fi
         note "${RED}WARNING: the server working directory is not readable by the opencode user:${NC}"
@@ -1139,7 +1165,12 @@ wrapper_serve_cwd_fallback() {
             # the inherited (warned-about) cwd — the documented degradation.
             cd "$SERVE_FALLBACK" 2>/dev/null || true
         else
-            note "${YELLOW}No readable fallback found (no projects.conf entry, no opencode home).${NC}"
+            if [ "${_scf_getent_bad:-0}" -eq 1 ]; then
+                note "${YELLOW}No readable fallback found — getent is missing or not executable, the opencode""\
+ home cannot be resolved safely.${NC}"
+            else
+                note "${YELLOW}No readable fallback found (no projects.conf entry, no opencode home).${NC}"
+            fi
             note "${YELLOW}Set OPENCHAMBER_OPENCODE_CWD (OpenChamber) to a readable directory.${NC}"
             note ""
         fi
@@ -1160,7 +1191,17 @@ wrapper_serve_cwd_fallback() {
 wrapper_login_cwd_fallback() {
     if [ "${1:-}" = "console" ] || [ "${1:-}" = "auth" ]; then
         if [ "$(cwd_probe "$CWD")" = "unreadable" ]; then
-            LOGIN_FALLBACK=$(getent passwd opencode 2>/dev/null | cut -d: -f6 || true)
+            LOGIN_FALLBACK=""
+            # Issue #1278: the health gate keeps the last-resort
+            # resolution off a planted binary; an unusable or plantable
+            # getent names its cause and the login proceeds without the
+            # fallback cd (the function's designed no-fallback shape).
+            if wrapper_getent_ok; then
+                LOGIN_FALLBACK=$(getent passwd opencode 2>/dev/null | cut -d: -f6 || true)
+            else
+                note "${YELLOW}No login fallback — getent is missing or not executable, the opencode home""\
+ cannot be resolved safely.${NC}"
+            fi
             if [ -n "$LOGIN_FALLBACK" ] && [ "$(cwd_probe "$LOGIN_FALLBACK")" = "readable" ]; then
                 # The fallback renders STRIPPED (pr-01059 a a3, the
                 # serve twin's #968 W11 idiom — same getent source): raw

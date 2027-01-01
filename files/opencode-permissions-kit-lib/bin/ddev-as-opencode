@@ -257,9 +257,29 @@ fi
 # workflow with a guessed HOME (registry/config silently in the wrong
 # place); the wrapper refuses instead. Raw user render is safe: the
 # shape gate above fell back to the canonical literal.
+# Health gate BEFORE the by-name resolution (issue #1278, the #1205
+# family posture / #1120 absolute-value shape): command -v output is
+# operator-influenced via PATH — only an ABSOLUTE hit feeds the [ -x ]
+# probe. A bare name (a shell function/builtin — getent never is one)
+# and a relative hit (a cwd-PATH element classifying against THIS
+# process's CWD) are both non-verdicts and refuse fail-closed, so a
+# cwd-planted bin/getent on a hostile PATH never executes below.
+_dao_gbin="$(command -v getent 2>/dev/null || true)"
+_dao_gok=0
+case "$_dao_gbin" in
+    /*) [ -x "$_dao_gbin" ] && _dao_gok=1 ;;
+esac
+if [ "$_dao_gok" -eq 0 ]; then
+    echo "ddev-as-opencode: getent is required but not installed or not executable." >&2
+    echo "  install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run." >&2
+    exit 1
+fi
 OC_HOME="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
 if [ -z "$OC_HOME" ]; then
-    echo "ddev-as-opencode: cannot resolve the home of '$OPENCODE_USER' (getent missing/broken or no passwd entry)." >&2
+    # "missing" dropped from the cause list (#1317 a S2): the gate
+    # above refuses an unusable getent, so only a broken one (or the
+    # gate->exec race) or a missing passwd entry reaches this row.
+    echo "ddev-as-opencode: cannot resolve the home of '$OPENCODE_USER' (getent broken or no passwd entry)." >&2
     echo "  install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run." >&2
     exit 1
 fi

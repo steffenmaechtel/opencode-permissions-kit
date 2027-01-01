@@ -692,6 +692,60 @@ result=$(sc_serve_noprobe)
 assert_eq "serve cwd: unavailable probe (empty output) changes nothing" \
     "fallback=none warn=0" "$result"
 
+# issue #1278: the getent health gates over the last-resort fallbacks
+# (the #1205 family posture / #1120 shape) — a getent SHELL FUNCTION is
+# a bare-name non-verdict the gate refuses, so the fallback stays empty
+# and the no-fallback note names getent; the planted answer never feeds
+# the cd.
+sc_serve_gate() {
+    (
+        . "$CORE_LIB"
+        HEADLESS=false
+        CWD="$TMPDIR/other"
+        PROJECTS_CONF="$TMPDIR/sc-projects.conf"
+        SERVE_FALLBACK=""
+        _warned=0
+        _notes=""
+        RED='' GREEN='' CYAN='' YELLOW='' NC=''
+        note() { if [ -n "$1" ]; then
+            _warned=1
+            _notes="$_notes|$1"
+        fi; }
+        cwd_probe() { echo unreadable; }
+        getent() { printf 'opencode:x:4242:4242::/home/planted-answer:/bin/sh\n'; }
+        wrapper_serve_cwd_fallback serve
+        printf 'fallback=%s notes=%s\n' "${SERVE_FALLBACK:-none}" "$_notes"
+    )
+}
+_scg="$(sc_serve_gate)"
+if printf '%s' "$_scg" | grep -qF 'fallback=none' &&
+    printf '%s' "$_scg" | grep -qF 'getent is missing or not executable' &&
+    ! printf '%s' "$_scg" | grep -qF 'planted-answer'; then
+    pass "serve fallback: bare-name getent refuses the last resort, note names getent (#1278)"
+else
+    fail "serve fallback gate arm drifted (out=$_scg) (#1278)"
+fi
+sc_login_gate() {
+    (
+        . "$CORE_LIB"
+        CWD="$TMPDIR/other"
+        _notes=""
+        YELLOW='' NC=''
+        note() { _notes="$_notes|$1"; }
+        cwd_probe() { echo unreadable; }
+        getent() { printf 'opencode:x:4242:4242::/home/planted-answer:/bin/sh\n'; }
+        wrapper_login_cwd_fallback console
+        printf 'notes=%s\n' "$_notes"
+    )
+}
+_slg="$(sc_login_gate)"
+if printf '%s' "$_slg" | grep -qF 'No login fallback — getent is missing or not executable' &&
+    ! printf '%s' "$_slg" | grep -qF 'planted-answer'; then
+    pass "login fallback: bare-name getent refuses the last resort, note names getent (#1278)"
+else
+    fail "login fallback gate arm drifted (out=$_slg) (#1278)"
+fi
+
 # static: wrapper wiring + sudoers rule
 if live_src "$CORE_LIB" | grep -q 'cwd-check "\$1" 2>/dev/null || true' &&
     live_src "$CORE_LIB" | grep -q 'sudo -n -u opencode.*cwd-check'; then

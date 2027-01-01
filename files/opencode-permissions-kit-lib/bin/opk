@@ -541,9 +541,29 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
             # /home/<user> fallback handed ddev a guessed
             # registry/config location; an unusable getent or an
             # unresolvable user refuses this command instead.
+            # Health gate BEFORE the by-name resolution (issue #1278,
+            # the #1205 family posture / #1120 absolute-value shape):
+            # only an ABSOLUTE command -v hit feeds the [ -x ] probe —
+            # a bare name (a shell function/builtin) and a relative hit
+            # (a cwd-PATH element classifying against THIS process's
+            # CWD) are both non-verdicts and refuse fail-closed, so a
+            # cwd-planted bin/getent on a hostile PATH never executes
+            # below.
+            _kitg_bin="$(command -v getent 2>/dev/null || true)"
+            _kitg_ok=0
+            case "$_kitg_bin" in
+                /*) [ -x "$_kitg_bin" ] && _kitg_ok=1 ;;
+            esac
+            if [ "$_kitg_ok" -eq 0 ]; then
+                ui_error "getent is required but not installed or not executable"
+                ui_error "install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run"
+                exit 1
+            fi
             _kit_home=$(getent passwd "$_kitsu" 2>/dev/null | cut -d: -f6 || true)
             if [ -z "$_kit_home" ]; then
-                ui_error "cannot resolve the home of '$_kitsu' (getent missing/broken or no passwd entry)"
+                # "missing" dropped from the cause list (#1317 a S2):
+                # the gate above refuses an unusable getent.
+                ui_error "cannot resolve the home of '$_kitsu' (getent broken or no passwd entry)"
                 ui_error "install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run"
                 exit 1
             fi

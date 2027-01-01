@@ -97,8 +97,11 @@
 # Runs as ROOT: invoked by the developer-side post-* hooks
 # (git-heal/hooks/) through a narrow sudoers grant (templates/
 # sudoers.template). Never breaks the caller's git operation: every
-# skip is a logged no-op and the script exits 0; only argument and
-# allowlist violations exit loud BEFORE anything is touched.
+# skip is a logged no-op and the script exits 0; loud exits (argument
+# violations, allowlist violations, a getent-gate down flow where
+# every home exclusion is unprovable [#1317 a H1], and the
+# root-identity refusal on a direct non-root invocation) happen
+# BEFORE anything is touched, each row naming its cause.
 #
 # L5 discipline (agent/learnings.md, root ops on agent-writable
 # trees): the gitdir argument is allowlisted literally, then again on
@@ -251,8 +254,34 @@ _gh_dev="$(sed -n 's/^DEFAULT_USER=//p' \
 case "$_gh_dev" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _gh_dev="" ;;
 esac
+# Issue #1278: the absolute-value health gate over getent (the #1205
+# family posture) — probed ONCE at flow level; the verdict flags both
+# home-exclusion consumers below. command -v output is operator-
+# influenced via PATH: only an ABSOLUTE hit feeds the [ -x ] probe; a
+# bare name (a shell function) and a relative hit (a cwd-PATH element
+# classifying against THIS CWD) are non-verdicts and leave the flag
+# failed, so a cwd-planted bin/getent on a hostile PATH never executes
+# — neither at the dev-home resolution here nor at _gh_root_ok's
+# per-line agent-home arm. The per-line arm keeps the hook-safe loud
+# skip; when the gate is down EVERY line is unprovable, so the hook
+# then refuses its own verdict (exit 1 at the allowlist check, the
+# row naming the gate) rather than heal unverified or blame the
+# allowlist (#1317 a H1). RELAX asymmetry (#1317 a H4): under
+# GH_CONF_RELAX=1 (unit scratch zones only — never survives sudo's
+# env_reset) the per-line arm is suppressed and lines authorize on
+# their form arms alone (the blocklist relaxes with the exclusion
+# arms — it sits inside the same guard); the flow row below
+# deliberately makes no claim about conf lines for that reason.
+_gh_getent_bin="$(command -v getent 2>/dev/null || true)"
+_gh_getent_ok=0
+case "$_gh_getent_bin" in
+    /*) [ -x "$_gh_getent_bin" ] && _gh_getent_ok=1 ;;
+esac
+if [ "$_gh_getent_ok" -ne 1 ]; then
+    say "getent is missing or not executable — home exclusions cannot be verified"
+fi
 _gh_devhome="${GH_DEV_HOME:-}"
-if [ -z "$_gh_devhome" ] && [ -n "$_gh_dev" ]; then
+if [ "$_gh_getent_ok" -eq 1 ] && [ -z "$_gh_devhome" ] && [ -n "$_gh_dev" ]; then
     _gh_devhome="$(getent passwd "$_gh_dev" 2>/dev/null | cut -d: -f6 || true)"
 fi
 
@@ -262,9 +291,10 @@ fi
 # precedent, extended to the heal in #674 a A1). rc 0: the line is a
 # usable root, normalized (trailing "/" and "/." spellings stripped) in
 # _gh_root_norm. Refused lines say why (the hook-safe loud form — a
-# skip line, never an exit) and rc 1. The system-path, agent-home and
-# whole-home arms sit behind GH_CONF_RELAX (unit scratch zones live
-# under /tmp); the form arms (absolute, dot/empty segment, whitespace,
+# skip line, never an exit) and rc 1. The system-path, agent-home,
+# whole-home and getent-gate arms sit behind GH_CONF_RELAX (unit
+# scratch zones live under /tmp — under RELAX=1 no rc 5 returns);
+# the form arms (absolute, dot/empty segment, whitespace,
 # glob character #665) never relax — a malformed line is refused in
 # every mode.
 #
@@ -321,6 +351,14 @@ _gh_root_ok() {
         return 1
     }
     if [ "${GH_CONF_RELAX:-}" != "1" ]; then
+        # Issue #1278: the health gate flag from the flow level — the
+        # home-exclusion legs resolve through getent, and an unusable
+        # or plantable binary leaves them unprovable, so the line
+        # refuses (the hook-safe loud skip, never an exit).
+        if [ "$_gh_getent_ok" -ne 1 ]; then
+            say "skip (conf): getent unusable — home exclusions unprovable: $_gh_ro"
+            return 1
+        fi
         _gh_ah=$(getent passwd "$_gh_agent" 2>/dev/null | cut -d: -f6) || true
         if [ "$_gh_ro" = "/home/$_gh_agent" ] ||
             { [ -n "$_gh_ah" ] && [ "$_gh_ro" = "$_gh_ah" ]; }; then
@@ -421,7 +459,16 @@ _gh_allowlisted() {
 
 _gh_allowlisted "$gd" ||
     {
-        say "refused: $gd outside kit-managed roots"
+        # #1317 a H1: with the gate down every conf line refused
+        # unproven — the gate verdict, never the allowlist ghost.
+        # #1317 b R2-3: keyed on RELAX too — under RELAX=1 the lines
+        # did not refuse for getent reasons, so the allowlist text is
+        # the truthful verdict there.
+        if [ "$_gh_getent_ok" -ne 1 ] && [ "${GH_CONF_RELAX:-}" != "1" ]; then
+            say "refused: getent is missing or not executable — home exclusions unprovable ($gd)"
+        else
+            say "refused: $gd outside kit-managed roots"
+        fi
         exit 1
     }
 
@@ -432,7 +479,13 @@ gd=$(realpath -- "$gd" 2>/dev/null) || {
 }
 _gh_allowlisted "$gd" ||
     {
-        say "refused after realpath: $gd"
+        # #1317 a H1: the realpath twin of the gate verdict above
+        # (RELAX-keyed per #1317 b R2-3).
+        if [ "$_gh_getent_ok" -ne 1 ] && [ "${GH_CONF_RELAX:-}" != "1" ]; then
+            say "refused: getent is missing or not executable — home exclusions unprovable ($gd)"
+        else
+            say "refused after realpath: $gd"
+        fi
         exit 1
     }
 

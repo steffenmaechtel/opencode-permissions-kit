@@ -336,14 +336,33 @@ ddev_hosts_add() {
     # and stays refusal-free.
     dha_dev_h=""
     if [ -n "$dha_dev" ]; then
+        # Health gate BEFORE the by-name resolution (issue #1278, the
+        # #1205 family posture / #1120 absolute-value shape): only an
+        # ABSOLUTE command -v hit feeds the [ -x ] probe; a bare name
+        # (a shell function/builtin) and a relative hit (a cwd-PATH
+        # element classifying against THIS process's CWD) are both
+        # non-verdicts and refuse this command fail-closed, so a
+        # cwd-planted bin/getent on a hostile PATH never executes below.
+        _dhag_bin="$(command -v getent 2>/dev/null || true)"
+        _dhag_ok=0
+        case "$_dhag_bin" in
+            /*) [ -x "$_dhag_bin" ] && _dhag_ok=1 ;;
+        esac
+        if [ "$_dhag_ok" -eq 0 ]; then
+            echo "ddev-hosts: getent is required but not installed or not executable" >&2
+            echo "  install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run" >&2
+            return 1
+        fi
         dha_dev_h=$(getent passwd "$dha_dev" 2>/dev/null | cut -d: -f6 || true)
         [ -n "$dha_dev_h" ] || {
             # The row renders the STRIPPED display twin (the #921 idiom):
             # dha_dev can arrive via the ungated SUDO_USER rescue — a
             # control-byte value must not forge the transcript row; the
-            # raw value stays the getent operand above.
+            # raw value stays the getent operand above. "missing"
+            # dropped from the cause list (#1317 a S2): the gate above
+            # refuses an unusable getent.
             _dha_dev_show="$(printf '%s' "$dha_dev" | tr -d '\000-\037\177')"
-            echo "ddev-hosts: cannot resolve the home of '$_dha_dev_show' (getent missing/broken or no passwd entry)" >&2
+            echo "ddev-hosts: cannot resolve the home of '$_dha_dev_show' (getent broken or no passwd entry)" >&2
             echo "  install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run" >&2
             return 1
         }
