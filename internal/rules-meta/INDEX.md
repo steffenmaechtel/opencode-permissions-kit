@@ -8,12 +8,12 @@
 > Overdue is report-only: `make rules-report` · rules-audit.sh
 > stdout (inv 7) — no date-dependent lane here by design (#527).
 
-**261 metas · 256 active · 5 retired · 12 review-pending · next due 2027-01-05**
+**261 metas · 256 active · 5 retired · 13 review-pending · next due 2027-01-05**
 
 ## Actionable
 
 - **Review pending:** RM-0253, RM-0254, RM-0255, RM-0256, RM-0257, RM-0258, RM-0259, RM-0260, RM-0261
-- **Amended — pending:** RM-0016 (2026-12-28), RM-0179 (2026-12-30), RM-0247 (2026-12-30)
+- **Amended — pending:** RM-0016 (2026-12-28), RM-0179 (2026-12-30), RM-0247 (2026-12-30), RM-0232 (2027-01-01)
 
 ## AGENTS.md
 
@@ -44,7 +44,7 @@
 
 | Meta | Rule | Status | Review | Cycle | Next revisit |
 |---|---|---|---|---|---|
-| [RM-0232](0/2/3/RM-0232.md) | The native watch runs inside | active | approved | 1m | 2027-01-27 |
+| [RM-0232](0/2/3/RM-0232.md) | The native watch runs inside | active | **amended — pending** | 1m | 2027-01-27 |
 
 ### Interpreting the watch exit
 
