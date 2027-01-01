@@ -463,8 +463,8 @@ do_plan_phase() {
     # shape; a symlink to a FIFO refuses). The OR-shaped alternative
     # leaks the mixed combo — fifo .gitconfig + regular XDG config
     # passes the OR and git opens the fifo (probed rc 124, #1259 c Q1);
-    # the agent-user twin's OR-shaped gate carries that leak
-    # pre-existing, collected in the round c ledger. The swap race hangs
+    # the agent-user twin carried that leak pre-existing and now mirrors
+    # this 4-arm structure (#1264). The swap race hangs
     # the root run through an agent-principal read (hang-only, the
     # developer's own home, one spawn window). Accepted residual, the rc
     # loops' rationale. The agent-user twin's marker rode wave a
@@ -483,7 +483,12 @@ do_plan_phase() {
     elif [ -f "$_du_gcfg_home/.gitconfig" ] || [ -f "$_du_gcfg_home/.config/git/config" ]; then
         # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
         # -C /: same unreadable-CWD class as issue #116 (git >= 2.55).
-        sudo -u "$DEFAULT_USER" git -C / config --global --list \
+        # -H (#1259 c G6): the read must resolve global scope through
+        # the SAME home the gates above classified — the getent field-6
+        # paths — not the sudo target's own HOME resolution (under
+        # non-default sudoers HOME handling the two classify different
+        # files); the safe.directory reads' spelling.
+        sudo -u "$DEFAULT_USER" -H git -C / config --global --list \
             >"$BACKUP_DIR/gitconfig-$DEFAULT_USER.txt" 2>/dev/null || _bk_fail "gitconfig-$DEFAULT_USER"
     else
         # Per-scenario wording (the agent-user twin's #424 shape): the
@@ -510,29 +515,40 @@ do_plan_phase() {
     # refuses a standing FIFO; the swap race hangs the root run through
     # an agent-principal read (hang-only, the agent's own home, one
     # spawn window). Accepted residual, the rc loops' rationale.
+    # #1264: the agent twin now mirrors the default-user 4-arm
+    # structure above — the OR-shaped `[ -f ]||[ -f ]` gate leaked the
+    # mixed combo (FIFO at one carrier + regular at the other passes
+    # the OR and git opens the FIFO, probed rc 124 in pr-01259 round
+    # c); the non-regular refusal arm skips loud, the read arm still
+    # requires at least one regular carrier, and the not-yet arm keeps
+    # its checked-both spelling.
     _oc_gcfg_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
-    if [ -n "$_oc_gcfg_home" ] &&
-        { [ -f "$_oc_gcfg_home/.gitconfig" ] || [ -f "$_oc_gcfg_home/.config/git/config" ]; }; then
+    _oc_gcfg_home_disp="$(printf '%s' "$_oc_gcfg_home" | tr -c 'A-Za-z0-9_./-' '?')"
+    if [ -z "$_oc_gcfg_home" ]; then
+        log "backup skipped: user '$OPENCODE_USER' absent — no home to check for a global gitconfig"
+    elif { [ -e "$_oc_gcfg_home/.gitconfig" ] && [ ! -f "$_oc_gcfg_home/.gitconfig" ]; } ||
+        { [ -e "$_oc_gcfg_home/.config/git/config" ] &&
+            [ ! -f "$_oc_gcfg_home/.config/git/config" ]; }; then
+        ui_detail "an agent gitconfig location is not a regular file ($_oc_gcfg_home_disp)""\
+ — skipped"
+        log "agent gitconfig backup skipped: non-regular global-scope file"
+    elif [ -f "$_oc_gcfg_home/.gitconfig" ] || [ -f "$_oc_gcfg_home/.config/git/config" ]; then
         # shellcheck disable=SC2024  # install.sh runs as root; the redirect is root's job
-        sudo -u "$OPENCODE_USER" git -C / config --global --list \
+        # -C /: same unreadable-CWD class as issue #116 (git >= 2.55).
+        # -H (#1259 c G6): the read must resolve global scope through
+        # the SAME home the gates above classified — the getent field-6
+        # paths — not the sudo target's own HOME resolution (under
+        # non-default sudoers HOME handling the two classify different
+        # files); the safe.directory reads' spelling.
+        sudo -u "$OPENCODE_USER" -H git -C / config --global --list \
             >"$BACKUP_DIR/gitconfig-$OPENCODE_USER.txt" 2>/dev/null || _bk_fail "gitconfig-$OPENCODE_USER"
     else
         # Per-scenario wording (review b B1, #424): "user absent" is
         # false on the most common re-install shape (user exists, the
         # kit never creates a gitconfig for the agent) — name what was
         # actually checked instead.
-        if [ -n "$_oc_gcfg_home" ]; then
-            # The log row renders the SANITIZED home (#1070, the #921
-            # idiom): _oc_gcfg_home is getent probe output over a
-            # hand-editable root-owned passwd db, no shape gate covers it
-            # — every byte outside the path allowlist (A-Za-z0-9_./-)
-            # becomes '?'; the raw home stays the [ -f ] operand above.
-            _oc_gcfg_home_disp="$(printf '%s' "$_oc_gcfg_home" | tr -c 'A-Za-z0-9_./-' '?')"
-            log "backup skipped: no global gitconfig for '$OPENCODE_USER' (checked""\
+        log "backup skipped: no global gitconfig for '$OPENCODE_USER' (checked""\
  ${_oc_gcfg_home_disp}/.gitconfig and ${_oc_gcfg_home_disp}/.config/git/config — neither exists) — nothing to copy"
-        else
-            log "backup skipped: user '$OPENCODE_USER' absent — no home to check for a global gitconfig"
-        fi
     fi
     if [ -f /etc/opencode-permissions-kit/sudoers ]; then
         cp /etc/opencode-permissions-kit/sudoers "$BACKUP_DIR/sudoers" 2>/dev/null || _bk_fail "sudoers"
@@ -2536,7 +2552,30 @@ do_deploy_phase() {
     # The audit line must match reality (#211 a F4, update.sh twin): a
     # failed --add used to print nothing while the log claimed "ensured".
     if command -v git >/dev/null 2>&1; then
-        if sudo -u "$OPENCODE_USER" -H git -C / config --global --get-all safe.directory \
+        # #1264: the get/add legs read and write the AGENT's global
+        # config — a standing non-regular carrier at either global-scope
+        # location (a FIFO planted in the agent home) hung the root run
+        # on the git open. The both-regular gate refuses loud before
+        # anything runs; a symlink to a regular file passes and is read
+        # through (the accepted pre-existing shape). No agent home (a
+        # user the getent cannot resolve) keeps the existing flow: the
+        # sudo legs below fail loud on their own (the could-not-set
+        # warn arm names it).
+        # #1264 disposition: the gate is a standing-non-regular
+        # refusal, not an atomicity claim — the regular→FIFO swap in
+        # the gate→open window stays accepted (hang-only, no steering,
+        # no escalation; the agent's own home), the swap-race class the
+        # #1180 markers name.
+        _oc_sd_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
+        if [ -n "$_oc_sd_home" ] &&
+            { { [ -e "$_oc_sd_home/.gitconfig" ] && [ ! -f "$_oc_sd_home/.gitconfig" ]; } ||
+                { [ -e "$_oc_sd_home/.config/git/config" ] &&
+                    [ ! -f "$_oc_sd_home/.config/git/config" ]; }; }; then
+            _oc_sd_home_disp="$(printf '%s' "$_oc_sd_home" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_warn "an agent gitconfig location is not a regular file ($_oc_sd_home_disp)""\
+ — safe.directory not ensured (agent git may fail with 'dubious ownership')"
+            log "git safe.directory NOT ensured for $OPENCODE_USER (non-regular global-scope file)"
+        elif sudo -u "$OPENCODE_USER" -H git -C / config --global --get-all safe.directory \
             2>/dev/null | grep -qFx '*'; then
             log "git safe.directory ensured for $OPENCODE_USER (already set)"
         elif sudo -u "$OPENCODE_USER" -H git -C / config --global --add safe.directory '*'; then

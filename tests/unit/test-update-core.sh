@@ -3047,6 +3047,18 @@ check_live "#986: rc loop leaf gate row wired (update)" "$LIB" \
 check_live "#986: rc loop chain gate through the dev-home walker (update)" "$LIB" \
     -qF 'dev_home_sane "$DEFAULT_HOME" "$cf"'
 
+# --- #1264: the safe.directory ensure refuses a standing non-regular
+# carrier before the get/add legs (the install twin's gate; an ungated
+# global-scope read hung the root run over a planted FIFO in the agent
+# home). Presence pins hold the wiring (each literal unique in the lib);
+# the install twin's behavioral posture is the shared shape.
+check_live "#1264: safe.directory ensure carries the both-regular refusal gate (update)" "$LIB" \
+    -qF '{ [ -e "$_oc_sd_home/.gitconfig" ] && [ ! -f "$_oc_sd_home/.gitconfig" ]; } ||'
+check_live "#1264: the non-regular warn names the home (update)" "$LIB" \
+    -qF 'an agent gitconfig location is not a regular file ($_oc_sd_home_disp)'
+check_live "#1264: the skip log names the cause (update)" "$LIB" \
+    -qF 'git safe.directory NOT ensured for $OPENCODE_USER (non-regular global-scope file)'
+
 # --- pr-00900 a X1/X2: the designed empty arms for the conf-emptied
 # DEFAULT_USER. The sourced-pipeline gate in update.sh empties a
 # shape-invalid name; the downstream consumers must skip WITH a row

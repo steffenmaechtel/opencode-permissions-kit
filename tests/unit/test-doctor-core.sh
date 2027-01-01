@@ -503,8 +503,8 @@ check_live "doctor git-heal: the twin reads the primary rc-aware, empty masks (#
     "$LIB" -qF '_dgh_cur=$(_dgh_hookspath_read "$_dgh_gc") ||'
 check_live "doctor git-heal row: dual-cause unknown render (#857 a F2, #857 a F7)" \
     "$LIB" -qF 'or core.hooksPath is defined more than once'
-check_live "doctor git-heal: the twin's XDG fallback is rc-gated (#818 b G2, #857 a F2)" \
-    "$LIB" -qF '[ "$_dgh_cur_rc" -ne 0 ] && [ "$_dgh_cur_rc" -ne 2 ] && [ -r "$_dgh_xgc" ]'
+check_live "doctor git-heal: the twin's XDG fallback is rc-gated (#818 b G2, #857 a F2, #1264)" \
+    "$LIB" -qF '[ "$_dgh_cur_rc" -ne 3 ] && [ -f "$_dgh_xgc" ]'
 # #857 b B6: the rc-2 → unknown MAPPING arm, driven behaviorally — a
 # multi-valued carrier renders the dual-cause unknown row, never the OFF
 # row (the first cut's mapping line deleted, an rc-2 carrier fell into
@@ -636,15 +636,112 @@ rm -rf "${WORK:?}/dgh-unres"
     _v=0
     _dgh_hookspath_read "$_dghf/absent" >/dev/null 2>&1 || _v=$?
     [ "$_v" = "1" ] && echo B3-ABSENT-RC1-OK
+    mkfifo "$_dghf/fifo"
+    _v=0
+    _dgh_hookspath_read "$_dghf/fifo" >/dev/null 2>&1 || _v=$?
+    [ "$_v" = "3" ] && echo B3-FIFO-RC3-OK
     exit 0
 ) >"$WORK/b3.out" 2>&1 || true
 _b3_ok=0
-for _want in B3-MULTI-RC2-OK B3-SINGLE-OK B3-EMPTY-OK B3-ABSENT-RC1-OK; do
+for _want in B3-MULTI-RC2-OK B3-SINGLE-OK B3-EMPTY-OK B3-ABSENT-RC1-OK B3-FIFO-RC3-OK; do
     grep -q "$_want" "$WORK/b3.out" && _b3_ok=$((_b3_ok + 1))
 done
-[ "$_b3_ok" -eq 4 ] && pass "doctor twin read helper: 4/4 rc table (#857 b B3)"
-[ "$_b3_ok" -eq 4 ] ||
-    fail "doctor twin read helper rc table (ok=$_b3_ok/4, $(cat "$WORK/b3.out")) (#857 b B3)"
+[ "$_b3_ok" -eq 5 ] && pass "doctor twin read helper: 5/5 rc table (#857 b B3, #1264)"
+[ "$_b3_ok" -eq 5 ] ||
+    fail "doctor twin read helper rc table (ok=$_b3_ok/5, $(cat "$WORK/b3.out")) (#857 b B3, #1264)"
+# #1264: the standing-FIFO refusal, behavioral — a mode-700 FIFO at the
+# ONLY global-scope location passes the old readability gate and hung
+# the root run on the git open. The reshaped gate refuses BEFORE the
+# read: the unknown arm names the non-regular cause in a counted warn
+# row (the unres row's posture), never ON/OFF, nothing opens the FIFO
+# (the drive returns. #1313 a B3: no in-suite timeout — a hang blocks a
+# LOCAL run until killed; CI's timeout-minutes is the only red backstop).
+mkdir -p "${WORK:?}/dgh-fifo1/lib/git-heal/hooks" "${WORK:?}/dgh-fifo1/devhome" \
+    "${WORK:?}/dgh-fifo1/empty"
+cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/heal-index-head" \
+    "${WORK:?}/dgh-fifo1/lib/git-heal/"
+for _h in post-merge post-checkout post-rewrite post-index-change post-commit; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/hooks/$_h" \
+        "${WORK:?}/dgh-fifo1/lib/git-heal/hooks/"
+done
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\n' "$(id -un)" \
+    >"${WORK:?}/dgh-fifo1/install.conf"
+mkfifo "${WORK:?}/dgh-fifo1/devhome/.gitconfig"
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_LIBDIR="$WORK/dgh-fifo1/lib" \
+            GH_GITCONFIG="$WORK/dgh-fifo1/devhome/.gitconfig"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$_dgh_repo_lib/sh/git-heal-core.sh"
+        INSTALL_CONF="$WORK/dgh-fifo1/install.conf"
+        DOCTOR_ROOT="$WORK/dgh-fifo1/empty"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+        printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q 'unknown — a developer global gitconfig location is not a regular' &&
+    printf '%s' "$_out" | grep -q 'read skipped' &&
+    printf '%s' "$_out" | grep -q '^tally=1$' &&
+    ! printf '%s' "$_out" | grep -q 'ON — developer git ops re-pin' &&
+    ! printf '%s' "$_out" | grep -q "OFF — 'sudo opk git-heal on'"; then
+    pass "doctor git-heal: a standing FIFO carrier refuses loud — counted unknown, never ON/OFF (#1264)"
+else
+    fail "doctor git-heal: standing-FIFO refusal leg (out=$(printf '%s' "$_out" | head -4)) (#1264)"
+fi
+rm -rf "${WORK:?}/dgh-fifo1"
+# #1264: the mixed combo, behavioral — FIFO at the primary + REGULAR XDG
+# carrier passes the old OR-shaped gate and git opened the FIFO (rc 124,
+# pr-01259 round c). The refusal arm must fire BEFORE any read: unknown
+# + the refusal row, never the XDG value reported as the merged state.
+mkdir -p "${WORK:?}/dgh-fifo2/lib/git-heal/hooks" \
+    "${WORK:?}/dgh-fifo2/devhome/.config/git" "${WORK:?}/dgh-fifo2/empty"
+cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/heal-index-head" \
+    "${WORK:?}/dgh-fifo2/lib/git-heal/"
+for _h in post-merge post-checkout post-rewrite post-index-change post-commit; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/hooks/$_h" \
+        "${WORK:?}/dgh-fifo2/lib/git-heal/hooks/"
+done
+printf 'DEFAULT_USER=%s\nOPENCODE_USER=opencode-dgh-agent\n' "$(id -un)" \
+    >"${WORK:?}/dgh-fifo2/install.conf"
+mkfifo "${WORK:?}/dgh-fifo2/devhome/.gitconfig"
+git config --file "${WORK:?}/dgh-fifo2/devhome/.config/git/config" \
+    core.hooksPath "${WORK:?}/dgh-fifo2/lib/git-heal/hooks"
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_LIBDIR="$WORK/dgh-fifo2/lib" \
+            GH_GITCONFIG="$WORK/dgh-fifo2/devhome/.gitconfig" \
+            GH_GITCONFIG_XDG="$WORK/dgh-fifo2/devhome/.config/git/config"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$_dgh_repo_lib/sh/git-heal-core.sh"
+        INSTALL_CONF="$WORK/dgh-fifo2/install.conf"
+        DOCTOR_ROOT="$WORK/dgh-fifo2/empty"
+        DOCTOR_USER=opencode-dgh-agent
+        doctor_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q 'unknown — a developer global gitconfig location is not a regular' &&
+    ! printf '%s' "$_out" | grep -q 'ON — developer git ops re-pin'; then
+    pass "doctor git-heal: the mixed combo (FIFO primary + regular XDG) refuses — no XDG value reported (#1264)"
+else
+    fail "doctor git-heal: mixed-combo refusal leg (out=$(printf '%s' "$_out" | head -4)) (#1264)"
+fi
+rm -rf "${WORK:?}/dgh-fifo2"
+# #1264 source pins: the refusal arm's bytes anchor the row the drives
+# above observe, the flag keys the cause, the gate literal ties the
+# both-regular form (the arm the mixed combo used to pass).
+check_live "doctor git-heal: the non-regular refusal row rides the source (#1264)" \
+    "$LIB" -qF 'unknown — a developer global gitconfig location is not a regular'
+check_live "doctor git-heal: the refusal flag drives the cause row (#1264)" \
+    "$LIB" -qF '_dgh_nonreg=1'
+check_live "doctor git-heal: the both-regular gate refuses the standing FIFO (#1264)" \
+    "$LIB" -qF '{ [ -e "$_dgh_gc" ] && [ ! -f "$_dgh_gc" ]; } ||'
 rm -rf "${WORK:?}/dgh-xdg"
 
 # --- #777: a POINTER-FILE checkout classifies through the resolved

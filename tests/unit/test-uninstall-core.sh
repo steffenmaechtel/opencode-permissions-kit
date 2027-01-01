@@ -3184,6 +3184,170 @@ else
     fail "git-heal removal: multi-carrier leg failed (out=$_out gc=$(cat "$WORK/ghu7/.gitconfig" 2>/dev/null))"
 fi
 rm -rf "${WORK:?}/ghu7"
+# Arm 8 (#1264): a standing FIFO carrier is refused, never opened. At
+# HEAD the UPFRONT gate (uninstall-core.sh, the #1313 a A1 block)
+# refuses before the reader and the sweep run — this arm's drive exits
+# at the gate; the in-loop collect arms below stay as the between-reads
+# defense (the round-a mechanism this arm originally pinned). The WARN
+# text is identical at both render sites, which is why the asserts hold
+# under either gate. #1313 a B3: no in-suite timeout — a hang blocks a
+# LOCAL run until killed; CI's timeout-minutes (test-unit.yml) is the
+# only backstop that reds it. GIT_CONFIG_GLOBAL=/dev/null keeps git's OWN
+# ambient global-scope lookup off the planted FIFO: _ghu_run sets
+# HOME=$1, and every git invocation — including an unrelated -f read —
+# opens $HOME/.gitconfig as global scope (probed rc 124 on this exact
+# shape; that mechanism is the issue's class live in the harness, not
+# in the shipped reader, whose gate refuses the -f operand BEFORE the
+# open). The drive's verdict is about the shipped -f reads; the
+# ambient lookup is harness noise this spelling silences.
+GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_GLOBAL
+mkdir -p "${WORK:?}/ghu8/.config/git"
+mkfifo "${WORK:?}/ghu8/.gitconfig"
+_out=$(_ghu_run "${WORK:?}/ghu8" ghu-dev) || true
+if printf '%s' "$_out" | grep -qF 'WARN: a gitconfig location is not a regular file in:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/ghu8/.gitconfig" &&
+    ! printf '%s' "$_out" | grep -qF 'not active (no core.hooksPath set)' &&
+    [ -p "${WORK:?}/ghu8/.gitconfig" ]; then
+    pass "git-heal removal: a standing FIFO carrier is refused loud, never opened, no false not-active (#1264)"
+else
+    fail "git-heal removal: standing-FIFO leg failed (out=$_out) (#1264)"
+fi
+rm -rf "${WORK:?}/ghu8"
+# Arm 9 (#1264): the mixed combo — FIFO at the primary + a KIT-OWNED
+# value in the regular XDG carrier. At HEAD the upfront gate refuses
+# before the merged read and sweep run (nothing read or unset over an
+# unrankable home); the asserts key on OUTPUT ROWS, not mechanism, so
+# they hold under either gate layering. #1313 a B2: the arm's own
+# GIT_CONFIG_GLOBAL guard silences git's ambient lookup (the production
+# hazard — git opening the FIFO at the other carrier's position in the
+# same home — lives in the shipped code, where the
+# gates refuse it), so the pin discriminates through the ASSERTS (the
+# masked-row negative + the preserved XDG value), never through a
+# hang. Nothing unset in the section, the WARN names the FIFO carrier,
+# the XDG kit value stays standing for the re-run.
+mkdir -p "${WORK:?}/ghu9/.config/git"
+mkfifo "${WORK:?}/ghu9/.gitconfig"
+git config --file "${WORK:?}/ghu9/.config/git/config" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+# The XDG value rides a helper: a wrapped `[ x = literal ]` line breaks
+# under dash (the newline ends the test command, the RHS executes —
+# probed "Permission denied"), so the compare stays single-line.
+_un_gh_xdg_v="$(git config --file "${WORK:?}/ghu9/.config/git/config" core.hooksPath 2>/dev/null)"
+_out=$(_ghu_run "${WORK:?}/ghu9" ghu-dev) || true
+unset GIT_CONFIG_GLOBAL
+if printf '%s' "$_out" | grep -qF 'WARN: a gitconfig location is not a regular file in:' &&
+    ! printf '%s' "$_out" | grep -qF 'masked kit-owned copy unset from:' &&
+    ! printf '%s' "$_out" | grep -qF 'not active (no core.hooksPath set)' &&
+    [ "$_un_gh_xdg_v" = /usr/local/lib/opencode-permissions-kit/git-heal/hooks ]; then
+    pass "git-heal removal: mixed combo — FIFO primary refused, no unset over the unrankable home (#1264)"
+else
+    fail "git-heal removal: mixed-combo leg failed (out=$_out xdg=$(git config --file "${WORK:?}/ghu9/.config/git/config" core.hooksPath 2>/dev/null)) (#1264)"
+fi
+rm -rf "${WORK:?}/ghu9"
+# Arm 10 (#1313 a A1): the XDG-position hazard the round-a review found
+# — kit value in the PRIMARY carrier, standing FIFO at the XDG
+# carrier. The merged read takes no XDG fall-through over a rc-0
+# primary, so an in-loop guard could not see the refused carrier until
+# after the first unset had already opened it; the upfront both-regular
+# gate refuses BEFORE any git runs: the WARN renders, the primary kit
+# value stays standing (nothing read or unset), no false claims. The
+# GIT_CONFIG_GLOBAL guard silences git's own ambient lookup in the
+# drive (the asserts discriminate, #1313 a B2 posture).
+GIT_CONFIG_GLOBAL=/dev/null
+export GIT_CONFIG_GLOBAL
+mkdir -p "${WORK:?}/ghu10/.config/git"
+mkfifo "${WORK:?}/ghu10/.config/git/config"
+git config --file "${WORK:?}/ghu10/.gitconfig" \
+    core.hooksPath /usr/local/lib/opencode-permissions-kit/git-heal/hooks
+# The primary value rides a helper: a wrapped `[ x = literal ]` line
+# breaks under dash (the newline ends the test command, the RHS
+# executes) — the compare stays single-line (the #1264 arm-9 probe).
+_un_gh10_v="$(git config --file "${WORK:?}/ghu10/.gitconfig" core.hooksPath 2>/dev/null)"
+_out=$(_ghu_run "${WORK:?}/ghu10" ghu-dev) || true
+unset GIT_CONFIG_GLOBAL
+if printf '%s' "$_out" | grep -qF 'WARN: a gitconfig location is not a regular file in:' &&
+    ! printf '%s' "$_out" | grep -qF 'masked kit-owned copy unset from:' &&
+    ! printf '%s' "$_out" | grep -qF 'not active (no core.hooksPath set)' &&
+    [ "$_un_gh10_v" = /usr/local/lib/opencode-permissions-kit/git-heal/hooks ] &&
+    [ -p "${WORK:?}/ghu10/.config/git/config" ]; then
+    pass "git-heal removal: XDG-position FIFO refuses UPFRONT — the primary kit value untouched, nothing run (#1313 a A1)"
+else
+    fail "git-heal removal: XDG-position upfront leg failed (out=$_out gc=$(git config --file "${WORK:?}/ghu10/.gitconfig" core.hooksPath 2>/dev/null)) (#1313 a A1)"
+fi
+rm -rf "${WORK:?}/ghu10"
+# Arm 11 (#1313 b D1): BOTH carriers non-regular — the display
+# accumulator must keep the two paths SEPARATED on the WARN/log rows
+# (the no-separator dq-splice form rendered one mashed fake path).
+# Directories as carriers: the gate collects, nothing runs (no git
+# invocation in this drive — the gate returns first), so no ambient
+# guard is needed. Asserts: each sanitized path individually greppable
+# (the space separator makes both matchable), no false claims.
+mkdir -p "${WORK:?}/ghu11/.config/git/config" "${WORK:?}/ghu11/.gitconfig"
+_out=$(_ghu_run "${WORK:?}/ghu11" ghu-dev) || true
+# The discriminator is the SPACE-SEPARATED two-path sequence: a
+# no-separator accumulator still contains each path as a substring
+# (probed — the first round of this assert stayed green over the mashed
+# render), only the joined form matches both paths with the separator.
+if printf '%s' "$_out" | grep -qF 'WARN: a gitconfig location is not a regular file in:' &&
+    printf '%s' "$_out" | grep -qF "${WORK:?}/ghu11/.gitconfig ${WORK:?}/ghu11/.config/git/config" &&
+    ! printf '%s' "$_out" | grep -qF "${WORK:?}/ghu11/.gitconfig${WORK:?}/ghu11" &&
+    ! printf '%s' "$_out" | grep -qF 'not active (no core.hooksPath set)' &&
+    ! printf '%s' "$_out" | grep -qF 'masked kit-owned copy unset from:'; then
+    pass "git-heal removal: both carriers non-regular — both paths render separated, nothing run (#1313 b D1)"
+else
+    fail "git-heal removal: two-carrier separator leg failed (out=$_out) (#1313 b D1)"
+fi
+rm -rf "${WORK:?}/ghu11"
+# #1313 a A1 source pin: the upfront collection gate rides the source
+# (the in-loop arms alone cannot guard the first unset — the finding).
+# The `_un_gh_c` loop var is unique to the upfront gate (the sweep uses
+# `_un_gh_f`), so the needle is 1-hit live code, never its own line.
+check_live "the upfront ambient-lookup gate collects BEFORE any git (#1313 a A1)" \
+    "$LIB" -qF 'for _un_gh_c in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do'
+# #1264: the reader's own rc-3 contract, behavioral (the doctor twin's
+# B3 shape) — absent stays rc 1, an existing non-regular carrier is rc
+# 3, a regular carrier still reads. UN_GH_SUDO set-and-empty keeps the
+# reads in place (never a real sudo); HOME here holds no planted
+# carrier, so git's ambient lookup stays regular.
+(
+    . "$LIB"
+    UN_GH_SUDO=""
+    export UN_GH_SUDO
+    _ghf="$WORK/ghu-rt"
+    mkdir -p "$_ghf"
+    _v=0
+    _un_gh_cfgread "$_ghf/absent" >/dev/null 2>&1 || _v=$?
+    [ "$_v" = "1" ] && echo UN-GH-ABSENT-RC1-OK
+    mkfifo "$_ghf/fifo"
+    _v=0
+    _un_gh_cfgread "$_ghf/fifo" >/dev/null 2>&1 || _v=$?
+    [ "$_v" = "3" ] && echo UN-GH-FIFO-RC3-OK
+    git config --file "$_ghf/gc" core.hooksPath /kit/hooks
+    [ "$(_un_gh_cfgread "$_ghf/gc")" = "/kit/hooks" ] && echo UN-GH-REGULAR-OK
+    exit 0
+) >"$WORK/un-gh-rt.out" 2>&1 || true
+_un_gh_rt=0
+for _want in UN-GH-ABSENT-RC1-OK UN-GH-FIFO-RC3-OK UN-GH-REGULAR-OK; do
+    grep -q "$_want" "$WORK/un-gh-rt.out" && _un_gh_rt=$((_un_gh_rt + 1))
+done
+[ "$_un_gh_rt" -eq 3 ] && pass "un_gh_cfgread rc contract: absent 1 / FIFO 3 / regular reads (#1264)"
+[ "$_un_gh_rt" -eq 3 ] ||
+    fail "un_gh_cfgread rc contract (ok=$_un_gh_rt/3, $(cat "$WORK/un-gh-rt.out")) (#1264)"
+# #1264 source pins: the reader's refusal gate, the sweep's collect arm
+# and the WARN block anchor the behavioral legs above.
+check_live "un_gh_cfgread refuses an existing non-regular carrier rc 3 (#1264)" \
+    "$LIB" -qF 'if [ -e "$1" ] && [ ! -f "$1" ]; then'
+check_live "the sweep collects a non-regular carrier loud (#1264)" \
+    "$LIB" -qF '_un_gh_nonreg="$_un_gh_nonreg $_un_gh_f"'
+check_live "the non-regular WARN block rides the source (#1264)" \
+    "$LIB" -qF 'WARN: a gitconfig location is not a regular file in:'
+check_live "the safe.directory section's home-class gate row rides the source (#1264)" \
+    "$LIB" -qF 'WARN: an agent gitconfig location is not a regular file in:'
+# (the sweep's unset-skip gate is behaviorally pinned by the mixed-combo
+# arm above: its XDG kit-value-presence assert reddens on a gate
+# deletion — a source pin here would either double-count a shared
+# literal or pin a comment line, the rider-inversion class.)
 # Arm 6 (U3 discriminator): WITHOUT the in-place seam the unset goes
 # through the sudo hop AS THE CONF DEVELOPER — a sudo stub re-execs the
 # real git for reads (so the merged read sees the real value) and
@@ -3693,6 +3857,27 @@ else
     fail "safe.directory removal: unsearchable-home leg failed (out=$_out)"
 fi
 rm -rf "${WORK:?}/sd9"
+# Arm 9-bis (#1264): a standing FIFO carrier — git refuses to run under
+# this home at all (its startup opens every global-scope carrier of the
+# home over -H; probed rc 124 over a standing FIFO), so the section
+# skips walk, reads and unsets: the unproven WARN names the carrier,
+# the not-set and removed claims stay silent, the XDG kit value stays
+# standing. In-place seam (UN_SD_SUDO): HOME here is the runner's real
+# home, the ambient lookup never sees the fixture FIFO.
+mkdir -p "${WORK:?}/sd10/.config/git"
+mkfifo "${WORK:?}/sd10/.gitconfig"
+git config --file "${WORK:?}/sd10/.config/git/config" --add safe.directory '*'
+_out=$(_sd_run "${WORK:?}/sd10") || true
+if printf '%s' "$_out" | grep -qF 'WARN: an agent gitconfig location is not a regular file in:' &&
+    printf '%s' "$_out" | grep -qF "$WORK/sd10/.gitconfig" &&
+    ! printf '%s' "$_out" | grep -qF 'not set for opencode' &&
+    ! printf '%s' "$_out" | grep -qF 'removed from:' &&
+    [ "$(git config --file "${WORK:?}/sd10/.config/git/config" --get-all safe.directory 2>/dev/null)" = '*' ]; then
+    pass "safe.directory removal: a standing FIFO carrier skips the whole section loud, unproven state (#1264)"
+else
+    fail "safe.directory removal: standing-FIFO leg failed (out=$_out) (#1264)"
+fi
+rm -rf "${WORK:?}/sd10"
 # Arm 10 (#941 a A1 intermediate + #941 a A2): an existing but
 # unsearchable INTERMEDIATE component (.config 000) dead-lists only the
 # XDG carrier while the readable sibling classifies fine — and the dead

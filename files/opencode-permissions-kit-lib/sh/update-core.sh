@@ -1178,7 +1178,29 @@ update_redeploy_git_safe() {
     # with 'dubious ownership' long after, with nothing in the audit trail
     # pointing at the cause.
     if command -v git >/dev/null 2>&1; then
-        if sudo -u "$OPENCODE_USER" -H git -C / config --global --get-all safe.directory \
+        # #1264: the update twin of the install-side gate — the get/add
+        # legs read and write the AGENT's global config, a standing
+        # non-regular carrier at either global-scope location (a FIFO
+        # planted in the agent home) hung the root run on the git open.
+        # The both-regular gate refuses loud before anything runs; a
+        # symlink to a regular file passes and is read through (the
+        # accepted pre-existing shape). No agent home keeps the existing
+        # flow: the sudo legs fail loud on their own.
+        # #1264 disposition: the gate is a standing-non-regular
+        # refusal, not an atomicity claim — the regular→FIFO swap in
+        # the gate→open window stays accepted (hang-only, no steering,
+        # no escalation; the agent's own home), the swap-race class the
+        # #1180 markers name.
+        _oc_sd_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
+        if [ -n "$_oc_sd_home" ] &&
+            { { [ -e "$_oc_sd_home/.gitconfig" ] && [ ! -f "$_oc_sd_home/.gitconfig" ]; } ||
+                { [ -e "$_oc_sd_home/.config/git/config" ] &&
+                    [ ! -f "$_oc_sd_home/.config/git/config" ]; }; }; then
+            _oc_sd_home_disp="$(printf '%s' "$_oc_sd_home" | tr -c 'A-Za-z0-9_./-' '?')"
+            ui_warn "an agent gitconfig location is not a regular file ($_oc_sd_home_disp)""\
+ — safe.directory not ensured (agent git may fail with 'dubious ownership')"
+            log "git safe.directory NOT ensured for $OPENCODE_USER (non-regular global-scope file)"
+        elif sudo -u "$OPENCODE_USER" -H git -C / config --global --get-all safe.directory \
             2>/dev/null | grep -qFx '*'; then
             log "git safe.directory ensured for $OPENCODE_USER (already set)"
         elif sudo -u "$OPENCODE_USER" -H git -C / config --global --add safe.directory '*'; then

@@ -1711,6 +1711,33 @@ _gp_devgit() {
                 true
         fi
         if [ -n "$_gpdg_home" ]; then
+            # #1264: git opens the target user's global-scope carriers
+            # at startup (the ambient lookup over env HOME=, probed rc
+            # 124 over a standing FIFO) — a planted non-regular carrier
+            # in the developer home hangs every leg this hop runs, even
+            # where the visible operand is a project tree or another
+            # -f file. Refuse the leg loud instead: every caller's
+            # failure arm is the designed degrade (verify refuses the
+            # migration, enumerations warn, reads fold to empty), never
+            # a blocked root run.
+            # #1264 disposition: the gate is a standing-non-regular
+            # refusal, not an atomicity claim — a regular carrier
+            # swapped to a FIFO in the gate→spawn window stays accepted
+            # (hang-only, no steering, no escalation; the developer's
+            # own home), the swap-race class the #1180 markers name.
+            if { [ -e "$_gpdg_home/.gitconfig" ] &&
+                [ ! -f "$_gpdg_home/.gitconfig" ]; } ||
+                { [ -e "$_gpdg_home/.config/git/config" ] &&
+                    [ ! -f "$_gpdg_home/.config/git/config" ]; }; then
+                # The named-cause row honors UI_SILENT (the A11 one-line
+                # report contract; under the muted mode the callers'
+                # failure arms carry the cause, the same accepted shape).
+                if [ "${UI_SILENT:-0}" != 1 ]; then
+                    printf "git-protection: a gitconfig location of '%s' is not a regular file — git leg refused\n" \
+                        "$(printf '%s' "$_gpdg_user" | tr -d '\000-\037\177')" >&2
+                fi
+                return 1
+            fi
             sudo -u "$_gpdg_user" env HOME="$_gpdg_home" git "$@"
         else
             # #1157 A11: on an empty capture the env HOME= hop is lost and
@@ -1732,6 +1759,15 @@ _gp_devgit() {
                 printf "git-protection: cannot resolve the home of '%s' (getent missing/broken""\
  or no passwd entry) — git runs without the HOME= hop\n" "$_gpdg_user" >&2
             fi
+            # #1313 closing WO-1 (the round-a C1 corner): this hop-less
+            # arm resolves no home, so the #1264 ambient-lookup gate
+            # cannot front it — under HOME-preserving sudoers the git
+            # startup opens the target user's global-scope carriers
+            # ungated, and a standing non-regular carrier there would
+            # hang the leg (the #1264 class, hang-only, no steering).
+            # The #1157 A11 trade stands: degrade, not refuse — the
+            # carrier path is unresolvable here, the gate unwriteable;
+            # the residual is accepted and named at this site.
             sudo -u "$_gpdg_user" git "$@"
         fi
     else

@@ -1676,8 +1676,8 @@ fi
 # source pin guards the twin's shape.
 check_live "git-heal section: the twin reads the primary rc-aware, empty masks (#818 b G2, #857 a F2)" \
     "$LIB" -qF '_st_gh_cur=$(_st_hookspath_read "$_st_gh_gc") ||'
-check_live "git-heal section: the twin's XDG fallback is rc-gated (#818 b G2, #857 a F2)" \
-    "$LIB" -qF '[ "$_st_gh_cur_rc" -ne 0 ] && [ "$_st_gh_cur_rc" -ne 2 ] && [ -r "$_st_gh_xgc" ]'
+check_live "git-heal section: the twin's XDG fallback is rc-gated (#818 b G2, #857 a F2, #1264)" \
+    "$LIB" -qF '[ "$_st_gh_cur_rc" -ne 3 ] && [ -f "$_st_gh_xgc" ]'
 rm -rf "${WORK:?}/ghs-xdg"
 git config -f "$WORK/ghs/devhome/.gitconfig" --unset core.hooksPath
 # #857 b B6: the rc-2 → unknown MAPPING arm, driven behaviorally — a
@@ -1713,6 +1713,99 @@ else
 fi
 rm -rf "${WORK:?}/ghs-multi"
 
+# --- 4a-bis. the standing-FIFO refusal arms (#1264) ---------------------------------
+# A mode-700 FIFO at a global-scope location passes the old readability
+# gate ([ -r ] is a permission-bit check with no open) and hung the run
+# on the git open. The reshaped gate refuses BEFORE the read: the
+# unknown arm names the non-regular cause in a counted warn row (the
+# unres row's posture), never ON/OFF. Kit pieces ride complete so the
+# tally is exactly 1 (the verdict reads this counter).
+mkdir -p "${WORK:?}/ghs-fifo1/lib/git-heal/hooks" "${WORK:?}/ghs-fifo1/devhome"
+for _f in heal-index-head; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/$_f" \
+        "${WORK:?}/ghs-fifo1/lib/git-heal/"
+done
+for _h in post-merge post-checkout post-rewrite post-index-change post-commit; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/hooks/$_h" \
+        "${WORK:?}/ghs-fifo1/lib/git-heal/hooks/"
+done
+mkfifo "${WORK:?}/ghs-fifo1/devhome/.gitconfig"
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/ghs-fifo1/devhome/.gitconfig"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$GH_CORE"
+        DEFAULT_USER="$(id -un)"
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs-fifo1/lib"
+        INSTALL_CONF="$WORK/ghs-fifo1/install.conf"
+        PROJECTS_CONF="$WORK/ghs-fifo1/projects.conf"
+        status_section_git_heal
+        printf 'tally=%s\n' "${UI_ROWS_WARN:-0}"
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q 'unknown — a developer global gitconfig location is not a regular' &&
+    printf '%s' "$_out" | grep -q 'read skipped' &&
+    printf '%s' "$_out" | grep -q '^tally=1$' &&
+    ! printf '%s' "$_out" | grep -q 'ON — developer git ops re-pin' &&
+    ! printf '%s' "$_out" | grep -q "OFF — 'sudo opk git-heal on'"; then
+    pass "git-heal section: a standing FIFO carrier refuses loud — counted unknown, never ON/OFF (#1264)"
+else
+    fail "git-heal section: standing-FIFO refusal leg (out=$(printf '%s' "$_out" | head -4)) (#1264)"
+fi
+rm -rf "${WORK:?}/ghs-fifo1"
+# #1264: the mixed combo, behavioral — FIFO at the primary + REGULAR XDG
+# carrier passes the old OR-shaped gate and git opened the FIFO (rc 124,
+# pr-01259 round c). The refusal arm must fire BEFORE any read: unknown
+# + the refusal row, never the XDG value reported as the merged state.
+mkdir -p "${WORK:?}/ghs-fifo2/lib/git-heal/hooks" \
+    "${WORK:?}/ghs-fifo2/devhome/.config/git"
+for _f in heal-index-head; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/$_f" \
+        "${WORK:?}/ghs-fifo2/lib/git-heal/"
+done
+for _h in post-merge post-checkout post-rewrite post-index-change post-commit; do
+    cp "$SCRIPT_DIR/../../files/opencode-permissions-kit-lib/git-heal/hooks/$_h" \
+        "${WORK:?}/ghs-fifo2/lib/git-heal/hooks/"
+done
+mkfifo "${WORK:?}/ghs-fifo2/devhome/.gitconfig"
+git config --file "${WORK:?}/ghs-fifo2/devhome/.config/git/config" \
+    core.hooksPath "${WORK:?}/ghs-fifo2/lib/git-heal/hooks"
+_out=$(
+    (
+        PATH="$STUB:$PATH"
+        export PATH NO_COLOR=1 GH_GITCONFIG="$WORK/ghs-fifo2/devhome/.gitconfig" \
+            GH_GITCONFIG_XDG="$WORK/ghs-fifo2/devhome/.config/git/config"
+        . "$UI_LIB"
+        . "$LIB"
+        # shellcheck disable=SC1090
+        . "$GH_CORE"
+        DEFAULT_USER="$(id -un)"
+        OPENCODE_USER=opencode-ghs-agent
+        LIBDIR="$WORK/ghs-fifo2/lib"
+        INSTALL_CONF="$WORK/ghs-fifo2/install.conf"
+        PROJECTS_CONF="$WORK/ghs-fifo2/projects.conf"
+        status_section_git_heal
+    ) 2>&1 || true
+)
+if printf '%s' "$_out" | grep -q 'unknown — a developer global gitconfig location is not a regular' &&
+    ! printf '%s' "$_out" | grep -q 'ON — developer git ops re-pin'; then
+    pass "git-heal section: the mixed combo (FIFO primary + regular XDG) refuses — no XDG value reported (#1264)"
+else
+    fail "git-heal section: mixed-combo refusal leg (out=$(printf '%s' "$_out" | head -4)) (#1264)"
+fi
+rm -rf "${WORK:?}/ghs-fifo2"
+# #1264 source pins: the refusal row bytes anchor the drive's row, the
+# flag keys the cause, the gate literal ties the both-regular form.
+check_live "git-heal section: the non-regular refusal row rides the source (#1264)" \
+    "$LIB" -qF 'unknown — a developer global gitconfig location is not a regular'
+check_live "git-heal section: the refusal flag drives the cause row (#1264)" \
+    "$LIB" -qF '_st_gh_nonreg=1'
+check_live "git-heal section: the both-regular gate refuses the standing FIFO (#1264)" \
+    "$LIB" -qF '{ [ -e "$_st_gh_gc" ] && [ ! -f "$_st_gh_gc" ]; } ||'
 # --- 4b. the unresolvable-home unknown arm (#1157 A12) -----------------------------
 # A DEFAULT_USER with no passwd entry empties the getent capture — the
 # section must name THAT cause (getent) in a counted warn row, never the
@@ -3005,12 +3098,15 @@ fi
 # --- #946: the readability joins in the resolver guards ---------------------
 # Construct pins over the shipped lib (root-independent): the wave's
 # readability joins counted against the sanctioned sites -- positive
-# `[ -r "` = 15 LINES (round a joins: advisories, wsl-browser-bridge,
+# `[ -r "` = 14 LINES (round a joins: advisories, wsl-browser-bridge,
 # ddev-handover, ddev-migrate, ddev-hosts, log.sh; fix-wave joins: the
 # update-check and ddev-handover candidate-switch legs + the
-# ddev-terminal section gate; plus the two PRE-EXISTING git-config
-# probe lines at the _st_gh_* sites, kept in the count so the
-# composition stays explicit; #936 adds the three checkout-first
+# ddev-terminal section gate; plus ONE remaining PRE-EXISTING git-config
+# probe line at the _st_gh_* gate, kept in the count so the composition
+# stays explicit -- the XDG-fallback twin dropped its `[ -r "` join to
+# the class-honest `[ -f "` form (#1264: the readability spelling
+# passes a standing FIFO; the refusal arm in front of the gate now
+# carries that class); #936 adds the three checkout-first
 # candidate-switch joins -- advisories, ddev-migrate, ddev-hosts;
 # #1172 U2 adds the bridge's checkout-first candidate-switch join --
 # the pair's FIRST line in file order (the resolver assignment; the
@@ -3024,10 +3120,10 @@ fi
 # the pin reds on deleting the whole line or any single-join site.
 _scp_pos="$(live_src "$LIB" | grep -c '\[ -r "' || true)"
 _scp_neg="$(live_src "$LIB" | grep -c '\[ ! -r "' || true)"
-if [ "$_scp_pos" -eq 15 ] && [ "$_scp_neg" -eq 3 ]; then
-    pass "readability joins: all 18 status-core resolver sites present (#946)"
+if [ "$_scp_pos" -eq 14 ] && [ "$_scp_neg" -eq 3 ]; then
+    pass "readability joins: all 17 status-core resolver sites present (#946, #1264)"
 else
-    fail "readability joins: status-core site count drifted (pos=$_scp_pos want=15, neg=$_scp_neg want=3) (#946)"
+    fail "readability joins: status-core site count drifted (pos=$_scp_pos want=14, neg=$_scp_neg want=3) (#946, #1264)"
 fi
 
 # --- Round a fix wave (#1097 a M4): the status-core $LIBDIR rows -------------

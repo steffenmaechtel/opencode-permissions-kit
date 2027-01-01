@@ -139,15 +139,29 @@ _ghc_hooksdir() {
 # _ghc_hookspath_read <carrier>: ONE carrier file's own core.hooksPath
 # value with multi-value attribution (#835 W1): echoes the value; rc 0 =
 # a single value or the explicit hooks-disable empty, rc 1 = key absent
-# or file missing, rc 2 = the key is defined MORE THAN ONCE. The read
-# goes through --get-all and counts the lines: a multi-valued carrier
+# or file missing, rc 2 = the key is defined MORE THAN ONCE, rc 3 = the
+# carrier is NOT a regular file (a standing FIFO et al — refused, never
+# opened; the root run would hang on the FIFO open). The read goes
+# through --get-all and counts the lines: a multi-valued carrier
 # has no single current value — the plain get answers with only the
 # LAST line (probed git 2.56.1; older gits answered rc 2 empty), so a
 # kit-owned duplicate hid behind a foreign last value and every
 # plain-get reader ranked the carrier by a value the file does not
 # unambiguously define. rc 2 propagates: callers refuse loud (git's own
-# --unset refuses a multi-valued key too, rc 5).
+# --unset refuses a multi-valued key too, rc 5). rc 3 propagates the
+# same refusal posture — an unreadable-class carrier is as unrankable
+# as a multi-valued one.
+# #1264 disposition: the [ -f ] gate is a standing-non-regular refusal,
+# not an atomicity claim — a regular carrier swapped to a FIFO in the
+# one-spawn window between the gate and the git open still reaches the
+# open (hang-only, no steering, no escalation; the developer's own
+# home). Accepted residual, the swap-race class the #1180 markers name.
 _ghc_hookspath_read() {
+    # absent stays the read's rc 1 (missing) — only an EXISTING
+    # non-regular carrier refuses rc 3.
+    if [ -e "$1" ] && [ ! -f "$1" ]; then
+        return 3
+    fi
     _ghr_v=$(git config -f "$1" --get-all core.hooksPath 2>/dev/null) || return 1
     if [ "$(printf '%s\n' "$_ghr_v" | wc -l)" -gt 1 ]; then
         return 2
@@ -166,10 +180,29 @@ _ghc_hookspath_read() {
 # an XDG-only home while the hooks keep firing.
 # rc (new contract, #835 W1): rc 0 = a single merged value (possibly
 # empty), rc 2 = a defining carrier is MULTI-VALUED — ambiguous, the
-# callers refuse loud instead of ranking the carriers.
+# callers refuse loud instead of ranking the carriers, rc 3 = a carrier
+# at EITHER global-scope location is NOT a regular file (a standing
+# FIFO et al) — refused the same way: the merge cannot be ranked while
+# any carrier is unreadable-class, and the XDG fallback must not open a
+# standing FIFO (the mixed-combo leak, probed rc 124 in pr-01259 round
+# c). #1264 disposition: the both-regular gate below is a
+# standing-non-regular refusal, not an atomicity claim — the regular→
+# FIFO swap in the gate→open window stays accepted (hang-only, no
+# steering; the developer's own home, the #1180 markers' posture).
 _ghc_dev_hooks_path() {
     _ghc_dh=$(_ghc_devhome "$1")
     [ -n "$_ghc_dh" ] || return 0
+    # #1264: a standing non-regular carrier at EITHER location refuses
+    # the whole merged read BEFORE anything is opened — the OR-shaped
+    # readability alternative would leak the mixed combo (FIFO at one
+    # path + regular at the other passes an [ -r ] OR and git opens the
+    # FIFO); the symlink-to-regular passes and is read through, the
+    # accepted pre-existing shape.
+    if { [ -e "$_ghc_dh/.gitconfig" ] && [ ! -f "$_ghc_dh/.gitconfig" ]; } ||
+        { [ -e "$_ghc_dh/.config/git/config" ] &&
+            [ ! -f "$_ghc_dh/.config/git/config" ]; }; then
+        return 3
+    fi
     _ghc_dv=""
     _ghc_dv_rc=0
     _ghc_dv=$(_ghc_hookspath_read "$_ghc_dh/.gitconfig") || _ghc_dv_rc=$?
@@ -181,15 +214,21 @@ _ghc_dev_hooks_path() {
     # rc 128: malformed file — both non-zero either way) = the primary
     # does not define the key → XDG fallback (#818 c G3: the rc
     # attribution corrected; rc 1 and rc 128 behave identically here).
-    # rc 2 (the multi-value carrier) short-circuits BOTH directions:
-    # an ambiguous primary must not fall through to a clean XDG value,
-    # and an ambiguous XDG must not surface as the merged value.
-    if [ "$_ghc_dv_rc" -eq 2 ]; then
-        return 2
+    # rc 2 (the multi-value carrier) and rc 3 (the non-regular carrier)
+    # short-circuit BOTH directions: an ambiguous primary must not fall
+    # through to a clean XDG value, and an ambiguous XDG must not
+    # surface as the merged value.
+    if [ "$_ghc_dv_rc" -eq 2 ] || [ "$_ghc_dv_rc" -eq 3 ]; then
+        return "$_ghc_dv_rc"
     fi
-    if [ "$_ghc_dv_rc" -ne 0 ] && [ -r "$_ghc_dh/.config/git/config" ]; then
+    # [ -f ], not the former [ -r ]: the readability form passes a
+    # standing FIFO (#1264 — unreachable past the gate above, kept as
+    # the class-honest spelling).
+    if [ "$_ghc_dv_rc" -ne 0 ] && [ -f "$_ghc_dh/.config/git/config" ]; then
         _ghc_dv=$(_ghc_hookspath_read "$_ghc_dh/.config/git/config") || _ghc_dv_rc=$?
-        [ "$_ghc_dv_rc" -eq 2 ] && return 2
+        if [ "$_ghc_dv_rc" -eq 2 ] || [ "$_ghc_dv_rc" -eq 3 ]; then
+            return "$_ghc_dv_rc"
+        fi
     fi
     printf '%s' "$_ghc_dv"
 }
@@ -208,7 +247,12 @@ _ghc_state() {
     }
     # XDG-aware readability gate (#818 a G2): either global file being
     # readable makes the state readable — an XDG-only home is a
-    # readable home, not "unknown".
+    # readable home, not "unknown". The readability form passes a
+    # standing FIFO ([ -r ] is a permission-bit check with no open,
+    # #1264) — that is fine HERE: the only reads behind it run through
+    # _ghc_dev_hooks_path, whose both-regular gate refuses the
+    # non-regular carrier rc 3 before anything opens, and the mapping
+    # below degrades it to the same unknown.
     if [ ! -r "$_ghc_st_home/.gitconfig" ] &&
         [ ! -r "$_ghc_st_home/.config/git/config" ]; then
         echo unknown
@@ -217,10 +261,11 @@ _ghc_state() {
     _ghc_st_cur=""
     _ghc_st_cur_rc=0
     _ghc_st_cur=$(_ghc_dev_hooks_path "$_ghc_st_dev") || _ghc_st_cur_rc=$?
-    if [ "$_ghc_st_cur_rc" -eq 2 ]; then
-        # #835 W1: a multi-valued carrier has no single value — the
-        # state cannot be on/off/foreign, so it degrades to the same
-        # loud unknown the unreadable-gitconfig arm renders.
+    if [ "$_ghc_st_cur_rc" -eq 2 ] || [ "$_ghc_st_cur_rc" -eq 3 ]; then
+        # #835 W1 / #1264: a multi-valued OR non-regular carrier has no
+        # single rankable value — the state cannot be on/off/foreign,
+        # so it degrades to the same loud unknown the unreadable-
+        # gitconfig arm renders.
         echo unknown
         return 0
     fi
@@ -671,6 +716,17 @@ _git_heal_on() {
     # #1012 f AF2, the #846 idiom): the refusal detail renders STRIPPED;
     # the raw value stays the comparison operand below.
     _ghc_on_cur_show="$(printf '%s' "$_ghc_on_cur" | tr -d '\000-\037\177')"
+    if [ "$_ghc_on_cur_rc" -eq 3 ]; then
+        # #1264: refuse BEFORE anything is touched (the foreign-value
+        # guard's consent discipline): a non-regular carrier (a standing
+        # FIFO et al) cannot be ranked, and the write legs would open it
+        # — the merged read refused it rc 3 before any open.
+        ui_error "git-heal: a global gitconfig location for $_ghc_on_dev is not a regular file — refusing to touch it"
+        ui_detail "(inspect with: ls -l $_ghc_on_home_disp/.gitconfig"
+        ui_detail "and $_ghc_on_home_disp/.config/git/config — remove or replace the"
+        ui_detail "non-regular file yourself, then re-run 'sudo opk git-heal on')"
+        exit 1
+    fi
     if [ "$_ghc_on_cur_rc" -eq 2 ]; then
         # #835 W1: refuse BEFORE anything is touched (the foreign-value
         # guard's consent discipline): a multi-valued carrier has no
@@ -888,6 +944,11 @@ _ghc_off_unset_kit() {
     _ghouk_unsets_disp=""
     for _ghouk_f in "$_ghouk_home/.gitconfig" \
         "$_ghouk_home/.config/git/config"; do
+        # The readability form passes a standing FIFO ([ -r ] is a
+        # permission-bit check with no open, #1264) — safe HERE: the
+        # reader behind refuses the non-regular carrier rc 3 before any
+        # open (the counted-failed arm below), the same posture as the
+        # _ghc_state gate.
         [ -r "$_ghouk_f" ] || continue
         _ghouk_v=""
         _ghouk_v_rc=0
@@ -896,6 +957,14 @@ _ghc_off_unset_kit() {
             # #835 W1: ambiguous carrier — counted failed (defense in
             # depth: the caller's pre-scan already refused every multi
             # carrier before anything was unset).
+            _ghouk_ok=0
+            continue
+        fi
+        if [ "$_ghouk_v_rc" -eq 3 ]; then
+            # #1264: non-regular carrier — counted failed like the multi
+            # arm (the reader refused it rc 3 without opening it; the
+            # caller's pre-scan arm catches a standing one, this is the
+            # between-reads defense).
             _ghouk_ok=0
             continue
         fi
@@ -938,6 +1007,16 @@ _git_heal_off() {
     # Display twin (issue #1012 f AF2, the #846 idiom): the refusal
     # detail renders STRIPPED; the raw value stays the operands below.
     _ghc_off_cur_show="$(printf '%s' "$_ghc_off_cur" | tr -d '\000-\037\177')"
+    if [ "$_ghc_off_cur_rc" -eq 3 ]; then
+        # #1264: a non-regular carrier (a standing FIFO et al) cannot be
+        # ranked and the sweep below would open it — refuse with NOTHING
+        # changed (the consent-first shape the multi refusal carries).
+        ui_error "git-heal: a global gitconfig location for $_ghc_off_dev is not a regular file — refusing to unset"
+        ui_detail "(inspect with: ls -l $_ghc_off_home_disp/.gitconfig"
+        ui_detail "and $_ghc_off_home_disp/.config/git/config — remove or replace the"
+        ui_detail "non-regular file yourself, then re-run 'sudo opk git-heal off')"
+        exit 1
+    fi
     if [ "$_ghc_off_cur_rc" -eq 2 ]; then
         # #835 W1: a multi-valued carrier hides a kit-owned line behind
         # the last value (or behind git's own multi-refusal) — off
@@ -960,8 +1039,15 @@ _git_heal_off() {
     # untouched", a dishonest partial refusal).
     _ghc_off_multi=""
     _ghc_off_multi_disp=""
+    _ghc_off_nonreg=""
+    _ghc_off_nonreg_disp=""
     for _ghc_off_f in "$_ghc_off_home/.gitconfig" \
         "$_ghc_off_home/.config/git/config"; do
+        # The readability form passes a standing FIFO ([ -r ] is a
+        # permission-bit check with no open, #1264) — safe HERE: the
+        # reader behind refuses the non-regular carrier rc 3 before any
+        # open (the collect arm below), the same posture as the
+        # _ghc_state gate.
         [ -r "$_ghc_off_f" ] || continue
         # Carrier display twin derives per iteration (issue #1263, the
         # uninstall _un_gh_multi_disp idiom): the carrier derives from
@@ -973,8 +1059,25 @@ _git_heal_off() {
         if [ "$_ghc_off_pre_rc" -eq 2 ]; then
             _ghc_off_multi="$_ghc_off_multi $_ghc_off_f"
             _ghc_off_multi_disp="$_ghc_off_multi_disp $_ghc_off_f_disp"
+        elif [ "$_ghc_off_pre_rc" -eq 3 ]; then
+            # #1264: the between-reads defense — the merged read above
+            # already refused a standing non-regular carrier, this arm
+            # catches one planted in the window before the sweep. The
+            # reader refused it rc 3 without opening it.
+            _ghc_off_nonreg="$_ghc_off_nonreg $_ghc_off_f"
+            _ghc_off_nonreg_disp="$_ghc_off_nonreg_disp $_ghc_off_f_disp"
         fi
     done
+    if [ -n "$_ghc_off_nonreg" ]; then
+        # Visible byte change vs the pre-#1263 multi row is not the
+        # model here — this arm mirrors it verbatim for its own cause
+        # (#1264): nothing was unset, the row names the refused files.
+        ui_error "git-heal: a global gitconfig location is not a regular file in:""\
+${_ghc_off_nonreg_disp# } — refusing to unset (nothing changed)"
+        ui_detail "(inspect with: ls -l <file>; remove or replace the non-regular"
+        ui_detail "file yourself, then re-run 'sudo opk git-heal off')"
+        exit 1
+    fi
     if [ -n "$_ghc_off_multi" ]; then
         # Visible byte change vs the pre-#1263 row (#1309 a D2): the old
         # accumulator rendered "in: path" (a leading space from
@@ -1065,13 +1168,15 @@ _git_heal_status() {
             ui_info "        remove the value yourself, then re-run it (git heal on guard)"
             ;;
         unknown)
-            # #857 a F7: the state word cannot carry the cause (both the
-            # unreadable-gitconfig and the multi-valued-carrier shapes
-            # degrade to unknown) — the row names both and renders the
+            # #857 a F7: the state word cannot carry the cause (the
+            # unreadable-gitconfig, multi-valued-carrier and — since
+            # #1264 — non-regular-carrier shapes all degrade to
+            # unknown) — the row names the causes and renders the
             # actionable inspection form.
-            ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig,"
-            ui_info "        or core.hooksPath is defined more than once:"
-            ui_info "        inspect with: git config -f <file> --get-all core.hooksPath"
+            ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig, a global"
+            ui_info "        location is not a regular file, or core.hooksPath is defined"
+            ui_info "        more than once: inspect with: git config -f <file> --get-all"
+            ui_info "        core.hooksPath"
             ;;
     esac
     if _ghc_pieces_ok; then

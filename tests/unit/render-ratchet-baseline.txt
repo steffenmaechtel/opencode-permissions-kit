@@ -28,5 +28,5 @@ files/opencode-permissions-kit-lib/sh/shell-warn.sh 1 0
 files/opencode-permissions-kit-lib/sh/staged-write.sh 4 0
 files/opencode-permissions-kit-lib/sh/status-core.sh 11 0
 files/opencode-permissions-kit-lib/sh/sudoers-deploy.sh 12 0
-files/opencode-permissions-kit-lib/sh/uninstall-core.sh 80 0
+files/opencode-permissions-kit-lib/sh/uninstall-core.sh 84 0
 files/opencode-permissions-kit-lib/sh/update-core.sh 22 0

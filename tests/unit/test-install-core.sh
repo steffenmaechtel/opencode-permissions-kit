@@ -1578,12 +1578,39 @@ if [ -n "$_ocbk_ln" ] &&
     live_src "$LIB" | grep -qF 'backup skipped: no global gitconfig' &&
     live_src "$LIB" |
     grep -qF '[ -f "$_oc_gcfg_home/.gitconfig" ] || [ -f "$_oc_gcfg_home/.config/git/config" ]' &&
-    sed -n "$((_ocbk_ln - 12)),$((_ocbk_ln - 1))p" "$LIB" |
+    sed -n "$((_ocbk_ln - 26)),$((_ocbk_ln - 1))p" "$LIB" |
     grep -qF '_oc_gcfg_home="$(getent passwd "$OPENCODE_USER"'; then
     pass "gitconfig backup gated on the global gitconfig files + skip arm (#371 A1 + #424 a S1/P4)"
 else
     fail "gitconfig backup gate missing or user-only (#371 A1 + #424 a S1/P4)"
 fi
+# #1264: the agent twin's non-regular refusal arm — the OR-shaped gate
+# leaked the mixed combo (FIFO primary + regular XDG passes the OR and
+# git opens the FIFO, probed rc 124 in pr-01259 round c); the 4-arm
+# reshape mirrors the default-user twin above. The refusal row and the
+# both-regular gate literal anchor the arm; the -H spelling ties the
+# read's global-scope HOME to the gate's getent classification (#1259
+# c G6, both twins).
+check_live "agent gitconfig refusal arm: the non-regular skip row rides the source (#1264)" \
+    "$LIB" -qF 'an agent gitconfig location is not a regular file ($_oc_gcfg_home_disp)'
+check_live "agent gitconfig refusal arm: the skip log names the cause (#1264)" \
+    "$LIB" -qF 'agent gitconfig backup skipped: non-regular global-scope file'
+check_live "agent gitconfig refusal arm: the both-regular gate (#1264)" \
+    "$LIB" -qF '{ [ -e "$_oc_gcfg_home/.gitconfig" ] && [ ! -f "$_oc_gcfg_home/.gitconfig" ]; } ||'
+check_live "default-user gitconfig read resolves HOME explicitly, -H (#1259 c G6)" \
+    "$LIB" -qF 'sudo -u "$DEFAULT_USER" -H git -C / config --global --list'
+check_live "agent gitconfig read resolves HOME explicitly, -H (#1259 c G6, #1264)" \
+    "$LIB" -qF 'sudo -u "$OPENCODE_USER" -H git -C / config --global --list'
+# #1264: the safe.directory ensure refuses a standing non-regular
+# carrier before the get/add legs (an ungated global-scope read hung
+# the root run over a planted FIFO). The gate literal + the skip rows
+# anchor the refusal arm.
+check_live "safe.directory ensure: the both-regular refusal gate (#1264)" \
+    "$LIB" -qF '{ [ -e "$_oc_sd_home/.gitconfig" ] && [ ! -f "$_oc_sd_home/.gitconfig" ]; } ||'
+check_live "safe.directory ensure: the non-regular warn names the home (#1264)" \
+    "$LIB" -qF 'an agent gitconfig location is not a regular file ($_oc_sd_home_disp)'
+check_live "safe.directory ensure: the skip log names the cause (#1264)" \
+    "$LIB" -qF 'git safe.directory NOT ensured for $OPENCODE_USER (non-regular global-scope file)'
 
 # A2: custom-path input rejects glob characters on the RAW input before
 # the unquoted for-loop can pathname-expand them (the --projects

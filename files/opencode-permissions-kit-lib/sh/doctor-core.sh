@@ -30,8 +30,20 @@
 # is defined MORE THAN ONCE — the plain get answers with only the LAST
 # line (probed git 2.56.1), so ranking the carrier on a plain-get read
 # ranks it on a value the file does not unambiguously define (the
-# false-ON shape, #857 a F2).
+# false-ON shape, #857 a F2). rc 3 = the carrier is NOT a regular file
+# (a standing FIFO et al) — refused, never opened (a standing FIFO
+# passed the callers' readability gates and blocked the root run on the
+# git open, #1264). #1264 disposition: the [ -f ] gate is a
+# standing-non-regular refusal, not an atomicity claim — the regular→
+# FIFO swap in the gate→open window stays accepted (hang-only, no
+# steering, no escalation; the developer's own home), the swap-race
+# class the #1180 markers name.
 _dgh_hookspath_read() {
+    # absent stays the read's rc 1 (missing) — only an EXISTING
+    # non-regular carrier refuses rc 3.
+    if [ -e "$1" ] && [ ! -f "$1" ]; then
+        return 3
+    fi
     _dghr_v=$(git config -f "$1" --get-all core.hooksPath 2>/dev/null) || return 1
     if [ "$(printf '%s\n' "$_dghr_v" | wc -l)" -gt 1 ]; then
         return 2
@@ -707,6 +719,10 @@ doctor_git_heal() {
     # the getent cause — the unknown arm names it, never the dual-cause
     # gitconfig row.
     _dgh_unres=0
+    # #1264: a standing non-regular carrier at EITHER global-scope
+    # location refuses the read (the flag drives the unknown arm's
+    # refusal row).
+    _dgh_nonreg=0
     if [ -n "$_dgh_dev" ]; then
         _dgh_home=$(getent passwd "$_dgh_dev" 2>/dev/null | cut -d: -f6)
         if [ -z "$_dgh_home" ]; then
@@ -714,7 +730,29 @@ doctor_git_heal() {
         fi
         _dgh_gc="${GH_GITCONFIG:-$_dgh_home/.gitconfig}"
         _dgh_xgc="${GH_GITCONFIG_XDG:-$_dgh_home/.config/git/config}"
-        if [ -n "$_dgh_home" ] && { [ -r "$_dgh_gc" ] || [ -r "$_dgh_xgc" ]; }; then
+        # Display twin (the path-allowlist idiom, #1070/#921): the home
+        # is getent probe output over a hand-editable root-owned passwd
+        # db (GH_GITCONFIG_* are the unit seams), the refusal row below
+        # renders the scrubbed copy, the raw home stays every operand.
+        _dgh_home_disp="$(printf '%s' "$_dgh_home" | tr -c 'A-Za-z0-9_./-' '?')"
+        # #1264: the refusal arm runs BEFORE the readability gate — a
+        # standing FIFO is "readable" ([ -r ] is a permission-bit check
+        # with no open), so the OR-shaped readability alternative alone
+        # leaked the mixed combo (FIFO at one path + regular at the
+        # other passes and git opens the FIFO, probed rc 124 in
+        # pr-01259 round c). A symlink to a regular file passes and is
+        # read through, the accepted pre-existing shape; a symlink to a
+        # FIFO refuses.
+        # #1264 disposition: the both-regular arm is a
+        # standing-non-regular refusal, not an atomicity claim — the
+        # regular→FIFO swap in the gate→open window stays accepted
+        # (hang-only, no steering, no escalation; the developer's own
+        # home), the swap-race class the #1180 markers name.
+        if [ -n "$_dgh_home" ] &&
+            { { [ -e "$_dgh_gc" ] && [ ! -f "$_dgh_gc" ]; } ||
+                { [ -e "$_dgh_xgc" ] && [ ! -f "$_dgh_xgc" ]; }; }; then
+            _dgh_nonreg=1
+        elif [ -n "$_dgh_home" ] && { [ -r "$_dgh_gc" ] || [ -r "$_dgh_xgc" ]; }; then
             _dgh_cur=""
             _dgh_cur_rc=0
             # #857 a F2 (the #835 W1 sweep completion, the status-core
@@ -725,12 +763,15 @@ doctor_git_heal() {
             _dgh_cur=$(_dgh_hookspath_read "$_dgh_gc") || _dgh_cur_rc=$?
             # rc 0 + empty = explicitly empty key (the hooks-disable
             # idiom): per-key masking, no XDG fall-through (#818 b G2).
-            # rc 2 (multi-valued) short-circuits both directions like
-            # the git-heal-core reader.
-            if [ "$_dgh_cur_rc" -ne 0 ] && [ "$_dgh_cur_rc" -ne 2 ] && [ -r "$_dgh_xgc" ]; then
+            # rc 2 (multi-valued) and rc 3 (non-regular, #1264)
+            # short-circuit both directions like the git-heal-core
+            # reader. The fallback gate is [ -f ], not the former
+            # [ -r ]: the readability form passes a standing FIFO.
+            if [ "$_dgh_cur_rc" -ne 0 ] && [ "$_dgh_cur_rc" -ne 2 ] &&
+                [ "$_dgh_cur_rc" -ne 3 ] && [ -f "$_dgh_xgc" ]; then
                 _dgh_cur=$(_dgh_hookspath_read "$_dgh_xgc") || _dgh_cur_rc=$?
             fi
-            if [ "$_dgh_cur_rc" -eq 2 ]; then
+            if [ "$_dgh_cur_rc" -eq 2 ] || [ "$_dgh_cur_rc" -eq 3 ]; then
                 _dgh_state=unknown
             elif [ -z "$_dgh_cur" ]; then
                 _dgh_state=off
@@ -766,6 +807,13 @@ doctor_git_heal() {
             if [ "$_dgh_unres" -eq 1 ]; then
                 ui_kv_warn "git-heal" "unknown — home of '$_dgh_devshow' unresolvable""\
  (getent missing/broken or no passwd entry; fix: install the getent provider)"
+            elif [ "$_dgh_nonreg" -eq 1 ]; then
+                # #1264: the refusal cause, the unres row's counted-
+                # degradation posture (ui_kv_warn bumps the warn
+                # counters) — the home rides the scrubbed copy.
+                ui_kv_warn "git-heal" "unknown — a developer global gitconfig location is not a regular""\
+ file ($_dgh_home_disp) — read skipped"
+                ui_detail "inspect with: ls -l $_dgh_home_disp/.gitconfig $_dgh_home_disp/.config/git/config"
             else
                 ui_kv "git-heal" "unknown — cannot read the developer's global gitconfig,"
                 ui_detail "or core.hooksPath is defined more than once:"

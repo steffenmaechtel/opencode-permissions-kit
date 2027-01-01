@@ -773,7 +773,20 @@ kit-owned lines only; your own entries stay)" "n")" = "y" ]; then
 # key is defined MORE THAN ONCE — no single value exists (the plain get
 # answers with only the LAST line, probed git 2.56.1), and the callers
 # refuse loud instead of ranking the carrier on an ambiguous read.
+# rc 3 = the carrier is NOT a regular file (a standing FIFO et al) —
+# refused, never opened (a standing FIFO blocked the root run before
+# the gate, #1264). #1264 disposition: the [ -f ] gate is a
+# standing-non-regular refusal, not an atomicity claim — a regular
+# carrier swapped to a FIFO in the one-spawn window between the gate
+# and the sudo git open still reaches the open (hang-only, no
+# steering, no escalation; the developer's own home). Accepted
+# residual, the swap-race class the #1180 markers name.
 _un_gh_cfgread() {
+    # absent stays the read's rc 1 (missing) — only an EXISTING
+    # non-regular carrier refuses rc 3.
+    if [ -e "$1" ] && [ ! -f "$1" ]; then
+        return 3
+    fi
     if [ -n "${UN_GH_SUDO+x}" ] && [ -z "${UN_GH_SUDO:-}" ]; then
         _un_gh_rv=$(git config -f "$1" --get-all core.hooksPath 2>/dev/null) || return 1
     else
@@ -891,6 +904,42 @@ un_git_heal_remove() {
     # reads/unsets below, so the display copies instead of sanitizing in
     # place.
     _un_gh_home_disp="$(printf '%s' "$_un_gh_home" | tr -c 'A-Za-z0-9_./-' '?')"
+    # #1313 a A1: the ambient-lookup refusal is collected UPFRONT, before
+    # ANY git runs under this home — the sweep iterates the primary
+    # carrier first, and a kit value there takes no XDG fall-through in
+    # the merged read, so an in-loop guard cannot see a standing FIFO at
+    # the XDG position until after the first unset has already opened it
+    # (git's startup reads every global-scope carrier of the home — the
+    # wave's ambient-lookup premise, probed rc 124). The
+    # un_safe_directory_remove shape: collect BOTH carriers, refuse with
+    # nothing run when either is non-regular; the sweep's in-loop arms
+    # stay as the between-reads defense. Fail-soft: return 0.
+    # #1264 disposition: the gate is a standing-non-regular refusal,
+    # not an atomicity claim — the regular→FIFO swap in the gate→open
+    # window stays accepted (hang-only, no steering, no escalation; the
+    # developer's own home), the swap-race class the #1180 markers name.
+    _un_gh_nonreg=""
+    _un_gh_nonreg_disp=""
+    for _un_gh_c in "$_un_gh_home/.gitconfig" "$_un_gh_home/.config/git/config"; do
+        if [ -e "$_un_gh_c" ] && [ ! -f "$_un_gh_c" ]; then
+            # Named per-iteration twin + SPACE separator (#1313 b D1: the
+            # no-separator dq-splice accumulator rendered two collected
+            # carriers as one mashed path); the consumers strip the
+            # leading space, the git-heal multi lists set the idiom.
+            _un_gh_c_disp="$(printf '%s' "$_un_gh_c" | tr -c 'A-Za-z0-9_./-' '?')"
+            _un_gh_nonreg="$_un_gh_nonreg $_un_gh_c"
+            _un_gh_nonreg_disp="$_un_gh_nonreg_disp $_un_gh_c_disp"
+        fi
+    done
+    if [ -n "$_un_gh_nonreg" ]; then
+        echo "WARN: a gitconfig location is not a regular file in:${_un_gh_nonreg_disp# } —" >&2
+        echo "      the kit refuses to run git under this home (its startup opens every global" >&2
+        echo "      carrier; a standing FIFO et al would hang the run) — the hooksPath state" >&2
+        echo "      there is unproven, nothing read or unset. Inspect with 'ls -l <file>' and" >&2
+        echo "      replace it with a regular file, then re-run the uninstall." >&2
+        log "git heal hooks: non-regular gitconfig carrier ($_un_gh_nonreg_disp) — nothing probed"
+        return 0
+    fi
     # Merged read (~/.gitconfig wins per key; XDG fallback only when the
     # primary does not define the key — rc 0 + empty is the explicit
     # hooks-disable value that MASKS the XDG carrier, the
@@ -899,17 +948,26 @@ un_git_heal_remove() {
     # MULTI-VALUED (#835 W1): the merged read cannot rank it — the
     # value is discarded and the carrier itself is collected by the
     # SWEEP below (the one collector: collecting here too listed the
-    # same file twice, #857 a F6).
+    # same file twice, #857 a F6). rc 3 = a carrier is NOT a regular
+    # file (#1264): the read refused it without opening — the value is
+    # discarded, NO XDG fall-through over an unrankable primary (the
+    # mixed combo, FIFO primary + regular XDG, would report the XDG
+    # value as the merged state); the sweep's refusal arm is the one
+    # collector here too.
     _un_gh_cur=""
     _un_gh_cur_rc=0
     _un_gh_multi=""
     _un_gh_multi_disp=""
+    _un_gh_nonreg=""
+    _un_gh_nonreg_disp=""
     _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.gitconfig") || _un_gh_cur_rc=$?
-    if [ "$_un_gh_cur_rc" -eq 2 ]; then
+    if [ "$_un_gh_cur_rc" -eq 3 ]; then
+        _un_gh_cur=""
+    elif [ "$_un_gh_cur_rc" -eq 2 ]; then
         _un_gh_cur=""
     elif [ "$_un_gh_cur_rc" -ne 0 ]; then
         _un_gh_cur=$(_un_gh_cfgread "$_un_gh_home/.config/git/config") || _un_gh_cur_rc=$?
-        if [ "$_un_gh_cur_rc" -eq 2 ]; then
+        if [ "$_un_gh_cur_rc" -eq 2 ] || [ "$_un_gh_cur_rc" -eq 3 ]; then
             _un_gh_cur=""
         fi
     fi
@@ -949,8 +1007,29 @@ un_git_heal_remove() {
             _un_gh_multi_disp="$_un_gh_multi_disp $_un_gh_f_disp"
             continue
         fi
+        if [ "$_un_gh_v_rc" -eq 3 ]; then
+            # #1264: non-regular carrier — refused by the reader without
+            # opening it; collected loud like the multi list, nothing
+            # unset there (a standing FIFO et al cannot be ranked, and
+            # the unset would open it).
+            _un_gh_nonreg="$_un_gh_nonreg $_un_gh_f"
+            _un_gh_nonreg_disp="$_un_gh_nonreg_disp $_un_gh_f_disp"
+            continue
+        fi
         [ "$_un_gh_v_rc" -eq 0 ] || continue
         [ "$_un_gh_v" = "$_un_gh_dir" ] || continue
+        if [ -n "$_un_gh_nonreg" ]; then
+            # #1264: another carrier of this home is non-regular — the
+            # unset below runs git with HOME resolved to THIS home, and
+            # git's own startup opens every global-scope carrier of
+            # that home (the ambient lookup, probed rc 124 over a
+            # standing FIFO): the refused carrier would hang the run
+            # even though the -f operand is this regular file. No unset
+            # over an unrankable home; the WARN block names the refused
+            # carrier and the re-run after its replacement completes
+            # the sweep.
+            continue
+        fi
         if [ "$DRY_RUN" = true ]; then
             # DRY names the real command shape, not the helper (the
             # un_rc_q [DRY] echo would print "_un_gh_cfgunset <file>",
@@ -987,9 +1066,10 @@ un_git_heal_remove() {
         # printf-side: status-core/doctor-core). (#1083 a A1)
         printf '%s\n' "core.hooksPath holds a foreign value ($_un_gh_cur_disp) — left untouched."
         log "git heal hooks: foreign core.hooksPath left in place"
-    elif [ -z "$_un_gh_multi" ]; then
+    elif [ -z "$_un_gh_multi" ] && [ -z "$_un_gh_nonreg" ]; then
         # #835 W1: no green "not active" over a carrier the reads could
         # not rank — the multi WARN below carries the state instead.
+        # #1264: the same suppression over the non-regular refusal list.
         echo "git heal hooks not active (no core.hooksPath set)."
         log "git heal hooks: none active"
     fi
@@ -1005,6 +1085,20 @@ un_git_heal_remove() {
         echo "      each file with 'git config -f <file> --get-all core.hooksPath' and" >&2
         echo "      clear the duplicate lines as $DEFAULT_USER." >&2
         log "git heal hooks: multi-valued core.hooksPath left in place ($_un_gh_multi_disp)"
+    fi
+    if [ -n "$_un_gh_nonreg" ]; then
+        # #1264: the non-regular refusal list, the multi WARN's shape —
+        # the display copies ride the row, the raw paths stay the log's
+        # operand data (log() scrubs the channel). "Nothing unset"
+        # covers the whole section: with any carrier unrankable, the
+        # sweep skips the unsets too (the unset's git startup opens
+        # every global-scope carrier of the home — the ambient lookup,
+        # probed rc 124 over a standing FIFO).
+        echo "WARN: a gitconfig location is not a regular file in:${_un_gh_nonreg_disp# } —" >&2
+        echo "      the read refused it (a standing FIFO et al would hang the run)," >&2
+        echo "      nothing unset in this section; inspect with 'ls -l <file>' and" >&2
+        echo "      replace it with a regular file, then re-run the uninstall." >&2
+        log "git heal hooks: non-regular gitconfig carrier left in place ($_un_gh_nonreg_disp)"
     fi
     if [ -n "$_un_partial" ]; then
         # The hint is the SAME version-independent -f form the sweep used
@@ -1109,6 +1203,40 @@ un_safe_directory_remove() {
     # (A-Za-z0-9_./-) becomes '?'; the raw home stays the operand of the
     # carrier derivation and the git reads/unsets below.
     _un_sd_home_disp="$(printf '%s' "$_un_sd_home" | tr -c 'A-Za-z0-9_./-' '?')"
+    # #1264: the home-class gate BEFORE any git runs here — every git
+    # this section executes (the -f reads and unsets) resolves global
+    # scope through the AGENT's home at startup (-H), so a standing
+    # non-regular carrier hangs the root run even where the -f operand
+    # is the other, regular carrier (probed rc 124). Nothing runs over
+    # an unrankable home: the walk, the reads and the unsets all skip,
+    # the grant state stays unproven (the dead class's no-clean-claim
+    # discipline), and the WARN names the refused carrier. The section
+    # stays fail-soft (return 0, the sibling gates' posture).
+    # #1264 disposition: the gate is a standing-non-regular refusal,
+    # not an atomicity claim — a regular carrier swapped to a FIFO in
+    # the gate→open window stays accepted (hang-only, no steering, no
+    # escalation; the agent's own home), the swap-race class the #1180
+    # markers name.
+    _un_sd_nonreg=""
+    _un_sd_nonreg_disp=""
+    for _un_sd_c in "$_un_sd_home/.gitconfig" "$_un_sd_home/.config/git/config"; do
+        if [ -e "$_un_sd_c" ] && [ ! -f "$_un_sd_c" ]; then
+            # Named per-iteration twin + SPACE separator (#1313 b D1 —
+            # the class sweep twin of the upfront gate's accumulator).
+            _un_sd_c_disp="$(printf '%s' "$_un_sd_c" | tr -c 'A-Za-z0-9_./-' '?')"
+            _un_sd_nonreg="$_un_sd_nonreg $_un_sd_c"
+            _un_sd_nonreg_disp="$_un_sd_nonreg_disp $_un_sd_c_disp"
+        fi
+    done
+    if [ -n "$_un_sd_nonreg" ]; then
+        echo "WARN: an agent gitconfig location is not a regular file in:${_un_sd_nonreg_disp# } —" >&2
+        echo "      the kit refuses to run git under this home (its startup opens every global" >&2
+        echo "      carrier; a standing FIFO et al would hang the run) — the safe.directory" >&2
+        echo "      state there is unproven, nothing removed. As $OPENCODE_USER, check with" >&2
+        echo "      'ls -l <file>' and replace it with a regular file, then re-run." >&2
+        log "git safe.directory: non-regular gitconfig carrier ($_un_sd_nonreg_disp) — nothing probed"
+        return 0
+    fi
     for _un_sd_f in "$_un_sd_home/.gitconfig" "$_un_sd_home/.config/git/config"; do
         # Carrier display twin, per iteration (the un_git_heal_remove
         # shape): feeds the [DRY] row, the dead/done lists' display

@@ -538,6 +538,31 @@ Operational notes:
   class as the rc-edit and handover gates above (a link swapped in
   after the probes redirects that one read); the standing-link
   disclosure the gate exists for is closed.
+- **Gitconfig carrier reads (FIFO refusal, #1264):** the global-scope
+  gitconfig reads refuse a standing non-regular carrier (a planted
+  FIFO) before any open. The surfaces so far (history, not a roster —
+  the next member extends the list): the four hookspath readers
+  (uninstall `_un_gh_cfgread`, doctor, status, git-heal — rc 3, the
+  ambiguous-carrier posture), the report gates (doctor/status unknown
+  with a counted refusal row), the mutation legs (`git-heal on`/`off`
+  refuse loud with nothing changed; the uninstall git-heal and
+  safe.directory sections collect the carrier UPFRONT — before any git
+  runs under the home — and skip everything: a sweep iterating the
+  primary carrier first cannot guard its first unset against a FIFO at
+  the other position, #1313 a A1), the install gitconfig backups and
+  the install/update safe.directory ensures (a both-regular gate in
+  front of the sudo leg), and the git-protection dev-git hop
+  (`_gp_devgit` refuses the leg before its `env HOME=` hop; the
+  empty-home hop-less degrade arm stays ungated — the carrier path is
+  unresolvable there, the #1157 A11 trade). What stays: the same
+  probe→open window as the gates above — a regular carrier swapped to
+  a FIFO between the gate and the git open still reaches the open
+  (hang-only, no steering, no escalation; the target user's own home,
+  one spawn window); disposition markers at the sites name it (the
+  `#1264 disposition:` idiom; the install backup gates carry their
+  birth-wave `#1180 disposition:` labels). A symlink to a regular file
+  passes and is read through (the accepted pre-existing shape); a
+  symlink to a FIFO refuses.
 - **Agent-home leaf reads (closed class, #1217):** three privileged
   reads classified or copied agent-home leaf content through a
   standing link with only a parent-chain gate (or none) in front: the

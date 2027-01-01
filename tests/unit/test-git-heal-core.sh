@@ -2162,6 +2162,83 @@ fi
 # guards its shape (the helper since #818 c G1).
 check_live "core: off unsets per carrier file, never git-version-dependent --global (#818 a G2)" \
     "$CORE" -qF 'config -f "$_ghouk_f" --unset core.hooksPath'
+
+# #1264: the standing-FIFO refusal across the read legs, behavioral —
+# the merged reader refuses a non-regular carrier rc 3 BEFORE anything
+# opens it (a standing FIFO blocked the root run on the git open), the
+# state word degrades to the same unknown, and off refuses with nothing
+# changed. Harness: the GH_DEV_HOME seam at a scratch home whose
+# ~/.gitconfig is a FIFO (mode 700); GH_SUDO set-and-empty keeps every
+# leg in place. #1313 a B3: there is no in-suite timeout — a hang blocks
+# a LOCAL run until killed; CI's timeout-minutes is the only red backstop.
+mkdir -p "${WORK:?}/devhome-fifo"
+mkfifo "${WORK:?}/devhome-fifo/.gitconfig"
+_ghf_rc=0
+_ghf_out="$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-fifo" GH_SUDO="" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; _ghc_dev_hooks_path dgh-fifo-dev' \
+    _ "$CORE" 2>&1)" || _ghf_rc=$?
+if [ "$_ghf_rc" -eq 3 ]; then
+    pass "core: the merged reader refuses a standing FIFO carrier rc 3 (#1264)"
+else
+    fail "core: FIFO reader leg (rc=$_ghf_rc out=$_ghf_out) (#1264)"
+fi
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-fifo" GH_SUDO="" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; _ghc_state' _ "$CORE" 2>&1)
+if [ "$_out" = unknown ]; then
+    pass "core: state unknown over a standing FIFO carrier (#1264)"
+else
+    fail "core: FIFO state leg (got $_out) (#1264)"
+fi
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-fifo" GH_SUDO="" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; ui_info() { :; }; ui_success() { :; }; \
+        ui_detail() { :; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_off' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'is not a regular file — refusing to unset'; then
+    pass "core: off refuses a standing FIFO carrier loud, nothing changed (#1264)"
+else
+    fail "core: off FIFO refusal leg (rc=$_hr_rc out=$_out) (#1264)"
+fi
+rm -rf "${WORK:?}/devhome-fifo"
+# #1264: the mixed combo — FIFO primary + REGULAR XDG carrier passes the
+# old OR-shaped gates; the both-regular refusal must fire before the
+# XDG read, and off must not unset the XDG carrier over it.
+mkdir -p "${WORK:?}/devhome-mfifo/.config/git"
+mkfifo "${WORK:?}/devhome-mfifo/.gitconfig"
+printf '[core]\n\thooksPath = %s\n' "$WORK/lib/git-heal/hooks" \
+    >"${WORK:?}/devhome-mfifo/.config/git/config"
+_hr_rc=0
+_out=$(GH_LIBDIR="$WORK/lib" GH_DEV_HOME="$WORK/devhome-mfifo" GH_SUDO="" \
+    GH_PROJECTS_CONF="$CONF" GH_LOG="$LOG" GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_AGENT_USER="$(id -un)" INSTALL_CONF="$WORK/install.conf" \
+    sh -c '. "$1"; ui_info() { :; }; ui_success() { :; }; \
+        ui_detail() { :; }; ui_error() { echo "ERR: $*" >&2; }; _git_heal_off' \
+    _ "$CORE" 2>&1) || _hr_rc=$?
+if [ "$_hr_rc" -ne 0 ] &&
+    printf '%s' "$_out" | grep -qF 'is not a regular file — refusing to unset' &&
+    [ "$(git config --file "${WORK:?}/devhome-mfifo/.config/git/config" core.hooksPath 2>/dev/null)" = "$WORK/lib/git-heal/hooks" ]; then
+    pass "core: the mixed combo (FIFO primary + regular XDG) refuses — the XDG carrier untouched (#1264)"
+else
+    fail "core: mixed-combo refusal leg (rc=$_hr_rc out=$_out) (#1264)"
+fi
+rm -rf "${WORK:?}/devhome-mfifo"
+# #1264 source pins: the reader's refusal rc, the off/on refusal rows
+# and the sweep's counted-failed arm anchor the behavioral legs above.
+check_live "core: the reader refuses a non-regular carrier rc 3 (#1264)" \
+    "$CORE" -qF 'if [ -e "$1" ] && [ ! -f "$1" ]; then'
+check_live "core: the merged reader carries the both-regular gate (#1264)" \
+    "$CORE" -qF '{ [ -e "$_ghc_dh/.gitconfig" ] && [ ! -f "$_ghc_dh/.gitconfig" ]; } ||'
+check_live "core: the on-leg names the non-regular refusal (#1264)" \
+    "$CORE" -qF 'is not a regular file — refusing to touch it'
+check_live "core: the off-leg names the non-regular refusal (#1264)" \
+    "$CORE" -qF 'is not a regular file — refusing to unset'
 # #818 b G1: the consent discipline holds for MASKED carriers — a
 # foreign value in the XDG file under a kit-owned ~/.gitconfig (the
 # merged reader says kit) must survive `off` untouched. The first
