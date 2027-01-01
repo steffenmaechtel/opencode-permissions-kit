@@ -411,9 +411,10 @@ HOME="$_save_home"
 # helper health-gates getent now — a function stub would be the gate's
 # bare-name non-verdict) — the suite never runs as root, and local
 # users must not decide the outcome (the 0.0.46a F2 class). Arms: root
-# + resolvable SUDO_USER -> developer home; root + healthy getent
-# answering empty -> $HOME (the || true capture); root + stale SUDO_USER
-# (function getent = the gate's non-verdict) -> $HOME; non-root -> $HOME.
+# + resolvable SUDO_USER -> developer home; root + gate-passing getent
+# failing rc 2 (unknown user) under pipefail -> $HOME (the || true
+# capture); root + stale SUDO_USER (function getent = the gate's
+# non-verdict) -> $HOME; non-root -> $HOME.
 _ppge_w="$(mktemp -d)"
 mkdir -p "$_ppge_w/bin"
 cat >"$_ppge_w/bin/getent" <<'EOF'
