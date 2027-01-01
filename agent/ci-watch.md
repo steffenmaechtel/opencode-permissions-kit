@@ -67,7 +67,7 @@ commit's run identity — is the assertion contract and stays in
   registration lag: GitHub can take up to about a minute after a
   push before the runs are served to the check query, so the wrapper
   opens with `sleep 90` — free on wall time, the slowest lane
-  dominates a 7-lane watch at ~6–8 minutes and the only lost case is
+  dominates a 15-lane watch at ~6–8 minutes and the only lost case is
   a lane that starts fast AND fails red inside the window (rare,
   minutes cheaper than a misdiagnosed empty list) — then up to 3
   attempts of `gh pr checks <PR> --watch --fail-fast --interval 30`
@@ -75,11 +75,14 @@ commit's run identity — is the assertion contract and stays in
   lane table to a TS-suffixed scratch log and the rc to its own
   `watch-rc-$TS.txt` file (parallel e2e logs share the TS scheme and
   never mix). Non-tty output appends the FULL lane table per
-  refresh — a 7-lane log holds the table ~8 times over a ~7-minute
+  refresh — a 15-lane log holds the table ~8 times over a ~7-minute
   watch — so the log is read from the TAIL, never whole; the lane
   table is one row per lane, so `tail -<lane-count>` is the whole
-  verdict (7 rows for today's 7 lanes — the count grows with the
-  lane set). The retry leg never fired across the pilot series
+  verdict (15 rows for today's 15 lanes — the count grows with the
+  lane set: the #1271 unit split took it from 7 to 15 while the
+  wrapper's hardcoded tail stayed 7, and the truncated read
+  understated the completed-run record, opk-agent-feedback#572).
+  The retry leg never fired across the pilot series
   (PRs #890, #891, #905, #915, #916 — every watch exited rc=0 on
   attempt 1). Canonical invocation, session scratch, background
   shell:
@@ -99,7 +102,7 @@ commit's run identity — is the assertion contract and stays in
       grep -q 'no checks reported' "$log" && { sleep 90; continue; }
       break  # real red lane or conflict — interpret, never retry
   done
-  tail -7 "$log"  # whole verdict — one row per lane, widen on growth
+  tail -15 "$log"  # whole verdict — one row per lane, widen on growth
   ```
 
   The rc capture rides `|| rc=$?` with rc zeroed first — the
