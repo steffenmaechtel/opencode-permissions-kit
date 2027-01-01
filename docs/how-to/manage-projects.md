@@ -7,16 +7,32 @@ Project roots are stored in `/etc/opencode-permissions-kit/projects.conf`
 wrapper only allows opencode to start inside one of these directories or
 their subdirectories.
 
-## Add a project directory
+## Add a project root
+
+Register the **root that holds your projects** — not each project on its
+own. One line covers every checkout below it, at any depth:
 
 ```bash
-opk config projects add /var/www/vhosts/new-project
+opk config projects add /var/www/vhosts
+```
+
+This root line is the standard setup and matches the installer's
+project-directory question: every directory below the root — present and
+future — is agent-workable, so a project cloned next month needs no extra
+step. Adding a root applies the **group baseline** (group `opencode`,
+setgid, default ACLs `g:opencode:rwx`) in one step, and the baseline's
+inheritance covers content created later below the root.
+
+Listing individual projects instead is the deliberate exception — for
+trees where you do not want the agent workable everywhere below one root:
+
+```bash
+opk config projects add /var/www/vhosts/project-a /var/www/vhosts/project-b
 ```
 
 Multiple paths at once are fine, and `~` works. System paths (`/`, `/usr`,
 `/home`, `/tmp`, …) are rejected — use a dedicated folder like
-`/var/www/vhosts` or `~/dev`. Adding a root applies the **group baseline**
-(group `opencode`, setgid, default ACLs `g:opencode:rwx`) in one step.
+`/var/www/vhosts` or `~/dev`.
 
 A project root must be a **real directory** — a path that is itself a
 symlink is refused (`projects add`, `handover`, `refresh`, `opk update`,
