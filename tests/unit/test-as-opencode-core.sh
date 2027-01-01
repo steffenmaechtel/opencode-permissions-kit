@@ -795,6 +795,10 @@ _lcf_out="$(
                 passwd) printf 'opencode:x:1000:1000::%s\n' "$_lcf_home" ;;
             esac
         }
+        # Healthy-gate stub: this drive tests the STRIPPED rendering, not
+        # the health gate (a getent SHELL FUNCTION is a bare-name
+        # non-verdict the real gate refuses; issue #1278).
+        wrapper_getent_ok() { return 0; }
         cwd_probe() {
             case "$1" in
                 "$CWD") printf unreadable ;;

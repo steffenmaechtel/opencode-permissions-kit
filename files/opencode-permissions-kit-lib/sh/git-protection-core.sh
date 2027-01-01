@@ -227,6 +227,34 @@ _gp_group() {
 # root. One hand-edited spelling class therefore ACTS under this
 # family and SKIPS under uninstall: the safe direction (under-clean,
 # loud skip row), and the mirror's own comment names the split.
+# _gp_getent_ok: absolute-value health gate over getent (issue #1278,
+# the #1205 family posture / #1120 shape): command -v output is
+# operator-influenced via PATH — only an ABSOLUTE hit feeds the
+# [ -x ] probe. A bare name (a shell function — the unit drives' stub
+# spelling) and a relative hit (a cwd-PATH element classifying against
+# THIS process's CWD) are both non-verdicts and rc 1. The named-cause
+# row renders ONCE per run (stderr, UI_SILENT-honoring like
+# _gp_devgit's rows): the consumers refuse fail-closed with their own
+# verdicts (the rc 1 root refusals, the derive's nothing-derivable,
+# the devgit hop-less degrade) and the row names the real cause the
+# first time it bites.
+_gp_getent_ok() {
+    _gpgo_bin="$(command -v getent 2>/dev/null || true)"
+    _gpgo_ok=0
+    case "$_gpgo_bin" in
+        /*) [ -x "$_gpgo_bin" ] && _gpgo_ok=1 ;;
+    esac
+    if [ "$_gpgo_ok" -eq 1 ]; then
+        return 0
+    fi
+    if [ -z "${_gp_getent_warned:-}" ] && [ "${UI_SILENT:-0}" != 1 ]; then
+        printf '%s\n' "git-protection: getent is required but not installed or not executable""\
+ — home exclusions cannot be verified; affected operations refuse" >&2
+        _gp_getent_warned=1
+    fi
+    return 1
+}
+
 _gp_root_ok() {
     _gpr_ro="$1"
     case "$_gpr_ro" in
@@ -247,6 +275,15 @@ _gp_root_ok() {
     # rc 1 form message — "/" is absolute and not malformed.
     [ -n "$_gpr_ro" ] || return 3
     if [ "${GP_CONF_RELAX:-}" != "1" ]; then
+        # Issue #1278: the home-exclusion legs below resolve through
+        # getent; the health gate refuses the line (rc 1, the generic
+        # refusal) when the binary is unusable or plantable — the
+        # literal /home/<agent> spelling alone cannot prove a relocated
+        # home, so nothing about the line is provable and it is not
+        # adopted. The gate's once-row names the real cause.
+        if ! _gp_getent_ok; then
+            return 1
+        fi
         _gpr_ah=$(getent passwd "$(_gp_agentuser)" 2>/dev/null | cut -d: -f6) ||
             true
         if [ "$_gpr_ro" = "/home/$(_gp_agentuser)" ] ||
@@ -367,6 +404,14 @@ _gp_storage_derive() {
     _gps_conf=$(_gp_conf_path)
     [ -f "$_gps_conf" ] || return 1
     _gps_agent=$(_gp_agentuser)
+    # Issue #1278: the agent-home exclusion below is getent-resolved;
+    # an unusable or plantable binary refuses the derive (rc 1, the
+    # nothing-derivable contract) — a planted answer could otherwise
+    # steer the exclusion and promote the agent home as the storage
+    # sibling. The named-cause row comes from the gate.
+    if ! _gp_getent_ok; then
+        return 1
+    fi
     _gps_ah=$(getent passwd "$_gps_agent" 2>/dev/null | cut -d: -f6) || true
     while IFS= read -r _gps_root; do
         case "$_gps_root" in '' | '#'*) continue ;; esac
@@ -1706,7 +1751,12 @@ _gp_devgit() {
                 ;;
         esac
         _gpdg_home=""
-        if [ -n "$_gpdg_user" ]; then
+        # Issue #1278: the health gate keeps the HOME= hop off a
+        # planted answer — an unusable or plantable getent leaves the
+        # home empty and the designed hop-less degrade below runs
+        # instead (its own row names the loss for the operator; the
+        # gate's once-row names the health cause precisely).
+        if [ -n "$_gpdg_user" ] && _gp_getent_ok; then
             _gpdg_home=$(getent passwd "$_gpdg_user" 2>/dev/null | cut -d: -f6) ||
                 true
         fi

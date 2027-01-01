@@ -289,6 +289,36 @@ printf '#!/bin/sh\n[ "$1" = passwd ] && [ "$2" = opencode ] && printf "opencode:
 chmod +x "$WF/stub/id" "$WF/stub/ddev" "$WF/stub/getent"
 mkdir "$WF/locked"
 
+# hostile-cwd arm (issue #1278, the #1205 posture / #1120 shape; the
+# test-install-core.sh idiom): the run happens FROM a hostile scratch
+# cwd whose bin/ carries a plain 755 getent writing a marker, PATH
+# "bin:$WF/stub:$PATH" — bin FIRST, so command -v answers the RELATIVE
+# bin/getent and the pre-fix helper would have executed it by name; the
+# stub dir second keeps the ddev resolution absolute (its own #1205
+# gate), the real PATH tail keeps every other tool reachable. The gate
+# must refuse fail-closed AND the planted binary must never EXECUTE
+# (marker-file proof).
+mkdir -p "$WF/hostile-cwd/bin"
+printf '#!/bin/sh\n: >"%s"\n' "$WF/dao-planted-marker" >"$WF/hostile-cwd/bin/getent"
+chmod 755 "$WF/hostile-cwd/bin/getent"
+_dao_hcw_rc=0
+_dao_hcw_out="$(cd "$WF/hostile-cwd" && sh -c '
+    PATH="bin:$1:$PATH"
+    export PATH
+    OPENCODE_USER=opencode
+    export OPENCODE_USER
+    sh "$2" poweroff
+' _ "$WF/stub" "$HELPER" 2>&1)" || _dao_hcw_rc=$?
+if [ "$_dao_hcw_rc" -eq 1 ] &&
+    printf '%s' "$_dao_hcw_out" | grep -qF 'getent is required but not installed' &&
+    [ ! -e "$WF/dao-planted-marker" ]; then
+    pass "hostile-cwd planted getent: fail-closed refusal, planted binary never executed (#1278)"
+else
+    fail "hostile-cwd planted getent arm drifted (rc=$_dao_hcw_rc marker=$([ -e "$WF/dao-planted-marker" ] && echo present || echo absent)) (#1278)"
+fi
+check_live "helper getent health gate: only an absolute hit feeds the probe (#1278)" \
+    "$HELPER" -Fq '/*) [ -x "$_dao_gbin" ] && _dao_gok=1 ;;'
+
 WF_OUT=$(cd "$WF" && PATH="$WF/stub:$PATH" sh "$HELPER" poweroff 2>&1) || true
 check "fallback: readable cwd keeps the directory (ddev runs right there)" \
     sh -c "printf '%s\n' \"\$1\" | grep -qF 'FAKE_DDEV_CWD:$WF'" _ "$WF_OUT"
@@ -2045,6 +2075,25 @@ if live_src "$MIGRATESH" | awk '/^_ddev_migrate_run_as\(\)/,/^}/' | grep -qF "sh
 else
     fail "fix b M3: migrate runner hops through a neutral cwd"
 fi
+# handover gate arm (issue #1278): a getent SHELL FUNCTION is a
+# bare-name non-verdict the health gate refuses — the hop is denied
+# before the by-name exec and the row names the cause (the test
+# override path never sees it: tests replace the runner wholesale).
+_dhr_gate_rc=0
+_dhr_gate_out="$(sh -c '
+    getent() { printf "x:x:1000:1000::/home/planted-answer:/bin/sh\n"; }
+    . "$1"
+    _ddev_handover_run_as someuser ddev --version
+' _ "$HANDOVERSH" 2>&1)" || _dhr_gate_rc=$?
+if [ "$_dhr_gate_rc" -eq 1 ] &&
+    printf '%s' "$_dhr_gate_out" | grep -qF "getent is required but not installed" &&
+    ! printf '%s' "$_dhr_gate_out" | grep -qF "planted-answer"; then
+    pass "handover runner: bare-name getent refuses the hop, the function never answers (#1278)"
+else
+    fail "handover runner gate arm drifted (rc=$_dhr_gate_rc out=$_dhr_gate_out) (#1278)"
+fi
+check_live "handover runner getent health gate: only an absolute hit feeds the probe (#1278)" \
+    "$HANDOVERSH" -Fq '/*) [ -x "$_dhr_gbin" ] && _dhr_gok=1 ;;'
 # Comment-strip rider (#261, the #244 g W1 class — pr-00320 b F1):
 # commented-out invocations stop counting; full-line comments only
 # (#244 h W6 residual). The combined pattern is the old pipeline's

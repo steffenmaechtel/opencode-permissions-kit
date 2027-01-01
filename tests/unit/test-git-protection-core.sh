@@ -332,7 +332,7 @@ mkdir -p "$WORK/roots/r1"
 # --- 0. every core function is defined by sourcing (#754 a B10) ---------------------
 # The three-registration-points rule (agent/gates.md): entry guard
 # (bin/opk's git_protection_cli check) + this list + the derived count.
-_defs="_gp_libdir _gp_var _gp_devuser _gp_agentuser _gp_group _gp_root_ok
+_defs="_gp_libdir _gp_var _gp_devuser _gp_agentuser _gp_group _gp_root_ok _gp_getent_ok
 _gp_conf_path _gp_storage _gp_storage_derive _gp_enabled _gp_nosym _gp_storage_init
 _gp_persist_storage
 _gp_drop_storage _gp_has_i _gp_devgit _gp_verify _gp_rollback _gp_worktrees
@@ -790,10 +790,19 @@ fi
 # remediation row misdirected the operator to GITDIR_STORAGE while the
 # conf was fine. The gate makes the empty-capture world derive NORMALLY
 # (the getent stub sits INSIDE the eval string — the seam rule: an
-# assignment prefix never reaches a conf-file reader).
+# assignment prefix never reaches a conf-file reader). Issue #1278: the
+# stub is a silent FILE on a stub PATH (absolute, the gate's healthy
+# shape) — a getent SHELL FUNCTION is a bare-name non-verdict the
+# health gate now refuses, which would flip this drive onto the gate
+# arm (rc 1, no derive).
+_m2_bin="$WORK/m2-getent-silent"
+mkdir -p "$_m2_bin"
+printf '#!/bin/sh\nexit 1\n' >"$_m2_bin/getent"
+chmod 755 "$_m2_bin/getent"
 _m2_rc=0
 _m2_out="$(_core_run '
-    getent() { :; }
+    PATH="'"$_m2_bin"':$PATH"
+    export PATH
     _gp_storage_derive
 ' stdout)" || _m2_rc=$?
 if [ "$_m2_rc" -eq 0 ] && [ "$_m2_out" = "$WORK/roots/gitdirs" ]; then
@@ -801,6 +810,92 @@ if [ "$_m2_rc" -eq 0 ] && [ "$_m2_out" = "$WORK/roots/gitdirs" ]; then
 else
     fail "storage derive empty-capture arm (rc=$_m2_rc out=$_m2_out) (#1047)"
 fi
+
+# --- issue #1278: the getent health gate ---------------------------------------
+# _gp_getent_ok (the #1205 family posture / #1120 shape): only an
+# ABSOLUTE command -v hit feeds the [ -x ] probe; a bare name (a shell
+# function) and a relative (cwd-PATH) hit are non-verdicts and rc 1.
+# The behavioral pair drives the REAL lib through _core_run: hostile-cwd
+# planted getent over _gp_root_ok (marker-file proof — the home
+# exclusions would ride a planted answer) and the bare-name function
+# stub. GP_CONF_RELAX is UNSET inside the eval string (the harness
+# default relaxes exactly the arms the gate guards; the seam rule).
+_gp_hcw="$WORK/gp-hostile-cwd"
+mkdir -p "$_gp_hcw/bin" "$WORK/roots/r1278"
+printf '#!/bin/sh\n: >"%s"\n' "$WORK/gp-planted-marker" >"$_gp_hcw/bin/getent"
+chmod 755 "$_gp_hcw/bin/getent"
+_gp_hcw_rc=0
+_gp_hcw_out="$(_core_run '
+    unset GP_CONF_RELAX
+    cd "'$_gp_hcw'" || exit 95
+    PATH="bin:$PATH"
+    export PATH
+    _gp_root_ok "'"$WORK"'/roots/r1278"
+' merged)" || _gp_hcw_rc=$?
+if [ "$_gp_hcw_rc" -eq 1 ] &&
+    printf '%s' "$_gp_hcw_out" | grep -qF 'getent is required but not installed' &&
+    [ ! -e "$WORK/gp-planted-marker" ]; then
+    pass "hostile-cwd planted getent: root_ok refuses, planted binary never executed (#1278)"
+else
+    fail "hostile-cwd planted getent arm drifted (rc=$_gp_hcw_rc out=$_gp_hcw_out marker=$([ -e "$WORK/gp-planted-marker" ] && echo present || echo absent)) (#1278)"
+fi
+_gp_bare_rc=0
+_gp_bare_out="$(_core_run '
+    unset GP_CONF_RELAX
+    getent() { printf "x:x:1000:1000::/home/planted-answer:/bin/sh\n"; }
+    _gp_root_ok "'"$WORK"'/roots/r1278"
+' merged)" || _gp_bare_rc=$?
+if [ "$_gp_bare_rc" -eq 1 ] &&
+    printf '%s' "$_gp_bare_out" | grep -qF 'getent is required but not installed' &&
+    ! printf '%s' "$_gp_bare_out" | grep -qF 'planted-answer'; then
+    pass "bare-name getent (shell function): the non-verdict refuses, the function never answers (#1278)"
+else
+    fail "bare-name getent arm drifted (rc=$_gp_bare_rc out=$_gp_bare_out) (#1278)"
+fi
+# derive gate arm: an unusable getent refuses the derive (rc 1, the
+# nothing-derivable contract) instead of deriving past an unprovable
+# agent-home exclusion — the M2 twin above pins the healthy-getent side.
+_gp_derive_rc=0
+_gp_derive_out="$(_core_run '
+    getent() { :; }
+    _gp_storage_derive
+' merged)" || _gp_derive_rc=$?
+if [ "$_gp_derive_rc" -eq 1 ] &&
+    printf '%s' "$_gp_derive_out" | grep -qF 'getent is required but not installed'; then
+    pass "storage derive: an unusable getent refuses the derive with the named cause (#1278)"
+else
+    fail "storage derive gate arm drifted (rc=$_gp_derive_rc out=$_gp_derive_out) (#1278)"
+fi
+# devgit gate arm: the staged A11 harness (id answers 0, sudo records)
+# plus a getent SHELL FUNCTION — the bare-name non-verdict leaves the
+# home empty and the designed hop-less arm runs; the once-row names the
+# health cause, the hop-less row names the loss, and the recorded sudo
+# argv carries NO env HOME= hop.
+_gp_dg_stage "${WORK:?}/a11/bin-gate" ''
+rm -f "${WORK:?}/a11/sudo1278.log"
+printf 'DEFAULT_USER=gpdev\nVERSION=9.9.9\n' >"${WORK:?}/a11/gate.conf"
+_gp_dgg_rc=0
+_gp_dgg_out="$(_core_run "
+    getent() { :; }
+    PATH=\"${WORK:?}/a11/bin-gate:\$PATH\"
+    export PATH
+    GP_DG_SUDO_LOG=\"${WORK:?}/a11/sudo1278.log\"
+    GP_INSTALL_CONF=\"${WORK:?}/a11/gate.conf\"
+    export GP_DG_SUDO_LOG GP_INSTALL_CONF
+    _gp_devgit -C \"${WORK:?}/roots/r1278\" status --porcelain
+" merged)" || _gp_dgg_rc=$?
+_gp_dgg_sudo="$(cat "${WORK:?}/a11/sudo1278.log" 2>/dev/null || true)"
+if [ "$_gp_dgg_rc" -eq 0 ] &&
+    printf '%s' "$_gp_dgg_out" | grep -qF 'getent is required but not installed' &&
+    printf '%s' "$_gp_dgg_out" | grep -qF 'cannot resolve the home of' &&
+    printf '%s' "$_gp_dgg_sudo" | grep -qF -- '-u' &&
+    ! printf '%s' "$_gp_dgg_sudo" | grep -qF 'env'; then
+    pass "devgit: unusable getent takes the hop-less degrade, no env HOME hop, causes named (#1278)"
+else
+    fail "devgit gate arm drifted (rc=$_gp_dgg_rc sudo=$_gp_dgg_sudo out=$_gp_dgg_out) (#1278)"
+fi
+check_live "the _gp_getent_ok helper carries the absolute-value shape (#1278)" \
+    "$CORE" -Fq '/*) [ -x "$_gpgo_bin" ] && _gpgo_ok=1 ;;'
 
 printf 'GITDIR_STORAGE=%s\n' "$WORK/elsewhere" >"$IC.tmp"
 mv "$IC.tmp" "$IC"

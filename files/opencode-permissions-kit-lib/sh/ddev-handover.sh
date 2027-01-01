@@ -704,6 +704,25 @@ ddev_type_settings_dirs() {
 _ddev_handover_run_as() {
     _dhr_u="$1"
     shift
+    # Health gate BEFORE the by-name resolution (issue #1278, the
+    # #1205 family posture / #1120 absolute-value shape): only an
+    # ABSOLUTE command -v hit feeds the [ -x ] probe; a bare name (a
+    # shell function/builtin) and a relative hit (a cwd-PATH element
+    # classifying against THIS process's CWD) are both non-verdicts
+    # and refuse this hop fail-closed, so a cwd-planted bin/getent on
+    # a hostile PATH never executes and its answer never feeds HOME.
+    # The refusal row is best-effort: the production caller discards
+    # output and maps the rc to its own degrade arm.
+    _dhr_gbin="$(command -v getent 2>/dev/null || true)"
+    _dhr_gok=0
+    case "$_dhr_gbin" in
+        /*) [ -x "$_dhr_gbin" ] && _dhr_gok=1 ;;
+    esac
+    if [ "$_dhr_gok" -eq 0 ]; then
+        printf '%s\n' "ddev-handover: getent is required but not installed or not executable""\
+ — the $_dhr_u home hop is refused" >&2
+        return 1
+    fi
     _dhr_h=$(getent passwd "$_dhr_u" 2>/dev/null | cut -d: -f6 || true)
     [ -n "$_dhr_h" ] || return 1
     # pr-309 b M2: the hop runs ddev from / — sudo preserves the caller's

@@ -73,7 +73,7 @@ _defs="prompt_yn run_q un_rc_q un_opencode_user_gate un_developer_user_gate un_c
 un_sudoers_remove un_wrapper_remove un_cli_remove un_xdg_open_remove
 un_tui_plugins_remove un_wsl_bridge_remove un_git_heal_remove
 _un_gh_cfgread _un_gh_cfgunset _un_sd_as un_safe_directory_remove
-un_git_protection_remove un_library_remove
+_un_getent_ok un_git_protection_remove un_library_remove
 un_umask_remove
 un_group_membership_remove un_projects_revert un_config_dirs_remove
 un_audit_log_remove un_user_remove _un_revert_chown _un_show un_link_owned"
@@ -4873,6 +4873,10 @@ _tui_run() { # <dev_home_sane-rc> — runs the REAL loop body; the un_rc_q
             *) dev_home_sane() { return 1; } ;;
         esac
         getent() { case "$1" in passwd) printf "x:x:1000:1000::%s:/bin/sh\n" "$ESC_HOME" ;; *) return 2 ;; esac; }
+        # The drives test the loop rendering, not the health gate — the
+        # gate rides as its healthy no-op (a getent SHELL FUNCTION is a
+        # bare-name non-verdict the real gate refuses; issue #1278).
+        _un_getent_ok() { return 0; }
         YELLOW=""; NC=""
         DEFAULT_USER="untest-dev1075"
         OPENCODE_USER="opencode"
@@ -4930,6 +4934,10 @@ _tui_d="$(sh -c '
     agent_home_sane() { return 1; }
     dev_home_sane() { return 1; }
     getent() { :; }
+    # Healthy-gate stub: this drive tests the empty-capture skip arm,
+    # not the health gate (a getent SHELL FUNCTION is a bare-name
+    # non-verdict the real gate refuses; issue #1278).
+    _un_getent_ok() { return 0; }
     YELLOW=""; NC=""
     DEFAULT_USER="untest-dev1075"
     OPENCODE_USER="opencode"
@@ -4951,6 +4959,97 @@ check_live "tui plugin loop rows render the twin — chain arms (row pin, wrap-g
     "$LIB" -Fq 'the chain to $_un_dir_disp contains a symlink'
 check_live "tui plugin loop rows render the twin — plugins leaf (row pin, wrap-grepped; #1075 pr 2)" \
     "$LIB" -Fq '$_un_dir_disp/plugins is a symlink'
+
+# --- issue #1278: the uninstall getent health gate -----------------------------
+# _un_getent_ok (the #1205 family posture / #1120 shape): only an
+# ABSOLUTE command -v hit feeds the [ -x ] probe; a bare name (a shell
+# function) and a relative (cwd-PATH) hit are non-verdicts and rc 1.
+# The behavioral pair drives the REAL lib: hostile-cwd planted getent
+# over un_projects_revert (marker-file proof — the revert loop's home
+# exclusions would ride a planted answer) and the bare-name function
+# stub (the tui skip arm's gate twin joins the drive family). The
+# section refuses into its own designed skip family, nothing acts. The
+# conf carries ONE scratch line so the loop body — and with it the
+# by-name exec the gate guards — is reachable: the marker leg then
+# discriminates live (a gate that always passes sends the planted
+# binary into the loop, marker=present), never a vacuous-true row.
+_un_hcw="$WORK/un-hostile-cwd"
+mkdir -p "$_un_hcw/bin"
+printf '#!/bin/sh\n: >"%s"\n' "$WORK/un-planted-marker" >"$_un_hcw/bin/getent"
+chmod 755 "$_un_hcw/bin/getent"
+printf '%s\n' "$WORK" >"$WORK/un-revert-conf"
+_un_hcw_rc=0
+_un_hcw_out="$(cd "$_un_hcw" && sh -c '
+    PATH="bin:$PATH"
+    export PATH
+    log() { :; }
+    OPENCODE_USER="opencode"
+    DEFAULT_USER="untest-dev1278"
+    UN_DEV_GROUP=""
+    UNINSTALL_PROJECTS_CONF="$1"
+    export OPENCODE_USER DEFAULT_USER UN_DEV_GROUP UNINSTALL_PROJECTS_CONF
+    . "$2"
+    un_projects_revert
+' _ "$WORK/un-revert-conf" "$LIB" 2>&1)" || _un_hcw_rc=$?
+if [ "$_un_hcw_rc" -eq 0 ] &&
+    printf '%s' "$_un_hcw_out" | grep -qF 'project revert skipped — getent is missing or not executable' &&
+    [ ! -e "$WORK/un-planted-marker" ]; then
+    pass "hostile-cwd planted getent: revert section refuses, planted binary never executed (#1278)"
+else
+    fail "hostile-cwd planted getent arm drifted (rc=$_un_hcw_rc marker=$([ -e "$WORK/un-planted-marker" ] && echo present || echo absent)) (#1278)"
+fi
+_un_bare_out="$(sh -c '
+    getent() { printf "x:x:1000:1000::/home/planted-answer:/bin/sh\n"; }
+    log() { :; }
+    OPENCODE_USER="opencode"
+    DEFAULT_USER="untest-dev1278"
+    UN_DEV_GROUP=""
+    UNINSTALL_PROJECTS_CONF="'"$WORK"'/un-revert-conf"
+    export OPENCODE_USER DEFAULT_USER UN_DEV_GROUP UNINSTALL_PROJECTS_CONF
+    . "$1"
+    un_projects_revert
+' _ "$LIB" 2>&1)"
+if printf '%s' "$_un_bare_out" | grep -qF 'project revert skipped — getent is missing or not executable' &&
+    ! printf '%s' "$_un_bare_out" | grep -qF 'planted-answer'; then
+    pass "bare-name getent (shell function): the non-verdict refuses, the function never answers (#1278)"
+else
+    fail "bare-name getent arm drifted (out=$_un_bare_out) (#1278)"
+fi
+# drive E: the tui skip arm's gate twin — the same harness as drive D,
+# no healthy-gate stub: the getent function stub is a bare-name
+# non-verdict, the section joins its skip family with the named cause
+# and the agent entry still walks (the chain WARNING is the proof).
+_tui_e="$(sh -c '
+    log() { printf "log: %s\n" "$*"; }
+    un_rc_q() { return 0; }
+    agent_home_sane() { return 1; }
+    dev_home_sane() { return 1; }
+    getent() { printf "x:x:1000:1000::/home/planted-answer:/bin/sh\n"; }
+    YELLOW=""; NC=""
+    DEFAULT_USER="untest-dev1075"
+    OPENCODE_USER="opencode"
+    eval "$1"
+    un_tui_plugins_remove
+' _ "$_tui_fn" 2>&1)"
+if printf '%s\n' "$_tui_e" | grep -qF 'developer config cleanup skipped — getent is missing or not executable' &&
+    printf '%s\n' "$_tui_e" | grep -qF 'WARNING: the chain to /home/opencode/.config/opencode contains a symlink' &&
+    ! printf '%s\n' "$_tui_e" | grep -qF 'planted-answer'; then
+    pass "tui plugin loop: bare-name getent joins the skip family, agent entry still runs (#1278)"
+else
+    fail "tui plugin loop drive E broken (out=$(printf '%s\n' "$_tui_e" | tr -d '\000-\037\177')) (#1278)"
+fi
+# construct pins, span-scoped per site (extract_func keeps the needle
+# off the pin's own argument line — the self-match rule): every site's
+# gate line sits inside its own function span.
+for _ung_site in un_tui_plugins_remove un_git_heal_remove un_safe_directory_remove un_projects_revert; do
+    if extract_func "$LIB" "$_ung_site" | grep -qF '_un_getent_ok'; then
+        pass "getent health gate present in $_ung_site (#1278)"
+    else
+        fail "getent health gate missing in $_ung_site (#1278)"
+    fi
+done
+check_live "the _un_getent_ok helper carries the absolute-value shape (#1278)" \
+    "$LIB" -Fq '/*) [ -x "$_ungo_bin" ] && _ungo_ok=1 ;;'
 
 # --- #1076 pr 1: the echo-row family drive (shared construct) --------------------
 # $_un_partial is a comma+space joined list of kit-defined step labels (the
@@ -5086,10 +5185,10 @@ check_live "legacy helper symlink removal WARN renders the twin (row pin, #1088 
 check_live "agents-backup [DRY] paste-me row renders the twins (row pin, #1088 a Q4)" \
     "$LIB" -Fq "sudo mkdir -m 700 '\$_un_ag_dir_disp'"
 _ghdir_disp_n="$(live_src "$LIB" | grep -cF 'prints $_un_gh_dir_disp, unset it' || true)"
-if [ "$_ghdir_disp_n" = 2 ]; then
-    pass "both gh_dir degrade hints render the twin (count pin 2, #1088 a Q4)"
+if [ "$_ghdir_disp_n" = 3 ]; then
+    pass "all three gh_dir degrade hints render the twin (count pin 3, #1088 a Q4 + #1278 gate arm)"
 else
-    fail "gh_dir degrade hints: $_ghdir_disp_n of 2 carry the twin spelling (#1088 a Q4)"
+    fail "gh_dir degrade hints: $_ghdir_disp_n of 3 carry the twin spelling (#1088 a Q4, #1278)"
 fi
 
 # --- #1088 b Q1/Q2 + #1088 c C1: pins for fix wave a's own mechanisms -----------

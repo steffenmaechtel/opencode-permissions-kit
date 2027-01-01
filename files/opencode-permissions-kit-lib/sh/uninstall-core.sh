@@ -578,6 +578,25 @@ un_xdg_open_remove() {
     fi
 }
 
+# _un_getent_ok: absolute-value health gate over getent (issue #1278,
+# the #1205 family posture / #1120 shape): command -v output is
+# operator-influenced via PATH — only an ABSOLUTE hit feeds the
+# [ -x ] probe. A bare name (a shell function — the unit drives' stub
+# spelling) and a relative hit (a cwd-PATH element classifying against
+# THIS process's CWD) are both non-verdicts and rc 1. Every uninstall
+# getent consumer probes before its by-name exec and joins its own
+# section's designed skip family with the named cause — the cleanup
+# stays reachable on a broken host, and nothing acts on a planted
+# answer.
+_un_getent_ok() {
+    _ungo_bin="$(command -v getent 2>/dev/null || true)"
+    _ungo_ok=0
+    case "$_ungo_bin" in
+        /*) [ -x "$_ungo_bin" ] && _ungo_ok=1 ;;
+    esac
+    [ "$_ungo_ok" -eq 1 ]
+}
+
 # opencode 2.x plugin registration removal section.
 un_tui_plugins_remove() {
     # opencode 2.x (issue #80): drop the kit's plugin registration before the
@@ -587,22 +606,35 @@ un_tui_plugins_remove() {
     if [ -x /usr/local/lib/opencode-permissions-kit/py/tui-register.py ]; then
         # Developer home via getent, REQUIRED (issue #1047): no
         # /home/<name> guess — the cleanup would sweep a guessed
-        # directory. An unresolvable home (below) and a gate-emptied
-        # DEFAULT_USER (#857 a F17) are the two loud recorded skips (the
-        # un_developer_user_gate contract); the agent's own entry still
+        # directory. Three loud recorded skips (the
+        # un_developer_user_gate contract; the unresolvable-home arm
+        # below): a gate-emptied DEFAULT_USER (#857 a F17), an
+        # unresolvable home, and — issue #1278 — an unprovable getent
+        # (the health gate): the resolution never executes behind an
+        # unusable or planted binary, and the agent's own entry still
         # runs.
-        _un_dev_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+        _un_dev_home=""
         _un_dev_skip=0
-        if [ -z "${DEFAULT_USER:-}" ]; then
-            _un_dev_skip=1
-            echo "WARN: developer config cleanup skipped — developer name unresolvable ('')" >&2
-            log "dev config cleanup skipped: DEFAULT_USER unresolvable"
-        elif [ -z "$_un_dev_home" ]; then
-            echo "WARN: developer config cleanup skipped — home of '$DEFAULT_USER' unresolvable""\
- (getent missing/broken or no passwd entry)" >&2
+        if ! _un_getent_ok; then
+            echo "WARN: developer config cleanup skipped — getent is missing or not executable""\
+ (the home cannot be resolved safely)" >&2
             echo "      install the getent provider (Debian/Ubuntu: the libc-bin package)""\
  and re-run the uninstall to remove their config" >&2
-            log "dev config cleanup skipped: no resolvable home for $DEFAULT_USER"
+            log "dev config cleanup skipped: getent missing or broken"
+            _un_dev_skip=1
+        else
+            _un_dev_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
+            if [ -z "${DEFAULT_USER:-}" ]; then
+                _un_dev_skip=1
+                echo "WARN: developer config cleanup skipped — developer name unresolvable ('')" >&2
+                log "dev config cleanup skipped: DEFAULT_USER unresolvable"
+            elif [ -z "$_un_dev_home" ]; then
+                echo "WARN: developer config cleanup skipped — home of '$DEFAULT_USER' unresolvable""\
+ (getent missing/broken or no passwd entry)" >&2
+                echo "      install the getent provider (Debian/Ubuntu: the libc-bin package)""\
+ and re-run the uninstall to remove their config" >&2
+                log "dev config cleanup skipped: no resolvable home for $DEFAULT_USER"
+            fi
         fi
         for _un_dir in "/home/$OPENCODE_USER/.config/opencode" "$_un_dev_home/.config/opencode"; do
             # Display twin (#1075 Tier A pr 2): the WARNING rows below render
@@ -883,6 +915,18 @@ un_git_heal_remove() {
         # touch /home) — never set in production, the GH_DEV_HOME shape
         # (#834 a S3: the shipped-side disclosure its siblings carry).
         _un_gh_home="$UN_GH_DEV_HOME"
+    elif ! _un_getent_ok; then
+        # Issue #1278: the health gate refuses before the by-name exec
+        # — a cwd-planted bin/getent on a hostile PATH never answers,
+        # the gitconfig stays untouched, the cause is named. The
+        # skip-with-hints arm keeps the section's designed shape (the
+        # empty-capture arm below).
+        echo "WARN: getent is missing or not executable — cannot address their gitconfig safely." >&2
+        echo "      as the developer, if 'git config --global core.hooksPath' still" >&2
+        printf '%s\n' "      prints $_un_gh_dir_disp, unset it (--unset, or -f per file," >&2
+        echo "      ~/.gitconfig and ~/.config/git/config)" >&2
+        log "git heal hooks: getent missing or broken — gitconfig untouched"
+        return 0
     else
         _un_gh_home="$(getent passwd "$DEFAULT_USER" 2>/dev/null | cut -d: -f6 || true)"
     fi
@@ -1173,6 +1217,16 @@ un_safe_directory_remove() {
         # UN_SD_AGENT_HOME: the unit-suite home override (sandbox: never
         # touch /home) — the UN_GH_DEV_HOME shape (#834 a S3).
         _un_sd_home="$UN_SD_AGENT_HOME"
+    elif ! _un_getent_ok; then
+        # Issue #1278: the health gate refuses before the by-name exec
+        # — a cwd-planted bin/getent on a hostile PATH never answers,
+        # the safe.directory unsets stay untouched, the cause is named.
+        printf '%s\n' "WARN: getent is missing or not executable — no safe home for $OPENCODE_USER,""\
+ cannot address their gitconfig." >&2
+        printf "      as %s, if 'git config --global --get-all safe.directory' still\n" "$OPENCODE_USER" >&2
+        printf "      prints '*', remove it: git config --global --unset-all safe.directory '%s'\n" '^\*$' >&2
+        log "git safe.directory: getent missing or broken — gitconfig untouched"
+        return 0
     else
         _un_sd_home="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
     fi
@@ -2003,6 +2057,22 @@ un_projects_revert() {
     # revert argv (the argv-gate class routes to #886, not this render
     # arm), so the display copies instead of sanitizing in place.
     _un_devgrp_disp="$(printf '%s' "${UN_DEV_GROUP:-}" | tr -c 'A-Za-z0-9_.-' '?')"
+    # Issue #1278: the loop's agent-home and whole-home refusal legs
+    # resolve homes through getent — the health gate refuses the WHOLE
+    # section when the binary is unusable or plantable, because a
+    # planted answer would defeat the very refusals that keep the
+    # root-run revert ops off the agent and developer homes (the
+    # literal /home/$OPENCODE_USER spelling alone cannot cover a
+    # relocated home, and the running dev's $HOME fallback cannot
+    # either). Fail-closed: nothing reverts, the cause is named.
+    if ! _un_getent_ok; then
+        echo "WARN: project revert skipped — getent is missing or not executable; the root list""\
+ cannot be checked against the agent and developer homes" >&2
+        echo "      install the getent provider (Debian/Ubuntu: the libc-bin package)""\
+ and re-run the uninstall" >&2
+        log "project revert skipped: getent missing or broken"
+        return 0
+    fi
     while IFS= read -r root; do
         [ -z "$root" ] && continue
         # Render strip (issue #1012 a A8, the #846 idiom): every echo row

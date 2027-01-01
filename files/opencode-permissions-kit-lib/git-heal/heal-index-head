@@ -251,8 +251,26 @@ _gh_dev="$(sed -n 's/^DEFAULT_USER=//p' \
 case "$_gh_dev" in
     *[!A-Za-z0-9_.-]* | [.-]* | *[.]) _gh_dev="" ;;
 esac
+# Issue #1278: the absolute-value health gate over getent (the #1205
+# family posture) — probed ONCE at flow level; the verdict flags both
+# home-exclusion consumers below. command -v output is operator-
+# influenced via PATH: only an ABSOLUTE hit feeds the [ -x ] probe; a
+# bare name (a shell function) and a relative hit (a cwd-PATH element
+# classifying against THIS CWD) are non-verdicts and leave the flag
+# failed, so a cwd-planted bin/getent on a hostile PATH never executes
+# — neither at the dev-home resolution here nor at _gh_root_ok's
+# per-line agent-home arm. The hook stays skip-shaped (never an exit):
+# the row names the cause once, the conf lines refuse unproven.
+_gh_getent_bin="$(command -v getent 2>/dev/null || true)"
+_gh_getent_ok=0
+case "$_gh_getent_bin" in
+    /*) [ -x "$_gh_getent_bin" ] && _gh_getent_ok=1 ;;
+esac
+if [ "$_gh_getent_ok" -ne 1 ]; then
+    say "getent is missing or not executable — home exclusions cannot be verified; conf lines are refused"
+fi
 _gh_devhome="${GH_DEV_HOME:-}"
-if [ -z "$_gh_devhome" ] && [ -n "$_gh_dev" ]; then
+if [ "$_gh_getent_ok" -eq 1 ] && [ -z "$_gh_devhome" ] && [ -n "$_gh_dev" ]; then
     _gh_devhome="$(getent passwd "$_gh_dev" 2>/dev/null | cut -d: -f6 || true)"
 fi
 
@@ -321,6 +339,14 @@ _gh_root_ok() {
         return 1
     }
     if [ "${GH_CONF_RELAX:-}" != "1" ]; then
+        # Issue #1278: the health gate flag from the flow level — the
+        # home-exclusion legs resolve through getent, and an unusable
+        # or plantable binary leaves them unprovable, so the line
+        # refuses (the hook-safe loud skip, never an exit).
+        if [ "$_gh_getent_ok" -ne 1 ]; then
+            say "skip (conf): getent unusable — home exclusions unprovable: $_gh_ro"
+            return 1
+        fi
         _gh_ah=$(getent passwd "$_gh_agent" 2>/dev/null | cut -d: -f6) || true
         if [ "$_gh_ro" = "/home/$_gh_agent" ] ||
             { [ -n "$_gh_ah" ] && [ "$_gh_ro" = "$_gh_ah" ]; }; then

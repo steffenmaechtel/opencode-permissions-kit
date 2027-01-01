@@ -430,6 +430,60 @@ else
     fail "heal: worktree-shape arm (rc=$_hr_rc out=$_hr_out)"
 fi
 
+# --- 2b. issue #1278: the getent health gates ------------------------------------
+# The hook's flow-level flag and the core's _ghc_getent_ok (the #1205
+# family posture / #1120 shape): only an ABSOLUTE command -v hit feeds
+# the [ -x ] probe; a bare name (a shell function) and a relative
+# (cwd-PATH) hit are non-verdicts. Behavioral legs: the hook driven FROM
+# a hostile scratch cwd (planted bin/getent writing a marker — the
+# pre-fix flow would have executed it at the dev-home resolution and at
+# _gh_root_ok's per-line arm) and the core functions under a bare-name
+# stub (the designed degrade arms fire, the once-row names the cause).
+mkdir -p "$WORK/gh-hostile/bin"
+printf '#!/bin/sh\n: >"%s"\n' "$WORK/gh-planted-marker" >"$WORK/gh-hostile/bin/getent"
+chmod 755 "$WORK/gh-hostile/bin/getent"
+git -C "$WORK" init -q -b main gh1278-repo 2>/dev/null
+git -C "$WORK/gh1278-repo" -c user.email=t@e -c user.name=t commit -q --allow-empty -m x 2>/dev/null
+_gh_hcw_rc=0
+_gh_hcw_out="$(cd "$WORK/gh-hostile" && env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+    GH_PROJECTS_CONF="$CONF" PATH="bin:$PATH" sh "$HEAL" "$WORK/gh1278-repo/.git" 2>&1)" || _gh_hcw_rc=$?
+if printf '%s' "$_gh_hcw_out" | grep -qF 'getent is missing or not executable' &&
+    [ ! -e "$WORK/gh-planted-marker" ]; then
+    pass "heal hook: hostile-cwd planted getent is flagged at flow level, never executed (#1278)"
+else
+    fail "heal hook hostile-cwd arm drifted (rc=$_gh_hcw_rc out=$_gh_hcw_out marker=$([ -e "$WORK/gh-planted-marker" ] && echo present || echo absent)) (#1278)"
+fi
+_ghc_bare_rc=0
+_ghc_bare_err="$WORK/ghc-bare.err"
+_ghc_bare_home="$(sh -c '
+    getent() { printf "x:x:1000:1000::/home/planted-answer:/bin/sh\n"; }
+    . "$1"
+    _ghc_devhome ghdev1278
+' _ "$CORE" 2>"$_ghc_bare_err")" || _ghc_bare_rc=$?
+if [ "$_ghc_bare_rc" -eq 0 ] && [ -z "$_ghc_bare_home" ] &&
+    grep -qF 'getent is required but not installed' "$_ghc_bare_err" &&
+    ! grep -qF 'planted-answer' "$_ghc_bare_err"; then
+    pass "devhome: bare-name getent answers EMPTY on stdout, the once-row names the cause on stderr (#1278)"
+else
+    fail "devhome bare-name arm drifted (rc=$_ghc_bare_rc home=$_ghc_bare_home err=$(cat "$_ghc_bare_err")) (#1278)"
+fi
+_ghc_root_rc=0
+_ghc_root_out="$(sh -c '
+    getent() { :; }
+    . "$1"
+    unset GH_CONF_RELAX
+    _ghc_root_ok "'"$WORK"'/gh1278-repo/.git"
+' _ "$CORE" 2>&1)" || _ghc_root_rc=$?
+if [ "$_ghc_root_rc" -eq 1 ] && printf '%s' "$_ghc_root_out" | grep -qF 'getent is required but not installed'; then
+    pass "root_ok: bare-name getent refuses the line with the named cause (#1278)"
+else
+    fail "root_ok gate arm drifted (rc=$_ghc_root_rc out=$_ghc_root_out) (#1278)"
+fi
+check_live "the _ghc_getent_ok helper carries the absolute-value shape (#1278)" \
+    "$CORE" -Fq '/*) [ -x "$_ghcgo_bin" ] && _ghcgo_ok=1 ;;'
+check_live "the hook flow-level gate carries the absolute-value shape (#1278)" \
+    "$HEAL" -Fq '/*) [ -x "$_gh_getent_bin" ] && _gh_getent_ok=1 ;;'
+
 # --- 3. heal-index-head: operand skips + success + failure arms --------------------
 
 git -C "$WORK" init -q -b main repo3 2>/dev/null

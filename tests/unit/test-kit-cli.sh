@@ -3415,6 +3415,35 @@ else
     fail "ddev-hosts re-exec resolves HOME via getent (0.0.43b W1, #1047)"
 fi
 
+# issue #1278: the re-exec arm's getent health gate — behavioral over
+# the SHIPPED bytes via a content-anchored extraction span (the CLI arm
+# itself is root-gated, unreachable for the unprivileged suite; the
+# extracted statements run from a hostile scratch cwd whose bin/ plants
+# a marker-writing getent — command -v answers the RELATIVE bin/getent
+# and the pre-fix arm would have executed it by name).
+_kitg_span="$(sed -n '/_kitg_bin="\$(command -v getent/,/^            fi$/p' "$BIN/opk")"
+mkdir -p "$WORK/kitg-hostile/bin"
+printf '#!/bin/sh\n: >"%s"\n' "$WORK/kitg-planted-marker" >"$WORK/kitg-hostile/bin/getent"
+chmod 755 "$WORK/kitg-hostile/bin/getent"
+printf '%s\n' "$_kitg_span" >"$WORK/kitg-gate.sh"
+_kitg_rc=0
+_kitg_out="$(cd "$WORK/kitg-hostile" && sh -c '
+    ui_error() { printf "  error    %s\n" "$*"; }
+    PATH="bin:$PATH"
+    export PATH
+    . "$1"
+' _ "$WORK/kitg-gate.sh" 2>&1)" || _kitg_rc=$?
+if [ -n "$_kitg_span" ] &&
+    [ "$_kitg_rc" -eq 1 ] &&
+    printf '%s' "$_kitg_out" | grep -qF 'getent is required but not installed' &&
+    [ ! -e "$WORK/kitg-planted-marker" ]; then
+    pass "opk ddev-hosts re-exec gate: hostile-cwd planted getent refuses, never executed (#1278)"
+else
+    fail "opk ddev-hosts re-exec gate arm drifted (rc=$_kitg_rc span=${#_kitg_span} marker=$([ -e "$WORK/kitg-planted-marker" ] && echo present || echo absent)) (#1278)"
+fi
+check_live "opk ddev-hosts re-exec getent health gate: only an absolute hit feeds the probe (#1278)" \
+    "$BIN/opk" -Fq '/*) [ -x "$_kitg_bin" ] && _kitg_ok=1 ;;'
+
 # --- damaged-library fallback ui_confirm (issue #187 C) -------------------------
 # The fallback definition in bin/opk exists only for a damaged library
 # (sh/ui.sh missing) — extract it and run it standalone under a real

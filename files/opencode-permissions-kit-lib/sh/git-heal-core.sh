@@ -105,11 +105,47 @@ _ghc_agentuser() {
     printf '%s' "${_ghc_au:-opencode}"
 }
 
+# _ghc_getent_ok: absolute-value health gate over getent (issue #1278,
+# the #1205 family posture / #1120 shape — the _gp_getent_ok twin):
+# command -v output is operator-influenced via PATH — only an ABSOLUTE
+# hit feeds the [ -x ] probe. A bare name (a shell function — the unit
+# drives' stub spelling) and a relative hit (a cwd-PATH element
+# classifying against THIS process's CWD) are both non-verdicts and
+# rc 1. The named-cause row renders ONCE per run (stderr,
+# UI_SILENT-honoring): the consumers refuse fail-closed with their own
+# verdicts (_ghc_root_ok's rc 1, _ghc_devhome's empty answer and its
+# callers' designed empty-home arms) and the row names the real cause
+# the first time it bites.
+_ghc_getent_ok() {
+    _ghcgo_bin="$(command -v getent 2>/dev/null || true)"
+    _ghcgo_ok=0
+    case "$_ghcgo_bin" in
+        /*) [ -x "$_ghcgo_bin" ] && _ghcgo_ok=1 ;;
+    esac
+    if [ "$_ghcgo_ok" -eq 1 ]; then
+        return 0
+    fi
+    if [ -z "${_ghc_getent_warned:-}" ] && [ "${UI_SILENT:-0}" != 1 ]; then
+        printf '%s\n' "git-heal: getent is required but not installed or not executable""\
+ — home exclusions cannot be verified; affected operations refuse" >&2
+        _ghc_getent_warned=1
+    fi
+    return 1
+}
+
 # _ghc_devhome <devuser>: home via getent (relocated homes included).
 # GH_DEV_HOME is the unit-suite override (sandbox: never touch /home).
 _ghc_devhome() {
     if [ -n "${GH_DEV_HOME:-}" ]; then
         printf '%s' "$GH_DEV_HOME"
+        return 0
+    fi
+    # Issue #1278: the health gate keeps the by-name exec off a planted
+    # binary; an unusable getent answers EMPTY (rc 0) so every caller's
+    # designed empty-home arm fires — the same contract the
+    # missing-user case has always had, now also covering the
+    # planted-binary window. The gate's once-row names the cause.
+    if ! _ghc_getent_ok; then
         return 0
     fi
     getent passwd "$1" 2>/dev/null | cut -d: -f6 || true
@@ -429,6 +465,14 @@ _ghc_root_ok() {
     # form message — "/" is absolute and not malformed (#674 b D1).
     [ -n "$_ghc_ro" ] || return 3
     if [ "${GH_CONF_RELAX:-}" != "1" ]; then
+        # Issue #1278: the home-exclusion legs below resolve through
+        # getent; the health gate refuses the line (rc 1) when the
+        # binary is unusable or plantable — the literal /home/<agent>
+        # spelling alone cannot prove a relocated home, so the line is
+        # not provably safe. The gate's once-row names the real cause.
+        if ! _ghc_getent_ok; then
+            return 1
+        fi
         _ghc_ah=$(getent passwd "$(_ghc_agentuser)" 2>/dev/null | cut -d: -f6) ||
             true
         if [ "$_ghc_ro" = "/home/$(_ghc_agentuser)" ] ||
