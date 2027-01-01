@@ -1759,6 +1759,15 @@ _gp_devgit() {
                 printf "git-protection: cannot resolve the home of '%s' (getent missing/broken""\
  or no passwd entry) — git runs without the HOME= hop\n" "$_gpdg_user" >&2
             fi
+            # #1313 closing WO-1 (the round-a C1 corner): this hop-less
+            # arm resolves no home, so the #1264 ambient-lookup gate
+            # cannot front it — under HOME-preserving sudoers the git
+            # startup opens the target user's global-scope carriers
+            # ungated, and a standing non-regular carrier there would
+            # hang the leg (the #1264 class, hang-only, no steering).
+            # The #1157 A11 trade stands: degrade, not refuse — the
+            # carrier path is unresolvable here, the gate unwriteable;
+            # the residual is accepted and named at this site.
             sudo -u "$_gpdg_user" git "$@"
         fi
     else
