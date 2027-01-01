@@ -12,3 +12,4 @@ differs from the code, the code wins.
 | [records/](records/) | design + decision records ("why is it built this way?") | frozen after implementation |
 | [reviews/](reviews/) | corpus archive: pointer + legacy map; the corpus lives at tag `review-corpus` | frozen (tag) |
 | [reviews-meta/](reviews-meta/) | recurring meta-analysis runs over the review corpus | one frozen folder per run |
+| [rules-meta/](rules-meta/) | rule metas: per-rule rationale (RM-NNNN) + generated INDEX.md | CURRENT (revisit cycle) |
