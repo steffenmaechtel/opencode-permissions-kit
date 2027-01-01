@@ -111,8 +111,11 @@ _ghc_agentuser() {
 # hit feeds the [ -x ] probe. A bare name (a shell function — the unit
 # drives' stub spelling) and a relative hit (a cwd-PATH element
 # classifying against THIS process's CWD) are both non-verdicts and
-# rc 1. The named-cause row renders ONCE per run (stderr,
-# UI_SILENT-honoring): the consumers refuse fail-closed with their own
+# rc 1. The named-cause row renders ONCE PER SHELL (stderr,
+# UI_SILENT-honoring): the flag dies at every command-substitution
+# boundary, so consumers that capture through $() (the storage/derive
+# chains) re-render per call — the N-render residual is accepted
+# noise. Consumers refuse fail-closed with their own
 # verdicts (_ghc_root_ok's rc 1, _ghc_devhome's empty answer and its
 # callers' designed empty-home arms) and the row names the real cause
 # the first time it bites.
@@ -466,12 +469,14 @@ _ghc_root_ok() {
     [ -n "$_ghc_ro" ] || return 3
     if [ "${GH_CONF_RELAX:-}" != "1" ]; then
         # Issue #1278: the home-exclusion legs below resolve through
-        # getent; the health gate refuses the line (rc 1) when the
-        # binary is unusable or plantable — the literal /home/<agent>
+        # getent; the health gate refuses the line with its OWN rc 5
+        # (rc 1 is the form refusal — overloading it made every
+        # consumer's `*` arm render "malformed" for valid lines on a
+        # broken-getent host, #1317 a H2). The literal /home/<agent>
         # spelling alone cannot prove a relocated home, so the line is
         # not provably safe. The gate's once-row names the real cause.
         if ! _ghc_getent_ok; then
-            return 1
+            return 5
         fi
         _ghc_ah=$(getent passwd "$(_ghc_agentuser)" 2>/dev/null | cut -d: -f6) ||
             true
@@ -718,6 +723,13 @@ _ghc_pt_target() {
                 ;;
         esac
     fi
+    # #1317 a H2: the gate's own rc (5) gets its own row — the
+    # fall-through below would misattribute an unvalidated storage arm
+    # to the "foreign, planted" family.
+    if [ "$_ghc_pt_rk" -eq 5 ]; then
+        ui_detail "skip (pointer): getent unusable — the storage root cannot be validated: $_ghc_pt_show"
+        return 1
+    fi
     # #1171 T2: the row NAMES the classic submodule-worktree case (the
     # module-worktree collapse lands here on classic hosts — a
     # git-produced kit-adjacent shape, dev-pinned by design, which the
@@ -735,7 +747,13 @@ _git_heal_on() {
     _ghc_on_dev=$(_ghc_devuser)
     _ghc_on_home=$(_ghc_devhome "$_ghc_on_dev")
     if [ -z "$_ghc_on_home" ] || [ ! -d "$_ghc_on_home" ]; then
-        ui_error "git-heal: no home for user $_ghc_on_dev — cannot set core.hooksPath"
+        # #1317 a H5: the gate's empty answer is not a missing user —
+        # name the gate when it refused, the passwd-entry cause else.
+        if ! _ghc_getent_ok; then
+            ui_error "git-heal: the getent health gate refused — cannot resolve the home of $_ghc_on_dev"
+        else
+            ui_error "git-heal: no home for user $_ghc_on_dev — cannot set core.hooksPath"
+        fi
         exit 1
     fi
     # Display twin (issue #1263, the #1070/#921 idiom): _ghc_on_home is
@@ -877,6 +895,7 @@ _git_heal_on() {
                     2) _ghc_on_why="agent home is never a project root" ;;
                     3) _ghc_on_why="system path is never a project root" ;;
                     4) _ghc_on_why="developer whole home is never a project root" ;;
+                    5) _ghc_on_why="getent unusable — home exclusions unprovable" ;;
                     *) _ghc_on_why="not an absolute root, or malformed (dot, empty segment, whitespace, or glob)" ;;
                 esac
                 # Render strip (issue #1012 a A8/b AB2, the #846 idiom): the
@@ -1036,7 +1055,13 @@ _git_heal_off() {
     _ghc_off_dev=$(_ghc_devuser)
     _ghc_off_home=$(_ghc_devhome "$_ghc_off_dev")
     if [ -z "$_ghc_off_home" ] || [ ! -d "$_ghc_off_home" ]; then
-        ui_error "git-heal: no home for user $_ghc_off_dev — cannot unset core.hooksPath"
+        # #1317 a H5: the on-arm twin above — gate refusal vs missing
+        # user carry their own rows.
+        if ! _ghc_getent_ok; then
+            ui_error "git-heal: the getent health gate refused — cannot resolve the home of $_ghc_off_dev"
+        else
+            ui_error "git-heal: no home for user $_ghc_off_dev — cannot unset core.hooksPath"
+        fi
         exit 1
     fi
     # Display twin (issue #1263, the #1070/#921 idiom — the on-arm twin
@@ -1215,12 +1240,13 @@ _git_heal_status() {
             # #857 a F7: the state word cannot carry the cause (the
             # unreadable-gitconfig, multi-valued-carrier and — since
             # #1264 — non-regular-carrier shapes all degrade to
-            # unknown) — the row names the causes and renders the
-            # actionable inspection form.
+            # unknown; since #1317 a H5 the getent health gate's
+            # empty home answer does too) — the row names the causes
+            # and renders the actionable inspection form.
             ui_info "git-heal: UNKNOWN — cannot read the developer's gitconfig, a global"
-            ui_info "        location is not a regular file, or core.hooksPath is defined"
-            ui_info "        more than once: inspect with: git config -f <file> --get-all"
-            ui_info "        core.hooksPath"
+            ui_info "        location is not a regular file, core.hooksPath is defined"
+            ui_info "        more than once, or the getent health gate refused: inspect"
+            ui_info "        with: git config -f <file> --get-all core.hooksPath"
             ;;
     esac
     if _ghc_pieces_ok; then

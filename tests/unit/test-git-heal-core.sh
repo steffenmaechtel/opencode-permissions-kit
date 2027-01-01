@@ -53,10 +53,10 @@ DOCS_FILES_REF="$SCRIPT_DIR/../../docs/reference/files.md"
 # range (the AC4 lesson). Round d recorded the rows as the explicit
 # next-wave scoping decision; this closes it.
 _ad5_n="$(sed -n '/^_ghc_pt_target() {/,/^}$/p' "$CORE" | grep -cF '_ghc_pt_show' || true)"
-if [ "${_ad5_n:-0}" -eq 7 ]; then
-    pass "git-heal pointer skip rows render the stripped path (arming + 6 rows) (#1012 d AD5)"
+if [ "${_ad5_n:-0}" -eq 8 ]; then
+    pass "git-heal pointer skip rows render the stripped path (arming + 7 rows, the gate row joined in #1317 a H2) (#1012 d AD5)"
 else
-    fail "git-heal: the pointer skip display family found ${_ad5_n:-0} of 7 (#1012 d AD5)"
+    fail "git-heal: the pointer skip display family found ${_ad5_n:-0} of 8 (#1012 d AD5, #1317 a H2)"
 fi
 # AF2 (issue #1012 f): the foreign-value refusal details render the
 # git-config-derived hooksPath value STRIPPED — twins armed in both
@@ -445,11 +445,19 @@ chmod 755 "$WORK/gh-hostile/bin/getent"
 git -C "$WORK" init -q -b main gh1278-repo 2>/dev/null
 git -C "$WORK/gh1278-repo" -c user.email=t@e -c user.name=t commit -q --allow-empty -m x 2>/dev/null
 _gh_hcw_rc=0
-_gh_hcw_out="$(cd "$WORK/gh-hostile" && env GH_ALLOW_NONROOT=1 GH_CONF_RELAX=1 \
+# RELAX is deliberately NOT set (#1317 a H3): with RELAX=1 the per-line
+# gate arm never executes and the drive could only catch a regression
+# at the dev-home resolution. Unset (production shape), every conf
+# line refuses unproven and the hook refuses its verdict with the
+# named gate cause (#1317 a H1) — rc 1, deterministic.
+_gh_hcw_out="$(cd "$WORK/gh-hostile" && env GH_ALLOW_NONROOT=1 \
     GH_PROJECTS_CONF="$CONF" PATH="bin:$PATH" sh "$HEAL" "$WORK/gh1278-repo/.git" 2>&1)" || _gh_hcw_rc=$?
-if printf '%s' "$_gh_hcw_out" | grep -qF 'getent is missing or not executable' &&
+if [ "$_gh_hcw_rc" -eq 1 ] &&
+    printf '%s' "$_gh_hcw_out" | grep -qF 'getent is missing or not executable' &&
+    printf '%s' "$_gh_hcw_out" | grep -qF 'refused: getent is missing or not executable' &&
+    ! printf '%s' "$_gh_hcw_out" | grep -qF 'outside kit-managed roots' &&
     [ ! -e "$WORK/gh-planted-marker" ]; then
-    pass "heal hook: hostile-cwd planted getent is flagged at flow level, never executed (#1278)"
+    pass "heal hook: hostile-cwd planted getent flagged at flow level, verdict names the gate, never executed (#1278)"
 else
     fail "heal hook hostile-cwd arm drifted (rc=$_gh_hcw_rc out=$_gh_hcw_out marker=$([ -e "$WORK/gh-planted-marker" ] && echo present || echo absent)) (#1278)"
 fi
@@ -474,15 +482,21 @@ _ghc_root_out="$(sh -c '
     unset GH_CONF_RELAX
     _ghc_root_ok "'"$WORK"'/gh1278-repo/.git"
 ' _ "$CORE" 2>&1)" || _ghc_root_rc=$?
-if [ "$_ghc_root_rc" -eq 1 ] && printf '%s' "$_ghc_root_out" | grep -qF 'getent is required but not installed'; then
-    pass "root_ok: bare-name getent refuses the line with the named cause (#1278)"
+if [ "$_ghc_root_rc" -eq 5 ] && printf '%s' "$_ghc_root_out" | grep -qF 'getent is required but not installed'; then
+    pass "root_ok: bare-name getent refuses the line with its own rc 5 + the named cause (#1317 a H2)"
 else
-    fail "root_ok gate arm drifted (rc=$_ghc_root_rc out=$_ghc_root_out) (#1278)"
+    fail "root_ok gate arm drifted (rc=$_ghc_root_rc out=$_ghc_root_out) (#1317 a H2)"
 fi
 check_live "the _ghc_getent_ok helper carries the absolute-value shape (#1278)" \
     "$CORE" -Fq '/*) [ -x "$_ghcgo_bin" ] && _ghcgo_ok=1 ;;'
 check_live "the hook flow-level gate carries the absolute-value shape (#1278)" \
     "$HEAL" -Fq '/*) [ -x "$_gh_getent_bin" ] && _gh_getent_ok=1 ;;'
+check_live "the on-sweep why-case names the gate (rc 5 arm, #1317 a H2)" \
+    "$CORE" -Fq '5) _ghc_on_why="getent unusable — home exclusions unprovable" ;;'
+check_live "the pointer resolver names the gate instead of the foreign family (#1317 a H2)" \
+    "$CORE" -Fq 'skip (pointer): getent unusable — the storage root cannot be validated'
+check_live "the on/off rows distinguish gate refusal from missing user (#1317 a H5)" \
+    "$CORE" -Fq 'the getent health gate refused — cannot resolve the home of'
 
 # --- 3. heal-index-head: operand skips + success + failure arms --------------------
 

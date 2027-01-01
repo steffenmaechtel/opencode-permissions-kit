@@ -276,7 +276,10 @@ if [ "$_dao_gok" -eq 0 ]; then
 fi
 OC_HOME="$(getent passwd "$OPENCODE_USER" 2>/dev/null | cut -d: -f6 || true)"
 if [ -z "$OC_HOME" ]; then
-    echo "ddev-as-opencode: cannot resolve the home of '$OPENCODE_USER' (getent missing/broken or no passwd entry)." >&2
+    # "missing" dropped from the cause list (#1317 a S2): the gate
+    # above refuses an unusable getent, so only a broken one (or the
+    # gate->exec race) or a missing passwd entry reaches this row.
+    echo "ddev-as-opencode: cannot resolve the home of '$OPENCODE_USER' (getent broken or no passwd entry)." >&2
     echo "  install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run." >&2
     exit 1
 fi

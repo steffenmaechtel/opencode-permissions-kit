@@ -259,15 +259,22 @@ esac
 # classifying against THIS CWD) are non-verdicts and leave the flag
 # failed, so a cwd-planted bin/getent on a hostile PATH never executes
 # — neither at the dev-home resolution here nor at _gh_root_ok's
-# per-line agent-home arm. The hook stays skip-shaped (never an exit):
-# the row names the cause once, the conf lines refuse unproven.
+# per-line agent-home arm. The per-line arm keeps the hook-safe loud
+# skip; when the gate is down EVERY line is unprovable, so the hook
+# then refuses its own verdict (exit 1 at the allowlist check, the
+# row naming the gate) rather than heal unverified or blame the
+# allowlist (#1317 a H1). RELAX asymmetry (#1317 a H4): under
+# GH_CONF_RELAX=1 (unit scratch zones only — never survives sudo's
+# env_reset) the per-line arm is suppressed and lines authorize on
+# their form+blocklist arms alone; the flow row below deliberately
+# makes no claim about conf lines for that reason.
 _gh_getent_bin="$(command -v getent 2>/dev/null || true)"
 _gh_getent_ok=0
 case "$_gh_getent_bin" in
     /*) [ -x "$_gh_getent_bin" ] && _gh_getent_ok=1 ;;
 esac
 if [ "$_gh_getent_ok" -ne 1 ]; then
-    say "getent is missing or not executable — home exclusions cannot be verified; conf lines are refused"
+    say "getent is missing or not executable — home exclusions cannot be verified"
 fi
 _gh_devhome="${GH_DEV_HOME:-}"
 if [ "$_gh_getent_ok" -eq 1 ] && [ -z "$_gh_devhome" ] && [ -n "$_gh_dev" ]; then
@@ -447,7 +454,13 @@ _gh_allowlisted() {
 
 _gh_allowlisted "$gd" ||
     {
-        say "refused: $gd outside kit-managed roots"
+        # #1317 a H1: with the gate down every conf line refused
+        # unproven — the gate verdict, never the allowlist ghost.
+        if [ "$_gh_getent_ok" -ne 1 ]; then
+            say "refused: getent is missing or not executable — home exclusions unprovable ($gd)"
+        else
+            say "refused: $gd outside kit-managed roots"
+        fi
         exit 1
     }
 
@@ -458,7 +471,12 @@ gd=$(realpath -- "$gd" 2>/dev/null) || {
 }
 _gh_allowlisted "$gd" ||
     {
-        say "refused after realpath: $gd"
+        # #1317 a H1: the realpath twin of the gate verdict above.
+        if [ "$_gh_getent_ok" -ne 1 ]; then
+            say "refused: getent is missing or not executable — home exclusions unprovable ($gd)"
+        else
+            say "refused after realpath: $gd"
+        fi
         exit 1
     }
 

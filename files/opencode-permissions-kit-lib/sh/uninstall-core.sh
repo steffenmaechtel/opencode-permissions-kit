@@ -629,8 +629,12 @@ un_tui_plugins_remove() {
                 echo "WARN: developer config cleanup skipped — developer name unresolvable ('')" >&2
                 log "dev config cleanup skipped: DEFAULT_USER unresolvable"
             elif [ -z "$_un_dev_home" ]; then
+                # "missing" dropped from the cause list (#1317 a S2):
+                # the gate arm above refuses an unusable getent, so
+                # this arm only fires on a broken/raced getent or a
+                # missing passwd entry.
                 echo "WARN: developer config cleanup skipped — home of '$DEFAULT_USER' unresolvable""\
- (getent missing/broken or no passwd entry)" >&2
+ (getent broken or no passwd entry)" >&2
                 echo "      install the getent provider (Debian/Ubuntu: the libc-bin package)""\
  and re-run the uninstall to remove their config" >&2
                 log "dev config cleanup skipped: no resolvable home for $DEFAULT_USER"

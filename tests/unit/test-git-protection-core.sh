@@ -130,13 +130,14 @@ else
     fail "protection: the pointer-target display family found ${_af1t_n:-0} of 11 (#1012 g AG1)"
 fi
 # AG2 (issue #1012 g): _gp_storage_init arms the storage twin and its
-# refusal/warn rows render it (arming + 7 rows); _git_protection_on's
+# refusal/warn rows render it (arming + 8 rows — the #1317 a H2 gate
+# row joined the family, twin'd like its siblings); _git_protection_on's
 # storage kv row renders its own armed twin.
 _af2s_n="$(sed -n '/^_gp_storage_init() {/,/^}$/p' "$CORE" | grep -cF '_gpsi_stor_show' || true)"
-if [ "${_af2s_n:-0}" -eq 8 ]; then
-    pass "protection: storage rows render the stripped path (arming + 7) (#1012 g AG2)"
+if [ "${_af2s_n:-0}" -eq 9 ]; then
+    pass "protection: storage rows render the stripped path (arming + 8, #1317 a H2) (#1012 g AG2)"
 else
-    fail "protection: the storage display family found ${_af2s_n:-0} of 8 (#1012 g AG2)"
+    fail "protection: the storage display family found ${_af2s_n:-0} of 9 (#1012 g AG2, #1317 a H2)"
 fi
 _af2k_n="$(sed -n '/^_git_protection_on() {/,/^}$/p' "$CORE" | grep -cF '_gpon_stor_show' || true)"
 if [ "${_af2k_n:-0}" -eq 2 ]; then
@@ -832,7 +833,7 @@ _gp_hcw_out="$(_core_run '
     export PATH
     _gp_root_ok "'"$WORK"'/roots/r1278"
 ' merged)" || _gp_hcw_rc=$?
-if [ "$_gp_hcw_rc" -eq 1 ] &&
+if [ "$_gp_hcw_rc" -eq 5 ] &&
     printf '%s' "$_gp_hcw_out" | grep -qF 'getent is required but not installed' &&
     [ ! -e "$WORK/gp-planted-marker" ]; then
     pass "hostile-cwd planted getent: root_ok refuses, planted binary never executed (#1278)"
@@ -845,7 +846,7 @@ _gp_bare_out="$(_core_run '
     getent() { printf "x:x:1000:1000::/home/planted-answer:/bin/sh\n"; }
     _gp_root_ok "'"$WORK"'/roots/r1278"
 ' merged)" || _gp_bare_rc=$?
-if [ "$_gp_bare_rc" -eq 1 ] &&
+if [ "$_gp_bare_rc" -eq 5 ] &&
     printf '%s' "$_gp_bare_out" | grep -qF 'getent is required but not installed' &&
     ! printf '%s' "$_gp_bare_out" | grep -qF 'planted-answer'; then
     pass "bare-name getent (shell function): the non-verdict refuses, the function never answers (#1278)"
@@ -861,11 +862,18 @@ _gp_derive_out="$(_core_run '
     _gp_storage_derive
 ' merged)" || _gp_derive_rc=$?
 if [ "$_gp_derive_rc" -eq 1 ] &&
-    printf '%s' "$_gp_derive_out" | grep -qF 'getent is required but not installed'; then
-    pass "storage derive: an unusable getent refuses the derive with the named cause (#1278)"
+    printf '%s' "$_gp_derive_out" | grep -qF 'getent is required but not installed' &&
+    printf '%s' "$_gp_derive_out" | grep -qF 'storage not derivable — getent unusable'; then
+    pass "storage derive: an unusable getent refuses the derive, cause + consequence named (#1317 a H2)"
 else
-    fail "storage derive gate arm drifted (rc=$_gp_derive_rc out=$_gp_derive_out) (#1278)"
+    fail "storage derive gate arm drifted (rc=$_gp_derive_rc out=$_gp_derive_out) (#1317 a H2)"
 fi
+check_live "the enumerate why-case names the gate (rc 5 arm, #1317 a H2)" \
+    "$CORE" -Fq '5) _gpp_why="getent unusable — home exclusions unprovable" ;;'
+check_live "the storage-init row names the gate instead of the combined causes (#1317 a H2)" \
+    "$CORE" -Fq 'storage path refused — getent unusable, home exclusions unprovable'
+check_live "the migrate row names the gate instead of the combined causes (#1317 a H2)" \
+    "$CORE" -Fq 'project parent refused — getent unusable, home exclusions unprovable'
 # devgit gate arm: the staged A11 harness (id answers 0, sudo records)
 # plus a getent SHELL FUNCTION — the bare-name non-verdict leaves the
 # home empty and the designed hop-less arm runs; the once-row names the

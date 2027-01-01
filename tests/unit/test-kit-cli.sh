@@ -3422,6 +3422,15 @@ fi
 # a marker-writing getent — command -v answers the RELATIVE bin/getent
 # and the pre-fix arm would have executed it by name).
 _kitg_span="$(sed -n '/_kitg_bin="\$(command -v getent/,/^            fi$/p' "$BIN/opk")"
+# #1317 a S1 (the #211 b W23 shape): bound the extract — the gate
+# block is 10 lines shfmt-canonical, slack to 13 — so end-anchor
+# drift fails HERE instead of sourcing to EOF (the gate's exit 1
+# would otherwise hide the over-capture from every later leg).
+if [ -n "$_kitg_span" ] && [ "$(printf '%s\n' "$_kitg_span" | wc -l)" -le 13 ]; then
+    pass "opk re-exec gate block extractable, span bounded (#1317 a S1)"
+else
+    fail "opk re-exec gate span drifted (len=$(printf '%s\n' "$_kitg_span" | wc -l), want <=13) (#1317 a S1)"
+fi
 mkdir -p "$WORK/kitg-hostile/bin"
 printf '#!/bin/sh\n: >"%s"\n' "$WORK/kitg-planted-marker" >"$WORK/kitg-hostile/bin/getent"
 chmod 755 "$WORK/kitg-hostile/bin/getent"

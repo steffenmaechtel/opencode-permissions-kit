@@ -561,7 +561,9 @@ user — a damaged or half-deployed kit (fix: sudo opk update)"
             fi
             _kit_home=$(getent passwd "$_kitsu" 2>/dev/null | cut -d: -f6 || true)
             if [ -z "$_kit_home" ]; then
-                ui_error "cannot resolve the home of '$_kitsu' (getent missing/broken or no passwd entry)"
+                # "missing" dropped from the cause list (#1317 a S2):
+                # the gate above refuses an unusable getent.
+                ui_error "cannot resolve the home of '$_kitsu' (getent broken or no passwd entry)"
                 ui_error "install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run"
                 exit 1
             fi

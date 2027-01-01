@@ -358,9 +358,11 @@ ddev_hosts_add() {
             # The row renders the STRIPPED display twin (the #921 idiom):
             # dha_dev can arrive via the ungated SUDO_USER rescue — a
             # control-byte value must not forge the transcript row; the
-            # raw value stays the getent operand above.
+            # raw value stays the getent operand above. "missing"
+            # dropped from the cause list (#1317 a S2): the gate above
+            # refuses an unusable getent.
             _dha_dev_show="$(printf '%s' "$dha_dev" | tr -d '\000-\037\177')"
-            echo "ddev-hosts: cannot resolve the home of '$_dha_dev_show' (getent missing/broken or no passwd entry)" >&2
+            echo "ddev-hosts: cannot resolve the home of '$_dha_dev_show' (getent broken or no passwd entry)" >&2
             echo "  install the getent provider (Debian/Ubuntu: the libc-bin package) and re-run" >&2
             return 1
         }
