@@ -2262,6 +2262,104 @@ if live_src "$INSTALL_CORE" | grep -q 'version could not be read' &&
 else
     fail "install.sh inventory distinguishes found-but-unreadable from missing"
 fi
+# --- 6c. issue #1279 behavioral: the verdict keys on the gated state ----
+#
+# The found/missing messaging keyed on a RAW `command -v ddev` beside
+# the gated DDEV_BIN state: a gate-rejected relative hit (a planted
+# bin/ddev on a relative PATH element) rendered the found-but-
+# unreadable warn for a ddev that exists nowhere absolute. Two
+# behavioral drives over do_plan_phase pin both directions:
+#   A - relative PATH element, executable planted bin/ddev: the
+#       not-found arm must render, never the found-unreadable warn,
+#       and the canary proves the plant never executed.
+#   B - the same stub reached as an ABSOLUTE hit: the gate accepts it,
+#       the version probe runs it (canary appears) and the found arm
+#       renders - the arm is keyed, not unconditional.
+# Drive shape: the lib is sourced, then every upstream gate is stubbed
+# (the stub prelude loads AFTER the lib - the invocation-scoped reset),
+# PATH is assigned INSIDE the -c body (a PATH assignment prefix would
+# resolve the driver itself under the stub), and the flow is bounded at
+# the second ui_section ("Inventory", exit 43): the ddev warn renders
+# before it and every block between is read-only under the stubs.
+# mkdir is stubbed because the backup block's mkdir guard would exit 1
+# on the closed stub PATH; tr is the one real external the charset
+# sanitize at the phase entry needs.
+_1279w="$(work_new)"
+cat >"$_1279w/stubs.sh" <<'EOF'
+# stub prelude for the #1279 drive - loaded AFTER the lib
+banner() { :; }
+confirm() { return 0; }
+log() { :; }
+ui_info() { :; }
+ui_detail() { :; }
+ui_have() { :; }
+ui_atten() { :; }
+ui_menu() { :; }
+ui_warn() { printf "WARN %s\n" "$*"; }
+ui_error() { printf "ERROR %s\n" "$*"; }
+mkdir() { :; }
+curl() { :; }
+setfacl() { :; }
+_root_user_gate() { :; }
+_distro_gate() { :; }
+_py3_health_probe() { :; }
+git_check_report() { :; }
+path_sane_tilde_home() { :; }
+install_dev_home_resolve() { :; }
+ui_section() { _n=$((_n+1)); if [ "$_n" -eq 2 ]; then exit 43; fi; }
+EOF
+# Scenario A fixture: relative PATH element with a planted executable
+# ddev; the canary file appears only if the stub ever executes.
+mkdir -p "$_1279w/a/bin"
+_1279can_a="$_1279w/a/canary-executed"
+printf '#!/bin/sh\n: > "%s"\n' "$_1279can_a" >"$_1279w/a/bin/ddev"
+chmod +x "$_1279w/a/bin/ddev"
+ln -s /usr/bin/tr "$_1279w/a/bin/tr"
+# Engagement assert: the plant is live for the SAME lookup the site
+# uses - command -v under PATH=bin from the fixture cwd.
+_1279hit_a="$(cd "$_1279w/a" && sh -c 'PATH="bin"; command -v ddev')" || _1279hit_a=""
+_1279a_rc=0
+_1279a_out="$(cd "$_1279w/a" && SUDO_USER=dev SKIP_PROMPTS=true sh -c '
+    PATH="bin"
+    . "$1"
+    . "$2"
+    do_plan_phase
+' _ "$INSTALL_CORE" "$_1279w/stubs.sh" </dev/null 2>&1)" || _1279a_rc=$?
+if [ "$_1279hit_a" = "bin/ddev" ] &&
+    [ "$_1279a_rc" -eq 43 ] &&
+    printf '%s' "$_1279a_out" | grep -qF 'WARN ddev not found' &&
+    ! printf '%s' "$_1279a_out" | grep -qF 'version could not be read' &&
+    [ ! -e "$_1279can_a" ]; then
+    pass "install ddev verdict: a gate-rejected relative hit takes the not-found arm (#1279)"
+else
+    fail "install ddev verdict relative-hit arm broken (hit=$_1279hit_a rc=$_1279a_rc) (#1279)"
+fi
+# Scenario B fixture: the same stub reached through an ABSOLUTE PATH
+# element - the gate accepts it and the version probe executes it.
+mkdir -p "$_1279w/b/bin"
+_1279bin_b="$_1279w/b/bin"
+_1279can_b="$_1279w/b/bin-ran"
+printf '#!/bin/sh\n: > "%s"\n' "$_1279can_b" >"$_1279w/b/bin/ddev"
+chmod +x "$_1279w/b/bin/ddev"
+ln -s /usr/bin/tr "$_1279w/b/bin/tr"
+export _1279bin_b
+_1279hit_b="$(cd "$_1279w/b" && sh -c 'PATH="$_1279bin_b"; command -v ddev')" || _1279hit_b=""
+_1279b_rc=0
+_1279b_out="$(cd "$_1279w/b" && SUDO_USER=dev SKIP_PROMPTS=true sh -c '
+    PATH="$_1279bin_b"
+    . "$1"
+    . "$2"
+    do_plan_phase
+' _ "$INSTALL_CORE" "$_1279w/stubs.sh" </dev/null 2>&1)" || _1279b_rc=$?
+if [ "$_1279hit_b" = "$_1279bin_b/ddev" ] &&
+    [ "$_1279b_rc" -eq 43 ] &&
+    printf '%s' "$_1279b_out" | grep -qF 'ddev found but the version could not be read' &&
+    ! printf '%s' "$_1279b_out" | grep -qF 'WARN ddev not found' &&
+    [ -e "$_1279can_b" ]; then
+    pass "install ddev verdict: an accepted absolute hit keeps the found arm and runs the probe (#1279)"
+else
+    fail "install ddev verdict absolute-hit arm broken (hit=$_1279hit_b rc=$_1279b_rc) (#1279)"
+fi
 check_live "migration detection is gated on the registry, not the binary" \
     "$INSTALL_CORE" \
     -qF 'if [ -d "$DEV_HOME/.ddev" ]; then'
