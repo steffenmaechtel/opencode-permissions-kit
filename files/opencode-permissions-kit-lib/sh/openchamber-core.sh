@@ -199,7 +199,8 @@ openchamber_core() {
         # the ui row (the getent consumer above degrades loud on such a
         # name; this is the row that names the degradation).
         _oc_du_show="$(printf '%s' "$_oc_duser" | tr -d '\000-\037\177')"
-        ui_detail "could not resolve the home of '$_oc_du_show' — leftover scan skipped"
+        ui_detail "could not resolve the home of '$_oc_du_show' — leftover scan skipped""\
+ (getent missing/broken or no passwd entry; fix: install the getent provider)"
         ui_detail "restart OpenChamber if it is running (full stop + start)"
         exit 0
     fi

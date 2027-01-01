@@ -411,14 +411,16 @@ HOME="$_save_home"
 # helper health-gates getent now — a function stub would be the gate's
 # bare-name non-verdict) — the suite never runs as root, and local
 # users must not decide the outcome (the 0.0.46a F2 class). Arms: root
-# + resolvable SUDO_USER -> developer home; root + stale SUDO_USER
+# + resolvable SUDO_USER -> developer home; root + healthy getent
+# answering empty -> $HOME (the || true capture); root + stale SUDO_USER
 # (function getent = the gate's non-verdict) -> $HOME; non-root -> $HOME.
 _ppge_w="$(mktemp -d)"
 mkdir -p "$_ppge_w/bin"
 cat >"$_ppge_w/bin/getent" <<'EOF'
 #!/bin/sh
-[ "${1:-}" = passwd ] && [ "${2:-}" = some-user-max-mustermann ] &&
-    printf "x:x:1000:1000::${PP_GETENT_HOME:-/home/some-user-max-mustermann}:/bin/sh\n"
+[ "${1:-}" = passwd ] && [ "${2:-}" = some-user-max-mustermann ] || exit 0
+[ "${PP_GETENT_FAIL:-}" = 1 ] && exit 2
+printf "x:x:1000:1000::${PP_GETENT_HOME:-/home/some-user-max-mustermann}:/bin/sh\n"
 EOF
 chmod 755 "$_ppge_w/bin/getent"
 _tth=""
@@ -438,6 +440,42 @@ _tth="$(PP_STUB="$_ppge_w/bin" sh -c '
 [ "$_tth" = "/home/some-user-max-mustermann" ] &&
     pass "tilde-home helper: root + SUDO_USER resolves the developer home (#340)" ||
     fail "tilde-home helper: root + SUDO_USER arm (#340; got ${_tth:-nothing})"
+# The true "|| true arm" (#1316 a M2+Q2): a HEALTHY getent (the binary
+# stub passes the gate) that FAILS nonzero — real getent's unknown-user
+# rc 2 — so the capture pipeline goes rc 2 under pipefail and the
+# || true on path-sane's capture line is what keeps the helper alive.
+# The drive mirrors the production callers' shell mode: install.sh /
+# config.sh run set -eu with the pipefail PROBE — and the probe leaves
+# dash without pipefail, where the pipeline rc is cut's (0) and the
+# || true is not load-bearing. Only the bash-as-sh leg can reach the
+# pipefail shape, so the arm gates on bash (the #1047 shell-family
+# pin's shape) and drives bash -c with pipefail set: without the
+# || true the failed assignment aborts the drive and the assert reds.
+# Pre-gate the stale-SUDO_USER function-stub arm exercised this route;
+# the gate classifies a function stub as the bare-name non-verdict, so
+# the route needs a gate-passing binary stub.
+if command -v bash >/dev/null 2>&1; then
+    _tth=""
+    _tth="$(PP_STUB="$_ppge_w/bin" PP_GETENT_FAIL=1 bash -c '
+        set -eu -o pipefail
+        . "$1"
+        HOME=/root
+        SUDO_USER=some-user-max-mustermann
+        id() { [ "$1" = "-u" ] && printf "0\n"; }
+        PATH="$PP_STUB:$PATH"
+        export PATH
+        # A BARE call — the production caller shape (the install-core
+        # own-line form): a && context would suppress set -e INSIDE the
+        # function and the failed capture could never abort the drive.
+        path_sane_tilde_home
+        printf "%s" "$PROJECT_TILDE_HOME"
+    ' _ "$PATH_SANE" 2>/dev/null)" || true
+    [ "$_tth" = "/root" ] &&
+        pass "tilde-home helper: getent fails nonzero under pipefail — the || true capture keeps \$HOME (#340, the || true arm)" ||
+        fail "tilde-home helper: nonzero-fail || true arm (#340; got ${_tth:-nothing})"
+else
+    echo "  SKIP  || true arm needs bash (shell-family pin) (#1316 a M2+Q2)"
+fi
 _tth=""
 _tth="$(sh -c '
     . "$1"
@@ -448,7 +486,7 @@ _tth="$(sh -c '
     path_sane_tilde_home && printf "%s" "$PROJECT_TILDE_HOME"
 ' _ "$PATH_SANE" 2>/dev/null)" || true
 [ "$_tth" = "/root" ] &&
-    pass "tilde-home helper: stale SUDO_USER keeps \$HOME (#340, the || true arm)" ||
+    pass "tilde-home helper: stale SUDO_USER keeps \$HOME (#340, the gate's bare-name non-verdict route)" ||
     fail "tilde-home helper: stale SUDO_USER arm (#340; got ${_tth:-nothing})"
 _tth=""
 _tth="$(sh -c '

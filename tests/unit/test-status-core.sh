@@ -1917,7 +1917,6 @@ for _h in post-merge post-checkout post-rewrite post-index-change post-commit; d
 done
 printf '#!/bin/sh\n: >"%s/marker"\n' "$_h1278" >"${_h1278:?}/hostile/bin/getent"
 chmod 755 "${_h1278:?}/hostile/bin/getent"
-_h1278_rc=0
 _h1278_out=$(cd "${_h1278:?}/hostile" && sh -c '
     # PATH replaces INSIDE the body (the controlled-PATH rule): the
     # relative "bin" element sits FIRST, the inherited tail keeps the
@@ -1934,7 +1933,7 @@ _h1278_out=$(cd "${_h1278:?}/hostile" && sh -c '
     PROJECTS_CONF="$4/projects.conf"
     status_section_git_heal
     printf "tally=%s\n" "${UI_ROWS_WARN:-0}"
-' _ "$UI_LIB" "$LIB" "$GH_CORE" "$_h1278" 2>&1) || _h1278_rc=$?
+' _ "$UI_LIB" "$LIB" "$GH_CORE" "$_h1278" 2>&1) || true
 if printf '%s' "$_h1278_out" | grep -q "home of 'no-such-user-1278' unresolvable" &&
     printf '%s' "$_h1278_out" | grep -q 'fix: install the getent provider' &&
     printf '%s' "$_h1278_out" | grep -q '^tally=1$' &&

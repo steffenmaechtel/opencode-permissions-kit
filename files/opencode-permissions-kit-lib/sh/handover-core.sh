@@ -529,7 +529,9 @@ handover_core() {
     # family shape): a planted or broken getent never resolves the
     # passwd twin — the empty home keeps the whole-home compare leg
     # inert (this leg's designed degrade: a damaged conf never exits,
-    # the /home literal leg still covers).
+    # the /home literal leg still covers — relocated-home spellings
+    # degrade with the twin when getent is unusable, the pre-wave
+    # parity).
     _ho_dge_bin="$(command -v getent 2>/dev/null || true)"
     _ho_dge_ok=0
     case "$_ho_dge_bin" in
